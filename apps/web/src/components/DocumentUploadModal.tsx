@@ -6,6 +6,7 @@ import { uploadDocumentFile, createDocument } from '../lib/documents.api';
 import { DOC_TYPES, DOC_TYPE_LABELS } from '../lib/document-constants';
 import { apiErrorMessage } from '../lib/api';
 import { Listbox } from './ui/Listbox';
+import { TakePhotoButton } from './ui/TakePhotoButton';
 
 export function DocumentUploadModal({
   open, onClose, projectId,
@@ -93,6 +94,15 @@ export function DocumentUploadModal({
                 if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, ''));
               }}
             />
+            <TakePhotoButton
+              className="btn-secondary !px-4 !py-2 mt-2"
+              label={file && file.name.startsWith('photo-') ? 'Retake photo' : 'Take photo'}
+              onPhoto={(f) => {
+                setFile(f);
+                if (!title) setTitle(f.name.replace(/\.[^.]+$/, ''));
+              }}
+            />
+            {file && <p className="text-xs text-ink-500 mt-2">Selected: {file.name}</p>}
           </div>
         ) : (
           <div>

@@ -3924,9 +3924,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/DocumentUploadModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.4054177,
-    "ast_hash": "d9c72a72c3f9dc4354fc5f35b4e37a53",
+    "mtime": 1796070471.3365114,
+    "seen": 1796070661.7945619,
+    "ast_hash": "46c537a870e143de50d714e8a98193ce",
     "semantic_hash": ""
   },
   "apps/web/src/components/EditProjectModal.tsx": {
@@ -3936,9 +3936,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/EmailComposerModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.4054205,
-    "ast_hash": "a55092845f4662f1a467ef5a9f47ed8d",
+    "mtime": 1796070581.1841626,
+    "seen": 1796070661.7945921,
+    "ast_hash": "67ba5fbc8a8b8bc1e9b7abeb7424155b",
     "semantic_hash": ""
   },
   "apps/web/src/components/EmailHistoryList.tsx": {
@@ -4002,15 +4002,15 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/QaqcFormModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.4054334,
-    "ast_hash": "1fc53a77fc3dc48ce023fe78a527b0d2",
+    "mtime": 1796070451.501012,
+    "seen": 1796070661.794853,
+    "ast_hash": "80f43ee504ba0a905015b15094ffe9fe",
     "semantic_hash": ""
   },
   "apps/web/src/components/RfiFormModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.4054344,
-    "ast_hash": "59df7f78c607a85948fae80a785d176f",
+    "mtime": 1796070471.3315735,
+    "seen": 1796070661.7948544,
+    "ast_hash": "b8a30b5f716cf9289d90b52e31ab91f6",
     "semantic_hash": ""
   },
   "apps/web/src/components/RfiNoticeLetterModal.tsx": {
@@ -4032,9 +4032,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/SnagDetail.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.4054394,
-    "ast_hash": "5b1af9ac704b823e54aaee35d7c7cdb5",
+    "mtime": 1796070471.332233,
+    "seen": 1796070661.7949226,
+    "ast_hash": "a70d9a0d038f856ce2dddcb453d4df15",
     "semantic_hash": ""
   },
   "apps/web/src/components/SnagItemFormModal.tsx": {
@@ -4074,9 +4074,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/UploadRfiModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.4054477,
-    "ast_hash": "738c5e6f7fbcb6909d0e9ef618617f19",
+    "mtime": 1796070471.3366933,
+    "seen": 1796070661.7950583,
+    "ast_hash": "e0f718f6259fc93e155e35111d0473a5",
     "semantic_hash": ""
   },
   "apps/web/src/components/UsageIndicator.tsx": {
@@ -4158,9 +4158,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/drawing/PinPanel.tsx": {
-    "mtime": 1796055577.1039574,
-    "seen": 1796056279.405487,
-    "ast_hash": "de2c6592540122749e9e48895dff2e72",
+    "mtime": 1796070482.4595053,
+    "seen": 1796070661.7958493,
+    "ast_hash": "0405c822c7f760f4e2d5ea1144852a8c",
     "semantic_hash": ""
   },
   "apps/web/src/components/help/ArticleView.tsx": {
@@ -4188,15 +4188,15 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/issues/IssueDetail.tsx": {
-    "mtime": 1796055577.1041765,
-    "seen": 1796056279.4054928,
-    "ast_hash": "6b97b9ae410b0f8490b0243047dddebe",
+    "mtime": 1796070471.3332026,
+    "seen": 1796070661.7959511,
+    "ast_hash": "38354ad7f36ffb972352e60b686e6db2",
     "semantic_hash": ""
   },
   "apps/web/src/components/issues/IssueFormModal.tsx": {
-    "mtime": 1796055577.1043572,
-    "seen": 1796056279.4054937,
-    "ast_hash": "637636b61cd3c86b7902a3eb606a837b",
+    "mtime": 1796070451.5014281,
+    "seen": 1796070661.7959538,
+    "ast_hash": "3e0b7df2baac0ed6b16395bfbcc3ce01",
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/AppShell.tsx": {
@@ -5070,9 +5070,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/QaqcDetailPage.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.4057705,
-    "ast_hash": "05c507df1ad0c261996f2a40409f29db",
+    "mtime": 1796070498.9840941,
+    "seen": 1796070661.8010032,
+    "ast_hash": "db0d778b8c4742e0d537cea4a60c2acb",
     "semantic_hash": ""
   },
   "apps/web/src/pages/QaqcLandingPage.tsx": {
@@ -5088,15 +5088,15 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/ReportsPage.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.4057739,
-    "ast_hash": "9448bd6db36c24a397d3c713493ea83b",
+    "mtime": 1796070471.3360572,
+    "seen": 1796070661.8010485,
+    "ast_hash": "2677bde6bfa2423c03ee0abc1bc0ceba",
     "semantic_hash": ""
   },
   "apps/web/src/pages/RfiDetailPage.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.4057748,
-    "ast_hash": "86d2bc113c69eb4dcc54e3e04e08ba6d",
+    "mtime": 1796070471.3352814,
+    "seen": 1796070661.8010502,
+    "ast_hash": "43593547e147db1b00bbe1d530f5151d",
     "semantic_hash": ""
   },
   "apps/web/src/pages/RfiExternalPage.tsx": {
@@ -7323,6 +7323,18 @@
     "mtime": 1796067984.7038116,
     "seen": 1796068040.1889853,
     "ast_hash": "51955cbb9cce9270353bfd48e66af238",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/ui/TakePhotoButton.test.tsx": {
+    "mtime": 1796070527.7223513,
+    "seen": 1796070661.7974823,
+    "ast_hash": "675f77dd800f560e6e84850c7270c591",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/ui/TakePhotoButton.tsx": {
+    "mtime": 1796070581.183856,
+    "seen": 1796070661.7974846,
+    "ast_hash": "a8cbeb3c9d392f246691a14ea896a7a5",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

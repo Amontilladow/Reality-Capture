@@ -16,6 +16,7 @@ import { ElementSearch } from '../bim-viewer/ElementSearch';
 import type { BimElementDetail } from '../../lib/bim.api';
 import { apiErrorMessage } from '../../lib/api';
 import { Listbox } from '../ui/Listbox';
+import { TakePhotoButton } from '../ui/TakePhotoButton';
 
 type LinkedElement = { id: string; name: string; ifcType: string };
 
@@ -181,10 +182,14 @@ export function PinPanel({
     }
   }
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow picking the same file again
-    if (!file || !pin) return;
+    if (file) void uploadFile(file);
+  }
+
+  async function uploadFile(file: File) {
+    if (!pin) return;
 
     setUploading(true);
     setError('');
@@ -379,22 +384,23 @@ export function PinPanel({
             )}
           </div>
 
-          {/* Camera-first add-media: capture="environment" is a no-op on desktop
-              (opens a normal file picker) and opens the camera directly on a
-              phone; included now even though mobile polish is a later phase,
-              since it costs nothing extra here. */}
+          {/* Two ways in: Upload picks an existing photo/video (gallery or
+              files), Take photo opens the camera (phone camera app, or a
+              webcam window on a computer); see TakePhotoButton. */}
           <div>
             <input
               ref={fileInputRef}
               type="file"
               accept="image/*,video/*"
-              capture="environment"
               className="hidden"
               onChange={handleFile}
             />
-            <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="btn-primary w-full justify-center">
-              {uploading ? 'Uploading…' : '+ Add photo or video'}
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="btn-primary justify-center">
+                {uploading ? 'Uploading…' : '+ Upload photo or video'}
+              </button>
+              <TakePhotoButton className="btn-secondary justify-center" disabled={uploading} onPhoto={(file) => void uploadFile(file)} />
+            </div>
             <label className="flex items-center gap-2 mt-2 text-xs text-ink-500 hover:text-ink-100 cursor-pointer w-fit">
               <input
                 type="checkbox"

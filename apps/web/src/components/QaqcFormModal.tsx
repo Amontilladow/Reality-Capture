@@ -11,6 +11,7 @@ import { QAQC_PRIORITIES, QAQC_PRIORITY_LABELS, QAQC_RECORD_TYPE_LABELS, QAQC_RE
 import type { ProjectMember } from '../lib/projects.api';
 import { apiErrorMessage } from '../lib/api';
 import { Listbox } from './ui/Listbox';
+import { TakePhotoButton } from './ui/TakePhotoButton';
 
 // Field set deliberately mirrors RfiFormModal's "subject/question(->description)/
 // priority/discipline+disciplineOther/assignedTo/dueDate" shape; see
@@ -193,6 +194,11 @@ export function QaqcFormModal({
             >
               + Add photo
             </button>
+            <TakePhotoButton
+              className="text-xs text-accent-400 hover:text-accent-300 ml-4"
+              disabled={mutation.isPending}
+              onPhoto={(file) => setPhotos((prev) => [...prev, { file, previewUrl: URL.createObjectURL(file) }])}
+            />
             <input
               ref={photoInputRef}
               type="file"
@@ -260,6 +266,10 @@ export function QaqcFormModal({
             >
               + Add document
             </button>
+            <TakePhotoButton
+              disabled={mutation.isPending}
+              onPhoto={(file) => setDocuments((prev) => [...prev, { file, documentType: pendingDocumentType }])}
+            />
             <input
               ref={documentInputRef}
               type="file"
