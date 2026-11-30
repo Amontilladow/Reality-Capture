@@ -9,7 +9,7 @@ from app.llm.provider import llm_complete
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-SYSTEM = """You are an AI assistant embedded in EngineeringOS, a construction reality capture platform.
+SYSTEM = """You are an AI assistant embedded in M4OS, a construction reality capture platform.
 Answer only from the provided context. Always cite sources using [TYPE ID] notation.
 If context is insufficient, say so. Flag safety issues prominently.
 
