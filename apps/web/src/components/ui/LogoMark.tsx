@@ -1,10 +1,8 @@
-/** The app's icon mark (public/logo-mark.png): the official silver ribbon
- * R over its planet horizon, cropped from the brand artwork
- * (public/branding/reality-capture-hero.webp) with the horizon lit in
- * Cherry Red on a Jet Black tile. Rendered as an iOS-style squircle (30%
- * corner radius). favicon.png and apple-touch-icon.png are the same tile at
- * their sizes. A faint ring keeps the Jet Black tile's edge visible on the
- * dark theme's Jet Black canvas, where it would otherwise dissolve. */
+/** The app's icon mark (public/logo-mark.png): the M4OS gold and silver
+ * ribbon R over its planet horizon, cropped from the official brand
+ * sheet. Rendered as an iOS-style squircle (30% corner radius). favicon.png and apple-touch-icon.png are a tighter crop of the
+ * same symbol at their sizes. A faint ring keeps the dark tile's edge
+ * visible on the dark theme's Jet Black canvas. */
 export function LogoMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <img
@@ -25,8 +23,25 @@ export function BrandLockup({ size = 'lg' }: { size?: 'md' | 'lg' }) {
       <LogoMark className={lg ? 'w-11 h-11' : 'w-9 h-9'} />
       <div className="leading-tight">
         <div className={`${lg ? 'text-xl' : 'text-base'} font-semibold tracking-tight text-ink-100`}>Reality Capture</div>
-        <div className="text-xs text-ink-500">by M4OS</div>
+        <div className="text-xs text-ink-500">by <Wordmark /></div>
       </div>
     </div>
+  );
+}
+
+/** The M4OS wordmark. Brand rule: the "4" carries the gold of the R
+ * symbol's ribbon, a fixed brand colour that does not follow the theme. */
+export function Wordmark({ className = '' }: { className?: string }) {
+  return (
+    <span className={className} aria-label="M4OS">
+      M
+      <span
+        aria-hidden="true"
+        className="bg-gradient-to-b from-[#FBD13F] via-[#E8AC15] to-[#C07E0B] bg-clip-text text-transparent"
+      >
+        4
+      </span>
+      OS
+    </span>
   );
 }
