@@ -68,16 +68,19 @@ export class TenancyService {
    */
   async register(dto: { companyName: string; slug: string; adminEmail: string; adminFirstName: string; adminLastName: string; adminPassword: string }) {
     return this.db.withSystemBypass(async (sql) => {
-      // 1. Get trial plan (needed up front so the company's stored limit matches
-      //    the plan actually being assigned, not the column's generic default)
-      const [trialPlan] = await sql`
-        SELECT id, max_storage_bytes FROM subscription_plans WHERE tier = 'trial'
+      // 1. Plan: owner's decision (30 Nov 2026): until payment validation is
+      //    connected, a newly registered company gets full access with no
+      //    trial and no end date: the Enterprise plan (every feature, no
+      //    project/user/storage cap), status 'active'. When payments land,
+      //    this is the one place to switch back to a trial or paid tier.
+      const [plan] = await sql`
+        SELECT id FROM subscription_plans WHERE tier = 'enterprise'
       `;
 
       // 2. Create company
       const [company] = await sql`
-        INSERT INTO companies (name, slug, plan, storage_limit_bytes)
-        VALUES (${dto.companyName}, ${dto.slug.toLowerCase()}, 'trial', ${trialPlan.maxStorageBytes as number})
+        INSERT INTO companies (name, slug, plan)
+        VALUES (${dto.companyName}, ${dto.slug.toLowerCase()}, 'enterprise')
         RETURNING *
       `;
 
@@ -104,17 +107,16 @@ export class TenancyService {
         RETURNING id, email, first_name, last_name, company_role
       `;
 
-      // 5. Create trial subscription (30 days)
-      const trialEnd = new Date();
-      trialEnd.setDate(trialEnd.getDate() + 30);
-
+      // 5. Active subscription with no trial and no practical end date
+      //    (current_period_end is NOT NULL; nothing enforces it for an
+      //    'active' subscription, see SubscriptionGuard).
       await sql`
         INSERT INTO company_subscriptions (
           company_id, plan_id, status, trial_ends_at,
           current_period_start, current_period_end
         ) VALUES (
-          ${company.id as string}, ${trialPlan.id as string}, 'trial',
-          ${trialEnd.toISOString()}, NOW(), ${trialEnd.toISOString()}
+          ${company.id as string}, ${plan.id as string}, 'active',
+          NULL, NOW(), '2099-12-31T23:59:59Z'
         )
       `;
 

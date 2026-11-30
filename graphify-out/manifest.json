@@ -2904,9 +2904,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/tenancy/tenancy.controller.ts": {
-    "mtime": 1796055577.0906582,
-    "seen": 1796056279.4051518,
-    "ast_hash": "73ee597c723d0b12e5921bc59c8bb3fc",
+    "mtime": 1796074386.2647066,
+    "seen": 1796074599.4578397,
+    "ast_hash": "16db2397b2396f9f1d5f77e1724def22",
     "semantic_hash": ""
   },
   "apps/api/src/modules/tenancy/tenancy.module.ts": {
@@ -2922,9 +2922,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/tenancy/tenancy.service.ts": {
-    "mtime": 1796055577.0906582,
-    "seen": 1796056279.4051554,
-    "ast_hash": "01f4d1bb0c780c3e4a614e81fb8fc72d",
+    "mtime": 1796074385.0007064,
+    "seen": 1796074599.4578922,
+    "ast_hash": "fe544b39ac2ca184c8a6b603080b404e",
     "semantic_hash": ""
   },
   "apps/api/src/modules/timeline/dto/create-entry.dto.ts": {
@@ -3876,9 +3876,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/App.tsx": {
-    "mtime": 1796055577.099405,
-    "seen": 1796056279.4054062,
-    "ast_hash": "3d46d5bbc16a9420eb33c7e496491922",
+    "mtime": 1796074410.7183037,
+    "seen": 1796074599.462314,
+    "ast_hash": "3626864332331eb4af9a3b63c99344e4",
     "semantic_hash": ""
   },
   "apps/web/src/components/AddHierarchyNodeModal.tsx": {
@@ -4572,9 +4572,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/auth.api.ts": {
-    "mtime": 1796055577.1085305,
-    "seen": 1796056279.4056382,
-    "ast_hash": "cd9447bdd4e42ec16113abfeeb5140c3",
+    "mtime": 1796074390.4527068,
+    "seen": 1796074599.4668877,
+    "ast_hash": "62f9973f9c1b455e742730515d9a6323",
     "semantic_hash": ""
   },
   "apps/web/src/lib/bdms-inputs.test.ts": {
@@ -5184,9 +5184,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/Login.tsx": {
-    "mtime": 1796055577.1154501,
-    "seen": 1796056279.4057934,
-    "ast_hash": "89f9c548cfb808fec94aac40f9e49d58",
+    "mtime": 1796074410.7192483,
+    "seen": 1796074599.4699683,
+    "ast_hash": "c1143d84135c115d31a391c824ee2324",
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/ResetPassword.tsx": {
@@ -7335,6 +7335,12 @@
     "mtime": 1796070581.183856,
     "seen": 1796070661.7974846,
     "ast_hash": "a8cbeb3c9d392f246691a14ea896a7a5",
+    "semantic_hash": ""
+  },
+  "apps/web/src/pages/auth/RegisterCompany.tsx": {
+    "mtime": 1796074423.2300014,
+    "seen": 1796074599.4699707,
+    "ast_hash": "459e1896b1ad12f019c2dc98dd816bbd",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

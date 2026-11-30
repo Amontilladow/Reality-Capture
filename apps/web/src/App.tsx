@@ -15,6 +15,7 @@ const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
 const SelfSignup = lazy(() => import('./pages/auth/SelfSignup'));
+const RegisterCompany = lazy(() => import('./pages/auth/RegisterCompany'));
 const PendingApproval = lazy(() => import('./pages/PendingApproval'));
 const RfiExternalPage = lazy(() => import('./pages/RfiExternalPage'));
 const ProgressReportExternalPage = lazy(() => import('./pages/ProgressReportExternalPage'));
@@ -122,6 +123,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/signup" element={<SelfSignup />} />
+        <Route path="/register-company" element={<RegisterCompany />} />
 
         {/* No M4OS account, no session; the opaque token in the URL
             is the only credential. Deliberately outside ProtectedRoute/AppShell:

@@ -60,3 +60,18 @@ export function forgotPassword(email: string) {
 export function resetPassword(payload: { token: string; newPassword: string }) {
   return apiPost<{ message: string }>('/auth/reset-password', payload);
 }
+
+export interface RegisterCompanyPayload {
+  companyName: string;
+  slug: string;
+  adminEmail: string;
+  adminFirstName: string;
+  adminLastName: string;
+  adminPassword: string;
+}
+
+// Public: creates the company and its first account (Super Admin). Returns
+// no session; the page signs in with the same credentials right after.
+export function registerCompany(payload: RegisterCompanyPayload) {
+  return apiPost<unknown>('/company/register', payload);
+}

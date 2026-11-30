@@ -18,7 +18,7 @@ export class TenancyController {
   // the auth routes' self-signup, not the generic 100/min default.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  @ApiOperation({ summary: 'Register a new company — creates company_admin user and starts 30-day trial' })
+  @ApiOperation({ summary: 'Register a new company: creates its first user as super_admin on the full-access plan (no trial)' })
   async register(@Body() dto: RegisterCompanyDto) {
     // Check slug uniqueness before attempting insert
     const existing = await this.tenancy.findBySlug(dto.slug);
