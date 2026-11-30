@@ -177,6 +177,19 @@ export class SiteDrawingsController {
     return { data: await this.svc.listRevisions(u.companyId, pid, id), error: null };
   }
 
+  // Read-only, same contract as extract-fields above: never writes
+  // anything. Lets a drawing that fell back to its filename (an older,
+  // now-fixed extraction bug, or a genuinely unreadable file) be fixed in
+  // place by re-reading its own already-stored file, instead of
+  // requiring a fresh re-upload. The caller applies the result through
+  // PATCH :id (updateDrawing) once reviewed.
+  @Post(':id/re-extract')
+  @RequireCategoryAction('drawings', 'create', 'manage_project_records')
+  @ApiOperation({ summary: "Re-run field extraction against a drawing's current revision file, in place" })
+  async reExtractFields(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
+    return { data: await this.svc.reExtractFields(u.companyId, pid, id), error: null };
+  }
+
   // Correcting a mistake the extractor already made and nobody caught
   // before it left the Review Queue -- same capability resolveReview()
   // gives a reviewer, reachable here for a drawing already sitting

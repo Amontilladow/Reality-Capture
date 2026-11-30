@@ -12,7 +12,7 @@ import { NotificationsService, type NotificationPriority } from '../notification
 import { AiClientService } from '../ai-client/ai-client.service';
 import { isConfirmedCurrent, workflowStatusLabel } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
-import { extractDrawingFields } from './extraction/extract-drawing-fields';
+import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';
 import { resolveOrgMapping } from './extraction/org-mapping-lookup';
 import type { RegisterSiteDrawingDto } from './dto/register-drawing.dto';
 import type { RegisterSiteDrawingRevisionDto } from './dto/register-revision.dto';
@@ -88,6 +88,43 @@ export class SiteDrawingsService {
     await this.assertUploadedSizeWithinLimit(storageKey);
     const buffer = await this.storage.download(storageKey);
     const { fields } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, buffer, storageKey);
+    return fields;
+  }
+
+  // Re-runs extraction against a drawing's CURRENT revision file in place
+  // -- no re-upload needed. For when extraction was run against an older,
+  // buggier version of the engine (a drawing registered before an
+  // accuracy fix shipped, still sitting on the resulting fallback-to-
+  // filename drawingNumber/drawingTitle and 'UNVERIFIED' revisionNumber --
+  // see SiteDrawingImportProcessor's own fallback, UNVERIFIED_REVISION_
+  // NUMBER's comment). Read-only, same contract as extractFields(): never
+  // writes anything itself. A caller applies the (possibly corrected)
+  // result through updateDrawing(), same as a fresh extraction's result
+  // is only ever applied through registerDrawing() -- a human always
+  // confirms before this overwrites anything.
+  //
+  // Works for a revision with no local storageKey too (synced from an
+  // external source, e.g. BIM360/SharePoint/Aconex): resolves a read URL
+  // through that source's own adapter instead, the same path
+  // getAuthorizedDownloadUrl() already uses for viewing such a revision.
+  async reExtractFields(companyId: string, projectId: string, drawingId: string): Promise<ExtractedDrawingFields | null> {
+    await this.assertProjectBelongsToCompany(companyId, projectId);
+    const [drawing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`
+      SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}
+    `);
+    if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
+    if (!drawing.currentRevisionId) throw new BadRequestException('This drawing has no current revision to re-extract from.');
+
+    const [revision] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRevisionRow[]>`
+      SELECT * FROM site_drawing_revisions WHERE id = ${drawing.currentRevisionId}
+    `);
+    if (!revision) throw new NotFoundException(`Revision ${drawing.currentRevisionId} not found.`);
+
+    const readUrl = revision.storageKey
+      ? await this.storage.getReadUrl(revision.storageKey, 300)
+      : (await this.getAuthorizedFileFromSource(companyId, projectId, revision)).url;
+
+    const { fields } = await extractDrawingFieldsFromUrl(this.aiClient, companyId, projectId, readUrl, drawingId);
     return fields;
   }
 

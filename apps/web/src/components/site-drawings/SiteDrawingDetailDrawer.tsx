@@ -3,6 +3,7 @@ import aTrash from 'react-useanimations/lib/trash2';
 import aDownload from 'react-useanimations/lib/download';
 import aEdit from 'react-useanimations/lib/edit';
 import aBell from 'react-useanimations/lib/notification4';
+import aRefresh from 'react-useanimations/lib/refresh2';
 import { confirmDialog } from '../../store/confirm.store';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,8 +13,8 @@ import { apiErrorMessage } from '../../lib/api';
 import {
   getSiteDrawing, listSiteDrawingRevisions, getSiteDrawingDownloadUrl, setSiteDrawingWorkflowStatus,
   startOfflinePackage, completeOfflinePackage, removeOfflinePackage, listOfflinePackages, deleteSiteDrawing,
-  getSiteDrawingNotifyMe, setSiteDrawingNotifyMe,
-  SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus, type SiteDrawingRevision,
+  getSiteDrawingNotifyMe, setSiteDrawingNotifyMe, reExtractSiteDrawingFields,
+  SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus, type SiteDrawingRevision, type ExtractedDrawingFields,
 } from '../../lib/site-drawings.api';
 import { computeContentHash, saveOfflinePackage, deleteOfflinePackage } from '../../lib/site-drawings-offline';
 import { SiteDrawingPdfViewer } from './SiteDrawingPdfViewer';
@@ -39,6 +40,8 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const user = useAuthStore((s) => s.user);
   const [addRevisionOpen, setAddRevisionOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [reExtractPrefill, setReExtractPrefill] = useState<ExtractedDrawingFields | null>(null);
+  const [reExtractEmptyMessage, setReExtractEmptyMessage] = useState(false);
   const [tab, setTab] = useState<'viewer' | 'history'>('viewer');
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [viewingRevision, setViewingRevision] = useState<SiteDrawingRevision | null>(null);
@@ -72,6 +75,20 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
     mutationFn: (notify: boolean) => setSiteDrawingNotifyMe(projectId, drawingId, notify),
     onSuccess: (result) => {
       queryClient.setQueryData(['site-drawing-notify-me', projectId, drawingId], result);
+    },
+  });
+
+  // Re-reads the drawing's own already-stored file against the CURRENT
+  // extraction engine -- for a drawing still sitting on an older,
+  // now-fixed extraction bug's output (or whose file genuinely couldn't
+  // be read and fell back to its filename). Read-only on the server;
+  // a non-null result opens the Edit modal pre-filled for review, never
+  // applied automatically.
+  const reExtractMutation = useMutation({
+    mutationFn: () => reExtractSiteDrawingFields(projectId, drawingId),
+    onSuccess: (fields) => {
+      setReExtractEmptyMessage(!fields);
+      if (fields) setReExtractPrefill(fields);
     },
   });
 
@@ -167,6 +184,14 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               >
                 {notifyMeQuery.data?.notifying === false ? 'Notifications muted' : 'Notify me'}
               </AnimatedButton>
+              <AnimatedButton animation={aRefresh} interaction="hover"
+                onClick={() => { setReExtractEmptyMessage(false); reExtractMutation.mutate(); }}
+                disabled={reExtractMutation.isPending}
+                title="Re-read this drawing's own stored file with the current extraction engine"
+                className="btn-secondary"
+              >
+                {reExtractMutation.isPending ? 'Re-extracting…' : 'Re-extract'}
+              </AnimatedButton>
               <AnimatedButton animation={aEdit} interaction="hover"
                 onClick={() => setEditOpen(true)}
                 className="btn-secondary"
@@ -183,6 +208,8 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             </div>
             {deleteMutation.isError && <p className="field-error">{apiErrorMessage(deleteMutation.error)}</p>}
             {notifyMeMutation.isError && <p className="field-error">{apiErrorMessage(notifyMeMutation.error)}</p>}
+            {reExtractMutation.isError && <p className="field-error">{apiErrorMessage(reExtractMutation.error)}</p>}
+            {reExtractEmptyMessage && <p className="text-xs text-ink-500">Couldn't confidently read anything new from this file -- nothing changed.</p>}
 
             {revision && needsApprovalWarning(revision.workflowStatus) && (
               <div className="panel p-4 border border-warn/40 bg-warn/5 text-xs text-ink-100">
@@ -301,8 +328,14 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       {addRevisionOpen && drawing && (
         <AddRevisionModal open onClose={() => setAddRevisionOpen(false)} projectId={projectId} drawingId={drawingId} drawingTitle={drawing.drawingTitle} />
       )}
-      {editOpen && drawing && (
-        <EditSiteDrawingModal open onClose={() => setEditOpen(false)} projectId={projectId} drawing={drawing} />
+      {(editOpen || reExtractPrefill) && drawing && (
+        <EditSiteDrawingModal
+          open onClose={() => { setEditOpen(false); setReExtractPrefill(null); }}
+          projectId={projectId} drawing={drawing}
+          prefill={reExtractPrefill ? {
+            drawingNumber: reExtractPrefill.drawingNumber, drawingTitle: reExtractPrefill.drawingTitle, revisionNumber: reExtractPrefill.revisionNumber,
+          } : undefined}
+        />
       )}
     </>
   );

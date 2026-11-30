@@ -96,6 +96,13 @@ export async function uploadSiteDrawingFile(projectId: string, file: File, onPro
 export const extractSiteDrawingFields = (projectId: string, storageKey: string) =>
   apiPost<ExtractedDrawingFields | null>(`${base(projectId)}/extract-fields`, { storageKey });
 
+// Re-runs extraction against a drawing's CURRENT revision file in place --
+// no re-upload needed. For a drawing that fell back to its filename (an
+// older, now-fixed extraction bug, or a genuinely unreadable file).
+// Returns null (not an error) when nothing could be confidently read.
+export const reExtractSiteDrawingFields = (projectId: string, drawingId: string) =>
+  apiPost<ExtractedDrawingFields | null>(`${base(projectId)}/${drawingId}/re-extract`, {});
+
 // The 3-step upload flow every other upload in this app uses (get a
 // presigned URL, PUT the file straight to storage, then register the
 // metadata); see drawings.api.ts's uploadDrawing() for the pattern this

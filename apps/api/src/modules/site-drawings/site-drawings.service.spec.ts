@@ -398,6 +398,53 @@ describe('SiteDrawingsService', () => {
     });
   });
 
+  describe('reExtractFields', () => {
+    it('404s when the drawing does not exist in this project', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([]), // SELECT drawing -- nothing found
+      ]);
+      await expect(svc.reExtractFields(companyId, projectId, drawingId)).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects a drawing with no current revision at all', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        single([{ id: drawingId, currentRevisionId: null }]),
+      ]);
+      await expect(svc.reExtractFields(companyId, projectId, drawingId)).rejects.toThrow(BadRequestException);
+    });
+
+    it('re-extracts against a LOCALLY stored revision by resolving a fresh read URL from its storageKey', async () => {
+      const { svc, storage, extractDrawingStructure } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([{ id: drawingId, currentRevisionId: 'revision-1' }]), // SELECT drawing
+        single([{ id: 'revision-1', storageKey: 'documents/rev01.pdf' }]), // SELECT revision
+      ]);
+      extractDrawingStructure.mockResolvedValue({
+        pageCount: 1, pageWidth: 2000, pageHeight: 1500, pageRotationDegrees: 0,
+        regions: [], wholePageNativeText: 'DRAWING NO: M19-M4C-C0-PW-AX-SD-05729\nREV: 00\nTITLE: BS 60 & 90 Min Fire Rated', wholePageOcrText: null, wholePageOcrConfidence: null,
+      });
+
+      const fields = await svc.reExtractFields(companyId, projectId, drawingId);
+
+      expect(storage.getReadUrl).toHaveBeenCalledWith('documents/rev01.pdf', 300);
+      expect(fields?.drawingNumber).toBe('M19-M4C-C0-PW-AX-SD-05729');
+      expect(fields?.revisionNumber).toBe('00');
+      expect(fields?.drawingTitle).toBe('BS 60 & 90 Min Fire Rated');
+    });
+
+    it('rejects a revision with no local storageKey, synced from a source with no proxied-download support (e.g. BIM360/Aconex -- no adapter registered at all)', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([{ id: drawingId, currentRevisionId: 'revision-1' }]), // SELECT drawing
+        single([{ id: 'revision-1', storageKey: null, drawingId, sourceRevisionId: null }]), // SELECT revision -- no local file
+        single([{ id: drawingId, sourceProvider: 'bim360', sourceFileId: 'ext-123' }]), // getAuthorizedFileFromSource's own SELECT drawing
+      ]);
+      await expect(svc.reExtractFields(companyId, projectId, drawingId)).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('listDrawings', () => {
     // Bug: SiteDrawingHubPage.tsx's filter bar represents "no filter" as
     // '' (a controlled Listbox/search-input convention), not undefined,
