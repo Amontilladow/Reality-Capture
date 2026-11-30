@@ -1,10 +1,8 @@
-/** The app's icon mark (public/logo-mark.png): the official silver ribbon
- * R over its planet horizon, cropped from the brand artwork
- * (public/branding/reality-capture-hero.webp) with the horizon lit in
- * Cherry Red on a Jet Black tile. Rendered as an iOS-style squircle (30%
- * corner radius). favicon.png and apple-touch-icon.png are the same tile at
- * their sizes. A faint ring keeps the Jet Black tile's edge visible on the
- * dark theme's Jet Black canvas, where it would otherwise dissolve. */
+/** The app's icon mark (public/logo-mark.png): the M4OS gold and silver
+ * ribbon R over its planet horizon, cropped from the official brand
+ * sheet. Rendered as an iOS-style squircle (30% corner radius). favicon.png and apple-touch-icon.png are a tighter crop of the
+ * same symbol at their sizes. A faint ring keeps the dark tile's edge
+ * visible on the dark theme's Jet Black canvas. */
 export function LogoMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <img

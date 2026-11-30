@@ -4368,9 +4368,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/LogoMark.tsx": {
-    "mtime": 1796056870.8852417,
-    "seen": 1796056940.980313,
-    "ast_hash": "ebc04b4af54cfd17f02be057cd4104ca",
+    "mtime": 1796057062.3334825,
+    "seen": 1796057068.5770073,
+    "ast_hash": "5c3953f92fc92e17453d063ca6557305",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/Modal.test.tsx": {
@@ -5976,9 +5976,9 @@
     "semantic_hash": ""
   },
   "apps/web/public/apple-touch-icon.png": {
-    "mtime": 1796055577.0975428,
-    "seen": 1796056279.405979,
-    "ast_hash": "99dd642349384de8117e63dee3e7a6f4",
+    "mtime": 1796057022.7074912,
+    "seen": 1796057068.583615,
+    "ast_hash": "9e815c55e377df82a41138a6dd3c6f0b",
     "semantic_hash": ""
   },
   "apps/web/public/branding/reality-capture-hero.webp": {
@@ -5988,15 +5988,15 @@
     "semantic_hash": ""
   },
   "apps/web/public/favicon.png": {
-    "mtime": 1796055577.0977585,
-    "seen": 1796056279.4059854,
-    "ast_hash": "bc0007c8003528742eb34dc1e55bbcf3",
+    "mtime": 1796057022.712991,
+    "seen": 1796057068.5837018,
+    "ast_hash": "07ff1362b4eeb9c1c760df8951e0e6f3",
     "semantic_hash": ""
   },
   "apps/web/public/logo-mark.png": {
-    "mtime": 1796055577.0977585,
-    "seen": 1796056279.4059863,
-    "ast_hash": "ed95c39f76562b51286df3f37dc0ebdc",
+    "mtime": 1796057022.639491,
+    "seen": 1796057068.5837035,
+    "ast_hash": "1afd00c04a0b009af62ed70c69b26b4b",
     "semantic_hash": ""
   },
   "apps/web/public/og-image.png": {

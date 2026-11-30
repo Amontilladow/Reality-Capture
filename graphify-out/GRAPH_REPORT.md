@@ -1,7 +1,7 @@
 # Graph Report - Reality-Capture  (2026-11-30)
 
 ## Corpus Check
-- 1275 files · ~912,633 words
+- 1275 files · ~912,619 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 38 file(s) not represented in the graph (top: .dxf 13, (none) 12, .example 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1ff2d24c`
+- Built from commit: `94fc4958`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1762,7 +1762,7 @@ Cohesion: 0.03
 Nodes (36): CryptoModule, CompanyId, IS_PUBLIC_KEY, Public(), FEATURE_KEY, RequireFeature(), Roles(), ROLES_KEY (+28 more)
 
 ## Knowledge Gaps
-- **7 isolated node(s):** `expo/tsconfig.base`, `RFC-5322`, `RFC-6068`, `m4adm`, `RFC-2822` (+2 more)
+- **7 isolated node(s):** `RFC-2822`, `RFC-2822`, `expo/tsconfig.base`, `RFC-5322`, `RFC-6068` (+2 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3913 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **76 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1770,16 +1770,16 @@ Nodes (36): CryptoModule, CompanyId, IS_PUBLIC_KEY, Public(), FEATURE_KEY, Requi
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `uploadAndCreateGisPrepJob()` connect `GisPrepPage.tsx` to `export/__init__.py`, `apiPost`?**
-  _High betweenness centrality (0.171) - this node is a cross-community bridge._
-- **What connects `expo/tsconfig.base`, `RFC-5322`, `RFC-6068` to the rest of the system?**
+  _High betweenness centrality (0.192) - this node is a cross-community bridge._
+- **What connects `RFC-2822`, `RFC-2822`, `expo/tsconfig.base` to the rest of the system?**
   _7 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
   _Cohesion score 0.051986896453496655 - nodes in this community are weakly interconnected._
 - **Why does `1. The 30 MB upload limit (implemented)` connect `export/__init__.py` to `GisPrepPage.tsx`?**
-  _High betweenness centrality (0.171) - this node is a cross-community bridge._
+  _High betweenness centrality (0.192) - this node is a cross-community bridge._
 - **Should `CompanyExecutiveBriefing.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.07446808510638298 - nodes in this community are weakly interconnected._
 - **Why does `JobWorkspace` connect `export/__init__.py` to `pipeline.py`, `convert/__init__.py`, `cli.py`?**
-  _High betweenness centrality (0.170) - this node is a cross-community bridge._
+  _High betweenness centrality (0.190) - this node is a cross-community bridge._
 - **Should `IssuesService` be split into smaller, more focused modules?**
   _Cohesion score 0.05403348554033485 - nodes in this community are weakly interconnected._
