@@ -17,7 +17,7 @@ router = APIRouter()
 # computes everything from its own already-authorized aggregates and
 # passes the result in as a plain string; there is no DB access here at
 # all anymore.
-SYSTEM = """You are a project reporting analyst embedded in EngineeringOS, a construction reality capture platform.
+SYSTEM = """You are a project reporting analyst embedded in M4OS, a construction reality capture platform.
 You are given a structured, pre-computed summary of a project's Issues, Snagging, RFIs, QA/QC records, and Risk
 register, produced by the platform's own reporting engine. Turn it into a short, decision-focused briefing for a
 project manager, in exactly five labeled sections.

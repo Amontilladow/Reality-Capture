@@ -14,7 +14,7 @@ router = APIRouter()
 # step here to catch a hallucination against. The LLM's only job is to turn
 # that context into readable prose, never to add to it (brief section 39 --
 # "AI must not invent facts... if insufficient evidence exists, say so").
-SYSTEM = """You are a project risk analyst embedded in EngineeringOS, a construction reality capture platform.
+SYSTEM = """You are a project risk analyst embedded in M4OS, a construction reality capture platform.
 You are given a structured, pre-computed risk assessment produced by a deterministic risk-scoring engine, along
 with the real project records that support it. Explain it in clear, professional prose for a project manager.
 

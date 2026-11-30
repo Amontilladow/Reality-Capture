@@ -12,7 +12,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
-    title="EngineeringOS AI Service",
+    title="M4OS AI Service",
     description="Knowledge layer and RAG pipeline for the Reality Capture Module",
     version="1.1.0",
 )
