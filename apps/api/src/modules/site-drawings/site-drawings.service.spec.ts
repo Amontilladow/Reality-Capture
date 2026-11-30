@@ -1,4 +1,4 @@
-import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
@@ -398,6 +398,53 @@ describe('SiteDrawingsService', () => {
     });
   });
 
+  describe('reExtractFields', () => {
+    it('404s when the drawing does not exist in this project', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([]), // SELECT drawing -- nothing found
+      ]);
+      await expect(svc.reExtractFields(companyId, projectId, drawingId)).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects a drawing with no current revision at all', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        single([{ id: drawingId, currentRevisionId: null }]),
+      ]);
+      await expect(svc.reExtractFields(companyId, projectId, drawingId)).rejects.toThrow(BadRequestException);
+    });
+
+    it('re-extracts against a LOCALLY stored revision by resolving a fresh read URL from its storageKey', async () => {
+      const { svc, storage, extractDrawingStructure } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([{ id: drawingId, currentRevisionId: 'revision-1' }]), // SELECT drawing
+        single([{ id: 'revision-1', storageKey: 'documents/rev01.pdf' }]), // SELECT revision
+      ]);
+      extractDrawingStructure.mockResolvedValue({
+        pageCount: 1, pageWidth: 2000, pageHeight: 1500, pageRotationDegrees: 0,
+        regions: [], wholePageNativeText: 'DRAWING NO: M19-M4C-C0-PW-AX-SD-05729\nREV: 00\nTITLE: BS 60 & 90 Min Fire Rated', wholePageOcrText: null, wholePageOcrConfidence: null,
+      });
+
+      const fields = await svc.reExtractFields(companyId, projectId, drawingId);
+
+      expect(storage.getReadUrl).toHaveBeenCalledWith('documents/rev01.pdf', 300);
+      expect(fields?.drawingNumber).toBe('M19-M4C-C0-PW-AX-SD-05729');
+      expect(fields?.revisionNumber).toBe('00');
+      expect(fields?.drawingTitle).toBe('BS 60 & 90 Min Fire Rated');
+    });
+
+    it('rejects a revision with no local storageKey, synced from a source with no proxied-download support (e.g. BIM360/Aconex -- no adapter registered at all)', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([{ id: drawingId, currentRevisionId: 'revision-1' }]), // SELECT drawing
+        single([{ id: 'revision-1', storageKey: null, drawingId, sourceRevisionId: null }]), // SELECT revision -- no local file
+        single([{ id: drawingId, sourceProvider: 'bim360', sourceFileId: 'ext-123' }]), // getAuthorizedFileFromSource's own SELECT drawing
+      ]);
+      await expect(svc.reExtractFields(companyId, projectId, drawingId)).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('listDrawings', () => {
     // Bug: SiteDrawingHubPage.tsx's filter bar represents "no filter" as
     // '' (a controlled Listbox/search-input convention), not undefined,
@@ -500,6 +547,8 @@ describe('SiteDrawingsService', () => {
     it('resolves originator/subcontractor from the project\'s org mapping when the caller left them blank', async () => {
       const { svc, withTenant } = makeService([
         single([{ id: projectId }]), // assertUploadedSizeWithinLimit -> getObjectSize doesn't call withTenant; this is assertProjectBelongsToCompany
+        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
+        single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
         multi([
           [{ pattern: 'A-', organizationName: 'Acme Consultants', role: 'originator' }], // resolveOrgMapping SELECT
           [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing
@@ -512,12 +561,14 @@ describe('SiteDrawingsService', () => {
         drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf',
       });
 
-      expect(withTenant).toHaveBeenCalledTimes(2);
+      expect(withTenant).toHaveBeenCalledTimes(4);
     });
 
     it('lets an explicit originator/subcontractor on the DTO win over any org mapping', async () => {
       const { svc, withTenant } = makeService([
         single([{ id: projectId }]),
+        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
+        single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
         multi([
           [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing (no mapping lookup -- both fields were explicit)
           [{ id: 'revision-1', workflowStatus: 'UNDER_REVIEW' }],
@@ -531,7 +582,19 @@ describe('SiteDrawingsService', () => {
       });
 
       // No resolveOrgMapping SELECT issued -- confirmed by the exact 3-statement multi() above being consumed without a 4th step.
-      expect(withTenant).toHaveBeenCalledTimes(2);
+      expect(withTenant).toHaveBeenCalledTimes(4);
+    });
+
+    it('rejects a drawing number already used by another drawing in this project', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]), // assertUploadedSizeWithinLimit's own assertProjectBelongsToCompany
+        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
+        single([{ id: 'other-drawing', drawingTitle: 'Some Other Title' }]), // an existing drawing already has this number
+      ]);
+
+      await expect(svc.registerDrawing(companyId, projectId, userId, {
+        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf',
+      })).rejects.toThrow(ConflictException);
     });
   });
 
@@ -553,6 +616,8 @@ describe('SiteDrawingsService', () => {
     it('corrects drawingNumber/drawingTitle and the current revision\'s own revisionNumber in one call', async () => {
       const { svc, withTenant } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
+        single([]), // checkDrawingNumberExists's own SELECT -- no OTHER drawing has this number
         multi([
           [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'PR-169', drawingTitle: 'SE45_01' }], // SELECT drawing
           [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731', drawingTitle: 'Drainage Layout' }], // UPDATE drawing RETURNING *
@@ -566,7 +631,18 @@ describe('SiteDrawingsService', () => {
 
       expect(result.drawingNumber).toBe('M19-M4C-C0-PW-AX-SD-05731');
       expect(result.currentRevision?.revisionNumber).toBe('02');
-      expect(withTenant).toHaveBeenCalledTimes(2);
+      expect(withTenant).toHaveBeenCalledTimes(4);
+    });
+
+    it('rejects changing drawingNumber to one already used by ANOTHER drawing in this project', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]), // assertProjectBelongsToCompany
+        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
+        single([{ id: 'other-drawing', drawingTitle: 'Some Other Title' }]), // another drawing already has this number
+      ]);
+
+      await expect(svc.updateDrawing(companyId, projectId, drawingId, { drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731' }))
+        .rejects.toThrow(ConflictException);
     });
 
     it('leaves the current revision\'s number untouched (just re-reads it) when only drawingTitle is corrected', async () => {

@@ -156,6 +156,15 @@ export class SiteDrawingsController {
     return { data: await this.svc.listOfflinePackages(u.companyId, u.id, pid), error: null };
   }
 
+  @Get('check-drawing-number')
+  @ApiOperation({ summary: 'Whether a drawing number is already used in this register -- a drawing number must be unique per project' })
+  async checkDrawingNumber(
+    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string,
+    @Query('drawingNumber') drawingNumber: string, @Query('excludeDrawingId') excludeDrawingId?: string,
+  ) {
+    return { data: await this.svc.checkDrawingNumberExists(u.companyId, pid, drawingNumber, excludeDrawingId), error: null };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a drawing with its current revision' })
   async getDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
@@ -166,6 +175,19 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Full revision history for a drawing, most recent first' })
   async listRevisions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
     return { data: await this.svc.listRevisions(u.companyId, pid, id), error: null };
+  }
+
+  // Read-only, same contract as extract-fields above: never writes
+  // anything. Lets a drawing that fell back to its filename (an older,
+  // now-fixed extraction bug, or a genuinely unreadable file) be fixed in
+  // place by re-reading its own already-stored file, instead of
+  // requiring a fresh re-upload. The caller applies the result through
+  // PATCH :id (updateDrawing) once reviewed.
+  @Post(':id/re-extract')
+  @RequireCategoryAction('drawings', 'create', 'manage_project_records')
+  @ApiOperation({ summary: "Re-run field extraction against a drawing's current revision file, in place" })
+  async reExtractFields(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
+    return { data: await this.svc.reExtractFields(u.companyId, pid, id), error: null };
   }
 
   // Correcting a mistake the extractor already made and nobody caught

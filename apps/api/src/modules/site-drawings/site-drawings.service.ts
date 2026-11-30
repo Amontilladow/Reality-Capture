@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
@@ -12,7 +12,7 @@ import { NotificationsService, type NotificationPriority } from '../notification
 import { AiClientService } from '../ai-client/ai-client.service';
 import { isConfirmedCurrent, workflowStatusLabel } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
-import { extractDrawingFields } from './extraction/extract-drawing-fields';
+import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';
 import { resolveOrgMapping } from './extraction/org-mapping-lookup';
 import type { RegisterSiteDrawingDto } from './dto/register-drawing.dto';
 import type { RegisterSiteDrawingRevisionDto } from './dto/register-revision.dto';
@@ -91,9 +91,47 @@ export class SiteDrawingsService {
     return fields;
   }
 
+  // Re-runs extraction against a drawing's CURRENT revision file in place
+  // -- no re-upload needed. For when extraction was run against an older,
+  // buggier version of the engine (a drawing registered before an
+  // accuracy fix shipped, still sitting on the resulting fallback-to-
+  // filename drawingNumber/drawingTitle and 'UNVERIFIED' revisionNumber --
+  // see SiteDrawingImportProcessor's own fallback, UNVERIFIED_REVISION_
+  // NUMBER's comment). Read-only, same contract as extractFields(): never
+  // writes anything itself. A caller applies the (possibly corrected)
+  // result through updateDrawing(), same as a fresh extraction's result
+  // is only ever applied through registerDrawing() -- a human always
+  // confirms before this overwrites anything.
+  //
+  // Works for a revision with no local storageKey too (synced from an
+  // external source, e.g. BIM360/SharePoint/Aconex): resolves a read URL
+  // through that source's own adapter instead, the same path
+  // getAuthorizedDownloadUrl() already uses for viewing such a revision.
+  async reExtractFields(companyId: string, projectId: string, drawingId: string): Promise<ExtractedDrawingFields | null> {
+    await this.assertProjectBelongsToCompany(companyId, projectId);
+    const [drawing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`
+      SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}
+    `);
+    if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
+    if (!drawing.currentRevisionId) throw new BadRequestException('This drawing has no current revision to re-extract from.');
+
+    const [revision] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRevisionRow[]>`
+      SELECT * FROM site_drawing_revisions WHERE id = ${drawing.currentRevisionId}
+    `);
+    if (!revision) throw new NotFoundException(`Revision ${drawing.currentRevisionId} not found.`);
+
+    const readUrl = revision.storageKey
+      ? await this.storage.getReadUrl(revision.storageKey, 300)
+      : (await this.getAuthorizedFileFromSource(companyId, projectId, revision)).url;
+
+    const { fields } = await extractDrawingFieldsFromUrl(this.aiClient, companyId, projectId, readUrl, drawingId);
+    return fields;
+  }
+
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(dto.storageKey);
+    await this.assertDrawingNumberAvailable(companyId, projectId, dto.drawingNumber);
 
     return this.db.withTenant(companyId, async (sql) => {
       // An explicit value on the DTO always wins; only resolved from the
@@ -374,6 +412,9 @@ export class SiteDrawingsService {
       throw new BadRequestException('Provide at least one field to update.');
     }
     await this.assertProjectBelongsToCompany(companyId, projectId);
+    if (dto.drawingNumber !== undefined) {
+      await this.assertDrawingNumberAvailable(companyId, projectId, dto.drawingNumber, drawingId);
+    }
     return this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
@@ -763,6 +804,48 @@ export class SiteDrawingsService {
         requiringAttention: Number(counts.requiringAttention), recentRevisionActivity: Number(recentRevisionActivity),
       };
     });
+  }
+
+  // A drawing number identifies a drawing -- it must never collide with
+  // ANOTHER drawing already in this project's register, regardless of
+  // whether its title or revision also happen to match (a differing
+  // title on a repeated number is still invalid: it means the number was
+  // mistyped, not that two different drawings may legitimately share
+  // one). Scoped case-insensitively and trimmed, so "S-101", "s-101" and
+  // " S-101 " are all read as the same number. Project-scoped only (not
+  // company-wide): different projects reusing the same numbering
+  // convention by coincidence is normal and not a collision.
+  //
+  // Application-level only, not a DB unique constraint: adding one now
+  // would risk failing the migration outright against any project that
+  // already has a pre-existing duplicate sitting in its register from
+  // before this check existed. This still fully blocks every NEW
+  // duplicate from here on, at both the single-drawing register/edit
+  // forms (registerDrawing/updateDrawing) and the live frontend check
+  // (checkDrawingNumberExists, used as a user types a number) -- the
+  // bulk ZIP/PDF import path's own identity-match/conflict-review system
+  // is untouched, since that's an existing, more nuanced reconciliation
+  // flow, not an unchecked gap like these two forms were.
+  async checkDrawingNumberExists(
+    companyId: string, projectId: string, drawingNumber: string, excludeDrawingId?: string,
+  ): Promise<{ exists: boolean; existingDrawingId?: string; existingTitle?: string }> {
+    await this.assertProjectBelongsToCompany(companyId, projectId);
+    const [existing] = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingTitle: string }[]>`
+      SELECT id, drawing_title FROM site_drawings
+      WHERE project_id = ${projectId} AND lower(drawing_number) = lower(${drawingNumber.trim()})
+        AND (${excludeDrawingId ?? null}::uuid IS NULL OR id != ${excludeDrawingId ?? null})
+    `);
+    return existing ? { exists: true, existingDrawingId: existing.id, existingTitle: existing.drawingTitle } : { exists: false };
+  }
+
+  private async assertDrawingNumberAvailable(companyId: string, projectId: string, drawingNumber: string, excludeDrawingId?: string): Promise<void> {
+    const { exists, existingTitle } = await this.checkDrawingNumberExists(companyId, projectId, drawingNumber, excludeDrawingId);
+    if (exists) {
+      throw new ConflictException(
+        `Drawing number "${drawingNumber}" is already in this register ("${existingTitle}"). `
+        + 'A drawing number must be unique -- to add a new version of that drawing, use "Add Revision" on it instead of registering a new one.',
+      );
+    }
   }
 
   private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {

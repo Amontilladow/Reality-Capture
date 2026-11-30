@@ -83,19 +83,24 @@ function regionSource(runs: TextRun[]): 'embedded_text' | 'ocr' {
 // anywhere here degrades to a null result (manual entry required),
 // never thrown: an extraction failure must not block a drawing from
 // being registered.
-export async function extractDrawingFields(
-  storage: StorageService,
+// Core extraction logic, taking an already-resolved read URL rather than
+// resolving one itself -- lets a caller whose file isn't addressable by a
+// local storageKey (SiteDrawingsService.reExtractFields(), for a revision
+// synced from an external source with no locally stored bytes) reuse the
+// exact same matching pipeline as a locally-stored upload, by resolving
+// its own URL (the source adapter's getAuthorizedFile()) first. The
+// storageKey-based extractDrawingFields() below is a thin wrapper over
+// this for the two existing local-storage callers.
+export async function extractDrawingFieldsFromUrl(
   aiClient: AiClientService,
   companyId: string,
   projectId: string,
-  storageKey: string,
-  buffer: Buffer,
+  readUrl: string,
   label: string,
 ): Promise<DrawingFieldsExtractionResult> {
   let fields: ExtractedDrawingFields | null = null;
   let pageCount: number | null = null;
   try {
-    const readUrl = await storage.getReadUrl(storageKey, 300);
     const result = await aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1);
     pageCount = result.pageCount;
 
@@ -144,4 +149,28 @@ export async function extractDrawingFields(
   }
 
   return { fields, pageCount };
+}
+
+// Thin wrapper over extractDrawingFieldsFromUrl() for the two existing
+// callers whose file DOES live in local storage (SiteDrawingsService.
+// extractFields(), SiteDrawingImportProcessor): resolves the storageKey
+// to a read URL itself, same contract as before this split existed.
+// `buffer` is accepted but never used -- kept only so neither existing
+// call site needs to change.
+export async function extractDrawingFields(
+  storage: StorageService,
+  aiClient: AiClientService,
+  companyId: string,
+  projectId: string,
+  storageKey: string,
+  _buffer: Buffer,
+  label: string,
+): Promise<DrawingFieldsExtractionResult> {
+  try {
+    const readUrl = await storage.getReadUrl(storageKey, 300);
+    return await extractDrawingFieldsFromUrl(aiClient, companyId, projectId, readUrl, label);
+  } catch (err) {
+    logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+    return { fields: null, pageCount: null };
+  }
 }
