@@ -30,3 +30,20 @@ export function BrandLockup({ size = 'lg' }: { size?: 'md' | 'lg' }) {
     </div>
   );
 }
+
+/** The M4OS wordmark. Brand rule: the "4" carries the gold of the R
+ * symbol's ribbon, a fixed brand colour that does not follow the theme. */
+export function Wordmark({ className = '' }: { className?: string }) {
+  return (
+    <span className={`font-semibold tracking-tight text-ink-100 ${className}`} aria-label="M4OS">
+      M
+      <span
+        aria-hidden="true"
+        className="bg-gradient-to-b from-[#FBD13F] via-[#E8AC15] to-[#C07E0B] bg-clip-text text-transparent"
+      >
+        4
+      </span>
+      OS
+    </span>
+  );
+}
