@@ -1,20 +1,36 @@
+import { useThemeStore } from '../../store/theme.store';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { LiquidLogo } from './liquid/LiquidLogo';
 
 // The brand visual shared by the auth screens and the public landing page:
-// the official artwork (public/branding/reality-capture-hero.webp) on its
-// own black field, with floating capability chips in the dashboard theme.
-// The right-hand visual: the brand artwork on its own black field, full
-// width at its natural aspect (never cropped, so the full wordmark always
-// shows) with its top and bottom edges faded into the field, and chips
-// naming what the product actually does; no invented meetings or people.
+// a real project photo behind the mark, darkened at top and bottom (where
+// the chips sit) so every existing white-text element keeps the same
+// contrast it always had, with floating capability chips in the dashboard
+// theme. The photo itself follows the site's own light/dark toggle (not a
+// separate "panel theme") -- reality-capture-hero-dark.webp at night,
+// reality-capture-hero-light.webp by day; same crop, same treatment,
+// different time of day, so the panel never feels like a different mode
+// of its own.
 export function BrandPanel({ className = '', showThemeToggle = true }: { className?: string; showThemeToggle?: boolean }) {
+  const theme = useThemeStore((s) => s.theme);
+  const backgroundImage = theme === 'light' ? '/branding/reality-capture-hero-light.webp' : '/branding/reality-capture-hero-dark.webp';
+
   return (
     <div className={`relative rounded-[2.5rem] overflow-hidden bg-black ${className}`}>
-      {/* The ribbon R as liquid metal (paper-design/liquid-logo shader), with
+      <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${backgroundImage})` }} />
+      {/* Same role a solid black field used to play: keeps every chip and
+          the wordmark at their original contrast regardless of which photo
+          (or which part of it) sits underneath. Darkest at top and bottom,
+          where the chips actually are; the middle band (behind the mark
+          and wordmark) is left lighter on purpose so the photo still reads
+          as a real place, not just a tinted backdrop. */}
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/55 to-black/85" />
+
+      {/* The ribbon R as liquid glass (paper-design/liquid-logo shader, recoloured
+          from its original chrome tones to a cool, translucent glass palette), with
           the wordmark and tagline set as real text beneath it. */}
       <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
-        <LiquidLogo highlight="--rc-metal-hi" shadow="--rc-metal-lo" className="w-52 h-52 sm:w-60 sm:h-60" label="Reality Capture logo" />
+        <LiquidLogo highlight="#EAF6FF" shadow="#123A4D" className="w-52 h-52 sm:w-60 sm:h-60" label="Reality Capture logo" />
         <p className="mt-2 text-2xl sm:text-3xl tracking-[0.35em] text-white">
           <span className="font-light">REALITY</span> <span className="font-semibold">CAPTURE</span>
         </p>
