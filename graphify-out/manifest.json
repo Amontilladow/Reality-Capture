@@ -4368,9 +4368,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/LogoMark.tsx": {
-    "mtime": 1796056239.947638,
-    "seen": 1796056279.405564,
-    "ast_hash": "8a09525d39103cb8c91cdf0bea3746ed",
+    "mtime": 1796056870.8852417,
+    "seen": 1796056940.980313,
+    "ast_hash": "ebc04b4af54cfd17f02be057cd4104ca",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/Modal.test.tsx": {
@@ -5034,9 +5034,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/ProgressReportExternalPage.tsx": {
-    "mtime": 1796056239.8954446,
-    "seen": 1796056279.4057636,
-    "ast_hash": "3ec524e96b932e7270e6859f266abb82",
+    "mtime": 1796056870.8856099,
+    "seen": 1796056940.9833117,
+    "ast_hash": "aaaba26f0547845008ddf9c30cc4cb3c",
     "semantic_hash": ""
   },
   "apps/web/src/pages/ProgressReportPage.tsx": {
@@ -5058,9 +5058,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/PublicLandingPage.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.4057682,
-    "ast_hash": "a313ba0d95a7fe7b64fd07efb2d6461b",
+    "mtime": 1796056873.9866304,
+    "seen": 1796056940.9833717,
+    "ast_hash": "f2d11d5a2cb40ba98dfdb7ba6df41854",
     "semantic_hash": ""
   },
   "apps/web/src/pages/QaInspectionsPage.tsx": {
@@ -5100,9 +5100,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/RfiExternalPage.tsx": {
-    "mtime": 1796056239.8954446,
-    "seen": 1796056279.405776,
-    "ast_hash": "711550d81ee7ce8cb138277f3e54398b",
+    "mtime": 1796056870.886839,
+    "seen": 1796056940.983487,
+    "ast_hash": "c4d71c10826c6bb3551b90e72d576489",
     "semantic_hash": ""
   },
   "apps/web/src/pages/RfisLandingPage.tsx": {
@@ -5172,9 +5172,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AuthLayout.tsx": {
-    "mtime": 1796055577.1154501,
-    "seen": 1796056279.4057913,
-    "ast_hash": "4f8271eb4994152291688876d4ee7549",
+    "mtime": 1796056873.9888551,
+    "seen": 1796056940.983713,
+    "ast_hash": "beee43d9d879164e6eccf27e01c88e9d",
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/ForgotPassword.tsx": {
@@ -6042,9 +6042,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/brand/BrandPanel.tsx": {
-    "mtime": 1796055577.1025565,
-    "seen": 1796056279.4054585,
-    "ast_hash": "ac86642698e23fe9338ce08babe2d3da",
+    "mtime": 1796056870.8872724,
+    "seen": 1796056940.9785686,
+    "ast_hash": "11c2e016bf37bd37dc08bf73c84e99cf",
     "semantic_hash": ""
   },
   "apps/web/src/components/brand/liquid/LiquidLogo.test.tsx": {
@@ -6114,9 +6114,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/DocumentExternalPage.tsx": {
-    "mtime": 1796056239.8954446,
-    "seen": 1796056279.4057477,
-    "ast_hash": "0e2e64c48d5ad2d6f8fd11b5b1dd16cd",
+    "mtime": 1796056870.8865123,
+    "seen": 1796056940.9830837,
+    "ast_hash": "29452d58efd5b966c57092af122bedb0",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/MobileFold.test.tsx": {

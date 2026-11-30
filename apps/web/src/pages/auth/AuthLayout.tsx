@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { BrandLockup } from '../../components/ui/LogoMark';
+import { BrandLockup, Wordmark } from '../../components/ui/LogoMark';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { BrandPanel } from '../../components/brand/BrandPanel';
 
@@ -31,7 +31,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
           </div>
         </div>
 
-        <p className="text-xs text-ink-500">Reality Capture by M4OS</p>
+        <p className="text-xs text-ink-500">Reality Capture by <Wordmark /></p>
       </div>
 
       <BrandPanel className="hidden lg:block" />

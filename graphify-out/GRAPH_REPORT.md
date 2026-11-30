@@ -1,41 +1,41 @@
 # Graph Report - Reality-Capture  (2026-11-30)
 
 ## Corpus Check
-- 1275 files · ~912,615 words
+- 1275 files · ~912,633 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 38 file(s) not represented in the graph (top: .dxf 13, (none) 12, .example 5)
 
 ## Summary
-- 11380 nodes · 30792 edges · 432 communities (344 shown, 88 thin omitted)
+- 11382 nodes · 30800 edges · 407 communities (331 shown, 76 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 2195 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `54063613`
+- Built from commit: `1ff2d24c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - pipeline.py
-- ReportsPage.tsx
+- CompanyExecutiveBriefing.tsx
 - IssuesService
-- AskAssistantDto
+- AiService
 - bim.api.ts
 - convert/__init__.py
 - apiPost
-- notifications.service.ts
-- AnimatedButton
+- DatabaseService
+- FloorPlanViewer.tsx
 - web/src/lib/projects.api.ts
 - IssueDetail.tsx
 - SiteDrawingImportProcessor
 - ref_nestjs_common
 - steps
-- users.service.ts
+- CompanyRole
 - web/package.json
 - WebhooksController
 - AiToolsService
 - PageHeader
-- RiskGraphService
+- Part 2: Real gaps, in priority order
 - apiErrorMessage
 - findings
 - dependencies
@@ -44,22 +44,22 @@
 - mobile/package.json
 - apiGet
 - RfisService
-- CurrentUser
+- SiteDrawingsController
 - QaqcService
 - help/index.ts
 - risk.types.ts
 - BimController
 - AuthenticatedUser
-- RequireProjectPermission
+- projects.controller.ts
 - test_gis_prep_router.py
 - SnagDetail.tsx
 - IssuesController
-- types/src/index.ts
-- site-drawing-import.service.ts
+- class-validator
+- SiteDrawingImportService
 - RiskService
 - RiskService
-- apiPatch
-- PaginationQuery
+- NotificationsPage.tsx
+- MessagingController
 - rfis.service.ts
 - RiskRegisterTable.tsx
 - dependencies
@@ -67,33 +67,33 @@
 - RequireCategoryAction
 - export/__init__.py
 - adapters/__init__.py
-- CompanyRole
+- pipeline.py
 - AuthService
 - reports-xls.ts
 - extract-sized-subset.cjs
-- ai.service.spec.ts
+- SiteRoleRestrictionGuard
 - AppShell.tsx
-- RolesGuard
-- apiErrorMessage
+- JwtAuthGuard
+- ProjectDetail.tsx
 - EngineeringOS IFC Processing Engine — Release v1.0.0
 - services
 - test_bdms.py
 - MyTasksPage.tsx
 - api/package.json
-- RiskIntelligenceSection.tsx
+- crs/__init__.py
 - test_drawing_vision.py
-- GoogleCalendarClient
+- snagging.service.ts
 - llm_complete
 - CreateApplicationDto
 - package.json
-- qa.service.ts
+- qa.controller.ts
 - ai-provider.interface.ts
 - TimelineController
-- TransmittalsPage.tsx
-- lib/queue.ts
+- AnimatedButton
+- CameraScreen
 - confirmDialog
 - MyCalendarPage.tsx
-- mobile/src/lib/api.ts
+- LoginScreen
 - EmailLauncherButton.tsx
 - usage_by_category
 - blocks
@@ -101,13 +101,13 @@
 - UpdatePrivacySettingsDto
 - .handle
 - agent/package.json
-- DeveloperSettingsPage.tsx
+- EmailSettingsPage.tsx
 - GenerateProgressReportShareDto
 - ifc-parser.service.ts
 - GisPrepPage.tsx
-- MyScheduling
+- ReportsPage
 - EmailTokenStore
-- DocumentsService
+- ProjectsController
 - background.js
 - bim-debug/package.json
 - CapturesService
@@ -121,37 +121,36 @@
 - Phase 2 — Production Deployment & Scalability
 - workforce.types.ts
 - SubmittalsPage.tsx
-- ref_nestjs_bull
+- webhooks.service.ts
 - RootNavigator.tsx
 - llm_complete
-- test_integrity.py
+- create_app
 - EmailComposerService
 - flush.test.ts
 - MEDIUM
 - HelpPage.tsx
-- BuildingsController
+- RequireProjectPermission
 - calendar-integration.service.ts
 - Issue 2: Missing/incomplete geometry — FROZEN, NOT RESOLVED
 - Public
 - WorkspaceService
-- LoginScreen.tsx
-- test_ui_cli.py
+- CaptureSessionScreen.tsx
+- documents.api.ts
 - telemetry.controller.ts
 - gis-prep.processor.ts
 - DocumentsController
 - site-drawing-import.controller.ts
-- RelationshipExtractionService
+- RiskGraphService
 - SharePointGraphClient
-- ChatGateway
+- ChatService
 - mount
-- TransmittalsService
+- TransmittalsController
 - compilerOptions
 - ai.service.ts
-- rfi-xls.ts
+- ProgressReportPage.tsx
 - sync.ts
 - mobile/src/lib/captures.api.ts
-- ApiKeysController
-- IfcParserService
+- workforce.types.ts
 - site-drawing-sync.service.ts
 - ReportsController
 - dependencies
@@ -160,9 +159,9 @@
 - steps
 - gis-prep.service.ts
 - WorkforcePage.tsx
-- StorageService
+- DevicesController
 - SharePointIntegrationController
-- gmail.module.ts
+- CredentialEncryptionService
 - upc_levels
 - UsersController
 - AuditInterceptor
@@ -175,20 +174,21 @@
 - test
 - drm_bdms_v4.1.yaml
 - page
-- risk-pdf.template.ts
-- site-drawing-import.processor.ts
+- QaController
+- zip-extraction.util.ts
 - doctor.mjs
-- SubmittalsService
+- SnaggingService
 - GmailIntegrationController
 - environment
 - spec
 - BarChart.tsx
 - PublicApiController
 - LiquidLogo.tsx
-- user.types.ts
+- SubcontractorRfiAccessService
 - parameters
 - layers
-- EngineeringOS: SaaS Commercial Readiness
+- SiteDrawingImportController
+- SubmittalsController
 - SiteDrawingSharePointAdapter
 - SiteDrawingSyncService
 - CreateProjectDto
@@ -197,10 +197,10 @@
 - compilerOptions
 - WhatsAppWebhookController
 - Workforce Intelligence: Desktop Agent (MVP)
-- CreateIssueDto
+- domain-guard.service.ts
 - reports-pdf.template.ts
-- .getScoreForUser
-- workforce-visibility.util.ts
+- NotificationsController
+- productivity.service.ts
 - CreateUserTaskDto
 - CAD-to-GIS conversion (architectural floor plan → DRM BDMS 4.1 building-floor draft)
 - BIM Viewer Gap Analysis — xeokit-sdk / engine_components / engine_fragment vs. our viewer
@@ -208,7 +208,7 @@
 - adm_v1.18.2.yaml
 - SharePointIntegrationService
 - chat-socket.ts
-- DatabaseService
+- user.types.ts
 - AiConnectionsController
 - ezdxf
 - lib/config.ts
@@ -217,13 +217,13 @@
 - layers
 - spec
 - test_yas_review.py
-- ProjectsService
+- qaqc.service.ts
 - scripts
 - issue-xls.ts
 - GisPrepService
-- sharepoint-integration.service.ts
+- WorkforcePage
 - OutlookIntegrationService
-- progress-report-pdf.template.ts
+- .test_scanned_page_with_no_native_text_falls_back_to_targeted_ocr_via_a_fresh_crop_render
 - scroll-craft changelog
 - activities.service.ts
 - .validate
@@ -234,7 +234,7 @@
 - allowBuilds
 - extract-prefix-subset.cjs
 - CalendarIntegrationController
-- .generate
+- RfiExternalAccessService
 - ProgressReportsService
 - change_detection.py
 - manifest.json
@@ -246,11 +246,11 @@
 - ai-service
 - types/package.json
 - extract-minimal-repro.cjs
-- CapturesController
+- transmittals.controller.ts
 - page
 - output
-- CreateHotspotDto
-- relationship-extraction.service.ts
+- ProjectDashboard.tsx
+- HealthController
 - IFC Processing Engine: COMPLETE
 - SiteRoleRestrictionGuard
 - RiskHeatmap.tsx
@@ -263,7 +263,7 @@
 - Compliance matrix - profile `sdd_planning`
 - The device kit
 - EngineeringOS: Performance and Infrastructure Optimization
-- RiskMovementSection.tsx
+- SignalsService
 - registerBrandFonts
 - ai-connections.service.ts
 - Mobile Store Readiness — Android (Google Play) & iOS (Apple App Store)
@@ -272,7 +272,7 @@
 - User guide for M4 engineers
 - crs
 - compilerOptions
-- change_detection.py
+- Phase 2: Production Deployment & Scalability
 - jest
 - title-block-extractor.ts
 - drawing_vision.py
@@ -289,13 +289,13 @@
 - Compliance matrix - profile `bdms_building`
 - Technical report
 - filename
-- .create
+- Workforce Intelligence™: API (MVP)
 - IFC Parsing Architecture Proposal: EngineeringOS Reality Capture
 - api/tsconfig.json
 - browser-extension/package.json
 - mobile/tsconfig.json
 - scripts
-- CreatePinDto
+- section-seven-view-only.guard.spec.ts
 - EngineeringOS — Release Management and Regression Prevention
 - EngineeringOS — KNOWN_ISSUES.md
 - EngineeringOS Reality Capture — NEXT_STEPS.md
@@ -311,47 +311,47 @@
 - filename
 - The eight
 - scroll-craft
-- .getCompanySummary
+- AskAssistantDto
 - rfi-pdf.template.ts
 - Worldflight: the continuous-world page mode
 - web-vitals.ts
 - jest
 - EngineeringOS — Reality Capture Web App
-- EngineeringOS: COMPLETED_WORK.md
+- AttentionCenter.tsx
 - ai-service
 - redis
 - kie.mjs
 - Sample end-to-end run (synthetic data)
 - output
-- EmailLink.tsx
+- vitest
 - SyncCaptureItemDto
 - rules/__init__.py
-- ChatWidget.tsx
+- apiGetWithMeta
 - scripts
-- ref_fs
-- RfiExternalAccessService
-- ref_path
-- .update
-- RegisterCaptureDto
+- CreateSnagItemDto
+- CreateBuildingDto
+- CreateLevelDto
+- UpdateLocationDto
+- GetGisPrepUploadUrlDto
 - qdrant
 - SubscriptionBanner.tsx
 - bim-debug
 - ADM QC trial 02: first floor converted with identifiers
-- ref_nestjs_config
+- ifc-processing.processor.ts
 - agent/src/index.ts
 - vendor.d.ts
-- UploadUrlDto
+- UpdateNotificationPreferencesDto
 - UpdateUserDto
-- UpdateIssueDto
+- .callback
 - renderReportsPdf
 - DatabaseService
 - tracing.ts
 - Implementation report
 - depends_on
-- bdms-inputs.ts
+- Settings
 - The taste floor
-- worldflight-assert.mjs
-- Workforce Intelligence™: Implementation Plan
+- ShiftSchedulingAdmin
+- ReportingLinesAdmin
 - rar-extraction.util.ts
 - fixtures/README.md
 - reference/README.md
@@ -363,11 +363,9 @@
 - CLAUDE.md
 - m4adm
 - The emotion axis
-- EngineeringOS: Monitoring and Incident Management
 - Verify
-- reserialize-full.cjs
 - SKILL.md
-- SnaggingService
+- SnaggingController
 - gis-prep.service.spec.ts
 - Assets
 - Premium hero depth
@@ -375,36 +373,21 @@
 - GisPrepController
 - three
 - The approved ten-site standard
-- serve.mjs
 - .findAll
-- LOW
 - openai-compatible.provider.spec.ts
-- SetHumanAssessmentDto
 - graphify-guard.sh
 - graphify-session-start.sh
-- vite.config.ts
 - DrawingsController
 - drawing-format.ts
 - EngineeringOS acceptance test matrix
-- qaqc.service.ts
+- attachment-pdf-merge.util.ts
 - Fingerprints
-- ApiClient
-- productivity.service.ts
 - tsconfig.base.json
-- CreateDrawingDto
-- SyncCapturesDto
+- PaginationQuery
 - encode.sh
-- GetDrawingUploadUrlDto
-- ReportingLinesController
-- RiskRow
-- GenerateRiskPdfDto
-- .deleteIfExists
+- ProjectsService
 - audit.interceptor.ts
-- SetRiskStatusDto
 - toast.store.ts
-- .register
-- AuthorizationModule
-- postgres@^3.4.4
 - FakeDb
 - EngineeringOS™ Reality Capture
 - CreateSubmittalDto
@@ -412,27 +395,18 @@
 - GlobalSearch.tsx
 - eslint.config.js
 - workspace.api.ts
-- saved-form.test.ts
 - bim.types.ts
-- GenerateExternalAccessDto
-- UpdateRfiDto
 - Architecture and limitations
 - design-rules.test.ts
 - OverrideRiskDto
-- scripts
 - gemini.provider.spec.ts
 - ReportsService
-- metro.config.js
-- AddRfiAttachmentDto
 - DrawingsService
-- UpdateSubmittalDto
-- exifr
+- cookie-parser
 - Deployment Guide
-- auth.controller.ts
-- site-drawings.controller.ts
+- LoginDto
 - Tabs.tsx
-- api/src/main.ts
-- @nestjs/bull@^10.1.1
+- ref_nestjs_common
 
 ## God Nodes (most connected - your core abstractions)
 1. `AuthenticatedUser` - 496 edges
@@ -447,245 +421,237 @@
 10. `RiskService` - 92 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `MVP / V1 / V2 / Future` --references--> `getWindowTitle()`  [INFERRED]
-  docs/workforce-intelligence-implementation-plan.md → apps/agent/src/native.ts
-- `C-5. `CREDENTIAL_ENCRYPTION_KEY` silently fell back to a hardcoded key: FIXED` --references--> `CredentialEncryptionService`  [INFERRED]
-  docs/KNOWN_ISSUES_AND_REMEDIATION.md → apps/api/src/common/crypto/credential-encryption.service.ts
-- `2. Role × Action matrix` --references--> `SiteRoleRestrictionGuard`  [INFERRED]
-  docs/ROLE_PERMISSION_MATRIX.md → apps/api/src/common/guards/site-role-restriction.guard.ts
-- `Files/modules that must NOT change` --references--> `SubscriptionGuard`  [INFERRED]
-  docs/workforce-intelligence-implementation-plan.md → apps/api/src/common/guards/subscription.guard.ts
-- `Privacy settings: `apps/api/src/modules/workforce/privacy`` --references--> `AuditInterceptor`  [INFERRED]
-  docs/workforce-intelligence-api.md → apps/api/src/common/interceptors/audit.interceptor.ts
+- `C-4. Risk module had zero project-scoped authorization: FIXED` --references--> `RiskService`  [INFERRED]
+  docs/KNOWN_ISSUES_AND_REMEDIATION.md → apps/api/src/modules/risk/risk.service.ts
+- `4.4 CRITICAL: Risk module has zero project-scoped authorization (CODE-VERIFIED)` --references--> `RiskService`  [INFERRED]
+  docs/ROLE_PERMISSION_MATRIX.md → apps/api/src/modules/risk/risk.service.ts
+- `1. Current architecture (verified)` --references--> `AiService`  [INFERRED]
+  docs/AI_PROVIDER_STRATEGY.md → apps/api/src/modules/ai/ai.service.ts
+- `11. Logging & monitoring: PARTIAL, one historical incident traced to resolution` --references--> `AiUsageService`  [INFERRED]
+  docs/phase2-production-readiness.md → apps/api/src/modules/ai/ai-usage.service.ts
+- `5. Not yet verified (time-budget limited, explicitly flagged rather than assumed clean)` --references--> `AiUsageService`  [INFERRED]
+  docs/ROLE_PERMISSION_MATRIX.md → apps/api/src/modules/ai/ai-usage.service.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (432 total, 88 thin omitted)
+## Communities (407 total, 76 thin omitted)
 
 ### Community 0 - "pipeline.py"
-Cohesion: 0.03
-Nodes (107): EntityRecord, check_crs(), CRSStatus, extents_of(), fit_similarity(), georeference_entities(), parse_crs(), _plausibility() (+99 more)
+Cohesion: 0.05
+Nodes (66): EntityRecord, apply_fixes(), FixResult, is_accepted(), propose(), _to_lwpolyline(), arc_points(), dedupe_consecutive() (+58 more)
 
-### Community 1 - "ReportsPage.tsx"
-Cohesion: 0.04
-Nodes (93): buildProjectAttentionRows(), CompanyExecutiveBriefing(), hasAnyCompanyActivity(), ProjectAttention, ArrowIcon(), BigStat(), ColumnBars(), DashCanvas() (+85 more)
+### Community 1 - "CompanyExecutiveBriefing.tsx"
+Cohesion: 0.07
+Nodes (41): buildProjectAttentionRows(), CompanyExecutiveBriefing(), hasAnyCompanyActivity(), ProjectAttention, BANNER_ACCENT, BANNER_ICON, BriefingBanner(), FlagIcon() (+33 more)
 
 ### Community 2 - "IssuesService"
-Cohesion: 0.08
-Nodes (8): isSidewaysOrientation(), buildIssueWorkbookBuffer(), IssuesService, makeService(), makeSvc(), Phase 4D: Write + verify highest-priority articles: VERIFIED COMPLETE, Completed, Reality Capture Module feature set (F1-F6): COMPLETE
+Cohesion: 0.05
+Nodes (12): isSidewaysOrientation(), BroadcastReminderDto, UserReminderDto, WarnUserDto, buildIssueWorkbookBuffer(), IssuesService, makeService(), makeSvc() (+4 more)
 
-### Community 3 - "AskAssistantDto"
-Cohesion: 0.06
-Nodes (13): AiController, routeIntent(), AskAssistantDto, AssistantContextDto, ConversationMessageDto, 1. What exists today to evaluate against, 2. CONFIRMED: domain guard has concrete bypass examples, 3. Proposed: versioned evaluation dataset (not built) (+5 more)
+### Community 3 - "AiService"
+Cohesion: 0.07
+Nodes (13): AiController, controllerWith(), user, AiService, AskStreamOptions, AssistantQuotaExceededError, routeIntent(), 4. Model tiering: NOT implemented (+5 more)
 
 ### Community 4 - "bim.api.ts"
-Cohesion: 0.04
-Nodes (85): BimViewer, BimViewerHandle, BimViewerProps, CameraState, CameraVector, ElementList(), ElementSearch(), PinSearch() (+77 more)
+Cohesion: 0.03
+Nodes (104): BimViewer, BimViewerHandle, BimViewerProps, CameraState, CameraVector, ElementList(), ElementSearch(), PinSearch() (+96 more)
 
 ### Community 5 - "convert/__init__.py"
-Cohesion: 0.03
-Nodes (75): 5. Mapping and attributes, Identifiers required by the official QC (ADM QC trial 01), compare(), _norm(), _reference(), apply_decisions(), AttrValue, _blank() (+67 more)
+Cohesion: 0.04
+Nodes (67): 5. Mapping and attributes, Identifiers required by the official QC (ADM QC trial 01), dxf_size_blocker(), apply_decisions(), AttrValue, _blank(), build_features(), common() (+59 more)
 
 ### Community 6 - "apiPost"
-Cohesion: 0.04
-Nodes (128): RfiFormModal(), handleClose(), reset(), CheckIcon(), RECIPIENT_TITLE_PRESETS, RecipientTitlePreset, RfiNoticeLetterModal(), handleDownloadPdf() (+120 more)
+Cohesion: 0.03
+Nodes (154): RfiFormModal(), handleClose(), reset(), CheckIcon(), RECIPIENT_TITLE_PRESETS, RecipientTitlePreset, RfiNoticeLetterModal(), handleDownloadPdf() (+146 more)
 
-### Community 7 - "notifications.service.ts"
-Cohesion: 0.04
-Nodes (35): EmailService, IssueScheduledRemindersService, NOTIFICATION_EMAIL_JOB_NAME, NOTIFICATION_EMAIL_QUEUE, NotificationEmailJobData, buildNotificationEmail(), escapeHtml(), NotificationEmailContent (+27 more)
+### Community 7 - "DatabaseService"
+Cohesion: 0.02
+Nodes (73): DatabaseService, AiClientService, DrawingExtractionResult, BIM_MODEL_ALLOWED_EXTENSIONS, makeService(), ImageProcessingJob, ImageProcessingProcessor, RenditionSpec (+65 more)
 
-### Community 8 - "AnimatedButton"
-Cohesion: 0.04
-Nodes (72): CameraIcon(), CaptureCardBody(), CaptureGrid(), goesToViewer(), renderCard(), toggleSelected(), dateRangeLabel(), getAspectRatio() (+64 more)
+### Community 8 - "FloorPlanViewer.tsx"
+Cohesion: 0.06
+Nodes (51): AddHierarchyNodeModal(), FormValues, Kind, Props, TITLES, DrawingUploadModal(), degToRad(), DrawingViewer() (+43 more)
 
 ### Community 9 - "web/src/lib/projects.api.ts"
-Cohesion: 0.08
-Nodes (48): ProjectHierarchy, ManageMembersModal(), OrganizationRow(), apiDelete(), apiPut(), deletePin(), unlinkCaptureFromDrawing(), addMember() (+40 more)
+Cohesion: 0.07
+Nodes (58): CreateProjectModal(), ProjectSwitcher(), useProjectContext(), ManageMembersModal(), OrganizationRow(), ProjectCard(), SubscriptionBanner(), StatTile() (+50 more)
 
 ### Community 10 - "IssueDetail.tsx"
 Cohesion: 0.03
-Nodes (120): activityLabel(), BackIcon(), ChevronIcon(), DetailRow(), DotsIcon(), EvidencePicker(), formatBytes(), hasCameraState() (+112 more)
+Nodes (119): activityLabel(), BackIcon(), ChevronIcon(), DetailRow(), DotsIcon(), EvidencePicker(), formatBytes(), hasCameraState() (+111 more)
 
 ### Community 11 - "SiteDrawingImportProcessor"
-Cohesion: 0.15
-Nodes (7): NotificationPriority, extractDrawingFields(), SiteDrawingImportProcessor, makeProcessor(), toJsonSafe(), SiteDrawingImportJob, makeProcessor()
+Cohesion: 0.21
+Nodes (4): SiteDrawingImportProcessor, makeProcessor(), toJsonSafe(), makeProcessor()
 
 ### Community 12 - "ref_nestjs_common"
-Cohesion: 0.04
-Nodes (44): CompanyId, STATUS_CODE_FALLBACK, DatabaseModule, AiModule, AiUsageModule, AiClientModule, AiConnectionsModule, ProvidersModule (+36 more)
+Cohesion: 0.03
+Nodes (43): AppModule, DatabaseModule, AiModule, AiUsageModule, AiClientModule, AiConnectionsModule, ProvidersModule, AuditModule (+35 more)
 
 ### Community 13 - "steps"
 Cohesion: 0.05
 Nodes (48): defaults, runs-on, steps, run, env, GH_REPO, GH_TOKEN, LIBREDWG_COMMIT (+40 more)
 
-### Community 14 - "users.service.ts"
-Cohesion: 0.04
-Nodes (29): FEATURE_KEY, PaymentRequiredException, GlobalExceptionFilter, JwtStrategy, basePayload, makeStrategy(), SessionRevocationService, existsMock (+21 more)
+### Community 14 - "CompanyRole"
+Cohesion: 0.03
+Nodes (43): ALLOW_PENDING_KEY, AllowPending(), AuthModule, AcceptInvitationDto, ForgotPasswordDto, ResetPasswordDto, SelfSignupDto, JwtStrategy (+35 more)
 
 ### Community 15 - "web/package.json"
 Cohesion: 0.06
-Nodes (44): devDependencies, autoprefixer@^10.4.20, eslint@^8.57.1, eslint-plugin-react-hooks@^4.6.2, eslint-plugin-react-refresh@^0.4.12, jsdom@^30.1.1, postcss@^8.4.47, tailwindcss@^3.4.13 (+36 more)
-
-### Community 17 - "AiToolsService"
-Cohesion: 0.11
-Nodes (3): AiToolsService, makeTools(), ToolResult
+Nodes (47): devDependencies, autoprefixer@^10.4.20, eslint@^8.57.1, eslint-plugin-react-hooks@^4.6.2, eslint-plugin-react-refresh@^0.4.12, jsdom@^30.1.1, postcss@^8.4.47, tailwindcss@^3.4.13 (+39 more)
 
 ### Community 18 - "PageHeader"
-Cohesion: 0.05
-Nodes (92): PageHeader(), QaInspectionDetailModal(), QaqcFormModal(), handleClose(), reset(), AnimatedLabel(), Breadcrumbs(), Crumb (+84 more)
-
-### Community 19 - "RiskGraphService"
 Cohesion: 0.06
-Nodes (17): GraphNodeRow, RiskGraphService, UpsertNodeInput, makeGraphMock(), makeNode(), EngineeringOS: Construction Workflow Improvement Roadmap, Feature 1 (highest priority): RFI aging and automated response-delay alerts, Feature 2: Drawing submission and approval cycle analysis (+9 more)
+Nodes (71): DashCanvas(), PageHeader(), QaqcFormModal(), handleClose(), reset(), AnimatedLabel(), Breadcrumbs(), Crumb (+63 more)
+
+### Community 19 - "Part 2: Real gaps, in priority order"
+Cohesion: 0.20
+Nodes (9): EngineeringOS: Construction Workflow Improvement Roadmap, Feature 1 (highest priority): RFI aging and automated response-delay alerts, Feature 2: Drawing submission and approval cycle analysis, Feature 3: Recurring coordination problems / repeated-defect detection, Feature 4: Project-level team workload view, Feature 5 (lower priority, longer-term): Document revision and approval bottleneck detection, Part 2: Real gaps, in priority order, Part 3: What was explicitly NOT recommended, and why (+1 more)
 
 ### Community 20 - "apiErrorMessage"
-Cohesion: 0.05
-Nodes (107): handleDelete(), handleLogout(), BatchesTab(), BatchRow(), ImportActivityModal(), ReviewQueueRow(), ReviewQueueTab(), OrgMappingsModal() (+99 more)
+Cohesion: 0.04
+Nodes (121): CaptureUploadModal(), startUpload(), QueuedFile, UploadIcon(), AddRevisionModal(), EditSiteDrawingModal(), BatchesTab(), BatchRow() (+113 more)
 
 ### Community 21 - "findings"
 Cohesion: 0.06
-Nodes (87): ambiguous_line(), attribute_outside(), detail(), duplicate_geometry(), fixable(), mixed(), new_doc(), open_polygon() (+79 more)
+Nodes (88): ambiguous_line(), attribute_outside(), detail(), duplicate_geometry(), fixable(), mixed(), new_doc(), open_polygon() (+80 more)
 
 ### Community 22 - "dependencies"
 Cohesion: 0.03
-Nodes (61): dependencies, @anthropic-ai/sdk@^0.131.0, @aws-sdk/client-s3@^3.577.0, @aws-sdk/s3-request-presigner@^3.577.0, axios@^1.21.0, bull@^4.12.6, class-transformer@^0.5.1, class-validator@^0.14.1 (+53 more)
+Nodes (66): dependencies, @anthropic-ai/sdk@^0.131.0, argon2@^0.40.0, @aws-sdk/client-s3@^3.577.0, @aws-sdk/s3-request-presigner@^3.577.0, axios@^1.21.0, class-transformer@^0.5.1, class-validator@^0.14.1 (+58 more)
 
 ### Community 24 - "src/App.tsx"
-Cohesion: 0.05
-Nodes (85): AcceptInvitation, AiSettingsPage, App(), AssistantPage, BimModelsPage, BimViewerPage, BuildLensPage, BuildLensTimelinePage (+77 more)
+Cohesion: 0.04
+Nodes (124): AcceptInvitation, AiSettingsPage, App(), AssistantPage, BimModelsPage, BimViewerPage, BuildLensPage, BuildLensTimelinePage (+116 more)
 
 ### Community 25 - "mobile/package.json"
 Cohesion: 0.04
-Nodes (67): dependencies, axios@^1.21.0, @babel/runtime@^7.24.0, @engineeringos/types@workspace:*, expo@~51.0.28, expo-background-fetch@~12.0.1, expo-camera@~15.0.16, expo-constants@~16.0.2 (+59 more)
+Nodes (75): dependencies, axios@^1.21.0, @babel/runtime@^7.24.0, @engineeringos/types@workspace:*, expo@~51.0.28, expo-background-fetch@~12.0.1, expo-camera@~15.0.16, expo-constants@~16.0.2 (+67 more)
 
 ### Community 26 - "apiGet"
-Cohesion: 0.08
-Nodes (41): buildBriefing(), connected(), RiskIntelligenceSection(), handleDownloadPdf(), timeAgo(), AiNarrativeResult, base(), bulkDeleteRisks() (+33 more)
+Cohesion: 0.06
+Nodes (78): BigStat(), DashHero(), SegmentBar(), attentionRank(), formatDueDate(), isOverdue(), ownerNameMap(), buildBriefing() (+70 more)
 
 ### Community 27 - "RfisService"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (3): RfisService, withImageBuffer(), makeAttachmentService()
 
-### Community 28 - "CurrentUser"
-Cohesion: 0.08
-Nodes (5): CurrentUser, RequireCategoryAction(), SiteDrawingImportController, SiteDrawingsController, SubmittalsController
-
 ### Community 29 - "QaqcService"
-Cohesion: 0.06
-Nodes (10): RequireExactRoles(), AddQaqcCaptureDto, ConfirmQaqcRecordDto, CreateQaqcRecordDto, RespondQaqcRecordDto, QaqcController, assertRoleAllowed(), qaqcNotificationCategory() (+2 more)
+Cohesion: 0.05
+Nodes (11): RequireExactRoles(), AddQaqcAttachmentDto, AddQaqcCaptureDto, ConfirmQaqcRecordDto, CreateQaqcRecordDto, RespondQaqcRecordDto, QaqcController, assertRoleAllowed() (+3 more)
 
 ### Community 30 - "help/index.ts"
-Cohesion: 0.13
-Nodes (20): aiAssistantArticles, dashboardProjectsArticles, drawingsDocumentsArticles, faqArticles, floorPlansArticles, gettingStartedArticles, glossaryArticles, ALL_HELP_ARTICLES (+12 more)
+Cohesion: 0.12
+Nodes (23): aiAssistantArticles, dashboardProjectsArticles, drawingsDocumentsArticles, faqArticles, floorPlansArticles, gettingStartedArticles, glossaryArticles, ALL_HELP_ARTICLES (+15 more)
 
 ### Community 31 - "risk.types.ts"
-Cohesion: 0.05
-Nodes (41): ExposureResult, NODE_TYPE_EXPOSURE_WEIGHT, SignalRow, CLUSTER_SIGNAL_TYPES, computeConfidenceLevel(), DEFAULT_RISK_LEVEL_THRESHOLDS, DEFAULT_RISK_MATRIX_THRESHOLDS, DEFAULT_RISK_SCORING_WEIGHTS (+33 more)
+Cohesion: 0.04
+Nodes (45): GraphEdgeRow, UpsertEdgeInput, UpsertNodeInput, ExposureResult, NODE_TYPE_EXPOSURE_WEIGHT, SignalRow, makeGraphMock(), makeNode() (+37 more)
 
-### Community 32 - "BimController"
+### Community 33 - "AuthenticatedUser"
+Cohesion: 0.14
+Nodes (3): CurrentUser, RiskController, RISK_WORTHY_NODE_TYPES
+
+### Community 34 - "projects.controller.ts"
 Cohesion: 0.07
-Nodes (4): BimController, CreatePinForElementDto, RegisterBimModelDto, UpdateElementStatusDto
-
-### Community 34 - "RequireProjectPermission"
-Cohesion: 0.06
-Nodes (12): RequireProjectPermission(), AddMemberDto, AddOrganizationMemberDto, BrandingUploadUrlDto, CreatePermissionGrantDto, CreateProjectDto, OrganizationLogoUploadUrlDto, PROJECT_PHASES (+4 more)
+Nodes (10): AddMemberDto, AddOrganizationMemberDto, BrandingUploadUrlDto, CreatePermissionGrantDto, OrganizationLogoUploadUrlDto, PROJECT_PHASES, UpdateProjectDto, UpsertOrganizationDto (+2 more)
 
 ### Community 35 - "test_gis_prep_router.py"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (7): client(), _dxf_bytes(), _never_called(), _patch_fake_engine(), test_oversized_upload_rejected_before_subprocess_is_started(), test_upload_exactly_at_the_limit_is_accepted(), test_upload_within_limit_proceeds_to_processing()
 
 ### Community 36 - "SnagDetail.tsx"
-Cohesion: 0.04
-Nodes (87): EmailHistoryList(), PROVIDER_LABEL, STATUS_LABELS, DetailRow(), formatBytes(), PaperclipIcon(), snagActivityLabel(), SnagDetail() (+79 more)
+Cohesion: 0.06
+Nodes (67): STATUS_LABELS, DetailRow(), formatBytes(), PaperclipIcon(), snagActivityLabel(), SnagDetail(), SnagItemFormModal(), handleClose() (+59 more)
 
 ### Community 37 - "IssuesController"
-Cohesion: 0.08
-Nodes (9): BroadcastReminderDto, BulkExportIssuesDto, UserReminderDto, WarnUserDto, ElementIssuesController, IssueLookupController, IssuesController, AuthState (+1 more)
+Cohesion: 0.12
+Nodes (6): BulkExportIssuesDto, ElementIssuesController, IssueLookupController, IssuesController, AuthState, AuthenticatedUser
 
-### Community 38 - "types/src/index.ts"
+### Community 38 - "class-validator"
 Cohesion: 0.02
-Nodes (43): Public(), RequireFeature(), PROJECT_PERMISSION_KEY, Roles(), ROLES_KEY, BulkDeleteDto, GetModelUploadUrlDto, LinkCaptureToElementDto (+35 more)
+Nodes (36): PROJECT_PERMISSION_KEY, BulkDeleteDto, CreatePinForElementDto, GetModelUploadUrlDto, LinkCaptureToElementDto, CreateLocationDto, UpdateBuildingDto, DRAWING_ALLOWED_EXTENSIONS (+28 more)
 
-### Community 39 - "site-drawing-import.service.ts"
-Cohesion: 0.08
-Nodes (19): ResolveReviewDto, SplitAsNewDrawingDto, ImportBatchDbRow, BATCH_ALLOWED_EXTENSIONS, ImportBatchRow, logReviewCorrections(), reviewCorrectionLogger, ReviewQueueRow (+11 more)
+### Community 39 - "SiteDrawingImportService"
+Cohesion: 0.16
+Nodes (7): logReviewCorrections(), SiteDrawingImportService, makeService(), toImportBatch(), toReviewQueueItem(), toRevision(), SiteDrawingImportBatch
 
 ### Community 40 - "RiskService"
-Cohesion: 0.03
-Nodes (49): AiRoleLimit, DEFAULT_LIMITS, AiUsageService, decrMock, expireMock, getMock, incrMock, makeService() (+41 more)
+Cohesion: 0.04
+Nodes (45): AiRoleLimit, DEFAULT_LIMITS, user, ctx, AiUsageService, decrMock, expireMock, getMock (+37 more)
 
 ### Community 41 - "RiskService"
-Cohesion: 0.08
-Nodes (7): makeService(), computeFinalMatrix(), RiskService, makeService(), makeSvc(), RiskMatrixSettings, RiskStatus
+Cohesion: 0.04
+Nodes (22): SetRiskStatusDto, baseRisk, makeService(), GraphNodeRow, since, buildRiskBriefingContext(), buildRiskExplanationContext(), classifyRiskMovement() (+14 more)
 
-### Community 42 - "apiPatch"
-Cohesion: 0.05
-Nodes (65): BellIcon(), ChatIcon(), MessagesBell(), timeAgo(), NotificationBell(), handleClick(), routeFor(), PRIORITY_DOT (+57 more)
+### Community 42 - "NotificationsPage.tsx"
+Cohesion: 0.11
+Nodes (33): BellIcon(), NotificationBell(), handleClick(), routeFor(), PRIORITY_DOT, timeAgo(), useMenuPosition(), getNotificationSocketSnapshot() (+25 more)
 
-### Community 43 - "PaginationQuery"
-Cohesion: 0.03
-Nodes (12): ChatController, ProjectChatController, ChatService, MarkChatReadDto, CreateMessageDto, ReplyMessageDto, MessagingController, UpdateNotificationPreferencesDto (+4 more)
+### Community 43 - "MessagingController"
+Cohesion: 0.09
+Nodes (3): CreateMessageDto, ReplyMessageDto, MessagingController
 
 ### Community 44 - "rfis.service.ts"
-Cohesion: 0.08
-Nodes (11): AddRfiCommentDto, CloseRfiDto, DecideReviewDto, RequestClarificationDto, RfiAttachmentUploadUrlDto, UpsertRfiNoticeLetterDto, RfiExportAssets, RfiXlsOrganization (+3 more)
+Cohesion: 0.07
+Nodes (16): AddRfiCommentDto, CloseRfiDto, RequestClarificationDto, RespondToRfiDto, RfiAttachmentUploadUrlDto, UpsertRfiNoticeLetterDto, activeRespondAccess, makeQueryMock() (+8 more)
 
 ### Community 45 - "RiskRegisterTable.tsx"
-Cohesion: 0.12
-Nodes (26): applyRegisterFilters(), attentionRank(), DEFAULT_REGISTER_FILTERS, dueDateTone(), formatDueDate(), hasActiveFilters(), isOpenRiskStatus(), isOverdue() (+18 more)
+Cohesion: 0.10
+Nodes (31): applyRegisterFilters(), DEFAULT_REGISTER_FILTERS, disciplineLabel(), dueDateTone(), hasActiveFilters(), isOpenRiskStatus(), LEVEL_RANK, RegisterFilters (+23 more)
 
 ### Community 46 - "dependencies"
 Cohesion: 0.05
 Nodes (44): dependencies, axios@^1.21.0, camera-controls@^3.1.2, d3-drag@^3.0.0, d3-force@^3.0.0, d3-selection@^3.0.0, d3-zoom@^3.0.0, @engineeringos/types@workspace:* (+36 more)
 
 ### Community 47 - ".withTenant"
-Cohesion: 0.05
-Nodes (8): BimService, makeService(), makeSvc(), BuildingsService, makeService(), SignalsService, C-3. Buildings/Levels/Locations module had zero authorization: FIXED, RiskSignalType
+Cohesion: 0.04
+Nodes (11): BimService, makeService(), makeSvc(), BuildingsService, makeService(), DocumentsService, parsePreferences(), toWhatsAppPhone() (+3 more)
 
 ### Community 49 - "export/__init__.py"
 Cohesion: 0.04
-Nodes (53): Decisions, 1. The 30 MB upload limit (implemented), 2. Benchmark, 3. Safety margin against the existing infrastructure, 4. Evidence-based recommendation, 5. Preserved functionality, 6. Regression testing, 7. Remaining risks (+45 more)
+Nodes (47): Decisions, 1. The 30 MB upload limit (implemented), 2. Benchmark, 3. Safety margin against the existing infrastructure, 4. Evidence-based recommendation, 5. Preserved functionality, 6. Regression testing, 7. Remaining risks (+39 more)
 
 ### Community 50 - "adapters/__init__.py"
-Cohesion: 0.03
-Nodes (36): Missing official files: what M4 must obtain and how each plugs in, Status 2026-10-26 (DRM BDMS 4.1 material received), ConverterLimitExceeded, DWGConverter, dxf_size_blocker(), exit_hint(), OfficialQC, OfficialQCResult (+28 more)
+Cohesion: 0.06
+Nodes (19): Missing official files: what M4 must obtain and how each plugs in, Status 2026-10-26 (DRM BDMS 4.1 material received), ConverterLimitExceeded, DWGConverter, exit_hint(), OfficialQC, OfficialTemplate, _rss_mb() (+11 more)
 
-### Community 51 - "CompanyRole"
-Cohesion: 0.11
-Nodes (15): InviteUserDto, HelpArticleRoles, AcceptInvitationPayload, SelfSignupPayload, FormValues, FormValues, C-1. Privilege escalation via `POST /users/invite`: FIXED, C-2. `PATCH /projects/:id` had no authorization at all: FIXED (+7 more)
+### Community 51 - "pipeline.py"
+Cohesion: 0.04
+Nodes (47): classify_entity(), classify_layout(), _extrusion_ok(), _overrides(), paperspace_entity_count(), referenced_block_names(), unused_block_names(), unused_linetypes() (+39 more)
 
 ### Community 52 - "AuthService"
-Cohesion: 0.09
-Nodes (20): TenancyGuard, AuthService, makeService(), LoginResult, P0-1: Structured auth-failure logging, P0-2: Decide and implement the BYO-AI-fallback policy, P0-3: Company deactivation endpoint, P0: Critical (security, reliability, data integrity) (+12 more)
+Cohesion: 0.11
+Nodes (13): AuthService, makeService(), LoginResult, 5. Authentication and authorization: VERIFIED (code-level review against current `main`), 1. Implemented modules, 3. Authentication error disclosure: reviewed, not changed, 4. Database role / row-level security: verified, documented, not changed, 5. Migration behavior: documented (+5 more)
 
 ### Community 53 - "reports-xls.ts"
-Cohesion: 0.14
-Nodes (24): PRIORITY_LABELS, STATUS_LABELS, breakdownTable(), buildIssuesSheet(), buildReportsWorkbookBuffer(), buildSnaggingSheet(), disciplineLabel(), downloadReportsXls() (+16 more)
+Cohesion: 0.15
+Nodes (23): STATUS_LABELS, breakdownTable(), buildIssuesSheet(), buildReportsWorkbookBuffer(), buildSnaggingSheet(), disciplineLabel(), downloadReportsXls(), gridBorder (+15 more)
 
 ### Community 54 - "extract-sized-subset.cjs"
 Cohesion: 0.14
 Nodes (15): addEntity(), chosen, closure, drain(), elementIds, entityById, fs, lines (+7 more)
 
-### Community 55 - "ai.service.spec.ts"
-Cohesion: 0.09
-Nodes (16): SiteRoleService, makeService(), SiteRoleRestrictionGuard, makeGuard(), restrictedUser, siteEngineerUser, WRITE_METHODS, makeService() (+8 more)
+### Community 55 - "SiteRoleRestrictionGuard"
+Cohesion: 0.16
+Nodes (7): SiteRoleService, makeService(), SiteRoleRestrictionGuard, makeGuard(), restrictedUser, siteEngineerUser, 4.3 CRITICAL: Buildings/Levels/Locations module has zero authorization (CODE-VERIFIED)
 
 ### Community 56 - "AppShell.tsx"
-Cohesion: 0.03
-Nodes (87): AttentionCenter, Kpi(), KpiSnapshot(), PerspectiveSwitch(), QuickActions(), BANNER_ACCENT, BANNER_ICON, BriefingBanner() (+79 more)
+Cohesion: 0.05
+Nodes (41): AppBackdrop(), sheet(), ADMIN_SETTINGS_ITEMS, AppShell(), handleLogout(), HelpCard(), IconArrowLeft(), IconChevron() (+33 more)
 
-### Community 57 - "RolesGuard"
-Cohesion: 0.06
-Nodes (31): JwtAuthGuard, ProjectPermissionGuard, RolesGuard, 2. Caching: NOT implemented; guidelines for if it ever is, 3. RAG (retrieval-augmented generation) from authorized documents: NOT implemented; feasibility only, 5. CONFIRMED RISK: automatic fallback to the platform's paid provider, with no approval or spending-limit gate, 6. Configurable budgets and alerts: NOT implemented, 8. AI never approves, closes, or overrides authorization: VERIFIED by design (+23 more)
+### Community 57 - "JwtAuthGuard"
+Cohesion: 0.09
+Nodes (18): JwtAuthGuard, 1. Current state: logs exist, but are ephemeral and unaggregated, 2. CONFIRMED real gap: authentication failures leave literally zero trace, 4. What alerting exists today: none, 5. Proposed, not built: minimal monitoring additions, 6. Incident severity, escalation, and recovery: process, not code, 7. Monitoring must never record sensitive content, 8. Summary (+10 more)
 
-### Community 58 - "apiErrorMessage"
-Cohesion: 0.03
-Nodes (152): AddHierarchyNodeModal(), FormValues, Kind, Props, TITLES, QueuedFile, CaptureLightbox(), EditIcon() (+144 more)
+### Community 58 - "ProjectDetail.tsx"
+Cohesion: 0.04
+Nodes (65): AttentionCenter, PerspectiveSwitch(), QuickActions(), EditProjectForm, EditProjectModal(), STATUSES, RiskIndexCard(), BuildingIcon() (+57 more)
 
 ### Community 59 - "EngineeringOS IFC Processing Engine — Release v1.0.0"
 Cohesion: 0.06
-Nodes (32): Architecture decisions, Batch strategy, Breaking changes, Bugs fixed during verification (all found via a failing test, then fixed, then re-verified passing), Configuration / environment variables (`apps/ifc-service`), Current limitations (verified, real), Database interactions, EngineeringOS IFC Processing Engine: Release v1.0.0 (+24 more)
+Nodes (34): Architecture decisions, Architecture Overview, Batch strategy, Breaking changes, Bugs fixed during verification (all found via a failing test, then fixed, then re-verified passing), Complete processing flow (upload → completed import), Configuration / environment variables (`apps/ifc-service`), Current limitations (verified, real) (+26 more)
 
 ### Community 60 - "services"
 Cohesion: 0.05
@@ -696,64 +662,68 @@ Cohesion: 0.15
 Nodes (29): bdms_floor(), ids(), _set(), test_arc_in_polygon_is_an_error(), test_building_number_and_plot_consistency(), test_clean_floor_is_ready_in_strict_mode(), test_code_lists_and_data_entry(), test_control_point_georeferencing_end_to_end() (+21 more)
 
 ### Community 62 - "MyTasksPage.tsx"
-Cohesion: 0.14
-Nodes (28): AgendaList(), CATEGORY_DOT, useInvalidateWorkspace(), useToday(), MyWorkspacePanel(), TabKey, TABS, WorkRow() (+20 more)
+Cohesion: 0.15
+Nodes (27): AgendaList(), CATEGORY_DOT, useInvalidateWorkspace(), MyWorkspacePanel(), TabKey, TABS, WorkRow(), PriorityRow() (+19 more)
 
 ### Community 63 - "api/package.json"
 Cohesion: 0.06
-Nodes (52): devDependencies, jest@^29.7.0, @nestjs/cli@^10.3.2, @nestjs/schematics@^10.1.1, @nestjs/testing@^10.3.0, @swc/cli@^0.4.0, @swc/core@^1.7.26, ts-jest@^29.1.3 (+44 more)
+Nodes (50): devDependencies, jest@^29.7.0, @nestjs/cli@^10.3.2, @nestjs/schematics@^10.1.1, @nestjs/testing@^10.3.0, @swc/cli@^0.4.0, @swc/core@^1.7.26, ts-jest@^29.1.3 (+42 more)
 
-### Community 64 - "RiskIntelligenceSection.tsx"
-Cohesion: 0.11
-Nodes (30): EVIDENCE_LINK_ROUTE, EvidenceLink(), HumanAssessmentPanel(), IMPACT_LABELS, InlineRiskAssessment(), LEVEL_LABELS, LevelBadge(), levelColors() (+22 more)
+### Community 64 - "crs/__init__.py"
+Cohesion: 0.07
+Nodes (19): compare(), _norm(), _reference(), GeorefResult, plan(), check_crs(), CRSStatus, extents_of() (+11 more)
 
 ### Community 65 - "test_drawing_vision.py"
-Cohesion: 0.13
-Nodes (14): detect_title_block_candidates(), box_of(), is_oversized(), resolve(), grid_detection_scale(), draw_grid(), find_native_text_candidates(), gray_for_page_at_scale() (+6 more)
+Cohesion: 0.22
+Nodes (7): detect_title_block_candidates(), box_of(), is_oversized(), resolve(), draw_grid(), make_blank_page(), TestDetectTitleBlockCandidates
 
-### Community 66 - "GoogleCalendarClient"
-Cohesion: 0.10
-Nodes (8): @nestjs/axios@^3.0.2, ProviderClient, CalendarEventSummary, ExternalCalendarEvent, GoogleTokens, OutlookCalendarClient, invalidate(), @nestjs/axios
+### Community 66 - "snagging.service.ts"
+Cohesion: 0.09
+Nodes (6): AddSnagActivityDto, AddSnagAttachmentDto, ForceSnagStatusDto, ForwardSnagDto, SnagAttachmentUploadUrlDto, UpdateSnagItemDto
 
 ### Community 67 - "llm_complete"
-Cohesion: 0.08
-Nodes (28): Settings, Config, embed(), embed_batch(), _get_model(), delete_resource(), ingest_capture(), ingest_document_chunks() (+20 more)
+Cohesion: 0.09
+Nodes (26): embed(), embed_batch(), _get_model(), delete_resource(), ingest_capture(), ingest_document_chunks(), ingest_issue(), _uid() (+18 more)
 
 ### Community 68 - "CreateApplicationDto"
 Cohesion: 0.07
-Nodes (5): ApplicationsController, ApplicationsService, CreateApplicationDto, UpdateApplicationDto, PRODUCTIVITY_CLASSIFICATIONS
+Nodes (4): ApplicationsController, ApplicationsService, CreateApplicationDto, UpdateApplicationDto
 
 ### Community 69 - "package.json"
 Cohesion: 0.07
 Nodes (34): description, devDependencies, eslint@^9.0.0, prettier@^3.0.0, typescript@^5.4.0, @typescript-eslint/eslint-plugin@^7.0.0, @typescript-eslint/parser@^7.0.0, engines (+26 more)
 
-### Community 70 - "qa.service.ts"
-Cohesion: 0.07
-Nodes (7): makeService(), CreateQaInspectionDto, UpdateQaInspectionDto, OUTCOMES, QaService, existingRow(), makeService()
+### Community 70 - "qa.controller.ts"
+Cohesion: 0.14
+Nodes (3): CreateQaInspectionDto, UpdateQaInspectionDto, OUTCOMES
 
 ### Community 71 - "ai-provider.interface.ts"
-Cohesion: 0.11
-Nodes (15): AI_MAX_RETRIES, AI_REQUEST_TIMEOUT_MS, AIProviderModelInfo, ClassifyRequestResult, GenerateResponseInput, GenerateResponseResult, SelectedToolCall, SelectToolsResult (+7 more)
+Cohesion: 0.10
+Nodes (16): AI_MAX_RETRIES, AI_REQUEST_TIMEOUT_MS, AIProviderModelInfo, ClassifyRequestResult, GenerateResponseInput, GenerateResponseResult, SelectedToolCall, SelectToolsResult (+8 more)
 
-### Community 73 - "TransmittalsPage.tsx"
-Cohesion: 0.14
-Nodes (26): TransmittalDetailModal(), TransmittalFormModal(), handleClose(), reset(), formatDate(), TRANSMITTAL_PURPOSE_LABELS, TRANSMITTAL_PURPOSES, TRANSMITTAL_STATUS_BADGE_CLASS (+18 more)
+### Community 72 - "TimelineController"
+Cohesion: 0.10
+Nodes (4): CreateTimelineEntryDto, TimelineController, TimelineModule, TimelineService
 
-### Community 74 - "lib/queue.ts"
-Cohesion: 0.12
-Nodes (22): react-native-safe-area-context@4.10.5, @react-navigation/native-stack@^6.11.0, insertQueuedCapture(), EMPTY_TAG, getCurrentGpsTag(), GpsTag, enqueueCapture(), ensureCapturesDir() (+14 more)
+### Community 73 - "AnimatedButton"
+Cohesion: 0.07
+Nodes (56): QaInspectionDetailModal(), QaInspectionFormModal(), handleClose(), reset(), TransmittalDetailModal(), TransmittalFormModal(), handleClose(), reset() (+48 more)
+
+### Community 74 - "CameraScreen"
+Cohesion: 0.83
+Nodes (4): CameraScreen(), handleSave(), takePhoto(), toggleVideo()
 
 ### Community 75 - "confirmDialog"
-Cohesion: 0.06
-Nodes (48): ScreenHotspot, ThreeJsViewer(), animate(), hotspotToVector3(), listAllProjectCaptures(), bulkDeleteCaptures(), createHotspot(), deleteCapture() (+40 more)
+Cohesion: 0.04
+Nodes (81): CameraIcon(), CaptureCardBody(), CaptureGrid(), goesToViewer(), renderCard(), toggleSelected(), dateRangeLabel(), getAspectRatio() (+73 more)
 
 ### Community 76 - "MyCalendarPage.tsx"
-Cohesion: 0.17
-Nodes (28): dayMarks(), useAgenda(), usePreferences(), Chevron(), DayMarks, MiniCalendar(), step(), WEEKDAYS (+20 more)
+Cohesion: 0.18
+Nodes (28): dayMarks(), useAgenda(), usePreferences(), useToday(), Chevron(), DayMarks, MiniCalendar(), step() (+20 more)
 
-### Community 77 - "mobile/src/lib/api.ts"
-Cohesion: 0.10
-Nodes (24): Button(), apiErrorMessage(), apiGet(), apiGetWithMeta(), http, fetchMe(), login(), LoginResult (+16 more)
+### Community 77 - "LoginScreen"
+Cohesion: 0.24
+Nodes (7): apiErrorMessage(), login(), listProjects(), LoginScreen(), handleSubmit(), ProjectDetailScreen(), ProjectsScreen()
 
 ### Community 78 - "EmailLauncherButton.tsx"
 Cohesion: 0.16
@@ -776,56 +746,60 @@ Cohesion: 0.10
 Nodes (4): UpdatePrivacySettingsDto, PrivacyController, PrivacyService, makeService()
 
 ### Community 83 - ".handle"
-Cohesion: 0.19
-Nodes (4): reportProgress(), stageIndex(), IfcRepositoryService, Completed
+Cohesion: 0.13
+Nodes (4): reportProgress(), stageIndex(), IfcRepositoryService, StorageService
 
 ### Community 84 - "agent/package.json"
 Cohesion: 0.08
 Nodes (30): dependencies, axios@^1.21.0, screenshot-desktop@^1.15.6, description, devDependencies, tsx@^4.19.2, @types/node@^22.13.0, typescript@^5.6.2 (+22 more)
 
-### Community 85 - "DeveloperSettingsPage.tsx"
-Cohesion: 0.14
-Nodes (22): ApiKey, createApiKey(), listApiKeys(), revokeApiKey(), getSignupCode(), regenerateSignupCode(), SignupCodeResult, createWebhookEndpoint() (+14 more)
+### Community 85 - "EmailSettingsPage.tsx"
+Cohesion: 0.12
+Nodes (30): EmailComposerModal(), handleFilesSelected(), reset(), newIdempotencyKey(), parseRecipients(), PROVIDER_LABEL, HelpLink(), IconHelpCircle() (+22 more)
 
 ### Community 87 - "ifc-parser.service.ts"
-Cohesion: 0.17
-Nodes (13): SPATIAL_TYPES, TreeNode, WalkResult, BimModelRow, IFC_PARSE_JOB_NAME, IFC_PROCESSING_STAGES, IfcClassificationInput, IfcElementInput (+5 more)
+Cohesion: 0.09
+Nodes (30): collectMaterialNames(), IfcParserService, guidOf(), guidOf(), visit(), SPATIAL_TYPES, TreeNode, WalkResult (+22 more)
 
 ### Community 88 - "GisPrepPage.tsx"
-Cohesion: 0.09
-Nodes (31): base(), bulkDeleteGisPrepJobs(), deleteGisPrepJob(), getGisPrepJob(), listGisPrepJobs(), uploadAndCreateGisPrepJob(), ACTIVE, BDMS_FIELDS (+23 more)
+Cohesion: 0.06
+Nodes (49): convertInputProblems(), DRAWING_TYPES, isDrawingDate(), MONTHS, UNIT_TYPES, UPPERCASE_FACTS, UPPERCASE_META, USAGE_CATEGORY_TYPES (+41 more)
 
-### Community 89 - "MyScheduling"
-Cohesion: 0.33
-Nodes (6): getMyAbsences(), getMyShiftPreferences(), getMyShifts(), requestAbsence(), setMyShiftPreference(), MyScheduling()
+### Community 89 - "ReportsPage"
+Cohesion: 0.11
+Nodes (24): @testing-library/user-event@^14.6.7, ArrowIcon(), ColumnBars(), DashCard(), Glyph(), NoirItem, NoirList(), polar() (+16 more)
 
 ### Community 90 - "EmailTokenStore"
-Cohesion: 0.06
-Nodes (26): DecryptedConnection, InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult, EmailTokenStore, IntegrationRow, GmailClient (+18 more)
+Cohesion: 0.08
+Nodes (18): InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult, GmailClient, GoogleTokenResponse, RFC-2822, GmailIntegrationService (+10 more)
 
 ### Community 92 - "background.js"
-Cohesion: 0.09
-Nodes (28): Architecture, How this reuses the existing backend unchanged, How this was tested, Known MVP limitations (deliberate, not oversights), Load it (development/testing only, no store listing), What this captures, precisely, Workforce Intelligence browser extension (MVP), createApiClient() (+20 more)
+Cohesion: 0.12
+Nodes (22): Architecture, createApiClient(), enrollDevice(), login(), ensureTrackerRestored(), flush(), handleStateChange(), onEvent() (+14 more)
 
 ### Community 93 - "bim-debug/package.json"
 Cohesion: 0.08
 Nodes (29): dependencies, @thatopen/fragments@3.4.6, web-ifc@0.0.77, description, devDependencies, jest@^29.7.0, ts-jest@^29.1.3, @types/jest@^29.5.12 (+21 more)
 
+### Community 94 - "CapturesService"
+Cohesion: 0.06
+Nodes (5): CapturesService, CreateHotspotDto, RegisterCaptureDto, UpdateCaptureDto, UploadUrlDto
+
 ### Community 95 - "cli.py"
-Cohesion: 0.03
-Nodes (85): AuditLog, utc_now(), build_parser(), cmd_attach_qc(), cmd_check_name(), cmd_convert(), cmd_export(), cmd_fixtures() (+77 more)
+Cohesion: 0.04
+Nodes (63): 4. Benchmark evidence, Benchmark methodology, build_parser(), cmd_attach_qc(), cmd_check_name(), cmd_convert(), cmd_export(), cmd_fixtures() (+55 more)
 
 ### Community 96 - "SchedulingController"
 Cohesion: 0.06
 Nodes (7): AssignShiftDto, RequestAbsenceDto, SetShiftPreferenceDto, SchedulingController, resolveScheduleRange(), SchedulingService, makeService()
 
 ### Community 97 - "ConnectCalendar.tsx"
-Cohesion: 0.26
-Nodes (10): MenuItem, ConnectCalendar(), ProviderIcon(), short(), renderIt(), CALENDAR_PROVIDER_LABEL, CalendarProvider, disconnectCalendar() (+2 more)
+Cohesion: 0.21
+Nodes (12): MenuItem, ConnectCalendar(), ProviderIcon(), short(), api, renderIt(), useCalendarReturnToast(), CALENDAR_PROVIDER_LABEL (+4 more)
 
 ### Community 99 - "AIProvider"
-Cohesion: 0.11
-Nodes (10): AIProvider, OpenAICompatibleProvider, ProviderFactory, 1. Current architecture (verified), 2. Providers implemented today, 3. Switching providers: cost and effort, 4. Known limitation: streaming is not real yet, 5. What this document does NOT cover (+2 more)
+Cohesion: 0.13
+Nodes (8): AIProvider, ProviderFactory, 1. Current architecture (verified), 2. Providers implemented today, 3. Switching providers: cost and effort, 4. Known limitation: streaming is not real yet, 5. What this document does NOT cover, EngineeringOS AI provider strategy
 
 ### Community 100 - "ifc-service/package.json"
 Cohesion: 0.10
@@ -836,56 +810,56 @@ Cohesion: 0.07
 Nodes (27): backgroundColor, adaptiveIcon, package, permissions, expo, android, assetBundlePatterns, extra (+19 more)
 
 ### Community 102 - "Phase 2 — Production Deployment & Scalability"
-Cohesion: 0.07
-Nodes (28): 10. Backup & recovery: VERIFIED COMPLETE (configuration confirmed, restore test performed and passed), 10. Monitoring status, 11. Estimated monthly costs, 11. Logging & monitoring: PARTIAL, one historical incident traced to resolution, 12. CI/CD and release management: ONE SAFE ADDITION IMPLEMENTED, 12. Remaining blockers, 13. Cost identification: PARTIAL (rough estimate, verify against Render's current pricing), 13. Exact actions requiring your involvement (+20 more)
+Cohesion: 0.13
+Nodes (15): 10. Monitoring status, 11. Estimated monthly costs, 12. Remaining blockers, 13. Exact actions requiring your involvement, 14. Production launch checklist, 16. Final report, 1. Actual production architecture, 2. Changes made (+7 more)
 
 ### Community 103 - "workforce.types.ts"
-Cohesion: 0.07
-Nodes (40): ActivitySummary, CompanyAbsenceRow, CompanyShiftPreferenceRow, CompanyShiftRow, disconnectGoogleCalendar(), getGoogleCalendarAuthorizeUrl(), getGoogleCalendarStatus(), getTodayCalendarEvents() (+32 more)
+Cohesion: 0.11
+Nodes (21): ActivitySummary, CompanyAbsenceRow, CompanyReportRow, CompanyShiftPreferenceRow, CompanyShiftRow, disconnectGoogleCalendar(), getGoogleCalendarAuthorizeUrl(), getGoogleCalendarStatus() (+13 more)
 
 ### Community 104 - "SubmittalsPage.tsx"
-Cohesion: 0.15
-Nodes (25): SubmittalDetailModal(), formatDate(), isSubmittalOverdue(), REVIEW_OUTCOMES, SUBMITTAL_PRIORITIES, SUBMITTAL_PRIORITY_BADGE_CLASS, SUBMITTAL_PRIORITY_LABELS, SUBMITTAL_STATUS_BADGE_CLASS (+17 more)
+Cohesion: 0.13
+Nodes (29): SubmittalDetailModal(), SubmittalFormModal(), handleClose(), reset(), formatDate(), isSubmittalOverdue(), REVIEW_OUTCOMES, SUBMITTAL_PRIORITIES (+21 more)
 
-### Community 105 - "ref_nestjs_bull"
-Cohesion: 0.06
-Nodes (14): describeError(), ImageProcessingJob, ImageProcessingProcessor, RenditionSpec, HealthController, makeController(), WebhookDeliveryProcessor, WEBHOOK_DELIVER_JOB_NAME (+6 more)
+### Community 105 - "webhooks.service.ts"
+Cohesion: 0.16
+Nodes (7): WebhookDeliveryProcessor, WEBHOOK_DELIVER_JOB_NAME, WEBHOOK_DELIVERY_QUEUE, WebhookDeliveryJobData, WEBHOOK_EVENT_TYPES, WebhookEventType, WebhooksService
 
 ### Community 106 - "RootNavigator.tsx"
-Cohesion: 0.09
-Nodes (23): App(), styles, logout(), initDatabase(), registerBackgroundSync(), stopNetworkTriggeredSync(), HistoryStack, HistoryStackParamList (+15 more)
+Cohesion: 0.08
+Nodes (23): App(), styles, logout(), initDatabase(), registerBackgroundSync(), startNetworkTriggeredSync(), stopNetworkTriggeredSync(), HistoryStack (+15 more)
 
 ### Community 107 - "llm_complete"
 Cohesion: 0.14
 Nodes (16): _anthropic(), _custom_openai_compatible(), llm_complete(), _ollama(), _omniroute(), _openai(), progress_summary(), ProgressRequest (+8 more)
 
-### Community 108 - "test_integrity.py"
-Cohesion: 0.11
-Nodes (12): _msp_signature(), test_audit_trail_records_every_stage(), test_dwg_input_is_identified_and_blocked(), test_entities_conserved_across_outputs(), test_export_requires_acknowledgement_and_is_audited(), test_failed_checks_never_touch_the_source(), test_failure_never_looks_like_success(), test_fixes_only_when_accepted_and_logged() (+4 more)
+### Community 108 - "create_app"
+Cohesion: 0.04
+Nodes (62): AuditLog, utc_now(), attach_official_qc(), export_package(), job_dir(), list_jobs(), load_report(), official_qc_status() (+54 more)
 
 ### Community 109 - "EmailComposerService"
-Cohesion: 0.05
-Nodes (16): EmailAttachmentUploadUrlDto, SendEmailAttachmentDto, SendEmailDto, EmailComposerController, EmailComposerService, stripCrlf(), Findings and fixes, Open items requiring the account owner's action (running list) (+8 more)
+Cohesion: 0.07
+Nodes (5): SendEmailAttachmentDto, SendEmailDto, EmailComposerController, stripCrlf(), Findings and fixes
 
 ### Community 110 - "flush.test.ts"
-Cohesion: 0.18
-Nodes (10): ClosedSegment, OpenSegment, flushQueue(), shutdown(), enqueueActivity(), readQueue(), removeFromQueue(), ActivityType (+2 more)
+Cohesion: 0.10
+Nodes (17): ClosedSegment, OpenSegment, ApiClient, IngestResult, UploadUrlResult, flushQueue(), readQueue(), removeFromQueue() (+9 more)
 
 ### Community 111 - "MEDIUM"
-Cohesion: 0.12
-Nodes (15): EngineeringOS: Known Issues and Remediation, H-1. Same-company cross-project access on issue/drawing sub-resources: FIXED (2026-10-29), H-2. Fine-grained project permissions are unreachable for anyone but company_admin: OPEN, H-3. Dependency vulnerabilities: PARTIALLY FIXED (2026-10-29 re-audit), HIGH, M-10. AI Assistant Gateway's own API key is not configured in `render.yaml`: OPEN (carried over from Phase 2), M-2. No account lockout on repeated failed logins: OPEN, M-3. Rate-limit coverage gap on bulk-export/upload-URL issuance: OPEN (+7 more)
+Cohesion: 0.07
+Nodes (27): C-1. Privilege escalation via `POST /users/invite`: FIXED, C-2. `PATCH /projects/:id` had no authorization at all: FIXED, C-4. Risk module had zero project-scoped authorization: FIXED, C-5. `CREDENTIAL_ENCRYPTION_KEY` silently fell back to a hardcoded key: FIXED, CRITICAL, EngineeringOS: Known Issues and Remediation, H-1. Same-company cross-project access on issue/drawing sub-resources: FIXED (2026-10-29), H-2. Fine-grained project permissions are unreachable for anyone but company_admin: OPEN (+19 more)
 
 ### Community 112 - "HelpPage.tsx"
 Cohesion: 0.18
-Nodes (15): getArticleSectionTitles(), slugifySectionTitle(), ArticleView(), Section(), getArticle(), getArticlesByCategory(), getRelatedArticles(), searchHelpArticles() (+7 more)
+Nodes (16): getArticleSectionTitles(), slugifySectionTitle(), ArticleView(), Section(), finish(), getArticle(), getArticlesByCategory(), getRelatedArticles() (+8 more)
 
-### Community 113 - "BuildingsController"
-Cohesion: 0.05
-Nodes (6): BuildingsController, CreateBuildingDto, CreateLevelDto, CreateLocationDto, UpdateBuildingDto, UpdateLocationDto
+### Community 113 - "RequireProjectPermission"
+Cohesion: 0.09
+Nodes (4): RequireProjectPermission(), BuildingsController, CapturesController, CapturesSyncController
 
 ### Community 114 - "calendar-integration.service.ts"
-Cohesion: 0.08
-Nodes (20): CredentialEncryptionService, EncryptedCredential, makeService(), makeStore(), tokens, encryption(), make(), CalendarIntegrationService (+12 more)
+Cohesion: 0.05
+Nodes (24): @nestjs/axios@^3.0.2, encryption(), make(), CALENDAR_PROVIDERS, CalendarIntegrationService, IntegrationRow, ProviderClient, RawIntegrationRow (+16 more)
 
 ### Community 115 - "Issue 2: Missing/incomplete geometry — FROZEN, NOT RESOLVED"
 Cohesion: 0.08
@@ -893,67 +867,67 @@ Nodes (24): 1. Representation-type failure (SweptSolid/circular-profile, Clippin
 
 ### Community 117 - "WorkspaceService"
 Cohesion: 0.06
-Nodes (26): AttentionItem, attentionLabel(), CommandCenterService, COMPLIANCE_MIN_DRAWINGS, latest(), ATTENTION_ORDER, AttentionClass, classifyAttention() (+18 more)
+Nodes (33): CalendarProvider, AttentionItem, attentionLabel(), COMPLIANCE_MIN_DRAWINGS, latest(), ATTENTION_ORDER, AttentionClass, classifyAttention() (+25 more)
 
-### Community 118 - "LoginScreen.tsx"
-Cohesion: 0.15
-Nodes (16): ButtonProps, styles, variantStyles, CONFIG, StatusBadge(), styles, styles, TextField() (+8 more)
+### Community 118 - "CaptureSessionScreen.tsx"
+Cohesion: 0.09
+Nodes (37): Button(), ButtonProps, styles, variantStyles, CONFIG, StatusBadge(), styles, styles (+29 more)
 
-### Community 119 - "test_ui_cli.py"
-Cohesion: 0.15
-Nodes (14): main(), finish(), _save(), client(), test_cli_check_name(), test_cli_fixtures_and_inspect(), test_cli_mapping_file_and_fix_acceptance(), test_cli_matrix_check_and_rules() (+6 more)
+### Community 119 - "documents.api.ts"
+Cohesion: 0.12
+Nodes (24): ImportBatchDbRow, ImportBatchRow, DocumentShareModal(), DocumentUploadModal(), handleClose(), reset(), DOC_SOURCE_LABELS, DOC_TYPE_LABELS (+16 more)
 
 ### Community 120 - "telemetry.controller.ts"
 Cohesion: 0.11
 Nodes (5): WEB_VITAL_NAMES, WebVitalMetricDto, WebVitalsReportDto, normalizePath(), TelemetryController
 
 ### Community 121 - "gis-prep.processor.ts"
-Cohesion: 0.11
-Nodes (19): 5. Dedicated worker — prepared, NOT deployed, GisPrepModule, CONTENT_TYPES, contentType(), countsFromReport(), GisPrepProcessor, isSafeEntryName(), JobDbRow (+11 more)
+Cohesion: 0.13
+Nodes (19): 5. Dedicated worker — prepared, NOT deployed, jszip@^3.10.2, CONTENT_TYPES, contentType(), countsFromReport(), GisPrepProcessor, isSafeEntryName(), JobDbRow (+11 more)
 
 ### Community 122 - "DocumentsController"
-Cohesion: 0.07
-Nodes (5): DocumentsController, DocumentsPublicController, CreateDocumentDto, GetDocumentUploadUrlDto, LinkDocumentDto
+Cohesion: 0.06
+Nodes (6): DocumentsController, DocumentsPublicController, CreateDocumentDto, GenerateDocumentShareDto, GetDocumentUploadUrlDto, LinkDocumentDto
 
 ### Community 123 - "site-drawing-import.controller.ts"
-Cohesion: 0.22
-Nodes (3): ConfirmAsRevisionDto, CreateImportBatchDto, GetImportBatchUploadUrlDto
+Cohesion: 0.12
+Nodes (5): ConfirmAsRevisionDto, CreateImportBatchDto, GetImportBatchUploadUrlDto, ResolveReviewDto, SplitAsNewDrawingDto
+
+### Community 124 - "RiskGraphService"
+Cohesion: 0.12
+Nodes (13): canonicalizeFreeTextDiscipline(), computeInferredRfiIssueConfidence(), jaccard(), RelationshipExtractionService, RFI_ISSUE_MAX_DAY_GAP, makeSvc(), STOPWORDS, titleWords() (+5 more)
+
+### Community 126 - "ChatService"
+Cohesion: 0.07
+Nodes (6): ChatController, ProjectChatController, ChatGateway, makeGateway(), ChatService, MarkChatReadDto
 
 ### Community 127 - "mount"
 Cohesion: 0.14
 Nodes (24): 2026-09-01: counters tick up on entry; fade-in documented properly, formatNum(), lerpRate(), lingerEase(), mixColor(), mount(), api, drawSeq() (+16 more)
-
-### Community 128 - "TransmittalsService"
-Cohesion: 0.07
-Nodes (4): CreateTransmittalDto, UpdateTransmittalDto, TransmittalsController, TransmittalsService
 
 ### Community 129 - "compilerOptions"
 Cohesion: 0.10
 Nodes (21): compilerOptions, allowSyntheticDefaultImports, declaration, declarationMap, emitDecoratorMetadata, esModuleInterop, experimentalDecorators, lib (+13 more)
 
 ### Community 130 - "ai.service.ts"
-Cohesion: 0.10
-Nodes (20): controllerWith(), user, AiService, AskAssistantResult, AskStreamOptions, AssistantQuotaExceededError, buildContextBlock(), escapeForContext() (+12 more)
+Cohesion: 0.12
+Nodes (17): AskAssistantResult, buildContextBlock(), escapeForContext(), GenerateOutcome, Intent, KNOWN_TOOL_NAMES, TOOL_CATALOG, AI_SYSTEM_PROMPT (+9 more)
 
-### Community 131 - "rfi-xls.ts"
-Cohesion: 0.14
-Nodes (24): addPixelImage(), attachmentLabel(), attachmentListRows(), base64ToArrayBuffer(), buildRfiWorkbookBuffer(), downloadRfiXls(), extensionFromMimeType(), fetchExportAssets() (+16 more)
+### Community 131 - "ProgressReportPage.tsx"
+Cohesion: 0.17
+Nodes (20): SectionHeader(), createProgressReportShare(), downloadProgressReportPdf(), getProgressReport(), listProgressReportShares(), ProgressReport, ProgressReportCapture, ProgressReportFilters (+12 more)
 
 ### Community 132 - "sync.ts"
-Cohesion: 0.15
-Nodes (24): @react-native-community/netinfo@11.3.1, useNetworkStatus(), useQueueByStatus(), useSyncQueue(), countByStatus(), db, deleteQueuedCapture(), getQueuedCapture() (+16 more)
+Cohesion: 0.12
+Nodes (27): expo-file-system@~17.0.1, useQueueByStatus(), useSyncQueue(), MAX_UPLOAD_RETRIES, SYNC_TASK_NAME, countByStatus(), db, deleteQueuedCapture() (+19 more)
 
 ### Community 133 - "mobile/src/lib/captures.api.ts"
-Cohesion: 0.13
-Nodes (21): apiPost(), getCapture(), getUploadUrl(), getViewerData(), registerCapture(), syncCapture(), uploadLocalFile(), buildPanoramaHtml() (+13 more)
+Cohesion: 0.09
+Nodes (31): apiGet(), apiGetWithMeta(), apiPost(), fetchMe(), LoginResult, getCapture(), getUploadUrl(), getViewerData() (+23 more)
 
-### Community 134 - "ApiKeysController"
-Cohesion: 0.10
-Nodes (3): ApiKeysController, ApiKeysService, CreateApiKeyDto
-
-### Community 135 - "IfcParserService"
-Cohesion: 0.18
-Nodes (10): collectMaterialNames(), IfcParserService, guidOf(), guidOf(), visit(), extractQuantityValue(), QUANTITY_VALUE_FIELDS, unwrapIfcRef() (+2 more)
+### Community 135 - "workforce.types.ts"
+Cohesion: 0.09
+Nodes (22): ABSENCE_STATUSES, ABSENCE_TYPES, AbsenceStatus, ACTIVITY_SOURCES, ACTIVITY_TYPES, ActivityProjectAttribution, ActivitySource, ActivityType (+14 more)
 
 ### Community 136 - "site-drawing-sync.service.ts"
 Cohesion: 0.18
@@ -976,20 +950,16 @@ Cohesion: 0.09
 Nodes (26): name, runs-on, steps, concurrency, cancel-in-progress, group, jobs, build-and-test (+18 more)
 
 ### Community 142 - "gis-prep.service.ts"
-Cohesion: 0.16
-Nodes (14): assertProfile(), CreateGisPrepJobDto, GetGisPrepUploadUrlDto, RerunGisPrepJobDto, ALLOWED_EXTENSIONS, GisPrepJobRow, GIS_PREP_MAX_UPLOAD_BYTES, GIS_PREP_MAX_UPLOAD_MB (+6 more)
+Cohesion: 0.25
+Nodes (12): assertProfile(), RerunGisPrepJobDto, ALLOWED_EXTENSIONS, GisPrepJobRow, GIS_PREP_MAX_UPLOAD_BYTES, GIS_PREP_MAX_UPLOAD_MB, GIS_PREP_PROFILES, GisPrepCounts (+4 more)
 
 ### Community 143 - "WorkforcePage.tsx"
-Cohesion: 0.10
-Nodes (37): ImageZoom(), attributeActivity(), CompanyReportRow, decideAbsence(), getCompanyReport(), getMyActivitySummary(), getMyProductivityScore(), getMyScreenshots() (+29 more)
+Cohesion: 0.14
+Nodes (23): ImageZoom(), decideAbsence(), getMyAbsences(), getMyScreenshots(), getMyShiftPreferences(), getMyShifts(), listApplications(), listCompanyAbsences() (+15 more)
 
-### Community 144 - "StorageService"
-Cohesion: 0.12
-Nodes (8): IfcFragmentsService, IfcProcessingProcessor, StorageService, Architecture Overview, Complete processing flow (upload → completed import), Folder Structure, Module responsibilities, one line each, Open questions
-
-### Community 146 - "gmail.module.ts"
-Cohesion: 0.13
-Nodes (7): CryptoModule, EmailComposerModule, EmailIntegrationModule, EmailProviderClient, GmailModule, OutlookModule, Phase 3B: Secure backend OAuth infrastructure: VERIFIED COMPLETE
+### Community 146 - "CredentialEncryptionService"
+Cohesion: 0.07
+Nodes (22): CredentialEncryptionService, EncryptedCredential, makeService(), DecryptedConnection, EmailProviderClient, EmailTokenStore, IntegrationRow, makeStore() (+14 more)
 
 ### Community 147 - "upc_levels"
 Cohesion: 0.11
@@ -1000,24 +970,20 @@ Cohesion: 0.12
 Nodes (13): AuditInterceptor, 6. Multi-user and multi-tenant readiness: VERIFIED (isolation), PARTIAL (concurrency), 1. What's already captured (verified, not estimated), 2. Real gaps (verified by grep, not assumed), 3. Design: three layers, reusing what exists, 4. Privacy, data minimization, and retention, 5. What this gives administrators, 6. What this deliberately does NOT do (+5 more)
 
 ### Community 150 - "AiSettingsPage.tsx"
-Cohesion: 0.22
-Nodes (13): AiConnectionStatus, BYO_AI_PROVIDER_LABELS, BYO_AI_PROVIDERS, ByoAiProvider, connectAiProvider(), ConnectAiProviderInput, disconnectAiProvider(), getAiConnectionStatus() (+5 more)
-
-### Community 151 - "WorkspaceController"
 Cohesion: 0.12
-Nodes (4): CalendarConnectionsController, CommandCenterController, providerOf(), WorkspaceController
+Nodes (19): collectOptions(), ListboxChangeEvent, ListboxProps, ParsedOption, Controlled(), textOf(), AiConnectionStatus, BYO_AI_PROVIDER_LABELS (+11 more)
 
 ### Community 152 - "EngineeringOS: Product Feedback and Governance"
 Cohesion: 0.17
 Nodes (11): 10. Implementation status, 1. Design principles, 2. Proposed data model, 3. Submission UX (proposed, not built), 4. Privacy and data minimization, 5. Duplicate detection, 6. Prioritization framework (for whoever triages, not automated), 7. Release notes and change communication (+3 more)
 
 ### Community 153 - "DrawingSourceAdapter"
-Cohesion: 0.11
-Nodes (8): DrawingSourceAdapter, SourceHealthCheck, StatusMapper, SiteDrawingLocalAdapter, SiteDrawingAdapterRegistry, makeService(), WithTenantCallback, makeService()
+Cohesion: 0.09
+Nodes (12): DrawingSourceAdapter, SourceHealthCheck, StatusMapper, SiteDrawingLocalAdapter, DriveChildrenPage, DriveItem, DriveItemFields, DriveItemVersion (+4 more)
 
 ### Community 154 - "site-drawings.service.ts"
-Cohesion: 0.04
-Nodes (50): CompleteOfflinePackageDto, RegisterSiteDrawingDto, RegisterSiteDrawingRevisionDto, UpdateSiteDrawingDto, buildSiteDrawingRegisterWorkbookBuffer(), DOCUMENT_CLASSIFICATION_LABELS, documentClassificationLabel(), FALLBACK_STATUS_PATTERNS (+42 more)
+Cohesion: 0.03
+Nodes (57): NotificationPriority, BulkSetSiteDrawingWorkflowStatusDto, CompleteOfflinePackageDto, RegisterSiteDrawingDto, RegisterSiteDrawingRevisionDto, UpdateSiteDrawingDto, extractDrawingFields(), OrgMappingRow (+49 more)
 
 ### Community 155 - "EngineeringOS / RealityCapture — Production Readiness Report"
 Cohesion: 0.11
@@ -1035,17 +1001,17 @@ Nodes (17): cross_layer_snapping, domains, drawing_type, unit_classification_sug
 Cohesion: 0.20
 Nodes (18): ref, ref, ref, ref, ref, ref, ref, ref (+10 more)
 
-### Community 159 - "risk-pdf.template.ts"
-Cohesion: 0.16
-Nodes (12): AI_FILL, HIGH, WARN, capitalize(), LEVEL_COLORS, renderRiskPdf(), barChart(), risksTable() (+4 more)
-
-### Community 160 - "site-drawing-import.processor.ts"
-Cohesion: 0.06
-Nodes (24): GraphEdgeRow, UpsertEdgeInput, OrgMappingRow, resolveOrgMapping(), DEFAULT_ZIP_EXTRACTION_LIMITS, ExtractedZipEntry, extractPdfEntriesFromZip(), ZipExtractionLimits (+16 more)
+### Community 160 - "zip-extraction.util.ts"
+Cohesion: 0.18
+Nodes (9): yauzl@^3.4.0, yazl@^3.3.1, DEFAULT_ZIP_EXTRACTION_LIMITS, ExtractedZipEntry, extractPdfEntriesFromZip(), ZipExtractionLimits, ZipExtractionResult, yauzl (+1 more)
 
 ### Community 161 - "doctor.mjs"
 Cohesion: 0.10
 Nodes (14): candidates, chrome, hardFails, HERE, keyWhere, major, rows, softFails (+6 more)
+
+### Community 162 - "SnaggingService"
+Cohesion: 0.05
+Nodes (6): QaService, SnaggingService, makeService(), makeService(), SubmittalsService, TransmittalsService
 
 ### Community 164 - "environment"
 Cohesion: 0.14
@@ -1056,20 +1022,20 @@ Cohesion: 0.12
 Nodes (17): spec, codelists_file, extracted_on, id, issuer, manifest_revision, manifest_schema, qc_manual (+9 more)
 
 ### Community 166 - "BarChart.tsx"
-Cohesion: 0.31
-Nodes (7): BarChart(), BarDatum, FOCAL_CLASSES, foldTail(), niceScale(), truncate(), useElementWidth()
+Cohesion: 0.26
+Nodes (8): BarChart(), BarDatum, FOCAL_CLASSES, foldTail(), niceScale(), rows, truncate(), useElementWidth()
 
 ### Community 167 - "PublicApiController"
 Cohesion: 0.25
 Nodes (3): ApiKeyContext, CurrentApiKey, PublicApiController
 
 ### Community 168 - "LiquidLogo.tsx"
-Cohesion: 0.23
+Cohesion: 0.22
 Nodes (7): liquidFragSource, DEFAULT_LIQUID, LiquidLogo(), LiquidParams, RGB, toRgb(), parseLogoImage()
 
-### Community 169 - "user.types.ts"
-Cohesion: 0.03
-Nodes (37): SubcontractorRfiAccessService, ALLOW_PENDING_KEY, AllowPending(), IS_PUBLIC_KEY, EXACT_ROLES_KEY, TenantNotFoundException, ExactRolesGuard, PendingApprovalGuard (+29 more)
+### Community 169 - "SubcontractorRfiAccessService"
+Cohesion: 0.16
+Nodes (5): SubcontractorRfiAccessService, makeGuard(), params, subcontractor, SubcontractorRfiAccessGuard
 
 ### Community 170 - "parameters"
 Cohesion: 0.12
@@ -1079,17 +1045,21 @@ Nodes (16): parameters, central_meridian_zone_39, central_meridian_zone_40, datu
 Cohesion: 0.12
 Nodes (16): file_token, label, layers, categories, building, block, color, constraint (+8 more)
 
-### Community 172 - "EngineeringOS: SaaS Commercial Readiness"
-Cohesion: 0.18
-Nodes (9): 1. Onboarding: two real paths, with a gap between them, 2. Company settings: a working feature with no UI, 3. Confirmed dead schema: `custom_max_projects`/`custom_max_users`/`custom_feature_flags`, 4. Confirmed dead code path: storage limit enforcement, 6. No full-company data export, 7. Customer support: Help Centre only, 8. Billing/subscription/payment: explicitly not touched, 9. Summary: implemented vs. proposed (+1 more)
-
 ### Community 174 - "SiteDrawingSharePointAdapter"
-Cohesion: 0.24
+Cohesion: 0.22
 Nodes (3): DiscoveredDrawing, SiteDrawingSharePointAdapter, field()
 
+### Community 175 - "SiteDrawingSyncService"
+Cohesion: 0.23
+Nodes (3): TriggerSiteDrawingSyncDto, SiteDrawingSyncService, SiteDrawingSourceProvider
+
+### Community 176 - "CreateProjectDto"
+Cohesion: 0.05
+Nodes (12): CreateProjectDto, RegisterCompanyDto, TenancyController, 1. Onboarding: two real paths, with a gap between them, 2. Company settings: a working feature with no UI, 3. Confirmed dead schema: `custom_max_projects`/`custom_max_users`/`custom_feature_flags`, 4. Confirmed dead code path: storage limit enforcement, 6. No full-company data export (+4 more)
+
 ### Community 177 - "shoot.mjs"
-Cohesion: 0.09
-Nodes (19): argv, CHROME, consoleErrors, dead, failed, fails, FFMPEG, H (+11 more)
+Cohesion: 0.06
+Nodes (23): argv, CHROME, consoleErrors, dead, failed, fails, FFMPEG, H (+15 more)
 
 ### Community 178 - "EngineeringOS — REMAINING_WORK.md"
 Cohesion: 0.13
@@ -1099,29 +1069,29 @@ Nodes (9): 1. Issue Management integrated into the BIM viewer (NEXT OBJECTIVE), 
 Cohesion: 0.18
 Nodes (11): compilerOptions, declaration, declarationMap, lib, module, moduleResolution, noEmit, outDir (+3 more)
 
-### Community 180 - "WhatsAppWebhookController"
-Cohesion: 0.11
-Nodes (3): WhatsAppStatusEntry, WhatsAppWebhookController, WhatsAppWebhookPayload
-
 ### Community 181 - "Workforce Intelligence: Desktop Agent (MVP)"
-Cohesion: 0.18
-Nodes (10): Configuration, Enroll, How this was tested, Known MVP limitations (deliberate, not oversights), Prerequisites, Private Time, Run, Setup (+2 more)
+Cohesion: 0.08
+Nodes (17): Configuration, Enroll, How this was tested, Known MVP limitations (deliberate, not oversights), Prerequisites, Private Time, Run, Setup (+9 more)
+
+### Community 182 - "domain-guard.service.ts"
+Cohesion: 0.12
+Nodes (14): makeService(), DomainGuardResult, DomainGuardService, OFF_TOPIC_PATTERNS, STRONG_IN_DOMAIN_PATTERNS, WEAK_IN_DOMAIN_PATTERNS, 1. What exists today to evaluate against, 2. CONFIRMED: domain guard has concrete bypass examples (+6 more)
 
 ### Community 183 - "reports-pdf.template.ts"
-Cohesion: 0.12
-Nodes (20): BLUEPRINT, CHART_PALETTE, INK, INK_MUTED, OK, SIGNAL, IssuePdfAttachmentItem, IssuePdfComment (+12 more)
+Cohesion: 0.09
+Nodes (32): AI_FILL, BORDER, CHART_PALETTE, DANGER, HIGH, INK, INK_MUTED, OK (+24 more)
 
-### Community 185 - "workforce-visibility.util.ts"
-Cohesion: 0.06
-Nodes (12): DevicesController, DevicesService, EnrollDeviceDto, HeartbeatDeviceDto, TeamController, makeService(), TeamService, isAtLeast() (+4 more)
+### Community 185 - "productivity.service.ts"
+Cohesion: 0.04
+Nodes (22): ProductivityQueryDto, ProductivityController, ActivityAggregateRow, clamp(), computeFactors(), ENGINEERING_ACTIVITY_TYPES, ProductivityService, resolvePeriod() (+14 more)
 
 ### Community 186 - "CreateUserTaskDto"
 Cohesion: 0.14
-Nodes (17): CALENDAR_PROVIDERS, CalendarProvider, CreateUserTaskDto, LINK_TYPES, PRIORITIES, SAVE_TYPES, SaveItemDto, STATUSES (+9 more)
+Nodes (12): CommandCenterService, CreateUserTaskDto, LINK_TYPES, PRIORITIES, SAVE_TYPES, SaveItemDto, STATUSES, UpdatePreferencesDto (+4 more)
 
 ### Community 187 - "CAD-to-GIS conversion (architectural floor plan → DRM BDMS 4.1 building-floor draft)"
-Cohesion: 0.15
-Nodes (11): 1. Gap analysis (why the first release only reported problems), 2. Pipeline stages, 3. Room detection algorithm, 4. Target schema (verified from the accepted drawings), 6. Coordinates, 7. Measured result on the real M19B first floor, 8. Limitations (also listed in every report), CAD-to-GIS conversion (architectural floor plan → DRM BDMS 4.1 building-floor draft) (+3 more)
+Cohesion: 0.12
+Nodes (12): 1. Gap analysis (why the first release only reported problems), 2. Pipeline stages, 3. Room detection algorithm, 4. Target schema (verified from the accepted drawings), 6. Coordinates, 7. Measured result on the real M19B first floor, 8. Limitations (also listed in every report), CAD-to-GIS conversion (architectural floor plan → DRM BDMS 4.1 building-floor draft) (+4 more)
 
 ### Community 188 - "BIM Viewer Gap Analysis — xeokit-sdk / engine_components / engine_fragment vs. our viewer"
 Cohesion: 0.13
@@ -1135,21 +1105,25 @@ Nodes (14): compilerOptions, declaration, declarationMap, esModuleInterop, lib, 
 Cohesion: 0.14
 Nodes (13): crs, name, plausibility_window_lonlat, target_epsg, max_lat, max_lon, min_lat, min_lon (+5 more)
 
+### Community 191 - "SharePointIntegrationService"
+Cohesion: 0.13
+Nodes (7): SharePointIntegrationConfig, SharePointProjectSiteConfig, ConnectSharePointDto, MapSharePointProjectSiteDto, DocIntegrationRow, SharePointIntegrationService, SharePointIntegrationStatus
+
 ### Community 192 - "chat-socket.ts"
 Cohesion: 0.14
 Nodes (17): socket.io-client@^4.8.1, refreshAccessToken(), connectSocket(), getChatSocketSnapshot(), listeners, notifyListeners(), SOCKET_BASE_URL, subscribeToChatSocket() (+9 more)
 
-### Community 193 - "DatabaseService"
-Cohesion: 0.03
-Nodes (66): OrgCategoryPermissionService, makeQuery(), makeService(), ProjectAuthorizationService, makeQuery(), makeService(), ATTACHMENT_ALLOWED_EXTENSIONS, ATTACHMENT_MAX_SIZE (+58 more)
+### Community 193 - "user.types.ts"
+Cohesion: 0.04
+Nodes (49): AuthorizationModule, OrgCategoryPermissionService, makeQuery(), makeService(), ProjectAuthorizationService, makeQuery(), makeService(), CATEGORY_ACTION_KEY (+41 more)
 
 ### Community 195 - "ezdxf"
 Cohesion: 0.06
 Nodes (49): Calibrating DRM-LOG-22 on real data, DRM review: Yas Island-YS1-P10 (Nov 2026), Inputs, Reading the DWG files, What changed between the old and the rectified files, arch_floor(), by_usage(), _cps() (+41 more)
 
 ### Community 196 - "lib/config.ts"
-Cohesion: 0.22
-Nodes (11): AppEnv, isPlaceholderOrLocalUrl(), PLACEHOLDER_OR_LOCAL_PATTERNS, resolveAppEnv(), validateApiBaseUrlForEnv(), API_BASE_URL, APP_ENV, MAX_UPLOAD_RETRIES (+3 more)
+Cohesion: 0.15
+Nodes (13): http, AppEnv, isPlaceholderOrLocalUrl(), PLACEHOLDER_OR_LOCAL_PATTERNS, resolveAppEnv(), validateApiBaseUrlForEnv(), API_BASE_URL, APP_ENV (+5 more)
 
 ### Community 197 - "api"
 Cohesion: 0.14
@@ -1171,9 +1145,9 @@ Nodes (13): spec, extracted_on, id, issuer, manifest_revision, manifest_schema, 
 Cohesion: 0.17
 Nodes (7): opening_adjacent(), test_multipart_floor_polygon_does_not_crash_the_check(), test_old_dwgs_through_the_converter_reproduce_the_drm_flagged_handles(), test_opening_between_two_spaces_or_space_and_floor_edge_is_adjacent(), test_opening_that_stops_short_or_lies_along_the_wall_is_rejected(), test_rectified_dwgs_have_no_errors_except_two_documented_disagreements(), test_rule_reproduces_exactly_the_handles_the_drm_review_flagged()
 
-### Community 202 - "ProjectsService"
-Cohesion: 0.09
-Nodes (4): ProjectsService, makeOrgService(), makeService(), QaqcAttachmentUploadUrlDto
+### Community 202 - "qaqc.service.ts"
+Cohesion: 0.05
+Nodes (26): ATTACHMENT_ALLOWED_EXTENSIONS, ATTACHMENT_MAX_SIZE, EXACT_ROLES_KEY, EmailAttachmentUploadUrlDto, NO_LINE_BREAKS, EMAIL_RELATED_RECORD_TYPES, EmailRelatedRecordType, RFC-2822 (+18 more)
 
 ### Community 203 - "scripts"
 Cohesion: 0.15
@@ -1184,24 +1158,24 @@ Cohesion: 0.13
 Nodes (23): BLUEPRINT_ARGB, BORDER_ARGB, INK_ARGB, MUTED_ARGB, SECTION_FILL_ARGB, SIGNAL_ARGB, XLS_FONT, addIssueSheet() (+15 more)
 
 ### Community 205 - "GisPrepService"
-Cohesion: 0.27
+Cohesion: 0.25
 Nodes (3): GisPrepService, toJob(), GisPrepJob
 
-### Community 206 - "sharepoint-integration.service.ts"
-Cohesion: 0.20
-Nodes (9): DriveChildrenPage, DriveItem, DriveItemFields, DriveItemVersion, SharePointIntegrationConfig, SharePointProjectSiteConfig, ConnectSharePointDto, DocIntegrationRow (+1 more)
+### Community 206 - "WorkforcePage"
+Cohesion: 0.13
+Nodes (17): attributeActivity(), getCompanyReport(), getMyActivitySummary(), getMyProductivityScore(), getMyTeam(), getWorkforcePrivacySettings(), updateWorkforcePrivacySettings(), ChartCard() (+9 more)
 
-### Community 208 - "progress-report-pdf.template.ts"
-Cohesion: 0.17
-Nodes (9): BORDER, DANGER, capitalize(), ProgressReportPdfCapture, ProgressReportPdfData, ProgressReportPdfIssueRow, ProgressReportPdfLevelRow, renderProgressReportPdf() (+1 more)
+### Community 208 - ".test_scanned_page_with_no_native_text_falls_back_to_targeted_ocr_via_a_fresh_crop_render"
+Cohesion: 0.22
+Nodes (7): grid_detection_scale(), find_native_text_candidates(), gray_for_page_at_scale(), load_fixture_page(), native_runs_for_page(), TestEndToEndAgainstRealFixtures, TestGridDetectionScale
 
 ### Community 209 - "scroll-craft changelog"
 Cohesion: 0.12
 Nodes (16): 2026-08-21, later the same day, 2026-08-21: triage of three parallel builds (nateherk, agency, saas), 2026-08-21: worldflight mode and the global smoothed playhead, 2026-08-22: bespoke fixed-stage verification state, 2026-08-22, portability pass (v0.2.0), 2026-08-22: the `orrery` build (travel, continuous world), 2026-08-23: iOS clip priming hardened; real-device diagnostic added, 2026-09-01: layered scenes documented under `parallax` (+8 more)
 
 ### Community 210 - "activities.service.ts"
-Cohesion: 0.08
-Nodes (6): ActivitiesController, ActivitiesService, aggregateBy(), makeService(), IngestActivitiesDto, IngestActivityItemDto
+Cohesion: 0.11
+Nodes (4): ActivitiesController, ActivitiesService, aggregateBy(), IngestActivitiesDto
 
 ### Community 211 - ".validate"
 Cohesion: 0.25
@@ -1231,13 +1205,17 @@ Nodes (17): allowBuilds, active-win, argon2, desktop-idle, es5-ext, esbuild, msg
 Cohesion: 0.18
 Nodes (12): addEntity(), closure, drain(), entityById, fs, lines, maxId, outLines (+4 more)
 
+### Community 219 - "RfiExternalAccessService"
+Cohesion: 0.07
+Nodes (7): DecideReviewDto, ExternalCommentDto, GenerateExternalAccessDto, RfiExternalAccessController, RfiExternalAccessPublicController, RfiExternalAccessService, RfiExternalDetail
+
 ### Community 220 - "ProgressReportsService"
 Cohesion: 0.09
 Nodes (3): GenerateProgressReportShareDto, ProgressReportsService, PublicApiService
 
 ### Community 221 - "change_detection.py"
-Cohesion: 0.17
-Nodes (6): draw_grid_title_block(), fixture_large_a0_sheet(), fixture_native_bottom_right(), fixture_native_bottom_strip(), fixture_rotated_90(), fixture_scanned_no_native_text()
+Cohesion: 0.11
+Nodes (9): ChangeRequest, detect_changes(), s3_client(), draw_grid_title_block(), fixture_large_a0_sheet(), fixture_native_bottom_right(), fixture_native_bottom_strip(), fixture_rotated_90() (+1 more)
 
 ### Community 222 - "manifest.json"
 Cohesion: 0.17
@@ -1248,20 +1226,20 @@ Cohesion: 0.18
 Nodes (7): DRAWING_ACTIVITY_NOTE, DrawingActivitySummary, DrawingVersionRow, DrawingWindowStats, NOW, summarizeDrawingActivity(), Version
 
 ### Community 224 - "EngineeringOS — 30/60/90-Day Roadmap"
-Cohesion: 0.17
-Nodes (11): EngineeringOS: 30/60/90-Day Roadmap, First 5 actions (do these first), P1-1: Self-service company registration frontend, P1-2: Stand up a staging environment, P1-3: Wire storage-quota enforcement into upload paths, P1-4: RFI aging alerts (construction workflow), P1-5: Versioned AI evaluation dataset + harness, P1: High-value, measurable (+3 more)
+Cohesion: 0.09
+Nodes (18): TenantNotFoundException, TenancyGuard, EngineeringOS: 30/60/90-Day Roadmap, First 5 actions (do these first), P0-1: Structured auth-failure logging, P0-2: Decide and implement the BYO-AI-fallback policy, P0-3: Company deactivation endpoint, P0: Critical (security, reliability, data integrity) (+10 more)
 
 ### Community 225 - "Workforce Intelligence™ — Architecture"
-Cohesion: 0.17
-Nodes (11): AI layer, Correcting the premise, Data flow, Desktop Agent: designed, not built, in this pass, Existing modules relevant to "Engineering Output" attribution, Independent-deployability boundary (the "could this be its own SaaS", Module boundary, Proposed Workforce Intelligence architecture (+3 more)
+Cohesion: 0.12
+Nodes (15): AI layer, Correcting the premise, Data flow, Desktop Agent: designed, not built, in this pass, Existing architecture (as found), Existing modules relevant to "Engineering Output" attribution, Independent-deployability boundary (the "could this be its own SaaS", Module boundary (+7 more)
 
 ### Community 226 - "JobMetrics"
-Cohesion: 0.16
-Nodes (6): JobMetrics, StageTiming, Bugs fixed (all found via a failing test first, not assumed), Database Schema, Resume mechanism (on `bim_models`), IfcProcessingStage
+Cohesion: 0.24
+Nodes (3): JobMetrics, StageTiming, IfcProcessingStage
 
 ### Community 227 - "EngineeringOS v0.1: Release Candidate Verification Report"
 Cohesion: 0.17
-Nodes (12): Bugs found and fixed during this verification (both real, both required: not speculative), Conclusion, Critical bugs, Critical / Major / Minor Bugs, Technical Debt, Known Limitations, EngineeringOS v0.1: Release Candidate Verification Report, Known limitations (verified, real, not hidden), Major bugs, Minor bugs (+4 more)
+Nodes (11): Conclusion, Critical bugs, Critical / Major / Minor Bugs, Technical Debt, Known Limitations, EngineeringOS v0.1: Release Candidate Verification Report, Known limitations (verified, real, not hidden), Major bugs, Minor bugs, Release Checklist (+3 more)
 
 ### Community 228 - "ai-service"
 Cohesion: 0.17
@@ -1272,8 +1250,8 @@ Cohesion: 0.18
 Nodes (11): devDependencies, typescript@^5.4.0, typescript, main, name, private, scripts, build (+3 more)
 
 ### Community 230 - "extract-minimal-repro.cjs"
-Cohesion: 0.18
-Nodes (11): addEntity(), closure, entityById, fs, headerLines, lines, outLines, queue (+3 more)
+Cohesion: 0.06
+Nodes (25): MIGRATIONS_DIR, addEntity(), closure, entityById, fs, headerLines, lines, outLines (+17 more)
 
 ### Community 232 - "page"
 Cohesion: 0.35
@@ -1283,21 +1261,25 @@ Nodes (11): ref, ref, ref, ref, figure, page, section, table (+3 more)
 Cohesion: 0.18
 Nodes (11): output, create_empty_layers, layer_table_extra_allowed, max_version_code, min_autocad_release, min_version_code, one_file_per, produced_dxf_version (+3 more)
 
-### Community 235 - "relationship-extraction.service.ts"
-Cohesion: 0.26
-Nodes (10): canonicalizeFreeTextDiscipline(), computeInferredRfiIssueConfidence(), jaccard(), RFI_ISSUE_MAX_DAY_GAP, makeSvc(), STOPWORDS, titleWords(), ISSUE_DISCIPLINE_TO_RISK_DISCIPLINE (+2 more)
+### Community 234 - "ProjectDashboard.tsx"
+Cohesion: 0.18
+Nodes (12): PROCESSING_STATUS_LABELS, RecentActivity, ProjectBriefing, ACTIVITY_RECORD, PROCESSING_STATUS_TONE, RecentActivityList(), timeAgo(), ACTION_VERB_LABELS (+4 more)
+
+### Community 235 - "HealthController"
+Cohesion: 0.19
+Nodes (3): describeError(), HealthController, makeController()
 
 ### Community 236 - "IFC Processing Engine: COMPLETE"
 Cohesion: 0.33
 Nodes (6): Architecture (approved before implementation), IFC Processing Engine: COMPLETE, Known limitations (scoped and stated, not silently missing), Reliability/resumability design (documented, not just claimed), Verification performed (all live, against real Postgres + Redis + a, What it does (all extracted, all verified against real data)
 
 ### Community 237 - "SiteRoleRestrictionGuard"
-Cohesion: 0.15
-Nodes (12): 1. How authorization actually works (ground truth), 2. Role × Action matrix, 3. RFI / Issue / Snag lifecycle: the real gating per transition, 4.0 HIGH (functionality, not security): Fine-grained permission grants are unreachable for every role except company_admin (LIVE-VERIFIED), 4.2 CRITICAL: `PATCH /projects/:id` has no authorization at all (LIVE-VERIFIED), 4.3 CRITICAL: Buildings/Levels/Locations module has zero authorization (CODE-VERIFIED), 4.4 CRITICAL: Risk module has zero project-scoped authorization (CODE-VERIFIED), 4.6 MEDIUM: Inconsistent creation gating across record types (CODE-VERIFIED) (+4 more)
+Cohesion: 0.17
+Nodes (11): 1. How authorization actually works (ground truth), 2. Role × Action matrix, 3. RFI / Issue / Snag lifecycle: the real gating per transition, 4.0 HIGH (functionality, not security): Fine-grained permission grants are unreachable for every role except company_admin (LIVE-VERIFIED), 4.2 CRITICAL: `PATCH /projects/:id` has no authorization at all (LIVE-VERIFIED), 4.4 CRITICAL: Risk module has zero project-scoped authorization (CODE-VERIFIED), 4.6 MEDIUM: Inconsistent creation gating across record types (CODE-VERIFIED), 4.7 LOW: Weight-based `@Roles()` resolution silently widens access (+3 more)
 
 ### Community 238 - "RiskHeatmap.tsx"
-Cohesion: 0.09
-Nodes (17): SetMatrixOverrideDto, contrast(), IMPACT_LABELS, luminance(), MATRIX_LEVEL_LABELS, mix(), PROBABILITY_LABELS, readableOn() (+9 more)
+Cohesion: 0.07
+Nodes (18): SetHumanAssessmentDto, SetMatrixOverrideDto, contrast(), IMPACT_LABELS, luminance(), MATRIX_LEVEL_LABELS, mix(), PROBABILITY_LABELS (+10 more)
 
 ### Community 239 - "Raycast design system"
 Cohesion: 0.18
@@ -1308,8 +1290,8 @@ Cohesion: 0.19
 Nodes (8): GridRegion, native_text_runs_in_region(), region_crop_margins_pt(), rescale_region(), TextRun, TestNativeTextRunsInRegion, TestRegionCropMarginsPt, TestRescaleRegion
 
 ### Community 241 - "EngineeringOS — ARCHITECTURE_STATE.md"
-Cohesion: 0.17
-Nodes (11): Applications (`apps/*`), `apps/ai-service` (Python FastAPI): largely untouched this phase, `apps/api` (NestJS, TypeScript), `apps/ifc-service` (NestJS, TypeScript): standalone, independently deployable, `apps/web` (React + TypeScript + Vite), Data flow: the BIM upload-to-viewer path (see `IFC_ENGINE_RELEASE_v1.0.0.md` for full stage-by-stage detail), Database architecture, EngineeringOS: ARCHITECTURE_STATE.md (+3 more)
+Cohesion: 0.15
+Nodes (12): API structure, Applications (`apps/*`), `apps/ai-service` (Python FastAPI): largely untouched this phase, `apps/api` (NestJS, TypeScript), `apps/ifc-service` (NestJS, TypeScript): standalone, independently deployable, `apps/web` (React + TypeScript + Vite), Data flow: the BIM upload-to-viewer path (see `IFC_ENGINE_RELEASE_v1.0.0.md` for full stage-by-stage detail), Database architecture (+4 more)
 
 ### Community 242 - "EngineeringOS Reality Capture — Master Backlog"
 Cohesion: 0.18
@@ -1332,16 +1314,12 @@ Cohesion: 0.12
 Nodes (16): 10. `drift`: the ground moves with you, 1. `scrub`: the wheel is a scrubber, 2. `pin`: the frame holds, the content advances, 3. `pan`: vertical scroll, lateral travel, 4. `reveal`: a wipe is a change of state, 5. `kinetic`: type that assembles, 6. `parallax`: layers at different rates, 7. `count`: numbers that land (+8 more)
 
 ### Community 247 - "EngineeringOS: Performance and Infrastructure Optimization"
-Cohesion: 0.15
-Nodes (10): SubscriptionGuard, 10. Priority ranking of the above (highest value first), 1. Background job queues (Bull/Redis), 2. Unbounded query: `drawings.service.ts findAll()`, 3. Misleading comment: `SubscriptionGuard`, 5. Dead dependencies in `apps/api/package.json`, 7. Database connection pool: unconfigured, using library defaults, 8. Storage tiering: not implemented, not recommended now (+2 more)
-
-### Community 248 - "RiskMovementSection.tsx"
-Cohesion: 0.24
-Nodes (10): disciplineLabel(), riskRef(), DAY_OPTIONS, MovementGroup(), MovementRow(), RiskMovementSection(), showAllLink(), toggle() (+2 more)
+Cohesion: 0.09
+Nodes (18): SubscriptionGuard, WorkforceModule, 10. Priority ranking of the above (highest value first), 1. Background job queues (Bull/Redis), 2. Unbounded query: `drawings.service.ts findAll()`, 3. Misleading comment: `SubscriptionGuard`, 5. Dead dependencies in `apps/api/package.json`, 7. Database connection pool: unconfigured, using library defaults (+10 more)
 
 ### Community 249 - "registerBrandFonts"
-Cohesion: 0.24
-Nodes (9): @react-pdf/renderer@^4.1.6, registerBrandFonts(), capitalize(), renderIssuePdf(), attachmentLabel(), attachmentsBlock(), renderQaqcPdf(), renderNoticeLetterPdf() (+1 more)
+Cohesion: 0.11
+Nodes (16): @react-pdf/renderer@^4.1.6, registerBrandFonts(), capitalize(), renderIssuePdf(), attachmentLabel(), attachmentsBlock(), capitalize(), renderProgressReportPdf() (+8 more)
 
 ### Community 250 - "ai-connections.service.ts"
 Cohesion: 0.10
@@ -1371,9 +1349,9 @@ Nodes (9): crs, allowed_epsg, name, plausibility_window_lonlat, target_epsg, max
 Cohesion: 0.22
 Nodes (8): collection, compilerOptions, builder, deleteOutDir, tsConfigPath, typeCheck, $schema, sourceRoot
 
-### Community 257 - "change_detection.py"
-Cohesion: 0.27
-Nodes (3): ChangeRequest, detect_changes(), s3_client()
+### Community 257 - "Phase 2: Production Deployment & Scalability"
+Cohesion: 0.14
+Nodes (13): 10. Backup & recovery: VERIFIED COMPLETE (configuration confirmed, restore test performed and passed), 11. Logging & monitoring: PARTIAL, one historical incident traced to resolution, 12. CI/CD and release management: ONE SAFE ADDITION IMPLEMENTED, 13. Cost identification: PARTIAL (rough estimate, verify against Render's current pricing), 1. Current deployment configuration: VERIFIED (read-only review complete), 2. Production architecture: VERIFIED (not Firebase-based), 3. Environment separation: PARTIAL, 4. Domain & access: BLOCKED, awaiting your decision (+5 more)
 
 ### Community 258 - "jest"
 Cohesion: 0.22
@@ -1439,6 +1417,10 @@ Nodes (7): Dependency and licensing blockers, Milestone 1: DXF-first MVP, Milest
 Cohesion: 0.25
 Nodes (8): filename, building_id_regex, examples, extension, floor_id_regex, kind, pattern, separator
 
+### Community 274 - "Workforce Intelligence™: API (MVP)"
+Cohesion: 0.17
+Nodes (8): PendingApprovalGuard, Activities: `apps/api/src/modules/workforce/activities`, Application registry: `apps/api/src/modules/workforce/applications`, Devices: `apps/api/src/modules/workforce/devices`, Privacy settings: `apps/api/src/modules/workforce/privacy`, Productivity: `apps/api/src/modules/workforce/productivity`, Validation, Workforce Intelligence™: API (MVP)
+
 ### Community 275 - "IFC Parsing Architecture Proposal: EngineeringOS Reality Capture"
 Cohesion: 0.17
 Nodes (11): 1. `web-ifc` (That Open Company, formerly IFC.js), 2. IfcOpenShell (Python, C++/OpenCascade core), 3. `ifc-lite-core` (Rust → WASM, newer entrant), 4. xBIM (.NET), Candidates evaluated, Comparison summary, IFC Parsing Architecture Proposal: EngineeringOS Reality Capture, Recommendation (+3 more)
@@ -1458,6 +1440,10 @@ Nodes (7): compilerOptions, baseUrl, paths, strict, extends, include, expo/tscon
 ### Community 279 - "scripts"
 Cohesion: 0.25
 Nodes (8): scripts, build, dev, lint, preview, test, test:watch, typecheck
+
+### Community 280 - "section-seven-view-only.guard.spec.ts"
+Cohesion: 0.18
+Nodes (7): SectionSevenViewOnlyGuard, chairman, companyAdmin, engineeringManager, generalManager, makeGuard(), operationsManager
 
 ### Community 281 - "EngineeringOS — Release Management and Regression Prevention"
 Cohesion: 0.25
@@ -1519,9 +1505,13 @@ Nodes (15): 1. Low-key cinematic: the default, 2. High-key editorial, 3. Natural
 Cohesion: 0.13
 Nodes (15): Approved collection standard, Bootstrap, Hard rules, Output, scroll-craft, Standing hero preference, Step 0: The brief and creative authority, Step 1: The brief, journey first (+7 more)
 
+### Community 296 - "AskAssistantDto"
+Cohesion: 0.20
+Nodes (3): AskAssistantDto, AssistantContextDto, ConversationMessageDto
+
 ### Community 297 - "rfi-pdf.template.ts"
-Cohesion: 0.14
-Nodes (13): SECTION_FILL, capitalize(), renderRfiPdf(), attachmentLabel(), attachmentsBlock(), RfiPdfAttachmentItem, RfiPdfAuditEvent, RfiPdfComment (+5 more)
+Cohesion: 0.15
+Nodes (12): BLUEPRINT, capitalize(), renderRfiPdf(), attachmentLabel(), attachmentsBlock(), RfiPdfAttachmentItem, RfiPdfAuditEvent, RfiPdfComment (+4 more)
 
 ### Community 298 - "Worldflight: the continuous-world page mode"
 Cohesion: 0.14
@@ -1539,9 +1529,9 @@ Nodes (7): jest, moduleFileExtensions, rootDir, testEnvironment, testRegex, tran
 Cohesion: 0.29
 Nodes (6): EngineeringOS Reality Capture web app, Not yet built (out of scope for this pass), Notes on the API contract, Run locally, Stack, What's implemented
 
-### Community 302 - "EngineeringOS: COMPLETED_WORK.md"
-Cohesion: 0.29
-Nodes (6): EngineeringOS: COMPLETED_WORK.md, Feature: IFC Processing Engine v1.0.0 (RELEASED, FROZEN), Feature: Notifications (real, replacing an earlier fake stub), Release Candidate Verification (this phase's final activity), Verified, Verified
+### Community 302 - "AttentionCenter.tsx"
+Cohesion: 0.22
+Nodes (10): AttentionFilter, AttentionRow(), CLASS_BAR, CLASS_LABEL, CLASS_TONE, dueText(), elapsed(), TYPES (+2 more)
 
 ### Community 303 - "ai-service"
 Cohesion: 0.29
@@ -1563,33 +1553,21 @@ Nodes (5): 1. Inspect, 2. Prepare a Master Plan (all three datasets), 3. Propose
 Cohesion: 0.33
 Nodes (6): output, max_autocad_release, max_version_code, produced_dxf_version, produced_format, required_format
 
-### Community 308 - "EmailLink.tsx"
-Cohesion: 0.39
-Nodes (5): EmailLink(), buildMailtoHref(), isValidEmail(), RFC-5322, RFC-6068
+### Community 308 - "vitest"
+Cohesion: 0.13
+Nodes (14): api, pdfFile, renderIt(), EmailLink(), buildMailtoHref(), isValidEmail(), applyTheme(), readInitialTheme() (+6 more)
 
 ### Community 310 - "rules/__init__.py"
-Cohesion: 0.04
-Nodes (30): main(), manual_unit_usage(), upc_terms(), main(), build_mapping(), LayerIndex, MappingResult, _norm() (+22 more)
+Cohesion: 0.07
+Nodes (20): main(), manual_unit_usage(), upc_terms(), main(), _esc(), render_matrix(), rule_test_index(), load_manifest() (+12 more)
 
-### Community 311 - "ChatWidget.tsx"
-Cohesion: 0.16
-Nodes (16): ActiveChannel, ChatWidget(), openChannel(), openDm(), openTeamChat(), displayName(), IconArrowLeft(), IconClose() (+8 more)
+### Community 311 - "apiGetWithMeta"
+Cohesion: 0.07
+Nodes (41): ActiveChannel, ChatWidget(), openChannel(), openDm(), openTeamChat(), displayName(), IconArrowLeft(), IconClose() (+33 more)
 
 ### Community 312 - "scripts"
 Cohesion: 0.33
 Nodes (6): scripts, build, dev, start, test, typecheck
-
-### Community 313 - "ref_fs"
-Cohesion: 0.25
-Nodes (3): MIGRATIONS_DIR, crypto, fs
-
-### Community 314 - "RfiExternalAccessService"
-Cohesion: 0.21
-Nodes (3): ExternalCommentDto, RfiExternalAccessService, RfiExternalDetail
-
-### Community 315 - "ref_path"
-Cohesion: 0.20
-Nodes (5): generateFragment(), sha256(), fs, main(), path
 
 ### Community 318 - "qdrant"
 Cohesion: 0.33
@@ -1607,57 +1585,53 @@ Nodes (5): bim-debug, Browser-side harness, Critical gotcha: `getItemsGeometry()
 Cohesion: 0.40
 Nodes (4): ADM QC trial 02: first floor converted with identifiers, Changes made, Main finding: the official QC reads block attributes by position, Rows, causes and status
 
-### Community 322 - "ref_nestjs_config"
-Cohesion: 0.05
-Nodes (18): makeLinkService(), makeService(), makeShareService(), sqlMock(), withQueue(), AppModule, DatabaseModule, IfcProcessingModule (+10 more)
+### Community 322 - "ifc-processing.processor.ts"
+Cohesion: 0.10
+Nodes (18): IfcFragmentsService, IfcProcessingModule, IfcProcessingProcessor, IfcReportService, ReportInputs, captureGenerationVersions(), digest(), FileDigest (+10 more)
 
 ### Community 323 - "agent/src/index.ts"
 Cohesion: 0.09
-Nodes (28): ActivityTracker, createApiClient(), IngestResult, UploadUrlResult, CONFIG_DIR, CONFIG_PATH, DEFAULTS, isPrivateModeOn() (+20 more)
+Nodes (27): ActivityTracker, createApiClient(), CONFIG_DIR, CONFIG_PATH, DEFAULTS, isPrivateModeOn(), loadConfig(), PRIVATE_MODE_PATH (+19 more)
 
 ### Community 324 - "vendor.d.ts"
 Cohesion: 0.40
 Nodes (3): desktop-idle, screenshot-desktop, ScreenshotOptions
 
 ### Community 326 - "UpdateUserDto"
-Cohesion: 0.09
-Nodes (17): UpdateUserDto, getArticlesForRole(), Confirmed NOT supported (so these are never documented as available), Existing UI/design system confirmed reusable (no new dependency needed), Final report (brief's required format), Modules verified operational (will get Help Centre coverage), Phase 4: Help Centre, User Guides & Interactive Onboarding, Phase 4A: Audit actual features and permissions: VERIFIED COMPLETE (+9 more)
+Cohesion: 0.16
+Nodes (11): getArticlesForRole(), Final report (brief's required format), Phase 4: Help Centre, User Guides & Interactive Onboarding, Phase 4B/4C: Help Centre navigation/layout + article rendering/search: VERIFIED COMPLETE (framework; see 4D for content coverage), Phase 4E: Role-specific guides: VERIFIED COMPLETE, Phase 4F: Interactive onboarding: VERIFIED COMPLETE, Phase 4G: Contextual help links: VERIFIED COMPLETE, Phase 4H: Expand FAQ and troubleshooting coverage: VERIFIED COMPLETE (+3 more)
 
 ### Community 328 - "renderReportsPdf"
-Cohesion: 0.50
-Nodes (8): capitalize(), renderReportsPdf(), barChart(), openItemsTable(), pieChart(), section(), statTiles(), toEntries()
+Cohesion: 0.36
+Nodes (10): capitalize(), pieSlicePath(), polarToCartesian(), renderReportsPdf(), barChart(), openItemsTable(), pieChart(), section() (+2 more)
 
 ### Community 329 - "DatabaseService"
-Cohesion: 0.16
-Nodes (3): DatabaseService, describeError(), HealthController
+Cohesion: 0.13
+Nodes (4): DatabaseModule, DatabaseService, describeError(), HealthController
 
 ### Community 330 - "tracing.ts"
 Cohesion: 0.25
 Nodes (6): @opentelemetry/auto-instrumentations-node@~0.82.0, @opentelemetry/exporter-trace-otlp-http@~0.300.0, @opentelemetry/sdk-node@~0.300.0, @opentelemetry/auto-instrumentations-node, @opentelemetry/exporter-trace-otlp-http, @opentelemetry/sdk-node
 
 ### Community 331 - "Implementation report"
-Cohesion: 0.11
-Nodes (18): ACTION_VERB_LABELS, formatActivity(), groupActivity(), RESOURCE_LABELS, AuditEntry, 1. What exists today (inspected), 2. Decisions, 3. Calculations (+10 more)
+Cohesion: 0.13
+Nodes (14): 1. What exists today (inspected), 2. Decisions, 3. Calculations, 4. Build phases, Built, Connect calendar (Google / Outlook), optional, Fixed along the way, Implementation report (+6 more)
 
 ### Community 332 - "depends_on"
 Cohesion: 0.40
 Nodes (5): depends_on, postgres, qdrant, condition, condition
 
-### Community 333 - "bdms-inputs.ts"
-Cohesion: 0.17
-Nodes (11): convertInputProblems(), DRAWING_TYPES, isDrawingDate(), MONTHS, UNIT_TYPES, UPPERCASE_FACTS, UPPERCASE_META, USAGE_CATEGORY_TYPES (+3 more)
-
 ### Community 334 - "The taste floor"
 Cohesion: 0.17
 Nodes (12): Browser surfaces, Cards, Colour, Depth, Motion, Spacing, States and content, Text over media (+4 more)
 
-### Community 335 - "worldflight-assert.mjs"
-Cohesion: 0.25
-Nodes (4): argv, CHROME, { chromium }, URL
+### Community 335 - "ShiftSchedulingAdmin"
+Cohesion: 0.67
+Nodes (3): assignShift(), getCompanyShifts(), ShiftSchedulingAdmin()
 
-### Community 336 - "Workforce Intelligence™: Implementation Plan"
-Cohesion: 0.25
-Nodes (7): Challenging the product (brief §5), Competitive capability vs. EngineeringOS opportunity, Files/modules that must NOT change, Files/modules that will change, MVP / V1 / V2 / Future, Testing plan (MVP scope), Workforce Intelligence™: Implementation Plan
+### Community 336 - "ReportingLinesAdmin"
+Cohesion: 0.67
+Nodes (3): listReportingLines(), setReportingLine(), ReportingLinesAdmin()
 
 ### Community 337 - "rar-extraction.util.ts"
 Cohesion: 0.21
@@ -1667,29 +1641,17 @@ Nodes (9): node-unrar-js@^2.0.2, DEFAULT_RAR_EXTRACTION_LIMITS, ExtractedRarEntr
 Cohesion: 0.18
 Nodes (11): 1. The feeling curve, 2. The peak, 3. The tell-someone test, 4. Being in it, not watching it, 5. Pacing as emotion, 6. The feel check, The emotion axis, Worked curve: a canned drink brand (+3 more)
 
-### Community 356 - "EngineeringOS: Monitoring and Incident Management"
-Cohesion: 0.22
-Nodes (8): 1. Current state: logs exist, but are ephemeral and unaggregated, 3. Third-party integration failures: generic, not differentiated, 4. What alerting exists today: none, 5. Proposed, not built: minimal monitoring additions, 6. Incident severity, escalation, and recovery: process, not code, 7. Monitoring must never record sensitive content, 8. Summary, EngineeringOS: Monitoring and Incident Management
-
 ### Community 357 - "Verify"
 Cohesion: 0.15
 Nodes (13): 2026-08-21: consolidation after the showcase trio (descent, airfield, maison), dwell(), Ask what differs before asking what's broken, Failures worth knowing about, Known limitations of the contrast pass, Ship the diagnostic with the site, The harness will photograph the wrong site without telling you, The manual passes (+5 more)
-
-### Community 358 - "reserialize-full.cjs"
-Cohesion: 0.25
-Nodes (6): allIds, entityById, fs, lines, outLines, rawBuf
 
 ### Community 359 - "SKILL.md"
 Cohesion: 0.18
 Nodes (7): 1. The template trap, 3. The signature move, 4. The fingerprint gate, 5. Aesthetic range, The structure axis, What counts, What does not count
 
-### Community 360 - "SnaggingService"
-Cohesion: 0.05
-Nodes (8): AddSnagActivityDto, CreateSnagItemDto, ForwardSnagDto, SnagAttachmentUploadUrlDto, UpdateSnagItemDto, SnaggingController, SnaggingService, makeService()
-
 ### Community 361 - "gis-prep.service.spec.ts"
-Cohesion: 0.38
-Nodes (5): makeService(), row, settings, withJson(), WithTenantCallback
+Cohesion: 0.18
+Nodes (8): makeService(), row, settings, withJson(), WithTenantCallback, 3. A user reports they were just deactivated but can still see data, M-1. Deactivating a user does not revoke their live access token: FIXED (2026-10-29), 4.5 HIGH: Deactivation does not revoke a live access token (LIVE-VERIFIED)
 
 ### Community 362 - "Assets"
 Cohesion: 0.25
@@ -1700,8 +1662,8 @@ Cohesion: 0.22
 Nodes (9): Acceptance, Approved example: Sonder Studio, Art-direct mobile separately, Choreograph restrained motion, Further approved examples, Plan the depth before generating assets, Premium hero depth, Prepare real compositing assets (+1 more)
 
 ### Community 364 - ".build"
-Cohesion: 0.29
-Nodes (4): Packages, `packages/types` (`@engineeringos/types`), Bugs found and fixed during verification (all confirmed via a failing, IfcImportReport
+Cohesion: 0.18
+Nodes (7): Packages, `packages/types` (`@engineeringos/types`), Bugs fixed (all found via a failing test first, not assumed), Database Schema, Resume mechanism (on `bim_models`), Bugs found and fixed during verification (all confirmed via a failing, IfcImportReport
 
 ### Community 366 - "three"
 Cohesion: 0.33
@@ -1711,18 +1673,6 @@ Nodes (6): log(), run(), @thatopen/components@3.4.7, three@^0.182.0, @thatopen/c
 Cohesion: 0.25
 Nodes (8): 1. Establish the actual brand before art direction, 2. Design the first viewport as a physical composition, 3. Choose the rendering method for the subject, 4. Generate assets for compositing, then inspect the result, 5. Make the entire page specific to its visitor, 6. Art-direct and verify the mobile scene separately, 7. Require visual and functional evidence before delivery, The approved ten-site standard
 
-### Community 368 - "serve.mjs"
-Cohesion: 0.25
-Nodes (5): argv, LAN, PORT, ROOT, TYPES
-
-### Community 370 - "LOW"
-Cohesion: 0.29
-Nodes (7): L-1. Weak password policy: OPEN, L-2. Weight-based `@Roles()` resolution silently widens access beyond named roles: OPEN, L-3. BYO-AI "test connection" echoes raw vendor error text to the browser: OPEN, L-4. Duplicate migration number `052`: OPEN, L-5. Large web bundle chunks: OPEN, L-6. No structured logging / error-monitoring (APM) integration: OPEN, LOW
-
-### Community 375 - "vite.config.ts"
-Cohesion: 0.33
-Nodes (4): vite@^5.4.8, @vitejs/plugin-react@^4.3.1, vite, @vitejs/plugin-react
-
 ### Community 377 - "drawing-format.ts"
 Cohesion: 0.36
 Nodes (7): CLOUD_DWG_LIMIT_MB, CLOUD_DXF_LIMIT_MB, detectDrawingFormat(), DrawingFormat, DrawingNote, drawingNote(), formatFromHead()
@@ -1731,29 +1681,25 @@ Nodes (7): CLOUD_DWG_LIMIT_MB, CLOUD_DXF_LIMIT_MB, detectDrawingFormat(), Drawin
 Cohesion: 0.33
 Nodes (5): 1. Automated baseline (full-suite results), 2. Authentication, authorization, multi-tenancy, 3. Core functional / UAT scenarios (per the brief's required A–K list), 4. Status classification summary (per the brief's required scheme), EngineeringOS acceptance test matrix
 
-### Community 379 - "qaqc.service.ts"
-Cohesion: 0.11
-Nodes (18): pdf-lib@^1.17.1, addAttachmentDividerPage(), appendAttachmentPages(), AttachmentDownloader, getFileExtension(), MERGEABLE_IMAGE_EXTENSIONS, MergeableAttachment, mergeAttachmentPdfs() (+10 more)
+### Community 379 - "attachment-pdf-merge.util.ts"
+Cohesion: 0.24
+Nodes (9): pdf-lib@^1.17.1, addAttachmentDividerPage(), appendAttachmentPages(), AttachmentDownloader, getFileExtension(), MERGEABLE_IMAGE_EXTENSIONS, MergeableAttachment, mergeAttachmentPdfs() (+1 more)
 
 ### Community 380 - "Fingerprints"
 Cohesion: 0.33
 Nodes (5): Appending a row, Fingerprints, The registry, What is taken, Worked example
 
-### Community 382 - "productivity.service.ts"
-Cohesion: 0.15
-Nodes (11): ActivityAggregateRow, clamp(), computeFactors(), ENGINEERING_ACTIVITY_TYPES, ProductivityService, resolvePeriod(), toDateOnly(), ReportsService (+3 more)
-
 ### Community 383 - "tsconfig.base.json"
 Cohesion: 0.40
 Nodes (3): extends, include, exclude
 
-### Community 389 - "RiskRow"
-Cohesion: 0.15
-Nodes (8): baseRisk, since, buildRiskBriefingContext(), buildRiskExplanationContext(), classifyRiskMovement(), RiskRow, RiskDiscipline, RiskLevel
+### Community 385 - "PaginationQuery"
+Cohesion: 0.04
+Nodes (22): ApiKeyAuthGuard, ApiKeysController, ApiKeysModule, ApiKeysService, ALLOWED_MIME, SyncCapturesDto, DOCUMENT_ALLOWED_MIME, makeLinkService() (+14 more)
 
-### Community 391 - ".deleteIfExists"
-Cohesion: 0.06
-Nodes (16): AddQaqcAttachmentDto, AddSnagAttachmentDto, ScreenshotsService, makeService(), 1. Data inventory, 2. Missing product controls and user-facing materials, 3. What this document deliberately does NOT do, 4. Counsel-review checklist (+8 more)
+### Community 391 - "ProjectsService"
+Cohesion: 0.04
+Nodes (19): RegisterBimModelDto, ProjectsService, makeOrgService(), makeService(), AddRfiAttachmentDto, ScreenshotsService, makeService(), 1. Data inventory (+11 more)
 
 ### Community 392 - "audit.interceptor.ts"
 Cohesion: 0.40
@@ -1764,7 +1710,7 @@ Cohesion: 0.39
 Nodes (6): ToastViewport(), TONE_CLASS, ToastItem, ToastState, ToastTone, useToastStore
 
 ### Community 404 - "EngineeringOS™ Reality Capture"
-Cohesion: 0.29
+Cohesion: 0.33
 Nodes (6): Current architecture, Deployment, EngineeringOS™ Reality Capture, Known limitations, Services (local development), Verification status
 
 ### Community 408 - "GlobalSearch.tsx"
@@ -1772,20 +1718,12 @@ Cohesion: 0.29
 Nodes (8): GlobalSearch(), go(), onKeyDown(), hrefFor(), OPEN_SEARCH_EVENT, openGlobalSearch(), searchEverything(), SearchResult
 
 ### Community 410 - "workspace.api.ts"
-Cohesion: 0.11
-Nodes (27): AttentionFilter, AttentionRow(), CLASS_BAR, CLASS_LABEL, CLASS_TONE, dueText(), elapsed(), TYPES (+19 more)
-
-### Community 411 - "saved-form.test.ts"
-Cohesion: 0.60
-Nodes (3): loadSavedForm(), saveForm(), INITIAL
+Cohesion: 0.13
+Nodes (19): Kpi(), KpiSnapshot(), SaveButton(), AgendaCategory, AgendaResponse, CalendarConnection, CommandCenterSummary, listSaved() (+11 more)
 
 ### Community 415 - "bim.types.ts"
 Cohesion: 0.40
 Nodes (4): BimElement, BimModel, BimModelStatus, CaptureElementLink
-
-### Community 416 - "GenerateExternalAccessDto"
-Cohesion: 0.17
-Nodes (3): GenerateExternalAccessDto, GenerateExternalAccessPayload, RfiExternalAccessAction
 
 ### Community 420 - "Architecture and limitations"
 Cohesion: 0.29
@@ -1795,69 +1733,53 @@ Nodes (6): Architecture and limitations, DWG strategy (brief E3), Limitations (d
 Cohesion: 0.50
 Nodes (3): files(), SRC, violations()
 
-### Community 426 - "scripts"
-Cohesion: 0.33
-Nodes (6): scripts, android, ios, start, test, typecheck
-
 ### Community 434 - "gemini.provider.spec.ts"
 Cohesion: 0.40
 Nodes (4): mockGenerateContent, mockGetGenerativeModel, mockSendMessage, mockStartChat
 
 ### Community 436 - "ReportsService"
-Cohesion: 0.08
+Cohesion: 0.15
 Nodes (3): CompanyReportsController, makeService(), ReportsService
 
-### Community 437 - "metro.config.js"
-Cohesion: 0.40
-Nodes (4): config, { getDefaultConfig }, path, workspaceRoot
-
 ### Community 439 - "DrawingsService"
-Cohesion: 0.19
-Nodes (4): DrawingsService, makeService(), makeSvc(), makeUploadService()
+Cohesion: 0.07
+Nodes (6): DrawingsService, makeService(), makeSvc(), makeUploadService(), CreatePinDto, LinkCaptureToDrawingDto
 
-### Community 444 - "exifr"
-Cohesion: 0.08
-Nodes (14): exifr@^7.1.3, ioredis@^5.11.1, @nestjs/core@^10.3.0, @nestjs/platform-socket.io@^10.3.0, openai@^7.30.0, rxjs@^7.8.1, uuid@^9.0.1, ioredis (+6 more)
+### Community 444 - "cookie-parser"
+Cohesion: 0.06
+Nodes (18): bull@^4.12.6, cookie-parser@^1.4.6, exceljs@^4.4.0, helmet@^8.3.0, ioredis@^5.11.1, @nestjs/common@^10.3.0, @nestjs/core@^10.3.0, reflect-metadata@^0.2.2 (+10 more)
 
 ### Community 445 - "Deployment Guide"
 Cohesion: 0.33
 Nodes (6): Deployment Guide, Environment variables (both `apps/api` and `apps/ifc-service` need matching values for shared services), Fresh clone → running platform, Health checks, Required services, Seed data
 
-### Community 446 - "auth.controller.ts"
-Cohesion: 0.09
-Nodes (7): AcceptInvitationDto, ForgotPasswordDto, LoginDto, RefreshTokenDto, ResetPasswordDto, SelfSignupDto, SELF_REQUESTABLE_COMPANY_ROLES
-
-### Community 457 - "site-drawings.controller.ts"
-Cohesion: 0.06
-Nodes (9): BulkSetSiteDrawingWorkflowStatusDto, ExtractSiteDrawingFieldsDto, GetSiteDrawingUploadUrlDto, StartOfflinePackageDto, CreateSiteDrawingOrgMappingDto, SetSiteDrawingNotifyMeDto, SetSiteDrawingWorkflowStatusDto, TriggerSiteDrawingSyncDto (+1 more)
-
 ### Community 458 - "Tabs.tsx"
 Cohesion: 0.40
 Nodes (5): TabItem, TabPanel(), Tabs(), focusIndex(), onKeyDown()
 
-### Community 461 - "api/src/main.ts"
-Cohesion: 0.18
-Nodes (7): compression@^1.8.1, cookie-parser@^1.4.6, helmet@^8.3.0, AppModule, compression, cookie-parser, helmet
+### Community 461 - "ref_nestjs_common"
+Cohesion: 0.03
+Nodes (36): CryptoModule, CompanyId, IS_PUBLIC_KEY, Public(), FEATURE_KEY, RequireFeature(), Roles(), ROLES_KEY (+28 more)
 
 ## Knowledge Gaps
-- **7 isolated node(s):** `m4adm`, `RFC-2822`, `RFC-2822`, `RFC-2822`, `expo/tsconfig.base` (+2 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3911 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **88 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **7 isolated node(s):** `expo/tsconfig.base`, `RFC-5322`, `RFC-6068`, `m4adm`, `RFC-2822` (+2 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3913 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **76 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `uploadAndCreateGisPrepJob()` connect `GisPrepPage.tsx` to `export/__init__.py`, `PageHeader`, `apiPost`?**
-  _High betweenness centrality (0.194) - this node is a cross-community bridge._
-- **What connects `m4adm`, `RFC-2822`, `RFC-2822` to the rest of the system?**
+- **Why does `uploadAndCreateGisPrepJob()` connect `GisPrepPage.tsx` to `export/__init__.py`, `apiPost`?**
+  _High betweenness centrality (0.171) - this node is a cross-community bridge._
+- **What connects `expo/tsconfig.base`, `RFC-5322`, `RFC-6068` to the rest of the system?**
   _7 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.03062708128136579 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.051986896453496655 - nodes in this community are weakly interconnected._
 - **Why does `1. The 30 MB upload limit (implemented)` connect `export/__init__.py` to `GisPrepPage.tsx`?**
-  _High betweenness centrality (0.194) - this node is a cross-community bridge._
-- **Should `ReportsPage.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.03788634097706879 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.171) - this node is a cross-community bridge._
+- **Should `CompanyExecutiveBriefing.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.07446808510638298 - nodes in this community are weakly interconnected._
 - **Why does `JobWorkspace` connect `export/__init__.py` to `pipeline.py`, `convert/__init__.py`, `cli.py`?**
-  _High betweenness centrality (0.191) - this node is a cross-community bridge._
+  _High betweenness centrality (0.170) - this node is a cross-community bridge._
 - **Should `IssuesService` be split into smaller, more focused modules?**
-  _Cohesion score 0.08148148148148149 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05403348554033485 - nodes in this community are weakly interconnected._

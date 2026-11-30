@@ -25,7 +25,7 @@ export function BrandLockup({ size = 'lg' }: { size?: 'md' | 'lg' }) {
       <LogoMark className={lg ? 'w-11 h-11' : 'w-9 h-9'} />
       <div className="leading-tight">
         <div className={`${lg ? 'text-xl' : 'text-base'} font-semibold tracking-tight text-ink-100`}>Reality Capture</div>
-        <div className="text-xs text-ink-500">by M4OS</div>
+        <div className="text-xs text-ink-500">by <Wordmark /></div>
       </div>
     </div>
   );
@@ -35,7 +35,7 @@ export function BrandLockup({ size = 'lg' }: { size?: 'md' | 'lg' }) {
  * symbol's ribbon, a fixed brand colour that does not follow the theme. */
 export function Wordmark({ className = '' }: { className?: string }) {
   return (
-    <span className={`font-semibold tracking-tight text-ink-100 ${className}`} aria-label="M4OS">
+    <span className={className} aria-label="M4OS">
       M
       <span
         aria-hidden="true"

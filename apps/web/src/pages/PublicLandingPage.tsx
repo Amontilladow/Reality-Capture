@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
-import { BrandLockup } from '../components/ui/LogoMark';
+import { BrandLockup, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { BrandPanel } from '../components/brand/BrandPanel';
 import { DashCard, Glyph, NoirList, RadialGauge } from '../components/dash/Dash';
@@ -65,7 +65,7 @@ function Hero() {
   return (
     <section className="grid gap-6 lg:grid-cols-2 lg:min-h-[42rem]">
       <div className="flex flex-col justify-center py-8 lg:py-16 lg:pr-6">
-        <p className="text-sm text-ink-300 mb-4">Reality Capture by M4OS</p>
+        <p className="text-sm text-ink-300 mb-4">Reality Capture by <Wordmark /></p>
         <h1 className="text-5xl sm:text-6xl font-light tracking-tight leading-[1.05]">Reality, understood.</h1>
         <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-6">
           Site documentation, BIM coordination, and issue tracking in one place: every capture,

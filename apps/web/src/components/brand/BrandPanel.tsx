@@ -1,5 +1,6 @@
 import { useThemeStore } from '../../store/theme.store';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { Wordmark } from '../ui/LogoMark';
 
 // The brand visual shared by the auth screens and the public landing page:
 // a real project photo behind the mark, darkened at top and bottom (where
@@ -75,7 +76,7 @@ export function BrandPanel({ className = '', showThemeToggle = true }: { classNa
           <p className="mt-2 text-2xl sm:text-3xl tracking-[0.3em] text-white">
             <span className="font-light">REALITY</span> <span className="font-semibold">CAPTURE</span>
           </p>
-          <p className="text-sm tracking-wide text-white/70">by M4OS</p>
+          <p className="text-sm tracking-wide text-white/70">by <Wordmark /></p>
           <p className="mt-2 text-sm text-white/60">Capture / Analyze / Automate / Single source of truth</p>
         </div>
 

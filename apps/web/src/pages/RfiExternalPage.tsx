@@ -66,7 +66,7 @@ export default function RfiExternalPage() {
       <div className="w-full max-w-2xl">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <Wordmark />
+          <Wordmark className="font-semibold tracking-tight text-ink-100" />
         </div>
 
         {detailQuery.isLoading && (
