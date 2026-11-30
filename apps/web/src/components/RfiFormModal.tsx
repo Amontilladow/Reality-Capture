@@ -12,6 +12,7 @@ import type { ProjectMember } from '../lib/projects.api';
 import { RFI_PRIORITIES, RFI_PRIORITY_LABELS } from '../lib/rfi-constants';
 import { apiErrorMessage } from '../lib/api';
 import { Listbox } from './ui/Listbox';
+import { TakePhotoButton } from './ui/TakePhotoButton';
 
 export function RfiFormModal({
   open, onClose, projectId, members, initialValues, raisedByOrganizationSlot,
@@ -190,6 +191,11 @@ export function RfiFormModal({
               }}
             />
           </label>
+          <TakePhotoButton
+            className="btn-secondary !px-4 !py-2 ml-2"
+            disabled={mutation.isPending}
+            onPhoto={(file) => setFiles((prev) => [...prev, file])}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-4">

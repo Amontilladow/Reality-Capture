@@ -29,6 +29,7 @@ import {
   buildSignals, deriveOverallStatus, buildConclusion,
   SEVERITY_TONE, SEVERITY_LABEL, STATUS_LABEL, STATUS_TONE,
 } from '../lib/executive-signals';
+import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 
 // One-line lead for each report section, so the reader gets the
 // implication before the stat-tile wall and tables below it (Phase 4:
@@ -797,6 +798,11 @@ export default function ReportsPage() {
                 >
                   {uploadMutation.isPending ? 'Uploading…' : '+ Upload attachment'}
                 </button>
+                <TakePhotoButton
+                  className="btn-secondary !px-4 !py-2 "
+                  disabled={uploadMutation.isPending}
+                  onPhoto={(file) => uploadMutation.mutate(file)}
+                />
               </>
             }
           />

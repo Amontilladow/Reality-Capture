@@ -43,6 +43,7 @@ import aClock from 'react-useanimations/lib/clock';
 import aPaperclip from 'react-useanimations/lib/paperclip';
 import { SaveButton } from '../workspace/SaveButton';
 import { Menu, type MenuSection } from '../ui/Menu';
+import { TakePhotoButton } from '../ui/TakePhotoButton';
 
 export function IssueDetail({
   projectId,
@@ -559,6 +560,11 @@ export function IssueDetail({
               </label>
                 )}
               </WithAnimatedIcon>
+              <TakePhotoButton
+                className="btn-secondary shrink-0"
+                disabled={attachMutation.isPending}
+                onPhoto={(file) => attachMutation.mutate(file)}
+              />
             </div>
             {attachMutation.isError && <p className="field-error">{apiErrorMessage(attachMutation.error)}</p>}
           </Collapsible>

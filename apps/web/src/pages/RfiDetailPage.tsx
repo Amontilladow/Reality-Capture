@@ -57,6 +57,7 @@ import { apiErrorMessage, apiDownload } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { MobileFold } from '../components/ui/MobileFold';
 import { Listbox } from '../components/ui/Listbox';
+import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 
 // Source-status sets mirroring rfis.service.ts's own (server-authoritative;
 // this only decides which action BUTTONS are worth showing; the backend
@@ -1476,6 +1477,11 @@ function AttachmentSection({
           </label>
             )}
           </WithAnimatedIcon>
+          <TakePhotoButton
+            className="btn-secondary !px-4 !py-2"
+            disabled={uploadMutation.isPending}
+            onPhoto={(file) => uploadMutation.mutate(file)}
+          />
         </div>
       )}
     </div>

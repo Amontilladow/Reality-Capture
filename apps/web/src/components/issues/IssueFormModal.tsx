@@ -16,6 +16,7 @@ import {
 } from '../../lib/issue-constants';
 import { apiErrorMessage } from '../../lib/api';
 import { Listbox } from '../ui/Listbox';
+import { TakePhotoButton } from '../ui/TakePhotoButton';
 
 export function IssueFormModal({
   open,
@@ -288,6 +289,11 @@ export function IssueFormModal({
               >
                 + Add photo
               </button>
+              <TakePhotoButton
+                className="text-xs text-accent-400 hover:text-accent-300 ml-4"
+                disabled={mutation.isPending}
+                onPhoto={(file) => setPhotos((prev) => [...prev, { file, previewUrl: URL.createObjectURL(file) }])}
+              />
               <input
                 ref={fileInputRef}
                 type="file"

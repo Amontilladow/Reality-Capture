@@ -31,6 +31,7 @@ import { StatusBadge } from '../components/ui/Badge';
 import { apiErrorMessage, apiDownload } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
+import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 
 export default function QaqcDetailPage() {
   const { projectId, recordType, id } = useParams<{ projectId: string; recordType: QaqcRecordType; id: string }>();
@@ -492,6 +493,7 @@ function AttachmentSection({
               }}
             />
           </AnimatedLabel>
+          <TakePhotoButton className="btn-secondary !px-4 !py-2 inline-flex" onPhoto={(file) => uploadMutation.mutate(file)} />
         </div>
       )}
     </div>
@@ -538,6 +540,7 @@ function CaptureSection({
       )}
       {uploadMutation.isError && <p className="field-error">{apiErrorMessage(uploadMutation.error)}</p>}
       {canUpload && (
+        <div className="flex flex-wrap gap-2">
         <AnimatedLabel animation={aCamera} className="btn-secondary !px-4 !py-2 cursor-pointer inline-flex">
           Add photo
           <input
@@ -551,6 +554,8 @@ function CaptureSection({
             }}
           />
         </AnimatedLabel>
+        <TakePhotoButton className="btn-secondary !px-4 !py-2 inline-flex" onPhoto={(file) => uploadMutation.mutate(file)} />
+        </div>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import {
   type EmailAttachmentInput, type EmailRelatedRecordType,
 } from '../lib/email-integration.api';
 import { Listbox } from './ui/Listbox';
+import { TakePhotoButton } from './ui/TakePhotoButton';
 
 const PROVIDER_LABEL: Record<EmailProvider, string> = { microsoft: 'Outlook', google: 'Gmail' };
 
@@ -83,7 +84,7 @@ export function EmailComposerModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectedProviders.join(',')]);
 
-  async function handleFilesSelected(files: FileList | null) {
+  async function handleFilesSelected(files: FileList | File[] | null) {
     if (!files || files.length === 0) return;
     setUploadingCount((n) => n + files.length);
     try {
@@ -170,7 +171,10 @@ export function EmailComposerModal({
 
         <div>
           <label className="field-label">Attachments (optional)</label>
-          <input ref={fileInputRef} type="file" multiple onChange={(e) => handleFilesSelected(e.target.files)} className="text-xs text-ink-300" />
+          <div className="flex flex-wrap items-center gap-2">
+            <input ref={fileInputRef} type="file" multiple onChange={(e) => handleFilesSelected(e.target.files)} className="text-xs text-ink-300" />
+            <TakePhotoButton className="btn-secondary !px-4 !py-2 text-xs" onPhoto={(file) => handleFilesSelected([file])} />
+          </div>
           {uploadingCount > 0 && <p className="text-xs text-ink-500 mt-2">Uploading {uploadingCount} file(s)…</p>}
           {attachments.length > 0 && (
             <ul className="mt-2 space-y-2">

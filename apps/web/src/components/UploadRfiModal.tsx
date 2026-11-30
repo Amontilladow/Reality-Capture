@@ -7,6 +7,7 @@ import { RichTextEditor, isRichTextEmpty } from './ui/RichTextEditor';
 import { createRfi, uploadRfiAttachment } from '../lib/rfis.api';
 import { apiErrorMessage } from '../lib/api';
 import { Listbox } from './ui/Listbox';
+import { TakePhotoButton } from './ui/TakePhotoButton';
 
 // For a DC backfilling an RFI that was actually raised and answered on
 // another platform (Aconex, Procore, email) and just needs recording here
@@ -164,6 +165,8 @@ export function UploadRfiModal({
           <div>
             <label className="field-label" htmlFor="upload-file">Response file</label>
             <input id="upload-file" type="file" className="field-input" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <TakePhotoButton className="btn-secondary !px-4 !py-2 mt-2" onPhoto={(f) => setFile(f)} />
+            {file && <p className="text-xs text-ink-500 mt-2">Selected: {file.name}</p>}
           </div>
         </div>
 

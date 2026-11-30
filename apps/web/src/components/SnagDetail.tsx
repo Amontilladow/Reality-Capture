@@ -32,6 +32,7 @@ import { StatusBadge } from './ui/Badge';
 import { apiErrorMessage } from '../lib/api';
 import type { SnagStatus } from '@engineeringos/types';
 import { Listbox } from './ui/Listbox';
+import { TakePhotoButton } from './ui/TakePhotoButton';
 
 export function SnagDetail({
   projectId,
@@ -364,6 +365,11 @@ export function SnagDetail({
               }}
             />
           </AnimatedLabel>
+          <TakePhotoButton
+            className="btn-secondary !px-4 !py-2 shrink-0"
+            disabled={attachMutation.isPending}
+            onPhoto={(file) => attachMutation.mutate(file)}
+          />
         </div>
         {attachMutation.isError && <p className="field-error">{apiErrorMessage(attachMutation.error)}</p>}
       </div>
