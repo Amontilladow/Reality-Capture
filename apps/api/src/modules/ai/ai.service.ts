@@ -85,6 +85,10 @@ function buildContextBlock(results: ToolResult[]): string {
 // AssistantContext, so a "Details" tool is still safe to expose even when
 // nothing is currently being viewed (it falls back to the matching "Open"
 // list tool, exactly like the regex router it replaces).
+// Room for a full answer over many records; 1024 cut longer summaries off
+// mid-sentence.
+const ANSWER_MAX_TOKENS = 2048;
+
 const TOOL_CATALOG: ToolDefinition[] = [
   { name: 'getProjectSummary', description: 'Overview of the current project: name, code, status, member count, open issue count, start/end dates.' },
   { name: 'getOpenRfis', description: 'List of open RFIs (Requests for Information) on this project.' },
@@ -336,7 +340,7 @@ export class AiService {
 
     const toolNames = await this.resolveToolNames(provider, dto.question, intent.tools);
     const toolResults = (await Promise.all(
-      toolNames.map((name) => this.runTool(ctx, name)),
+      toolNames.map((name) => this.runTool(ctx, name, dto.question)),
     )).filter((r): r is ToolResult => r !== null);
 
     const contextBlock = buildContextBlock(toolResults);
@@ -359,7 +363,7 @@ export class AiService {
         answer += text;
         stream.onDelta(text);
       };
-      for await (const chunk of provider.streamResponse({ systemPrompt, messages, maxTokens: 1024, signal: stream.signal })) {
+      for await (const chunk of provider.streamResponse({ systemPrompt, messages, maxTokens: ANSWER_MAX_TOKENS, signal: stream.signal })) {
         if (chunk.type === 'text') {
           emit(filter.push(chunk.text));
         } else {
@@ -371,7 +375,7 @@ export class AiService {
       return { answer, toolsUsed, inputTokens, outputTokens };
     }
 
-    const { text, inputTokens, outputTokens } = await provider.generateResponse({ systemPrompt, messages, maxTokens: 1024 });
+    const { text, inputTokens, outputTokens } = await provider.generateResponse({ systemPrompt, messages, maxTokens: ANSWER_MAX_TOKENS });
     return { answer: stripContextMarkup(text), toolsUsed, inputTokens, outputTokens };
   }
 
@@ -402,7 +406,7 @@ export class AiService {
     }
   }
 
-  private async runTool(ctx: AssistantContext, name: string): Promise<ToolResult | null> {
+  private async runTool(ctx: AssistantContext, name: string, question = ''): Promise<ToolResult | null> {
     try {
       switch (name) {
         case 'getProjectSummary': return await this.tools.getProjectSummary(ctx);
@@ -427,7 +431,10 @@ export class AiService {
         case 'getProgressSummary': return await this.tools.getProgressSummary(ctx);
         case 'getOverdueItems': return await this.tools.getOverdueItems(ctx);
         case 'getLatestReports': return await this.tools.getLatestReports(ctx);
-        case 'searchProjectDocuments': return await this.tools.searchProjectDocuments(ctx, 'project documents');
+        // Search with the person's own question: a fixed query (it used to be
+        // the literal 'project documents') ranked every question's results
+        // the same way, so document answers were rarely about what was asked.
+        case 'searchProjectDocuments': return await this.tools.searchProjectDocuments(ctx, question || 'project documents');
         default: return null;
       }
     } catch (err) {

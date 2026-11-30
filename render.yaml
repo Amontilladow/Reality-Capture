@@ -119,8 +119,18 @@ services:
       # values are filled in manually in the Render dashboard, never
       # committed. CUSTOM_OPENAI_MODEL must match a model name that gateway
       # actually serves.
+      # Set in the dashboard (sync: false) so it can be switched without a
+      # code change: currently custom_openai_compatible; set to "anthropic"
+      # together with ANTHROPIC_API_KEY below to run the assistant on Claude.
       - key: AI_PROVIDER
-        value: custom_openai_compatible
+        sync: false
+      # Claude, the owner's chosen assistant model: Claude Haiku 5.5 (fast,
+      # low cost). Used once AI_PROVIDER is "anthropic". The key is filled
+      # in manually in the dashboard, never committed.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
       - key: CUSTOM_OPENAI_BASE_URL
         sync: false
       - key: CUSTOM_OPENAI_API_KEY

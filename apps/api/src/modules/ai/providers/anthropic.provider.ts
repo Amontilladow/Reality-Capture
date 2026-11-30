@@ -16,9 +16,20 @@ export class AnthropicProvider implements AIProvider {
     this.client = new Anthropic({ apiKey, timeout: AI_REQUEST_TIMEOUT_MS, maxRetries: AI_MAX_RETRIES });
   }
 
+  // Claude Haiku 5.x thinks by default (adaptive). The assistant's calls
+  // are short lookups over data it is handed, so thinking only adds delay,
+  // and on the 10-token classifier call it would use up the whole budget
+  // before any answer text. Haiku 5.x accepts thinking disabled at its
+  // default effort. Other models are left exactly as they were: several
+  // newer ones (e.g. Opus 5.5, Sonnet 5.5) reject `disabled` with a 400.
+  private extraParams(): { thinking?: Anthropic.ThinkingConfigParam } {
+    return this.model.startsWith('claude-haiku-5') ? { thinking: { type: 'disabled' } } : {};
+  }
+
   async generateResponse({ systemPrompt, messages, maxTokens = 1024, signal }: GenerateResponseInput): Promise<GenerateResponseResult> {
     const response = await this.client.messages.create({
       model: this.model,
+      ...this.extraParams(),
       max_tokens: maxTokens,
       system: systemPrompt,
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
@@ -37,6 +48,7 @@ export class AnthropicProvider implements AIProvider {
   async *streamResponse({ systemPrompt, messages, maxTokens = 1024, signal }: GenerateResponseInput): AsyncIterable<StreamChunk> {
     const stream = this.client.messages.stream({
       model: this.model,
+      ...this.extraParams(),
       max_tokens: maxTokens,
       system: systemPrompt,
       messages: messages.map((m) => ({ role: m.role, content: m.content })),
@@ -54,6 +66,7 @@ export class AnthropicProvider implements AIProvider {
     try {
       const response = await this.client.messages.create({
         model: this.model,
+      ...this.extraParams(),
         max_tokens: 10,
         messages: [{
           role: 'user',
@@ -73,6 +86,7 @@ export class AnthropicProvider implements AIProvider {
     try {
       const response = await this.client.messages.create({
         model: this.model,
+      ...this.extraParams(),
         max_tokens: 1024,
         tools: tools.map((t) => ({
           name: t.name,
@@ -98,7 +112,7 @@ export class AnthropicProvider implements AIProvider {
 
   async validateConnection(): Promise<ValidateConnectionResult> {
     try {
-      await this.client.messages.create({ model: this.model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] });
+      await this.client.messages.create({ model: this.model, ...this.extraParams(), max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] });
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };

@@ -79,3 +79,19 @@ describe('AnthropicProvider.streamResponse', () => {
     ]);
   });
 });
+
+describe('AnthropicProvider thinking settings', () => {
+  beforeEach(() => mockCreate.mockReset());
+
+  it('turns thinking off on Claude Haiku 5.x, so the short calls stay fast', async () => {
+    mockCreate.mockResolvedValue({ content: [{ type: 'text', text: 'ALLOW' }] });
+    await new AnthropicProvider('key', 'claude-haiku-5-5').classifyRequest('How many open RFIs?');
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ model: 'claude-haiku-5-5', thinking: { type: 'disabled' } });
+  });
+
+  it('leaves other models exactly as before', async () => {
+    mockCreate.mockResolvedValue({ content: [{ type: 'text', text: 'ALLOW' }] });
+    await new AnthropicProvider('key', 'claude-sonnet-5-5').classifyRequest('How many open RFIs?');
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('thinking');
+  });
+});
