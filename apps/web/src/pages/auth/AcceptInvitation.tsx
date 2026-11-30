@@ -6,10 +6,10 @@ import { AuthLayout } from './AuthLayout';
 import { acceptInvitation } from '../../lib/auth.api';
 import { apiErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
-import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
-import { Input, SelectField } from '../../components/ui/Field';
+import { Input } from '../../components/ui/Field';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
+import { CategoryRolePicker } from '../../components/ui/CategoryRolePicker';
 
 interface FormValues {
   firstName: string;
@@ -82,18 +82,15 @@ export default function AcceptInvitation() {
           name="requestedRole"
           rules={{ required: true }}
           render={({ field }) => (
-            <SelectField
-              label="Your position"
-              hint="An administrator will review and approve this before you get access"
-              ref={field.ref}
-              value={field.value}
-              onChange={(e) => field.onChange(e.target.value)}
-              onBlur={field.onBlur}
-            >
-              {SELF_REQUESTABLE_COMPANY_ROLES.map((r) => (
-                <option key={r} value={r}>{COMPANY_ROLE_LABELS[r]}</option>
-              ))}
-            </SelectField>
+            <CategoryRolePicker
+                roleLabel="Your position"
+                hint="An administrator will review and approve this before you get access"
+                roles={SELF_REQUESTABLE_COMPANY_ROLES}
+                ref={field.ref}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
           )}
         />
 

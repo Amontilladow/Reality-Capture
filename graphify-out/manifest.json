@@ -3960,9 +3960,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ManageMembersModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.405425,
-    "ast_hash": "6aaa417bee0d2bde51ffe0c888d9e760",
+    "mtime": 1796067826.8876274,
+    "seen": 1796068040.1865118,
+    "ast_hash": "52a6f954b120bada4f5f9e9d984d51b0",
     "semantic_hash": ""
   },
   "apps/web/src/components/PhaseEditor.tsx": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796055577.1085305,
-    "seen": 1796056279.4056711,
-    "ast_hash": "9eb9453cdf0808edcd51fd1178b0cebd",
+    "mtime": 1796067826.8845985,
+    "seen": 1796068040.1912181,
+    "ast_hash": "6db0b76f28a5d1fb549d2e4e9d7a13fb",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5166,9 +5166,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AcceptInvitation.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.40579,
-    "ast_hash": "32c27e816cc8679954bcb080dd9307cf",
+    "mtime": 1796067826.886363,
+    "seen": 1796068040.1934772,
+    "ast_hash": "f6fdc62973697d69a88c1ba6620a4ec7",
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AuthLayout.tsx": {
@@ -5196,9 +5196,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/SelfSignup.tsx": {
-    "mtime": 1796055577.1154501,
-    "seen": 1796056279.4057958,
-    "ast_hash": "bbb546f6de435cf417b50b67988215e4",
+    "mtime": 1796067948.0350444,
+    "seen": 1796068040.1935828,
+    "ast_hash": "42ba29f7a0410b40f23598f32be7b597",
     "semantic_hash": ""
   },
   "apps/web/src/store/auth.store.ts": {
@@ -7311,6 +7311,18 @@
     "mtime": 1796055577.0977585,
     "seen": 1796056279.4059825,
     "ast_hash": "23702ed6efd192d2f99a485397ec1c41",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/ui/CategoryRolePicker.test.tsx": {
+    "mtime": 1796067871.9318826,
+    "seen": 1796068040.188983,
+    "ast_hash": "99a90fff74b1ce3532f2dfc3c9046df4",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/ui/CategoryRolePicker.tsx": {
+    "mtime": 1796067984.7038116,
+    "seen": 1796068040.1889853,
+    "ast_hash": "51955cbb9cce9270353bfd48e66af238",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

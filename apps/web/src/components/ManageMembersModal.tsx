@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  PROJECT_ROLES, COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
+  PROJECT_ROLES, COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type ProjectRole, type CompanyRole, type ProjectPermission, type ProjectOrganizationSlot,
 } from '@engineeringos/types';
 import { Modal } from './ui/Modal';
@@ -16,6 +16,7 @@ import { apiErrorMessage } from '../lib/api';
 import { PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../lib/issue-constants';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from './ui/Listbox';
+import { CategoryRolePicker } from './ui/CategoryRolePicker';
 
 export function ManageMembersModal({
   open,
@@ -354,15 +355,12 @@ export function ManageMembersModal({
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Listbox aria-label="Role"
-                    className="field-input !w-auto text-xs"
+                  <CategoryRolePicker
+                    variant="compact"
+                    roles={SELF_REQUESTABLE_COMPANY_ROLES}
                     value={role}
-                    onChange={(e) => setOverrideRole((prev) => ({ ...prev, [u.id]: e.target.value as CompanyRole }))}
-                  >
-                    {COMPANY_ROLES.filter((r) => r !== 'super_admin').map((r) => (
-                      <option key={r} value={r}>{COMPANY_ROLE_LABELS[r]}</option>
-                    ))}
-                  </Listbox>
+                    onChange={(r) => setOverrideRole((prev) => ({ ...prev, [u.id]: r }))}
+                  />
                   <button
                     onClick={() => approveMutation.mutate({ userId: u.id, companyRole: role })}
                     className="btn-primary !py-2 !px-2 shrink-0"
@@ -404,20 +402,17 @@ export function ManageMembersModal({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <Listbox aria-label="Role"
-                      className="field-input !w-auto text-xs"
-                      value={role}
-                      onChange={(e) => setOverrideRole((prev) => ({ ...prev, [u.id]: e.target.value as CompanyRole }))}
-                    >
-                      {/* Unlike the self-requested-role picker above, super_admin IS a
+                    {/* Unlike the self-requested-role picker above, super_admin IS a
                           valid option here; this is an admin deliberately setting someone
                           else's role, and excluding it would make an existing super_admin's
                           own row silently misdisplay as company_admin, with a Save button
                           one click away from actually demoting them. */}
-                      {COMPANY_ROLES.map((r) => (
-                        <option key={r} value={r}>{COMPANY_ROLE_LABELS[r]}</option>
-                      ))}
-                    </Listbox>
+                    <CategoryRolePicker
+                      variant="compact"
+                      roles={COMPANY_ROLES}
+                      value={role}
+                      onChange={(r) => setOverrideRole((prev) => ({ ...prev, [u.id]: r }))}
+                    />
                     {roleChanged && (
                       <button
                         onClick={() => changeRoleMutation.mutate({ userId: u.id, companyRole: role })}
