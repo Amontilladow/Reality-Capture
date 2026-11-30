@@ -89,7 +89,9 @@ export default registerAs('ai', () => ({
   },
   anthropic: {
     apiKey: process.env.ANTHROPIC_API_KEY ?? '',
-    model: process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-4-6',
+    // Owner's choice: Claude Haiku 5.5 for the assistant (fast, low cost,
+    // scoped to platform data). Overridable per environment.
+    model: process.env.ANTHROPIC_MODEL ?? 'claude-haiku-5-5',
   },
   openai: {
     apiKey: process.env.OPENAI_API_KEY ?? '',

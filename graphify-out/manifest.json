@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796055577.069027,
-    "seen": 1796056279.4046326,
-    "ast_hash": "9db183d5a3229743d1f54d77ca8a49aa",
+    "mtime": 1796076698.645572,
+    "seen": 1796076916.6553438,
+    "ast_hash": "39f4e22e2d7d23a40c4385f01e816243",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -1104,15 +1104,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/ai.service.spec.ts": {
-    "mtime": 1796055577.0729585,
-    "seen": 1796056279.4046726,
-    "ast_hash": "408350e5f4de2f941db7d15d092d08b9",
+    "mtime": 1796076755.7282636,
+    "seen": 1796076916.656215,
+    "ast_hash": "614dcf97292d54ac5cdca43731d892ed",
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/ai.service.ts": {
-    "mtime": 1796055577.0729585,
-    "seen": 1796056279.4046736,
-    "ast_hash": "4090e962e23ae3a51d1e1b88576faff9",
+    "mtime": 1796076698.6452653,
+    "seen": 1796076916.6562169,
+    "ast_hash": "e5ae78a3337d9aec3c90f73fca5252c9",
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/domain-guard.service.spec.ts": {
@@ -1122,9 +1122,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/domain-guard.service.ts": {
-    "mtime": 1796055577.0729585,
-    "seen": 1796056279.404679,
-    "ast_hash": "774903bdbdb74bb47d84721692468bea",
+    "mtime": 1796076835.9234498,
+    "seen": 1796076916.6562934,
+    "ast_hash": "d43abf2bdec4a12ae2429b6f6fe3a476",
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/dto/ask-assistant.dto.ts": {
@@ -1140,15 +1140,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/providers/anthropic.provider.spec.ts": {
-    "mtime": 1796055577.0741217,
-    "seen": 1796056279.4046848,
-    "ast_hash": "4409ed1f45cd70a564ab9b596465c397",
+    "mtime": 1796076738.6528463,
+    "seen": 1796076916.6563957,
+    "ast_hash": "d50415ef5527d9ead82428803e778382",
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/providers/anthropic.provider.ts": {
-    "mtime": 1796055577.0741217,
-    "seen": 1796056279.404686,
-    "ast_hash": "768195df903848673f5011b01ab39725",
+    "mtime": 1796076731.3722768,
+    "seen": 1796076916.6563973,
+    "ast_hash": "95247cf59034c64192b2fc242e994ab5",
     "semantic_hash": ""
   },
   "apps/api/src/modules/ai/providers/gemini.provider.spec.ts": {
@@ -4944,9 +4944,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/AssistantPage.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.4057388,
-    "ast_hash": "f56e9740e07679e239e1b31c9968f1dd",
+    "mtime": 1796076791.581064,
+    "seen": 1796076916.675808,
+    "ast_hash": "c9a68d3fa26a427beef71827ac8e485a",
     "semantic_hash": ""
   },
   "apps/web/src/pages/BimModelsPage.tsx": {
@@ -5436,9 +5436,9 @@
     "semantic_hash": ""
   },
   "render.yaml": {
-    "mtime": 1796055577.3314052,
-    "seen": 1796056279.405843,
-    "ast_hash": "bd59f180384fe1c0bd96782bd030da7a",
+    "mtime": 1796076835.9240234,
+    "seen": 1796076916.6777282,
+    "ast_hash": "d01210c9b1e285d8f21af2481fd27059",
     "semantic_hash": ""
   },
   "tools/bim-debug/extract-minimal-repro.cjs": {

@@ -102,5 +102,5 @@ export class DomainGuardService {
   }
 
   static readonly REJECTION_MESSAGE =
-    "I'm the RealityCapture Engineering Assistant. I can help with project information, RFIs, NCRs/SORs/WIRs/MIRs, issues, snags, submittals, transmittals, QA inspections, risks, progress, documents and other functions available within RealityCapture.";
+    "That's outside what I can help with here. I'm the RealityCapture Engineering Assistant. I can help with project information, RFIs, NCRs/SORs/WIRs/MIRs, issues, snags, submittals, transmittals, QA inspections, risks, progress, documents and other functions available within RealityCapture.";
 }

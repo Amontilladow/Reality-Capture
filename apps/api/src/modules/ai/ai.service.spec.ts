@@ -46,6 +46,7 @@ function makeService(opts: {
     getRiskSummary: jest.fn().mockResolvedValue({ tool: 'getRiskSummary', category: 'risk', data: {} }),
     getFloorPlanDetails: jest.fn().mockResolvedValue({ tool: 'getFloorPlanDetails', category: 'drawing', data: [] }),
     getDrawingChanges: jest.fn().mockResolvedValue({ tool: 'getDrawingChanges', category: 'drawing', data: {} }),
+    searchProjectDocuments: jest.fn().mockResolvedValue({ tool: 'searchProjectDocuments', category: 'document', data: [] }),
   };
 
   const provider = {
@@ -521,5 +522,15 @@ describe('AiService.ask with streaming', () => {
     expect(result.blocked).toBe(true);
     expect(onDelta).not.toHaveBeenCalled();
     expect(provider.streamResponse).not.toHaveBeenCalled();
+  });
+});
+
+describe('AiService document search', () => {
+  it('searches documents with the person\'s own question, not a fixed phrase', async () => {
+    const { svc, tools, provider } = makeService();
+    provider.selectTools.mockResolvedValue({ toolCalls: [{ name: 'searchProjectDocuments' }] });
+    const question = 'Which RFI documents mention the facade glazing spec?';
+    await svc.ask(user, 'project-1', { question });
+    expect(tools.searchProjectDocuments).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'project-1' }), question);
   });
 });

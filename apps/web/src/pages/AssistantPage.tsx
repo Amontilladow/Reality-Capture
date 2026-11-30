@@ -72,7 +72,12 @@ export default function AssistantPage() {
       setStreamingText('');
       return askAssistantStream(
         projectId!, q,
-        messages.map(({ role, content }) => ({ role, content })),
+        // Declined (off-topic) exchanges carry no project facts: drop both
+        // the question and the decline, so the conversation the model sees
+        // stays on the project.
+        messages
+          .filter((m, i) => !m.blocked && !(m.role === 'user' && messages[i + 1]?.blocked))
+          .map(({ role, content }) => ({ role, content })),
         currentResourceType && currentResourceId ? { currentResourceType, currentResourceId } : undefined,
         (text) => setStreamingText((prev) => prev + text),
         controller.signal,
@@ -96,6 +101,17 @@ export default function AssistantPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, askMutation.isPending, streamingText]);
 
+  // Starts over: stops any answer still arriving and forgets the
+  // conversation, so an earlier wrong turn can't steer the next answers.
+  function handleNewChat() {
+    abortRef.current?.abort();
+    askMutation.reset();
+    setMessages([]);
+    setStreamingText('');
+    setQuestion('');
+    setError('');
+  }
+
   function handleSend() {
     const q = question.trim();
     if (!q || askMutation.isPending) return;
@@ -118,10 +134,19 @@ export default function AssistantPage() {
       <PageHeader
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="AI assistant"
-        actions={quota && (
-          <span className="text-xs text-ink-500 font-mono">
-            {quota.dailyUsed} / {quota.dailyLimit} requests today
-          </span>
+        actions={(
+          <div className="flex items-center gap-4">
+            {quota && (
+              <span className="text-xs text-ink-500 font-mono">
+                {quota.dailyUsed} / {quota.dailyLimit} requests today
+              </span>
+            )}
+            {(messages.length > 0 || askMutation.isPending) && (
+              <button type="button" className="btn-secondary !px-4 !py-2" onClick={handleNewChat}>
+                New chat
+              </button>
+            )}
+          </div>
         )}
       />
 
