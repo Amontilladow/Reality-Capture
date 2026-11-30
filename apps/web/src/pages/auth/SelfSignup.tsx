@@ -6,10 +6,10 @@ import { AuthLayout } from './AuthLayout';
 import { selfSignup } from '../../lib/auth.api';
 import { apiErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
-import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
-import { Input, SelectField } from '../../components/ui/Field';
+import { Input } from '../../components/ui/Field';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
+import { CategoryRolePicker } from '../../components/ui/CategoryRolePicker';
 
 interface FormValues {
   signupCode: string;
@@ -70,7 +70,7 @@ export default function SelfSignup() {
           {...register('signupCode', { required: 'Ask your company administrator for this code' })}
         />
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-4">
           <Input
             label="Organization name"
             placeholder="e.g. AECOM"
@@ -83,18 +83,15 @@ export default function SelfSignup() {
             name="requestedRole"
             rules={{ required: true }}
             render={({ field }) => (
-              <SelectField
-                label="Requested role"
+              <CategoryRolePicker
+                roleLabel="Requested role"
                 hint="An admin reviews this before you get access"
+                roles={SELF_REQUESTABLE_COMPANY_ROLES}
                 ref={field.ref}
                 value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
+                onChange={field.onChange}
                 onBlur={field.onBlur}
-              >
-                {SELF_REQUESTABLE_COMPANY_ROLES.map((r) => (
-                  <option key={r} value={r}>{COMPANY_ROLE_LABELS[r]}</option>
-                ))}
-              </SelectField>
+              />
             )}
           />
         </div>

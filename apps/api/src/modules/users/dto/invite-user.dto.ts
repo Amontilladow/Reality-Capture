@@ -1,6 +1,6 @@
-import { IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { ASSIGNABLE_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 
 export class InviteUserDto {
   @ApiProperty({ example: 'new.engineer@company.com' })
@@ -15,9 +15,9 @@ export class InviteUserDto {
   // (UsersService.invite()): it is not a separate pending request on this
   // path. UsersService.invite() caps it to the inviter's own role weight,
   // so an inviter can never grant a starting role senior to themselves.
-  @ApiProperty({ enum: COMPANY_ROLES, required: false })
+  @ApiProperty({ enum: ASSIGNABLE_COMPANY_ROLES, required: false })
   @IsOptional()
-  @IsEnum(COMPANY_ROLES)
+  @IsIn(ASSIGNABLE_COMPANY_ROLES)
   companyRole?: CompanyRole;
 
   @ApiProperty({ required: false })

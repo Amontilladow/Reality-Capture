@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/audit/audit.controller.ts": {
-    "mtime": 1796055577.0745354,
-    "seen": 1796056279.4047024,
-    "ast_hash": "3f7996c0f53ef2cf43c09b45230bd8a6",
+    "mtime": 1796068466.893418,
+    "seen": 1796068573.4546268,
+    "ast_hash": "01c0c8397ed24d17b6e4017ace65056f",
     "semantic_hash": ""
   },
   "apps/api/src/modules/audit/audit.module.ts": {
@@ -2982,15 +2982,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/users/dto/invite-user.dto.ts": {
-    "mtime": 1796055577.0912216,
-    "seen": 1796056279.4051666,
-    "ast_hash": "27c7bbf59023c6a0af8e62e75b37c3a7",
+    "mtime": 1796068466.8928528,
+    "seen": 1796068573.4640326,
+    "ast_hash": "cafceeb8eeff2dcb71e04f1cb35f5f75",
     "semantic_hash": ""
   },
   "apps/api/src/modules/users/dto/update-user.dto.ts": {
-    "mtime": 1796055577.0912485,
-    "seen": 1796056279.4051676,
-    "ast_hash": "d276366f5689fa700da30db586a022a8",
+    "mtime": 1796068466.8932002,
+    "seen": 1796068573.464035,
+    "ast_hash": "2c3ae2e78839ea6ba534dc55824dc664",
     "semantic_hash": ""
   },
   "apps/api/src/modules/users/users.controller.ts": {
@@ -3960,9 +3960,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ManageMembersModal.tsx": {
-    "mtime": 1796055577.1004634,
-    "seen": 1796056279.405425,
-    "ast_hash": "6aaa417bee0d2bde51ffe0c888d9e760",
+    "mtime": 1796068466.8942864,
+    "seen": 1796068573.4685016,
+    "ast_hash": "5a1b7be9c729073cddeafbe2e680837f",
     "semantic_hash": ""
   },
   "apps/web/src/components/PhaseEditor.tsx": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796055577.1075392,
-    "seen": 1796056279.4056187,
-    "ast_hash": "ce4d8fd18e32557c7aca5e696b553320",
+    "mtime": 1796068466.8950717,
+    "seen": 1796068573.4721918,
+    "ast_hash": "c16070224cb8f8b4b91b2e462ac9b3e2",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4536,9 +4536,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/user-management.ts": {
-    "mtime": 1796055577.1075392,
-    "seen": 1796056279.4056227,
-    "ast_hash": "c73341cf69e3250046827bae5b0e7252",
+    "mtime": 1796068466.8953948,
+    "seen": 1796068573.4722404,
+    "ast_hash": "c00978052366783132ad605e73e74170",
     "semantic_hash": ""
   },
   "apps/web/src/lib/ai-connections.api.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796055577.1085305,
-    "seen": 1796056279.4056711,
-    "ast_hash": "9eb9453cdf0808edcd51fd1178b0cebd",
+    "mtime": 1796067826.8845985,
+    "seen": 1796068040.1912181,
+    "ast_hash": "6db0b76f28a5d1fb549d2e4e9d7a13fb",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5166,9 +5166,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AcceptInvitation.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.40579,
-    "ast_hash": "32c27e816cc8679954bcb080dd9307cf",
+    "mtime": 1796067826.886363,
+    "seen": 1796068040.1934772,
+    "ast_hash": "f6fdc62973697d69a88c1ba6620a4ec7",
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AuthLayout.tsx": {
@@ -5196,9 +5196,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/SelfSignup.tsx": {
-    "mtime": 1796055577.1154501,
-    "seen": 1796056279.4057958,
-    "ast_hash": "bbb546f6de435cf417b50b67988215e4",
+    "mtime": 1796067948.0350444,
+    "seen": 1796068040.1935828,
+    "ast_hash": "42ba29f7a0410b40f23598f32be7b597",
     "semantic_hash": ""
   },
   "apps/web/src/store/auth.store.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796055577.325376,
-    "seen": 1796056279.4058383,
-    "ast_hash": "69cf0d60aa04d974911d654d475923e1",
+    "mtime": 1796068466.8918564,
+    "seen": 1796068573.4763005,
+    "ast_hash": "9dd3b52161e735cfc424f8433b960216",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -7311,6 +7311,18 @@
     "mtime": 1796055577.0977585,
     "seen": 1796056279.4059825,
     "ast_hash": "23702ed6efd192d2f99a485397ec1c41",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/ui/CategoryRolePicker.test.tsx": {
+    "mtime": 1796068560.5310237,
+    "seen": 1796068573.4709373,
+    "ast_hash": "c997e1296a9259fa2c57b7a889fecaeb",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/ui/CategoryRolePicker.tsx": {
+    "mtime": 1796067984.7038116,
+    "seen": 1796068040.1889853,
+    "ast_hash": "51955cbb9cce9270353bfd48e66af238",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

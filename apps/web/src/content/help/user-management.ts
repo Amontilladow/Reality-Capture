@@ -53,7 +53,7 @@ export const userManagementArticles: HelpArticle[] = [
     afterSubmission: 'They create their account via the invitation link; a self-registered account additionally needs its requested role approved (see "Managing User Roles").',
     relatedSlugs: ['understanding-organization-access', 'managing-user-roles'],
     keywords: ['invite user', 'add user'],
-    roles: { companyRoles: ['super_admin', 'company_admin', 'technical_director', 'engineering_manager', 'bim_manager', 'project_manager'] },
+    roles: { companyRoles: ['super_admin', 'company_admin', 'engineering_manager', 'bim_manager', 'project_manager'] },
   },
   {
     slug: 'managing-user-roles',

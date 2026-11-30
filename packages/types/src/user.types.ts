@@ -60,8 +60,20 @@ export type CompanyRole = typeof COMPANY_ROLES[number];
 // What a newly-invited person can request for themselves at signup, before
 // admin approval; excludes super_admin, which must always be granted
 // deliberately by an existing admin, never self-selected even as a request.
-export const SELF_REQUESTABLE_COMPANY_ROLES = COMPANY_ROLES.filter(
-  (r): r is Exclude<CompanyRole, 'super_admin'> => r !== 'super_admin',
+// Roles retired by the owner: kept in COMPANY_ROLES only because the
+// Postgres company_role_enum can't safely drop a value; nobody holds them
+// (migration 089 moved every holder to its replacement) and nothing can
+// assign or request them. technical_director -> engineering_manager.
+export const RETIRED_COMPANY_ROLES = ['technical_director'] as const;
+export type RetiredCompanyRole = typeof RETIRED_COMPANY_ROLES[number];
+
+// What an admin can assign (invite, approve, change role).
+export const ASSIGNABLE_COMPANY_ROLES = COMPANY_ROLES.filter(
+  (r): r is Exclude<CompanyRole, RetiredCompanyRole> => !(RETIRED_COMPANY_ROLES as readonly string[]).includes(r),
+);
+
+export const SELF_REQUESTABLE_COMPANY_ROLES = ASSIGNABLE_COMPANY_ROLES.filter(
+  (r): r is Exclude<CompanyRole, 'super_admin' | RetiredCompanyRole> => r !== 'super_admin',
 );
 
 export const PROJECT_ROLES = [

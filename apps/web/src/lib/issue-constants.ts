@@ -1,5 +1,5 @@
 import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
-import type { IssueStatus, IssuePriority, IssueType, IssueDiscipline, IssueCategory, CompanyRole, ProjectRole, ProjectPermission } from '@engineeringos/types';
+import type { IssueStatus, IssuePriority, IssueType, IssueDiscipline, IssueCategory, CompanyRole, OrgCategory, ProjectRole, ProjectPermission } from '@engineeringos/types';
 import { TONE_CLASS, ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from './status-tone';
 
 export const PROJECT_PERMISSION_LABELS: Record<ProjectPermission, string> = {
@@ -22,6 +22,18 @@ export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
   // Outside subcontractor-company login, restricted to this project's RFI
   // module only; see SubcontractorRfiAccessGuard.
   subcontractor: 'Subcontractor',
+};
+
+// Main categories (teams) shown above the role in the role pickers; each
+// role's category comes from COMPANY_ROLE_TO_ORG_CATEGORY in @engineeringos/types.
+export const ORG_CATEGORY_LABELS: Record<OrgCategory, string> = {
+  management: 'Management',
+  engineering_manager: 'Engineering Management',
+  construction_team: 'Construction Team',
+  engineering_team: 'Engineering Team',
+  qaqc_team: 'QA/QC Team',
+  document_control: 'Document Control',
+  view_only: 'Client / View Only',
 };
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
