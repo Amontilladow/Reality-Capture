@@ -38,9 +38,7 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <View style={styles.mark} />
-            <Text style={styles.brandText} accessibilityLabel="M4OS">
-              M<Text style={styles.brandFour}>4</Text>OS
-            </Text>
+            <Text style={styles.brandText}>M4OS</Text>
             <Text style={styles.brandSub}>REALITY CAPTURE — FIELD APP</Text>
           </View>
 
@@ -92,8 +90,6 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: 6, borderWidth: 2, borderColor: colors.signal, marginBottom: 12,
   },
   brandText: { color: colors.ink100, fontSize: 18, fontWeight: '700' },
-  // Brand rule: the "4" is a step smaller and in the R symbol's gold.
-  brandFour: { color: '#E8AC15', fontSize: 14.5 },
   brandSub: { color: colors.ink500, fontSize: 10, letterSpacing: 1.5, marginTop: 2, fontFamily: 'monospace' },
   card: {
     backgroundColor: colors.base800, borderWidth: 1, borderColor: colors.base600, borderRadius: 6, padding: 20,

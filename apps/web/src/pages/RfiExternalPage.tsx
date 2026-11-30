@@ -8,7 +8,7 @@ import {
 import { apiErrorMessage } from '../lib/api';
 import { formatDateTime, formatDeadline } from '../lib/issue-constants';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
-import { LogoMark, Wordmark } from '../components/ui/LogoMark';
+import { LogoMark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 // Minimal, branded, full-bleed page for a stakeholder with no M4OS
@@ -66,7 +66,7 @@ export default function RfiExternalPage() {
       <div className="w-full max-w-2xl">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <Wordmark />
+          <span className="font-semibold tracking-tight text-ink-100">M4OS</span>
         </div>
 
         {detailQuery.isLoading && (

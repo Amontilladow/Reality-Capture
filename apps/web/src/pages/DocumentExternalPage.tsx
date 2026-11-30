@@ -4,7 +4,7 @@ import { getDocumentByToken } from '../lib/documents.api';
 import { apiErrorMessage } from '../lib/api';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { DOC_TYPE_LABELS } from '../lib/document-constants';
-import { LogoMark, Wordmark } from '../components/ui/LogoMark';
+import { LogoMark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 // No M4OS account, no session; the opaque token in the URL is the
@@ -33,7 +33,7 @@ export default function DocumentExternalPage() {
       <div className="w-full max-w-lg">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <Wordmark />
+          <span className="font-semibold tracking-tight text-ink-100">M4OS</span>
         </div>
 
         {docQuery.isLoading && (

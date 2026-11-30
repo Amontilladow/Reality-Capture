@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getProgressReportByToken, type ProgressReportIssueRow } from '../lib/progress-reports.api';
 import { apiErrorMessage } from '../lib/api';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
-import { LogoMark, Wordmark } from '../components/ui/LogoMark';
+import { LogoMark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 function IssueList({ title, items, emptyText }: { title: string; items: ProgressReportIssueRow[]; emptyText: string }) {
@@ -54,7 +54,7 @@ export default function ProgressReportExternalPage() {
       <div className="w-full max-w-3xl">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <Wordmark />
+          <span className="font-semibold tracking-tight text-ink-100">M4OS</span>
         </div>
 
         {reportQuery.isLoading && (
