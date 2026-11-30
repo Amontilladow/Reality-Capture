@@ -204,7 +204,7 @@ export const RFI_DISCIPLINE_CODES: Record<RfiDiscipline, string> = {
 
 // External stakeholder access: lets a Lead Design Consultant/PMC/Client
 // respond to or review an RFI via an opaque, expiring, revocable link with
-// no EngineeringOS account (rfi_external_access table, migration 043).
+// no M4OS account (rfi_external_access table, migration 043).
 export const RFI_EXTERNAL_ACCESS_ACTIONS = ['respond', 'review', 'comment_only'] as const;
 export type RfiExternalAccessAction = typeof RFI_EXTERNAL_ACCESS_ACTIONS[number];
 

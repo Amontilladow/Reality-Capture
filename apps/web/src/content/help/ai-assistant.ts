@@ -52,7 +52,7 @@ export const aiAssistantArticles: HelpArticle[] = [
     category: 'ai-assistant',
     title: 'Protecting confidential project information',
     summary: 'What happens to your questions and this project\'s data.',
-    whatItDoes: 'Your questions and the project data the assistant reads to answer them are sent to the AI provider configured for your account -- either EngineeringOS\'s own default provider, or, if you\'ve connected one yourself under "AI Provider" settings, your own OpenAI-compatible, Ollama, or custom endpoint.',
+    whatItDoes: 'Your questions and the project data the assistant reads to answer them are sent to the AI provider configured for your account -- either M4OS\'s own default provider, or, if you\'ve connected one yourself under "AI Provider" settings, your own OpenAI-compatible, Ollama, or custom endpoint.',
     commonMistakes: ['Pasting information into a question that you wouldn\'t want sent to whichever AI provider is active for your account.'],
     relatedSlugs: ['understanding-ai-limitations'],
     keywords: ['ai privacy', 'confidential information'],

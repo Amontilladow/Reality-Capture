@@ -861,7 +861,7 @@ export default function RfiDetailPage() {
         </section>
 
         {/* External access: lets a Lead Design Consultant/PMC/Client respond
-            to or review this one RFI without an EngineeringOS account. No
+            to or review this one RFI without an M4OS account. No
             real email is sent here; the generated link is shown for
             copy-paste into whatever email/WhatsApp the internal user already
             uses (real transactional delivery is out of scope). */}
@@ -870,7 +870,7 @@ export default function RfiDetailPage() {
           <section className="panel tick-frame p-6 space-y-4">
             <div className="field-label !mb-0">External access</div>
             <p className="text-xs text-ink-500">
-              Generate a link for a stakeholder with no EngineeringOS account (e.g. the Lead Design
+              Generate a link for a stakeholder with no M4OS account (e.g. the Lead Design
               Consultant, PMC, or Client) to respond to, review, or comment on this one RFI.
             </p>
 

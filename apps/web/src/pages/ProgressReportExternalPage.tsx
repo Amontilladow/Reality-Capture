@@ -29,7 +29,7 @@ function IssueList({ title, items, emptyText }: { title: string; items: Progress
   );
 }
 
-// No EngineeringOS account, no session (the opaque token in the URL is the
+// No M4OS account, no session (the opaque token in the URL is the
 // only credential. Deliberately outside ProtectedRoute/AppShell, same as
 // RfiExternalPage) nothing else in the app is reachable from here.
 export default function ProgressReportExternalPage() {
@@ -54,7 +54,7 @@ export default function ProgressReportExternalPage() {
       <div className="w-full max-w-3xl">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <span className="font-semibold tracking-tight text-ink-100">EngineeringOS</span>
+          <span className="font-semibold tracking-tight text-ink-100">M4OS</span>
         </div>
 
         {reportQuery.isLoading && (

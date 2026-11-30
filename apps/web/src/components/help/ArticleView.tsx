@@ -18,7 +18,7 @@ export function ArticleView({ article, onOpenArticle }: { article: HelpArticle; 
 
       {article.notYetAvailable && (
         <Alert tone="warning" title="Not yet available">
-          This capability is planned but not yet available in EngineeringOS.
+          This capability is planned but not yet available in M4OS.
         </Alert>
       )}
 

@@ -54,11 +54,11 @@ services:
       - key: PORT
         value: 3000
       - key: API_URL
-        value: https://engineeringos-api.onrender.com
+        value: https://api.m4os.com
       - key: FRONTEND_URL
-        value: https://engineeringos-web.onrender.com
+        value: https://m4os.com
       - key: ALLOWED_ORIGINS
-        value: https://engineeringos-web.onrender.com
+        value: https://m4os.com,https://www.m4os.com,https://engineeringos-web.onrender.com
       - key: DB_HOST
         sync: false # filled in manually from engineeringos-db's "Internal Database URL" host
       - key: DB_PORT
@@ -407,7 +407,7 @@ services:
     staticPublishPath: apps/web/dist
     envVars:
       - key: VITE_API_BASE
-        value: https://engineeringos-api.onrender.com/api/v1
+        value: https://api.m4os.com/api/v1
       - key: NODE_VERSION
         value: "22"
       - key: PNPM_VERSION

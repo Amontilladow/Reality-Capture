@@ -123,7 +123,7 @@ export default function App() {
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/signup" element={<SelfSignup />} />
 
-        {/* No EngineeringOS account, no session; the opaque token in the URL
+        {/* No M4OS account, no session; the opaque token in the URL
             is the only credential. Deliberately outside ProtectedRoute/AppShell:
             nothing else in the app is reachable from here (see
             RfiExternalPage's own comment). */}

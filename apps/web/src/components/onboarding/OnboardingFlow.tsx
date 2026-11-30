@@ -47,7 +47,7 @@ export function OnboardingFlow() {
       title: `Welcome, ${user.firstName}`,
       body: (
         <p>
-          This short tour covers the basics of EngineeringOS. You can skip it at any
+          This short tour covers the basics of M4OS. You can skip it at any
           time, and revisit it later from the Help Centre.
         </p>
       ),

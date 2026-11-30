@@ -74,7 +74,7 @@ export default function SelfSignup() {
           <Input
             label="Organization name"
             placeholder="e.g. AECOM"
-            hint="Your employer, not EngineeringOS's company"
+            hint="Your employer, not M4OS's company"
             error={errors.organizationName?.message}
             {...register('organizationName', { required: 'Required', minLength: { value: 2, message: 'Too short' } })}
           />

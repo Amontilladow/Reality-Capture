@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "EngineeringOS Capture",
+    "name": "M4OS Capture",
     "slug": "engineeringos-capture",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,9 +15,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.engineeringos.capture",
       "infoPlist": {
-        "NSCameraUsageDescription": "EngineeringOS needs camera access to capture site photos, video, and 360° reality captures.",
-        "NSPhotoLibraryUsageDescription": "EngineeringOS needs photo library access to import captures from dedicated 360° cameras.",
-        "NSLocationWhenInUseUsageDescription": "EngineeringOS tags each capture with GPS coordinates so it can be located on the floor plan.",
+        "NSCameraUsageDescription": "M4OS needs camera access to capture site photos, video, and 360° reality captures.",
+        "NSPhotoLibraryUsageDescription": "M4OS needs photo library access to import captures from dedicated 360° cameras.",
+        "NSLocationWhenInUseUsageDescription": "M4OS tags each capture with GPS coordinates so it can be located on the floor plan.",
         "UIBackgroundModes": ["fetch", "processing"]
       }
     },
@@ -39,20 +39,20 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "EngineeringOS needs camera access to capture site photos, video, and 360° reality captures.",
-          "microphonePermission": "EngineeringOS needs microphone access to capture video with audio."
+          "cameraPermission": "M4OS needs camera access to capture site photos, video, and 360° reality captures.",
+          "microphonePermission": "M4OS needs microphone access to capture video with audio."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "EngineeringOS tags each capture with GPS coordinates so it can be located on the floor plan."
+          "locationWhenInUsePermission": "M4OS tags each capture with GPS coordinates so it can be located on the floor plan."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "EngineeringOS needs photo library access to import captures from dedicated 360° cameras."
+          "photosPermission": "M4OS needs photo library access to import captures from dedicated 360° cameras."
         }
       ]
     ],

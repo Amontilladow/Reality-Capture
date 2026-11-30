@@ -2,7 +2,7 @@
   "name": "engineeringos-reality",
   "version": "1.0.0",
   "private": true,
-  "description": "EngineeringOS™ Reality Capture Module — monorepo root",
+  "description": "M4OS™ Reality Capture Module — monorepo root",
   "engines": {
     "node": ">=22.13.0",
     "pnpm": ">=9.0.0"

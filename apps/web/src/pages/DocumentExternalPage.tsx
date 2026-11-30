@@ -7,7 +7,7 @@ import { DOC_TYPE_LABELS } from '../lib/document-constants';
 import { LogoMark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
-// No EngineeringOS account, no session; the opaque token in the URL is the
+// No M4OS account, no session; the opaque token in the URL is the
 // only credential. Deliberately outside ProtectedRoute/AppShell, same as
 // ProgressReportExternalPage/RfiExternalPage; nothing else in the app is
 // reachable from here.
@@ -33,7 +33,7 @@ export default function DocumentExternalPage() {
       <div className="w-full max-w-lg">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <span className="font-semibold tracking-tight text-ink-100">EngineeringOS</span>
+          <span className="font-semibold tracking-tight text-ink-100">M4OS</span>
         </div>
 
         {docQuery.isLoading && (

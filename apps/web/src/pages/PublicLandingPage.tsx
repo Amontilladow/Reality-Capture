@@ -19,7 +19,7 @@ import { DashCard, Glyph, NoirList, RadialGauge } from '../components/dash/Dash'
 // show values are labelled as illustrative; nothing here claims a
 // customer metric or an integration that doesn't exist.
 export default function PublicLandingPage() {
-  useDocumentTitle('Reality Capture by EngineeringOS');
+  useDocumentTitle('Reality Capture by M4OS');
 
   return (
     <div className="min-h-screen text-ink-100">
@@ -65,7 +65,7 @@ function Hero() {
   return (
     <section className="grid gap-6 lg:grid-cols-2 lg:min-h-[42rem]">
       <div className="flex flex-col justify-center py-8 lg:py-16 lg:pr-6">
-        <p className="text-sm text-ink-300 mb-4">Reality Capture by EngineeringOS</p>
+        <p className="text-sm text-ink-300 mb-4">Reality Capture by M4OS</p>
         <h1 className="text-5xl sm:text-6xl font-light tracking-tight leading-[1.05]">Reality, understood.</h1>
         <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-6">
           Site documentation, BIM coordination, and issue tracking in one place: every capture,
@@ -196,7 +196,7 @@ function SiteFooter() {
   return (
     <footer className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
       <BrandLockup size="md" />
-      <p className="text-xs text-ink-500">&copy; {new Date().getFullYear()} EngineeringOS. All rights reserved.</p>
+      <p className="text-xs text-ink-500">&copy; {new Date().getFullYear()} M4OS. All rights reserved.</p>
     </footer>
   );
 }

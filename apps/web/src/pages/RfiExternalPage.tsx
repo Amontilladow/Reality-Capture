@@ -11,7 +11,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { LogoMark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
-// Minimal, branded, full-bleed page for a stakeholder with no EngineeringOS
+// Minimal, branded, full-bleed page for a stakeholder with no M4OS
 // account; no sidebar, no navigation, nothing else on this app reachable
 // from here. The token in the URL is the only credential; see
 // rfi-external-access.controller.ts's public side for the endpoints this calls.
@@ -66,7 +66,7 @@ export default function RfiExternalPage() {
       <div className="w-full max-w-2xl">
         <div className="flex items-center gap-2 mb-8 justify-center">
           <LogoMark className="w-9 h-9" />
-          <span className="font-semibold tracking-tight text-ink-100">EngineeringOS</span>
+          <span className="font-semibold tracking-tight text-ink-100">M4OS</span>
         </div>
 
         {detailQuery.isLoading && (

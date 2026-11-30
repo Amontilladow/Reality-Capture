@@ -184,7 +184,7 @@ function buildSnaggingSheet(workbook: ExcelJS.Workbook, kpis: ReportKpis) {
 
 export async function buildReportsWorkbookBuffer(kpis: ReportKpis): Promise<ExcelJS.Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'EngineeringOS';
+  workbook.creator = 'M4OS';
   workbook.created = new Date();
 
   buildIssuesSheet(workbook, kpis);

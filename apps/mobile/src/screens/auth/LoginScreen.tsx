@@ -38,7 +38,7 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <View style={styles.mark} />
-            <Text style={styles.brandText}>EngineeringOS</Text>
+            <Text style={styles.brandText}>M4OS</Text>
             <Text style={styles.brandSub}>REALITY CAPTURE — FIELD APP</Text>
           </View>
 

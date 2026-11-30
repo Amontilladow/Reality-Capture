@@ -11,9 +11,9 @@ export const gettingStartedArticles: HelpArticle[] = [
   {
     slug: 'welcome-to-engineeringos',
     category: 'getting-started',
-    title: 'Welcome to EngineeringOS',
-    summary: 'What EngineeringOS is and how this Help Centre is organized.',
-    whatItDoes: 'EngineeringOS is where your company runs its construction and engineering projects: reality captures, floor plans, issues, snagging, RFIs, submittals, transmittals, QA inspections, documents, progress reports, and risk tracking all live in one place, organized by project.',
+    title: 'Welcome to M4OS',
+    summary: 'What M4OS is and how this Help Centre is organized.',
+    whatItDoes: 'M4OS is where your company runs its construction and engineering projects: reality captures, floor plans, issues, snagging, RFIs, submittals, transmittals, QA inspections, documents, progress reports, and risk tracking all live in one place, organized by project.',
     whenToUse: 'Start here on your first visit, or any time you want a refresher on how the platform fits together.',
     whoCanUse: 'Every signed-in user.',
     steps: [
@@ -28,12 +28,12 @@ export const gettingStartedArticles: HelpArticle[] = [
     slug: 'logging-in',
     category: 'getting-started',
     title: 'Logging in',
-    summary: 'How to sign in to your EngineeringOS account.',
+    summary: 'How to sign in to your M4OS account.',
     whatItDoes: 'Signs you in with your email and password.',
-    whoCanUse: 'Anyone with an EngineeringOS account at your company.',
+    whoCanUse: 'Anyone with an M4OS account at your company.',
     prerequisites: ['An account created by your company admin (via invitation) or approved after self-signup.'],
     steps: [
-      'Go to the EngineeringOS login page.',
+      'Go to the M4OS login page.',
       'Enter your email address and password.',
       'Select "Sign in."',
     ],
@@ -141,7 +141,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     whatItDoes: 'Opens a specific project\'s workspace. Every non-archived project belonging to your company appears in your list and can be opened -- there is no membership restriction on viewing a project\'s own pages and records. What you can change inside it still depends on your role and any permissions granted on that project (see "Understanding Project Access").',
     whoCanUse: 'Any signed-in user in your company.',
     steps: [
-      'From "Projects" in the sidebar (or the EngineeringOS logo), select a project card to open it.',
+      'From "Projects" in the sidebar (or the M4OS logo), select a project card to open it.',
       'Once inside a project, use the dropdown at the top of the sidebar to switch directly to a different project without going back to the list.',
     ],
     troubleshootingSteps: [

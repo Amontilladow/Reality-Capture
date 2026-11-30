@@ -1,6 +1,6 @@
 version: '3.9'
 
-# EngineeringOS™ Reality Capture: Production Stack
+# M4OS™ Reality Capture: Production Stack
 # All services including AI
 
 services:

@@ -86,7 +86,7 @@ export const reportsProgressArticles: HelpArticle[] = [
     category: 'reports-progress',
     title: 'Sharing a progress report',
     summary: 'Creating a public, expiring link to a Progress Report.',
-    whatItDoes: 'Generates a link that opens the Progress Report without requiring the recipient to have an EngineeringOS account -- the same sensitivity class as an RFI external-access link, since it exposes real project data to anyone holding the link.',
+    whatItDoes: 'Generates a link that opens the Progress Report without requiring the recipient to have an M4OS account -- the same sensitivity class as an RFI external-access link, since it exposes real project data to anyone holding the link.',
     requiredPermissions: '"manage_project_records" permission, or being that project\'s Project Lead.',
     steps: ['Open the Progress Report and use its share-link control to generate or revoke a link.'],
     commonMistakes: ['Forgetting to revoke a share link once it\'s no longer needed -- it stays valid for whoever holds it until revoked or expired.'],
