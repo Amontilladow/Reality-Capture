@@ -16,10 +16,8 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
     'creating-a-project', 'inviting-users', 'understanding-organization-access',
     'archiving-a-project', 'sharing-a-progress-report',
   ],
-  technical_director: [
-    'reviewing-and-closing-an-issue', 'opening-reports', 'understanding-available-kpis',
-    'inviting-users', 'understanding-rfi-closure',
-  ],
+  // Retired role (replaced by engineering_manager); kept so the record stays complete.
+  technical_director: [],
   engineering_manager: [
     'reviewing-and-closing-an-issue', 'inviting-users', 'creating-an-rfi',
     'responding-to-an-rfi', 'opening-reports',

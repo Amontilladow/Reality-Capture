@@ -32,4 +32,12 @@ describe('CategoryRolePicker', () => {
     await user.click(screen.getByRole('option', { name: 'Document Control' }));
     expect(screen.getByTestId('role')).toHaveTextContent('project_document_controller');
   });
+
+  it('does not offer the retired Technical Director role', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial="bim_manager" />);
+    await user.click(screen.getByRole('combobox', { name: 'Role' }));
+    const names = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(names).toEqual(['BIM Manager', 'Engineering Team Member']);
+  });
 });

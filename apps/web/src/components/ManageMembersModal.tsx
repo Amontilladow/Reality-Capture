@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  PROJECT_ROLES, COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
+  PROJECT_ROLES, ASSIGNABLE_COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type ProjectRole, type CompanyRole, type ProjectPermission, type ProjectOrganizationSlot,
 } from '@engineeringos/types';
 import { Modal } from './ui/Modal';
@@ -409,7 +409,7 @@ export function ManageMembersModal({
                           one click away from actually demoting them. */}
                     <CategoryRolePicker
                       variant="compact"
-                      roles={COMPANY_ROLES}
+                      roles={ASSIGNABLE_COMPANY_ROLES}
                       value={role}
                       onChange={(r) => setOverrideRole((prev) => ({ ...prev, [u.id]: r }))}
                     />

@@ -13,7 +13,7 @@ export class AuditController {
   constructor(private readonly db: DatabaseService) {}
 
   @Get()
-  @Roles('company_admin', 'technical_director')
+  @Roles('company_admin', 'engineering_manager')
   @RequireFeature('auditExport')
   @ApiOperation({ summary: 'List audit log entries for the company' })
   async findAll(
