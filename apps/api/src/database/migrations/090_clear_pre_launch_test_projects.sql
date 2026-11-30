@@ -38,17 +38,31 @@ END $$;
 CREATE TEMP TABLE _test_projects_090 ON COMMIT DROP AS
   SELECT id, company_id FROM projects WHERE created_at < '2026-12-01T00:00:00Z';
 
--- Project chat messages and AI usage rows point at projects without "delete
--- with project": remove the messages, keep AI usage history but unlink it.
+-- A few links are not "delete with parent" (plain NO ACTION), and the order
+-- Postgres fires the cascades in can trip them mid-delete (seen live:
+-- bim_elements.project_id). Clear every such link first, then the cascade
+-- from projects has nothing left to trip on:
+--   messages.project_id, ai_usage_log.project_id, rfi_notice_letters.project_id,
+--   bim_elements.project_id/level_id, qaqc_records.location_id,
+--   site_drawings.current_revision_id, site_drawing_revisions.import_batch_id.
+-- Project chat goes; AI usage history is kept but unlinked from the project.
 DELETE FROM messages WHERE project_id IN (SELECT id FROM _test_projects_090);
 UPDATE ai_usage_log SET project_id = NULL WHERE project_id IN (SELECT id FROM _test_projects_090);
+DELETE FROM rfi_notice_letters WHERE project_id IN (SELECT id FROM _test_projects_090);
+DELETE FROM qaqc_records WHERE project_id IN (SELECT id FROM _test_projects_090);
+UPDATE site_drawings SET current_revision_id = NULL WHERE project_id IN (SELECT id FROM _test_projects_090);
+UPDATE site_drawing_revisions SET import_batch_id = NULL WHERE project_id IN (SELECT id FROM _test_projects_090);
+-- Pins/rooms must always sit on a level, drawing or BIM element
+-- (locations_has_a_place_check), so they go before what they sit on.
+DELETE FROM locations
+ WHERE level_id   IN (SELECT l.id FROM levels l JOIN buildings b ON b.id = l.building_id
+                       WHERE b.project_id IN (SELECT id FROM _test_projects_090))
+    OR drawing_id IN (SELECT id FROM drawings     WHERE project_id IN (SELECT id FROM _test_projects_090))
+    OR element_id IN (SELECT id FROM bim_elements WHERE project_id IN (SELECT id FROM _test_projects_090));
+DELETE FROM bim_elements WHERE project_id IN (SELECT id FROM _test_projects_090);
 
 -- Everything else hangs off the project and goes with it.
 DELETE FROM projects WHERE id IN (SELECT id FROM _test_projects_090);
-
--- Pins and rooms link to a project only through a level, drawing or BIM
--- element; any location left with none of those belonged to a removed project.
-DELETE FROM locations WHERE level_id IS NULL AND drawing_id IS NULL AND element_id IS NULL;
 
 -- Storage usage was project files; reset it for companies left with no projects.
 UPDATE companies c SET storage_used_bytes = 0
