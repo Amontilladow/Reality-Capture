@@ -31,7 +31,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
           </div>
         </div>
 
-        <p className="text-xs text-ink-500">Reality Capture by EngineeringOS</p>
+        <p className="text-xs text-ink-500">Reality Capture by M4OS</p>
       </div>
 
       <BrandPanel className="hidden lg:block" />

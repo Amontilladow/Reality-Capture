@@ -39,7 +39,7 @@ export const faqArticles: HelpArticle[] = [
   {
     slug: 'faq-email-integration',
     category: 'faq',
-    title: 'Can I send email from EngineeringOS?',
+    title: 'Can I send email from M4OS?',
     summary: 'Yes — connect your own Outlook or Gmail account under "Email Integration" in the sidebar, then use the "Email" button on a project, RFI, Issue, Submittal, or Snag page to compose and send from your own address.',
     relatedSlugs: ['connecting-outlook', 'connecting-gmail'],
     keywords: ['email', 'outlook', 'gmail'],

@@ -326,7 +326,7 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
   const exportAssetsByAttachmentId = new Map((exportAssets?.attachments ?? []).map((a) => [a.id, a]));
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'EngineeringOS';
+  workbook.creator = 'M4OS';
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet('RFI', {

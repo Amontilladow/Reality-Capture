@@ -23,7 +23,7 @@ export class RfiExternalAccessController {
 
   @Post()
   @RequireProjectPermission('manage_rfis')
-  @ApiOperation({ summary: 'Generate an external access link for a stakeholder with no EngineeringOS account' })
+  @ApiOperation({ summary: 'Generate an external access link for a stakeholder with no M4OS account' })
   async generate(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,

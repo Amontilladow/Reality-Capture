@@ -82,7 +82,7 @@ export default function CameraScreen({ route, navigation }: Props) {
       <SafeAreaView style={styles.permissionScreen}>
         <Text style={styles.permissionTitle}>Camera access needed</Text>
         <Text style={styles.permissionBody}>
-          EngineeringOS needs your camera to capture site photos and video.
+          M4OS needs your camera to capture site photos and video.
         </Text>
         <Button label="Grant camera access" onPress={requestPermission} style={{ marginTop: 20 }} />
         <Button label="Cancel" variant="ghost" onPress={() => navigation.goBack()} style={{ marginTop: 8 }} />

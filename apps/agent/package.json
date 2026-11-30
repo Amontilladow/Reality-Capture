@@ -2,7 +2,7 @@
   "name": "agent",
   "version": "0.1.0",
   "private": true,
-  "description": "EngineeringOS Workforce Intelligence -- desktop activity/screenshot agent (plain Node process, not Electron -- see README)",
+  "description": "M4OS Workforce Intelligence -- desktop activity/screenshot agent (plain Node process, not Electron -- see README)",
   "type": "module",
   "main": "src/index.ts",
   "scripts": {

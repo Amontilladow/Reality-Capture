@@ -96,7 +96,7 @@ async function bootstrap() {
   // ── Swagger (disabled in production) ────────────────────────────────────
   if (nodeEnv !== 'production') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('EngineeringOS™ Reality Capture API')
+      .setTitle('M4OS™ Reality Capture API')
       .setDescription('Architecture Specification v1.1 — Phase 1')
       .setVersion('1.0')
       .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
@@ -125,7 +125,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   await app.listen(port);
-  logger.log(`EngineeringOS API running on port ${port} [${nodeEnv}]`);
+  logger.log(`M4OS API running on port ${port} [${nodeEnv}]`);
 }
 
 bootstrap().catch((error: unknown) => {

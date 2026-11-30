@@ -18,7 +18,7 @@ export function BrandPanel({ className = '', showThemeToggle = true }: { classNa
         <p className="mt-2 text-2xl sm:text-3xl tracking-[0.35em] text-white">
           <span className="font-light">REALITY</span> <span className="font-semibold">CAPTURE</span>
         </p>
-        <p className="mt-2 text-sm tracking-wide text-white/70">by EngineeringOS</p>
+        <p className="mt-2 text-sm tracking-wide text-white/70">by M4OS</p>
         <p className="mt-4 text-sm text-white/60">Capture / Analyze / Automate / Single source of truth</p>
       </div>
 
