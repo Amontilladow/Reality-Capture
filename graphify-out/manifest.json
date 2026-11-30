@@ -1008,9 +1008,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/database/run-migrations.ts": {
-    "mtime": 1796055577.0714052,
-    "seen": 1796056279.4046476,
-    "ast_hash": "4afe3de34aaeba18dab5f3d6d5459dfb",
+    "mtime": 1796075327.6247625,
+    "seen": 1796075472.7513385,
+    "ast_hash": "d06797fcd884321b615be6d5a1f725b3",
     "semantic_hash": ""
   },
   "apps/api/src/main.ts": {
@@ -7341,6 +7341,18 @@
     "mtime": 1796074423.2300014,
     "seen": 1796074599.4699707,
     "ast_hash": "459e1896b1ad12f019c2dc98dd816bbd",
+    "semantic_hash": ""
+  },
+  "apps/api/src/database/purge-pre-launch-files.spec.ts": {
+    "mtime": 1796075338.0734968,
+    "seen": 1796075472.7513309,
+    "ast_hash": "137c21b6020806a71423ee1c966b75cf",
+    "semantic_hash": ""
+  },
+  "apps/api/src/database/purge-pre-launch-files.ts": {
+    "mtime": 1796075320.976762,
+    "seen": 1796075472.7513351,
+    "ast_hash": "4c94f2753c9026596711c33c8564b7a5",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

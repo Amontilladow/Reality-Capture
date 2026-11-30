@@ -9,6 +9,7 @@ import { readdir, readFile } from 'fs/promises';
 import { join } from 'path';
 import postgres from 'postgres';
 import * as dotenv from 'dotenv';
+import { purgePreLaunchFiles, s3FromEnv, TASK_NAME as PURGE_TASK_NAME } from './purge-pre-launch-files';
 
 // __dirname is apps/api/src/database: two levels up is apps/api, where
 // .env.local/.env actually live. This was previously '../../../../' (four
@@ -93,6 +94,32 @@ async function runMigrations() {
       console.log('\nAll migrations already applied — database is up to date.');
     } else {
       console.log(`\n${ran} migration(s) applied successfully.`);
+    }
+
+    // One-time file-storage task (see purge-pre-launch-files.ts). Recorded in
+    // _migrations like a migration so it runs once. Never blocks a deploy: if
+    // storage isn't configured or a call fails, it logs and is retried on the
+    // next deploy.
+    if (!appliedSet.has(PURGE_TASK_NAME)) {
+      const storage = s3FromEnv();
+      if (!storage) {
+        console.log(`  SKIP  ${PURGE_TASK_NAME} (object storage not configured)`);
+      } else {
+        try {
+          // companies forces row-level security even for its owner; the
+          // system_bypass policy (migration 057) lets this read see every row.
+          const companies = await sql.begin(async (tx) => {
+            await tx`SELECT set_config('app.system_bypass', 'true', true)`;
+            return tx`SELECT id FROM companies`;
+          });
+          const liveCompanyIds = new Set(companies.map((c) => String(c.id)));
+          const deleted = await purgePreLaunchFiles({ ...storage, liveCompanyIds });
+          await sql`INSERT INTO _migrations (filename) VALUES (${PURGE_TASK_NAME}) ON CONFLICT DO NOTHING`;
+          console.log(`  OK    ${PURGE_TASK_NAME} (${deleted} file(s) deleted)`);
+        } catch (err) {
+          console.warn(`  WARN  ${PURGE_TASK_NAME} failed; will retry on the next deploy:`, err);
+        }
+      }
     }
 
     // Keep app_user's password in sync with whatever the running application
