@@ -94,6 +94,19 @@ export const COMPANY_ROLES = [
   'senior_project_engineer',
   'senior_qaqc_engineer',
   'senior_noc_engineer',
+  // Client / Employer team (owner, Dec 2026). Client Project Director and
+  // Client Project Manager sit in the 'management' category (view everything
+  // plus final approval on document approvals); everyone else is view only.
+  'client_project_director',
+  'client_project_manager',
+  'development_manager',
+  'senior_client_civil_engineer',
+  'client_civil_engineer',
+  'senior_client_mep_engineer',
+  'client_mep_engineer',
+  'client_contracts_manager',
+  'client_document_controller',
+  'client_facility_manager',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -246,6 +259,16 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   senior_project_engineer: 35,
   senior_qaqc_engineer: 25,
   senior_noc_engineer: 25,
+  client_project_director: 20,
+  client_project_manager: 20,
+  development_manager: 20,
+  senior_client_civil_engineer: 20,
+  client_civil_engineer: 20,
+  senior_client_mep_engineer: 20,
+  client_mep_engineer: 20,
+  client_contracts_manager: 20,
+  client_document_controller: 20,
+  client_facility_manager: 20,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -367,6 +390,16 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   senior_project_engineer: 'construction_team',
   senior_qaqc_engineer: 'qaqc_team',
   senior_noc_engineer: 'construction_team',
+  client_project_director: 'management',
+  client_project_manager: 'management',
+  development_manager: 'view_only',
+  senior_client_civil_engineer: 'view_only',
+  client_civil_engineer: 'view_only',
+  senior_client_mep_engineer: 'view_only',
+  client_mep_engineer: 'view_only',
+  client_contracts_manager: 'view_only',
+  client_document_controller: 'view_only',
+  client_facility_manager: 'view_only',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -578,7 +611,7 @@ export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; r
   { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_lead', 'bim_coordinator', 'senior_materials_engineer', 'materials_engineer'] },
   { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector'] },
   { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
-  { id: 'view_only', label: 'Client / View Only', roles: ['client_representative'] },
+  { id: 'view_only', label: 'Client / Employer', roles: ['client_project_director', 'client_project_manager', 'development_manager', 'client_representative', 'senior_client_civil_engineer', 'client_civil_engineer', 'senior_client_mep_engineer', 'client_mep_engineer', 'client_contracts_manager', 'client_document_controller', 'client_facility_manager'] },
 ];
 
 export function pickerGroupOf(role: CompanyRole): string | undefined {

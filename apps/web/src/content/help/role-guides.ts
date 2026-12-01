@@ -205,4 +205,34 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
     'understanding-site-role-restrictions', 'creating-an-issue', 'creating-a-pinpoint',
     'opening-a-floor-plan',
   ],
+  client_project_director: [
+    'opening-reports', 'understanding-available-kpis', 'sharing-a-progress-report',
+  ],
+  client_project_manager: [
+    'opening-reports', 'understanding-available-kpis', 'sharing-a-progress-report',
+  ],
+  development_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_client_civil_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  client_civil_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_client_mep_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  client_mep_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  client_contracts_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  client_document_controller: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  client_facility_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
 };

@@ -33,7 +33,7 @@ export const ORG_CATEGORY_LABELS: Record<OrgCategory, string> = {
   engineering_team: 'Engineering Team',
   qaqc_team: 'QA/QC Team',
   document_control: 'Document Control',
-  view_only: 'Client / View Only',
+  view_only: 'Client / Employer',
 };
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
@@ -103,6 +103,16 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   senior_project_engineer: 'Sr. Project Engineer',
   senior_qaqc_engineer: 'Sr. QA/QC Engineer',
   senior_noc_engineer: 'Sr. NOC / Stakeholder Engineer',
+  client_project_director: 'Client Project Director',
+  client_project_manager: 'Client Project Manager',
+  development_manager: 'Development Manager',
+  senior_client_civil_engineer: 'Sr. Client Civil Engineer',
+  client_civil_engineer: 'Client Civil Engineer',
+  senior_client_mep_engineer: 'Sr. Client MEP Engineer',
+  client_mep_engineer: 'Client MEP Engineer',
+  client_contracts_manager: 'Client Contracts / Commercial Manager',
+  client_document_controller: 'Client Document Controller',
+  client_facility_manager: 'Client Facility Manager',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [
