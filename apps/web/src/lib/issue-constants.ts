@@ -46,7 +46,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   construction_manager: 'Construction Manager',
   qa_qc_manager: 'QA/QC Manager',
   commercial_manager: 'Commercial Manager',
-  consultant: 'Consultant',
+  consultant: 'Consultant (old title)',
   client_representative: 'Client Representative',
   // CTO spec: restricted, site-facing role; full working access to Floor
   // Plans/Issues/Snagging only (SiteRoleRestrictionGuard), everywhere else

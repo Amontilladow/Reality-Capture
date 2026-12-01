@@ -102,8 +102,9 @@ export type CompanyRole = typeof COMPANY_ROLES[number];
 // assign or request them. technical_director -> engineering_manager;
 // engineering_team_member / qaqc_team_member -> the real job titles below
 // (existing holders keep theirs until an admin picks the right title);
-// operations_manager -> Operations Manager – Civil / – MEP.
-export const RETIRED_COMPANY_ROLES = ['technical_director', 'engineering_team_member', 'qaqc_team_member', 'operations_manager'] as const;
+// operations_manager -> Operations Manager – Civil / – MEP; consultant ->
+// removed (an outside consultant isn't company management; owner's decision).
+export const RETIRED_COMPANY_ROLES = ['technical_director', 'engineering_team_member', 'qaqc_team_member', 'operations_manager', 'consultant'] as const;
 export type RetiredCompanyRole = typeof RETIRED_COMPANY_ROLES[number];
 
 // What an admin can assign (invite, approve, change role).
@@ -525,7 +526,7 @@ export interface RegisterDto {
 // still comes from COMPANY_ROLE_TO_ORG_CATEGORY. Order within each group is
 // the order shown. Retired roles are in no group.
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
-  { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'consultant', 'super_admin'] },
+  { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
   { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'project_engineer'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['architect', 'architectural_draftsman', 'architectural_bim_modeler'] },

@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796141735.8371658,
-    "seen": 1796141820.2369509,
-    "ast_hash": "1bc47524276afc69ffaf40a7a396c338",
+    "mtime": 1796141873.7803738,
+    "seen": 1796141941.1392252,
+    "ast_hash": "126e95d8f9e912ad46e3b888ba5b091f",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5166,9 +5166,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AcceptInvitation.tsx": {
-    "mtime": 1796067826.886363,
-    "seen": 1796068040.1934772,
-    "ast_hash": "f6fdc62973697d69a88c1ba6620a4ec7",
+    "mtime": 1796141873.780029,
+    "seen": 1796141941.1416128,
+    "ast_hash": "7fc92f86705b7f9cfeb6f27e95234971",
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/AuthLayout.tsx": {
@@ -5196,9 +5196,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/auth/SelfSignup.tsx": {
-    "mtime": 1796067948.0350444,
-    "seen": 1796068040.1935828,
-    "ast_hash": "42ba29f7a0410b40f23598f32be7b597",
+    "mtime": 1796141873.7794752,
+    "seen": 1796141941.141756,
+    "ast_hash": "86e927fd098a947b4008338a5538d459",
     "semantic_hash": ""
   },
   "apps/web/src/store/auth.store.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796141735.834573,
-    "seen": 1796141820.2400663,
-    "ast_hash": "43c5d289ab0835ec8cfb14d0954daead",
+    "mtime": 1796141873.7786005,
+    "seen": 1796141941.1425152,
+    "ast_hash": "fa23cb7af220388102eed4b9a43ffe47",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {

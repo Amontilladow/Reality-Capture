@@ -31,7 +31,7 @@ export default function AcceptInvitation() {
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { requestedRole: 'consultant' } });
+  } = useForm<FormValues>({ defaultValues: { requestedRole: 'client_representative' } });
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) =>
