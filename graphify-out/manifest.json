@@ -792,9 +792,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/__tests__/qaqc-authorization-regression.spec.ts": {
-    "mtime": 1796055577.068069,
-    "seen": 1796056279.404606,
-    "ast_hash": "4377f71d1d4d1f358f0cdc13346a4e08",
+    "mtime": 1796141057.663368,
+    "seen": 1796141083.0301812,
+    "ast_hash": "167e01837a22b3e973a832c2b6caccaa",
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/api-key-auth.guard.spec.ts": {
@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796076698.645572,
-    "seen": 1796076916.6553438,
-    "ast_hash": "39f4e22e2d7d23a40c4385f01e816243",
+    "mtime": 1796140930.106208,
+    "seen": 1796141083.030709,
+    "ast_hash": "ad6c97049f9b9bf43a2cdc5c137d8330",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.controller.ts": {
-    "mtime": 1796055577.0824294,
-    "seen": 1796056279.4049335,
-    "ast_hash": "877d7230667f3c8bbda567d6192ddcc8",
+    "mtime": 1796140930.1129332,
+    "seen": 1796141083.0367455,
+    "ast_hash": "78b919913276924f05c4ed378d8c5fc7",
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.module.ts": {
@@ -2238,9 +2238,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.service.ts": {
-    "mtime": 1796055577.0824294,
-    "seen": 1796056279.4049387,
-    "ast_hash": "d6231a042e7bc941f0803a9b9c275ec7",
+    "mtime": 1796140930.1133978,
+    "seen": 1796141083.0367897,
+    "ast_hash": "4c3974453c801c1ff0475f71c6320688",
     "semantic_hash": ""
   },
   "apps/api/src/modules/reports/company-reports.controller.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796068466.8950717,
-    "seen": 1796068573.4721918,
-    "ast_hash": "c16070224cb8f8b4b91b2e462ac9b3e2",
+    "mtime": 1796140930.1125243,
+    "seen": 1796141083.0484915,
+    "ast_hash": "132ec4d36aba71e7730221a714491e4e",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796067826.8845985,
-    "seen": 1796068040.1912181,
-    "ast_hash": "6db0b76f28a5d1fb549d2e4e9d7a13fb",
+    "mtime": 1796140930.1054559,
+    "seen": 1796141083.0493221,
+    "ast_hash": "b1d88cfd91f8399cc4f5cce53d41b3ac",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -4746,9 +4746,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/qaqc-constants.ts": {
-    "mtime": 1796055577.1085305,
-    "seen": 1796056279.4056828,
-    "ast_hash": "77691df1ff3c444e783ea1c462c81f1e",
+    "mtime": 1796140930.113686,
+    "seen": 1796141083.0495777,
+    "ast_hash": "db9b43a65b8ed8a3840bbbc820dfcf28",
     "semantic_hash": ""
   },
   "apps/web/src/lib/qaqc.api.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796068466.8918564,
-    "seen": 1796068573.4763005,
-    "ast_hash": "9dd3b52161e735cfc424f8433b960216",
+    "mtime": 1796140910.0346932,
+    "seen": 1796141083.0523553,
+    "ast_hash": "fbac79c7a66874b4328c9800e75ded1a",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -6720,9 +6720,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/workspace/workspace.service.ts": {
-    "mtime": 1796055577.0940359,
-    "seen": 1796056279.4052677,
-    "ast_hash": "6deb4f28080aa846531a770799e06593",
+    "mtime": 1796140930.114009,
+    "seen": 1796141083.0431132,
+    "ast_hash": "461b694e14fa72f30a920afd1efd5f9c",
     "semantic_hash": ""
   },
   "apps/web/src/components/command-center/AgendaList.tsx": {
@@ -7314,15 +7314,15 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/CategoryRolePicker.test.tsx": {
-    "mtime": 1796068560.5310237,
-    "seen": 1796068573.4709373,
-    "ast_hash": "c997e1296a9259fa2c57b7a889fecaeb",
+    "mtime": 1796140998.8247871,
+    "seen": 1796141083.0472496,
+    "ast_hash": "0f384a266d27132328eb4ae0ab087137",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/CategoryRolePicker.tsx": {
-    "mtime": 1796067984.7038116,
-    "seen": 1796068040.1889853,
-    "ast_hash": "51955cbb9cce9270353bfd48e66af238",
+    "mtime": 1796140970.6575134,
+    "seen": 1796141083.047252,
+    "ast_hash": "3b3b666683e9c6fc1c5526a96cf68f64",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/TakePhotoButton.test.tsx": {

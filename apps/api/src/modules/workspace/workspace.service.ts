@@ -27,7 +27,7 @@ export interface WorkspacePreferences {
 
 const MANAGEMENT_ROLES = new Set([
   'super_admin', 'company_admin', 'chairman', 'general_manager', 'operations_manager', 'technical_director',
-  'engineering_manager', 'project_manager', 'commercial_manager', 'client_representative',
+  'engineering_manager', 'project_manager', 'project_director', 'commercial_manager', 'client_representative',
 ]);
 
 export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';

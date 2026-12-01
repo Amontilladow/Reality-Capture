@@ -38,7 +38,7 @@ const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
 // roles valid for *some* type on create/respond; the actual per-type
 // check happens here, where dto.recordType / record.recordType is known.
 const QAQC_ROLE_SET = ['qa_qc_manager'] as const;
-const CONSTRUCTION_ROLE_SET = ['construction_manager', 'project_manager', 'technical_director', 'engineering_manager'] as const;
+const CONSTRUCTION_ROLE_SET = ['construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager'] as const;
 const ADMIN_ROLE_SET = ['company_admin', 'super_admin'] as const;
 
 const ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = {

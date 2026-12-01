@@ -41,6 +41,33 @@ export const COMPANY_ROLES = [
   // categorized.
   'engineering_team_member',
   'qaqc_team_member',
+  // ── Real job titles (owner's decision, Dec 2026): every person signs up
+  // with their actual job, grouped by discipline (see COMPANY_ROLE_PICKER_
+  // GROUPS below). They replace the generic engineering_team_member /
+  // qaqc_team_member, now retired. Permissions still come from each
+  // title's org category, unchanged (COMPANY_ROLE_TO_ORG_CATEGORY).
+  'project_director',
+  'architect',
+  'architectural_draftsman',
+  'architectural_bim_modeler',
+  'civil_engineer',
+  'structural_engineer',
+  'geotechnical_engineer',
+  'land_surveyor',
+  'civil_draftsman',
+  'civil_bim_modeler',
+  'mechanical_engineer',
+  'electrical_engineer',
+  'plumbing_engineer',
+  'fire_fighting_engineer',
+  'mep_coordinator',
+  'mep_draftsman',
+  'mep_bim_modeler',
+  'technical_manager',
+  'bim_coordinator',
+  'materials_engineer',
+  'qaqc_engineer',
+  'qaqc_inspector',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -63,8 +90,10 @@ export type CompanyRole = typeof COMPANY_ROLES[number];
 // Roles retired by the owner: kept in COMPANY_ROLES only because the
 // Postgres company_role_enum can't safely drop a value; nobody holds them
 // (migration 089 moved every holder to its replacement) and nothing can
-// assign or request them. technical_director -> engineering_manager.
-export const RETIRED_COMPANY_ROLES = ['technical_director'] as const;
+// assign or request them. technical_director -> engineering_manager;
+// engineering_team_member / qaqc_team_member -> the real job titles below
+// (existing holders keep theirs until an admin picks the right title).
+export const RETIRED_COMPANY_ROLES = ['technical_director', 'engineering_team_member', 'qaqc_team_member'] as const;
 export type RetiredCompanyRole = typeof RETIRED_COMPANY_ROLES[number];
 
 // What an admin can assign (invite, approve, change role).
@@ -144,6 +173,31 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   // Interim individual-contributor placeholders (see COMPANY_ROLES comment).
   engineering_team_member: 25,
   qaqc_team_member: 25,
+  // Real job titles: low weight like the generic roles they replace (their
+  // access comes from the category matrix); Project Director sits with
+  // Project Manager, which can invite people.
+  project_director: 60,
+  architect: 25,
+  architectural_draftsman: 25,
+  architectural_bim_modeler: 25,
+  civil_engineer: 25,
+  structural_engineer: 25,
+  geotechnical_engineer: 25,
+  land_surveyor: 25,
+  civil_draftsman: 25,
+  civil_bim_modeler: 25,
+  mechanical_engineer: 25,
+  electrical_engineer: 25,
+  plumbing_engineer: 25,
+  fire_fighting_engineer: 25,
+  mep_coordinator: 25,
+  mep_draftsman: 25,
+  mep_bim_modeler: 25,
+  technical_manager: 25,
+  bim_coordinator: 25,
+  materials_engineer: 25,
+  qaqc_engineer: 25,
+  qaqc_inspector: 25,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -223,6 +277,28 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   document_control_assistant: 'document_control',
   engineering_team_member: 'engineering_team',
   qaqc_team_member: 'qaqc_team',
+  project_director: 'construction_team',
+  architect: 'engineering_team',
+  architectural_draftsman: 'engineering_team',
+  architectural_bim_modeler: 'engineering_team',
+  civil_engineer: 'engineering_team',
+  structural_engineer: 'engineering_team',
+  geotechnical_engineer: 'engineering_team',
+  land_surveyor: 'engineering_team',
+  civil_draftsman: 'engineering_team',
+  civil_bim_modeler: 'engineering_team',
+  mechanical_engineer: 'engineering_team',
+  electrical_engineer: 'engineering_team',
+  plumbing_engineer: 'engineering_team',
+  fire_fighting_engineer: 'engineering_team',
+  mep_coordinator: 'engineering_team',
+  mep_draftsman: 'engineering_team',
+  mep_bim_modeler: 'engineering_team',
+  technical_manager: 'engineering_team',
+  bim_coordinator: 'engineering_team',
+  materials_engineer: 'engineering_team',
+  qaqc_engineer: 'qaqc_team',
+  qaqc_inspector: 'qaqc_team',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -413,4 +489,27 @@ export interface RegisterDto {
   firstName: string;
   lastName: string;
   invitationToken: string; // all registrations are invitation-only
+}
+
+// ── Sign-up / role picker groups ────────────────────────────────────────────
+// What people see as "Team" when choosing their position. Mostly the org
+// categories, except the Engineering Team, which is split by discipline so
+// everyone picks their real job (owner's decision). Display only: access
+// still comes from COMPANY_ROLE_TO_ORG_CATEGORY. Order within each group is
+// the order shown. Retired roles are in no group.
+export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
+  { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'operations_manager', 'company_admin', 'commercial_manager', 'consultant', 'super_admin'] },
+  { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
+  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'project_engineer'] },
+  { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['architect', 'architectural_draftsman', 'architectural_bim_modeler'] },
+  { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['civil_engineer', 'structural_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_draftsman', 'civil_bim_modeler'] },
+  { id: 'eng_mep', label: 'Engineering – MEP', roles: ['mechanical_engineer', 'electrical_engineer', 'plumbing_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman', 'mep_bim_modeler'] },
+  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_coordinator', 'materials_engineer'] },
+  { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'qaqc_engineer', 'qaqc_inspector'] },
+  { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'document_control_assistant'] },
+  { id: 'view_only', label: 'Client / View Only', roles: ['client_representative'] },
+];
+
+export function pickerGroupOf(role: CompanyRole): string | undefined {
+  return COMPANY_ROLE_PICKER_GROUPS.find((g) => g.roles.includes(role))?.id;
 }

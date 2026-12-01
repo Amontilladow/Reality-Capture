@@ -47,8 +47,8 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 // 'engineering_team_member' is deliberately NOT added; Engineering Team
 // holds only 'view' on this module per the matrix, consistent with not
 // being part of either side of this two-party workflow.
-const QAQC_OR_CONSTRUCTION_ROLES = ['qa_qc_manager', 'qaqc_team_member', 'construction_manager', 'project_manager', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin'] as const;
-const CONFIRM_ROLES = ['qa_qc_manager', 'qaqc_team_member', 'company_admin', 'super_admin'] as const;
+const QAQC_OR_CONSTRUCTION_ROLES = ['qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'qaqc_inspector', 'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin'] as const;
+const CONFIRM_ROLES = ['qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'qaqc_inspector', 'company_admin', 'super_admin'] as const;
 // Attachment/photo management is shared by both sides of the workflow,
 // for every record type; same union as the broadened create/respond guard.
 const ATTACHMENT_ROLES = QAQC_OR_CONSTRUCTION_ROLES;

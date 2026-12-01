@@ -35,7 +35,7 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
     (method) => {
       const roles = exactRolesOn(method);
       expect(roles).toEqual([
-        'qa_qc_manager', 'qaqc_team_member', 'construction_manager', 'project_manager', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin',
+        'qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'qaqc_inspector', 'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin',
       ]);
       // Still excludes roles that can never create/respond to ANY QAQC
       // record type, regardless of weight.
@@ -43,12 +43,15 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
       expect(roles).not.toContain('commercial_manager');
       expect(roles).not.toContain('consultant');
       expect(roles).not.toContain('client_representative');
+      // Engineering disciplines only view QA/QC records (category matrix).
+      expect(roles).not.toContain('architect');
+      expect(roles).not.toContain('mechanical_engineer');
     },
   );
 
   it('confirm (POST /qaqc/:id/confirm) -- QAQC-in-charge + admin override ONLY, for every record type, narrower than respond', () => {
     const roles = exactRolesOn('confirm');
-    expect(roles).toEqual(['qa_qc_manager', 'qaqc_team_member', 'company_admin', 'super_admin']);
+    expect(roles).toEqual(['qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'qaqc_inspector', 'company_admin', 'super_admin']);
     // The whole point of the two-step close: none of the respond-step roles
     // can also confirm, even though they sit between qa_qc_manager and the
     // admins in COMPANY_ROLE_WEIGHT.
@@ -56,13 +59,14 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
     expect(roles).not.toContain('project_manager');
     expect(roles).not.toContain('technical_director');
     expect(roles).not.toContain('engineering_manager');
+    expect(roles).not.toContain('project_director');
   });
 
   it.each(['getAttachmentUploadUrl', 'addAttachment', 'deleteAttachment', 'addCapture'])(
     'QaqcController.%s -- attachment/photo management shares the union of issue+respond roles',
     (method) => {
       expect(exactRolesOn(method)).toEqual([
-        'qa_qc_manager', 'qaqc_team_member', 'construction_manager', 'project_manager', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin',
+        'qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'qaqc_inspector', 'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin',
       ]);
     },
   );

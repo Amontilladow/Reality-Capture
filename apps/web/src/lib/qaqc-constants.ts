@@ -76,7 +76,7 @@ export function formatDateTime(iso?: string): string {
 // the construction team issues instead of responding. Confirm never
 // swaps: QAQC-in-charge confirms every record type.
 const QAQC_ROLE_SET = ['qa_qc_manager'] as const;
-const CONSTRUCTION_ROLE_SET = ['construction_manager', 'project_manager', 'technical_director', 'engineering_manager'] as const;
+const CONSTRUCTION_ROLE_SET = ['construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager'] as const;
 const ADMIN_ROLE_SET = ['company_admin', 'super_admin'] as const;
 
 export const QAQC_ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = {

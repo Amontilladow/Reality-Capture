@@ -74,4 +74,72 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   qaqc_team_member: [
     'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
   ],
+  // Real job titles: same guides as the generic role each one replaces.
+  project_director: [
+    'inviting-users', 'creating-an-rfi', 'opening-reports',
+    'understanding-the-project-dashboard', 'creating-a-transmittal',
+  ],
+  architect: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  architectural_draftsman: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  architectural_bim_modeler: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  civil_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  structural_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  geotechnical_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  land_surveyor: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  civil_draftsman: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  civil_bim_modeler: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  mechanical_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  electrical_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  plumbing_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  fire_fighting_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  mep_coordinator: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  mep_draftsman: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  mep_bim_modeler: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  technical_manager: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  bim_coordinator: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  materials_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  qaqc_engineer: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  qaqc_inspector: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
 };

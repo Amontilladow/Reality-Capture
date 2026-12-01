@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SELF_REQUESTABLE_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, type CompanyRole } from '@engineeringos/types';
 import { CategoryRolePicker } from './CategoryRolePicker';
 
 function Harness({ initial }: { initial: CompanyRole }) {
@@ -22,7 +22,7 @@ describe('CategoryRolePicker', () => {
     expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Construction Team');
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['Project Manager', 'Construction Manager', 'Project Engineer']);
+    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Project Engineer']);
   });
 
   it('picks the first role of a newly chosen category', async () => {
@@ -33,11 +33,34 @@ describe('CategoryRolePicker', () => {
     expect(screen.getByTestId('role')).toHaveTextContent('project_document_controller');
   });
 
-  it('does not offer the retired Technical Director role', async () => {
+  it('lists real job titles by discipline, with no generic or retired roles', async () => {
     const user = userEvent.setup();
-    render(<Harness initial="bim_manager" />);
+    render(<Harness initial="mechanical_engineer" />);
+    expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Engineering – MEP');
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['BIM Manager', 'Engineering Team Member']);
+    expect(names).toEqual([
+      'Mechanical (HVAC) Engineer', 'Electrical Engineer', 'Plumbing & Drainage Engineer', 'Fire Fighting Engineer',
+      'MEP Coordinator', 'MEP Draftsman', 'MEP BIM Modeler',
+    ]);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('combobox', { name: 'Team' }));
+    const teams = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(teams).toEqual(expect.arrayContaining(['Engineering – Architecture', 'Engineering – Civil & Structural', 'Engineering – MEP', 'Engineering – BIM & Technical']));
+    expect(teams).not.toContain('Engineering Team');
+  });
+
+  it('still shows an old generic title someone holds, marked as old, instead of silently switching it', () => {
+    render(<Harness initial="engineering_team_member" />);
+    expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Engineering Team (old title)');
+    expect(screen.getByRole('combobox', { name: 'Role' })).toHaveTextContent('Engineering Team Member (old title)');
+  });
+});
+
+describe('COMPANY_ROLE_PICKER_GROUPS', () => {
+  it('lists every assignable role in exactly one group, so no title is missing from sign-up', () => {
+    const listed = COMPANY_ROLE_PICKER_GROUPS.flatMap((g) => g.roles);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect([...listed].sort()).toEqual([...ASSIGNABLE_COMPANY_ROLES].sort());
   });
 });
