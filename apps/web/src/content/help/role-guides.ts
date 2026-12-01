@@ -235,4 +235,46 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   client_facility_manager: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  pmc_project_director: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_project_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_pmc_civil_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_civil_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_pmc_mep_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_mep_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_pmc_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_pmc_qaqc_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_qaqc_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_cost_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_contracts_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_hse_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_document_controller: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
 };

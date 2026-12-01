@@ -107,6 +107,22 @@ export const COMPANY_ROLES = [
   'client_contracts_manager',
   'client_document_controller',
   'client_facility_manager',
+  // PMC team (owner, Dec 2026): 'consultant_reviewer' access; the PMC
+  // Document Controller is view only.
+  'pmc_project_director',
+  'pmc_project_manager',
+  'senior_pmc_civil_engineer',
+  'pmc_civil_engineer',
+  'senior_pmc_mep_engineer',
+  'pmc_mep_engineer',
+  'senior_pmc_planning_engineer',
+  'pmc_planning_engineer',
+  'senior_pmc_qaqc_engineer',
+  'pmc_qaqc_engineer',
+  'pmc_cost_manager',
+  'pmc_contracts_manager',
+  'pmc_hse_manager',
+  'pmc_document_controller',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -269,6 +285,20 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   client_contracts_manager: 20,
   client_document_controller: 20,
   client_facility_manager: 20,
+  pmc_project_director: 20,
+  pmc_project_manager: 20,
+  senior_pmc_civil_engineer: 20,
+  pmc_civil_engineer: 20,
+  senior_pmc_mep_engineer: 20,
+  pmc_mep_engineer: 20,
+  senior_pmc_planning_engineer: 20,
+  pmc_planning_engineer: 20,
+  senior_pmc_qaqc_engineer: 20,
+  pmc_qaqc_engineer: 20,
+  pmc_cost_manager: 20,
+  pmc_contracts_manager: 20,
+  pmc_hse_manager: 20,
+  pmc_document_controller: 20,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -308,6 +338,10 @@ export const ORG_CATEGORIES = [
   'qaqc_team',
   'document_control',
   'view_only',
+  // Outside consultants who review and sign off (PMC; also the lead design
+  // and supervision consultants): view everything, approve RFIs and document
+  // approvals, never create or edit the contractor's records.
+  'consultant_reviewer',
 ] as const;
 
 export type OrgCategory = typeof ORG_CATEGORIES[number];
@@ -400,6 +434,20 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   client_contracts_manager: 'view_only',
   client_document_controller: 'view_only',
   client_facility_manager: 'view_only',
+  pmc_project_director: 'consultant_reviewer',
+  pmc_project_manager: 'consultant_reviewer',
+  senior_pmc_civil_engineer: 'consultant_reviewer',
+  pmc_civil_engineer: 'consultant_reviewer',
+  senior_pmc_mep_engineer: 'consultant_reviewer',
+  pmc_mep_engineer: 'consultant_reviewer',
+  senior_pmc_planning_engineer: 'consultant_reviewer',
+  pmc_planning_engineer: 'consultant_reviewer',
+  senior_pmc_qaqc_engineer: 'consultant_reviewer',
+  pmc_qaqc_engineer: 'consultant_reviewer',
+  pmc_cost_manager: 'consultant_reviewer',
+  pmc_contracts_manager: 'consultant_reviewer',
+  pmc_hse_manager: 'consultant_reviewer',
+  pmc_document_controller: 'view_only',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -437,6 +485,7 @@ export const SECTION_7_VIEW_ONLY_COMPANY_ROLES: readonly CompanyRole[] = [
 // the rest are documented here as a future extension point for per-title
 // permission granularity, deliberately not built this sprint.
 export const ORG_TITLES: Record<OrgCategory | 'external', readonly string[]> = {
+  consultant_reviewer: [],
   management: ['Chairman', 'General Manager', 'Operations Manager'],
   engineering_manager: ['Engineering Manager'],
   construction_team: ['Project Director', 'Project Manager', 'Construction Manager', 'Project Engineer'],
@@ -612,6 +661,7 @@ export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; r
   { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector'] },
   { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
   { id: 'view_only', label: 'Client / Employer', roles: ['client_project_director', 'client_project_manager', 'development_manager', 'client_representative', 'senior_client_civil_engineer', 'client_civil_engineer', 'senior_client_mep_engineer', 'client_mep_engineer', 'client_contracts_manager', 'client_document_controller', 'client_facility_manager'] },
+  { id: 'pmc', label: 'PMC (Project Management Consultant)', roles: ['pmc_project_director', 'pmc_project_manager', 'senior_pmc_civil_engineer', 'pmc_civil_engineer', 'senior_pmc_mep_engineer', 'pmc_mep_engineer', 'senior_pmc_planning_engineer', 'pmc_planning_engineer', 'senior_pmc_qaqc_engineer', 'pmc_qaqc_engineer', 'pmc_cost_manager', 'pmc_contracts_manager', 'pmc_hse_manager', 'pmc_document_controller'] },
 ];
 
 export function pickerGroupOf(role: CompanyRole): string | undefined {

@@ -34,6 +34,7 @@ export const ORG_CATEGORY_LABELS: Record<OrgCategory, string> = {
   qaqc_team: 'QA/QC Team',
   document_control: 'Document Control',
   view_only: 'Client / Employer',
+  consultant_reviewer: 'Consultant reviewer',
 };
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
@@ -113,6 +114,20 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   client_contracts_manager: 'Client Contracts / Commercial Manager',
   client_document_controller: 'Client Document Controller',
   client_facility_manager: 'Client Facility Manager',
+  pmc_project_director: 'PMC Project Director',
+  pmc_project_manager: 'PMC Project Manager',
+  senior_pmc_civil_engineer: 'Sr. PMC Civil Engineer',
+  pmc_civil_engineer: 'PMC Civil Engineer',
+  senior_pmc_mep_engineer: 'Sr. PMC MEP Engineer',
+  pmc_mep_engineer: 'PMC MEP Engineer',
+  senior_pmc_planning_engineer: 'Sr. PMC Planning Engineer',
+  pmc_planning_engineer: 'PMC Planning Engineer',
+  senior_pmc_qaqc_engineer: 'Sr. PMC QA/QC Engineer',
+  pmc_qaqc_engineer: 'PMC QA/QC Engineer',
+  pmc_cost_manager: 'PMC Cost Manager / Quantity Surveyor',
+  pmc_contracts_manager: 'PMC Contracts Manager',
+  pmc_hse_manager: 'PMC HSE Manager',
+  pmc_document_controller: 'PMC Document Controller',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

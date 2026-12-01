@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796142550.2736683,
-    "seen": 1796142614.6800327,
-    "ast_hash": "a8735bf0d273582ad374df872d7a389d",
+    "mtime": 1796142756.2171168,
+    "seen": 1796142828.917227,
+    "ast_hash": "0951201ed99912406a9938305e49a2ab",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796142550.2743447,
-    "seen": 1796142614.6989048,
-    "ast_hash": "dab7dcd4263773cabc730ba8ead79041",
+    "mtime": 1796142756.2176814,
+    "seen": 1796142828.933508,
+    "ast_hash": "bbb54c43369eba1d71442d3f88c29c1d",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796142489.8637917,
-    "seen": 1796142614.6996841,
-    "ast_hash": "aadb0ea96ba7964630c3c7b50378579d",
+    "mtime": 1796142756.2165284,
+    "seen": 1796142828.934291,
+    "ast_hash": "72f88710a77bf898627f861898363a07",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5352,9 +5352,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/org-permission.types.ts": {
-    "mtime": 1796055577.325376,
-    "seen": 1796056279.4058263,
-    "ast_hash": "4c83e6f4ae1f3c5dc28c9b0c7fbde3a4",
+    "mtime": 1796142756.2159684,
+    "seen": 1796142828.937233,
+    "ast_hash": "daa8830d029aa89a2dd6c83aa7918b18",
     "semantic_hash": ""
   },
   "packages/types/src/project.types.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796142489.8631356,
-    "seen": 1796142614.7024817,
-    "ast_hash": "596bcd22893ca539c4ef531b1e03b519",
+    "mtime": 1796142756.2149932,
+    "seen": 1796142828.9373918,
+    "ast_hash": "51e5dba31da7d0b1e063e3ccf869e980",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -7413,6 +7413,12 @@
     "mtime": 1796140406.2510247,
     "seen": 1796140591.3674524,
     "ast_hash": "29fc1125ba40716677420c3bfc53b3c6",
+    "semantic_hash": ""
+  },
+  "apps/api/src/common/authorization/consultant-reviewer.spec.ts": {
+    "mtime": 1796142818.009978,
+    "seen": 1796142828.9161725,
+    "ast_hash": "747d738a1d94e6cedac13535a631ae8a",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

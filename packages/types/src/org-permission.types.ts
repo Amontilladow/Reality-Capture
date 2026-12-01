@@ -72,6 +72,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     qaqc_team: ['view'],
     document_control: ['create', 'view', 'close'],
     view_only: ['view'],
+    consultant_reviewer: ['view', 'approve'],
   },
   drawings: {
     management: ['view'],
@@ -86,6 +87,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     qaqc_team: ['view'],
     document_control: ['create', 'view', 'close'],
     view_only: ['view'],
+    consultant_reviewer: ['view'],
   },
   issues_snags: {
     management: ['view'],
@@ -95,6 +97,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     qaqc_team: ['create', 'view', 'edit', 'approve', 'close'],
     document_control: ['view'],
     view_only: ['view'],
+    consultant_reviewer: ['view'],
   },
   bim: {
     management: ['view'],
@@ -104,6 +107,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     qaqc_team: ['view'],
     document_control: ['create', 'view', 'close'],
     view_only: ['view'],
+    consultant_reviewer: ['view'],
   },
   qaqc_checklists: {
     management: ['view'],
@@ -117,6 +121,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     qaqc_team: ['create', 'view', 'edit', 'approve', 'close'],
     document_control: ['view'],
     view_only: ['view'],
+    consultant_reviewer: ['view'],
   },
   document_approvals: {
     management: ['view', 'approve'],
@@ -126,6 +131,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     qaqc_team: ['view'],
     document_control: ['create', 'view', 'edit', 'close'],
     view_only: ['view'],
+    consultant_reviewer: ['view', 'approve'],
   },
 };
 
