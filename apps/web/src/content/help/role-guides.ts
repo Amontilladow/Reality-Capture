@@ -415,4 +415,10 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   ldc_sustainability_engineer: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  tp_design_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_tp_structural_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
 };

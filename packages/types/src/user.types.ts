@@ -175,6 +175,10 @@ export const COMPANY_ROLES = [
   'sustainability_engineer',
   'senior_ldc_sustainability_engineer',
   'ldc_sustainability_engineer',
+  // Third-party structural design checker (owner, Dec 2026): only these two
+  // positions, 'consultant_reviewer' access.
+  'tp_design_manager',
+  'senior_tp_structural_engineer',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -396,6 +400,8 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   sustainability_engineer: 25,
   senior_ldc_sustainability_engineer: 20,
   ldc_sustainability_engineer: 20,
+  tp_design_manager: 20,
+  senior_tp_structural_engineer: 20,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -590,6 +596,8 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   sustainability_engineer: 'engineering_team',
   senior_ldc_sustainability_engineer: 'consultant_reviewer',
   ldc_sustainability_engineer: 'consultant_reviewer',
+  tp_design_manager: 'consultant_reviewer',
+  senior_tp_structural_engineer: 'consultant_reviewer',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -806,6 +814,7 @@ export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; r
   { id: 'pmc', label: 'PMC (Project Management Consultant)', roles: ['pmc_project_director', 'pmc_project_manager', 'senior_pmc_civil_engineer', 'pmc_civil_engineer', 'senior_pmc_mep_engineer', 'pmc_mep_engineer', 'pmc_planning_manager', 'senior_pmc_planning_engineer', 'pmc_planning_engineer', 'senior_pmc_qaqc_engineer', 'pmc_qaqc_engineer', 'pmc_cost_manager', 'pmc_contracts_manager', 'pmc_hse_manager', 'pmc_document_controller'] },
   { id: 'ldc', label: 'Lead Design Consultant', roles: ['ldc_design_director', 'ldc_design_manager', 'senior_ldc_architect', 'ldc_architect', 'senior_ldc_structural_engineer', 'ldc_structural_engineer', 'senior_ldc_mechanical_engineer', 'ldc_mechanical_engineer', 'senior_ldc_electrical_engineer', 'ldc_electrical_engineer', 'ldc_planning_manager', 'senior_ldc_planning_engineer', 'ldc_planning_engineer', 'senior_ldc_sustainability_engineer', 'ldc_sustainability_engineer', 'ldc_bim_manager', 'ldc_document_controller'] },
   { id: 'supervision', label: 'Engineer / Supervision Consultant', roles: ['senior_resident_engineer', 'resident_engineer', 'senior_supervision_civil_engineer', 'supervision_civil_engineer', 'senior_supervision_mechanical_engineer', 'supervision_mechanical_engineer', 'senior_supervision_electrical_engineer', 'supervision_electrical_engineer', 'supervision_planning_manager', 'senior_supervision_planning_engineer', 'supervision_planning_engineer', 'senior_supervision_qaqc_engineer', 'supervision_qaqc_engineer', 'senior_supervision_sustainability_engineer', 'supervision_sustainability_engineer', 'civil_site_inspector', 'mep_site_inspector', 'supervision_hse_officer', 'supervision_document_controller'] },
+  { id: 'structural_checker', label: 'Third-Party Structural Checker', roles: ['tp_design_manager', 'senior_tp_structural_engineer'] },
 ];
 
 export function pickerGroupOf(role: CompanyRole): string | undefined {
@@ -815,4 +824,6 @@ export function pickerGroupOf(role: CompanyRole): string | undefined {
 // Every party (company) that works on a project must offer a Planning
 // Manager and a Planning Engineer with its Sr. grade (owner's rule). Each new
 // party's picker group id goes here; a test checks the rule for all of them.
+// Not listed on purpose: the Third-Party Structural Checker, which the owner
+// limited to a Design Manager and a Sr. Structural Engineer.
 export const PARTY_PICKER_GROUP_IDS = ['construction_team', 'view_only', 'pmc', 'ldc', 'supervision'] as const;

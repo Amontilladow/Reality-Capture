@@ -173,6 +173,8 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   sustainability_engineer: 'Sustainability / Environmental Engineer',
   senior_ldc_sustainability_engineer: 'Sr. LDC Sustainability / Environmental Engineer',
   ldc_sustainability_engineer: 'LDC Sustainability / Environmental Engineer',
+  tp_design_manager: 'Third-Party Design Manager',
+  senior_tp_structural_engineer: 'Sr. Third-Party Structural Engineer',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

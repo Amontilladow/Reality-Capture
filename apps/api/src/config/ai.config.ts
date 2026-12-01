@@ -152,6 +152,8 @@ const DEFAULT_LIMITS: Record<string, AiRoleLimit> = {
   sustainability_engineer: { dailyLimit: 20, perMinuteLimit: 5 },
   senior_ldc_sustainability_engineer: { dailyLimit: 30, perMinuteLimit: 10 },
   ldc_sustainability_engineer: { dailyLimit: 30, perMinuteLimit: 10 },
+  tp_design_manager: { dailyLimit: 30, perMinuteLimit: 10 },
+  senior_tp_structural_engineer: { dailyLimit: 30, perMinuteLimit: 10 },
   default:               { dailyLimit: 20,  perMinuteLimit: 5  },
 };
 
@@ -359,6 +361,8 @@ export default registerAs('ai', () => ({
     sustainability_engineer: parseLimitOverride(process.env.AI_LIMIT_SUSTAINABILITY_ENGINEER, DEFAULT_LIMITS.sustainability_engineer),
     senior_ldc_sustainability_engineer: parseLimitOverride(process.env.AI_LIMIT_SENIOR_LDC_SUSTAINABILITY_ENGINEER, DEFAULT_LIMITS.senior_ldc_sustainability_engineer),
     ldc_sustainability_engineer: parseLimitOverride(process.env.AI_LIMIT_LDC_SUSTAINABILITY_ENGINEER, DEFAULT_LIMITS.ldc_sustainability_engineer),
+    tp_design_manager: parseLimitOverride(process.env.AI_LIMIT_TP_DESIGN_MANAGER, DEFAULT_LIMITS.tp_design_manager),
+    senior_tp_structural_engineer: parseLimitOverride(process.env.AI_LIMIT_SENIOR_TP_STRUCTURAL_ENGINEER, DEFAULT_LIMITS.senior_tp_structural_engineer),
     default:               parseLimitOverride(process.env.AI_LIMIT_DEFAULT, DEFAULT_LIMITS.default),
   } satisfies Record<CompanyRole | 'default', AiRoleLimit>,
 
