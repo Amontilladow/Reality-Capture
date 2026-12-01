@@ -10,6 +10,7 @@ import type { CreatePermissionGrantDto } from './dto/create-permission-grant.dto
 import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import type { PaginationQuery, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
+import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 
@@ -338,10 +339,18 @@ export class ProjectsService {
     // that, so under any DB role that isn't the table owner/a superuser, the
     // implicit WITH CHECK (mirroring the USING clause, since none is declared)
     // rejects the insert outright with "new row violates row-level security policy".
+    // Subcontractor staff (a title in the 'subcontractor' org category) always
+    // join a project as 'subcontractor', whatever role was picked, so every
+    // subcontractor protection (SubcontractorRfiAccessGuard, own-company
+    // scoping) applies to them.
+    const [target] = await this.db.withTenant(companyId, sql => sql`
+      SELECT company_role FROM users WHERE id = ${dto.userId} AND company_id = ${companyId}
+    `);
+    const role = target && getOrgCategory(target.companyRole as CompanyRole) === 'subcontractor' ? 'subcontractor' : dto.role;
     const [member] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO project_members (project_id, user_id, company_id, role, invited_by)
-      VALUES (${projectId}, ${dto.userId}, ${companyId}, ${dto.role}, ${invitedBy})
-      ON CONFLICT (project_id, user_id) DO UPDATE SET role = ${dto.role}
+      VALUES (${projectId}, ${dto.userId}, ${companyId}, ${role}, ${invitedBy})
+      ON CONFLICT (project_id, user_id) DO UPDATE SET role = ${role}
       RETURNING *
     `);
     return member;

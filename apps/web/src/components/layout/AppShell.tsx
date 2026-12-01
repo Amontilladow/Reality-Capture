@@ -172,8 +172,14 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
 // modules); RFIs is both the only destination and, functionally, the
 // project's landing page for this role; see RootRoute-style redirect in
 // ProjectDetail.tsx for what happens if they land on /projects/:id anyway.
+// QA/QC: the NCR/SORs the main contractor raised against their company,
+// which they close and the contractor's QA/QC confirms (the API narrows the
+// list to those).
 const SUBCONTRACTOR_NAV_GROUPS: NavGroup[] = [
-  { id: 'subcontractor', items: [{ to: 'rfis', label: 'RFIs', icon: IconQuestion, anim: aMessage }] },
+  { id: 'subcontractor', items: [
+    { to: 'rfis', label: 'RFIs', icon: IconQuestion, anim: aMessage },
+    { to: 'qaqc', label: 'NCRs & SORs', icon: IconQaqc },
+  ] },
 ];
 
 // Glass-tile look for the header's bell and messages buttons.
@@ -451,7 +457,7 @@ function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string;
   const base = projectId ? `/projects/${projectId}` : '/projects';
   const tabs: NavItem[] = projectId
     ? subcontractor
-      ? [{ to: 'rfis', label: 'RFIs', icon: IconQuestion }]
+      ? [{ to: 'rfis', label: 'RFIs', icon: IconQuestion }, { to: 'qaqc', label: 'NCRs', icon: IconQaqc }]
       : [
           { to: '', label: 'Overview', icon: IconLayers, end: true },
           { to: 'issues', label: 'Issues', icon: IconFlag },

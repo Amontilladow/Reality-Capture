@@ -135,9 +135,21 @@ export class QaqcService {
     return record;
   }
 
+  // A subcontractor member of this project only sees the NCR/SORs addressed
+  // to their own company (same rule as SubcontractorRfiAccessService.
+  // canAccessQaqcRecord); everyone else sees everything.
+  private async subcontractorViewer(companyId: string, projectId: string, userId?: string): Promise<string | null> {
+    if (!userId) return null;
+    const [m] = await this.db.withTenant(companyId, sql => sql`
+      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
+    `);
+    return m?.role === 'subcontractor' ? userId : null;
+  }
+
   async findAll(companyId: string, projectId: string, query: PaginationQuery & {
     recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string;
-  }) {
+  }, viewerId?: string) {
+    const subViewer = await this.subcontractorViewer(companyId, projectId, viewerId);
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
@@ -162,6 +174,13 @@ export class QaqcService {
         AND (${query.priority ?? null}::text IS NULL OR q.priority = ${query.priority ?? null})
         AND (${query.discipline ?? null}::text IS NULL OR q.discipline = ${query.discipline ?? null})
         AND (${query.assignedTo ?? null}::uuid IS NULL OR q.assigned_to = ${query.assignedTo ?? null}::uuid)
+        AND (${subViewer}::uuid IS NULL OR (
+          q.record_type IN ('ncr', 'sor') AND (
+            q.assigned_to = ${subViewer}::uuid
+            OR (u_a.organization_name IS NOT NULL AND lower(u_a.organization_name) =
+                (SELECT lower(organization_name) FROM users WHERE id = ${subViewer}::uuid))
+          )
+        ))
       ORDER BY
         CASE q.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
         q.created_at DESC

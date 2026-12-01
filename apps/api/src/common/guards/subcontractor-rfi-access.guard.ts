@@ -147,6 +147,16 @@ const ISSUES_RESTRICTED_ACTION_PATTERN = /\/issues\/[^/]+\/(close|force-status)|
 // above: read-everywhere passes here (own-submittals-only isolation
 // enforced at SubmittalsService.findAll()/findOne()), create always passes,
 // PATCH/DELETE are ownership-checked via ownsSubmittal().
+// Owner's decision (Dec 2026): subcontractors close the NCR/SORs the main
+// contractor raised against their company. Within /qaqc they may list
+// (QaqcService narrows the list to their company's NCR/SORs), read, respond
+// to and attach evidence to such a record; nothing else (no create, confirm,
+// delete). Only the contractor's QA/QC confirms a closure.
+const QAQC_BASE_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/qaqc(\/|$)/;
+const QAQC_LIST_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/qaqc\/?$/;
+const QAQC_RECORD_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/qaqc\/([^/]+)(\/(.*))?$/;
+const QAQC_SUBCONTRACTOR_WRITE_PATTERN = /^(respond|attachments|attachments\/upload-url|captures)$/;
+
 const SUBMITTALS_BASE_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/submittals(\/|$)/;
 const SUBMITTALS_ID_PATTERN = /^\/api\/v1\/projects\/[^/]+\/submittals\/([^/]+)/;
 
@@ -195,6 +205,10 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
       return this.checkSubmittalsAccess(user, path, request.method);
     }
 
+    if (QAQC_BASE_PATH_PATTERN.test(path)) {
+      return this.checkQaqcAccess(user, projectId, path, request.method);
+    }
+
     if (!RFI_BASE_PATH_PATTERN.test(path)) {
       if (request.method === 'GET' && PROJECT_CONTEXT_READ_PATTERN.test(path)) {
         return true;
@@ -239,6 +253,31 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
       });
     }
 
+    return true;
+  }
+
+  private async checkQaqcAccess(user: { companyId: string; id: string }, projectId: string, path: string, method: string): Promise<boolean> {
+    const deny = (message: string) => {
+      throw new ForbiddenException({ code: 'SUBCONTRACTOR_RFI_ONLY', message });
+    };
+    if (QAQC_LIST_PATH_PATTERN.test(path)) {
+      if (method === 'GET') return true; // QaqcService narrows the list
+      return deny('Only the main contractor can raise NCRs, SORs and inspection requests.');
+    }
+    const match = QAQC_RECORD_PATH_PATTERN.exec(path);
+    const id = match?.[1];
+    const action = match?.[3] ?? '';
+    if (!id || id === 'summary' || id === 'bulk-delete') {
+      return method === 'GET' ? true : deny('This action is not available on your account.');
+    }
+    const isRead = method === 'GET';
+    const isAllowedWrite = method === 'POST' && QAQC_SUBCONTRACTOR_WRITE_PATTERN.test(action);
+    if (!isRead && !isAllowedWrite) {
+      return deny('Only the main contractor\'s QA/QC can confirm, edit or delete this record.');
+    }
+    if (!(await this.subcontractorAccess.canAccessQaqcRecord(user, projectId, id))) {
+      return deny('This record is not addressed to your company.');
+    }
     return true;
   }
 

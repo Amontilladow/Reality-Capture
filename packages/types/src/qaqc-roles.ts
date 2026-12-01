@@ -1,4 +1,4 @@
-import type { CompanyRole } from './user.types';
+import { SUBCONTRACTOR_COMPANY_ROLES, type CompanyRole } from './user.types';
 
 // Who may issue, respond to and confirm each QA/QC record type: one source
 // for the API (QaqcController pre-filter + QaqcService per-type checks) and
@@ -43,9 +43,12 @@ export const QAQC_ISSUE_ROLES: Record<QaqcRecordKind, readonly CompanyRole[]> = 
   mir: QAQC_CONSTRUCTION_ROLES,
 };
 
+// Subcontractor staff close (respond to) NCR/SORs addressed to their own
+// company; which records those are is enforced by SubcontractorRfiAccessGuard
+// and QaqcService. They never confirm: only the contractor's QA/QC does.
 export const QAQC_RESPOND_ROLES: Record<QaqcRecordKind, readonly CompanyRole[]> = {
-  ncr: QAQC_CONSTRUCTION_ROLES,
-  sor: QAQC_CONSTRUCTION_ROLES,
+  ncr: [...QAQC_CONSTRUCTION_ROLES, ...SUBCONTRACTOR_COMPANY_ROLES],
+  sor: [...QAQC_CONSTRUCTION_ROLES, ...SUBCONTRACTOR_COMPANY_ROLES],
   wir: [...QAQC_TEAM_ROLES, ...SUPERVISION_INSPECTION_ROLES],
   mir: [...QAQC_TEAM_ROLES, ...SUPERVISION_INSPECTION_ROLES],
 };

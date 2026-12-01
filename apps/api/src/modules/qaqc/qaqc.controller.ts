@@ -79,7 +79,7 @@ export class QaqcController {
     @Param('projectId') pid: string,
     @Query() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
   ) {
-    const result = await this.svc.findAll(u.companyId, pid, query);
+    const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
   }
 

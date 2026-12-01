@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PROJECT_ROLES, ASSIGNABLE_COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
-  type ProjectRole, type CompanyRole, type ProjectPermission, type ProjectOrganizationSlot,
+  type ProjectRole, type CompanyRole, type ProjectPermission, type ProjectOrganizationSlot, getOrgCategory,
 } from '@engineeringos/types';
 import { Modal } from './ui/Modal';
 import { EmailLink } from './ui/EmailLink';
@@ -52,6 +52,9 @@ export function ManageMembersModal({
 
   const memberIds = new Set((membersQuery.data ?? []).map((m) => m.userId));
   const addableUsers = (usersQuery.data?.data ?? []).filter((u) => !memberIds.has(u.id));
+  const selectedUser = addableUsers.find((u) => u.id === selectedUserId);
+  // Mirrors ProjectsService.addMember(): subcontractor titles always join as 'subcontractor'.
+  const selectedIsSubcontractor = Boolean(selectedUser?.companyRole && getOrgCategory(selectedUser.companyRole as CompanyRole) === 'subcontractor');
 
   const addMutation = useMutation({
     mutationFn: (vars: { userId: string; role: ProjectRole }) => addMember(projectId, vars),
@@ -249,14 +252,21 @@ export function ManageMembersModal({
                 <div className="text-xs text-ink-500 mb-2">Role on this project</div>
                 <Listbox aria-label="Role on this project"
                   className="field-input"
-                  value={selectedRole}
+                  value={selectedIsSubcontractor ? 'subcontractor' : selectedRole}
                   onChange={(e) => setSelectedRole(e.target.value as ProjectRole)}
+                  disabled={selectedIsSubcontractor}
                 >
                   {PROJECT_ROLES.map((r) => (
                     <option key={r} value={r}>{PROJECT_ROLE_LABELS[r]}</option>
                   ))}
                 </Listbox>
               </div>
+              {selectedIsSubcontractor && (
+                <p className="sm:col-span-2 text-xs text-ink-300">
+                  Subcontractor staff always join as Subcontractor: they see their own company’s RFIs and close the
+                  NCRs and SORs addressed to their company; your QA/QC confirms each closure.
+                </p>
+              )}
               <p className="sm:col-span-2 text-xs text-ink-500">
                 The project role sets what they can do on <em>this</em> project. Their company team and position
                 (for example Construction Team · Project Manager) are set once for the whole company, under
@@ -269,7 +279,7 @@ export function ManageMembersModal({
 
           {addableUsers.length > 0 && (
             <button
-              onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedRole })}
+              onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedIsSubcontractor ? 'subcontractor' : selectedRole })}
               className="btn-primary w-full"
               disabled={!selectedUserId || addMutation.isPending}
             >

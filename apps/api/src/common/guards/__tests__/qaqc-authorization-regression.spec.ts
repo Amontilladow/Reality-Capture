@@ -24,6 +24,7 @@
 import 'reflect-metadata';
 import { EXACT_ROLES_KEY } from '../../decorators/require-exact-roles.decorator';
 import { QaqcController } from '../../../modules/qaqc/qaqc.controller';
+import { SUBCONTRACTOR_COMPANY_ROLES } from '@engineeringos/types';
 
 function exactRolesOn(methodName: string): string[] | undefined {
   return Reflect.getMetadata(EXACT_ROLES_KEY, Object.getOwnPropertyDescriptor(QaqcController.prototype, methodName)!.value);
@@ -38,6 +39,8 @@ const EXPECTED_ISSUE_OR_RESPOND = [
   'senior_supervision_mechanical_engineer', 'supervision_mechanical_engineer', 'senior_supervision_electrical_engineer',
   'supervision_electrical_engineer', 'senior_supervision_qaqc_engineer', 'supervision_qaqc_engineer',
   'civil_site_inspector', 'mep_site_inspector', 'company_admin', 'super_admin',
+  // Subcontractor staff close NCR/SORs addressed to their company.
+  ...SUBCONTRACTOR_COMPANY_ROLES,
 ];
 const EXPECTED_CONFIRM = [
   'qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector', 'qaqc_team_member',
@@ -76,6 +79,8 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
     expect(roles).not.toContain('technical_director');
     expect(roles).not.toContain('engineering_manager');
     expect(roles).not.toContain('project_director');
+    // Subcontractors close NCR/SORs but never confirm a closure.
+    for (const r of SUBCONTRACTOR_COMPANY_ROLES) expect(roles).not.toContain(r);
   });
 
   it.each(['getAttachmentUploadUrl', 'addAttachment', 'deleteAttachment', 'addCapture'])(
