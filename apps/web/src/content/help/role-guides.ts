@@ -163,4 +163,8 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   project_admin: [
     'understanding-transmittals', 'understanding-documents', 'uploading-a-document',
   ],
+  noc_engineer: [
+    'understanding-site-role-restrictions', 'creating-an-issue', 'creating-a-pinpoint',
+    'opening-a-floor-plan',
+  ],
 };

@@ -90,6 +90,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   civil_bim_coordinator: 'Civil BIM Coordinator',
   bim_lead: 'BIM Lead',
   project_admin: 'Project Admin',
+  noc_engineer: 'NOC / Stakeholder Engineer',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

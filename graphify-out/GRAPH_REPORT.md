@@ -1,7 +1,7 @@
 # Graph Report - Reality-Capture  (2026-12-01)
 
 ## Corpus Check
-- 1298 files · ~923,165 words
+- 1299 files · ~923,254 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 39 file(s) not represented in the graph (top: .dxf 13, (none) 12, .example 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1b5db138`
+- Built from commit: `25e176e8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1808,16 +1808,16 @@ Nodes (28): ALLOW_PENDING_KEY, AllowPending(), IS_PUBLIC_KEY, Public(), FEATURE_
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `uploadAndCreateGisPrepJob()` connect `gis-prep.service.ts` to `GisPrepPage.tsx`, `prepare`, `apiPost`?**
-  _High betweenness centrality (0.196) - this node is a cross-community bridge._
+  _High betweenness centrality (0.212) - this node is a cross-community bridge._
 - **What connects `RFC-2822`, `RFC-2822`, `expo/tsconfig.base` to the rest of the system?**
   _7 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
   _Cohesion score 0.03662337662337662 - nodes in this community are weakly interconnected._
 - **Why does `1. The 30 MB upload limit (implemented)` connect `prepare` to `pipeline.py`, `gis-prep.service.ts`?**
-  _High betweenness centrality (0.196) - this node is a cross-community bridge._
+  _High betweenness centrality (0.212) - this node is a cross-community bridge._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
   _Cohesion score 0.02923773059519666 - nodes in this community are weakly interconnected._
 - **Why does `JobWorkspace` connect `pipeline.py` to `pipeline.py`, `prepare`, `convert/__init__.py`?**
-  _High betweenness centrality (0.194) - this node is a cross-community bridge._
+  _High betweenness centrality (0.211) - this node is a cross-community bridge._
 - **Should `IssuesService` be split into smaller, more focused modules?**
   _Cohesion score 0.04998148833765272 - nodes in this community are weakly interconnected._

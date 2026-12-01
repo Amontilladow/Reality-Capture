@@ -77,6 +77,9 @@ export const COMPANY_ROLES = [
   'civil_bim_coordinator',
   'bim_lead',
   'project_admin',
+  // Main contractor's authority / stakeholder approvals engineer (NOCs from
+  // Civil Defence, utilities, municipality, etc.).
+  'noc_engineer',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -216,6 +219,7 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   civil_bim_coordinator: 25,
   bim_lead: 25,
   project_admin: 25,
+  noc_engineer: 25,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -324,6 +328,7 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   civil_bim_coordinator: 'engineering_team',
   bim_lead: 'engineering_team',
   project_admin: 'document_control',
+  noc_engineer: 'construction_team',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -528,7 +533,7 @@ export interface RegisterDto {
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
   { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
-  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'project_engineer'] },
+  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'project_engineer', 'noc_engineer'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['architect', 'architectural_draftsman', 'architectural_bim_modeler'] },
   { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['civil_engineer', 'structural_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_bim_coordinator', 'civil_draftsman', 'civil_bim_modeler'] },
   { id: 'eng_mep', label: 'Engineering – MEP', roles: ['mechanical_engineer', 'electrical_engineer', 'plumbing_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman', 'mep_bim_modeler'] },
