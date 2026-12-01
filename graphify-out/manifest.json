@@ -792,9 +792,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/__tests__/qaqc-authorization-regression.spec.ts": {
-    "mtime": 1796141057.663368,
-    "seen": 1796141083.0301812,
-    "ast_hash": "167e01837a22b3e973a832c2b6caccaa",
+    "mtime": 1796142239.3480515,
+    "seen": 1796142315.5675476,
+    "ast_hash": "a51c14273cc1b7c123b62a4b65954dcb",
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/api-key-auth.guard.spec.ts": {
@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796142101.360013,
-    "seen": 1796142179.7316923,
-    "ast_hash": "590b93144ace87a16a677be632129ccb",
+    "mtime": 1796142239.346238,
+    "seen": 1796142315.5681405,
+    "ast_hash": "eb3f9e49d1dbfb950b8b59558139a4bb",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.controller.ts": {
-    "mtime": 1796140930.1129332,
-    "seen": 1796141083.0367455,
-    "ast_hash": "78b919913276924f05c4ed378d8c5fc7",
+    "mtime": 1796142239.3476396,
+    "seen": 1796142315.573977,
+    "ast_hash": "b21ba6f4d84d151dfeaa0c32a3b631b9",
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.module.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796142101.3605905,
-    "seen": 1796142179.7515533,
-    "ast_hash": "82737b7a6c67b9978b510ced80c65b0f",
+    "mtime": 1796142239.3472917,
+    "seen": 1796142315.5863955,
+    "ast_hash": "b5e22a65f97c643d18205d8d3d3ce5f9",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796142101.35922,
-    "seen": 1796142179.7525523,
-    "ast_hash": "1477d4cff05e2cb87989cf5d01a88c70",
+    "mtime": 1796142218.4261718,
+    "seen": 1796142315.5874236,
+    "ast_hash": "870e824ff1f5d7d9edd9aede7b2984c6",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796142101.3585308,
-    "seen": 1796142179.7558768,
-    "ast_hash": "e67911d61bc4b80e91fff8605ddb1624",
+    "mtime": 1796142218.4293284,
+    "seen": 1796142315.5907776,
+    "ast_hash": "ef836f3c03048d1ace71676a5a17c841",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -7314,9 +7314,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/CategoryRolePicker.test.tsx": {
-    "mtime": 1796142158.1674333,
-    "seen": 1796142179.7502913,
-    "ast_hash": "42eacaf4e0fb33224124cfa72ec26520",
+    "mtime": 1796142239.3672686,
+    "seen": 1796142315.584796,
+    "ast_hash": "25386a5d450d10cfd526909509cf2c77",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/CategoryRolePicker.tsx": {

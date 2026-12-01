@@ -1,17 +1,17 @@
 # Graph Report - Reality-Capture  (2026-12-01)
 
 ## Corpus Check
-- 1299 files · ~923,254 words
+- 1300 files · ~923,863 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 39 file(s) not represented in the graph (top: .dxf 13, (none) 12, .example 5)
 
 ## Summary
-- 11519 nodes · 31139 edges · 424 communities (336 shown, 88 thin omitted)
+- 11519 nodes · 31141 edges · 423 communities (335 shown, 88 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 2207 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `25e176e8`
+- Built from commit: `bc87145c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -101,7 +101,6 @@
 - RiskHeatmap.tsx
 - WorkforcePage.tsx
 - agent/package.json
-- RfiExternalPage.tsx
 - UpdatePrivacySettingsDto
 - ifc-parser.service.ts
 - GisPrepPage.tsx
@@ -453,7 +452,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (424 total, 88 thin omitted)
+## Communities (423 total, 88 thin omitted)
 
 ### Community 0 - "pipeline.py"
 Cohesion: 0.04
@@ -481,7 +480,7 @@ Nodes (64): 5. Mapping and attributes, Identifiers required by the official QC (
 
 ### Community 6 - "apiPost"
 Cohesion: 0.04
-Nodes (127): RfiFormModal(), handleClose(), reset(), CheckIcon(), RECIPIENT_TITLE_PRESETS, RecipientTitlePreset, RfiNoticeLetterModal(), handleDownloadPdf() (+119 more)
+Nodes (136): ProjectSwitcher(), useProjectContext(), RfiFormModal(), handleClose(), reset(), CheckIcon(), RECIPIENT_TITLE_PRESETS, RecipientTitlePreset (+128 more)
 
 ### Community 7 - "EmailSettingsPage.tsx"
 Cohesion: 0.13
@@ -492,12 +491,12 @@ Cohesion: 0.04
 Nodes (34): DiscoveredDrawing, DrawingSourceAdapter, SourceHealthCheck, StatusMapper, SiteDrawingLocalAdapter, DriveChildrenPage, DriveItem, DriveItemFields (+26 more)
 
 ### Community 9 - "web/src/lib/api.ts"
-Cohesion: 0.05
-Nodes (64): ProjectSwitcher(), useProjectContext(), ManageMembersModal(), OrganizationRow(), apiDelete(), apiGetWithMeta(), apiPut(), PROJECT_ROLE_LABELS (+56 more)
+Cohesion: 0.06
+Nodes (60): ManageMembersModal(), OrganizationRow(), apiDelete(), apiGetWithMeta(), apiPut(), getThread(), listInbox(), listSent() (+52 more)
 
 ### Community 10 - "IssueDetail.tsx"
 Cohesion: 0.03
-Nodes (123): activityLabel(), BackIcon(), ChevronIcon(), DetailRow(), DotsIcon(), EvidencePicker(), formatBytes(), hasCameraState() (+115 more)
+Nodes (122): activityLabel(), BackIcon(), ChevronIcon(), DetailRow(), DotsIcon(), EvidencePicker(), formatBytes(), hasCameraState() (+114 more)
 
 ### Community 11 - "apiErrorMessage"
 Cohesion: 0.04
@@ -532,8 +531,8 @@ Cohesion: 0.05
 Nodes (14): PaymentRequiredException, AddMemberDto, AddOrganizationMemberDto, BrandingUploadUrlDto, CreatePermissionGrantDto, CreateProjectDto, OrganizationLogoUploadUrlDto, PROJECT_PHASES (+6 more)
 
 ### Community 20 - "ref_react"
-Cohesion: 0.04
-Nodes (104): AcceptInvitation, AiSettingsPage, App(), AssistantPage, BimModelsPage, BimViewerPage, BuildLensPage, BuildLensTimelinePage (+96 more)
+Cohesion: 0.03
+Nodes (134): AcceptInvitation, AiSettingsPage, App(), AssistantPage, BimModelsPage, BimViewerPage, BuildLensPage, BuildLensTimelinePage (+126 more)
 
 ### Community 21 - "findings"
 Cohesion: 0.06
@@ -665,7 +664,7 @@ Nodes (36): BellIcon(), NotificationBell(), handleClick(), onNew(), PRIORITY_DOT
 
 ### Community 56 - "FloorPlanViewer.tsx"
 Cohesion: 0.08
-Nodes (35): degToRad(), DrawingViewer(), attemptRender(), render(), EditIcon(), PinPanel(), handleDelete(), handleFile() (+27 more)
+Nodes (36): degToRad(), DrawingViewer(), attemptRender(), render(), EditIcon(), PinPanel(), handleDelete(), handleFile() (+28 more)
 
 ### Community 57 - "WorkspaceController"
 Cohesion: 0.11
@@ -774,10 +773,6 @@ Nodes (21): ImageZoom(), assignShift(), getCompanyShifts(), getMyAbsences(), get
 ### Community 84 - "agent/package.json"
 Cohesion: 0.08
 Nodes (30): dependencies, axios@^1.21.0, screenshot-desktop@^1.15.6, description, devDependencies, tsx@^4.19.2, @types/node@^22.13.0, typescript@^5.6.2 (+22 more)
-
-### Community 85 - "RfiExternalPage.tsx"
-Cohesion: 0.12
-Nodes (35): BrandPanel(), BrandLockup(), LogoMark(), Wordmark(), IconMoon(), IconSun(), ThemeToggle(), Tooltip() (+27 more)
 
 ### Community 87 - "ifc-parser.service.ts"
 Cohesion: 0.10
@@ -1808,16 +1803,16 @@ Nodes (28): ALLOW_PENDING_KEY, AllowPending(), IS_PUBLIC_KEY, Public(), FEATURE_
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `uploadAndCreateGisPrepJob()` connect `gis-prep.service.ts` to `GisPrepPage.tsx`, `prepare`, `apiPost`?**
-  _High betweenness centrality (0.212) - this node is a cross-community bridge._
+  _High betweenness centrality (0.231) - this node is a cross-community bridge._
 - **What connects `RFC-2822`, `RFC-2822`, `expo/tsconfig.base` to the rest of the system?**
   _7 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
   _Cohesion score 0.03662337662337662 - nodes in this community are weakly interconnected._
 - **Why does `1. The 30 MB upload limit (implemented)` connect `prepare` to `pipeline.py`, `gis-prep.service.ts`?**
-  _High betweenness centrality (0.212) - this node is a cross-community bridge._
+  _High betweenness centrality (0.231) - this node is a cross-community bridge._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
   _Cohesion score 0.02923773059519666 - nodes in this community are weakly interconnected._
 - **Why does `JobWorkspace` connect `pipeline.py` to `pipeline.py`, `prepare`, `convert/__init__.py`?**
-  _High betweenness centrality (0.211) - this node is a cross-community bridge._
+  _High betweenness centrality (0.222) - this node is a cross-community bridge._
 - **Should `IssuesService` be split into smaller, more focused modules?**
   _Cohesion score 0.04998148833765272 - nodes in this community are weakly interconnected._

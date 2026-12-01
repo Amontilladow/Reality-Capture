@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, type CompanyRole } from '@engineeringos/types';
 import { CategoryRolePicker } from './CategoryRolePicker';
+import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 
 function Harness({ initial }: { initial: CompanyRole }) {
   const [role, setRole] = useState<CompanyRole>(initial);
@@ -22,7 +23,7 @@ describe('CategoryRolePicker', () => {
     expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Construction Team');
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Project Engineer', 'NOC / Stakeholder Engineer']);
+    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Sr. Project Engineer', 'Project Engineer', 'Sr. NOC / Stakeholder Engineer', 'NOC / Stakeholder Engineer']);
   });
 
   it('picks the first role of a newly chosen category', async () => {
@@ -40,7 +41,8 @@ describe('CategoryRolePicker', () => {
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
     expect(names).toEqual([
-      'Mechanical (HVAC) Engineer', 'Electrical Engineer', 'Plumbing & Drainage Engineer', 'Fire Fighting Engineer',
+      'Sr. Mechanical (HVAC) Engineer', 'Mechanical (HVAC) Engineer', 'Sr. Electrical Engineer', 'Electrical Engineer',
+      'Sr. Plumbing & Drainage Engineer', 'Plumbing & Drainage Engineer', 'Sr. Fire Fighting Engineer', 'Fire Fighting Engineer',
       'MEP Coordinator', 'MEP Draftsman', 'MEP BIM Modeler',
     ]);
     await user.keyboard('{Escape}');
@@ -62,5 +64,19 @@ describe('COMPANY_ROLE_PICKER_GROUPS', () => {
     const listed = COMPANY_ROLE_PICKER_GROUPS.flatMap((g) => g.roles);
     expect(new Set(listed).size).toBe(listed.length);
     expect([...listed].sort()).toEqual([...ASSIGNABLE_COMPANY_ROLES].sort());
+  });
+});
+
+describe('engineering titles come in pairs', () => {
+  it('every engineer (and architect) title has a Sr. grade in the same team, listed just before it', () => {
+    for (const g of COMPANY_ROLE_PICKER_GROUPS) {
+      const labels = g.roles.map((r) => COMPANY_ROLE_LABELS[r]);
+      labels.forEach((label, i) => {
+        if (label.startsWith('Sr. ')) return;
+        if (/Engineer\b|^Architect$/.test(label)) {
+          expect(labels[i - 1], `${label} needs "Sr. ${label}" before it in ${g.label}`).toBe(`Sr. ${label}`);
+        }
+      });
+    }
   });
 });

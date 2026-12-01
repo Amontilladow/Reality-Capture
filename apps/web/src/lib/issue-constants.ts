@@ -91,6 +91,18 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   bim_lead: 'BIM Lead',
   project_admin: 'Project Admin',
   noc_engineer: 'NOC / Stakeholder Engineer',
+  senior_architect: 'Sr. Architect',
+  senior_civil_engineer: 'Sr. Civil Engineer',
+  senior_structural_engineer: 'Sr. Structural Engineer',
+  senior_geotechnical_engineer: 'Sr. Geotechnical Engineer',
+  senior_mechanical_engineer: 'Sr. Mechanical (HVAC) Engineer',
+  senior_electrical_engineer: 'Sr. Electrical Engineer',
+  senior_plumbing_engineer: 'Sr. Plumbing & Drainage Engineer',
+  senior_fire_fighting_engineer: 'Sr. Fire Fighting Engineer',
+  senior_materials_engineer: 'Sr. Materials Engineer',
+  senior_project_engineer: 'Sr. Project Engineer',
+  senior_qaqc_engineer: 'Sr. QA/QC Engineer',
+  senior_noc_engineer: 'Sr. NOC / Stakeholder Engineer',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

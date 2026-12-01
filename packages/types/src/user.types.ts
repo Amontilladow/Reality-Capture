@@ -80,6 +80,20 @@ export const COMPANY_ROLES = [
   // Main contractor's authority / stakeholder approvals engineer (NOCs from
   // Civil Defence, utilities, municipality, etc.).
   'noc_engineer',
+  // Senior grade of every engineering title (owner's rule: engineers always
+  // come in a normal and a Sr. grade). Same team and access as the base title.
+  'senior_architect',
+  'senior_civil_engineer',
+  'senior_structural_engineer',
+  'senior_geotechnical_engineer',
+  'senior_mechanical_engineer',
+  'senior_electrical_engineer',
+  'senior_plumbing_engineer',
+  'senior_fire_fighting_engineer',
+  'senior_materials_engineer',
+  'senior_project_engineer',
+  'senior_qaqc_engineer',
+  'senior_noc_engineer',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -92,7 +106,7 @@ export const COMPANY_ROLES = [
 // (project_members.role), not a company role, since it's a per-project
 // identity rather than a company-wide one; the same guard checks both
 // dimensions.
-export const SITE_RESTRICTED_COMPANY_ROLES: readonly CompanyRole[] = ['construction_manager', 'project_engineer'];
+export const SITE_RESTRICTED_COMPANY_ROLES: readonly CompanyRole[] = ['construction_manager', 'project_engineer', 'senior_project_engineer'];
 
 export type CompanyRole = typeof COMPANY_ROLES[number];
 
@@ -220,6 +234,18 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   bim_lead: 25,
   project_admin: 25,
   noc_engineer: 25,
+  senior_architect: 25,
+  senior_civil_engineer: 25,
+  senior_structural_engineer: 25,
+  senior_geotechnical_engineer: 25,
+  senior_mechanical_engineer: 25,
+  senior_electrical_engineer: 25,
+  senior_plumbing_engineer: 25,
+  senior_fire_fighting_engineer: 25,
+  senior_materials_engineer: 25,
+  senior_project_engineer: 35,
+  senior_qaqc_engineer: 25,
+  senior_noc_engineer: 25,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -329,6 +355,18 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   bim_lead: 'engineering_team',
   project_admin: 'document_control',
   noc_engineer: 'construction_team',
+  senior_architect: 'engineering_team',
+  senior_civil_engineer: 'engineering_team',
+  senior_structural_engineer: 'engineering_team',
+  senior_geotechnical_engineer: 'engineering_team',
+  senior_mechanical_engineer: 'engineering_team',
+  senior_electrical_engineer: 'engineering_team',
+  senior_plumbing_engineer: 'engineering_team',
+  senior_fire_fighting_engineer: 'engineering_team',
+  senior_materials_engineer: 'engineering_team',
+  senior_project_engineer: 'construction_team',
+  senior_qaqc_engineer: 'qaqc_team',
+  senior_noc_engineer: 'construction_team',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -533,12 +571,12 @@ export interface RegisterDto {
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
   { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
-  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'project_engineer', 'noc_engineer'] },
-  { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['architect', 'architectural_draftsman', 'architectural_bim_modeler'] },
-  { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['civil_engineer', 'structural_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_bim_coordinator', 'civil_draftsman', 'civil_bim_modeler'] },
-  { id: 'eng_mep', label: 'Engineering – MEP', roles: ['mechanical_engineer', 'electrical_engineer', 'plumbing_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman', 'mep_bim_modeler'] },
-  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_lead', 'bim_coordinator', 'materials_engineer'] },
-  { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'qaqc_engineer', 'qaqc_inspector'] },
+  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer'] },
+  { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['senior_architect', 'architect', 'architectural_draftsman', 'architectural_bim_modeler'] },
+  { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['senior_civil_engineer', 'civil_engineer', 'senior_structural_engineer', 'structural_engineer', 'senior_geotechnical_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_bim_coordinator', 'civil_draftsman', 'civil_bim_modeler'] },
+  { id: 'eng_mep', label: 'Engineering – MEP', roles: ['senior_mechanical_engineer', 'mechanical_engineer', 'senior_electrical_engineer', 'electrical_engineer', 'senior_plumbing_engineer', 'plumbing_engineer', 'senior_fire_fighting_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman', 'mep_bim_modeler'] },
+  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_lead', 'bim_coordinator', 'senior_materials_engineer', 'materials_engineer'] },
+  { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector'] },
   { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
   { id: 'view_only', label: 'Client / View Only', roles: ['client_representative'] },
 ];

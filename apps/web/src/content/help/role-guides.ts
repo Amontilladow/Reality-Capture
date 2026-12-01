@@ -167,4 +167,42 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
     'understanding-site-role-restrictions', 'creating-an-issue', 'creating-a-pinpoint',
     'opening-a-floor-plan',
   ],
+  senior_architect: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_civil_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_structural_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_geotechnical_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_mechanical_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_electrical_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_plumbing_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_fire_fighting_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_materials_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_project_engineer: [
+    'understanding-site-role-restrictions', 'creating-an-issue', 'creating-a-pinpoint',
+    'opening-a-floor-plan',
+  ],
+  senior_qaqc_engineer: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  senior_noc_engineer: [
+    'understanding-site-role-restrictions', 'creating-an-issue', 'creating-a-pinpoint',
+    'opening-a-floor-plan',
+  ],
 };
