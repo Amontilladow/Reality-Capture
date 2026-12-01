@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module';
 import { NotificationsService } from './notifications.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
+import { WebPushService } from './web-push.service';
 import { NotificationEmailProcessor } from './processors/notification-email.processor';
 import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
 import { NotificationEscalationService } from './notification-escalation.service';
@@ -35,7 +36,7 @@ const DELIVERY_QUEUE_JOB_OPTIONS = {
     ),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway, NotificationEmailProcessor, NotificationWhatsAppProcessor, NotificationEscalationService],
+  providers: [NotificationsService, NotificationsGateway, WebPushService, NotificationEmailProcessor, NotificationWhatsAppProcessor, NotificationEscalationService],
   exports: [NotificationsService],
 })
 export class NotificationsModule {}

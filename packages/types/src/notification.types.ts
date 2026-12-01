@@ -1,0 +1,19 @@
+// Which page a notification opens, by the record it is about. One map for
+// every place a notification can be opened from: the bell, the
+// Notifications page, and a phone/browser push notification (which the API
+// builds the link for). Issues deep-link to the record itself; the other
+// types land on their list page. null = no page to open.
+export function notificationRoute(resourceType: string, projectId: string, resourceId: string): string | null {
+  switch (resourceType) {
+    case 'issue': return `/projects/${projectId}/issues?issueId=${resourceId}`;
+    case 'rfi': return `/projects/${projectId}/rfis`;
+    case 'snag_item': return `/projects/${projectId}/snagging`;
+    case 'qaqc_record': return `/projects/${projectId}/qaqc`;
+    case 'submittal': return `/projects/${projectId}/submittals`;
+    case 'site_drawing':
+    case 'site_drawing_import_batch':
+    case 'site_drawing_sync':
+      return `/projects/${projectId}/site-drawings`;
+    default: return null;
+  }
+}
