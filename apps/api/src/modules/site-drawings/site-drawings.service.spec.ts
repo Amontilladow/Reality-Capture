@@ -545,23 +545,30 @@ describe('SiteDrawingsService', () => {
 
   describe('registerDrawing', () => {
     it('resolves originator/subcontractor from the project\'s org mapping when the caller left them blank', async () => {
-      const { svc, withTenant } = makeService([
+      const { svc, withTenant, notificationsCreate } = makeService([
         single([{ id: projectId }]), // assertUploadedSizeWithinLimit -> getObjectSize doesn't call withTenant; this is assertProjectBelongsToCompany
         single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
         single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
         multi([
           [{ pattern: 'A-', organizationName: 'Acme Consultants', role: 'originator' }], // resolveOrgMapping SELECT
           [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing
-          [{ id: 'revision-1', workflowStatus: 'UNDER_REVIEW' }], // INSERT revision
-          [{ id: drawingId, currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW' }], // UPDATE drawing
+          [{ id: 'revision-1', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW' }], // INSERT revision
+          [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW' }], // UPDATE drawing (RETURNING *)
         ]),
+        single([{ userId }, { userId: 'member-2' }]), // notifyProjectMembers: SELECT project members
       ]);
 
       await svc.registerDrawing(companyId, projectId, userId, {
         drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf',
       });
 
-      expect(withTenant).toHaveBeenCalledTimes(4);
+      expect(withTenant).toHaveBeenCalledTimes(5);
+      // The project team hears about the new drawing; the uploader doesn't.
+      expect(notificationsCreate).toHaveBeenCalledTimes(1);
+      expect(notificationsCreate).toHaveBeenCalledWith(companyId, expect.objectContaining({
+        userId: 'member-2', type: 'site_drawing_added', category: 'drawing',
+        title: 'New drawing A-101: Ground Floor Plan (revision A)', resourceType: 'site_drawing', resourceId: drawingId,
+      }));
     });
 
     it('lets an explicit originator/subcontractor on the DTO win over any org mapping', async () => {
@@ -574,6 +581,7 @@ describe('SiteDrawingsService', () => {
           [{ id: 'revision-1', workflowStatus: 'UNDER_REVIEW' }],
           [{ id: drawingId, currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW' }],
         ]),
+        single([]), // notifyProjectMembers: SELECT project members (none)
       ]);
 
       await svc.registerDrawing(companyId, projectId, userId, {
@@ -582,7 +590,7 @@ describe('SiteDrawingsService', () => {
       });
 
       // No resolveOrgMapping SELECT issued -- confirmed by the exact 3-statement multi() above being consumed without a 4th step.
-      expect(withTenant).toHaveBeenCalledTimes(4);
+      expect(withTenant).toHaveBeenCalledTimes(5);
     });
 
     it('rejects a drawing number already used by another drawing in this project', async () => {

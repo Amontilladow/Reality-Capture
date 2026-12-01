@@ -1,6 +1,7 @@
 import { SiteDrawingSyncService } from './site-drawing-sync.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
+import type { SiteDrawingsService } from './site-drawings.service';
 import type { DrawingSourceAdapter, DiscoveredDrawing } from './adapters/drawing-source-adapter.interface';
 
 type WithTenantCallback = (sql: unknown) => unknown;
@@ -30,7 +31,8 @@ function makeService(withTenantSteps: ((callback: WithTenantCallback) => unknown
   const withSystemBypass = jest.fn();
   const db = { withTenant, withSystemBypass } as unknown as DatabaseService;
   const registry = { resolve: () => adapter as DrawingSourceAdapter } as unknown as SiteDrawingAdapterRegistry;
-  return { svc: new SiteDrawingSyncService(db, registry), withTenant, withSystemBypass };
+  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined) };
+  return { svc: new SiteDrawingSyncService(db, registry, siteDrawings as unknown as SiteDrawingsService), withTenant, withSystemBypass, siteDrawings };
 }
 
 const companyId = 'company-1';
@@ -43,7 +45,7 @@ function discovered(overrides: Partial<DiscoveredDrawing> = {}): DiscoveredDrawi
 describe('SiteDrawingSyncService', () => {
   describe('syncProject', () => {
     it('creates a new drawing and revision for a source file not already in the register, under a drawing number never seen before', async () => {
-      const { svc, withTenant } = makeService([
+      const { svc, withTenant, siteDrawings } = makeService([
         // reconcileDrawing: SELECT existingRevision (none), SELECT sameNumberDrawing (none),
         // INSERT drawing, INSERT revision, UPDATE current_revision_id
         multi([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]),
@@ -55,7 +57,13 @@ describe('SiteDrawingSyncService', () => {
       const result = await svc.syncProject(companyId, projectId, 'sharepoint');
 
       expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 1, revisionsCreated: 0, conflictsCreated: 0 });
-      expect(withTenant).toHaveBeenCalledTimes(4);
+      expect(withTenant).toHaveBeenCalledTimes(4);      // One summary notification to the project team, not one per drawing.
+      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledTimes(1);
+      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledWith(companyId, projectId, undefined, expect.objectContaining({
+        type: 'site_drawing_sync_completed',
+        title: 'Drawing sync from SharePoint: 1 new drawing.',
+        priority: 'normal',
+      }));
     });
 
     it('adds a new, superseding revision from the SAME provider when the discovered revision number differs from the current one', async () => {
@@ -77,7 +85,7 @@ describe('SiteDrawingSyncService', () => {
     });
 
     it('acceptance test 6 (idempotency): re-verifies without creating a duplicate when the revision number has not changed', async () => {
-      const { svc } = makeService([
+      const { svc, siteDrawings } = makeService([
         multi([
           [{ id: 'revision-1', drawingId: 'drawing-1', revisionNumber: 'B' }],
           [{ id: 'drawing-1', currentRevisionId: 'revision-1' }],
@@ -91,6 +99,8 @@ describe('SiteDrawingSyncService', () => {
 
       const result = await svc.syncProject(companyId, projectId, 'sharepoint');
       expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 0 });
+      // Nothing new: the 15-minute sync stays silent.
+      expect(siteDrawings.notifyProjectMembers).not.toHaveBeenCalled();
     });
 
     // Site Drawing Hub: cross-source identity fix (migration 087). Found in
@@ -198,7 +208,7 @@ describe('SiteDrawingSyncService', () => {
     it('throws immediately for a provider with no registered adapter', async () => {
       const db = { withTenant: jest.fn() } as unknown as DatabaseService;
       const registry = { resolve: () => undefined } as unknown as SiteDrawingAdapterRegistry;
-      const svc = new SiteDrawingSyncService(db, registry);
+      const svc = new SiteDrawingSyncService(db, registry, {} as SiteDrawingsService);
       await expect(svc.syncProject(companyId, projectId, 'aconex')).rejects.toThrow(/No adapter registered/);
     });
   });
@@ -207,7 +217,7 @@ describe('SiteDrawingSyncService', () => {
     it('syncs every project of every active connection and counts failures separately, without aborting the sweep', async () => {
       const db = { withTenant: jest.fn(), withSystemBypass: jest.fn() } as unknown as DatabaseService;
       const registry = {} as SiteDrawingAdapterRegistry;
-      const svc = new SiteDrawingSyncService(db, registry);
+      const svc = new SiteDrawingSyncService(db, registry, {} as SiteDrawingsService);
 
       (db.withSystemBypass as jest.Mock).mockResolvedValue([
         { companyId: 'company-1', config: { projectSites: { 'project-1': {}, 'project-2': {} } } },
