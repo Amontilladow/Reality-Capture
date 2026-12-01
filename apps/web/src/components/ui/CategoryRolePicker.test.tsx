@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, PARTY_PICKER_GROUP_IDS, type CompanyRole } from '@engineeringos/types';
+import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, PARTY_PICKER_GROUP_IDS, DORMANT_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 import { CategoryRolePicker } from './CategoryRolePicker';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 
@@ -90,6 +90,16 @@ describe('planning in every company', () => {
       expect(labels.some((l) => /Planning Manager$/.test(l)), `${group!.label}: Planning Manager`).toBe(true);
       expect(labels.some((l) => /^Sr\. .*Planning Engineer$/.test(l)), `${group!.label}: Sr. Planning Engineer`).toBe(true);
       expect(labels.some((l) => !l.startsWith('Sr. ') && /Planning Engineer$/.test(l)), `${group!.label}: Planning Engineer`).toBe(true);
+    }
+  });
+});
+
+describe('dormant parties stay hidden until switched on', () => {
+  it('offers no dormant title in any picker, and none can be assigned', () => {
+    const listed = new Set(COMPANY_ROLE_PICKER_GROUPS.flatMap((g) => g.roles as readonly string[]));
+    for (const r of DORMANT_COMPANY_ROLES) {
+      expect(listed.has(r), r).toBe(false);
+      expect((ASSIGNABLE_COMPANY_ROLES as readonly string[]).includes(r), r).toBe(false);
     }
   });
 });
