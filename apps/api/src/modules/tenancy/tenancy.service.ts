@@ -79,8 +79,8 @@ export class TenancyService {
 
       // 2. Create company
       const [company] = await sql`
-        INSERT INTO companies (name, slug, plan)
-        VALUES (${dto.companyName}, ${dto.slug.toLowerCase()}, 'enterprise')
+        INSERT INTO companies (name, slug, plan, signup_code)
+        VALUES (${dto.companyName}, ${dto.slug.toLowerCase()}, 'enterprise', ${generateSignupCode()})
         RETURNING *
       `;
 

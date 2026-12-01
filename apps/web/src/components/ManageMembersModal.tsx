@@ -17,6 +17,7 @@ import { PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } f
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from './ui/Listbox';
 import { CategoryRolePicker } from './ui/CategoryRolePicker';
+import { SignupLinkSection } from './SignupLinkSection';
 
 export function ManageMembersModal({
   open,
@@ -187,12 +188,12 @@ export function ManageMembersModal({
           )}
           {removeMutation.isError && <p className="field-error">{apiErrorMessage(removeMutation.error)}</p>}
           {(membersQuery.data ?? []).map((m) => (
-            <div key={m.userId} className="flex items-center justify-between gap-2 text-sm py-2 border-b border-base-700/60 last:border-0">
+            <div key={m.userId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm py-2 border-b border-base-700/60 last:border-0">
               <div className="min-w-0">
-                <span className="text-ink-100">{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</span>
-                <span className="text-ink-500 ml-2 text-xs">{PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? m.role}</span>
+                <div className="text-ink-100 break-words">{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</div>
+                <div className="text-ink-500 text-xs">{PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? m.role} on this project</div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 {canManageOrganizations && (
                   <Listbox aria-label="Organization slot"
                     className="field-input !py-0 !w-auto text-xs"
@@ -223,13 +224,18 @@ export function ManageMembersModal({
         </div>
 
         <div className="pt-2 border-t border-base-600 space-y-4">
-          <div className="field-label">Add a member</div>
-          {deactivateMutation.isError && <p className="field-error">{apiErrorMessage(deactivateMutation.error)}</p>}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Listbox aria-label="User"
-                  className="field-input flex-1"
+          <div className="field-label">Add someone from your company to this project</div>
+          {usersQuery.isSuccess && addableUsers.length === 0 ? (
+            <p className="text-xs text-ink-500">
+              Everyone in your company is already on this project. To bring in someone new, use
+              {isSuperAdmin ? ' your company’s sign-up link or ' : ' '}an invite below.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <div className="text-xs text-ink-500 mb-2">Person</div>
+                <Listbox aria-label="Person"
+                  className="field-input"
                   value={selectedUserId}
                   onChange={(e) => setSelectedUserId(e.target.value)}
                 >
@@ -238,55 +244,50 @@ export function ManageMembersModal({
                     <option key={u.id} value={u.id}>{[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}</option>
                   ))}
                 </Listbox>
-                <button
-                  type="button"
-                  onClick={() => selectedUserId && deactivateMutation.mutate(selectedUserId)}
-                  disabled={!selectedUserId || selectedUserId === currentUser?.id || deactivateMutation.isPending}
-                  className="shrink-0 w-8 h-8 flex items-center justify-center rounded border border-base-600 text-danger hover:bg-danger/10 disabled:opacity-30 disabled:cursor-not-allowed"
-                  title={
-                    !selectedUserId
-                      ? 'Select a person above, then click here to remove them from the company entirely'
-                      : selectedUserId === currentUser?.id
-                      ? "You can't deactivate your own account."
-                      : 'Remove this person from the company (deactivates their account, frees their seat)'
-                  }
-                  aria-label="Deactivate selected person"
-                >
-                  ✕
-                </button>
               </div>
-              {usersQuery.isSuccess && addableUsers.length === 0 && (
-                <p className="text-xs text-ink-500 mt-2">
-                  Everyone in the company is already on this project. Invite a new person below if you need someone else.
-                </p>
-              )}
+              <div>
+                <div className="text-xs text-ink-500 mb-2">Role on this project</div>
+                <Listbox aria-label="Role on this project"
+                  className="field-input"
+                  value={selectedRole}
+                  onChange={(e) => setSelectedRole(e.target.value as ProjectRole)}
+                >
+                  {PROJECT_ROLES.map((r) => (
+                    <option key={r} value={r}>{PROJECT_ROLE_LABELS[r]}</option>
+                  ))}
+                </Listbox>
+              </div>
+              <p className="sm:col-span-2 text-xs text-ink-500">
+                The project role sets what they can do on <em>this</em> project. Their company team and position
+                (for example Construction Team · Project Manager) are set once for the whole company, under
+                Company members below.
+              </p>
             </div>
-            <Listbox aria-label="Role"
-              className="field-input"
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value as ProjectRole)}
-            >
-              {PROJECT_ROLES.map((r) => (
-                <option key={r} value={r}>{PROJECT_ROLE_LABELS[r]}</option>
-              ))}
-            </Listbox>
-          </div>
+          )}
 
           {addMutation.isError && <p className="field-error">{apiErrorMessage(addMutation.error)}</p>}
 
-          <button
-            onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedRole })}
-            className="btn-primary w-full"
-            disabled={!selectedUserId || addMutation.isPending}
-          >
-            {addMutation.isPending ? 'Adding…' : 'Add to project'}
-          </button>
+          {addableUsers.length > 0 && (
+            <button
+              onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedRole })}
+              className="btn-primary w-full"
+              disabled={!selectedUserId || addMutation.isPending}
+            >
+              {addMutation.isPending ? 'Adding…' : 'Add to project'}
+            </button>
+          )}
         </div>
+
+        {isSuperAdmin && (
+          <div className="pt-4 border-t border-base-600">
+            <SignupLinkSection />
+          </div>
+        )}
 
         <div className="pt-2 border-t border-base-600 space-y-4">
           {!showInvite ? (
             <button onClick={() => setShowInvite(true)} className="text-sm text-blueprint hover:text-blueprint-hover">
-              + Invite someone new to the company
+              + Or invite one person by email
             </button>
           ) : (
             <>
@@ -344,7 +345,7 @@ export function ManageMembersModal({
           {pendingUsers.map((u) => {
             const role = overrideRole[u.id] ?? (u.requestedCompanyRole as CompanyRole);
             return (
-              <div key={u.id} className="flex items-center justify-between gap-4 text-sm py-2 border-b border-base-700/60 last:border-0">
+              <div key={u.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-sm py-2 border-b border-base-700/60 last:border-0">
                 <div>
                   <div className="text-ink-100">
                     {[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}
@@ -354,7 +355,7 @@ export function ManageMembersModal({
                     requested: {COMPANY_ROLE_LABELS[u.requestedCompanyRole as CompanyRole] ?? u.requestedCompanyRole}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                   <CategoryRolePicker
                     variant="compact"
                     roles={SELF_REQUESTABLE_COMPANY_ROLES}
@@ -390,7 +391,7 @@ export function ManageMembersModal({
             const resetResult = resetLinks[u.id];
             return (
               <div key={u.id} className="py-2 border-b border-base-700/60 last:border-0">
-                <div className="flex items-center justify-between gap-4 text-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-sm">
                   <div>
                     <div className="text-ink-100">
                       {[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}
@@ -401,7 +402,7 @@ export function ManageMembersModal({
                       {!u.firstName && !u.lastName && ' (invited, hasn’t accepted yet)'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                     {/* Unlike the self-requested-role picker above, super_admin IS a
                           valid option here; this is an admin deliberately setting someone
                           else's role, and excluding it would make an existing super_admin's

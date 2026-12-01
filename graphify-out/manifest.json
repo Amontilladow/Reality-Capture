@@ -2922,9 +2922,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/tenancy/tenancy.service.ts": {
-    "mtime": 1796074385.0007064,
-    "seen": 1796074599.4578922,
-    "ast_hash": "fe544b39ac2ca184c8a6b603080b404e",
+    "mtime": 1796140392.7535903,
+    "seen": 1796140591.3630068,
+    "ast_hash": "f606edbe4099df19dc21969fbe522cc8",
     "semantic_hash": ""
   },
   "apps/api/src/modules/timeline/dto/create-entry.dto.ts": {
@@ -3960,9 +3960,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ManageMembersModal.tsx": {
-    "mtime": 1796068466.8942864,
-    "seen": 1796068573.4685016,
-    "ast_hash": "5a1b7be9c729073cddeafbe2e680837f",
+    "mtime": 1796140490.045276,
+    "seen": 1796140591.3671935,
+    "ast_hash": "43e9fcd4334e227e90a7c0883f81a148",
     "semantic_hash": ""
   },
   "apps/web/src/components/PhaseEditor.tsx": {
@@ -4200,9 +4200,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/AppShell.tsx": {
-    "mtime": 1796136965.877782,
-    "seen": 1796137159.567761,
-    "ast_hash": "68857b745bfd1b110a0644033d9b816e",
+    "mtime": 1796140418.8446066,
+    "seen": 1796140591.368534,
+    "ast_hash": "05cfbf6ad477bdd2bf254dcb1b806962",
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/MessagesBell.tsx": {
@@ -4980,9 +4980,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/DeveloperSettingsPage.tsx": {
-    "mtime": 1796055577.1114254,
-    "seen": 1796056279.4057462,
-    "ast_hash": "81418efdad021a7238e99768fb184e85",
+    "mtime": 1796140444.1076355,
+    "seen": 1796140591.3729975,
+    "ast_hash": "bac08b6963390d6a62cf061c36da683a",
     "semantic_hash": ""
   },
   "apps/web/src/pages/DocumentsPage.tsx": {
@@ -7407,6 +7407,12 @@
     "mtime": 1796137468.837973,
     "seen": 1796137561.1838078,
     "ast_hash": "4aa0972e9570813813327b90e21aadec",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/SignupLinkSection.tsx": {
+    "mtime": 1796140406.2510247,
+    "seen": 1796140591.3674524,
+    "ast_hash": "29fc1125ba40716677420c3bfc53b3c6",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
