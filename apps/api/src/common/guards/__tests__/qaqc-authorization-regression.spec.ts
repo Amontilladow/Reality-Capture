@@ -52,7 +52,7 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
     'QaqcController.%s -- broadened to the union of QAQC + construction-team roles (per-type precision lives in QaqcService)',
     (method) => {
       const roles = exactRolesOn(method);
-      expect([...roles].sort()).toEqual([...EXPECTED_ISSUE_OR_RESPOND].sort());
+      expect([...(roles ?? [])].sort()).toEqual([...EXPECTED_ISSUE_OR_RESPOND].sort());
       // Still excludes roles that can never create/respond to ANY QAQC
       // record type, regardless of weight.
       expect(roles).not.toContain('bim_manager');
@@ -67,7 +67,7 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
 
   it('confirm (POST /qaqc/:id/confirm) -- QAQC-in-charge + admin override ONLY, for every record type, narrower than respond', () => {
     const roles = exactRolesOn('confirm');
-    expect([...roles].sort()).toEqual([...EXPECTED_CONFIRM].sort());
+    expect([...(roles ?? [])].sort()).toEqual([...EXPECTED_CONFIRM].sort());
     // The whole point of the two-step close: none of the respond-step roles
     // can also confirm, even though they sit between qa_qc_manager and the
     // admins in COMPANY_ROLE_WEIGHT.
