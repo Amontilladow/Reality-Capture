@@ -68,6 +68,15 @@ export const COMPANY_ROLES = [
   'materials_engineer',
   'qaqc_engineer',
   'qaqc_inspector',
+  // Second batch (owner, Dec 2026): split operations managers, MEP GM, BIM
+  // lead / civil BIM coordinator, project admin, IT manager.
+  'civil_operations_manager',
+  'mep_operations_manager',
+  'mep_general_manager',
+  'it_manager',
+  'civil_bim_coordinator',
+  'bim_lead',
+  'project_admin',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -92,8 +101,9 @@ export type CompanyRole = typeof COMPANY_ROLES[number];
 // (migration 089 moved every holder to its replacement) and nothing can
 // assign or request them. technical_director -> engineering_manager;
 // engineering_team_member / qaqc_team_member -> the real job titles below
-// (existing holders keep theirs until an admin picks the right title).
-export const RETIRED_COMPANY_ROLES = ['technical_director', 'engineering_team_member', 'qaqc_team_member'] as const;
+// (existing holders keep theirs until an admin picks the right title);
+// operations_manager -> Operations Manager – Civil / – MEP.
+export const RETIRED_COMPANY_ROLES = ['technical_director', 'engineering_team_member', 'qaqc_team_member', 'operations_manager'] as const;
 export type RetiredCompanyRole = typeof RETIRED_COMPANY_ROLES[number];
 
 // What an admin can assign (invite, approve, change role).
@@ -198,6 +208,13 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   materials_engineer: 25,
   qaqc_engineer: 25,
   qaqc_inspector: 25,
+  civil_operations_manager: 13,
+  mep_operations_manager: 13,
+  mep_general_manager: 14,
+  it_manager: 30,
+  civil_bim_coordinator: 25,
+  bim_lead: 25,
+  project_admin: 25,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -299,6 +316,13 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   materials_engineer: 'engineering_team',
   qaqc_engineer: 'qaqc_team',
   qaqc_inspector: 'qaqc_team',
+  civil_operations_manager: 'management',
+  mep_operations_manager: 'management',
+  mep_general_manager: 'management',
+  it_manager: 'management',
+  civil_bim_coordinator: 'engineering_team',
+  bim_lead: 'engineering_team',
+  project_admin: 'document_control',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -324,6 +348,9 @@ export const SECTION_7_VIEW_ONLY_COMPANY_ROLES: readonly CompanyRole[] = [
   'chairman',
   'general_manager',
   'operations_manager',
+  'mep_general_manager',
+  'civil_operations_manager',
+  'mep_operations_manager',
 ];
 
 // Reference list of the owner's full 24-title organizational chart, grouped
@@ -498,15 +525,15 @@ export interface RegisterDto {
 // still comes from COMPANY_ROLE_TO_ORG_CATEGORY. Order within each group is
 // the order shown. Retired roles are in no group.
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
-  { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'operations_manager', 'company_admin', 'commercial_manager', 'consultant', 'super_admin'] },
+  { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'consultant', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
   { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'project_engineer'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['architect', 'architectural_draftsman', 'architectural_bim_modeler'] },
-  { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['civil_engineer', 'structural_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_draftsman', 'civil_bim_modeler'] },
+  { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['civil_engineer', 'structural_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_bim_coordinator', 'civil_draftsman', 'civil_bim_modeler'] },
   { id: 'eng_mep', label: 'Engineering – MEP', roles: ['mechanical_engineer', 'electrical_engineer', 'plumbing_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman', 'mep_bim_modeler'] },
-  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_coordinator', 'materials_engineer'] },
+  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_lead', 'bim_coordinator', 'materials_engineer'] },
   { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'qaqc_engineer', 'qaqc_inspector'] },
-  { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'document_control_assistant'] },
+  { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
   { id: 'view_only', label: 'Client / View Only', roles: ['client_representative'] },
 ];
 

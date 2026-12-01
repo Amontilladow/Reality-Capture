@@ -26,7 +26,8 @@ export interface WorkspacePreferences {
 }
 
 const MANAGEMENT_ROLES = new Set([
-  'super_admin', 'company_admin', 'chairman', 'general_manager', 'operations_manager', 'technical_director',
+  'super_admin', 'company_admin', 'chairman', 'general_manager', 'operations_manager', 'mep_general_manager',
+  'civil_operations_manager', 'mep_operations_manager', 'it_manager', 'technical_director',
   'engineering_manager', 'project_manager', 'project_director', 'commercial_manager', 'client_representative',
 ]);
 

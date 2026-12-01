@@ -63,6 +63,13 @@ const DEFAULT_LIMITS: Record<string, AiRoleLimit> = {
   materials_engineer: { dailyLimit: 20, perMinuteLimit: 5 },
   qaqc_engineer: { dailyLimit: 20, perMinuteLimit: 5 },
   qaqc_inspector: { dailyLimit: 20, perMinuteLimit: 5 },
+  civil_operations_manager: { dailyLimit: 30, perMinuteLimit: 10 },
+  mep_operations_manager: { dailyLimit: 30, perMinuteLimit: 10 },
+  mep_general_manager: { dailyLimit: 30, perMinuteLimit: 10 },
+  it_manager: { dailyLimit: 20, perMinuteLimit: 5 },
+  civil_bim_coordinator: { dailyLimit: 20, perMinuteLimit: 5 },
+  bim_lead: { dailyLimit: 20, perMinuteLimit: 5 },
+  project_admin: { dailyLimit: 20, perMinuteLimit: 5 },
   default:               { dailyLimit: 20,  perMinuteLimit: 5  },
 };
 
@@ -181,6 +188,13 @@ export default registerAs('ai', () => ({
     materials_engineer: parseLimitOverride(process.env.AI_LIMIT_MATERIALS_ENGINEER, DEFAULT_LIMITS.materials_engineer),
     qaqc_engineer: parseLimitOverride(process.env.AI_LIMIT_QAQC_ENGINEER, DEFAULT_LIMITS.qaqc_engineer),
     qaqc_inspector: parseLimitOverride(process.env.AI_LIMIT_QAQC_INSPECTOR, DEFAULT_LIMITS.qaqc_inspector),
+    civil_operations_manager: parseLimitOverride(process.env.AI_LIMIT_CIVIL_OPERATIONS_MANAGER, DEFAULT_LIMITS.civil_operations_manager),
+    mep_operations_manager: parseLimitOverride(process.env.AI_LIMIT_MEP_OPERATIONS_MANAGER, DEFAULT_LIMITS.mep_operations_manager),
+    mep_general_manager: parseLimitOverride(process.env.AI_LIMIT_MEP_GENERAL_MANAGER, DEFAULT_LIMITS.mep_general_manager),
+    it_manager: parseLimitOverride(process.env.AI_LIMIT_IT_MANAGER, DEFAULT_LIMITS.it_manager),
+    civil_bim_coordinator: parseLimitOverride(process.env.AI_LIMIT_CIVIL_BIM_COORDINATOR, DEFAULT_LIMITS.civil_bim_coordinator),
+    bim_lead: parseLimitOverride(process.env.AI_LIMIT_BIM_LEAD, DEFAULT_LIMITS.bim_lead),
+    project_admin: parseLimitOverride(process.env.AI_LIMIT_PROJECT_ADMIN, DEFAULT_LIMITS.project_admin),
     default:               parseLimitOverride(process.env.AI_LIMIT_DEFAULT, DEFAULT_LIMITS.default),
   } satisfies Record<CompanyRole | 'default', AiRoleLimit>,
 

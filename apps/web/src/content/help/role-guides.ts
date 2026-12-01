@@ -142,4 +142,25 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   qaqc_inspector: [
     'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
   ],
+  civil_operations_manager: [
+    'opening-reports', 'understanding-available-kpis', 'sharing-a-progress-report',
+  ],
+  mep_operations_manager: [
+    'opening-reports', 'understanding-available-kpis', 'sharing-a-progress-report',
+  ],
+  mep_general_manager: [
+    'opening-reports', 'understanding-available-kpis', 'sharing-a-progress-report',
+  ],
+  it_manager: [
+    'creating-an-rfi', 'opening-reports', 'asking-platform-related-questions',
+  ],
+  civil_bim_coordinator: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  bim_lead: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  project_admin: [
+    'understanding-transmittals', 'understanding-documents', 'uploading-a-document',
+  ],
 };

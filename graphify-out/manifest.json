@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796140930.106208,
-    "seen": 1796141083.030709,
-    "ast_hash": "ad6c97049f9b9bf43a2cdc5c137d8330",
+    "mtime": 1796141735.8380458,
+    "seen": 1796141820.218868,
+    "ast_hash": "bf4da61287390fd9866f5c587f5308c5",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796140930.1125243,
-    "seen": 1796141083.0484915,
-    "ast_hash": "132ec4d36aba71e7730221a714491e4e",
+    "mtime": 1796141735.8388941,
+    "seen": 1796141820.236105,
+    "ast_hash": "df4daf2cfc876a42df9da16f03461313",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796140930.1054559,
-    "seen": 1796141083.0493221,
-    "ast_hash": "b1d88cfd91f8399cc4f5cce53d41b3ac",
+    "mtime": 1796141735.8371658,
+    "seen": 1796141820.2369509,
+    "ast_hash": "1bc47524276afc69ffaf40a7a396c338",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796140910.0346932,
-    "seen": 1796141083.0523553,
-    "ast_hash": "fbac79c7a66874b4328c9800e75ded1a",
+    "mtime": 1796141735.834573,
+    "seen": 1796141820.2400663,
+    "ast_hash": "43c5d289ab0835ec8cfb14d0954daead",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -6720,9 +6720,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/workspace/workspace.service.ts": {
-    "mtime": 1796140930.114009,
-    "seen": 1796141083.0431132,
-    "ast_hash": "461b694e14fa72f30a920afd1efd5f9c",
+    "mtime": 1796141735.8392446,
+    "seen": 1796141820.2305994,
+    "ast_hash": "563728b5defb2b4c9d49f5efa14f2fd8",
     "semantic_hash": ""
   },
   "apps/web/src/components/command-center/AgendaList.tsx": {

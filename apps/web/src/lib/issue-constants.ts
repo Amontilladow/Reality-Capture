@@ -56,7 +56,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   // @engineeringos/types for what each maps to.
   chairman: 'Chairman',
   general_manager: 'General Manager',
-  operations_manager: 'Operations Manager',
+  operations_manager: 'Operations Manager (old title)',
   project_document_controller: 'Project Document Controller',
   document_control_assistant: 'Document Control Assistant',
   engineering_team_member: 'Engineering Team Member (old title)',
@@ -83,6 +83,13 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   materials_engineer: 'Materials Engineer',
   qaqc_engineer: 'QA/QC Engineer',
   qaqc_inspector: 'QA/QC Inspector',
+  civil_operations_manager: 'Operations Manager – Civil',
+  mep_operations_manager: 'Operations Manager – MEP',
+  mep_general_manager: 'MEP General Manager',
+  it_manager: 'IT Manager',
+  civil_bim_coordinator: 'Civil BIM Coordinator',
+  bim_lead: 'BIM Lead',
+  project_admin: 'Project Admin',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [
