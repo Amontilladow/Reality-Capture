@@ -180,6 +180,7 @@ export class NotificationsService {
         resourceType: input.resourceType ?? null,
         resourceId: input.resourceId ?? null,
         projectId: input.projectId ?? null,
+        priority,
       });
     } catch (err) {
       this.logger.warn(`Push notification for user ${input.userId} failed: ${err instanceof Error ? err.message : String(err)}`);

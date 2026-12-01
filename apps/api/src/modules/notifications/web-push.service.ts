@@ -26,6 +26,7 @@ export interface PushNotificationInput {
   resourceType?: string | null;
   resourceId?: string | null;
   projectId?: string | null;
+  priority?: string | null;
 }
 
 // What the service worker (apps/web/public/sw.js) receives.
@@ -34,6 +35,7 @@ export interface PushPayload {
   body: string;
   url: string;
   tag: string;
+  priority: string;
 }
 
 export function buildPushPayload(n: PushNotificationInput): PushPayload {
@@ -47,6 +49,8 @@ export function buildPushPayload(n: PushNotificationInput): PushPayload {
     // One notification per in-platform notification; a repeat delivery of
     // the same one replaces rather than stacks.
     tag: n.id,
+    // The service worker makes 'critical' vibrate longer and stay on screen.
+    priority: n.priority ?? 'normal',
   };
 }
 
@@ -115,7 +119,7 @@ export class WebPushService {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             payload,
-            { TTL: 24 * 60 * 60, urgency: 'normal' },
+            { TTL: 24 * 60 * 60, urgency: notification.priority === 'critical' ? 'high' : 'normal' },
           );
           sent += 1;
           await this.db.withTenant(companyId, sql => sql`UPDATE push_subscriptions SET last_used_at = NOW() WHERE id = ${s.id}`);

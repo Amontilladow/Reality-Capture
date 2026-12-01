@@ -11,6 +11,7 @@ import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
 import { notificationRoute } from '@engineeringos/types';
+import { playNotificationChime } from '../../lib/notification-sound';
 
 const PRIORITY_DOT: Record<Notification['priority'], string> = {
   critical: 'bg-danger', high: 'bg-warn', normal: 'bg-blueprint',
@@ -54,7 +55,8 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
   const socket = useSyncExternalStore(subscribeToNotificationSocket, getNotificationSocketSnapshot);
   useEffect(() => {
     if (!socket) return;
-    function onNew() {
+    function onNew(n?: { id?: string; priority?: string }) {
+      if (n?.id) playNotificationChime(n.id, n.priority);
       queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
       queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
     }

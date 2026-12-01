@@ -9,13 +9,20 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : '' }; }
   const title = data.title || 'M4OS';
-  event.waitUntil(self.registration.showNotification(title, {
+  const critical = data.priority === 'critical';
+  // Sound always follows the device's own notification settings (browsers
+  // don't let a website choose a sound). Critical ones get a longer
+  // vibration on Android and stay on screen until tapped or dismissed.
+  const options = {
     body: data.body || '',
     icon: '/logo-mark.png',
     badge: '/favicon.png',
     tag: data.tag,
     data: { url: data.url || '/notifications' },
-  }));
+    requireInteraction: critical,
+  };
+  if (critical) options.vibrate = [300, 150, 300, 150, 600];
+  event.waitUntil(self.registration.showNotification(critical ? `Urgent: ${title}` : title, options));
 });
 
 // Tapping a notification opens the page it is about: reuses an open M4OS

@@ -12,6 +12,7 @@ import {
 } from '../lib/notifications.api';
 import { notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
+import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 
 const PER_PAGE = 25;
 const ADMIN_LOG_PER_PAGE = 10;
@@ -100,6 +101,8 @@ export default function NotificationsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notification-preferences'] }),
   });
 
+  const [chimeOn, setChimeOn] = useState(isChimeEnabled);
+
   function toggleMutedCategory(c: NotificationCategory) {
     const current = preferencesQuery.data?.mutedCategories ?? [];
     const next = current.includes(c) ? current.filter((x) => x !== c) : [...current, c];
@@ -186,6 +189,13 @@ export default function NotificationsPage() {
                       onChange={(e) => updatePreferencesMutation.mutate({ whatsappEnabled: e.target.checked })}
                     />
                     WhatsApp me critical notifications (when WhatsApp is enabled for this company)
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-ink-300">
+                    <input
+                      type="checkbox" checked={chimeOn}
+                      onChange={(e) => { setChimeEnabled(e.target.checked); setChimeOn(e.target.checked); }}
+                    />
+                    Play a sound for new notifications while M4OS is open (this device)
                   </label>
                 </div>
                 <div>
