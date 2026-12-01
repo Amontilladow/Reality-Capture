@@ -313,4 +313,37 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   ldc_document_controller: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  planning_manager: [
+    'inviting-users', 'creating-an-rfi', 'opening-reports',
+    'understanding-the-project-dashboard', 'creating-a-transmittal',
+  ],
+  senior_planning_engineer: [
+    'inviting-users', 'creating-an-rfi', 'opening-reports',
+    'understanding-the-project-dashboard', 'creating-a-transmittal',
+  ],
+  planning_engineer: [
+    'inviting-users', 'creating-an-rfi', 'opening-reports',
+    'understanding-the-project-dashboard', 'creating-a-transmittal',
+  ],
+  client_planning_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_client_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  client_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  pmc_planning_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_planning_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_ldc_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
 };

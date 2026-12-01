@@ -137,6 +137,18 @@ export const COMPANY_ROLES = [
   'ldc_electrical_engineer',
   'ldc_bim_manager',
   'ldc_document_controller',
+  // Planning in every company (owner's rule: each party has a Planning
+  // Manager, Sr. Planning Engineer and Planning Engineer; enforced by test).
+  'planning_manager',
+  'senior_planning_engineer',
+  'planning_engineer',
+  'client_planning_manager',
+  'senior_client_planning_engineer',
+  'client_planning_engineer',
+  'pmc_planning_manager',
+  'ldc_planning_manager',
+  'senior_ldc_planning_engineer',
+  'ldc_planning_engineer',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -325,6 +337,16 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   ldc_electrical_engineer: 20,
   ldc_bim_manager: 20,
   ldc_document_controller: 20,
+  planning_manager: 25,
+  senior_planning_engineer: 25,
+  planning_engineer: 25,
+  client_planning_manager: 20,
+  senior_client_planning_engineer: 20,
+  client_planning_engineer: 20,
+  pmc_planning_manager: 20,
+  ldc_planning_manager: 20,
+  senior_ldc_planning_engineer: 20,
+  ldc_planning_engineer: 20,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -486,6 +508,16 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   ldc_electrical_engineer: 'consultant_reviewer',
   ldc_bim_manager: 'consultant_reviewer',
   ldc_document_controller: 'view_only',
+  planning_manager: 'construction_team',
+  senior_planning_engineer: 'construction_team',
+  planning_engineer: 'construction_team',
+  client_planning_manager: 'view_only',
+  senior_client_planning_engineer: 'view_only',
+  client_planning_engineer: 'view_only',
+  pmc_planning_manager: 'consultant_reviewer',
+  ldc_planning_manager: 'consultant_reviewer',
+  senior_ldc_planning_engineer: 'consultant_reviewer',
+  ldc_planning_engineer: 'consultant_reviewer',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -691,18 +723,23 @@ export interface RegisterDto {
 export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; roles: readonly CompanyRole[] }[] = [
   { id: 'management', label: 'Management', roles: ['chairman', 'general_manager', 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager', 'company_admin', 'it_manager', 'commercial_manager', 'super_admin'] },
   { id: 'engineering_manager', label: 'Engineering Management', roles: ['engineering_manager'] },
-  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer'] },
+  { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'planning_manager', 'senior_planning_engineer', 'planning_engineer', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['senior_architect', 'architect', 'architectural_draftsman', 'architectural_bim_modeler'] },
   { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['senior_civil_engineer', 'civil_engineer', 'senior_structural_engineer', 'structural_engineer', 'senior_geotechnical_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_bim_coordinator', 'civil_draftsman', 'civil_bim_modeler'] },
   { id: 'eng_mep', label: 'Engineering – MEP', roles: ['senior_mechanical_engineer', 'mechanical_engineer', 'senior_electrical_engineer', 'electrical_engineer', 'senior_plumbing_engineer', 'plumbing_engineer', 'senior_fire_fighting_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman', 'mep_bim_modeler'] },
   { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'bim_manager', 'bim_lead', 'bim_coordinator', 'senior_materials_engineer', 'materials_engineer'] },
   { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector'] },
   { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
-  { id: 'view_only', label: 'Client / Employer', roles: ['client_project_director', 'client_project_manager', 'development_manager', 'client_representative', 'senior_client_civil_engineer', 'client_civil_engineer', 'senior_client_mep_engineer', 'client_mep_engineer', 'client_contracts_manager', 'client_document_controller', 'client_facility_manager'] },
-  { id: 'pmc', label: 'PMC (Project Management Consultant)', roles: ['pmc_project_director', 'pmc_project_manager', 'senior_pmc_civil_engineer', 'pmc_civil_engineer', 'senior_pmc_mep_engineer', 'pmc_mep_engineer', 'senior_pmc_planning_engineer', 'pmc_planning_engineer', 'senior_pmc_qaqc_engineer', 'pmc_qaqc_engineer', 'pmc_cost_manager', 'pmc_contracts_manager', 'pmc_hse_manager', 'pmc_document_controller'] },
-  { id: 'ldc', label: 'Lead Design Consultant', roles: ['ldc_design_director', 'ldc_design_manager', 'senior_ldc_architect', 'ldc_architect', 'senior_ldc_structural_engineer', 'ldc_structural_engineer', 'senior_ldc_mechanical_engineer', 'ldc_mechanical_engineer', 'senior_ldc_electrical_engineer', 'ldc_electrical_engineer', 'ldc_bim_manager', 'ldc_document_controller'] },
+  { id: 'view_only', label: 'Client / Employer', roles: ['client_project_director', 'client_project_manager', 'development_manager', 'client_planning_manager', 'senior_client_planning_engineer', 'client_planning_engineer', 'client_representative', 'senior_client_civil_engineer', 'client_civil_engineer', 'senior_client_mep_engineer', 'client_mep_engineer', 'client_contracts_manager', 'client_document_controller', 'client_facility_manager'] },
+  { id: 'pmc', label: 'PMC (Project Management Consultant)', roles: ['pmc_project_director', 'pmc_project_manager', 'senior_pmc_civil_engineer', 'pmc_civil_engineer', 'senior_pmc_mep_engineer', 'pmc_mep_engineer', 'pmc_planning_manager', 'senior_pmc_planning_engineer', 'pmc_planning_engineer', 'senior_pmc_qaqc_engineer', 'pmc_qaqc_engineer', 'pmc_cost_manager', 'pmc_contracts_manager', 'pmc_hse_manager', 'pmc_document_controller'] },
+  { id: 'ldc', label: 'Lead Design Consultant', roles: ['ldc_design_director', 'ldc_design_manager', 'senior_ldc_architect', 'ldc_architect', 'senior_ldc_structural_engineer', 'ldc_structural_engineer', 'senior_ldc_mechanical_engineer', 'ldc_mechanical_engineer', 'senior_ldc_electrical_engineer', 'ldc_electrical_engineer', 'ldc_planning_manager', 'senior_ldc_planning_engineer', 'ldc_planning_engineer', 'ldc_bim_manager', 'ldc_document_controller'] },
 ];
 
 export function pickerGroupOf(role: CompanyRole): string | undefined {
   return COMPANY_ROLE_PICKER_GROUPS.find((g) => g.roles.includes(role))?.id;
 }
+
+// Every party (company) that works on a project must offer a Planning
+// Manager and a Planning Engineer with its Sr. grade (owner's rule). Each new
+// party's picker group id goes here; a test checks the rule for all of them.
+export const PARTY_PICKER_GROUP_IDS = ['construction_team', 'view_only', 'pmc', 'ldc'] as const;

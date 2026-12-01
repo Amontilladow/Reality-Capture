@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, type CompanyRole } from '@engineeringos/types';
+import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, PARTY_PICKER_GROUP_IDS, type CompanyRole } from '@engineeringos/types';
 import { CategoryRolePicker } from './CategoryRolePicker';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 
@@ -23,7 +23,7 @@ describe('CategoryRolePicker', () => {
     expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Construction Team');
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Sr. Project Engineer', 'Project Engineer', 'Sr. NOC / Stakeholder Engineer', 'NOC / Stakeholder Engineer']);
+    expect(names).toEqual(['Project Director', 'Project Manager', 'Construction Manager', 'Planning Manager', 'Sr. Planning Engineer', 'Planning Engineer', 'Sr. Project Engineer', 'Project Engineer', 'Sr. NOC / Stakeholder Engineer', 'NOC / Stakeholder Engineer']);
   });
 
   it('picks the first role of a newly chosen category', async () => {
@@ -77,6 +77,19 @@ describe('engineering titles come in pairs', () => {
           expect(labels[i - 1], `${label} needs "Sr. ${label}" before it in ${g.label}`).toBe(`Sr. ${label}`);
         }
       });
+    }
+  });
+});
+
+describe('planning in every company', () => {
+  it('every party offers a Planning Manager, a Sr. Planning Engineer and a Planning Engineer', () => {
+    for (const id of PARTY_PICKER_GROUP_IDS) {
+      const group = COMPANY_ROLE_PICKER_GROUPS.find((g) => g.id === id);
+      expect(group, `party group ${id}`).toBeDefined();
+      const labels = group!.roles.map((r) => COMPANY_ROLE_LABELS[r]);
+      expect(labels.some((l) => /Planning Manager$/.test(l)), `${group!.label}: Planning Manager`).toBe(true);
+      expect(labels.some((l) => /^Sr\. .*Planning Engineer$/.test(l)), `${group!.label}: Sr. Planning Engineer`).toBe(true);
+      expect(labels.some((l) => !l.startsWith('Sr. ') && /Planning Engineer$/.test(l)), `${group!.label}: Planning Engineer`).toBe(true);
     }
   });
 });

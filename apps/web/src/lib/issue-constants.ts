@@ -140,6 +140,16 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   ldc_electrical_engineer: 'LDC Electrical Engineer',
   ldc_bim_manager: 'LDC BIM Manager',
   ldc_document_controller: 'LDC Document Controller',
+  planning_manager: 'Planning Manager',
+  senior_planning_engineer: 'Sr. Planning Engineer',
+  planning_engineer: 'Planning Engineer',
+  client_planning_manager: 'Client Planning Manager',
+  senior_client_planning_engineer: 'Sr. Client Planning Engineer',
+  client_planning_engineer: 'Client Planning Engineer',
+  pmc_planning_manager: 'PMC Planning Manager',
+  ldc_planning_manager: 'LDC Planning Manager',
+  senior_ldc_planning_engineer: 'Sr. LDC Planning Engineer',
+  ldc_planning_engineer: 'LDC Planning Engineer',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

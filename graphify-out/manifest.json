@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796142917.047275,
-    "seen": 1796142979.3760118,
-    "ast_hash": "3945be9fdb0e520e7b948005b1c9c6bd",
+    "mtime": 1796143025.3880374,
+    "seen": 1796143098.551501,
+    "ast_hash": "f624d6a79f792947a655e06f48251b7c",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796142917.047787,
-    "seen": 1796142979.395536,
-    "ast_hash": "25188bd2a510c8a18fdd7c7016c125dc",
+    "mtime": 1796143025.3885746,
+    "seen": 1796143098.5766106,
+    "ast_hash": "c1f2f7e6d5e703b97d16f23dfc6c3cfd",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796142917.0466363,
-    "seen": 1796142979.3966012,
-    "ast_hash": "09db6d22d4f65610daaccec643cb99d6",
+    "mtime": 1796143025.3873315,
+    "seen": 1796143098.5775013,
+    "ast_hash": "23172340b613201b57edb95cabd66200",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796142917.0460684,
-    "seen": 1796142979.4005492,
-    "ast_hash": "20fe0a997a681a467762e6e76bab083b",
+    "mtime": 1796143025.386677,
+    "seen": 1796143098.5807126,
+    "ast_hash": "2f8a0042955baf3ca78b6c61c27f9f4c",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -7314,9 +7314,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/CategoryRolePicker.test.tsx": {
-    "mtime": 1796142239.3672686,
-    "seen": 1796142315.584796,
-    "ast_hash": "25386a5d450d10cfd526909509cf2c77",
+    "mtime": 1796143025.4016585,
+    "seen": 1796143098.5753114,
+    "ast_hash": "9e62d3698e87efdd62040b19a69043d1",
     "semantic_hash": ""
   },
   "apps/web/src/components/ui/CategoryRolePicker.tsx": {
