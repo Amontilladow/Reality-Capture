@@ -123,6 +123,20 @@ export const COMPANY_ROLES = [
   'pmc_contracts_manager',
   'pmc_hse_manager',
   'pmc_document_controller',
+  // Lead Design Consultant team (owner, Dec 2026): 'consultant_reviewer';
+  // the LDC Document Controller is view only.
+  'ldc_design_director',
+  'ldc_design_manager',
+  'senior_ldc_architect',
+  'ldc_architect',
+  'senior_ldc_structural_engineer',
+  'ldc_structural_engineer',
+  'senior_ldc_mechanical_engineer',
+  'ldc_mechanical_engineer',
+  'senior_ldc_electrical_engineer',
+  'ldc_electrical_engineer',
+  'ldc_bim_manager',
+  'ldc_document_controller',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -299,6 +313,18 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   pmc_contracts_manager: 20,
   pmc_hse_manager: 20,
   pmc_document_controller: 20,
+  ldc_design_director: 20,
+  ldc_design_manager: 20,
+  senior_ldc_architect: 20,
+  ldc_architect: 20,
+  senior_ldc_structural_engineer: 20,
+  ldc_structural_engineer: 20,
+  senior_ldc_mechanical_engineer: 20,
+  ldc_mechanical_engineer: 20,
+  senior_ldc_electrical_engineer: 20,
+  ldc_electrical_engineer: 20,
+  ldc_bim_manager: 20,
+  ldc_document_controller: 20,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -448,6 +474,18 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   pmc_contracts_manager: 'consultant_reviewer',
   pmc_hse_manager: 'consultant_reviewer',
   pmc_document_controller: 'view_only',
+  ldc_design_director: 'consultant_reviewer',
+  ldc_design_manager: 'consultant_reviewer',
+  senior_ldc_architect: 'consultant_reviewer',
+  ldc_architect: 'consultant_reviewer',
+  senior_ldc_structural_engineer: 'consultant_reviewer',
+  ldc_structural_engineer: 'consultant_reviewer',
+  senior_ldc_mechanical_engineer: 'consultant_reviewer',
+  ldc_mechanical_engineer: 'consultant_reviewer',
+  senior_ldc_electrical_engineer: 'consultant_reviewer',
+  ldc_electrical_engineer: 'consultant_reviewer',
+  ldc_bim_manager: 'consultant_reviewer',
+  ldc_document_controller: 'view_only',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -662,6 +700,7 @@ export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; r
   { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
   { id: 'view_only', label: 'Client / Employer', roles: ['client_project_director', 'client_project_manager', 'development_manager', 'client_representative', 'senior_client_civil_engineer', 'client_civil_engineer', 'senior_client_mep_engineer', 'client_mep_engineer', 'client_contracts_manager', 'client_document_controller', 'client_facility_manager'] },
   { id: 'pmc', label: 'PMC (Project Management Consultant)', roles: ['pmc_project_director', 'pmc_project_manager', 'senior_pmc_civil_engineer', 'pmc_civil_engineer', 'senior_pmc_mep_engineer', 'pmc_mep_engineer', 'senior_pmc_planning_engineer', 'pmc_planning_engineer', 'senior_pmc_qaqc_engineer', 'pmc_qaqc_engineer', 'pmc_cost_manager', 'pmc_contracts_manager', 'pmc_hse_manager', 'pmc_document_controller'] },
+  { id: 'ldc', label: 'Lead Design Consultant', roles: ['ldc_design_director', 'ldc_design_manager', 'senior_ldc_architect', 'ldc_architect', 'senior_ldc_structural_engineer', 'ldc_structural_engineer', 'senior_ldc_mechanical_engineer', 'ldc_mechanical_engineer', 'senior_ldc_electrical_engineer', 'ldc_electrical_engineer', 'ldc_bim_manager', 'ldc_document_controller'] },
 ];
 
 export function pickerGroupOf(role: CompanyRole): string | undefined {

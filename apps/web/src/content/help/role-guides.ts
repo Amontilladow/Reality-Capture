@@ -277,4 +277,40 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   pmc_document_controller: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  ldc_design_director: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_design_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_ldc_architect: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_architect: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_ldc_structural_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_structural_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_ldc_mechanical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_mechanical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_ldc_electrical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_electrical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_bim_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_document_controller: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
 };

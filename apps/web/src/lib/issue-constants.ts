@@ -128,6 +128,18 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   pmc_contracts_manager: 'PMC Contracts Manager',
   pmc_hse_manager: 'PMC HSE Manager',
   pmc_document_controller: 'PMC Document Controller',
+  ldc_design_director: 'LDC Design Director',
+  ldc_design_manager: 'LDC Design Manager',
+  senior_ldc_architect: 'Sr. LDC Architect',
+  ldc_architect: 'LDC Architect',
+  senior_ldc_structural_engineer: 'Sr. LDC Structural Engineer',
+  ldc_structural_engineer: 'LDC Structural Engineer',
+  senior_ldc_mechanical_engineer: 'Sr. LDC Mechanical Engineer',
+  ldc_mechanical_engineer: 'LDC Mechanical Engineer',
+  senior_ldc_electrical_engineer: 'Sr. LDC Electrical Engineer',
+  ldc_electrical_engineer: 'LDC Electrical Engineer',
+  ldc_bim_manager: 'LDC BIM Manager',
+  ldc_document_controller: 'LDC Document Controller',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

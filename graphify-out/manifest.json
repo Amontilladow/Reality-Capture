@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796142756.2171168,
-    "seen": 1796142828.917227,
-    "ast_hash": "0951201ed99912406a9938305e49a2ab",
+    "mtime": 1796142917.047275,
+    "seen": 1796142979.3760118,
+    "ast_hash": "3945be9fdb0e520e7b948005b1c9c6bd",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796142756.2176814,
-    "seen": 1796142828.933508,
-    "ast_hash": "bbb54c43369eba1d71442d3f88c29c1d",
+    "mtime": 1796142917.047787,
+    "seen": 1796142979.395536,
+    "ast_hash": "25188bd2a510c8a18fdd7c7016c125dc",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796142756.2165284,
-    "seen": 1796142828.934291,
-    "ast_hash": "72f88710a77bf898627f861898363a07",
+    "mtime": 1796142917.0466363,
+    "seen": 1796142979.3966012,
+    "ast_hash": "09db6d22d4f65610daaccec643cb99d6",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796142756.2149932,
-    "seen": 1796142828.9373918,
-    "ast_hash": "51e5dba31da7d0b1e063e3ccf869e980",
+    "mtime": 1796142917.0460684,
+    "seen": 1796142979.4005492,
+    "ast_hash": "20fe0a997a681a467762e6e76bab083b",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
