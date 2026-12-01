@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { WebPushService } from './web-push.service';
 import { NOTIFICATION_EMAIL_QUEUE, NOTIFICATION_EMAIL_JOB_NAME, type NotificationEmailJobData } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import type { PaginationQuery } from '@engineeringos/types';
@@ -105,6 +106,9 @@ export class NotificationsService {
     private readonly whatsapp: WhatsAppService,
     @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData>,
     @InjectQueue(NOTIFICATION_WHATSAPP_QUEUE) private readonly whatsappQueue: Queue<NotificationWhatsAppJobData>,
+    // Optional so the many specs that build this service by hand keep
+    // working unchanged; always provided by NotificationsModule.
+    @Optional() private readonly webPush?: WebPushService,
   ) {}
 
   // Called synchronously from other services (e.g. IssuesService on
@@ -151,7 +155,36 @@ export class NotificationsService {
       this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
     }
 
+    // Phone/browser push (Web Push): fire-and-forget so a slow push service
+    // never delays the caller; WebPushService never throws.
+    void this.pushToDevices(companyId, row, input, priority);
+
     return row;
+  }
+
+  // Same preference rule as email: a muted category isn't pushed, except
+  // 'critical', which always reaches the person.
+  private async pushToDevices(
+    companyId: string, row: Record<string, unknown>, input: CreateNotificationInput, priority: NotificationPriority,
+  ): Promise<void> {
+    if (!this.webPush?.isConfigured()) return;
+    try {
+      if (priority !== 'critical' && input.category) {
+        const prefs = await this.getPreferences(companyId, input.userId);
+        if (prefs.mutedCategories.includes(input.category)) return;
+      }
+      await this.webPush.sendToUser(companyId, input.userId, {
+        id: String(row.id),
+        title: input.title,
+        body: input.body ?? null,
+        resourceType: input.resourceType ?? null,
+        resourceId: input.resourceId ?? null,
+        projectId: input.projectId ?? null,
+        priority,
+      });
+    } catch (err) {
+      this.logger.warn(`Push notification for user ${input.userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   async getPreferences(companyId: string, userId: string): Promise<NotificationPreferences> {

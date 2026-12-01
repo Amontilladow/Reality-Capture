@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "apps/api/package.json": {
-    "mtime": 1796055577.0667334,
-    "seen": 1796056279.4045696,
-    "ast_hash": "8931224d6811f68b07a1a57af281bc7d",
+    "mtime": 1796136776.7016604,
+    "seen": 1796137159.5522583,
+    "ast_hash": "19f08897ac7225119e181f21dc59c3c6",
     "semantic_hash": ""
   },
   "apps/api/src/app.module.ts": {
@@ -2004,21 +2004,21 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/notifications/notifications.controller.ts": {
-    "mtime": 1796055577.080703,
-    "seen": 1796056279.4048696,
-    "ast_hash": "3d9a00bfa7bedf91ef368d0bd710ac72",
+    "mtime": 1796136870.1103654,
+    "seen": 1796137159.5581017,
+    "ast_hash": "44066f5214b838f0764c56ca7949818f",
     "semantic_hash": ""
   },
   "apps/api/src/modules/notifications/notifications.module.ts": {
-    "mtime": 1796055577.080703,
-    "seen": 1796056279.4048722,
-    "ast_hash": "ce76831c3a04c36cd86c987b56c220ef",
+    "mtime": 1796136870.1260345,
+    "seen": 1796137159.5581257,
+    "ast_hash": "203d4df72d38a057ff743d242a9ec00c",
     "semantic_hash": ""
   },
   "apps/api/src/modules/notifications/notifications.service.ts": {
-    "mtime": 1796055577.080703,
-    "seen": 1796056279.404875,
-    "ast_hash": "2fde86a3ea12beb3f4e1a525a9b1f49e",
+    "mtime": 1796137485.9750323,
+    "seen": 1796137561.1684484,
+    "ast_hash": "b4efe2261e2cf2a648273e6d15d52e41",
     "semantic_hash": ""
   },
   "apps/api/src/modules/progress-reports/dto/generate-progress-report-share.dto.ts": {
@@ -4200,9 +4200,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/AppShell.tsx": {
-    "mtime": 1796055577.104414,
-    "seen": 1796056279.4054964,
-    "ast_hash": "671766f40feeb9fec04506b523644140",
+    "mtime": 1796136965.877782,
+    "seen": 1796137159.567761,
+    "ast_hash": "68857b745bfd1b110a0644033d9b816e",
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/MessagesBell.tsx": {
@@ -4212,9 +4212,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/NotificationBell.tsx": {
-    "mtime": 1796136295.6965382,
-    "seen": 1796136356.7891076,
-    "ast_hash": "c66f012bdcc27d2ed778892e940b1013",
+    "mtime": 1796137468.8522565,
+    "seen": 1796137561.180176,
+    "ast_hash": "002f0d5829978667a7e6a795e0bc4d04",
     "semantic_hash": ""
   },
   "apps/web/src/components/layout/PageHeader.tsx": {
@@ -5340,9 +5340,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/index.ts": {
-    "mtime": 1796055577.325376,
-    "seen": 1796056279.4058242,
-    "ast_hash": "70a1874fdaad249a8d396ec43f11c0cb",
+    "mtime": 1796136789.3087351,
+    "seen": 1796137159.5732872,
+    "ast_hash": "7de300bc6465cefdf530a6bca46725a4",
     "semantic_hash": ""
   },
   "packages/types/src/issue.types.ts": {
@@ -5436,9 +5436,9 @@
     "semantic_hash": ""
   },
   "render.yaml": {
-    "mtime": 1796076835.9240234,
-    "seen": 1796076916.6777282,
-    "ast_hash": "d01210c9b1e285d8f21af2481fd27059",
+    "mtime": 1796137139.6385083,
+    "seen": 1796137159.5735598,
+    "ast_hash": "6c62a36c5dbc571a38c39daca01713ff",
     "semantic_hash": ""
   },
   "tools/bim-debug/extract-minimal-repro.cjs": {
@@ -5700,9 +5700,9 @@
     "semantic_hash": ""
   },
   "apps/web/index.html": {
-    "mtime": 1796055577.0975428,
-    "seen": 1796056279.4059203,
-    "ast_hash": "62190f070fbecc518d124cf4e484e4bf",
+    "mtime": 1796136940.8560755,
+    "seen": 1796137159.5751874,
+    "ast_hash": "815b07490e3f95d3a18153f115d2dbfc",
     "semantic_hash": ""
   },
   "apps/web/public/robots.txt": {
@@ -6474,9 +6474,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/notifications/notifications.service.spec.ts": {
-    "mtime": 1796055577.080703,
-    "seen": 1796056279.4048736,
-    "ast_hash": "8964d99931f56bb31385914d51818aa3",
+    "mtime": 1796136906.897539,
+    "seen": 1796137159.5581272,
+    "ast_hash": "d7b30e929a91ebbb2278e6dc4d812512",
     "semantic_hash": ""
   },
   "apps/api/src/modules/notifications/processors/notification-email.processor.spec.ts": {
@@ -6618,9 +6618,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/NotificationsPage.tsx": {
-    "mtime": 1796136295.718207,
-    "seen": 1796136356.7942188,
-    "ast_hash": "f9f506a86efbc78bbec0e4c2d5dfe5b6",
+    "mtime": 1796137485.97269,
+    "seen": 1796137561.185427,
+    "ast_hash": "5e0a20c0377d9a598ee42dfd0701b38a",
     "semantic_hash": ""
   },
   "apps/adm-gis-prep/packaging/README-WINDOWS.txt": {
@@ -7355,10 +7355,64 @@
     "ast_hash": "4c94f2753c9026596711c33c8564b7a5",
     "semantic_hash": ""
   },
+  "apps/api/src/modules/notifications/dto/push-subscription.dto.ts": {
+    "mtime": 1796136866.378168,
+    "seen": 1796137159.5579195,
+    "ast_hash": "6a81477ed3f2b254cde31b6b7de0d6c8",
+    "semantic_hash": ""
+  },
+  "apps/api/src/modules/notifications/web-push.service.spec.ts": {
+    "mtime": 1796137485.97563,
+    "seen": 1796137561.1685584,
+    "ast_hash": "96a4dc4c92e8f5c13d19dda3df65eea6",
+    "semantic_hash": ""
+  },
+  "apps/api/src/modules/notifications/web-push.service.ts": {
+    "mtime": 1796137485.9742675,
+    "seen": 1796137561.1685607,
+    "ast_hash": "969a09e8b8f41107e61b2692c658f2c9",
+    "semantic_hash": ""
+  },
+  "apps/web/public/sw.js": {
+    "mtime": 1796137485.973403,
+    "seen": 1796137561.178196,
+    "ast_hash": "6600f3d74d2e91606962a9b4357ea137",
+    "semantic_hash": ""
+  },
+  "apps/web/src/components/PushNotificationsCard.tsx": {
+    "mtime": 1796137033.1248326,
+    "seen": 1796137159.5665,
+    "ast_hash": "889d8360ffdc45d18b515c5ae8fa827e",
+    "semantic_hash": ""
+  },
+  "apps/web/src/lib/push.ts": {
+    "mtime": 1796137012.4966805,
+    "seen": 1796137159.5706947,
+    "ast_hash": "e0cdae558217fb500cc7a2d0a3a69563",
+    "semantic_hash": ""
+  },
+  "packages/types/src/notification.types.ts": {
+    "mtime": 1796136789.3087351,
+    "seen": 1796137159.573308,
+    "ast_hash": "106fc458084fb1b019c914739588df2a",
+    "semantic_hash": ""
+  },
+  "apps/web/src/lib/notification-sound.test.ts": {
+    "mtime": 1796137542.9902744,
+    "seen": 1796137561.1838057,
+    "ast_hash": "4728c72942e40c2ed8c185930315cbc6",
+    "semantic_hash": ""
+  },
+  "apps/web/src/lib/notification-sound.ts": {
+    "mtime": 1796137468.837973,
+    "seen": 1796137561.1838078,
+    "ast_hash": "4aa0972e9570813813327b90e21aadec",
+    "semantic_hash": ""
+  },
   "pnpm-lock.yaml": {
-    "mtime": 1796055577.3314052,
-    "seen": 1796056279.405989,
-    "ast_hash": "190baab06bb63a22b2435370789e6ae1",
+    "mtime": 1796136774.7576604,
+    "seen": 1796137159.5762272,
+    "ast_hash": "2983eea1d95c2103ffd6a249292c66ca",
     "semantic_hash": ""
   }
 }

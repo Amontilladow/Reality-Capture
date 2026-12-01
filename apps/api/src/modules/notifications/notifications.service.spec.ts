@@ -280,3 +280,41 @@ describe('NotificationsService', () => {
     });
   });
 });
+
+describe('NotificationsService phone/browser push', () => {
+  const flush = () => new Promise((r) => setImmediate(r));
+
+  function make(prefs: unknown) {
+    const withTenant = jest.fn((_c: string, cb: (sql: unknown) => unknown) => cb((strings: TemplateStringsArray) => {
+      const q = strings.join('?');
+      if (q.includes('INSERT INTO notifications')) return Promise.resolve([{ id: 'notif-1' }]);
+      if (q.includes('SELECT preferences')) return Promise.resolve([{ preferences: prefs }]);
+      return Promise.resolve([]); // dispatchChannels recipient lookup: no recipient
+    }));
+    const db = { withTenant } as unknown as DatabaseService;
+    const webPush = { isConfigured: () => true, sendToUser: jest.fn().mockResolvedValue(1) };
+    const svc = new NotificationsService(
+      db, { emitToUser: jest.fn() } as unknown as NotificationsGateway,
+      { isConfigured: () => false } as unknown as WhatsAppService,
+      { add: jest.fn() } as never, { add: jest.fn() } as never, webPush as never,
+    );
+    return { svc, webPush };
+  }
+
+  it('pushes the notification to the person\'s devices, with the record it opens', async () => {
+    const { svc, webPush } = make({});
+    await svc.create('company-1', { userId: 'user-1', type: 'site_drawing_added', title: 'New drawing A-101', category: 'drawing', resourceType: 'site_drawing', resourceId: 'd1', projectId: 'p1' });
+    await flush();
+    expect(webPush.sendToUser).toHaveBeenCalledWith('company-1', 'user-1', expect.objectContaining({ id: 'notif-1', resourceType: 'site_drawing', projectId: 'p1' }));
+  });
+
+  it('does not push a category the person muted, unless it is critical', async () => {
+    const { svc, webPush } = make({ notifications: { mutedCategories: ['drawing'] } });
+    await svc.create('company-1', { userId: 'user-1', type: 'site_drawing_added', title: 'x', category: 'drawing' });
+    await flush();
+    expect(webPush.sendToUser).not.toHaveBeenCalled();
+    await svc.create('company-1', { userId: 'user-1', type: 'site_drawing_added', title: 'x', category: 'drawing', priority: 'critical' });
+    await flush();
+    expect(webPush.sendToUser).toHaveBeenCalledTimes(1);
+  });
+});

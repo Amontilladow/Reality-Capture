@@ -10,6 +10,9 @@ import {
   listEmailDeliveries, listWhatsAppDeliveries,
   NOTIFICATION_CATEGORIES, type Notification, type NotificationCategory,
 } from '../lib/notifications.api';
+import { notificationRoute } from '@engineeringos/types';
+import { PushNotificationsCard } from '../components/PushNotificationsCard';
+import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 
 const PER_PAGE = 25;
 const ADMIN_LOG_PER_PAGE = 10;
@@ -98,6 +101,8 @@ export default function NotificationsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notification-preferences'] }),
   });
 
+  const [chimeOn, setChimeOn] = useState(isChimeEnabled);
+
   function toggleMutedCategory(c: NotificationCategory) {
     const current = preferencesQuery.data?.mutedCategories ?? [];
     const next = current.includes(c) ? current.filter((x) => x !== c) : [...current, c];
@@ -118,26 +123,11 @@ export default function NotificationsPage() {
     enabled: showAdminLogs && isCompanyAdmin,
   });
 
-  // Same resource-type -> route map as the bell dropdown.
-  function routeFor(resourceType: string, projectId: string, resourceId: string): string | null {
-    switch (resourceType) {
-      case 'issue': return `/projects/${projectId}/issues?issueId=${resourceId}`;
-      case 'rfi': return `/projects/${projectId}/rfis`;
-      case 'snag_item': return `/projects/${projectId}/snagging`;
-      case 'qaqc_record': return `/projects/${projectId}/qaqc`;
-      case 'submittal': return `/projects/${projectId}/submittals`;
-      case 'site_drawing': return `/projects/${projectId}/site-drawings`;
-      case 'site_drawing_import_batch': return `/projects/${projectId}/site-drawings`;
-      case 'site_drawing_sync': return `/projects/${projectId}/site-drawings`;
-      default: return null;
-    }
-  }
-
   async function openNotification(n: Notification) {
     if (!n.readAt) markReadMutation.mutate(n.id);
     if (!n.resourceType || !n.resourceId) return;
     if (n.projectId) {
-      const route = routeFor(n.resourceType, n.projectId, n.resourceId);
+      const route = notificationRoute(n.resourceType, n.projectId, n.resourceId);
       if (route) navigate(route);
       return;
     }
@@ -178,6 +168,7 @@ export default function NotificationsPage() {
         }
       />
       <div className="p-6 space-y-4">
+        <PushNotificationsCard />
         {showPreferences && (
           <div className="panel p-4 space-y-4">
             <h3 className="text-sm font-medium text-ink-100">Notification preferences</h3>
@@ -198,6 +189,13 @@ export default function NotificationsPage() {
                       onChange={(e) => updatePreferencesMutation.mutate({ whatsappEnabled: e.target.checked })}
                     />
                     WhatsApp me critical notifications (when WhatsApp is enabled for this company)
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-ink-300">
+                    <input
+                      type="checkbox" checked={chimeOn}
+                      onChange={(e) => { setChimeEnabled(e.target.checked); setChimeOn(e.target.checked); }}
+                    />
+                    Play a sound for new notifications while M4OS is open (this device)
                   </label>
                 </div>
                 <div>

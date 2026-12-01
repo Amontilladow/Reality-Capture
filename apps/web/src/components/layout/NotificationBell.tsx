@@ -10,6 +10,8 @@ import { subscribeToNotificationSocket, getNotificationSocketSnapshot } from '..
 import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
+import { notificationRoute } from '@engineeringos/types';
+import { playNotificationChime } from '../../lib/notification-sound';
 
 const PRIORITY_DOT: Record<Notification['priority'], string> = {
   critical: 'bg-danger', high: 'bg-warn', normal: 'bg-blueprint',
@@ -53,7 +55,8 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
   const socket = useSyncExternalStore(subscribeToNotificationSocket, getNotificationSocketSnapshot);
   useEffect(() => {
     if (!socket) return;
-    function onNew() {
+    function onNew(n?: { id?: string; priority?: string }) {
+      if (n?.id) playNotificationChime(n.id, n.priority);
       queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
       queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
     }
@@ -77,32 +80,13 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
     },
   });
 
-  // Route per resource type, once we know which project it belongs to.
-  // Issue links deep-link straight to the record (?issueId=); the other
-  // types don't have an equivalent deep-link target on their list pages
-  // yet, so they land on the list itself; still a real destination,
-  // just not scrolled-to-and-opened.
-  function routeFor(resourceType: string, projectId: string, resourceId: string): string | null {
-    switch (resourceType) {
-      case 'issue': return `/projects/${projectId}/issues?issueId=${resourceId}`;
-      case 'rfi': return `/projects/${projectId}/rfis`;
-      case 'snag_item': return `/projects/${projectId}/snagging`;
-      case 'qaqc_record': return `/projects/${projectId}/qaqc`;
-      case 'submittal': return `/projects/${projectId}/submittals`;
-      case 'site_drawing': return `/projects/${projectId}/site-drawings`;
-      case 'site_drawing_import_batch': return `/projects/${projectId}/site-drawings`;
-      case 'site_drawing_sync': return `/projects/${projectId}/site-drawings`;
-      default: return null;
-    }
-  }
-
   async function handleClick(n: Notification) {
     if (!n.readAt) markReadMutation.mutate(n.id);
     setOpen(false);
     if (!n.resourceType || !n.resourceId) return;
 
     if (n.projectId) {
-      const route = routeFor(n.resourceType, n.projectId, n.resourceId);
+      const route = notificationRoute(n.resourceType, n.projectId, n.resourceId);
       if (route) navigate(route);
       return;
     }

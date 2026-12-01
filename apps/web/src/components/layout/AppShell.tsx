@@ -20,6 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { useAuthStore } from '../../store/auth.store';
 import { logout as apiLogout } from '../../lib/auth.api';
+import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 import { NotificationBell } from './NotificationBell';
@@ -193,6 +194,14 @@ export function AppShell() {
   }, [location.pathname]);
 
   async function handleLogout() {
+    // Stop phone/browser notifications on this device first (needs the
+    // session that's about to end), so a shared device doesn't keep
+    // receiving the previous person's notifications. Best-effort.
+    try {
+      await disablePush();
+    } catch {
+      // never block sign-out
+    }
     try {
       await apiLogout();
     } catch {

@@ -1,7 +1,9 @@
-import { Controller, Get, Patch, Param, Query, Body } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Delete, Param, Query, Body, Headers, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { NotificationsService, type NotificationCategory } from './notifications.service';
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
+import { PushSubscriptionDto, PushUnsubscribeDto } from './dto/push-subscription.dto';
+import { WebPushService } from './web-push.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
@@ -10,7 +12,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly svc: NotificationsService) {}
+  constructor(private readonly svc: NotificationsService, private readonly webPush: WebPushService) {}
 
   @Get()
   @ApiOperation({ summary: 'List the current user\u2019s notifications (poll this endpoint)' })
@@ -48,6 +50,29 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Acknowledge a notification -- distinct from read: a human confirming they will act on it' })
   async acknowledge(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
     return { data: await this.svc.acknowledge(u.companyId, u.id, id), error: null };
+  }
+
+  // ── Phone/browser push notifications (Web Push) ──────────────────────
+  // The public key is not a secret: browsers need it to subscribe. null
+  // means push isn't set up on this deployment, and the app hides the switch.
+  @Get('push/config')
+  @ApiOperation({ summary: 'Whether phone/browser notifications are available, and the public key browsers subscribe with' })
+  pushConfig() {
+    return { data: { publicKey: this.webPush.getPublicKey() }, error: null };
+  }
+
+  @Post('push/subscriptions')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Turn on phone/browser notifications for this device' })
+  async subscribePush(@CurrentUser() u: AuthenticatedUser, @Body() dto: PushSubscriptionDto, @Headers('user-agent') userAgent?: string) {
+    await this.webPush.subscribe(u.companyId, u.id, dto, userAgent);
+  }
+
+  @Delete('push/subscriptions')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Turn off phone/browser notifications for this device' })
+  async unsubscribePush(@CurrentUser() u: AuthenticatedUser, @Body() dto: PushUnsubscribeDto) {
+    await this.webPush.unsubscribe(u.companyId, u.id, dto.endpoint);
   }
 
   @Get('preferences')

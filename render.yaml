@@ -190,6 +190,16 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false
+      # Phone/browser push notifications (Web Push). Off until both keys are
+      # set; generate the pair once from this service's Shell with:
+      #   cd /app/apps/api && node -e "console.log(require('web-push').generateVAPIDKeys())"
+      # The private key is a secret: dashboard only, never committed.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: https://m4os.com
       # WhatsApp Business Cloud API (Meta) -- the notification engine's
       # Phase 3 channel. Scaffolded (queue, templates, delivery log, webhook
       # receiver) but inert: WhatsAppService.isConfigured() gates every
