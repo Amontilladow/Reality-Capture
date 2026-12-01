@@ -1,5 +1,6 @@
 import type { QaqcPriority, QaqcStatus, QaqcRecordType } from './qaqc.api';
 import { TONE_CLASS, PRIORITY_TONE, type StatusTone } from './status-tone';
+import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 
 export const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
 
@@ -75,21 +76,13 @@ export function formatDateTime(iso?: string): string {
 // types QAQC responds (performs the inspection) instead of issuing, and
 // the construction team issues instead of responding. Confirm never
 // swaps: QAQC-in-charge confirms every record type.
-const QAQC_ROLE_SET = ['qa_qc_manager'] as const;
-const CONSTRUCTION_ROLE_SET = ['construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager'] as const;
-const ADMIN_ROLE_SET = ['company_admin', 'super_admin'] as const;
-
-export const QAQC_ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = {
-  ncr: [...QAQC_ROLE_SET, ...ADMIN_ROLE_SET],
-  sor: [...QAQC_ROLE_SET, ...ADMIN_ROLE_SET],
-  wir: [...CONSTRUCTION_ROLE_SET, ...ADMIN_ROLE_SET],
-  mir: [...CONSTRUCTION_ROLE_SET, ...ADMIN_ROLE_SET],
-};
-export const QAQC_RESPOND_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = {
-  ncr: [...CONSTRUCTION_ROLE_SET, ...ADMIN_ROLE_SET],
-  sor: [...CONSTRUCTION_ROLE_SET, ...ADMIN_ROLE_SET],
-  wir: [...QAQC_ROLE_SET, ...ADMIN_ROLE_SET],
-  mir: [...QAQC_ROLE_SET, ...ADMIN_ROLE_SET],
-};
-// Never varies by type: QAQC-in-charge confirms NCR/SOR and WIR/MIR alike.
-export const QAQC_CONFIRM_ROLES = [...QAQC_ROLE_SET, ...ADMIN_ROLE_SET] as const;
+// The same rules the server enforces (packages/types/src/qaqc-roles.ts),
+// with admins added since they may always act.
+const withAdmins = (m: Record<QaqcRecordType, readonly string[]>) => ({
+  ncr: [...m.ncr, ...QAQC_ADMIN_ROLES], sor: [...m.sor, ...QAQC_ADMIN_ROLES],
+  wir: [...m.wir, ...QAQC_ADMIN_ROLES], mir: [...m.mir, ...QAQC_ADMIN_ROLES],
+});
+export const QAQC_ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = withAdmins(QAQC_ISSUE_ROLES);
+export const QAQC_RESPOND_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = withAdmins(QAQC_RESPOND_ROLES);
+// NCR/SOR: the contractor's QA/QC; WIR/MIR: also the supervision consultant.
+export const QAQC_CONFIRM_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = withAdmins(QAQC_CONFIRM_ROLES_BY_KIND);

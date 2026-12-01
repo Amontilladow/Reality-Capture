@@ -29,14 +29,30 @@ function exactRolesOn(methodName: string): string[] | undefined {
   return Reflect.getMetadata(EXACT_ROLES_KEY, Object.getOwnPropertyDescriptor(QaqcController.prototype, methodName)!.value);
 }
 
+// Written out by hand on purpose: a change to who may act on QA/QC records
+// has to change this list too.
+const EXPECTED_ISSUE_OR_RESPOND = [
+  'qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector', 'qaqc_team_member',
+  'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager',
+  'senior_resident_engineer', 'resident_engineer', 'senior_supervision_civil_engineer', 'supervision_civil_engineer',
+  'senior_supervision_mechanical_engineer', 'supervision_mechanical_engineer', 'senior_supervision_electrical_engineer',
+  'supervision_electrical_engineer', 'senior_supervision_qaqc_engineer', 'supervision_qaqc_engineer',
+  'civil_site_inspector', 'mep_site_inspector', 'company_admin', 'super_admin',
+];
+const EXPECTED_CONFIRM = [
+  'qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector', 'qaqc_team_member',
+  'senior_resident_engineer', 'resident_engineer', 'senior_supervision_civil_engineer', 'supervision_civil_engineer',
+  'senior_supervision_mechanical_engineer', 'supervision_mechanical_engineer', 'senior_supervision_electrical_engineer',
+  'supervision_electrical_engineer', 'senior_supervision_qaqc_engineer', 'supervision_qaqc_engineer',
+  'civil_site_inspector', 'mep_site_inspector', 'company_admin', 'super_admin',
+];
+
 describe('QAQC authorization: explicit role lists, not weight thresholds', () => {
   it.each(['create', 'respond'])(
     'QaqcController.%s -- broadened to the union of QAQC + construction-team roles (per-type precision lives in QaqcService)',
     (method) => {
       const roles = exactRolesOn(method);
-      expect(roles).toEqual([
-        'qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'senior_qaqc_engineer', 'qaqc_inspector', 'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin',
-      ]);
+      expect([...roles].sort()).toEqual([...EXPECTED_ISSUE_OR_RESPOND].sort());
       // Still excludes roles that can never create/respond to ANY QAQC
       // record type, regardless of weight.
       expect(roles).not.toContain('bim_manager');
@@ -51,7 +67,7 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
 
   it('confirm (POST /qaqc/:id/confirm) -- QAQC-in-charge + admin override ONLY, for every record type, narrower than respond', () => {
     const roles = exactRolesOn('confirm');
-    expect(roles).toEqual(['qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'senior_qaqc_engineer', 'qaqc_inspector', 'company_admin', 'super_admin']);
+    expect([...roles].sort()).toEqual([...EXPECTED_CONFIRM].sort());
     // The whole point of the two-step close: none of the respond-step roles
     // can also confirm, even though they sit between qa_qc_manager and the
     // admins in COMPANY_ROLE_WEIGHT.
@@ -65,9 +81,7 @@ describe('QAQC authorization: explicit role lists, not weight thresholds', () =>
   it.each(['getAttachmentUploadUrl', 'addAttachment', 'deleteAttachment', 'addCapture'])(
     'QaqcController.%s -- attachment/photo management shares the union of issue+respond roles',
     (method) => {
-      expect(exactRolesOn(method)).toEqual([
-        'qa_qc_manager', 'qaqc_team_member', 'qaqc_engineer', 'senior_qaqc_engineer', 'qaqc_inspector', 'construction_manager', 'project_manager', 'project_director', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin',
-      ]);
+      expect([...exactRolesOn(method)!].sort()).toEqual([...EXPECTED_ISSUE_OR_RESPOND].sort());
     },
   );
 

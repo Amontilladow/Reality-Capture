@@ -389,6 +389,23 @@ describe('QaqcService', () => {
       expect((result as Record<string, unknown>).status).not.toBe('closed');
     });
 
+    it('lets the supervision consultant confirm a WIR, but never an NCR', async () => {
+      const wir = makeService((text) => {
+        if (text.includes('FROM qaqc_records q') && text.includes('WHERE q.id')) return [pendingRow({ recordType: 'wir', recordNumber: 'WIR-001' })];
+        if (text.includes('UPDATE qaqc_records')) return [pendingRow({ recordType: 'wir', status: 'closed' })];
+        return undefined;
+      });
+      const result = await wir.svc.confirm(companyId, projectId, qaqcId, 'user-3', { decision: 'confirmed' }, 'resident_engineer');
+      expect((result as Record<string, unknown>).status).toBe('closed');
+
+      const ncr = makeService((text) => {
+        if (text.includes('FROM qaqc_records q') && text.includes('WHERE q.id')) return [pendingRow()];
+        return undefined;
+      });
+      await expect(ncr.svc.confirm(companyId, projectId, qaqcId, 'user-3', { decision: 'confirmed' }, 'resident_engineer'))
+        .rejects.toBeInstanceOf(ForbiddenException);
+    });
+
     it('rejects confirming a record that is not pending_confirmation', async () => {
       const { svc } = makeService((text) => {
         if (text.includes('FROM qaqc_records q') && text.includes('WHERE q.id')) return [pendingRow({ status: 'open' })];

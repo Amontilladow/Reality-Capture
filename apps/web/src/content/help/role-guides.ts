@@ -346,4 +346,73 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   ldc_planning_engineer: [
     'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
   ],
+  senior_resident_engineer: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  resident_engineer: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  senior_supervision_civil_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_civil_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_supervision_mechanical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_mechanical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_supervision_electrical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_electrical_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_planning_manager: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_supervision_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_planning_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_supervision_qaqc_engineer: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  supervision_qaqc_engineer: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  senior_supervision_sustainability_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_sustainability_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  civil_site_inspector: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  mep_site_inspector: [
+    'understanding-qa-inspections', 'creating-a-qa-inspection', 'marking-a-snag-fixed',
+  ],
+  supervision_hse_officer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  supervision_document_controller: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  senior_sustainability_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  sustainability_engineer: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_ldc_sustainability_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
+  ldc_sustainability_engineer: [
+    'opening-reports', 'opening-the-progress-report', 'asking-platform-related-questions',
+  ],
 };

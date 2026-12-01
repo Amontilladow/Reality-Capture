@@ -792,9 +792,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/__tests__/qaqc-authorization-regression.spec.ts": {
-    "mtime": 1796142239.3480515,
-    "seen": 1796142315.5675476,
-    "ast_hash": "a51c14273cc1b7c123b62a4b65954dcb",
+    "mtime": 1796143438.1385381,
+    "seen": 1796143508.3924887,
+    "ast_hash": "c23985669943c9181fe639e03474ff7b",
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/api-key-auth.guard.spec.ts": {
@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796143025.3880374,
-    "seen": 1796143098.551501,
-    "ast_hash": "f624d6a79f792947a655e06f48251b7c",
+    "mtime": 1796143349.0999093,
+    "seen": 1796143508.3929684,
+    "ast_hash": "a2e1df7e9a5f81b4ad490cbad0bf258f",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.controller.ts": {
-    "mtime": 1796142239.3476396,
-    "seen": 1796142315.573977,
-    "ast_hash": "b21ba6f4d84d151dfeaa0c32a3b631b9",
+    "mtime": 1796143380.1413724,
+    "seen": 1796143508.3982315,
+    "ast_hash": "4cb41c60bae053b40dfb55b72dcd43e3",
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.module.ts": {
@@ -2232,15 +2232,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.service.spec.ts": {
-    "mtime": 1796055577.0824294,
-    "seen": 1796056279.4049373,
-    "ast_hash": "65dfce4e31d17f097c52ef904c262bb6",
+    "mtime": 1796143449.5606847,
+    "seen": 1796143508.3982675,
+    "ast_hash": "3f35b6cd5fc08d6cb0df1467605d63ea",
     "semantic_hash": ""
   },
   "apps/api/src/modules/qaqc/qaqc.service.ts": {
-    "mtime": 1796140930.1133978,
-    "seen": 1796141083.0367897,
-    "ast_hash": "4c3974453c801c1ff0475f71c6320688",
+    "mtime": 1796143380.1443424,
+    "seen": 1796143508.3982694,
+    "ast_hash": "d7218c8046efa700887c0a9bc018578c",
     "semantic_hash": ""
   },
   "apps/api/src/modules/reports/company-reports.controller.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796143025.3885746,
-    "seen": 1796143098.5766106,
-    "ast_hash": "c1f2f7e6d5e703b97d16f23dfc6c3cfd",
+    "mtime": 1796143349.1005745,
+    "seen": 1796143508.4111385,
+    "ast_hash": "5cb5ae72de4ef097df9445b2cd2cc78d",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796143025.3873315,
-    "seen": 1796143098.5775013,
-    "ast_hash": "23172340b613201b57edb95cabd66200",
+    "mtime": 1796143349.099141,
+    "seen": 1796143508.4133728,
+    "ast_hash": "7af6ea0d1b449df32fa62b6806b9e961",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -4746,9 +4746,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/qaqc-constants.ts": {
-    "mtime": 1796140930.113686,
-    "seen": 1796141083.0495777,
-    "ast_hash": "db9b43a65b8ed8a3840bbbc820dfcf28",
+    "mtime": 1796143402.3127775,
+    "seen": 1796143508.4135935,
+    "ast_hash": "fb0a5cf98247c26dbb2d5ad5ea07fc6e",
     "semantic_hash": ""
   },
   "apps/web/src/lib/qaqc.api.ts": {
@@ -5070,9 +5070,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/pages/QaqcDetailPage.tsx": {
-    "mtime": 1796070498.9840941,
-    "seen": 1796070661.8010032,
-    "ast_hash": "db0d778b8c4742e0d537cea4a60c2acb",
+    "mtime": 1796143402.313759,
+    "seen": 1796143508.4150016,
+    "ast_hash": "68511a6f58f23910a61e7ba6a41081cc",
     "semantic_hash": ""
   },
   "apps/web/src/pages/QaqcLandingPage.tsx": {
@@ -5340,9 +5340,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/index.ts": {
-    "mtime": 1796136789.3087351,
-    "seen": 1796137159.5732872,
-    "ast_hash": "7de300bc6465cefdf530a6bca46725a4",
+    "mtime": 1796143365.867505,
+    "seen": 1796143508.4180217,
+    "ast_hash": "2548e617b8538483979fce6832098245",
     "semantic_hash": ""
   },
   "packages/types/src/issue.types.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796143025.386677,
-    "seen": 1796143098.5807126,
-    "ast_hash": "2f8a0042955baf3ca78b6c61c27f9f4c",
+    "mtime": 1796143349.0984058,
+    "seen": 1796143508.4182754,
+    "ast_hash": "d27dd15d320a74648324c2d0aa9386aa",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {
@@ -7419,6 +7419,12 @@
     "mtime": 1796142818.009978,
     "seen": 1796142828.9161725,
     "ast_hash": "747d738a1d94e6cedac13535a631ae8a",
+    "semantic_hash": ""
+  },
+  "packages/types/src/qaqc-roles.ts": {
+    "mtime": 1796143365.867505,
+    "seen": 1796143508.4181428,
+    "ast_hash": "4acaa7f48cdba72d12291548b5ee14d4",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
