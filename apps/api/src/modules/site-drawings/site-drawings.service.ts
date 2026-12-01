@@ -133,7 +133,7 @@ export class SiteDrawingsService {
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(dto.storageKey);
     await this.assertDrawingNumberAvailable(companyId, projectId, dto.drawingNumber);
 
-    return this.db.withTenant(companyId, async (sql) => {
+    const result = await this.db.withTenant(companyId, async (sql) => {
       // An explicit value on the DTO always wins; only resolved from the
       // project's own org mapping (master spec section 4) when the human
       // left a field blank.
@@ -171,6 +171,21 @@ export class SiteDrawingsService {
 
       return { ...toSiteDrawing(updated), currentRevision: toSiteDrawingRevision(revision) };
     });
+
+    // A brand-new drawing is news for the whole project team, the same as a
+    // new revision (addRevision() below). Nobody can have muted a drawing
+    // that didn't exist yet, so every project member except the uploader
+    // is told. After the transaction commits, never inside it.
+    await this.notifyProjectMembers(companyId, projectId, userId, {
+      type: 'site_drawing_added',
+      title: `New drawing ${result.drawingNumber}: ${result.drawingTitle}`
+        + (result.currentRevision ? ` (revision ${result.currentRevision.revisionNumber})` : ''),
+      resourceType: 'site_drawing',
+      resourceId: result.id,
+      priority: 'normal',
+    });
+
+    return result;
   }
 
   // Adds a new revision to an existing drawing. The previous current
