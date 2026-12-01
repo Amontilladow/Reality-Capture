@@ -792,9 +792,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/__tests__/qaqc-authorization-regression.spec.ts": {
-    "mtime": 1796143438.1385381,
-    "seen": 1796143508.3924887,
-    "ast_hash": "c23985669943c9181fe639e03474ff7b",
+    "mtime": 1796143761.750835,
+    "seen": 1796143881.7192013,
+    "ast_hash": "3f807d4e21bb720ce1e406d233d828ac",
     "semantic_hash": ""
   },
   "apps/api/src/common/guards/api-key-auth.guard.spec.ts": {
@@ -936,9 +936,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/config/ai.config.ts": {
-    "mtime": 1796143684.7657986,
-    "seen": 1796143748.526714,
-    "ast_hash": "9cf0da7ca0f513dba78db9716ae57a22",
+    "mtime": 1796143821.5780935,
+    "seen": 1796143881.7197957,
+    "ast_hash": "9103a2285e150661a5bbed08e05eb85a",
     "semantic_hash": ""
   },
   "apps/api/src/config/app.config.ts": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/content/help/role-guides.ts": {
-    "mtime": 1796143684.766345,
-    "seen": 1796143748.5453954,
-    "ast_hash": "1266d36d9ecc2e15a1f3208896fb534d",
+    "mtime": 1796143821.5786035,
+    "seen": 1796143881.7379818,
+    "ast_hash": "fb7490dab6dc539144a89e15b60ea982",
     "semantic_hash": ""
   },
   "apps/web/src/content/help/troubleshooting.ts": {
@@ -4698,9 +4698,9 @@
     "semantic_hash": ""
   },
   "apps/web/src/lib/issue-constants.ts": {
-    "mtime": 1796143684.765017,
-    "seen": 1796143748.5462759,
-    "ast_hash": "f4aea792d88b916c0acda6e6a9f5da40",
+    "mtime": 1796143821.5775557,
+    "seen": 1796143881.738835,
+    "ast_hash": "7a9502beb4d0799dec10e85e94fe040b",
     "semantic_hash": ""
   },
   "apps/web/src/lib/issues.api.ts": {
@@ -5412,9 +5412,9 @@
     "semantic_hash": ""
   },
   "packages/types/src/user.types.ts": {
-    "mtime": 1796143684.7642226,
-    "seen": 1796143748.5495238,
-    "ast_hash": "081c9eac1c3d7ba15e2e7654b327ec84",
+    "mtime": 1796143821.5769181,
+    "seen": 1796143881.7418926,
+    "ast_hash": "4851543a5c64834f8780992d48ccde44",
     "semantic_hash": ""
   },
   "packages/types/src/workforce.types.ts": {

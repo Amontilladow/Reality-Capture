@@ -1,7 +1,7 @@
 # Graph Report - Reality-Capture  (2026-12-01)
 
 ## Corpus Check
-- 1308 files · ~927,643 words
+- 1309 files · ~927,970 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 39 file(s) not represented in the graph (top: .dxf 13, (none) 12, .example 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3b27c06a`
+- Built from commit: `a2c03d78`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1865,7 +1865,7 @@ Cohesion: 0.02
 Nodes (55): Public(), RequireFeature(), Roles(), ROLES_KEY, BulkDeleteDto, STATUS_CODE_FALLBACK, ForgotPasswordDto, GetModelUploadUrlDto (+47 more)
 
 ## Knowledge Gaps
-- **7 isolated node(s):** `RFC-2822`, `RFC-2822`, `expo/tsconfig.base`, `m4adm`, `RFC-5322` (+2 more)
+- **7 isolated node(s):** `RFC-2822`, `RFC-5322`, `RFC-6068`, `RFC-2822`, `expo/tsconfig.base` (+2 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3961 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **89 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1873,16 +1873,16 @@ Nodes (55): Public(), RequireFeature(), Roles(), ROLES_KEY, BulkDeleteDto, STATU
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `uploadAndCreateGisPrepJob()` connect `gis-prep.service.ts` to `GisPrepPage.tsx`, `prepare`, `apiPost`, `apiErrorMessage`?**
-  _High betweenness centrality (0.186) - this node is a cross-community bridge._
-- **What connects `RFC-2822`, `RFC-2822`, `expo/tsconfig.base` to the rest of the system?**
+  _High betweenness centrality (0.189) - this node is a cross-community bridge._
+- **What connects `RFC-2822`, `RFC-5322`, `RFC-6068` to the rest of the system?**
   _7 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `pipeline.py` be split into smaller, more focused modules?**
   _Cohesion score 0.03658269441401971 - nodes in this community are weakly interconnected._
 - **Why does `1. The 30 MB upload limit (implemented)` connect `prepare` to `export/__init__.py`, `gis-prep.service.ts`?**
-  _High betweenness centrality (0.186) - this node is a cross-community bridge._
+  _High betweenness centrality (0.189) - this node is a cross-community bridge._
 - **Should `create_app` be split into smaller, more focused modules?**
   _Cohesion score 0.041584158415841586 - nodes in this community are weakly interconnected._
 - **Why does `JobWorkspace` connect `export/__init__.py` to `prepare`, `convert/__init__.py`?**
-  _High betweenness centrality (0.185) - this node is a cross-community bridge._
+  _High betweenness centrality (0.180) - this node is a cross-community bridge._
 - **Should `IssuesService` be split into smaller, more focused modules?**
   _Cohesion score 0.07071887784921099 - nodes in this community are weakly interconnected._

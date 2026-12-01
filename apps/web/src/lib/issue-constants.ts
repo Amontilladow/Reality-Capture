@@ -175,6 +175,14 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   ldc_sustainability_engineer: 'LDC Sustainability / Environmental Engineer',
   tp_design_manager: 'Third-Party Design Manager',
   senior_tp_structural_engineer: 'Sr. Third-Party Structural Engineer',
+  cost_consultant_director: 'Cost Consultant Director',
+  cost_manager: 'Cost Manager',
+  senior_quantity_surveyor: 'Sr. Quantity Surveyor',
+  quantity_surveyor: 'Quantity Surveyor',
+  cost_consultant_planning_manager: 'Cost Consultant Planning Manager',
+  senior_cost_consultant_planning_engineer: 'Sr. Cost Consultant Planning Engineer',
+  cost_consultant_planning_engineer: 'Cost Consultant Planning Engineer',
+  cost_consultant_document_controller: 'Cost Consultant Document Controller',
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [

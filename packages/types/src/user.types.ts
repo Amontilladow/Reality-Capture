@@ -179,6 +179,15 @@ export const COMPANY_ROLES = [
   // positions, 'consultant_reviewer' access.
   'tp_design_manager',
   'senior_tp_structural_engineer',
+  // Cost Consultant / Quantity Surveyor (owner, Dec 2026): view only.
+  'cost_consultant_director',
+  'cost_manager',
+  'senior_quantity_surveyor',
+  'quantity_surveyor',
+  'cost_consultant_planning_manager',
+  'senior_cost_consultant_planning_engineer',
+  'cost_consultant_planning_engineer',
+  'cost_consultant_document_controller',
 ] as const;
 
 // construction_manager and project_engineer are site-facing, deliberately
@@ -402,6 +411,14 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   ldc_sustainability_engineer: 20,
   tp_design_manager: 20,
   senior_tp_structural_engineer: 20,
+  cost_consultant_director: 20,
+  cost_manager: 20,
+  senior_quantity_surveyor: 20,
+  quantity_surveyor: 20,
+  cost_consultant_planning_manager: 20,
+  senior_cost_consultant_planning_engineer: 20,
+  cost_consultant_planning_engineer: 20,
+  cost_consultant_document_controller: 20,
 };
 
 // ── Organizational categories (owner's RBAC sprint) ─────────────────────────
@@ -598,6 +615,14 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   ldc_sustainability_engineer: 'consultant_reviewer',
   tp_design_manager: 'consultant_reviewer',
   senior_tp_structural_engineer: 'consultant_reviewer',
+  cost_consultant_director: 'view_only',
+  cost_manager: 'view_only',
+  senior_quantity_surveyor: 'view_only',
+  quantity_surveyor: 'view_only',
+  cost_consultant_planning_manager: 'view_only',
+  senior_cost_consultant_planning_engineer: 'view_only',
+  cost_consultant_planning_engineer: 'view_only',
+  cost_consultant_document_controller: 'view_only',
 };
 
 // Defensive against a runtime value that isn't actually a valid CompanyRole;
@@ -815,6 +840,7 @@ export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; r
   { id: 'ldc', label: 'Lead Design Consultant', roles: ['ldc_design_director', 'ldc_design_manager', 'senior_ldc_architect', 'ldc_architect', 'senior_ldc_structural_engineer', 'ldc_structural_engineer', 'senior_ldc_mechanical_engineer', 'ldc_mechanical_engineer', 'senior_ldc_electrical_engineer', 'ldc_electrical_engineer', 'ldc_planning_manager', 'senior_ldc_planning_engineer', 'ldc_planning_engineer', 'senior_ldc_sustainability_engineer', 'ldc_sustainability_engineer', 'ldc_bim_manager', 'ldc_document_controller'] },
   { id: 'supervision', label: 'Engineer / Supervision Consultant', roles: ['senior_resident_engineer', 'resident_engineer', 'senior_supervision_civil_engineer', 'supervision_civil_engineer', 'senior_supervision_mechanical_engineer', 'supervision_mechanical_engineer', 'senior_supervision_electrical_engineer', 'supervision_electrical_engineer', 'supervision_planning_manager', 'senior_supervision_planning_engineer', 'supervision_planning_engineer', 'senior_supervision_qaqc_engineer', 'supervision_qaqc_engineer', 'senior_supervision_sustainability_engineer', 'supervision_sustainability_engineer', 'civil_site_inspector', 'mep_site_inspector', 'supervision_hse_officer', 'supervision_document_controller'] },
   { id: 'structural_checker', label: 'Third-Party Structural Checker', roles: ['tp_design_manager', 'senior_tp_structural_engineer'] },
+  { id: 'cost_consultant', label: 'Cost Consultant / Quantity Surveyor', roles: ['cost_consultant_director', 'cost_manager', 'senior_quantity_surveyor', 'quantity_surveyor', 'cost_consultant_planning_manager', 'senior_cost_consultant_planning_engineer', 'cost_consultant_planning_engineer', 'cost_consultant_document_controller'] },
 ];
 
 export function pickerGroupOf(role: CompanyRole): string | undefined {
@@ -826,4 +852,4 @@ export function pickerGroupOf(role: CompanyRole): string | undefined {
 // party's picker group id goes here; a test checks the rule for all of them.
 // Not listed on purpose: the Third-Party Structural Checker, which the owner
 // limited to a Design Manager and a Sr. Structural Engineer.
-export const PARTY_PICKER_GROUP_IDS = ['construction_team', 'view_only', 'pmc', 'ldc', 'supervision'] as const;
+export const PARTY_PICKER_GROUP_IDS = ['construction_team', 'view_only', 'pmc', 'ldc', 'supervision', 'cost_consultant'] as const;
