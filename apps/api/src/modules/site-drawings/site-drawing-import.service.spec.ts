@@ -66,7 +66,7 @@ describe('SiteDrawingImportService', () => {
   });
 
   describe('createBatch', () => {
-    const input = { storageKey: 'key', originalFilename: 'package.zip', sourceSystem: 'aconex' as const };
+    const input = { storageKey: 'company-1/documents/project-1/key.zip', originalFilename: 'package.zip', sourceSystem: 'aconex' as const };
 
     it('rejects registration when the declared storage key was never actually uploaded', async () => {
       const { svc, getObjectSize, add } = makeService([single([{ id: projectId }])]);

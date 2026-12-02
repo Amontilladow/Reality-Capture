@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, Logger, Optional } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { rankItems, localNow, isValidTimeZone, dayDiff, zonedMidnightUtc, type WorkItem, type Priority } from './priority-rules';
 import { CalendarIntegrationService, CALENDAR_PROVIDERS, type CalendarProvider } from '../workforce/calendar-integration/calendar-integration.service';
 import type { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto } from './dto/workspace.dto';
@@ -77,6 +78,7 @@ export class WorkspaceService {
   constructor(
     private readonly db: DatabaseService,
     @Optional() private readonly calendars?: CalendarIntegrationService,
+    @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
   // ── Connected calendars (Google / Outlook) ───────────────────────────────
@@ -585,15 +587,24 @@ export class WorkspaceService {
 
   // ── Search ───────────────────────────────────────────────────────────────
 
-  async search(companyId: string, userId: string, query: string) {
+  async search(companyId: string, userId: string, query: string, companyRole?: string) {
     const q = query.trim();
     if (q.length < 2) return { query: q, results: [] };
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    // Hybrid project-access policy: search never surfaces records of projects the
+    // caller cannot access (the management team sees all; applied in enforce mode).
+    const visibleIds = companyRole && this.projectAccess
+      ? await this.projectAccess.accessibleProjectIds(companyId, userId, companyRole)
+      : null;
     return this.db.withTenant(companyId, async (sql) => {
-      const sub = await this.subcontractorProjects(sql, userId);
+      const subcontractor = await this.subcontractorProjects(sql, userId);
+      const hidden = visibleIds
+        ? (await sql`SELECT id FROM projects WHERE company_id = ${companyId} AND NOT (id = ANY(${visibleIds}::uuid[]))`).map((r) => r.id as string)
+        : [];
+      const sub = [...subcontractor, ...hidden];
       const rows = await sql`
         (SELECT 'project' AS type, p.id, p.id AS project_id, p.code AS reference, p.name AS title, p.status AS status, NULL AS record_type
-          FROM projects p WHERE p.company_id = ${companyId} AND p.status <> 'archived' AND (p.name ILIKE ${like} OR p.code ILIKE ${like}) LIMIT 5)
+          FROM projects p WHERE p.company_id = ${companyId} AND p.status <> 'archived' AND NOT (p.id = ANY(${sub}::uuid[])) AND (p.name ILIKE ${like} OR p.code ILIKE ${like}) LIMIT 5)
         UNION ALL
         (SELECT 'issue', i.id, i.project_id, i.issue_number, i.title, i.status::text, NULL
           FROM issues i WHERE i.company_id = ${companyId} AND NOT (i.project_id = ANY(${sub}::uuid[])) AND (i.title ILIKE ${like} OR i.issue_number ILIKE ${like})

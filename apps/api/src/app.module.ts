@@ -60,6 +60,7 @@ import { PendingApprovalGuard } from './common/guards/pending-approval.guard';
 import { ProjectPermissionGuard } from './common/guards/project-permission.guard';
 import { CategoryActionGuard } from './common/guards/category-action.guard';
 import { TenancyGuard } from './common/guards/tenancy.guard';
+import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { SiteRoleRestrictionGuard } from './common/guards/site-role-restriction.guard';
 import { SubcontractorRfiAccessGuard } from './common/guards/subcontractor-rfi-access.guard';
 import { SectionSevenViewOnlyGuard } from './common/guards/section-seven-view-only.guard';
@@ -172,6 +173,10 @@ import gmailConfig from './config/google-gmail.config';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PendingApprovalGuard },
     { provide: APP_GUARD, useClass: TenancyGuard },
+    // Baseline project boundary: membership (or an all-projects management
+    // role) is required for any /projects/:projectId/... route. Rolled out in
+    // PROJECT_ACCESS_MODE=log first; see ProjectAccessGuard.
+    { provide: APP_GUARD, useClass: ProjectAccessGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     // Membership-based sibling to RolesGuard's weight threshold; see
     // ExactRolesGuard/@RequireExactRoles() for why QAQC NCR/SOR create/close

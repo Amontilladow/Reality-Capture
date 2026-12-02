@@ -1,5 +1,5 @@
 import { useForm } from 'react-hook-form';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { AuthLayout } from './AuthLayout';
 import { login, registerCompany } from '../../lib/auth.api';
@@ -17,6 +17,7 @@ interface FormValues {
   email: string;
   password: string;
   confirmPassword: string;
+  inviteToken: string;
 }
 
 // "Acme Contracting LLC" -> "acme-contracting-llc": the company's short
@@ -31,12 +32,16 @@ function slugify(name: string): string {
     .slice(0, 100);
 }
 
-// Creates a new company and its first account, which becomes the company's
-// Super Admin, then signs straight in. Everyone else joins afterwards by
+// Invite-only: creates a new company and its first account, which becomes the
+// company's Super Admin, then signs straight in. Needs the one-time invitation
+// token the platform operator issued for this email address. Everyone else joins afterwards by
 // invitation or the company's sign-up code.
 export default function RegisterCompany() {
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
+  // The invitation link the operator sends carries the token: /register-company?invite=<token>
+  const [searchParams] = useSearchParams();
+  const inviteFromUrl = searchParams.get('invite') ?? '';
 
   const {
     register,
@@ -45,7 +50,7 @@ export default function RegisterCompany() {
     setValue,
     getFieldState,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { slug: '' } });
+  } = useForm<FormValues>({ defaultValues: { slug: '', inviteToken: inviteFromUrl } });
 
   const mutation = useMutation({
     mutationFn: async (v: FormValues) => {
@@ -56,6 +61,7 @@ export default function RegisterCompany() {
         adminFirstName: v.firstName.trim(),
         adminLastName: v.lastName.trim(),
         adminPassword: v.password,
+        inviteToken: v.inviteToken.trim(),
       });
       return login({ email: v.email.trim(), password: v.password });
     },
@@ -68,8 +74,15 @@ export default function RegisterCompany() {
   const companyField = register('companyName', { required: 'Required', minLength: { value: 2, message: 'Too short' } });
 
   return (
-    <AuthLayout title="Register your company" subtitle="Create your company’s workspace. You’ll be its Super Admin.">
+    <AuthLayout title="Register your company" subtitle="Company registration is by invitation. Use the link or token you were sent; you’ll be the Super Admin.">
       <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4">
+        <Input
+          label="Invitation token"
+          hint="Sent to you by the platform operator. Register with the same email address the invitation was issued for."
+          autoComplete="off"
+          error={errors.inviteToken?.message}
+          {...register('inviteToken', { required: 'An invitation token is required', minLength: { value: 32, message: 'That does not look like a valid token' } })}
+        />
         <Input
           label="Company name"
           placeholder="e.g. Acme Contracting"

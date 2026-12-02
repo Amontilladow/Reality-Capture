@@ -1,4 +1,4 @@
-import { TenancyService, generateSignupCode } from './tenancy.service';
+import { TenancyService, generateSignupCode, hashInviteToken } from './tenancy.service';
 import type { DatabaseService } from '../../database/database.service';
 
 describe('generateSignupCode', () => {
@@ -59,5 +59,73 @@ describe('TenancyService self-signup code', () => {
       const svc = makeService(() => [{ signupCode: 'WXYZ6789' }]);
       await expect(svc.regenerateSignupCode(companyId)).resolves.toEqual({ signupCode: 'WXYZ6789' });
     });
+  });
+});
+
+// Invite-only company registration (finding F-04): the invitation claim must happen first,
+// atomically, and a bad/used/expired/wrong-email token must create nothing.
+describe('TenancyService.register (invite-only)', () => {
+  const dto = {
+    companyName: 'Test Co', slug: 'test-co', adminEmail: 'Owner@Example.com',
+    adminFirstName: 'Own', adminLastName: 'Er', adminPassword: 'a-long-password',
+    inviteToken: 'a'.repeat(64),
+  };
+
+  function makeService(opts: { inviteClaimed: boolean; slugTaken?: boolean }) {
+    const statements: string[] = [];
+    const sql = jest.fn((strings: TemplateStringsArray, ..._values: unknown[]) => {
+      const text = strings.join('?');
+      statements.push(text);
+      if (text.includes('UPDATE company_registration_invites') && text.includes('SET used_at')) return Promise.resolve(opts.inviteClaimed ? [{ id: 'invite-1' }] : []);
+      if (text.includes('FROM companies WHERE slug')) return Promise.resolve(opts.slugTaken ? [{ taken: 1 }] : []);
+      if (text.includes('FROM subscription_plans')) return Promise.resolve([{ id: 'plan-1' }]);
+      if (text.includes('INSERT INTO companies')) return Promise.resolve([{ id: 'company-1', name: dto.companyName }]);
+      if (text.includes('INSERT INTO users')) return Promise.resolve([{ id: 'user-1', email: 'owner@example.com', companyRole: 'super_admin' }]);
+      return Promise.resolve([]);
+    });
+    const db = { withSystemBypass: jest.fn((fn: (s: unknown) => unknown) => fn(sql)) };
+    return { svc: new TenancyService(db as unknown as DatabaseService), statements, sql };
+  }
+
+  it('rejects a missing/unknown/used/expired/wrong-email invitation with 403 and creates nothing', async () => {
+    const { svc, statements } = makeService({ inviteClaimed: false });
+    await expect(svc.register(dto)).rejects.toMatchObject({ response: { code: 'REGISTRATION_CLOSED' } });
+    expect(statements.some((s) => s.includes('INSERT INTO companies'))).toBe(false);
+    expect(statements.some((s) => s.includes('INSERT INTO users'))).toBe(false);
+  });
+
+  it('claims the invitation for the lower-cased email and by token hash only (never the raw token)', async () => {
+    const { svc, sql } = makeService({ inviteClaimed: true });
+    await svc.register(dto);
+    const claim = sql.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('SET used_at'))!;
+    const values = claim.slice(1);
+    expect(values).toContain(hashInviteToken(dto.inviteToken));
+    expect(values).toContain('owner@example.com');
+    expect(values).not.toContain(dto.inviteToken);
+  });
+
+  it('creates the company and a super_admin only after the invitation is claimed, and links the invite to it', async () => {
+    const { svc, statements } = makeService({ inviteClaimed: true });
+    const result = await svc.register(dto);
+    expect(result.user).toMatchObject({ companyRole: 'super_admin' });
+    const claimAt = statements.findIndex((s) => s.includes('SET used_at'));
+    const companyAt = statements.findIndex((s) => s.includes('INSERT INTO companies'));
+    expect(claimAt).toBeGreaterThanOrEqual(0);
+    expect(claimAt).toBeLessThan(companyAt);
+    expect(statements.some((s) => s.includes('SET used_company_id'))).toBe(true);
+  });
+
+  it('a taken slug throws 409 after the claim and before any company row (transaction rolls the claim back)', async () => {
+    const { svc, statements } = makeService({ inviteClaimed: true, slugTaken: true });
+    await expect(svc.register(dto)).rejects.toThrow(/already taken/);
+    expect(statements.some((s) => s.includes('INSERT INTO companies'))).toBe(false);
+  });
+});
+
+describe('hashInviteToken', () => {
+  it('is a deterministic 64-char hex digest that differs from the token', () => {
+    expect(hashInviteToken('x')).toBe(hashInviteToken('x'));
+    expect(hashInviteToken('x')).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashInviteToken('x')).not.toBe('x');
   });
 });

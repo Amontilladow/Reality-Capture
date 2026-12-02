@@ -68,9 +68,11 @@ export interface RegisterCompanyPayload {
   adminFirstName: string;
   adminLastName: string;
   adminPassword: string;
+  /** One-time invitation token issued by the platform operator (registration is invite-only). */
+  inviteToken: string;
 }
 
-// Public: creates the company and its first account (Super Admin). Returns
+// Public but invite-only: creates the company and its first account (Super Admin). Returns
 // no session; the page signs in with the same credentials right after.
 export function registerCompany(payload: RegisterCompanyPayload) {
   return apiPost<unknown>('/company/register', payload);

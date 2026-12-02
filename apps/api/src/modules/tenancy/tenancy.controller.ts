@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, ConflictException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { TenancyService } from './tenancy.service';
@@ -18,12 +18,11 @@ export class TenancyController {
   // the auth routes' self-signup, not the generic 100/min default.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  @ApiOperation({ summary: 'Register a new company: creates its first user as super_admin on the full-access plan (no trial)' })
+  @ApiOperation({ summary: 'Register a new company by operator invitation only: creates its first user as super_admin on the full-access plan (no trial)' })
   async register(@Body() dto: RegisterCompanyDto) {
-    // Check slug uniqueness before attempting insert
-    const existing = await this.tenancy.findBySlug(dto.slug);
-    if (existing) throw new ConflictException(`The slug "${dto.slug}" is already taken.`);
-
+    // Invite-only: the invitation is validated (and the slug checked) inside the service's
+    // transaction, AFTER the invite check, so an anonymous caller cannot probe which
+    // slugs exist and a failed attempt does not burn the invitation.
     const result = await this.tenancy.register({
       companyName: dto.companyName,
       slug: dto.slug,
@@ -31,6 +30,7 @@ export class TenancyController {
       adminFirstName: dto.adminFirstName,
       adminLastName: dto.adminLastName,
       adminPassword: dto.adminPassword,
+      inviteToken: dto.inviteToken,
     });
 
     return { data: { company: result.company, user: result.user }, error: null };

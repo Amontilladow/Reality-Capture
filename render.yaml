@@ -53,6 +53,10 @@ services:
         value: production
       - key: PORT
         value: 3000
+      # Project-level access control. 'log' records would-be denials without blocking;
+      # the owner flips to 'enforce' after reviewing logs (see docs/security).
+      - key: PROJECT_ACCESS_MODE
+        value: log
       - key: API_URL
         value: https://api.m4os.com
       - key: FRONTEND_URL

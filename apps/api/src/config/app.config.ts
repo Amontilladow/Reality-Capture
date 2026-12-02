@@ -33,6 +33,11 @@ export default registerAs('app', () => ({
   // internal secret as the AI service.
   gisPrepServiceUrl: process.env.GIS_PREP_SERVICE_URL ?? 'http://localhost:8002',
   internalServiceSecret: process.env.INTERNAL_SERVICE_SECRET ?? '',
+  // Project-level access policy (security remediation Phase 1); see
+  // common/authorization/project-access.service.ts. off | log | enforce.
+  projectAccessMode: process.env.PROJECT_ACCESS_MODE ?? 'log',
+  // Extra company roles (comma-separated) that may see every project.
+  projectAccessExtraRoles: process.env.PROJECT_ACCESS_EXTRA_ALL_ROLES ?? '',
   // Used by CredentialEncryptionService (common/crypto/) to derive the
   // AES-256-GCM key for OAuth email-integration tokens and BYO AI provider
   // credentials. No insecure fallback; the process refuses to start

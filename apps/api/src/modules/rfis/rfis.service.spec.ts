@@ -1048,7 +1048,7 @@ describe('RfisService', () => {
       const { svc, query } = makeAttachmentService({ actualSizeBytes: 1024 });
 
       await svc.addAttachment(companyId, projectId, rfiId, 'user-1', {
-        storageKey: 'key-1', filename: 'spec.pdf', sizeBytes: 1,
+        storageKey: 'company-1/rfi-attachments/project-1/key-1.pdf', filename: 'spec.pdf', sizeBytes: 1,
       });
 
       // values = [rfiId, companyId, storageKey, filename, sizeBytes, userId, kind, documentType, ...]
@@ -1060,17 +1060,17 @@ describe('RfisService', () => {
       const { svc, deleteIfExists } = makeAttachmentService({ actualSizeBytes: 6 * 1024 * 1024 });
 
       await expect(svc.addAttachment(companyId, projectId, rfiId, 'user-1', {
-        storageKey: 'key-1', filename: 'spec.pdf', sizeBytes: 1,
+        storageKey: 'company-1/rfi-attachments/project-1/key-1.pdf', filename: 'spec.pdf', sizeBytes: 1,
       })).rejects.toThrow(BadRequestException);
 
-      expect(deleteIfExists).toHaveBeenCalledWith('key-1');
+      expect(deleteIfExists).toHaveBeenCalledWith('company-1/rfi-attachments/project-1/key-1.pdf');
     });
 
     it('rejects registration when the declared storage key was never actually uploaded', async () => {
       const { svc, deleteIfExists } = makeAttachmentService({ actualSizeBytes: null });
 
       await expect(svc.addAttachment(companyId, projectId, rfiId, 'user-1', {
-        storageKey: 'key-1', filename: 'spec.pdf', sizeBytes: 1024,
+        storageKey: 'company-1/rfi-attachments/project-1/key-1.pdf', filename: 'spec.pdf', sizeBytes: 1024,
       })).rejects.toThrow(BadRequestException);
 
       expect(deleteIfExists).not.toHaveBeenCalled();
@@ -1080,7 +1080,7 @@ describe('RfisService', () => {
       const { svc, getObjectSize } = makeAttachmentService({ actualSizeBytes: 1024, wrongProject: true });
 
       await expect(svc.addAttachment(companyId, projectId, 'other-projects-rfi', 'user-1', {
-        storageKey: 'key-1', filename: 'spec.pdf', sizeBytes: 1,
+        storageKey: 'company-1/rfi-attachments/project-1/key-1.pdf', filename: 'spec.pdf', sizeBytes: 1,
       })).rejects.toThrow(NotFoundException);
 
       expect(getObjectSize).not.toHaveBeenCalled(); // never reached past the project check

@@ -25,5 +25,45 @@ minimumReleaseAgeExclude:
 # single patch-version bump (2.0.7 -> 2.0.8), not a breaking change.
 overrides:
   proxy-addr: '>=2.0.8'
+  # Security remediation phase 1 (2026-12-02): patch/minor bumps WITHIN the same major for
+  # advisories reported by `pnpm audit`. Each selector is major-scoped (never crosses a major).
+  # Majors that need owner approval (nodemailer, sharp, xlsx, zod, @nestjs/core, react-router,
+  # tar, minimatch, file-type) are deliberately NOT here; see the remediation report.
+  'multer@2': '>=2.5.0 <3'
+  'body-parser@1': '>=1.20.9 <2'
+  'undici@8': '>=8.12.2 <9'
+  'qs@6': '>=6.16.1 <7'
+  'engine.io@6': '>=6.6.12 <7'
+  'ws@8': '>=8.23.0 <9'
+  'ws@7': '>=7.5.14 <8'
+  'ws@6': '>=6.2.7 <7'
+  'follow-redirects@1': '>=1.16.2 <2'
+  'lodash@4': '>=4.17.24 <5'
+  'js-yaml@3': '>=3.15.2 <4'
+  'js-yaml@4': '>=4.3.2 <5'
+  'brace-expansion@1': '>=1.1.21 <2'
+  'brace-expansion@2': '>=2.1.7 <3'
+  'brace-expansion@5': '>=5.0.12 <6'
+  'cross-spawn@7': '>=7.1.0 <8'
+  'cross-spawn@6': '>=6.0.7 <7'
+  'glob@10': '>=10.5.0 <11'
+  'nanoid@3': '>=3.3.18 <4'
+  'postcss@8': '>=8.5.23 <9'
+  'browserslist@4': '>=4.28.7 <5'
+  'source-map-js@1': '>=1.2.2 <2'
+  'terser@5': '>=5.51.3 <6'
+  'compression@1': '>=1.8.2 <2'
+  '@tiptap/core@3': '>=3.30.5 <4'
+  'prosemirror-view@1': '>=1.42.3 <2'
+  'fast-xml-parser@5': '>=5.12.1 <6'
+  'picomatch@4': '>=4.0.5 <5'
+  'fast-uri@3': '>=3.1.9 <4'
+  'tmp@0.2': '>=0.2.6 <0.3'
+  'ajv@8': '>=8.20.0 <9'
+  'handlebars@4': '>=4.7.10 <5'
+  'piscina@4': '>=4.9.4 <5'
+  'uuid@11': '>=11.1.1 <12'
+  'baseline-browser-mapping@2': '>=2.11.0 <3'
+  'react-router-dom@6': '>=6.30.6 <7'
 patchedDependencies:
   pdf-parse@2.4.5: patches/pdf-parse@2.4.5.patch

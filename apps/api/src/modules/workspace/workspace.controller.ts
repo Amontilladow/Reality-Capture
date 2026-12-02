@@ -84,7 +84,7 @@ export class WorkspaceController {
 
   @Get('search')
   async search(@CurrentUser() u: AuthenticatedUser, @Query('q') q = '') {
-    return { data: await this.svc.search(u.companyId, u.id, q.slice(0, 100)), error: null };
+    return { data: await this.svc.search(u.companyId, u.id, q.slice(0, 100), u.companyRole), error: null };
   }
 }
 
