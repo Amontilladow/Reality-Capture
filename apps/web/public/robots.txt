@@ -1,6 +1,31 @@
 # "/" is the real public marketing page (see PublicLandingPage.tsx) and is
 # fine to crawl/index. Everything else is either behind login or a private,
-# token-gated share link meant for one recipient, never for discovery.
+# token-gated share link meant for one recipient, never for discovery --
+# this file blocks crawling those routes, same as before, but it is never
+# the thing actually protecting them: every one of them still requires a
+# real login or a signed token server-side regardless of what a crawler is
+# told to do here.
+#
+# The paths below are additionally allowed because the homepage ITSELF
+# needs them: a bare "Disallow: /" also matches /assets/*.js, /assets/*.css
+# and every image the homepage loads (favicon, OG image, the hero photos,
+# the logo), which would have blocked Googlebot from fetching the very
+# resources it needs to render the page it's allowed to crawl -- defeating
+# the "/" Allow above for exactly the content that Allow exists for. This
+# is the minimum, exhaustive list of first-party static paths the
+# homepage (PublicLandingPage.tsx, BrandPanel.tsx, index.html) actually
+# references today; it is NOT a general "allow all assets" rule, and a
+# future homepage asset outside these paths needs its own Allow line here.
 User-agent: *
 Allow: /$
+Allow: /assets/
+Allow: /favicon.png
+Allow: /apple-touch-icon.png
+Allow: /manifest.webmanifest
+Allow: /og-image.png
+Allow: /logo-mark.png
+Allow: /branding/reality-capture-hero-dark.webp
+Allow: /branding/reality-capture-hero-light.webp
 Disallow: /
+
+Sitemap: https://www.m4os.com/sitemap.xml

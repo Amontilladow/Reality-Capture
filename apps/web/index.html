@@ -36,8 +36,12 @@
          canonical can only point at the app's root, not the current route
          -- there is no server-rendered alternative to deep-link to anyway,
          since every other route requires a login redirect or is a private,
-         token-gated share link (never meant for public discovery). -->
-    <link rel="canonical" href="https://m4os.com/" />
+         token-gated share link (never meant for public discovery).
+         www is the preferred host (the apex already 301s here; this canonical
+         must agree with that redirect, not contradict it) -- every other
+         absolute m4os.com URL on this page (OG/Twitter image, JSON-LD below)
+         uses the same host for the same reason. -->
+    <link rel="canonical" href="https://www.m4os.com/" />
 
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -58,12 +62,39 @@
     <meta property="og:site_name" content="Reality Capture" />
     <meta property="og:title" content="Reality Capture by M4OS" />
     <meta property="og:description" content="Intelligent reality capture, engineering automation, and a unified source of truth for construction projects." />
-    <meta property="og:image" content="https://m4os.com/og-image.png?v=2" />
-    <meta property="og:url" content="https://m4os.com/" />
+    <meta property="og:image" content="https://www.m4os.com/og-image.png?v=2" />
+    <meta property="og:url" content="https://www.m4os.com/" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Reality Capture by M4OS" />
     <meta name="twitter:description" content="Intelligent reality capture, engineering automation, and a unified source of truth for construction projects." />
-    <meta name="twitter:image" content="https://m4os.com/og-image.png?v=2" />
+    <meta name="twitter:image" content="https://www.m4os.com/og-image.png?v=2" />
+
+    <!-- Organization + SoftwareApplication structured data (SEO Phase 1):
+         a direct, structured "what is this" signal for Google, independent
+         of the rendered page text. sameAs is deliberately omitted, not an
+         empty array, until an official external profile (LinkedIn, etc.)
+         actually exists to link to -- see the Brand Discoverability audit. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "M4OS",
+        "url": "https://www.m4os.com/",
+        "logo": "https://www.m4os.com/logo-mark.png"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Reality Capture by M4OS",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "Reality Capture by M4OS — intelligent reality capture, engineering automation, and a unified source of truth for construction projects.",
+        "url": "https://www.m4os.com/",
+        "publisher": { "@type": "Organization", "name": "M4OS" }
+      }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
