@@ -32,6 +32,7 @@ import numpy as np
 import pypdfium2 as pdfium
 import pytest
 
+from app.services import drawing_vision
 from app.services.drawing_vision import (
     MAX_GRID_DETECTION_LONG_SIDE_PX,
     GridRegion,
@@ -39,6 +40,8 @@ from app.services.drawing_vision import (
     TextRun,
     detect_title_block_candidates,
     grid_detection_scale,
+    indra_ocr_cropped_image,
+    indra_whole_page_ocr,
     native_text_runs_in_region,
     ocr_cropped_image,
     pdf_rect_to_pixel_run,
@@ -219,6 +222,101 @@ class TestPdfRectToPixelRun:
     def test_strips_surrounding_whitespace_from_the_text(self):
         run = pdf_rect_to_pixel_run('  Rev: C  ', (0.0, 0.0, 10.0, 10.0), page_height_pt=100.0, scale=1.0)
         assert run.text == 'Rev: C'
+
+
+class FakeIndraLine:
+    """Stands in for indra_ocr.pipeline.Line (box, text, conf) -- a real
+    model is neither available nor wanted in this suite; these tests only
+    need to confirm this module's OWN mapping/aggregation logic, not
+    Indra's recognition quality (that's Indra's own test suite's job)."""
+    def __init__(self, box, text, conf):
+        self.box = box
+        self.text = text
+        self.conf = conf
+
+
+class FakeIndraConverter:
+    """Stands in for the object _load_indra() returns: real code calls
+    conv.ocr(gray) (conv.ocr is the loaded OrtOCR instance, itself
+    callable -- see indra_ocr.document.Converter's own `ocr` attribute).
+    Records every gray array `.ocr` was called with and always returns
+    the same canned lines, so a test can assert both the mapped TextRuns
+    AND that the real crop/page array was actually what got passed
+    through."""
+    def __init__(self, lines):
+        self.lines = lines
+        self.calls: list[np.ndarray] = []
+        self.ocr = self._ocr
+
+    def _ocr(self, gray):
+        self.calls.append(gray)
+        return type('FakePage', (), {
+            'lines': self.lines,
+            'text': '\n'.join(ln.text for ln in self.lines),
+        })()
+
+
+class TestDeepOcrFallbackTier:
+    def test_indra_ocr_cropped_image_maps_lines_into_text_runs_at_the_right_offset(self, monkeypatch):
+        fake = FakeIndraConverter([FakeIndraLine([10.0, 20.0, 110.0, 40.0], 'S-101', 0.97)])
+        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+
+        crop = np.zeros((50, 150), dtype=np.uint8)
+        runs = indra_ocr_cropped_image(crop, offset_left=500, offset_top=300)
+
+        assert len(fake.calls) == 1
+        assert fake.calls[0] is crop  # no re-binarization: handed straight to Indra
+        assert runs == [TextRun(text='S-101', left=510, top=320, width=100, height=20, conf=97.0, method='ocr')]
+
+    def test_indra_ocr_cropped_image_drops_blank_lines(self, monkeypatch):
+        fake = FakeIndraConverter([FakeIndraLine([0.0, 0.0, 10.0, 10.0], '   ', 0.9)])
+        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        assert indra_ocr_cropped_image(np.zeros((10, 10), np.uint8), 0, 0) == []
+
+    def test_indra_ocr_cropped_image_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
+        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
+        assert indra_ocr_cropped_image(np.zeros((10, 10), np.uint8), 0, 0) == []
+
+    def test_indra_whole_page_ocr_averages_confidence_on_a_zero_to_one_scale(self, monkeypatch):
+        fake = FakeIndraConverter([
+            FakeIndraLine([0.0, 0.0, 10.0, 10.0], 'Drawing No: S-101', 0.9),
+            FakeIndraLine([0.0, 20.0, 10.0, 30.0], 'Rev: C', 0.7),
+        ])
+        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        text, confidence = indra_whole_page_ocr(np.zeros((40, 10), np.uint8))
+        assert text == 'Drawing No: S-101\nRev: C'
+        assert confidence == pytest.approx(0.8)  # matches whole_page_ocr()'s own 0-1 contract, not TextRun.conf's 0-100 one
+
+    def test_indra_whole_page_ocr_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
+        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
+        assert indra_whole_page_ocr(np.zeros((10, 10), np.uint8)) == ('', 0.0)
+
+    def test_load_indra_caches_a_failure_and_never_retries_it_within_the_same_process(self, monkeypatch):
+        # _load_indra()'s own module-level singleton state, not the two
+        # engine functions above: confirms a broken/missing install is
+        # only ever logged once per process, matching this module's
+        # "degrade gracefully, never crash the request" discipline for an
+        # optional capability.
+        monkeypatch.setattr(drawing_vision, '_indra_converter', None)
+        monkeypatch.setattr(drawing_vision, '_indra_load_failed', False)
+        calls = {'n': 0}
+
+        def fail_to_import():
+            calls['n'] += 1
+            raise ModuleNotFoundError('indra_ocr')
+
+        import builtins
+        real_import = builtins.__import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == 'indra_ocr':
+                fail_to_import()
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, '__import__', fake_import)
+        assert drawing_vision._load_indra() is None
+        assert drawing_vision._load_indra() is None
+        assert calls['n'] == 1  # the second call hit the cached failure, not a second import attempt
 
 
 def load_fixture_page(filename):
