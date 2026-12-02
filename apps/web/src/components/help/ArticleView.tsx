@@ -2,18 +2,47 @@ import type { ReactNode } from 'react';
 import { Alert } from '../ui/Alert';
 import type { HelpArticle } from '../../content/help';
 import { getRelatedArticles } from '../../content/help';
+import { DIFFICULTY_LABELS, getDifficulty, readingMinutes } from '../../content/help/learning';
+import { VIDEO_CHAPTERS } from '../../content/help/video';
 import { slugifySectionTitle } from './article-sections';
 
 // Renders the brief's 16-field article template: but only the fields a
 // given article actually has.
-export function ArticleView({ article, onOpenArticle }: { article: HelpArticle; onOpenArticle: (slug: string) => void }) {
+interface ArticleViewProps {
+  article: HelpArticle;
+  onOpenArticle: (slug: string) => void;
+  completed?: boolean;
+  onToggleCompleted?: (slug: string) => void;
+  previous?: HelpArticle;
+  next?: HelpArticle;
+  onBackToLearningCenter?: () => void;
+  onWatchChapter?: (chapterId: string) => void;
+}
+
+export function ArticleView({ article, onOpenArticle, completed, onToggleCompleted, previous, next, onBackToLearningCenter, onWatchChapter }: ArticleViewProps) {
   const related = getRelatedArticles(article);
+  const level = getDifficulty(article);
+  const chapter = article.videoChapter ? VIDEO_CHAPTERS.find((c) => c.id === article.videoChapter) : undefined;
 
   return (
     <article className="space-y-6">
       <header>
+        {onBackToLearningCenter && (
+          <button type="button" onClick={onBackToLearningCenter} className="text-xs text-blueprint hover:text-blueprint-hover mb-4">
+            ← Back to the Learning Center
+          </button>
+        )}
         <h1 className="text-xl font-semibold text-ink-100">{article.title}</h1>
         <p className="text-sm text-ink-300 mt-2">{article.summary}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <span className={`badge ${level === 'beginner' ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn'}`}>{DIFFICULTY_LABELS[level]}</span>
+          <span className="text-ink-500">{readingMinutes(article)} min read</span>
+          {chapter && onWatchChapter && (
+            <button type="button" onClick={() => onWatchChapter(chapter.id)} className="badge bg-blueprint/15 text-blueprint hover:bg-blueprint/25">
+              ▶ Watch: {chapter.title}
+            </button>
+          )}
+        </div>
       </header>
 
       {article.notYetAvailable && (
@@ -24,6 +53,23 @@ export function ArticleView({ article, onOpenArticle }: { article: HelpArticle; 
 
       {article.whatItDoes && (
         <Section title="What this feature does"><p>{article.whatItDoes}</p></Section>
+      )}
+      {article.screenshots && article.screenshots.length > 0 && (
+        <Section title="What it looks like">
+          <div className="space-y-4">
+            {article.screenshots.map((shot) => (
+              <figure key={shot.file}>
+                <img
+                  src={`/learning/screens/${shot.file}`}
+                  alt={shot.alt}
+                  loading="lazy"
+                  className="w-full rounded-lg border border-base-600"
+                />
+                <figcaption className="text-xs text-ink-500 mt-2">{shot.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </Section>
       )}
       {article.whenToUse && (
         <Section title="When to use it"><p>{article.whenToUse}</p></Section>
@@ -64,6 +110,9 @@ export function ArticleView({ article, onOpenArticle }: { article: HelpArticle; 
       {article.howToTrackProgress && (
         <Section title="How to track progress"><p>{article.howToTrackProgress}</p></Section>
       )}
+      {article.practicalExample && (
+        <Section title="Practical example"><p>{article.practicalExample}</p></Section>
+      )}
       {article.commonMistakes && article.commonMistakes.length > 0 && (
         <Section title="Common mistakes">
           <ul className="list-disc pl-6 space-y-2">{article.commonMistakes.map((s, i) => <li key={i}>{s}</li>)}</ul>
@@ -95,6 +144,37 @@ export function ArticleView({ article, onOpenArticle }: { article: HelpArticle; 
             ))}
           </ul>
         </Section>
+      )}
+
+      {(onToggleCompleted || previous || next) && (
+        <footer className="pt-4 border-t border-base-600 space-y-4">
+          {onToggleCompleted && (
+            <button
+              type="button"
+              onClick={() => onToggleCompleted(article.slug)}
+              aria-pressed={Boolean(completed)}
+              className={completed ? 'btn-secondary' : 'btn-primary'}
+            >
+              {completed ? '✓ Completed (select to undo)' : 'Mark as complete'}
+            </button>
+          )}
+          {(previous || next) && (
+            <nav aria-label="Tutorial navigation" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {previous ? (
+                <button type="button" onClick={() => onOpenArticle(previous.slug)} className="panel p-4 text-left hover:bg-base-700 transition-colors">
+                  <div className="text-xs text-ink-500">← Previous</div>
+                  <div className="text-sm text-ink-100">{previous.title}</div>
+                </button>
+              ) : <span />}
+              {next ? (
+                <button type="button" onClick={() => onOpenArticle(next.slug)} className="panel p-4 text-left sm:text-right hover:bg-base-700 transition-colors">
+                  <div className="text-xs text-ink-500">Next →</div>
+                  <div className="text-sm text-ink-100">{next.title}</div>
+                </button>
+              ) : <span />}
+            </nav>
+          )}
+        </footer>
       )}
     </article>
   );

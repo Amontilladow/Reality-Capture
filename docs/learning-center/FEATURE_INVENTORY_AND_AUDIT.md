@@ -1,0 +1,63 @@
+# Learning Center: Feature Inventory, Tutorial Audit and Video
+
+Status date: 2026-12-02. Branch: `claude/learning-center-update`. Not merged, not deployed.
+Source of truth: the application code and a running local build (same commit) with a synthetic tenant. Production (m4os.com) was not touched.
+
+## 1. Result summary
+
+1. Existing tutorials audited: 132 (13 categories, plus role guides for 232 company roles).
+2. Existing tutorials edited: 7 articles in 5 files (getting-started, user-management, dashboard-projects, drawings-documents, faq): corrected log-out and sidebar wording, the "Project team" path, and notes that Documents, Transmittals and QA Inspections are not in the sidebar.
+3. New tutorials written and checked against the running app: 20 (Site Drawing Hub 8, QA/QC 3, Reality Capture and BIM 5, Engineering Tools/GIS 2, My Workspace 2). New total: 152 articles, 18 categories.
+4. Obsolete tutorials removed: 0.
+5. Existing tutorials not walked step by step: the remainder. For those, every quoted UI label was machine-checked against source (117 articles; real mismatches verified by hand and fixed). They are classed "label-checked, not yet verified end to end". This is an explicit coverage gap, not a pass.
+6. Video: 5:01, 1920x1080, H.264/AAC, English narration (offline Piper voice), English subtitles (soft track, SRT and WebVTT), 6 chapters.
+
+## 2. Feature inventory (current app)
+
+Project: Overview; Site drawings (Site Drawing Hub); Floor plans; Issues; QA/QC (NCR, SOR, WIR, MIR); RFIs; Snagging.
+Reporting: Progress report; Reports; Risk; Calendar.
+Reality capture: BIM models (IFC upload, 3D viewer); BuildLens captures; BuildLens timeline.
+Engineering tools: GIS preparation (DXF checks, DRM/ADM profiles).
+Other: AI assistant; My tasks; My saved items; Messages; Workforce; Settings (AI provider, Email; admin: Company settings, SharePoint); Help and training.
+Hidden from navigation but routable: Submittals, Transmittals, QA Inspections, Documents. Subcontractors see only RFIs and "NCRs & SORs".
+
+## 3. Feature to tutorial map
+
+| Feature | Tutorials | Status |
+|---|---|---|
+| Site drawings | 8 in category "Site Drawing Hub" | New, verified in app |
+| QA/QC records | 3 in "QA/QC" | New, verified in app |
+| BIM models and viewer | 2 | New, verified in app |
+| BuildLens captures, timeline | 2 | New, limited to what the pages state (no captures seeded) |
+| GIS preparation | 2 | New, verified; statuses other than "Blocked" not observed |
+| My tasks, calendar, saved items | 2 | New |
+| Overview, navigation, getting started | existing | Edited |
+| Issues, RFIs, Snagging, Floor plans, Reports, Risk | existing | Label-checked only |
+| SharePoint, Workforce, Messages | existing | Label-checked only; recommend a follow-up pass |
+
+## 4. Learning Center (route `/projects/help`)
+
+Featured walkthrough with player; learning path with progress; recently viewed; topic cards with level, reading time and video flag; search over title, keywords, summary, category and body; detail pages with screenshots, practical example, completion toggle and Previous/Next; `?chapter=` deep-links seek the video. Progress is stored per user in browser storage. The page sits behind the existing authenticated route.
+
+## 5. Video
+
+Files in `apps/web/public/learning/`: `reality-capture-walkthrough.mp4` (20.5 MB), `.en.srt`, `.en.vtt`, poster JPG. Rebuild with `tools/learning-video` (see its README). Chapters: Introduction 0:04, Dashboard and navigation 0:28, Site drawings 1:11, Issues/RFIs/QA-QC 2:42, Models/GIS/reports 3:18, Getting help 4:21.
+Sign-in happens behind the title card, so credentials never appear on screen. All data is synthetic.
+
+## 6. QA executed
+
+1. Web unit tests: 38 files, 216 tests, all passed (includes 11 new Learning Center tests).
+2. TypeScript: 0 errors. ESLint on changed files: clean. `vite build`: succeeded.
+3. Runtime check at 1920x1080, 820x1180 and 390x844: landing, video metadata (duration 300.96 s, one subtitle track, no autoplay), no horizontal overflow, zero console errors, zero HTTP 4xx/5xx.
+4. Search, open article, mark complete, Next navigation: passed (desktop). Play, captions showing, chapter seek: passed.
+5. A design-rule test (8px spacing grid) failed on first run; fixed.
+Not executed: automated end-to-end suite in CI, screen-reader audit, cross-browser (Chromium only), production check.
+
+## 7. Known limitations
+
+1. The video asset is public static content (served like other app assets), not access-controlled.
+2. The BIM viewer fetches its worker from unpkg at runtime; the recording used a local shim because the sandbox blocks unpkg.
+3. Video recorded from a local build of the same commit, not m4os.com.
+4. Revision-history highlight is missing in the video (the history is shown and narrated).
+5. BuildLens pages show empty states in the video (no captures were seeded).
+6. Narration is synthetic (offline Piper voice); replace with a human recording if preferred.

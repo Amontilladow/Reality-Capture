@@ -14,6 +14,7 @@ export function slugifySectionTitle(title: string): string {
 export function getArticleSectionTitles(article: HelpArticle): string[] {
   const titles: string[] = [];
   if (article.whatItDoes) titles.push('What this feature does');
+  if (article.screenshots?.length) titles.push('What it looks like');
   if (article.whenToUse) titles.push('When to use it');
   if (article.whoCanUse) titles.push('Who can use it');
   if (article.requiredPermissions) titles.push('Required permissions');
@@ -25,6 +26,7 @@ export function getArticleSectionTitles(article: HelpArticle): string[] {
   if (article.whoIsNotified) titles.push('Who is notified');
   if (article.reviewEditApproveClose) titles.push('Who can review, edit, approve, or close the record');
   if (article.howToTrackProgress) titles.push('How to track progress');
+  if (article.practicalExample) titles.push('Practical example');
   if (article.commonMistakes?.length) titles.push('Common mistakes');
   if (article.troubleshootingSteps?.length) titles.push('Troubleshooting');
   if (article.relatedSlugs?.length) titles.push('Related articles');

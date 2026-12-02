@@ -14,6 +14,11 @@ import { notificationsEmailArticles } from './notifications-email';
 import { aiAssistantArticles } from './ai-assistant';
 import { userManagementArticles } from './user-management';
 import { dashboardProjectsArticles } from './dashboard-projects';
+import { siteDrawingHubArticles } from './site-drawing-hub';
+import { realityCaptureArticles } from './reality-capture';
+import { qaqcArticles } from './qaqc';
+import { engineeringToolsArticles } from './engineering-tools';
+import { myWorkspaceArticles } from './my-workspace';
 
 export * from './types';
 
@@ -24,6 +29,11 @@ export const ALL_HELP_ARTICLES: HelpArticle[] = [
   ...faqArticles,
   ...troubleshootingArticles,
   ...dashboardProjectsArticles,
+  ...siteDrawingHubArticles,
+  ...realityCaptureArticles,
+  ...qaqcArticles,
+  ...engineeringToolsArticles,
+  ...myWorkspaceArticles,
   ...floorPlansArticles,
   ...issuesSnaggingArticles,
   ...rfiArticles,
@@ -69,33 +79,40 @@ export function getArticlesForRole(companyRole: CompanyRole | undefined): HelpAr
 // articles).
 export interface HelpSearchResult {
   article: HelpArticle;
-  // Which field matched, for lightweight result context; not used for
-  // ranking beyond the order below (title match first, then keyword,
-  // then summary).
-  matchedOn: 'title' | 'keyword' | 'summary' | 'category';
+  // Which field matched, for lightweight result context; the result order
+  // is title first, then keyword, summary, category, then body text.
+  matchedOn: 'title' | 'keyword' | 'summary' | 'category' | 'content';
+}
+
+// Every word of the query must appear somewhere in the article (feature
+// name, module, task wording, keywords or body), so "register drawing"
+// finds the tutorial that says "Registering a single drawing" and "upload
+// ifc" finds the BIM upload tutorial.
+function articleBody(a: HelpArticle): string {
+  return [
+    a.whatItDoes, a.whenToUse, ...(a.steps ?? []), ...(a.prerequisites ?? []), ...(a.infoToEnter ?? []),
+    a.practicalExample, ...(a.commonMistakes ?? []),
+  ].filter(Boolean).join(' ').toLowerCase();
 }
 
 export function searchHelpArticles(rawQuery: string): HelpSearchResult[] {
   const query = rawQuery.trim().toLowerCase();
   if (!query) return [];
+  const words = query.split(/\s+/).filter(Boolean);
+  const ranked: Record<HelpSearchResult['matchedOn'], HelpSearchResult[]> = { title: [], keyword: [], summary: [], category: [], content: [] };
 
-  const results: HelpSearchResult[] = [];
   for (const article of ALL_HELP_ARTICLES) {
-    if (article.title.toLowerCase().includes(query)) {
-      results.push({ article, matchedOn: 'title' });
-      continue;
-    }
-    if (article.keywords?.some((k) => k.toLowerCase().includes(query))) {
-      results.push({ article, matchedOn: 'keyword' });
-      continue;
-    }
-    if (article.summary.toLowerCase().includes(query)) {
-      results.push({ article, matchedOn: 'summary' });
-      continue;
-    }
-    if (HELP_CATEGORY_LABELS[article.category].toLowerCase().includes(query)) {
-      results.push({ article, matchedOn: 'category' });
-    }
+    const title = article.title.toLowerCase();
+    const keywords = (article.keywords ?? []).join(' ').toLowerCase();
+    const summary = article.summary.toLowerCase();
+    const category = HELP_CATEGORY_LABELS[article.category].toLowerCase();
+    const all = `${title} ${keywords} ${summary} ${category} ${articleBody(article)}`;
+    if (!words.every((w) => all.includes(w))) continue;
+    if (title.includes(query)) ranked.title.push({ article, matchedOn: 'title' });
+    else if (keywords.includes(query)) ranked.keyword.push({ article, matchedOn: 'keyword' });
+    else if (summary.includes(query)) ranked.summary.push({ article, matchedOn: 'summary' });
+    else if (category.includes(query)) ranked.category.push({ article, matchedOn: 'category' });
+    else ranked.content.push({ article, matchedOn: 'content' });
   }
-  return results;
+  return [...ranked.title, ...ranked.keyword, ...ranked.summary, ...ranked.category, ...ranked.content];
 }

@@ -17,7 +17,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     whenToUse: 'Start here on your first visit, or any time you want a refresher on how the platform fits together.',
     whoCanUse: 'Every signed-in user.',
     steps: [
-      'Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, AI Provider, Email Integration, Help & Training) and, once you open a project, that project\'s own modules.',
+      'Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, My workspace, and at the bottom Help & training and Settings, which holds AI provider and Email integration) and, once you open a project, that project\'s own modules, grouped as Overview, Project, Reporting & insights, Reality capture, Engineering tools, AI assistant and My workspace.',
       'Browse this Help Centre by category on the left, or use the search box at the top to jump straight to an article.',
       'If you are new, read "Logging In", "Understanding Your Account", and "Navigating the Platform" next.',
     ],
@@ -54,7 +54,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     title: 'Resetting your password',
     summary: 'How to reset your password if you\'ve forgotten it, or get help from your admin.',
     whatItDoes: 'Lets you set a new password yourself by email, or have your company admin generate a reset link for you.',
-    whoCanUse: 'Any user, for their own account (self-service). Company admins and super admins can also generate a reset link for someone else from Team & Permissions.',
+    whoCanUse: 'Any user, for their own account (self-service). If you cannot reset it yourself, ask your company admin for help.',
     steps: [
       'Self-service: on the login page, select "Forgot password?"',
       'Enter your email address and submit.',
@@ -64,7 +64,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     afterSubmission: 'Your password is updated immediately; sign in with the new password.',
     commonMistakes: ['The reset link expires after a limited time — request a new one if it no longer works.'],
     troubleshootingSteps: [
-      { problem: 'No reset email arrives', likelyCause: 'Delivery issue, or the email isn\'t the one your account uses.', fix: 'Check your spam folder, confirm the email address, and if it still doesn\'t arrive, ask your company admin to generate a reset link for you directly from Team & Permissions.' },
+      { problem: 'No reset email arrives', likelyCause: 'Delivery issue, or the email isn\'t the one your account uses.', fix: 'Check your spam folder, confirm the email address, and if it still doesn\'t arrive, ask your company admin for help.' },
     ],
     relatedSlugs: ['logging-in'],
     keywords: ['password', 'reset', 'forgot password'],
@@ -73,16 +73,16 @@ export const gettingStartedArticles: HelpArticle[] = [
     slug: 'understanding-your-account',
     category: 'getting-started',
     title: 'Understanding your account',
-    summary: 'Where to see your own name, email, and how to sign out.',
-    whatItDoes: 'The bottom of the left sidebar always shows your name and email, with a "Sign out" button underneath.',
+    summary: 'Where to see your own name, email, and how to log out.',
+    whatItDoes: 'The bottom of the left sidebar always shows your name and email, with a "Log out" button underneath.',
     whoCanUse: 'Every signed-in user.',
     steps: [
       'Look at the bottom of the left sidebar at any time to confirm which account you\'re signed in as.',
-      'Select "Sign out" there to end your session.',
+      'Select "Log out" there to end your session.',
     ],
     commonMistakes: ['There is currently no page to edit your own name, email, or avatar — those are set when your account is created or invited, and changed by your company admin if needed.'],
     relatedSlugs: ['understanding-your-role', 'understanding-your-organization'],
-    keywords: ['account', 'profile', 'sign out', 'logout'],
+    keywords: ['account', 'profile', 'sign out', 'log out', 'logout'],
   },
   {
     slug: 'understanding-your-organization',
@@ -123,7 +123,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     category: 'getting-started',
     title: 'Navigating the platform',
     summary: 'How the left sidebar and top header work, on desktop and mobile.',
-    whatItDoes: 'The left sidebar is the main way to move around: company-wide sections when you\'re not inside a project, and that project\'s own modules (Captures, Floor Plans, Issues, Snagging, RFIs, Submittals, Transmittals, QA Inspections, Documents, Progress Report, Reports, BIM Models, BuildLens, AI Assistant, Risk) once you are.',
+    whatItDoes: 'The left sidebar is the main way to move around: company-wide sections when you\'re not inside a project, and that project\'s own modules once you are. Inside a project the sidebar is grouped: Overview; Project (Site drawings, Floor plans, Issues, QA/QC, RFIs, Snagging); Reporting & insights (Progress report, Reports, Risk, Calendar); Reality capture (BIM models, BuildLens captures, BuildLens timeline); Engineering tools (GIS preparation); AI assistant; and My workspace. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.',
     whoCanUse: 'Every signed-in user — which modules actually appear in a project depends on your access.',
     steps: [
       'On desktop, the sidebar is always visible on the left.',
