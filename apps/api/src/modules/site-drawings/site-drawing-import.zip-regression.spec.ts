@@ -126,7 +126,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
           { text: 'Rev: B', left: 10, top: 40, width: 60, height: 20, conf: 100, method: 'native' },
           { text: 'Title: Ground Floor Plan', left: 10, top: 70, width: 220, height: 20, conf: 100, method: 'native' },
         ])],
-        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null,
+        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
       },
       // S-201: a title block AND a separate revision-history table --
       // the real documented false-match pattern. Must not contaminate
@@ -147,7 +147,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
             { text: 'Title: Foundation Plan', left: 10, top: 170, width: 220, height: 20, conf: 100, method: 'native' },
           ]),
         ],
-        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null,
+        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
       },
       // M-301: scanned -- no native text at all, title block recovered
       // only via targeted OCR on its own region.
@@ -160,7 +160,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
           { text: 'Rev:', left: 10, top: 40, width: 35, height: 20, conf: 93, method: 'ocr' },
           { text: 'A', left: 50, top: 40, width: 15, height: 20, conf: 93, method: 'ocr' },
         ])],
-        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null,
+        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
       },
       // E-401: title block has NO revision at all; its own, separate
       // revision-history table supplies it as supplementary (UNVERIFIED)
@@ -177,7 +177,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
             { text: '15-04-2026', left: 70, top: 230, width: 70, height: 15, conf: 95, method: 'native' },
           ]),
         ],
-        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null,
+        wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
       },
     ];
     let callIndex = 0;

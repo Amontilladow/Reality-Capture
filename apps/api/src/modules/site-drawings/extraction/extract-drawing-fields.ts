@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { ExtractedDrawingFields } from '@engineeringos/types';
 import { StorageService } from '../../storage/storage.service';
-import { AiClientService } from '../../ai-client/ai-client.service';
+import { AiClientService, type DrawingExtractionResult } from '../../ai-client/ai-client.service';
 import { extractTitleBlockFields, extractTitleBlockFieldsFromCells } from './title-block-extractor';
 import { buildPseudoTableFromTextRuns, type TextRun } from './text-run-structure';
 import { applyFieldVerification, extractSupplementaryRevisionFromHistoryTable, fillMissingFieldsFromSupplementarySources } from './verification';
@@ -12,7 +12,7 @@ const logger = new Logger('extractDrawingFields');
 // Drawing Identification Engine replacement): one structured log line
 // per file is enough to answer, from real data rather than a guess, how
 // often each path actually runs and how confident its results are.
-function logExtractionOutcome(label: string, path: 'title-block-region' | 'whole-page' | 'none', fields: ExtractedDrawingFields | null): void {
+function logExtractionOutcome(label: string, path: 'title-block-region' | 'whole-page' | 'none' | 'title-block-region-deep' | 'whole-page-deep' | 'none-deep', fields: ExtractedDrawingFields | null): void {
   logger.log(
     `Extraction for "${label}": path=${path}, confidence=${fields?.confidence ?? 'n/a'}, `
     + `hasDrawingNumber=${Boolean(fields?.drawingNumber)}, hasRevision=${Boolean(fields?.revisionNumber)}, hasTitle=${Boolean(fields?.drawingTitle)}`,
@@ -75,7 +75,49 @@ function regionSource(runs: TextRun[]): 'embedded_text' | 'ocr' {
 // service's own whole-page OCR text only if it computed one) -- the
 // same "whole page is the last resort, never the primary strategy"
 // structure this pipeline has always had.
-//
+function matchFieldsFromStructuredResult(
+  result: DrawingExtractionResult,
+): { fields: ExtractedDrawingFields; path: 'title-block-region' | 'whole-page' } | null {
+  let titleBlockFields: ExtractedDrawingFields | null = null;
+  let titleBlockRegionIndex = -1;
+  for (let i = 0; i < result.regions.length; i++) {
+    const region = result.regions[i];
+    if (region.runs.length === 0) continue;
+    const table = buildPseudoTableFromTextRuns(region.runs);
+    const candidate = extractTitleBlockFieldsFromCells(table, regionSource(region.runs));
+    if (candidate && (!titleBlockFields || candidate.confidence > titleBlockFields.confidence)) {
+      titleBlockFields = candidate;
+      titleBlockRegionIndex = i;
+    }
+  }
+
+  if (titleBlockFields) {
+    let fields = titleBlockFields;
+    // A still-missing revision number can be filled from ANOTHER region
+    // that looks like a genuine revision-history table (never overriding
+    // the title block's own value -- see
+    // extractSupplementaryRevisionFromHistoryTable()'s and
+    // fillMissingFieldsFromSupplementarySources()'s own comments on why
+    // this precedence is structural, not a confidence comparison).
+    if (!fields.revisionNumber) {
+      for (let i = 0; i < result.regions.length; i++) {
+        if (i === titleBlockRegionIndex) continue;
+        const table = buildPseudoTableFromTextRuns(result.regions[i].runs);
+        const hint = extractSupplementaryRevisionFromHistoryTable(table);
+        if (hint) {
+          fields = fillMissingFieldsFromSupplementarySources(fields, { revisionNumber: hint });
+          break;
+        }
+      }
+    }
+    return { fields: applyFieldVerification(fields), path: 'title-block-region' };
+  }
+
+  const wholePage = extractTitleBlockFields(result.wholePageNativeText, 'embedded_text')
+    ?? (result.wholePageOcrText ? extractTitleBlockFields(result.wholePageOcrText, 'ocr') : null);
+  return wholePage ? { fields: applyFieldVerification(wholePage), path: 'whole-page' } : null;
+}
+
 // Shared by SiteDrawingImportProcessor (a bulk ZIP/PDF import) and
 // SiteDrawingsService.extractFields() (a single manual upload via
 // "Register a drawing") -- same pipeline either way, so a drawing read
@@ -104,45 +146,30 @@ export async function extractDrawingFieldsFromUrl(
     const result = await aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1);
     pageCount = result.pageCount;
 
-    let titleBlockFields: ExtractedDrawingFields | null = null;
-    let titleBlockRegionIndex = -1;
-    for (let i = 0; i < result.regions.length; i++) {
-      const region = result.regions[i];
-      if (region.runs.length === 0) continue;
-      const table = buildPseudoTableFromTextRuns(region.runs);
-      const candidate = extractTitleBlockFieldsFromCells(table, regionSource(region.runs));
-      if (candidate && (!titleBlockFields || candidate.confidence > titleBlockFields.confidence)) {
-        titleBlockFields = candidate;
-        titleBlockRegionIndex = i;
-      }
-    }
+    const matched = matchFieldsFromStructuredResult(result);
+    fields = matched?.fields ?? null;
+    logExtractionOutcome(label, matched?.path ?? 'none', fields);
 
-    if (titleBlockFields) {
-      fields = titleBlockFields;
-      // A still-missing revision number can be filled from ANOTHER
-      // region that looks like a genuine revision-history table (never
-      // overriding the title block's own value -- see
-      // extractSupplementaryRevisionFromHistoryTable()'s and
-      // fillMissingFieldsFromSupplementarySources()'s own comments on
-      // why this precedence is structural, not a confidence comparison).
-      if (!fields.revisionNumber) {
-        for (let i = 0; i < result.regions.length; i++) {
-          if (i === titleBlockRegionIndex) continue;
-          const table = buildPseudoTableFromTextRuns(result.regions[i].runs);
-          const hint = extractSupplementaryRevisionFromHistoryTable(table);
-          if (hint) {
-            fields = fillMissingFieldsFromSupplementarySources(fields, { revisionNumber: hint });
-            break;
-          }
-        }
+    // Deep-OCR fallback tier: retried only when NOTHING above found a
+    // plausible drawing number at all -- the fast, free common case never
+    // pays for this. This is "the original extractor didn't work" made
+    // concrete: an old/degraded scan or a hand-annotated revision table
+    // that pytesseract's targeted crop OCR genuinely can't read any
+    // better, no matter how the region was cropped. A second ai-service
+    // call redoes the same detection with a slower, CPU-heavier OCR
+    // engine (datalab-to/indra: built-in rotation/skew correction, real
+    // handwriting support) instead of Tesseract, and the result is run
+    // through the EXACT SAME matching/verification logic above -- never a
+    // separate, duplicated path to drift out of sync with it.
+    if (!fields) {
+      try {
+        const deepResult = await aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1, true);
+        const deepMatched = matchFieldsFromStructuredResult(deepResult);
+        fields = deepMatched?.fields ?? null;
+        logExtractionOutcome(label, deepMatched ? `${deepMatched.path}-deep` : 'none-deep', fields);
+      } catch (err) {
+        logger.warn(`Deep-OCR fallback failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
       }
-      fields = applyFieldVerification(fields);
-      logExtractionOutcome(label, 'title-block-region', fields);
-    } else {
-      const wholePage = extractTitleBlockFields(result.wholePageNativeText, 'embedded_text')
-        ?? (result.wholePageOcrText ? extractTitleBlockFields(result.wholePageOcrText, 'ocr') : null);
-      fields = wholePage ? applyFieldVerification(wholePage) : null;
-      logExtractionOutcome(label, fields ? 'whole-page' : 'none', fields);
     }
   } catch (err) {
     logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);

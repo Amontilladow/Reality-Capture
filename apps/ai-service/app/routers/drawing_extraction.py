@@ -10,6 +10,8 @@ from app.services.drawing_vision import (
     detect_title_block_candidates,
     detect_title_block_region_from_native_text,
     grid_detection_scale,
+    indra_ocr_cropped_image,
+    indra_whole_page_ocr,
     native_text_runs_in_region,
     ocr_cropped_image,
     pdf_rect_to_pixel_run,
@@ -40,6 +42,15 @@ class DrawingExtractionRequest(BaseModel):
     # /ocr/extract-text endpoint this replaces.
     pdf_url: str
     page: int = 1
+    # Deep-OCR fallback tier: apps/api sets this only on a RETRY, after its
+    # own plausibility check found nothing usable in a first, normal
+    # (pytesseract-based) pass's result -- never on a first attempt. When
+    # true, every OCR invocation below (per-region crop, whole-page
+    # last-resort) uses indra_ocr_cropped_image/indra_whole_page_ocr
+    # instead of ocr_cropped_image/whole_page_ocr; native-text handling is
+    # completely unaffected either way, since a region with its own native
+    # text never needed OCR of either kind.
+    deep_ocr: bool = False
 
 
 class TextRunWire(BaseModel):
@@ -87,6 +98,13 @@ class DrawingExtractionResponse(BaseModel):
     # primary strategy. None when not attempted.
     whole_page_ocr_text: str | None = None
     whole_page_ocr_confidence: float | None = None
+    # True only when req.deep_ocr was set AND Indra actually loaded and ran
+    # (never true just because it was requested) -- apps/api logs this so
+    # "how often does the deep tier even engage, versus silently fall back
+    # because the model failed to load" is answerable from real data, the
+    # same discipline extract-drawing-fields.ts's own logExtractionOutcome()
+    # already applies to the rest of this pipeline.
+    deep_ocr_used: bool = False
 
 
 @router.post("/extract-structured", response_model=DrawingExtractionResponse)
@@ -157,6 +175,9 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
     # docstring for the real incident this covers.
     candidates += detect_title_block_region_from_native_text(native_runs)
 
+    crop_ocr_fn = indra_ocr_cropped_image if req.deep_ocr else ocr_cropped_image
+    deep_ocr_used = False
+
     regions: list[RegionWire] = []
     for region in candidates:
         runs = native_text_runs_in_region(native_runs, region)
@@ -164,7 +185,9 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
             crop_margins, offset_left, offset_top = region_crop_margins_pt(region, official_scale, page_width_pt, page_height_pt)
             crop_bitmap = page.render(scale=official_scale, grayscale=True, crop=crop_margins)
             crop_gray = render_page_to_grayscale(crop_bitmap.to_pil())
-            runs = ocr_cropped_image(crop_gray, offset_left, offset_top)
+            runs = crop_ocr_fn(crop_gray, offset_left, offset_top)
+            if req.deep_ocr and runs:
+                deep_ocr_used = True
         regions.append(RegionWire(
             left=region.left, top=region.top, width=region.width, height=region.height,
             runs=[TextRunWire(text=r.text, left=r.left, top=r.top, width=r.width, height=r.height, conf=r.conf, method=r.method) for r in runs],
@@ -180,7 +203,10 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         # real memory-vs-quality tradeoff accepted deliberately, only on
         # a path that is rare by construction and was already a "worst
         # case" cost in this pipeline's design.
-        whole_page_ocr_text, whole_page_ocr_confidence = whole_page_ocr(detection_gray)
+        whole_fn = indra_whole_page_ocr if req.deep_ocr else whole_page_ocr
+        whole_page_ocr_text, whole_page_ocr_confidence = whole_fn(detection_gray)
+        if req.deep_ocr and whole_page_ocr_text:
+            deep_ocr_used = True
 
     return DrawingExtractionResponse(
         page_count=page_count,
@@ -191,4 +217,5 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         whole_page_native_text=whole_page_native_text,
         whole_page_ocr_text=whole_page_ocr_text,
         whole_page_ocr_confidence=whole_page_ocr_confidence,
+        deep_ocr_used=deep_ocr_used,
     )

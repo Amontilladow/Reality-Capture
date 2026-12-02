@@ -58,6 +58,7 @@ interface DrawingExtractionWireResponse {
   whole_page_native_text: string;
   whole_page_ocr_text?: string | null;
   whole_page_ocr_confidence?: number | null;
+  deep_ocr_used?: boolean;
 }
 
 export interface DrawingExtractionRegion {
@@ -90,6 +91,10 @@ export interface DrawingExtractionResult {
   // any text at all; null when not attempted (the common case).
   wholePageOcrText: string | null;
   wholePageOcrConfidence: number | null;
+  // True only on a deep-OCR retry (extractDrawingStructure's own
+  // deepOcr param) where the deep engine (datalab-to/indra) actually
+  // loaded and produced something -- always false on a normal call.
+  deepOcrUsed: boolean;
 }
 
 /**
@@ -229,12 +234,26 @@ export class AiClientService {
    * this maps its snake_case response onto this app's normal camelCase
    * convention explicitly, same as every DB row mapper in this codebase
    * already does for its own external shape.
+   *
+   * deepOcr: set by extract-drawing-fields.ts only on a RETRY, after a
+   * first normal call already came back with nothing a plausible drawing
+   * number could be matched against -- never on a first attempt. Asks
+   * the AI service to redo every OCR step (never native-text handling,
+   * which needs no OCR either way) with its slower, CPU-heavier deep-OCR
+   * engine (datalab-to/indra: built-in rotation/skew correction and real
+   * handwriting support), aimed at old/degraded scans and hand-annotated
+   * revision tables the fast pytesseract-based pass has no way to read
+   * better no matter how the region was cropped. A longer timeout than
+   * the normal 30s: loading Indra's model for the first time in this AI
+   * service process (lazy, cached after that -- see drawing_vision.py's
+   * _load_indra()) and its own CPU-only inference are both slower than
+   * the fast path's Tesseract call.
    */
-  async extractDrawingStructure(companyId: string, projectId: string, pdfUrl: string, page = 1): Promise<DrawingExtractionResult> {
+  async extractDrawingStructure(companyId: string, projectId: string, pdfUrl: string, page = 1, deepOcr = false): Promise<DrawingExtractionResult> {
     const resp = await firstValueFrom(
       this.http.post<DrawingExtractionWireResponse>(`${this.baseUrl}/drawings/extract-structured`, {
-        company_id: companyId, project_id: projectId, pdf_url: pdfUrl, page,
-      }, { timeout: 30_000, headers: this.authHeaders }),
+        company_id: companyId, project_id: projectId, pdf_url: pdfUrl, page, deep_ocr: deepOcr,
+      }, { timeout: deepOcr ? 90_000 : 30_000, headers: this.authHeaders }),
     );
     const data = resp.data;
     return {
@@ -252,6 +271,7 @@ export class AiClientService {
       wholePageNativeText: data.whole_page_native_text,
       wholePageOcrText: data.whole_page_ocr_text ?? null,
       wholePageOcrConfidence: data.whole_page_ocr_confidence ?? null,
+      deepOcrUsed: data.deep_ocr_used ?? false,
     };
   }
 

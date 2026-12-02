@@ -17,7 +17,7 @@ describe('extractDrawingFields', () => {
     const storage = { getReadUrl: jest.fn().mockResolvedValue('https://signed.example/abc.pdf') } as unknown as StorageService;
     const fullResult: DrawingExtractionResult = {
       pageCount: 1, pageWidth: 2000, pageHeight: 1500, pageRotationDegrees: 0,
-      regions: [], wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null,
+      regions: [], wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
       ...result,
     };
     const aiClient = { extractDrawingStructure: jest.fn().mockResolvedValue(fullResult) } as unknown as AiClientService;
@@ -225,5 +225,96 @@ describe('extractDrawingFields', () => {
 
     expect(result.fields).toBeNull();
     expect(result.pageCount).toBe(3);
+  });
+
+  describe('deep-OCR fallback tier', () => {
+    // Covers the retry orchestration this tier adds: NEVER called on a
+    // first attempt that already found plausible fields, called EXACTLY
+    // ONCE as a retry when it didn't, with deepOcr=true, and run through
+    // the identical matching/verification logic as a normal result. The
+    // deep engine's own recognition quality is apps/ai-service's own
+    // concern (test_drawing_vision.py); this only covers when apps/api
+    // decides to ask for it at all.
+    function makeTwoCallDeps(first: Partial<DrawingExtractionResult>, second: Partial<DrawingExtractionResult>) {
+      const storage = { getReadUrl: jest.fn().mockResolvedValue('https://signed.example/abc.pdf') } as unknown as StorageService;
+      const base: DrawingExtractionResult = {
+        pageCount: 1, pageWidth: 2000, pageHeight: 1500, pageRotationDegrees: 0,
+        regions: [], wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
+      };
+      const aiClient = {
+        extractDrawingStructure: jest.fn()
+          .mockResolvedValueOnce({ ...base, ...first })
+          .mockResolvedValueOnce({ ...base, ...second }),
+      } as unknown as AiClientService;
+      return { storage, aiClient };
+    }
+
+    it('retries with deep OCR when the first pass found nothing plausible at all, and uses its result', async () => {
+      const { storage, aiClient } = makeTwoCallDeps(
+        { regions: [], wholePageNativeText: 'illegible scan, nothing a normal pass could match' },
+        {
+          deepOcrUsed: true,
+          regions: [{
+            left: 0, top: 0, width: 150, height: 100,
+            runs: [
+              { text: 'Drawing No: S-101', left: 10, top: 10, width: 150, height: 20, conf: 92, method: 'ocr' },
+              { text: 'Rev: C', left: 10, top: 40, width: 60, height: 20, conf: 90, method: 'ocr' },
+            ],
+          }],
+        },
+      );
+
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'old-scan.pdf');
+
+      expect(result.fields?.drawingNumber).toBe('S-101');
+      expect(result.fields?.revisionNumber).toBe('C');
+      expect(aiClient.extractDrawingStructure).toHaveBeenCalledTimes(2);
+      expect(aiClient.extractDrawingStructure).toHaveBeenNthCalledWith(1, 'company-1', 'project-1', 'https://signed.example/abc.pdf', 1);
+      expect(aiClient.extractDrawingStructure).toHaveBeenNthCalledWith(2, 'company-1', 'project-1', 'https://signed.example/abc.pdf', 1, true);
+    });
+
+    it('never retries with deep OCR when the first pass already found plausible fields', async () => {
+      const { storage, aiClient } = makeDeps({
+        regions: [{
+          left: 0, top: 0, width: 150, height: 100,
+          runs: [{ text: 'Drawing No: S-101', left: 10, top: 10, width: 150, height: 20, conf: 100, method: 'native' }],
+        }],
+      });
+
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'S-101.pdf');
+
+      expect(result.fields?.drawingNumber).toBe('S-101');
+      expect(aiClient.extractDrawingStructure).toHaveBeenCalledTimes(1);
+    });
+
+    it('still returns null gracefully when the deep-OCR retry ALSO finds nothing', async () => {
+      const { storage, aiClient } = makeTwoCallDeps(
+        { regions: [], wholePageNativeText: 'nothing' },
+        { regions: [], wholePageNativeText: 'still nothing, even from the deep pass' },
+      );
+
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'unreadable.pdf');
+
+      expect(result.fields).toBeNull();
+      expect(aiClient.extractDrawingStructure).toHaveBeenCalledTimes(2);
+    });
+
+    it('degrades to a null result, not a thrown error, when the deep-OCR retry call itself fails', async () => {
+      const storage = { getReadUrl: jest.fn().mockResolvedValue('https://signed.example/abc.pdf') } as unknown as StorageService;
+      const base: DrawingExtractionResult = {
+        pageCount: 1, pageWidth: 2000, pageHeight: 1500, pageRotationDegrees: 0,
+        regions: [], wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
+      };
+      const aiClient = {
+        extractDrawingStructure: jest.fn()
+          .mockResolvedValueOnce(base)
+          .mockRejectedValueOnce(new Error('ai-service timed out loading the deep-OCR model')),
+      } as unknown as AiClientService;
+
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'slow.pdf');
+
+      expect(result.fields).toBeNull();
+      expect(result.pageCount).toBe(1); // the first call's own page count still reported
+    });
   });
 });

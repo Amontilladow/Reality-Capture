@@ -49,6 +49,18 @@ ENV M4ADM_DWG_MEMORY_MB=150 \
     M4ADM_MAX_DXF_MB=18
 RUN pip install --no-cache-dir -r requirements.txt
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+# Pre-downloads the deep-OCR fallback tier's model weights (drawing_vision.py's
+# indra_ocr_cropped_image/indra_whole_page_ocr) at build time, in the exact
+# math=False configuration _load_indra() actually requests at runtime --
+# so the first real deep-OCR request in production never blocks on a live
+# Hugging Face fetch. This does NOT change this tier's runtime memory cost:
+# _load_indra() still only loads the model into THIS PROCESS's own memory
+# lazily, on the first request that actually needs it (see that function's
+# own comment on why) -- it only avoids paying for the download twice (once
+# here, again at runtime) and removes a network dependency from the request
+# path. Indra is loaded only this once, here, to populate its cache; the
+# service itself never imports it at startup.
+RUN python -c "import indra_ocr; indra_ocr.load(math=False)"
 # GIS Preparation engine in its OWN virtualenv: its pinned dependencies
 # (pydantic, numpy, shapely, pyproj, ezdxf) must not change this service's.
 # routers/gis_prep.py runs it as a separate, memory-capped process.

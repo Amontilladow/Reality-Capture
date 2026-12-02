@@ -38,6 +38,25 @@ pypdfium2==4.30.0
 # container (0.5 CPU/512MB, shared with torch+sentence-transformers)
 # has no use for and no room to spare on.
 opencv-python-headless==4.10.0.84
+# Deep-OCR fallback tier only (drawing_vision.py's indra_ocr_cropped_image/
+# indra_whole_page_ocr), never the primary extraction path: a CPU-only
+# ONNX Runtime OCR engine (datalab-to/indra) with built-in rotation/skew
+# correction and real handwriting support, both of which pytesseract
+# above has none of -- exactly the gap on an old scanned sheet or a
+# hand-annotated revision table that a second, better-but-slower pass
+# exists to cover. Lazily loaded on first use (see _load_indra()), never
+# at startup: its ONNX Runtime session plus model weights are real
+# additional resident memory on top of this container's own hard 512MB
+# cap (the Dockerfile pre-downloads the weights at build time so that
+# first use doesn't also pay for a live Hugging Face fetch, but it does
+# not reduce the runtime memory cost once loaded -- see that file's
+# comment). Code is Apache-2.0; the model weights it downloads are a
+# separate, modified OpenRAIL-M license (free for research/personal use
+# and startups under $5M funding/revenue, not for competing with
+# Datalab's own API) -- confirm this still fits before relying on it in
+# production, the same licensing diligence already done for pypdfium2
+# vs PyMuPDF above.
+indra-ocr==1.2.0
 python-docx==1.1.2
 boto3==1.34.110
 numpy==1.26.4

@@ -85,6 +85,7 @@ function mockExtraction(
     wholePageNativeText: opts.nativeText ?? '',
     wholePageOcrText: opts.ocrText ?? null,
     wholePageOcrConfidence: opts.ocrText ? 0.8 : null,
+    deepOcrUsed: false,
   };
   (aiClient.extractDrawingStructure as jest.Mock).mockResolvedValue(result);
 }

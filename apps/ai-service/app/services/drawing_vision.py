@@ -120,6 +120,52 @@ OVERSIZED_CANDIDATE_AREA_FRACTION = 0.5
 
 RunMethod = Literal['native', 'ocr']
 
+# Deep-OCR fallback tier (indra_ocr_cropped_image/indra_whole_page_ocr
+# below): a second, slower, more accurate CPU OCR engine (datalab-to/indra),
+# tried only when the fast pytesseract-based pass above already ran and
+# apps/api's own plausibility check (does this region contain a real
+# drawing number?) found nothing usable in its result -- never the first
+# thing tried, for the same reason whole-page OCR isn't: it costs real
+# time and, here, real resident memory this 512MB container does not have
+# to spare on every request. Indra's own first-class features (rotation/
+# skew correction, handwriting) are exactly what pytesseract above lacks,
+# so this is aimed squarely at old/degraded scans and hand-annotated
+# revision tables -- the cases the fast path was never going to recover
+# regardless of how the title-block region was cropped or binarized.
+_indra_converter = None
+_indra_load_failed = False
+
+
+def _load_indra():
+    """Lazily loads and caches ONE Indra OCR converter for this process's
+    whole lifetime -- never at import time or service startup, only on the
+    first actual deep-OCR request, so the common case (every request that
+    never needs this tier) pays nothing for it, not even the model's own
+    resident memory. Returns None (logging once, not on every call) if the
+    package or its model weights can't be loaded at all, so a deep-OCR
+    request degrades to "no better result" rather than crashing the whole
+    extraction request -- same "never guess, never throw past a missing
+    optional capability" discipline as the rest of this module.
+
+    math=False: a title block or revision-history table never contains
+    mathematical notation, and skipping it shrinks both the model download
+    and the loaded model's own memory footprint for no loss of accuracy on
+    what this tier is actually used for. threads=1 matches this
+    container's own OMP_NUM_THREADS/MKL_NUM_THREADS=1 discipline (see the
+    Dockerfile): on a 0.5 CPU container, more worker threads than the
+    container can ever actually run concurrently only adds memory and
+    context-switch cost, never real throughput."""
+    global _indra_converter, _indra_load_failed
+    if _indra_converter is not None or _indra_load_failed:
+        return _indra_converter
+    try:
+        import indra_ocr
+        _indra_converter = indra_ocr.load(threads=1, math=False)
+    except Exception:
+        logger.exception("deep-OCR fallback: could not load indra-ocr; this tier will be skipped")
+        _indra_load_failed = True
+    return _indra_converter
+
 
 @dataclass
 class TextRun:
@@ -450,6 +496,52 @@ def ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) 
             conf=float(conf), method='ocr',
         ))
     return runs
+
+
+def indra_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
+    """The deep-OCR tier's equivalent of ocr_cropped_image() above -- same
+    signature, same already-cropped-and-rendered-by-the-caller contract, so
+    the router can swap engines for a retried request without touching
+    anything else about how a region is found or rendered. Returns []
+    (never raises) if Indra couldn't be loaded at all (see _load_indra()),
+    so a deep-OCR request that can't actually get a better engine falls
+    through exactly like a region that OCR'd to nothing always has.
+
+    Deliberately skips this module's own _binarize_for_ocr(): Indra's own
+    recognizer is trained end-to-end on real scans (its own stated job is
+    rotated/skewed/light-on-dark real-world pages), and handing it an
+    already-hard-thresholded Otsu image -- tuned for Tesseract's own
+    expectations -- risks throwing away exactly the faint, uneven
+    handwritten or old-scan ink this tier exists to recover."""
+    conv = _load_indra()
+    if conv is None:
+        return []
+    page = conv.ocr(gray_crop)
+    return [
+        TextRun(
+            text=line.text.strip(),
+            left=offset_left + round(line.box[0]), top=offset_top + round(line.box[1]),
+            width=round(line.box[2] - line.box[0]), height=round(line.box[3] - line.box[1]),
+            conf=round(line.conf * 100, 1),  # Indra reports 0-1; rescaled to this module's existing 0-100 convention (see pdf_rect_to_pixel_run's own comment)
+            method='ocr',
+        )
+        for line in page.lines
+        if line.text.strip()
+    ]
+
+
+def indra_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
+    """The deep-OCR tier's equivalent of whole_page_ocr() above -- same
+    last-resort, whole-page contract. Returns ('', 0.0), never raises, if
+    Indra couldn't be loaded."""
+    conv = _load_indra()
+    if conv is None:
+        return '', 0.0
+    page = conv.ocr(gray)
+    if not page.lines:
+        return '', 0.0
+    confidence = sum(line.conf for line in page.lines) / len(page.lines)
+    return page.text, confidence
 
 
 def _binarize_for_ocr(gray_crop: np.ndarray) -> np.ndarray:
