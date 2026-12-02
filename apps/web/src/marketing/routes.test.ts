@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARKETING_PAGES } from './pages';
+import { MARKETING_PAGES, publishedPages } from './pages';
 import { PRIVATE_PREFIXES } from './seo';
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, rel), 'utf8');
@@ -19,7 +19,7 @@ describe('render.yaml routing matches App.tsx', () => {
   const topLevel = (p: string) => '/' + p.split('/').filter(Boolean)[0];
 
   it('every top-level App.tsx route has a rewrite rule', () => {
-    const marketing = new Set(MARKETING_PAGES.map((p) => p.path));
+    const marketing = new Set(publishedPages().map((p) => p.path));
     for (const p of appPaths) {
       if (p === '/') continue;
       const top = topLevel(p);
@@ -28,6 +28,13 @@ describe('render.yaml routing matches App.tsx', () => {
       if (p.split('/').filter(Boolean).length > 1 && !marketing.has(p)) {
         expect(sources.includes(`${top}/*`), `no ${top}/* rewrite for ${p}`).toBe(true);
       }
+    }
+  });
+
+  it('unpublished drafts have no route, no rewrite and no App.tsx entry', () => {
+    for (const p of MARKETING_PAGES.filter((x) => x.draft)) {
+      expect(sources).not.toContain(p.path);
+      expect(app).not.toContain(`path="${p.path}"`);
     }
   });
 

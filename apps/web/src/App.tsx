@@ -12,7 +12,6 @@ import { useAuthStore } from './store/auth.store';
 import PublicLandingPage from './pages/PublicLandingPage';
 import Login from './pages/auth/Login';
 const ProductPage = lazy(() => import('./pages/marketing/ProductPage'));
-const AboutPage = lazy(() => import('./pages/marketing/AboutPage'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
@@ -121,7 +120,6 @@ export default function App() {
       <Routes>
         {/* Public marketing pages (prerendered at build time; registry in marketing/pages.ts) */}
         <Route path="/product" element={<ProductPage />} />
-        <Route path="/about" element={<AboutPage />} />
 
         {/* Public / auth routes */}
         <Route path="/login" element={<Login />} />

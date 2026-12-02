@@ -39,16 +39,16 @@ try {
   await writeFile(path.join(dist, 'app-shell.html'), entry.buildAppShellHtml(template));
   await writeFile(path.join(dist, '404.html'), entry.build404Html(template));
 
-  for (const page of entry.MARKETING_PAGES) {
+  for (const page of entry.publishedPages()) {
     const html = entry.buildPageHtml(template, page, entry.renderMarketingPage(page.path));
     const out = page.path === '/' ? path.join(dist, 'index.html') : path.join(dist, page.path, 'index.html');
     await mkdir(path.dirname(out), { recursive: true });
     await writeFile(out, html);
-    console.log(`prerendered ${page.path} -> ${path.relative(root, out)} (${page.indexable ? 'indexable' : 'noindex draft'})`);
+    console.log(`prerendered ${page.path} -> ${path.relative(root, out)} (${page.indexable ? 'indexable' : 'noindex'})`);
   }
 
-  await writeFile(path.join(dist, 'robots.txt'), entry.buildRobotsTxt(entry.MARKETING_PAGES));
-  await writeFile(path.join(dist, 'sitemap.xml'), entry.buildSitemapXml(entry.MARKETING_PAGES));
+  await writeFile(path.join(dist, 'robots.txt'), entry.buildRobotsTxt(entry.publishedPages()));
+  await writeFile(path.join(dist, 'sitemap.xml'), entry.buildSitemapXml(entry.publishedPages()));
   console.log('wrote robots.txt, sitemap.xml, app-shell.html, 404.html');
 } finally {
   await server.close();

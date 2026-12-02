@@ -445,9 +445,6 @@ services:
         source: /product
         destination: /product/index.html
       - type: rewrite
-        source: /about
-        destination: /about/index.html
-      - type: rewrite
         source: /login
         destination: /app-shell.html
       - type: rewrite

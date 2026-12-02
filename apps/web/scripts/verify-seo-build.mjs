@@ -89,7 +89,7 @@ for (const loc of locs) {
 
 // ---- status codes (emulated Render routing)
 const expect = [
-  ['/', 200], ['/product', 200], ['/about', 200], ['/sitemap.xml', 200], ['/robots.txt', 200],
+  ['/', 200], ['/product', 200], ['/about', 404], ['/about/index.html', 404], ['/sitemap.xml', 200], ['/robots.txt', 200],
   ['/login', 200], ['/signup', 200], ['/projects', 200], ['/projects/abc/issues', 200], ['/rfi/external/tok', 200],
   ['/does-not-exist', 404], ['/product/nope', 404], ['/random/deep/path', 404], ['/sitemap2.xml', 404], ['/.env', 404], ['/api', 404],
 ];
@@ -120,8 +120,17 @@ for (const p of ['/', '/product']) {
     if (b['@type'] === 'BreadcrumbList') check(`jsonld ${p}: breadcrumb items are absolute URLs`, b.itemListElement.every((i) => i.item.startsWith('https://m4os.com/')));
   }
 }
-const about = await (await fetch(base + '/about')).text();
-check('draft /about is noindex and excluded from sitemap and robots allow list', /noindex, nofollow/.test(about) && !locs.some((l) => l.endsWith('/about')) && !/Allow: \/about/.test(robots));
+check('draft /about is unpublished: not built, not in sitemap, not in robots', !(await exists(path.join(dist, 'about', 'index.html'))) && !locs.some((l) => l.endsWith('/about')) && !/^\s*(Allow|Disallow):\s*\/about/im.test(robots));
+// ---- build hygiene: nothing unintended is published
+import { readdir } from 'node:fs/promises';
+async function walk(d) { const out = []; for (const e of await readdir(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) out.push(...(await walk(p))); else out.push(p); } return out; }
+const files = (await walk(dist)).map((f) => path.relative(dist, f));
+check('dist: no source maps', !files.some((f) => f.endsWith('.map')));
+check('dist: no env, key, pem or backup files', !files.some((f) => /(^|\/)\.env|\.pem$|\.key$|\.bak$|\.sql$|\.log$/i.test(f)));
+const htmlFiles = files.filter((f) => f.endsWith('.html')).sort();
+check('dist: only the expected HTML files exist', JSON.stringify(htmlFiles) === JSON.stringify(['404.html', 'app-shell.html', 'index.html', 'product/index.html']), htmlFiles.join(' '));
+const sitemapPaths = locs.map((l) => new URL(l).pathname).sort();
+check('sitemap: exactly the published indexable pages', JSON.stringify(sitemapPaths) === JSON.stringify(['/', '/product']), sitemapPaths.join(' '));
 
 server.close();
 const pad = (s, n) => s + ' '.repeat(Math.max(0, n - s.length));

@@ -33,7 +33,8 @@ PASS  sitemap: /product returns 200, is indexable and self-canonical
 PASS  sitemap: /product robots.txt-allowed
 PASS  status: / -> 200
 PASS  status: /product -> 200
-PASS  status: /about -> 200
+PASS  status: /about -> 404
+PASS  status: /about/index.html -> 404
 PASS  status: /sitemap.xml -> 200
 PASS  status: /robots.txt -> 200
 PASS  status: /login -> 200
@@ -74,6 +75,10 @@ PASS  html /product: no links to private app routes other than login/signup
 PASS  jsonld /product: every block parses
 PASS  jsonld /product: BreadcrumbList has @context and values that appear in visible text
 PASS  jsonld /product: breadcrumb items are absolute URLs
-PASS  draft /about is noindex and excluded from sitemap and robots allow list
+PASS  draft /about is unpublished: not built, not in sitemap, not in robots
+PASS  dist: no source maps
+PASS  dist: no env, key, pem or backup files
+PASS  dist: only the expected HTML files exist
+PASS  sitemap: exactly the published indexable pages
 
-75/75 checks passed
+80/80 checks passed
