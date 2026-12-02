@@ -8,14 +8,15 @@ import { DatabaseService } from '../../database/database.service';
 // membership, or an explicit permission grant on it). Being a member of the
 // company is no longer enough on its own.
 //
-// Owner decision (2 Dec 2026): the management team is Engineering Manager,
-// Operations Managers, General Managers and Chairman. super_admin always has
-// access (it already bypasses every other project check in the app, and
-// excluding it could lock the platform owner out). company_admin is
-// deliberately NOT in this list; add it per deployment with
-// PROJECT_ACCESS_EXTRA_ALL_ROLES=company_admin if admins must see every project.
+// Owner decision (2 Dec 2026, confirmed in writing): company-wide project visibility for
+// Super Admin, Chairman, General Manager, Engineering Manager, Operations Manager and
+// Company Admin (an explicit management role). Project Managers, project members and
+// ordinary employees need project membership or an explicit permission grant. The MEP /
+// civil variants of General Manager and Operations Manager are kept as the same management
+// positions. Do not add any other role without a new owner decision.
 export const ALL_PROJECTS_ACCESS_ROLES: readonly string[] = [
   'super_admin',
+  'company_admin',
   'chairman',
   'general_manager',
   'mep_general_manager',

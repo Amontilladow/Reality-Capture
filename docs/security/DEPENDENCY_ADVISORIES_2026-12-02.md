@@ -2,7 +2,7 @@
 
 Source: `pnpm audit --json` run 2026-12-02 against the lockfile **before** and **after** this branch's changes. Advisory data changes daily, so counts differ from the original audit report (191 runtime advisories then; 191 runtime / 236 total at the start of this phase).
 
-**Before:** 236 advisories (191 runtime, 45 dev/build-only).  **After:** 145 (123 runtime).
+**Before:** 236 advisories (191 runtime, 45 dev/build-only).  **After:** 144 (122 runtime) after Phase 1B.
 
 Scope: `runtime` = reachable from a production dependency; `dev/build` = test/build tooling only. "direct" = declared in a workspace `package.json`.
 
@@ -15,7 +15,7 @@ Scope: `runtime` = reachable from a production dependency; `dev/build` = test/bu
 | critical | handlebars | GHSA-8r5x-fm3f-whwj | Handlebars: JavaScript Injection via AST Type Confusion in compile (bypass of CVE-2026-33937) | >=4.0.0 <=4.7.9 | >=4.7.10 | dev/build | transitive | apps/api, apps/ifc-service, tools/bim-debug | RESOLVED (same-major override; lockfile) |
 | critical | handlebars | GHSA-p8wg-vrv2-v86f | Handlebars: JavaScript Injection via Own Property Check Bypass | >=3.0.0 <=4.7.9 | >=4.7.10 | dev/build | transitive | apps/api, apps/ifc-service, tools/bim-debug | RESOLVED (same-major override; lockfile) |
 | critical | piscina | GHSA-67c8-pqhq-4rmx | piscina: Prototype-pollution gadget in ThreadPool.options allows RCE via execArgv / loadBalancer / env | <4.9.4 | >=4.9.4 | dev/build | transitive | apps/api, apps/ifc-service | RESOLVED (same-major override; lockfile) |
-| critical | shell-quote | GHSA-pqg4-j6r4-53mv | shell-quote: `quote()` command injection via a line terminator in a token after a `{ comment }` token | >=1.8.4 <1.11.0 | >=1.11.0 | runtime | transitive | apps/mobile | NOT FIXED: mobile app only (not deployed on Render); needs Expo-compatible upgrade |
+| critical | shell-quote | GHSA-pqg4-j6r4-53mv | shell-quote: `quote()` command injection via a line terminator in a token after a `{ comment }` token | >=1.8.4 <1.11.0 | >=1.11.0 | runtime | transitive | apps/mobile | RESOLVED (same-major override shell-quote@1 >=1.11.0, Phase 1B) |
 | critical | tar | GHSA-23hp-3jrh-7fpw | node-tar: Decompression/parse DoS via unlimited input | <=7.5.18 | >=7.5.19 | runtime | transitive | apps/agent, apps/mobile | NOT FIXED: desktop agent / mobile only (not deployed on Render) |
 | critical | tinypool | GHSA-85c8-ppgw-ccpr | Tinypool: Prototype Pollution Gadget to RCE in run() options | <2.1.2 | >=2.1.2 | dev/build | transitive | apps/web | NOT FIXED: no fix inside the currently-resolved major line (patched release is in a newer major, or a dependent pins an older line); REQUIRES OWNER APPROVAL |
 | critical | tinypool | GHSA-5gmw-xhrv-c9v3 | Tinypool: Prototype Pollution gadget in worker options leads to Remote Code Execution | <=2.1.0 | >=2.1.1 | dev/build | transitive | apps/web | NOT FIXED: no fix inside the currently-resolved major line (patched release is in a newer major, or a dependent pins an older line); REQUIRES OWNER APPROVAL |

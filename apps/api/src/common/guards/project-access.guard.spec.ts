@@ -2,7 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { ProjectAccessGuard } from './project-access.guard';
-import { ProjectAccessService } from '../authorization/project-access.service';
+import { ProjectAccessService, ALL_PROJECTS_ACCESS_ROLES } from '../authorization/project-access.service';
 import type { DatabaseService } from '../../database/database.service';
 
 // Synthetic ids only; no real customer data.
@@ -64,20 +64,39 @@ describe('ProjectAccessGuard (hybrid project-access policy, enforce mode)', () =
     );
   });
 
-  describe('profile: Company Admin', () => {
-    it('is denied a project it is not linked to (company membership alone is not enough)', async () => {
-      const { guard } = makeGuard();
-      await expect(guard.canActivate(ctx(asUser('company_admin'), DOCS, { projectId: PROJECT_1, id: 'x' }))).rejects.toBeInstanceOf(ForbiddenException);
+  describe('profile: Company Admin (explicit management role, owner decision 2 Dec 2026)', () => {
+    it('may read any project without being a member, and needs no database lookup', async () => {
+      const { guard, withTenant } = makeGuard();
+      await expect(guard.canActivate(ctx(asUser('company_admin'), DOCS, { projectId: PROJECT_1, id: 'x' }))).resolves.toBe(true);
+      await expect(guard.canActivate(ctx(asUser('company_admin'), DOCS, { projectId: PROJECT_2, id: 'x' }))).resolves.toBe(true);
+      expect(withTenant).not.toHaveBeenCalled();
     });
 
-    it('is allowed once an explicit permission grant exists on that project', async () => {
+    it('sees every project in lists (no filter)', async () => {
+      const { access } = makeGuard();
+      await expect(access.accessibleProjectIds(COMPANY_A, 'u', 'company_admin')).resolves.toBeNull();
+    });
+  });
+
+  describe('the all-projects list is exactly the approved management set (no other role broadened)', () => {
+    it('contains only the approved roles', () => {
+      expect([...ALL_PROJECTS_ACCESS_ROLES].sort()).toEqual([
+        'chairman', 'civil_operations_manager', 'company_admin', 'engineering_manager', 'general_manager',
+        'mep_general_manager', 'mep_operations_manager', 'operations_manager', 'super_admin',
+      ]);
+    });
+
+    it.each(['project_manager', 'civil_engineer', 'client_representative', 'view_only', 'subcontractor', 'architect'])(
+      '%s is NOT an all-projects role',
+      (role) => { expect(ALL_PROJECTS_ACCESS_ROLES).not.toContain(role); },
+    );
+  });
+
+  describe('profile: Ordinary Employee needs explicit authorization', () => {
+    it('is allowed with a permission grant on that project only', async () => {
       const { guard } = makeGuard({ links: { grant: [PROJECT_1] } });
-      await expect(guard.canActivate(ctx(asUser('company_admin'), DOCS, { projectId: PROJECT_1, id: 'x' }))).resolves.toBe(true);
-    });
-
-    it('can be given all-projects access per deployment through PROJECT_ACCESS_EXTRA_ALL_ROLES', async () => {
-      const { guard } = makeGuard({ extraRoles: 'company_admin' });
-      await expect(guard.canActivate(ctx(asUser('company_admin'), DOCS, { projectId: PROJECT_1, id: 'x' }))).resolves.toBe(true);
+      await expect(guard.canActivate(ctx(asUser('civil_engineer'), DOCS, { projectId: PROJECT_1, id: 'x' }))).resolves.toBe(true);
+      await expect(guard.canActivate(ctx(asUser('civil_engineer'), DOCS, { projectId: PROJECT_2, id: 'x' }))).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 
@@ -110,6 +129,11 @@ describe('ProjectAccessGuard (hybrid project-access policy, enforce mode)', () =
         '/api/v1/projects/:projectId/site-drawings/:id/revisions',
         '/api/v1/projects/:projectId/documents/:id',
         '/api/v1/projects/:projectId/rfis/:id',
+        // AI assistant (every tool is bound to this URL project) and risk routes
+        '/api/v1/projects/:projectId/assistant',
+        '/api/v1/projects/:projectId/assistant/stream',
+        '/api/v1/projects/:projectId/risk/by-entity',
+        '/api/v1/projects/:projectId/risk/:riskId/ai-explanation',
       ]) {
         await expect(guard.canActivate(ctx(u, route, { projectId: PROJECT_2, id: 'x' }))).rejects.toBeInstanceOf(ForbiddenException);
         await expect(guard.canActivate(ctx(u, route, { projectId: PROJECT_1, id: 'x' }))).resolves.toBe(true);

@@ -294,11 +294,15 @@ export class RiskService {
    * automated engine hasn't flagged this item yet; a plain page view
    * must never have a side effect.
    */
-  async getRiskByEntity(companyId: string, nodeType: typeof RISK_WORTHY_NODE_TYPES[number], entityId: string) {
+  async getRiskByEntity(companyId: string, nodeType: typeof RISK_WORTHY_NODE_TYPES[number], entityId: string, projectId?: string) {
     const node = await this.graph.getNodeByEntity(companyId, nodeType, entityId);
     if (!node) return null;
     const risk = await this.getRiskByRootNode(companyId, node.id);
     if (!risk) return null;
+    // Project binding (security remediation): an entity id from another project of the same
+    // company must not be readable through this project's route or assistant. Same "nothing
+    // found" answer as an unknown id, so it does not reveal that the entity exists.
+    if (projectId !== undefined && risk.projectId !== projectId) return null;
     return { ...risk, discrepancy: RiskService.detectMatrixDiscrepancy(risk) };
   }
 
@@ -362,6 +366,17 @@ export class RiskService {
     const [row] = await this.db.withTenant(companyId, sql => sql<RiskRow[]>`SELECT * FROM risks WHERE id = ${riskId}`);
     if (!row) throw new NotFoundException('Risk not found.');
     return row;
+  }
+
+  /**
+   * Project binding for id-addressed routes (security remediation): the URL's projectId has been
+   * authorised by ProjectAccessGuard, so the risk named in the URL must belong to THAT project,
+   * otherwise a member of project A could read or change project B's risk by id. 404, not 403,
+   * so it does not reveal whether the id exists elsewhere.
+   */
+  async assertRiskInProject(companyId: string, projectId: string, riskId: string): Promise<void> {
+    const [row] = await this.db.withTenant(companyId, sql => sql`SELECT id FROM risks WHERE id = ${riskId} AND project_id = ${projectId}`);
+    if (!row) throw new NotFoundException('Risk not found.');
   }
 
   async listRisks(companyId: string, projectId: string): Promise<RiskRow[]> {
@@ -1031,9 +1046,9 @@ export class RiskService {
   }
 
   /** Node click detail (section 29): the node itself, its associated risk if any, and its direct neighbors with relationship context. */
-  async getNodeDetail(companyId: string, nodeId: string) {
+  async getNodeDetail(companyId: string, nodeId: string, projectId?: string) {
     const node = await this.graph.getNode(companyId, nodeId);
-    if (!node) throw new NotFoundException('Node not found.');
+    if (!node || (projectId !== undefined && node.projectId !== projectId)) throw new NotFoundException('Node not found.');
 
     const [outgoing, incoming, risk] = await Promise.all([
       this.graph.getOutgoingEdges(companyId, nodeId),

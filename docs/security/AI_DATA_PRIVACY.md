@@ -20,9 +20,9 @@ Nothing was disabled. Data classification beyond this is in `docs/DATA_INVENTORY
 2. `CUSTOM_OPENAI_*` is a gateway: the real model vendor is whatever that gateway forwards to.
 3. Per-company usage is metered (`AiUsageService`); the metering records counts/cost, not a
    guarantee about prompt retention at the provider.
-4. Retrieval is scoped by `company_id` / `project_id`. Whether the assistant's tools apply the new
-   project-access policy (which guards HTTP routes) was **not verified** in this phase; treat the
-   assistant as company-scoped until it is tested.
+4. Retrieval is scoped by `company_id` / `project_id`. Verified in Phase 1B: the assistant lives under
+   `projects/:projectId/assistant`, so the project-access guard authorises the project first, and every
+   assistant tool is bound to that project. One lookup (risk by current resource) was not and is now fixed.
 5. No prompt/response redaction layer exists for personal data (names, emails, phone numbers in issue text).
 
 ## Recommended safeguards (owner decisions; none enabled)

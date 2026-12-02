@@ -10,8 +10,8 @@ and no direct dependency was upgraded. Only `pnpm-lock.yaml` and `pnpm-workspace
 
 | | Before | After |
 |---|---|---|
-| Runtime advisories (`pnpm audit --prod`) | 191 (4 critical, 109 high) | 123 (2 critical, 65 high) |
-| All advisories | 236 | 145 |
+| Runtime advisories (`pnpm audit --prod`) | 191 (4 critical, 109 high) | 122 (1 critical, 65 high) |
+| All advisories | 236 | 144 |
 
 ## Regression evidence
 After the change: `tsc --noEmit` clean, `nest build` succeeds, API Jest 123 suites / 1463 tests pass,
@@ -38,3 +38,17 @@ python-multipart, sentence-transformers. **Not assessed in this phase: REQUIRES 
 There is no `.github/dependabot.yml` or scheduled audit job. Recommendation: add Dependabot
 (security updates only) and a weekly `pnpm audit --prod` CI job. Not added here (changes CI behaviour;
 owner decision).
+
+## Critical advisories investigated (Phase 1B)
+1. **shell-quote 1.10.0, GHSA-pqg4-j6r4-53mv** (command injection in `quote()`). Reached only through
+   `apps/mobile` > react-native > `@react-native-community/cli` (developer tooling on a build machine).
+   Not in api, web or ifc-service (`pnpm why` finds nothing there). **Fixed** with the same-major
+   override `shell-quote@1: >=1.11.0 <2` (low risk).
+2. **tar 6.2.1, GHSA-23hp-3jrh-7fpw** (decompression DoS on unbounded input). Reached only through
+   `apps/agent` > active-win > node-gyp / node-pre-gyp (install-time native build) and `apps/mobile` >
+   expo CLI (build tooling). Not in api, web or ifc-service. Attack needs a malicious archive fed to
+   an install/build step, not a network request to a deployed service. **Not fixed**: the patched
+   line is tar 7 (a major), and node-gyp/cacache are written against tar 6, so forcing it could
+   break the agent's native build, which cannot be tested here. REQUIRES OWNER APPROVAL; recommended:
+   upgrade active-win/Expo at the next agent and mobile releases, and build the agent only from clean
+   CI runners.
