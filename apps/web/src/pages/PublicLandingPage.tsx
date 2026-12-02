@@ -122,7 +122,7 @@ function Capabilities() {
             items={[
               { key: 'i', title: 'Issues', meta: 'Pinned to a drawing, with an owner and deadline', icon: <Glyph name="flag" />, state: 'flag' },
               { key: 's', title: 'Snags', meta: 'Fixed, then verified on site', icon: <Glyph name="check" />, state: 'idle' },
-              { key: 'r', title: 'RFIs', meta: 'Answered, with drawing updates tracked', icon: <Glyph name="doc" />, state: 'idle' },
+              { key: 'r', title: 'RFIs', meta: 'Raised against a drawing, then answered', icon: <Glyph name="doc" />, state: 'idle' },
             ]}
           />
         </DashCard>

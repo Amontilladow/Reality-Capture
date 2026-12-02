@@ -8,11 +8,21 @@ PASS  robots: OAI-SearchBot may crawl public pages
 PASS  robots: OAI-SearchBot blocked from private/draft paths
 PASS  robots: Claude-SearchBot may crawl public pages
 PASS  robots: Claude-SearchBot blocked from private/draft paths
+PASS  robots: ChatGPT-User may crawl public pages
+PASS  robots: ChatGPT-User blocked from private/draft paths
+PASS  robots: Claude-User may crawl public pages
+PASS  robots: Claude-User blocked from private/draft paths
 PASS  robots: SomeOtherBot may crawl public pages
 PASS  robots: SomeOtherBot blocked from private/draft paths
 PASS  robots: training crawler GPTBot blocked everywhere
 PASS  robots: training crawler ClaudeBot blocked everywhere
 PASS  robots: training crawler Google-Extended blocked everywhere
+PASS  robots: training crawler CCBot blocked everywhere
+PASS  robots: training crawler Bytespider blocked everywhere
+PASS  robots: training crawler Meta-ExternalAgent blocked everywhere
+PASS  robots: training crawler Applebot-Extended blocked everywhere
+PASS  robots: training crawler AI2Bot blocked everywhere
+PASS  robots: training crawler Amazonbot blocked everywhere
 PASS  robots: sitemap fetchable by Googlebot
 PASS  robots: Sitemap directive present
 PASS  sitemap: well-formed urlset
@@ -66,4 +76,4 @@ PASS  jsonld /product: BreadcrumbList has @context and values that appear in vis
 PASS  jsonld /product: breadcrumb items are absolute URLs
 PASS  draft /about is noindex and excluded from sitemap and robots allow list
 
-65/65 checks passed
+75/75 checks passed

@@ -86,3 +86,13 @@ NOT TESTED: any real request from any real crawler or with any crawler user-agen
 1. Check out the branch, run `pnpm --filter web build`, then `node apps/web/scripts/verify-seo-build.mjs`.
 2. Open `docs/seo/evidence/after/` for the generated robots.txt, sitemap and rendered HTML, and `evidence/before/` for the previous state.
 3. Production deployment will not be requested until you have reviewed this and approved it explicitly.
+
+---
+
+## Update 2 (after owner decisions of 2 December 2026)
+
+1. Crawler policy v2 (`apps/web/src/marketing/seo.ts`, tests and verifier updated). Three separate policies in robots.txt: search indexing (Googlebot, Bingbot, OAI-SearchBot, Claude-SearchBot), user-directed retrieval (ChatGPT-User, Claude-User), and training/bulk dataset crawlers blocked (GPTBot, ClaudeBot, Google-Extended, CCBot, Bytespider, Meta-ExternalAgent, Applebot-Extended, AI2Bot, Amazonbot). All allowed groups get public marketing pages only. The file states that robots.txt is not access control; private routes rely on authentication, the noindex shell and the noindex headers. Items beyond the owner's named list (Bytespider, Meta-ExternalAgent, Applebot-Extended, AI2Bot, Amazonbot) are my additions as "identified bulk dataset/training crawlers"; remove any the owner disagrees with.
+2. Copy: RFI line softened from "drawing updates tracked" to "Raised against a drawing, then answered" so no revision-control workflow is implied.
+3. New documents in `docs/seo/`: `FEATURE_VERIFICATION_MATRIX.md` (v2, owner classifications, production test protocol W1 to W10), `DUPLICATE_HOST_RISK_ASSESSMENT.md`, `LEGAL_READINESS_CHECKLIST.md`.
+4. Verification: 75 of 75 build checks pass (emulated routing), 16 of 16 marketing unit tests pass.
+5. Render preview: NOT yet done. See the outstanding blocker in the final report.

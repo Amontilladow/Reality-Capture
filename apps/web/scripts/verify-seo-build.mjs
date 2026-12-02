@@ -64,11 +64,11 @@ function allowed(groups, agent, url) {
 const groups = parseRobots(robots);
 const PUBLIC = ['/', '/product'];
 const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/assets/index.js'];
-for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'SomeOtherBot']) {
+for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'ChatGPT-User', 'Claude-User', 'SomeOtherBot']) {
   check(`robots: ${bot} may crawl public pages`, PUBLIC.every((u) => allowed(groups, bot, u)));
   check(`robots: ${bot} blocked from private/draft paths`, PRIVATE.every((u) => !allowed(groups, bot, u)), PRIVATE.filter((u) => allowed(groups, bot, u)).join(' '));
 }
-for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended']) {
+for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Bytespider', 'Meta-ExternalAgent', 'Applebot-Extended', 'AI2Bot', 'Amazonbot']) {
   check(`robots: training crawler ${bot} blocked everywhere`, [...PUBLIC, ...PRIVATE].every((u) => !allowed(groups, bot, u)));
 }
 check('robots: sitemap fetchable by Googlebot', allowed(groups, 'Googlebot', '/sitemap.xml'));

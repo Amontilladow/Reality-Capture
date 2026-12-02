@@ -15,15 +15,35 @@ export const HEAD_START = '<!--SEO_HEAD_START-->';
 export const HEAD_END = '<!--SEO_HEAD_END-->';
 export const OUTLET = '<!--SSR_OUTLET-->';
 
-/** Search and discovery crawlers approved for public marketing pages. */
+// Three SEPARATE policies. Allowing one never implies another.
+
+/** Policy 1, search indexing: approved crawlers, public marketing pages only. */
 export const SEARCH_CRAWLERS = ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot'];
 
 /**
- * AI training crawlers. Not enabled by default. This is a separate decision
- * from search indexing: allowing a page to be indexed is NOT permission to
- * train models on it.
+ * Policy 2, user-directed retrieval: fetchers that load a page because a
+ * person asked an AI assistant about it. Public marketing pages only. Note:
+ * OpenAI states robots.txt may not apply to ChatGPT-User, so this is a
+ * statement of intent, not enforcement.
  */
-export const TRAINING_CRAWLERS = ['GPTBot', 'ClaudeBot', 'Google-Extended'];
+export const USER_FETCHERS = ['ChatGPT-User', 'Claude-User'];
+
+/**
+ * Policy 3, model training and bulk dataset collection: blocked. Indexing a
+ * page is NOT permission to train on it. Google-Extended and Applebot-Extended
+ * are control tokens (no separate crawler), the rest are crawlers.
+ */
+export const TRAINING_CRAWLERS = [
+  'GPTBot',
+  'ClaudeBot',
+  'Google-Extended',
+  'CCBot',
+  'Bytespider',
+  'Meta-ExternalAgent',
+  'Applebot-Extended',
+  'AI2Bot',
+  'Amazonbot',
+];
 
 /** Path prefixes that are private. Served only the noindex app shell. */
 export const PRIVATE_PREFIXES = [
@@ -65,14 +85,21 @@ export function buildRobotsTxt(pages: MarketingPage[]): string {
       '# Application routes, project data, drawings, documents, token-gated share',
       '# links and APIs are never listed here and are disallowed by the final rule.',
       '#',
-      '# 1. Search and discovery crawlers: allowed on public marketing pages only.',
+      '# robots.txt is a request, not access control. Private areas are protected by',
+      '# authentication, noindex headers and the app shell, never by this file alone.',
+      '#',
+      '# Policy 1, search indexing: allowed on public marketing pages only.',
       group(SEARCH_CRAWLERS, rules),
       '',
-      '# 2. AI training crawlers: NOT enabled. Search indexing and model training',
-      '#    are separate decisions; indexing a page does not grant training use.',
+      '# Policy 2, user-directed retrieval (a person asked an assistant about a page):',
+      '# allowed on public marketing pages only.',
+      group(USER_FETCHERS, rules),
+      '',
+      '# Policy 3, model training and bulk dataset crawlers: NOT permitted.',
+      '# Indexing or retrieval permission above does not grant training use.',
       group(TRAINING_CRAWLERS, 'Disallow: /'),
       '',
-      '# 3. Every other crawler: same public pages only.',
+      '# Every other crawler: same public pages only.',
       group(['*'], rules),
       '',
       `Sitemap: ${SITE_URL}/sitemap.xml`,

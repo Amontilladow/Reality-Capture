@@ -5,6 +5,7 @@ import {
   PRIVATE_PREFIXES,
   SEARCH_CRAWLERS,
   TRAINING_CRAWLERS,
+  USER_FETCHERS,
   buildAppShellHtml,
   buildJsonLd,
   buildPageHtml,
@@ -25,6 +26,19 @@ describe('robots.txt', () => {
       expect(g).toContain('Allow: /$');
       expect(g).toContain('Disallow: /');
     }
+  });
+
+  it('allows user-directed fetchers on public pages only', () => {
+    for (const bot of USER_FETCHERS) {
+      const g = groupFor(bot);
+      expect(g).toContain('Allow: /$');
+      expect(g).toContain('Disallow: /');
+    }
+  });
+
+  it('keeps the three policies in disjoint groups', () => {
+    const all = [...SEARCH_CRAWLERS, ...USER_FETCHERS, ...TRAINING_CRAWLERS];
+    expect(new Set(all).size).toBe(all.length);
   });
 
   it('does not enable training crawlers', () => {

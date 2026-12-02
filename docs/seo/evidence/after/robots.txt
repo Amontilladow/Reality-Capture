@@ -4,7 +4,10 @@
 # Application routes, project data, drawings, documents, token-gated share
 # links and APIs are never listed here and are disallowed by the final rule.
 #
-# 1. Search and discovery crawlers: allowed on public marketing pages only.
+# robots.txt is a request, not access control. Private areas are protected by
+# authentication, noindex headers and the app shell, never by this file alone.
+#
+# Policy 1, search indexing: allowed on public marketing pages only.
 User-agent: Googlebot
 User-agent: Bingbot
 User-agent: OAI-SearchBot
@@ -14,14 +17,29 @@ Allow: /product$
 Allow: /sitemap.xml$
 Disallow: /
 
-# 2. AI training crawlers: NOT enabled. Search indexing and model training
-#    are separate decisions; indexing a page does not grant training use.
+# Policy 2, user-directed retrieval (a person asked an assistant about a page):
+# allowed on public marketing pages only.
+User-agent: ChatGPT-User
+User-agent: Claude-User
+Allow: /$
+Allow: /product$
+Allow: /sitemap.xml$
+Disallow: /
+
+# Policy 3, model training and bulk dataset crawlers: NOT permitted.
+# Indexing or retrieval permission above does not grant training use.
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: Google-Extended
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Meta-ExternalAgent
+User-agent: Applebot-Extended
+User-agent: AI2Bot
+User-agent: Amazonbot
 Disallow: /
 
-# 3. Every other crawler: same public pages only.
+# Every other crawler: same public pages only.
 User-agent: *
 Allow: /$
 Allow: /product$
