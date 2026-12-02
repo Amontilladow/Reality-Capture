@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Platform Overview | Reality Capture by M4OS</title>
+    <meta name="description" content="How Reality Capture by M4OS works: capture, coordinate, resolve and report on construction sites, with every record tied to a building, level and location." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://m4os.com/product" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Reality Capture by M4OS" />
+    <meta property="og:title" content="Platform Overview | Reality Capture by M4OS" />
+    <meta property="og:description" content="How Reality Capture by M4OS works: capture, coordinate, resolve and report on construction sites, with every record tied to a building, level and location." />
+    <meta property="og:url" content="https://m4os.com/product" />
+    <meta property="og:image" content="https://m4os.com/og-image.png?v=2" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Platform Overview | Reality Capture by M4OS" />
+    <meta name="twitter:description" content="How Reality Capture by M4OS works: capture, coordinate, resolve and report on construction sites, with every record tied to a building, level and location." />
+    <meta name="twitter:image" content="https://m4os.com/og-image.png?v=2" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://m4os.com/"},{"@type":"ListItem","position":2,"name":"Platform overview","item":"https://m4os.com/product"}]}</script>
+
+    <!-- Sets <html data-theme> before the stylesheet paints anything, so
+         the page never flashes the wrong theme on load. Mirrors
+         src/store/theme.store.ts's readInitialTheme() exactly -- keep the
+         two in sync if the storage key or fallback logic ever changes.
+         Deliberately tiny/inline (not an external script) so there's no
+         extra network round trip between this running and first paint. -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('rc-theme');
+          // Dark is the default; light only when the user picked it.
+          var theme = stored === 'light' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          // localStorage unavailable -- index.css's own fallback renders
+          // the default (dark) theme anyway.
+        }
+      })();
+    </script>
+
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Lets phones add M4OS to the home screen as an app; on iPhone this is
+         what makes phone notifications possible (iOS 16.4+ only allows web
+         notifications for sites added to the home screen). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="M4OS" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- A plain rel="stylesheet" link here would block first paint on a
+         network round-trip to fonts.googleapis.com, even with preconnect
+         (which cuts connection setup time but not the fetch itself). Loading
+         it as a non-blocking preload and swapping its media to "all" once
+         fetched (the standard loadCSS pattern) keeps the font stylesheet off
+         the critical rendering path; font-display: swap (already in the
+         URL) then shows fallback-font text immediately and swaps once this
+         loads, rather than the page waiting on it to paint anything at all.
+         The <noscript> fallback covers the rare case of JS disabled. -->
+    <!-- Outfit replaces IBM Plex Sans as the body/heading face: a free,
+         Google Fonts-hosted geometric sans in the same family as the
+         requested "Grift" typeface (a paid 38-lineart font with no free/CDN
+         license available) -- same rounded, circular-dot letterforms.
+         IBM Plex Mono stays for the app's technical eyebrow/label accents,
+         unrelated to this swap. -->
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+      />
+    </noscript>
+    <script type="module" crossorigin src="/assets/index-B7oNq18_.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-sUD-AstQ.css">
+  </head>
+  <body class="bg-base-950 text-ink-100">
+    <div id="prerender"><div class="min-h-screen text-ink-100"><header class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between gap-4"><a aria-label="Reality Capture by M4OS home" href="/"><div class="inline-flex items-center gap-2"><img src="/logo-mark.png" alt="Reality Capture" class="w-11 h-11 rounded-[30%] shrink-0 ring-1 ring-ink-100/15"/><div class="leading-tight"><div class="text-xl font-semibold tracking-tight text-ink-100">Reality Capture</div><div class="text-xs text-ink-500">by <span class="" aria-label="M4OS">M<span aria-hidden="true" class="bg-gradient-to-b from-[#FBD13F] via-[#E8AC15] to-[#C07E0B] bg-clip-text text-transparent">4</span>OS</span></div></div></div></a><nav aria-label="Main" class="hidden lg:flex items-center gap-2 rounded-full bg-base-800/80 p-2"><a class="px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors" href="/product">Platform overview</a><a href="/#capture" class="px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors">Capture</a><a href="/#coordinate" class="px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors">Coordinate</a><a href="/#resolve" class="px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors">Resolve</a><a href="/#how-it-works" class="px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors">How it works</a></nav><div class="flex items-center gap-2"><span class="w-11 h-11 rounded-full bg-base-800/80 inline-flex items-center justify-center"><span class="relative inline-flex"><span><button type="button" aria-label="Switch to light mode" class="relative w-9 h-9 shrink-0 inline-flex items-center justify-center rounded text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors "><svg aria-hidden="true" viewBox="0 0 24 24" class="w-4 h-4 absolute transition-[opacity,transform] duration-200 opacity-100 scale-100 rotate-0" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8" stroke-linecap="round"></path></svg><svg aria-hidden="true" viewBox="0 0 24 24" class="w-4 h-4 absolute transition-[opacity,transform] duration-200 opacity-0 scale-50 -rotate-90" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.5 14.7A8.5 8.5 0 1 1 9.3 3.5a7 7 0 0 0 11.2 11.2z" stroke-linejoin="round"></path></svg></button></span></span></span><a class="btn-primary !h-11 !px-6" href="/login">Sign in</a></div></header><main class="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 pb-6"><nav aria-label="Breadcrumb" class="text-sm text-ink-500 pt-2"><ol class="flex gap-2"><li><a class="hover:text-ink-100" href="/">Home</a></li><li aria-hidden="true">/</li><li aria-current="page">Platform overview</li></ol></nav><article class="panel p-6 sm:p-10 space-y-8"><header><h1 class="text-4xl sm:text-5xl font-light tracking-tight">Reality Capture by M4OS: platform overview</h1><p class="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">Reality Capture by M4OS is an engineering and construction technology platform developed by M4OS. It keeps site captures, drawings, BIM models and open items connected to the building, level and location they belong to, for contractors and engineering teams.</p><p class="text-xs text-ink-500 mt-4">Last updated 2 December 2026</p></header><section aria-labelledby="loop"><h2 id="loop" class="text-2xl font-light tracking-tight mb-4">How the platform works</h2><ol class="grid gap-6 sm:grid-cols-2"><li><h3 class="text-lg text-ink-100"><span class="tabular-nums text-ink-500 mr-2">1<!-- -->.</span>Capture</h3><p class="text-sm text-ink-300 leading-relaxed mt-2">Register 360° photos, standard photos and video against a building, level and precise location, not a loose folder of files. Every capture is tied to a place and a moment, so BuildLens can play back how a location changed over time.</p></li><li><h3 class="text-lg text-ink-100"><span class="tabular-nums text-ink-500 mr-2">2<!-- -->.</span>Coordinate</h3><p class="text-sm text-ink-300 leading-relaxed mt-2">Issues, snags and RFIs live on the same floor plan as the capture that raised them. Drop a pin, assign an owner, set a deadline, and every open item stays on the drawing it belongs to.</p></li><li><h3 class="text-lg text-ink-100"><span class="tabular-nums text-ink-500 mr-2">3<!-- -->.</span>Resolve</h3><p class="text-sm text-ink-300 leading-relaxed mt-2">Non-conformance reports move through a two-step close: issued, responded to, and confirmed by a different role. A Risk Engine scores exposure from real signals, and a person can assess or override every score.</p></li><li><h3 class="text-lg text-ink-100"><span class="tabular-nums text-ink-500 mr-2">4<!-- -->.</span>Report</h3><p class="text-sm text-ink-300 leading-relaxed mt-2">Risk scores and progress reports are built from what actually happened on the project.</p></li></ol></section><section aria-labelledby="scope"><h2 id="scope" class="text-2xl font-light tracking-tight mb-4">What it is, and what it is not</h2><p class="text-sm text-ink-300 leading-relaxed max-w-measure">It is a site documentation and coordination platform. It is not photogrammetry or 3D scanning software: it does not reconstruct 3D models from photographs or process laser scans. It does not claim to replace a complete construction management suite.</p></section><section aria-labelledby="access"><h2 id="access" class="text-2xl font-light tracking-tight mb-4">Getting access</h2><p class="text-sm text-ink-300 leading-relaxed max-w-measure"><a class="underline hover:text-ink-100" href="/login">Sign in</a> with an existing account, or<!-- --> <a class="underline hover:text-ink-100" href="/signup">create an account</a> using your company’s signup code.</p></section></article></main><footer class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4"><div class="inline-flex items-center gap-2"><img src="/logo-mark.png" alt="Reality Capture" class="w-9 h-9 rounded-[30%] shrink-0 ring-1 ring-ink-100/15"/><div class="leading-tight"><div class="text-base font-semibold tracking-tight text-ink-100">Reality Capture</div><div class="text-xs text-ink-500">by <span class="" aria-label="M4OS">M<span aria-hidden="true" class="bg-gradient-to-b from-[#FBD13F] via-[#E8AC15] to-[#C07E0B] bg-clip-text text-transparent">4</span>OS</span></div></div></div><nav aria-label="Footer" class="flex gap-4 text-xs text-ink-500"><a class="hover:text-ink-100" href="/">Home</a><a class="hover:text-ink-100" href="/product">Platform overview</a><a class="hover:text-ink-100" href="/login">Sign in</a></nav><p class="text-xs text-ink-500">© 2026 M4OS. All rights reserved.</p></footer></div></div>
+    <div id="root"></div>
+  </body>
+</html>

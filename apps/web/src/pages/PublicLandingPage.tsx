@@ -1,63 +1,27 @@
 import { Link } from 'react-router-dom';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
-import { BrandLockup, Wordmark } from '../components/ui/LogoMark';
-import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { Wordmark } from '../components/ui/LogoMark';
 import { BrandPanel } from '../components/brand/BrandPanel';
 import { DashCard, Glyph, NoirList, RadialGauge } from '../components/dash/Dash';
+import { MarketingLayout } from '../marketing/MarketingLayout';
+import { usePageMeta } from '../marketing/usePageMeta';
+import { MARKETING_PAGES } from '../marketing/pages';
 
-// Public marketing landing page: what a signed-out visitor sees at "/"
-// (App.tsx's RootRoute sends signed-in users straight to /projects).
-//
-// Drawn in the platform's dashboard theme, matching the sign-in screen: a
-// logo pill and pill navigation, a split hero with the brand-artwork panel,
-// capability cards built from the same dashboard primitives the app uses,
-// and a noir call-to-action card.
-//
-// Every capability named below is real and already shipped (Captures and
-// BuildLens; Issues, Snagging and RFIs on floor plans; the QAQC two-step
-// close; the automated + human-assessed Risk Engine). Card visuals that
-// show values are labelled as illustrative; nothing here claims a
-// customer metric or an integration that doesn't exist.
+const PAGE = MARKETING_PAGES.find((p) => p.path === '/')!;
+
+// Public home page. Every capability statement below was already published
+// on the previous version of this page; nothing new is claimed here. New
+// module claims wait for approval of docs/seo/FEATURE_VERIFICATION_MATRIX.md.
 export default function PublicLandingPage() {
-  useDocumentTitle('Reality Capture by M4OS');
-
+  usePageMeta(PAGE);
   return (
-    <div className="min-h-screen text-ink-100">
-      <SiteHeader />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 pb-6">
-        <Hero />
-        <Capabilities />
-        <WorkflowSequence />
-        <ClosingCta />
-      </main>
-      <SiteFooter />
-    </div>
-  );
-}
-
-const NAV = [
-  { href: '#capture', label: 'Capture' },
-  { href: '#coordinate', label: 'Coordinate' },
-  { href: '#resolve', label: 'Resolve' },
-  { href: '#how-it-works', label: 'How it works' },
-];
-
-function SiteHeader() {
-  return (
-    <header className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between gap-4">
-      <BrandLockup />
-      <nav aria-label="Page sections" className="hidden lg:flex items-center gap-2 rounded-full bg-base-800/80 p-2">
-        {NAV.map((n) => (
-          <a key={n.href} href={n.href} className="px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors">
-            {n.label}
-          </a>
-        ))}
-      </nav>
-      <div className="flex items-center gap-2">
-        <span className="w-11 h-11 rounded-full bg-base-800/80 inline-flex items-center justify-center"><ThemeToggle /></span>
-        <Link to="/login" className="btn-primary !h-11 !px-6">Sign in</Link>
-      </div>
-    </header>
+    <MarketingLayout>
+      <Hero />
+      <WhatItIs />
+      <Capabilities />
+      <WorkflowSequence />
+      <Faq />
+      <ClosingCta />
+    </MarketingLayout>
   );
 }
 
@@ -66,18 +30,17 @@ function Hero() {
     <section className="grid gap-6 lg:grid-cols-2 lg:min-h-[42rem]">
       <div className="flex flex-col justify-center py-8 lg:py-16 lg:pr-6">
         <p className="text-sm text-ink-300 mb-4">Reality Capture by <Wordmark /></p>
-        <h1 className="text-5xl sm:text-6xl font-light tracking-tight leading-[1.05]">Reality, understood.</h1>
+        <h1 className="text-4xl sm:text-5xl font-light tracking-tight leading-[1.1]">Site documentation and BIM coordination for construction teams.</h1>
         <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-6">
-          Site documentation, BIM coordination, and issue tracking in one place: every capture,
-          issue, and inspection tied to the exact building, level, and location it belongs to.
+          Reality Capture by M4OS is an engineering and construction technology platform. It ties 360° photos,
+          drawings, BIM models, issues, snags and RFIs to the exact building, level and location they belong to,
+          so site and office teams work from the same record.
         </p>
         <div className="flex flex-wrap items-center gap-4 mt-8">
           <Link to="/login" className="btn h-12 px-8 bg-signal text-on-signal text-base hover:bg-signal-hover">Sign in</Link>
           <Link to="/signup" className="btn-secondary !h-12 !px-8 text-base">Create an account</Link>
         </div>
         <p className="text-sm text-ink-500 mt-4">Creating an account needs your company’s signup code.</p>
-
-        {/* The product's own loop as a pill row, in the theme's pill-bar grammar. */}
         <ul aria-label="Capture, coordinate, resolve" className="flex gap-2 mt-10 max-w-xl">
           {[
             { label: 'Capture', cls: 'bg-ink-100 text-base-800' },
@@ -89,6 +52,39 @@ function Hero() {
         </ul>
       </div>
       <BrandPanel className="min-h-[24rem] lg:min-h-0" showThemeToggle={false} />
+    </section>
+  );
+}
+
+function WhatItIs() {
+  return (
+    <section aria-labelledby="what-it-is" className="panel p-6 sm:p-8">
+      <h2 id="what-it-is" className="text-3xl font-light tracking-tight mb-4">What Reality Capture by M4OS is</h2>
+      <div className="grid gap-6 lg:grid-cols-3 text-sm text-ink-300 leading-relaxed">
+        <div>
+          <h3 className="text-base text-ink-100 mb-2">A platform for site and office teams</h3>
+          <p>
+            It is built by M4OS for contractors and engineering teams that run construction projects, so that
+            captures, drawings, BIM models and open items stay connected to the place they relate to instead of
+            living in separate folders and spreadsheets.
+          </p>
+        </div>
+        <div>
+          <h3 className="text-base text-ink-100 mb-2">What it is not</h3>
+          <p>
+            It is not photogrammetry or 3D scanning software. It does not reconstruct 3D models from photographs
+            or process laser scans. It registers photos, 360° imagery and video against a building, level and
+            location, and connects them with drawings, BIM models, issues and RFIs.
+          </p>
+        </div>
+        <div>
+          <h3 className="text-base text-ink-100 mb-2">Learn more</h3>
+          <p>
+            Read the <Link to="/product" className="underline hover:text-ink-100">platform overview</Link> for how
+            capture, coordination, resolution and reporting fit together.
+          </p>
+        </div>
+      </div>
     </section>
   );
 }
@@ -175,6 +171,30 @@ function WorkflowSequence() {
   );
 }
 
+const FAQ = [
+  { q: 'What is Reality Capture by M4OS?', a: 'Reality Capture by M4OS is an engineering and construction technology platform for site documentation, BIM coordination and issue tracking. Every capture, issue and inspection is tied to the building, level and location it belongs to.' },
+  { q: 'Who develops Reality Capture by M4OS?', a: 'It is developed by M4OS.' },
+  { q: 'Who is it for?', a: 'Contractors and engineering teams that run construction projects, including site engineers, BIM and coordination teams and project managers.' },
+  { q: 'Is it photogrammetry or 3D scanning software?', a: 'No. It does not create 3D models from photographs or process laser scans. It organises photos, 360° imagery, video, drawings, BIM models and site issues so teams can find and act on them by location.' },
+  { q: 'How do I get access?', a: 'Sign in with an existing account, or create an account using your company’s signup code.' },
+];
+
+function Faq() {
+  return (
+    <section aria-labelledby="faq" className="panel p-6 sm:p-8">
+      <h2 id="faq" className="text-3xl font-light tracking-tight mb-6">Frequently asked questions</h2>
+      <dl className="grid gap-6 lg:grid-cols-2">
+        {FAQ.map((f) => (
+          <div key={f.q}>
+            <dt className="text-base text-ink-100">{f.q}</dt>
+            <dd className="text-sm text-ink-300 leading-relaxed mt-2">{f.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 function ClosingCta() {
   return (
     <section className="dash-card-noir p-8 sm:p-12 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
@@ -189,14 +209,5 @@ function ClosingCta() {
         <Link to="/signup" className="btn h-12 px-8 border border-on-noir/40 text-on-noir text-base hover:bg-noir-hover">Create an account</Link>
       </div>
     </section>
-  );
-}
-
-function SiteFooter() {
-  return (
-    <footer className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <BrandLockup size="md" />
-      <p className="text-xs text-ink-500">&copy; {new Date().getFullYear()} M4OS. All rights reserved.</p>
-    </footer>
   );
 }

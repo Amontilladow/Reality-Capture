@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reality Capture by M4OS</title>
+    <meta name="robots" content="noindex, nofollow" />
+
+    <!-- Sets <html data-theme> before the stylesheet paints anything, so
+         the page never flashes the wrong theme on load. Mirrors
+         src/store/theme.store.ts's readInitialTheme() exactly -- keep the
+         two in sync if the storage key or fallback logic ever changes.
+         Deliberately tiny/inline (not an external script) so there's no
+         extra network round trip between this running and first paint. -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('rc-theme');
+          // Dark is the default; light only when the user picked it.
+          var theme = stored === 'light' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          // localStorage unavailable -- index.css's own fallback renders
+          // the default (dark) theme anyway.
+        }
+      })();
+    </script>
+
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Lets phones add M4OS to the home screen as an app; on iPhone this is
+         what makes phone notifications possible (iOS 16.4+ only allows web
+         notifications for sites added to the home screen). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="M4OS" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- A plain rel="stylesheet" link here would block first paint on a
+         network round-trip to fonts.googleapis.com, even with preconnect
+         (which cuts connection setup time but not the fetch itself). Loading
+         it as a non-blocking preload and swapping its media to "all" once
+         fetched (the standard loadCSS pattern) keeps the font stylesheet off
+         the critical rendering path; font-display: swap (already in the
+         URL) then shows fallback-font text immediately and swaps once this
+         loads, rather than the page waiting on it to paint anything at all.
+         The <noscript> fallback covers the rare case of JS disabled. -->
+    <!-- Outfit replaces IBM Plex Sans as the body/heading face: a free,
+         Google Fonts-hosted geometric sans in the same family as the
+         requested "Grift" typeface (a paid 38-lineart font with no free/CDN
+         license available) -- same rounded, circular-dot letterforms.
+         IBM Plex Mono stays for the app's technical eyebrow/label accents,
+         unrelated to this swap. -->
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
+      />
+    </noscript>
+    <script type="module" crossorigin src="/assets/index-B7oNq18_.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-sUD-AstQ.css">
+  </head>
+  <body class="bg-base-950 text-ink-100">
+    <div id="prerender"></div>
+    <div id="root"></div>
+  </body>
+</html>

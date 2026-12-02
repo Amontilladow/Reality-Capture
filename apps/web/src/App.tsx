@@ -11,6 +11,8 @@ import { useAuthStore } from './store/auth.store';
 // lazily-loaded chunk: a user downloads only the pages they open.
 import PublicLandingPage from './pages/PublicLandingPage';
 import Login from './pages/auth/Login';
+const ProductPage = lazy(() => import('./pages/marketing/ProductPage'));
+const AboutPage = lazy(() => import('./pages/marketing/AboutPage'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
@@ -117,6 +119,10 @@ export default function App() {
   return (
     <Suspense fallback={<RouteLoading />}>
       <Routes>
+        {/* Public marketing pages (prerendered at build time; registry in marketing/pages.ts) */}
+        <Route path="/product" element={<ProductPage />} />
+        <Route path="/about" element={<AboutPage />} />
+
         {/* Public / auth routes */}
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

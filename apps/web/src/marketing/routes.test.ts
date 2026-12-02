@@ -1,0 +1,43 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { MARKETING_PAGES } from './pages';
+import { PRIVATE_PREFIXES } from './seo';
+
+const read = (rel: string) => readFileSync(path.resolve(__dirname, rel), 'utf8');
+
+// render.yaml replaced its catch-all rewrite with explicit rules, so a route
+// added to App.tsx without a matching rule would 404 for real users. This
+// test makes that mistake fail CI instead of production.
+describe('render.yaml routing matches App.tsx', () => {
+  const app = read('../App.tsx');
+  const render = read('../../../../render.yaml');
+  const web = render.slice(render.indexOf('name: engineeringos-web'));
+  const sources = [...web.matchAll(/source: (\S+)/g)].map((m) => m[1]);
+
+  const appPaths = [...app.matchAll(/<Route path="([^"*]+)"/g)].map((m) => m[1]);
+  const topLevel = (p: string) => '/' + p.split('/').filter(Boolean)[0];
+
+  it('every top-level App.tsx route has a rewrite rule', () => {
+    const marketing = new Set(MARKETING_PAGES.map((p) => p.path));
+    for (const p of appPaths) {
+      if (p === '/') continue;
+      const top = topLevel(p);
+      const covered = sources.includes(top) || (marketing.has(p) && sources.includes(p));
+      expect(covered, `no render.yaml rewrite for ${p}`).toBe(true);
+      if (p.split('/').filter(Boolean).length > 1 && !marketing.has(p)) {
+        expect(sources.includes(`${top}/*`), `no ${top}/* rewrite for ${p}`).toBe(true);
+      }
+    }
+  });
+
+  it('there is no catch-all rewrite', () => {
+    expect(sources).not.toContain('/*');
+  });
+
+  it('every private prefix has a noindex header', () => {
+    for (const prefix of PRIVATE_PREFIXES) {
+      expect(web).toMatch(new RegExp(`path: ${prefix}\\n\\s+name: X-Robots-Tag`));
+    }
+  });
+});

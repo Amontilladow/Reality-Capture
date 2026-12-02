@@ -1,0 +1,69 @@
+# SEO build verification (emulated routing, not production)
+
+PASS  robots: Googlebot may crawl public pages
+PASS  robots: Googlebot blocked from private/draft paths
+PASS  robots: Bingbot may crawl public pages
+PASS  robots: Bingbot blocked from private/draft paths
+PASS  robots: OAI-SearchBot may crawl public pages
+PASS  robots: OAI-SearchBot blocked from private/draft paths
+PASS  robots: Claude-SearchBot may crawl public pages
+PASS  robots: Claude-SearchBot blocked from private/draft paths
+PASS  robots: SomeOtherBot may crawl public pages
+PASS  robots: SomeOtherBot blocked from private/draft paths
+PASS  robots: training crawler GPTBot blocked everywhere
+PASS  robots: training crawler ClaudeBot blocked everywhere
+PASS  robots: training crawler Google-Extended blocked everywhere
+PASS  robots: sitemap fetchable by Googlebot
+PASS  robots: Sitemap directive present
+PASS  sitemap: well-formed urlset
+PASS  sitemap: only canonical https://m4os.com URLs, no duplicates
+PASS  sitemap: / returns 200, is indexable and self-canonical
+PASS  sitemap: / robots.txt-allowed
+PASS  sitemap: /product returns 200, is indexable and self-canonical
+PASS  sitemap: /product robots.txt-allowed
+PASS  status: / -> 200
+PASS  status: /product -> 200
+PASS  status: /about -> 200
+PASS  status: /sitemap.xml -> 200
+PASS  status: /robots.txt -> 200
+PASS  status: /login -> 200
+PASS  status: /signup -> 200
+PASS  status: /projects -> 200
+PASS  status: /projects/abc/issues -> 200
+PASS  status: /rfi/external/tok -> 200
+PASS  status: /does-not-exist -> 404
+PASS  status: /product/nope -> 404
+PASS  status: /random/deep/path -> 404
+PASS  status: /sitemap2.xml -> 404
+PASS  status: /.env -> 404
+PASS  status: /api -> 404
+PASS  private: /login noindex via header and meta, no canonical, no marketing content
+PASS  private: /signup noindex via header and meta, no canonical, no marketing content
+PASS  private: /projects noindex via header and meta, no canonical, no marketing content
+PASS  private: /projects/abc/documents noindex via header and meta, no canonical, no marketing content
+PASS  private: /rfi/external/tok noindex via header and meta, no canonical, no marketing content
+PASS  private: /progress-report/tok noindex via header and meta, no canonical, no marketing content
+PASS  private: /documents/external/tok noindex via header and meta, no canonical, no marketing content
+PASS  private: /notifications noindex via header and meta, no canonical, no marketing content
+PASS  private: /pending-approval noindex via header and meta, no canonical, no marketing content
+PASS  404 page: status 404, noindex, no scripts
+PASS  html /: exactly one <h1> in raw HTML
+PASS  html /: >= 150 words of server-rendered text
+PASS  html /: uses the name "Reality Capture by M4OS" in text
+PASS  html /: no owner-approval placeholders
+PASS  html /: no links to private app routes other than login/signup
+PASS  jsonld /: every block parses
+PASS  jsonld /: Organization has @context and values that appear in visible text
+PASS  jsonld /: WebSite has @context and values that appear in visible text
+PASS  jsonld /: SoftwareApplication has @context and values that appear in visible text
+PASS  html /product: exactly one <h1> in raw HTML
+PASS  html /product: >= 150 words of server-rendered text
+PASS  html /product: uses the name "Reality Capture by M4OS" in text
+PASS  html /product: no owner-approval placeholders
+PASS  html /product: no links to private app routes other than login/signup
+PASS  jsonld /product: every block parses
+PASS  jsonld /product: BreadcrumbList has @context and values that appear in visible text
+PASS  jsonld /product: breadcrumb items are absolute URLs
+PASS  draft /about is noindex and excluded from sitemap and robots allow list
+
+65/65 checks passed

@@ -1,0 +1,31 @@
+# robots.txt for m4os.com (generated at build time from src/marketing/pages.ts; do not edit by hand).
+#
+# Default is deny: only the public marketing pages listed below can be crawled.
+# Application routes, project data, drawings, documents, token-gated share
+# links and APIs are never listed here and are disallowed by the final rule.
+#
+# 1. Search and discovery crawlers: allowed on public marketing pages only.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: Claude-SearchBot
+Allow: /$
+Allow: /product$
+Allow: /sitemap.xml$
+Disallow: /
+
+# 2. AI training crawlers: NOT enabled. Search indexing and model training
+#    are separate decisions; indexing a page does not grant training use.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+Disallow: /
+
+# 3. Every other crawler: same public pages only.
+User-agent: *
+Allow: /$
+Allow: /product$
+Allow: /sitemap.xml$
+Disallow: /
+
+Sitemap: https://m4os.com/sitemap.xml

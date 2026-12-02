@@ -1,0 +1,132 @@
+// Verifies the built site (dist/) against the SEO requirements and prints a
+// report. It EMULATES Render's static-site routing from render.yaml with a
+// local server; it does not talk to Render, Cloudflare or any real crawler.
+//   node scripts/verify-seo-build.mjs   (run after `pnpm build`)
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dist = path.join(root, 'dist');
+const renderYaml = await readFile(path.join(root, '../../render.yaml'), 'utf8');
+const web = renderYaml.slice(renderYaml.indexOf('name: engineeringos-web'));
+
+const rules = [...web.matchAll(/- type: rewrite\n\s+source: (\S+)\n\s+destination: (\S+)/g)].map((m) => ({ source: m[1], destination: m[2] }));
+const headerRules = [...web.matchAll(/- path: (\S+)\n\s+name: (\S+)\n\s+value: (.+)/g)].map((m) => ({ path: m[1], name: m[2], value: m[3].trim() }));
+const matches = (pattern, url) => (pattern.endsWith('/*') ? url.startsWith(pattern.slice(0, -1)) : pattern === url);
+
+const exists = async (p) => { try { return (await stat(p)).isFile(); } catch { return false; } };
+const TYPES = { '.html': 'text/html', '.xml': 'application/xml', '.txt': 'text/plain', '.js': 'text/javascript', '.css': 'text/css' };
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x').pathname;
+  let file = path.join(dist, url === '/' ? '/index.html' : url);
+  let status = 200;
+  if (!(await exists(file))) {
+    const rule = rules.find((r) => matches(r.source, url));
+    if (rule) file = path.join(dist, rule.destination);
+    else { file = path.join(dist, '404.html'); status = 404; }
+  }
+  const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' };
+  for (const h of headerRules) if (matches(h.path, url)) headers[h.name.toLowerCase()] = h.value;
+  res.writeHead(status, headers).end(await readFile(file));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); };
+
+// ---- robots.txt evaluation (RFC 9309: longest matching rule wins, Allow wins ties, * and $ supported)
+const robots = await readFile(path.join(dist, 'robots.txt'), 'utf8');
+function parseRobots(txt) {
+  const groups = []; let cur = null; let lastWasAgent = false;
+  for (const raw of txt.split('\n')) {
+    const line = raw.split('#')[0].trim(); if (!line) continue;
+    const [k, ...v] = line.split(':'); const key = k.toLowerCase(); const val = v.join(':').trim();
+    if (key === 'user-agent') { if (!lastWasAgent) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(val.toLowerCase()); lastWasAgent = true; }
+    else if (key === 'allow' || key === 'disallow') { cur?.rules.push({ allow: key === 'allow', pattern: val }); lastWasAgent = false; }
+    else lastWasAgent = false;
+  }
+  return groups;
+}
+const toRe = (p) => new RegExp('^' + p.replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\$$/, '$'));
+function allowed(groups, agent, url) {
+  const g = groups.find((x) => x.agents.includes(agent.toLowerCase())) ?? groups.find((x) => x.agents.includes('*'));
+  let best = { len: -1, allow: true };
+  for (const r of g.rules) {
+    if (!r.pattern) continue;
+    if (toRe(r.pattern).test(url)) { const len = r.pattern.length; if (len > best.len || (len === best.len && r.allow)) best = { len, allow: r.allow }; }
+  }
+  return best.allow;
+}
+const groups = parseRobots(robots);
+const PUBLIC = ['/', '/product'];
+const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/assets/index.js'];
+for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'SomeOtherBot']) {
+  check(`robots: ${bot} may crawl public pages`, PUBLIC.every((u) => allowed(groups, bot, u)));
+  check(`robots: ${bot} blocked from private/draft paths`, PRIVATE.every((u) => !allowed(groups, bot, u)), PRIVATE.filter((u) => allowed(groups, bot, u)).join(' '));
+}
+for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended']) {
+  check(`robots: training crawler ${bot} blocked everywhere`, [...PUBLIC, ...PRIVATE].every((u) => !allowed(groups, bot, u)));
+}
+check('robots: sitemap fetchable by Googlebot', allowed(groups, 'Googlebot', '/sitemap.xml'));
+check('robots: Sitemap directive present', /^Sitemap: https:\/\/m4os\.com\/sitemap\.xml$/m.test(robots));
+
+// ---- sitemap
+const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
+const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+check('sitemap: well-formed urlset', sitemap.startsWith('<?xml') && sitemap.includes('<urlset') && sitemap.trim().endsWith('</urlset>'));
+check('sitemap: only canonical https://m4os.com URLs, no duplicates', locs.every((l) => l.startsWith('https://m4os.com/')) && new Set(locs).size === locs.length, locs.join(' '));
+for (const loc of locs) {
+  const p = new URL(loc).pathname;
+  const r = await fetch(base + p); const html = await r.text();
+  const canon = html.match(/rel="canonical" href="([^"]+)"/)?.[1];
+  check(`sitemap: ${p} returns 200, is indexable and self-canonical`, r.status === 200 && canon === loc && /name="robots" content="index, follow"/.test(html) && !r.headers.get('x-robots-tag'), `${r.status} ${canon}`);
+  check(`sitemap: ${p} robots.txt-allowed`, allowed(groups, 'Googlebot', p));
+}
+
+// ---- status codes (emulated Render routing)
+const expect = [
+  ['/', 200], ['/product', 200], ['/about', 200], ['/sitemap.xml', 200], ['/robots.txt', 200],
+  ['/login', 200], ['/signup', 200], ['/projects', 200], ['/projects/abc/issues', 200], ['/rfi/external/tok', 200],
+  ['/does-not-exist', 404], ['/product/nope', 404], ['/random/deep/path', 404], ['/sitemap2.xml', 404], ['/.env', 404], ['/api', 404],
+];
+for (const [u, code] of expect) { const r = await fetch(base + u); check(`status: ${u} -> ${code}`, r.status === code, `got ${r.status}`); }
+
+// ---- private routes not indexable
+for (const u of ['/login', '/signup', '/projects', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/notifications', '/pending-approval']) {
+  const r = await fetch(base + u); const html = await r.text();
+  check(`private: ${u} noindex via header and meta, no canonical, no marketing content`, /noindex/.test(r.headers.get('x-robots-tag') ?? '') && /name="robots" content="noindex, nofollow"/.test(html) && !/rel="canonical"/.test(html) && !/<h1/.test(html) && !/ld\+json/.test(html));
+}
+const r404 = await fetch(base + '/nothing-here'); const h404 = await r404.text();
+check('404 page: status 404, noindex, no scripts', r404.status === 404 && /noindex/.test(h404) && !/<script/.test(h404));
+
+// ---- rendered public HTML
+const strip = (h) => h.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+for (const p of ['/', '/product']) {
+  const html = await (await fetch(base + p)).text();
+  const text = strip(html);
+  check(`html ${p}: exactly one <h1> in raw HTML`, (html.match(/<h1/g) ?? []).length === 1);
+  check(`html ${p}: >= 150 words of server-rendered text`, text.split(' ').length >= 150, `${text.split(' ').length} words`);
+  check(`html ${p}: uses the name "Reality Capture by M4OS" in text`, /Reality Capture by/.test(text) && /M4OS/.test(text));
+  check(`html ${p}: no owner-approval placeholders`, !/to be supplied/.test(html));
+  check(`html ${p}: no links to private app routes other than login/signup`, ![...html.matchAll(/href="(\/[^"#]*)"/g)].some((m) => /^\/(projects|rfi|progress-report|documents|notifications|pending-approval)/.test(m[1])));
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => { try { return JSON.parse(m[1]); } catch { return null; } });
+  check(`jsonld ${p}: every block parses`, blocks.every(Boolean), `${blocks.length} blocks`);
+  for (const b of blocks.filter(Boolean)) {
+    check(`jsonld ${p}: ${b['@type']} has @context and values that appear in visible text`, b['@context'] === 'https://schema.org' && (b.name ? text.includes(b.name) || b['@type'] === 'BreadcrumbList' : true) && !('aggregateRating' in b) && !('review' in b) && !('offers' in b));
+    if (b['@type'] === 'BreadcrumbList') check(`jsonld ${p}: breadcrumb items are absolute URLs`, b.itemListElement.every((i) => i.item.startsWith('https://m4os.com/')));
+  }
+}
+const about = await (await fetch(base + '/about')).text();
+check('draft /about is noindex and excluded from sitemap and robots allow list', /noindex, nofollow/.test(about) && !locs.some((l) => l.endsWith('/about')) && !/Allow: \/about/.test(robots));
+
+server.close();
+const pad = (s, n) => s + ' '.repeat(Math.max(0, n - s.length));
+console.log('# SEO build verification (emulated routing, not production)\n');
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok || !r.detail ? '' : '  [' + r.detail + ']'}`);
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);
