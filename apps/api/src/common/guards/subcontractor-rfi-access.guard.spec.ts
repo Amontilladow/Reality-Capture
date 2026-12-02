@@ -19,6 +19,7 @@ function makeGuard(
   ownsIssue = true,
   ownsSubmittal = true,
   isSubcontractorOnAnyProject = isSubcontractor,
+  canAccessQaqc = true,
 ) {
   const reflector = { getAllAndOverride: jest.fn(() => isPublic) } as unknown as Reflector;
   const access = {
@@ -27,6 +28,7 @@ function makeGuard(
     ownsRfi: jest.fn().mockResolvedValue(owns),
     ownsIssue: jest.fn().mockResolvedValue(ownsIssue),
     ownsSubmittal: jest.fn().mockResolvedValue(ownsSubmittal),
+    canAccessQaqcRecord: jest.fn().mockResolvedValue(canAccessQaqc),
   } as unknown as SubcontractorRfiAccessService;
   const guard = new SubcontractorRfiAccessGuard(access, reflector);
   return { guard, access };
@@ -62,9 +64,41 @@ describe('SubcontractorRfiAccessGuard', () => {
     await expect(
       guard.canActivate(makeContext({ user: subcontractor, method: 'GET', path: '/api/v1/projects/p1/bim/models', params })),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      guard.canActivate(makeContext({ user: subcontractor, method: 'GET', path: '/api/v1/projects/p1/qaqc', params })),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('lets a subcontractor list, read and close (respond to) NCR/SORs addressed to their company', async () => {
+    const { guard } = makeGuard(false, true);
+    const requests: Array<[string, string]> = [
+      ['GET', '/api/v1/projects/p1/qaqc'],
+      ['GET', '/api/v1/projects/p1/qaqc/q1'],
+      ['POST', '/api/v1/projects/p1/qaqc/q1/respond'],
+      ['POST', '/api/v1/projects/p1/qaqc/q1/attachments/upload-url'],
+      ['POST', '/api/v1/projects/p1/qaqc/q1/attachments'],
+    ];
+    for (const [method, path] of requests) {
+      await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).resolves.toBe(true);
+    }
+  });
+
+  it('never lets a subcontractor raise, confirm or delete QA/QC records', async () => {
+    const { guard } = makeGuard(false, true);
+    const requests: Array<[string, string]> = [
+      ['POST', '/api/v1/projects/p1/qaqc'],
+      ['POST', '/api/v1/projects/p1/qaqc/q1/confirm'],
+      ['DELETE', '/api/v1/projects/p1/qaqc/q1'],
+      ['POST', '/api/v1/projects/p1/qaqc/bulk-delete'],
+    ];
+    for (const [method, path] of requests) {
+      await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).rejects.toBeInstanceOf(ForbiddenException);
+    }
+  });
+
+  it('blocks a subcontractor from an NCR addressed to another company', async () => {
+    const { guard } = makeGuard(false, true, true, true, true, true, false);
+    await expect(guard.canActivate(makeContext({ user: subcontractor, method: 'GET', path: '/api/v1/projects/p1/qaqc/q1', params })))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    await expect(guard.canActivate(makeContext({ user: subcontractor, method: 'POST', path: '/api/v1/projects/p1/qaqc/q1/respond', params })))
+      .rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('allows a subcontractor to list, read, create, and comment on RFIs', async () => {

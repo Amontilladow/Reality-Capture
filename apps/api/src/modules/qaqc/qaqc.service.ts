@@ -20,6 +20,7 @@ import type { QaqcAttachmentUploadUrlDto } from './dto/qaqc-attachment-upload-ur
 import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
 import type { PaginationQuery } from '@engineeringos/types';
+import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 
 export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
 const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
@@ -37,22 +38,11 @@ const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
 // The controller's @RequireExactRoles only pre-filters to the union of
 // roles valid for *some* type on create/respond; the actual per-type
 // check happens here, where dto.recordType / record.recordType is known.
-const QAQC_ROLE_SET = ['qa_qc_manager'] as const;
-const CONSTRUCTION_ROLE_SET = ['construction_manager', 'project_manager', 'technical_director', 'engineering_manager'] as const;
-const ADMIN_ROLE_SET = ['company_admin', 'super_admin'] as const;
-
-const ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = {
-  ncr: QAQC_ROLE_SET,
-  sor: QAQC_ROLE_SET,
-  wir: CONSTRUCTION_ROLE_SET,
-  mir: CONSTRUCTION_ROLE_SET,
-};
-const RESPOND_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = {
-  ncr: CONSTRUCTION_ROLE_SET,
-  sor: CONSTRUCTION_ROLE_SET,
-  wir: QAQC_ROLE_SET,
-  mir: QAQC_ROLE_SET,
-};
+// Shared with the web app: packages/types/src/qaqc-roles.ts.
+const ADMIN_ROLE_SET = QAQC_ADMIN_ROLES;
+const ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = QAQC_ISSUE_ROLES;
+const RESPOND_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = QAQC_RESPOND_ROLES;
+const CONFIRM_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = QAQC_CONFIRM_ROLES_BY_KIND;
 
 function assertRoleAllowed(userRole: string, allowed: readonly string[], action: string, recordTypeLabel: string): void {
   if ((ADMIN_ROLE_SET as readonly string[]).includes(userRole)) return;
@@ -145,9 +135,21 @@ export class QaqcService {
     return record;
   }
 
+  // A subcontractor member of this project only sees the NCR/SORs addressed
+  // to their own company (same rule as SubcontractorRfiAccessService.
+  // canAccessQaqcRecord); everyone else sees everything.
+  private async subcontractorViewer(companyId: string, projectId: string, userId?: string): Promise<string | null> {
+    if (!userId) return null;
+    const [m] = await this.db.withTenant(companyId, sql => sql`
+      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
+    `);
+    return m?.role === 'subcontractor' ? userId : null;
+  }
+
   async findAll(companyId: string, projectId: string, query: PaginationQuery & {
     recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string;
-  }) {
+  }, viewerId?: string) {
+    const subViewer = await this.subcontractorViewer(companyId, projectId, viewerId);
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
@@ -172,6 +174,13 @@ export class QaqcService {
         AND (${query.priority ?? null}::text IS NULL OR q.priority = ${query.priority ?? null})
         AND (${query.discipline ?? null}::text IS NULL OR q.discipline = ${query.discipline ?? null})
         AND (${query.assignedTo ?? null}::uuid IS NULL OR q.assigned_to = ${query.assignedTo ?? null}::uuid)
+        AND (${subViewer}::uuid IS NULL OR (
+          q.record_type IN ('ncr', 'sor') AND (
+            q.assigned_to = ${subViewer}::uuid
+            OR (u_a.organization_name IS NOT NULL AND lower(u_a.organization_name) =
+                (SELECT lower(organization_name) FROM users WHERE id = ${subViewer}::uuid))
+          )
+        ))
       ORDER BY
         CASE q.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
         q.created_at DESC
@@ -247,18 +256,23 @@ export class QaqcService {
   }
 
   // ── Step 2 of the two-step close: confirm ───────────────────────────────
-  // QAQC-in-charge (or admin) only; for every record type, NCR/SOR and
-  // WIR/MIR alike. Unlike issue/respond, this role set never swaps, so the
-  // controller's static @RequireExactRoles(...CONFIRM_ROLES) is the only
-  // enforcement needed; no per-type check here. 'confirmed' moves
+  // NCR/SOR: the contractor's QA/QC (or admin). WIR/MIR: the contractor's
+  // QA/QC or the supervision consultant's inspectors (or admin). Checked
+  // per record type below; the controller only pre-filters. 'confirmed' moves
   // 'pending_confirmation' -> 'closed'
   // (confirmedBy/confirmedAt set, terminal). 'rejected' moves it ->
   // 'reopened' (mirrors RfisService's decideReview() reject path);
   // functionally like 'open' (can be responded to again) but kept
   // distinct in status/audit history so it's visible this record bounced
   // once already.
-  async confirm(companyId: string, projectId: string, qaqcId: string, userId: string, dto: ConfirmQaqcRecordDto) {
+  async confirm(companyId: string, projectId: string, qaqcId: string, userId: string, dto: ConfirmQaqcRecordDto, userRole?: string) {
     const record = await this.findOne(companyId, projectId, qaqcId);
+    // Per record type: the supervision consultant may confirm WIR/MIR, never
+    // NCR/SOR. (Optional only so older direct callers in specs still work;
+    // QaqcController always passes the signed-in person's role.)
+    if (userRole !== undefined) {
+      assertRoleAllowed(userRole, CONFIRM_ROLES_BY_TYPE[record.recordType as QaqcRecordType], 'confirm', (record.recordType as string).toUpperCase());
+    }
     if (record.status !== 'pending_confirmation') {
       throw new BadRequestException(
         `This ${(record.recordType as string).toUpperCase()} is not awaiting confirmation (status: "${record.status as string}").`,

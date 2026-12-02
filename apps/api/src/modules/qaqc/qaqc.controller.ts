@@ -12,6 +12,7 @@ import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireExactRoles } from '../../common/decorators/require-exact-roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { QAQC_ISSUE_OR_RESPOND_ROLES, QAQC_ANY_CONFIRM_ROLES } from '@engineeringos/types';
 
 // Role lists per §2 of the brief; membership checks (RequireExactRoles),
 // never @Roles()'s weight threshold. See exact-roles.guard.ts's own
@@ -47,8 +48,10 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 // 'engineering_team_member' is deliberately NOT added; Engineering Team
 // holds only 'view' on this module per the matrix, consistent with not
 // being part of either side of this two-party workflow.
-const QAQC_OR_CONSTRUCTION_ROLES = ['qa_qc_manager', 'qaqc_team_member', 'construction_manager', 'project_manager', 'technical_director', 'engineering_manager', 'company_admin', 'super_admin'] as const;
-const CONFIRM_ROLES = ['qa_qc_manager', 'qaqc_team_member', 'company_admin', 'super_admin'] as const;
+// From the shared QA/QC rules (packages/types/src/qaqc-roles.ts): everyone
+// valid for SOME record type; QaqcService checks the exact record type.
+const QAQC_OR_CONSTRUCTION_ROLES = QAQC_ISSUE_OR_RESPOND_ROLES;
+const CONFIRM_ROLES = QAQC_ANY_CONFIRM_ROLES;
 // Attachment/photo management is shared by both sides of the workflow,
 // for every record type; same union as the broadened create/respond guard.
 const ATTACHMENT_ROLES = QAQC_OR_CONSTRUCTION_ROLES;
@@ -76,7 +79,7 @@ export class QaqcController {
     @Param('projectId') pid: string,
     @Query() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
   ) {
-    const result = await this.svc.findAll(u.companyId, pid, query);
+    const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
   }
 
@@ -149,7 +152,7 @@ export class QaqcController {
     @Param('id') id: string,
     @Body() dto: ConfirmQaqcRecordDto,
   ) {
-    return { data: await this.svc.confirm(u.companyId, pid, id, u.id, dto), error: null };
+    return { data: await this.svc.confirm(u.companyId, pid, id, u.id, dto, u.companyRole), error: null };
   }
 
   // ── Generic document attachments ("+Add document") ─────────────────────

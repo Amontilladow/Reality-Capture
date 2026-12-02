@@ -1,18 +1,25 @@
 import { forwardRef } from 'react';
-import { ORG_CATEGORIES, getOrgCategory, type CompanyRole, type OrgCategory } from '@engineeringos/types';
+import { COMPANY_ROLE_PICKER_GROUPS, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { COMPANY_ROLE_LABELS, ORG_CATEGORY_LABELS } from '../../lib/issue-constants';
 import { Listbox } from './Listbox';
 import { SelectField } from './Field';
 
-/** The roles in `roles` grouped under their org category (main category ->
- * sub roles, e.g. Construction Team -> Construction Manager, Project
- * Manager), in ORG_CATEGORIES order; categories with no allowed role are
- * left out. The grouping is the same COMPANY_ROLE_TO_ORG_CATEGORY map the
- * permission matrix uses, so what a person picks here is what decides
- * their access. */
-function groupRolesByCategory(roles: readonly CompanyRole[]): [OrgCategory, CompanyRole[]][] {
-  return ORG_CATEGORIES.map((c) => [c, roles.filter((r) => getOrgCategory(r) === c)] as [OrgCategory, CompanyRole[]])
-    .filter(([, rs]) => rs.length > 0);
+interface Group { id: string; label: string; roles: CompanyRole[] }
+
+/** The roles in `roles` under their picker group ("Team"), in the order
+ * COMPANY_ROLE_PICKER_GROUPS lists them: the org categories, with the
+ * Engineering Team split by discipline so people pick their real job.
+ * Groups with no allowed role are left out. A `current` role that isn't
+ * offered (a retired title someone still holds) is kept visible in a group
+ * of its own, so the picker never silently shows a different role. */
+function groupRoles(roles: readonly CompanyRole[], current: CompanyRole): Group[] {
+  const groups: Group[] = COMPANY_ROLE_PICKER_GROUPS
+    .map((g) => ({ id: g.id, label: g.label, roles: g.roles.filter((r) => roles.includes(r)) }))
+    .filter((g) => g.roles.length > 0);
+  if (!groups.some((g) => g.roles.includes(current))) {
+    groups.push({ id: `current:${current}`, label: `${ORG_CATEGORY_LABELS[getOrgCategory(current)]} (old title)`, roles: [current] });
+  }
+  return groups;
 }
 
 interface Props {
@@ -37,21 +44,21 @@ export const CategoryRolePicker = forwardRef<HTMLButtonElement, Props>(function 
   { value, onChange, onBlur, roles, variant = 'field', roleLabel = 'Role', hint },
   ref,
 ) {
-  const groups = groupRolesByCategory(roles);
-  const category = getOrgCategory(value);
-  const inCategory = groups.find(([c]) => c === category)?.[1] ?? [];
-  const pickCategory = (c: string) => {
-    const first = groups.find(([g]) => g === c)?.[1][0];
+  const groups = groupRoles(roles, value);
+  const group = groups.find((g) => g.roles.includes(value))?.id ?? groups[0]?.id ?? '';
+  const inGroup = groups.find((g) => g.id === group)?.roles ?? [];
+  const pickGroup = (id: string) => {
+    const first = groups.find((g) => g.id === id)?.roles[0];
     if (first && first !== value) onChange(first);
   };
-  const categoryOptions = groups.map(([c]) => <option key={c} value={c}>{ORG_CATEGORY_LABELS[c]}</option>);
-  const roleOptions = inCategory.map((r) => <option key={r} value={r}>{COMPANY_ROLE_LABELS[r]}</option>);
+  const categoryOptions = groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>);
+  const roleOptions = inGroup.map((r) => <option key={r} value={r}>{COMPANY_ROLE_LABELS[r]}</option>);
 
   if (variant === 'compact') {
     return (
       <>
-        <Listbox ref={ref} aria-label="Team" className="field-input !w-auto text-xs" value={category}
-          onChange={(e) => pickCategory(String(e.target.value))}>
+        <Listbox ref={ref} aria-label="Team" className="field-input !w-auto text-xs" value={group}
+          onChange={(e) => pickGroup(String(e.target.value))}>
           {categoryOptions}
         </Listbox>
         <Listbox aria-label={roleLabel} className="field-input !w-auto text-xs" value={value}
@@ -63,8 +70,8 @@ export const CategoryRolePicker = forwardRef<HTMLButtonElement, Props>(function 
   }
   return (
     <div className="space-y-4">
-      <SelectField ref={ref} label="Team" value={category} onBlur={onBlur}
-        onChange={(e) => pickCategory(String(e.target.value))}>
+      <SelectField ref={ref} label="Team" value={group} onBlur={onBlur}
+        onChange={(e) => pickGroup(String(e.target.value))}>
         {categoryOptions}
       </SelectField>
       <SelectField label={roleLabel} hint={hint} value={value} onBlur={onBlur}

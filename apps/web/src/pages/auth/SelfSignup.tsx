@@ -40,7 +40,7 @@ export default function SelfSignup() {
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { signupCode: codeFromUrl, requestedRole: 'consultant' } });
+  } = useForm<FormValues>({ defaultValues: { signupCode: codeFromUrl, requestedRole: 'client_representative' } });
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) =>

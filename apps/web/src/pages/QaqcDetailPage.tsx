@@ -24,7 +24,7 @@ import {
 import { uploadCapture } from '../lib/captures.api';
 import { getProject } from '../lib/projects.api';
 import {
-  QAQC_STATUS_LABELS, QAQC_PRIORITY_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS, QAQC_ISSUE_ROLES_BY_TYPE, QAQC_RESPOND_ROLES_BY_TYPE, QAQC_CONFIRM_ROLES,
+  QAQC_STATUS_LABELS, QAQC_PRIORITY_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS, QAQC_ISSUE_ROLES_BY_TYPE, QAQC_RESPOND_ROLES_BY_TYPE, QAQC_CONFIRM_ROLES_BY_TYPE,
   QAQC_STATUS_TONE, QAQC_PRIORITY_TONE, formatDate, formatDateTime,
 } from '../lib/qaqc-constants';
 import { StatusBadge } from '../components/ui/Badge';
@@ -153,7 +153,7 @@ export default function QaqcDetailPage() {
   );
   const canConfirm = Boolean(
     record.status === 'pending_confirmation' &&
-    currentUser?.companyRole && (QAQC_CONFIRM_ROLES as readonly string[]).includes(currentUser.companyRole),
+    currentUser?.companyRole && QAQC_CONFIRM_ROLES_BY_TYPE[record.recordType].includes(currentUser.companyRole),
   );
   // Attaching a missed photo/document is a narrower ask than editing the
   // record's substantive fields, and the backend never gated addAttachment/

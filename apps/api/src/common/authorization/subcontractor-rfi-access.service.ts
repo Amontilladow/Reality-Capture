@@ -43,6 +43,21 @@ export class SubcontractorRfiAccessService {
   // 'subcontractor' AND that they personally created. Returns false (not a
   // throw) for a missing RFI too; the guard's caller decides what that
   // means (the underlying route handler will 404 on its own once it runs).
+  // NCR/SORs a subcontractor may see and close: those addressed to them, or
+  // to anyone in their own organization (same organization_name), on this
+  // project. Never WIR/MIR (the contractor's own inspection requests).
+  async canAccessQaqcRecord(user: { companyId: string; id: string }, projectId: string, qaqcId: string): Promise<boolean> {
+    const [row] = await this.db.withTenant(user.companyId, (sql) => sql`
+      SELECT 1 FROM qaqc_records q
+      JOIN users a ON a.id = q.assigned_to
+      JOIN users me ON me.id = ${user.id}
+      WHERE q.id = ${qaqcId} AND q.project_id = ${projectId} AND q.company_id = ${user.companyId}
+        AND q.record_type IN ('ncr', 'sor')
+        AND (a.id = me.id OR (me.organization_name IS NOT NULL AND lower(a.organization_name) = lower(me.organization_name)))
+    `);
+    return Boolean(row);
+  }
+
   async ownsRfi(user: { companyId: string; id: string }, rfiId: string): Promise<boolean> {
     const [rfi] = await this.db.withTenant(user.companyId, (sql) => sql`
       SELECT raised_by_organization_slot, created_by FROM rfis

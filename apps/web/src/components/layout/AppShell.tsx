@@ -96,7 +96,7 @@ const SETTINGS_ITEMS: NavItem[] = [
 // not per-project. Same role check WorkforcePage.tsx uses for its own
 // admin-only sections.
 const ADMIN_SETTINGS_ITEMS: NavItem[] = [
-  { to: 'developer', label: 'Developer', icon: IconKey, end: false },
+  { to: 'developer', label: 'Company settings', icon: IconKey, end: false },
   { to: 'sharepoint-integration', label: 'SharePoint integration', icon: IconDrawingStack, end: false },
 ];
 
@@ -172,8 +172,14 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
 // modules); RFIs is both the only destination and, functionally, the
 // project's landing page for this role; see RootRoute-style redirect in
 // ProjectDetail.tsx for what happens if they land on /projects/:id anyway.
+// QA/QC: the NCR/SORs the main contractor raised against their company,
+// which they close and the contractor's QA/QC confirms (the API narrows the
+// list to those).
 const SUBCONTRACTOR_NAV_GROUPS: NavGroup[] = [
-  { id: 'subcontractor', items: [{ to: 'rfis', label: 'RFIs', icon: IconQuestion, anim: aMessage }] },
+  { id: 'subcontractor', items: [
+    { to: 'rfis', label: 'RFIs', icon: IconQuestion, anim: aMessage },
+    { to: 'qaqc', label: 'NCRs & SORs', icon: IconQaqc },
+  ] },
 ];
 
 // Glass-tile look for the header's bell and messages buttons.
@@ -362,8 +368,9 @@ export function AppShell() {
 function SidebarProfile({ projectId }: { projectId?: string }) {
   const user = useAuthStore((s) => s.user);
   const initials = (user?.firstName?.[0] ?? '') + (user?.lastName?.[0] ?? '');
-  const isCompanyAdmin = user?.companyRole === 'company_admin' || user?.companyRole === 'super_admin';
-  const companyRoleLabel = isCompanyAdmin ? 'Admin' : user?.companyRole ? COMPANY_ROLE_LABELS[user.companyRole] : undefined;
+  // The person's real company role ("Super Admin", "Project Manager", ...),
+  // not a generic "Admin": it decides what they can do across the company.
+  const companyRoleLabel = user?.companyRole ? COMPANY_ROLE_LABELS[user.companyRole] : undefined;
 
   return (
     <div className="flex items-center gap-4 mt-6">
@@ -385,11 +392,14 @@ function SidebarProfile({ projectId }: { projectId?: string }) {
   );
 }
 
+// Company role stays the badge (it's who they are across the company); the
+// project role is shown as its own line, so neither hides the other.
 function ProjectProfileLines({ projectId, name, fallbackRole }: { projectId: string; name: string; fallbackRole?: string }) {
   const { roleLabel, orgSlotLabel } = useProjectContext(projectId);
   return (
     <>
-      <ProfileName name={name} role={roleLabel ?? fallbackRole} />
+      <ProfileName name={name} role={fallbackRole ?? roleLabel} />
+      {roleLabel && <div className="text-xs text-ink-500 truncate">{roleLabel} on this project</div>}
       <ProjectSwitcher projectId={projectId} />
       {orgSlotLabel && <div className="text-xs text-ink-500 truncate">{orgSlotLabel}</div>}
     </>
@@ -447,7 +457,7 @@ function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string;
   const base = projectId ? `/projects/${projectId}` : '/projects';
   const tabs: NavItem[] = projectId
     ? subcontractor
-      ? [{ to: 'rfis', label: 'RFIs', icon: IconQuestion }]
+      ? [{ to: 'rfis', label: 'RFIs', icon: IconQuestion }, { to: 'qaqc', label: 'NCRs', icon: IconQaqc }]
       : [
           { to: '', label: 'Overview', icon: IconLayers, end: true },
           { to: 'issues', label: 'Issues', icon: IconFlag },
