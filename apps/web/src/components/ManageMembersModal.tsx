@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  PROJECT_ROLES, ASSIGNABLE_COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
+  ASSIGNABLE_COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type ProjectRole, type CompanyRole, type ProjectPermission, type ProjectOrganizationSlot, getOrgCategory,
 } from '@engineeringos/types';
 import { Modal } from './ui/Modal';
@@ -13,7 +13,7 @@ import {
 } from '../lib/projects.api';
 import { listUsers, inviteUser, approveUserRole, deactivateUser, adminResetPassword, type AdminResetPasswordResult } from '../lib/users.api';
 import { apiErrorMessage } from '../lib/api';
-import { PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../lib/issue-constants';
+import { COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../lib/issue-constants';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from './ui/Listbox';
 import { CategoryRolePicker } from './ui/CategoryRolePicker';
@@ -31,7 +31,9 @@ export function ManageMembersModal({
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const [selectedUserId, setSelectedUserId] = useState('');
-  const [selectedRole, setSelectedRole] = useState<ProjectRole>('site_engineer');
+  // Access on a project follows the person's company title; the only
+  // per-project choice is whether they lead it (full authority on it).
+  const [makeLead, setMakeLead] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [overrideRole, setOverrideRole] = useState<Record<string, CompanyRole>>({});
@@ -52,6 +54,10 @@ export function ManageMembersModal({
 
   const memberIds = new Set((membersQuery.data ?? []).map((m) => m.userId));
   const addableUsers = (usersQuery.data?.data ?? []).filter((u) => !memberIds.has(u.id));
+  const companyTitleOf = (userId: string) => {
+    const role = (usersQuery.data?.data ?? []).find((u) => u.id === userId)?.companyRole as CompanyRole | undefined;
+    return role ? COMPANY_ROLE_LABELS[role] : '';
+  };
   const selectedUser = addableUsers.find((u) => u.id === selectedUserId);
   // Mirrors ProjectsService.addMember(): subcontractor titles always join as 'subcontractor'.
   const selectedIsSubcontractor = Boolean(selectedUser?.companyRole && getOrgCategory(selectedUser.companyRole as CompanyRole) === 'subcontractor');
@@ -61,6 +67,7 @@ export function ManageMembersModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['members', projectId] });
       setSelectedUserId('');
+      setMakeLead(false);
     },
   });
 
@@ -194,7 +201,11 @@ export function ManageMembersModal({
             <div key={m.userId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm py-2 border-b border-base-700/60 last:border-0">
               <div className="min-w-0">
                 <div className="text-ink-100 break-words">{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</div>
-                <div className="text-ink-500 text-xs">{PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? m.role} on this project</div>
+                <div className="text-ink-500 text-xs">
+                  {companyTitleOf(m.userId)}
+                  {m.role === 'project_lead' && <span className="ml-2 text-ink-100 font-medium">· Project Lead</span>}
+                  {m.role === 'subcontractor' && <span className="ml-2">· Subcontractor</span>}
+                </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {canManageOrganizations && (
@@ -212,6 +223,16 @@ export function ManageMembersModal({
                       <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
                     ))}
                   </Listbox>
+                )}
+                {canManageOrganizations && m.role !== 'subcontractor' && (
+                  <button
+                    type="button"
+                    onClick={() => addMutation.mutate({ userId: m.userId, role: m.role === 'project_lead' ? 'viewer' : 'project_lead' })}
+                    className="text-xs text-blueprint hover:text-blueprint-hover"
+                    disabled={addMutation.isPending}
+                  >
+                    {m.role === 'project_lead' ? 'Remove as Project Lead' : 'Make Project Lead'}
+                  </button>
                 )}
                 <button
                   onClick={() => removeMutation.mutate(m.userId)}
@@ -248,29 +269,21 @@ export function ManageMembersModal({
                   ))}
                 </Listbox>
               </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Role on this project</div>
-                <Listbox aria-label="Role on this project"
-                  className="field-input"
-                  value={selectedIsSubcontractor ? 'subcontractor' : selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value as ProjectRole)}
-                  disabled={selectedIsSubcontractor}
-                >
-                  {PROJECT_ROLES.map((r) => (
-                    <option key={r} value={r}>{PROJECT_ROLE_LABELS[r]}</option>
-                  ))}
-                </Listbox>
-              </div>
+              {!selectedIsSubcontractor && (
+                <label className="flex items-center gap-2 text-sm text-ink-300 sm:self-end sm:pb-2">
+                  <input type="checkbox" checked={makeLead} onChange={(e) => setMakeLead(e.target.checked)} />
+                  Make Project Lead (full authority on this project)
+                </label>
+              )}
               {selectedIsSubcontractor && (
                 <p className="sm:col-span-2 text-xs text-ink-300">
-                  Subcontractor staff always join as Subcontractor: they see their own company’s RFIs and close the
-                  NCRs and SORs addressed to their company; your QA/QC confirms each closure.
+                  Subcontractor staff only see their own company’s RFIs and close the NCRs and SORs addressed to
+                  their company; your QA/QC confirms each closure.
                 </p>
               )}
               <p className="sm:col-span-2 text-xs text-ink-500">
-                The project role sets what they can do on <em>this</em> project. Their company team and position
-                (for example Construction Team · Project Manager) are set once for the whole company, under
-                Company members below.
+                What they can do here follows their job title (for example Construction Team · Project Manager),
+                set once for the whole company under Company members below.
               </p>
             </div>
           )}
@@ -279,7 +292,7 @@ export function ManageMembersModal({
 
           {addableUsers.length > 0 && (
             <button
-              onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedIsSubcontractor ? 'subcontractor' : selectedRole })}
+              onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedIsSubcontractor ? 'subcontractor' : makeLead ? 'project_lead' : 'viewer' })}
               className="btn-primary w-full"
               disabled={!selectedUserId || addMutation.isPending}
             >
