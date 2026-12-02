@@ -57,8 +57,8 @@ export const faqArticles: HelpArticle[] = [
     category: 'faq',
     title: 'What is a QA Inspection, and how is it different from Snagging?',
     summary: 'A QA Inspection is its own record type for a quality check (title, inspection type, location, checklist, assignee, inspection date) -- it does not go through the "marked fixed, then verified" two-step closure that Snagging uses.',
-    relatedSlugs: ['understanding-qa-inspections', 'understanding-snagging'],
-    keywords: ['qa inspection', 'qc', 'quality'],
+    relatedSlugs: ['understanding-qa-inspections', 'understanding-snagging', 'understanding-qaqc-records'],
+    keywords: ['qa inspection', 'qc', 'quality', 'ncr', 'sor', 'wir', 'mir'],
   },
   {
     slug: 'faq-why-dont-reports-match-earlier',
