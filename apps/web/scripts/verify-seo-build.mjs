@@ -10,10 +10,17 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const renderYaml = await readFile(path.join(root, '../../render.yaml'), 'utf8');
-const web = renderYaml.slice(renderYaml.indexOf('name: engineeringos-web'));
+const blockStart = renderYaml.search(/name: (engineeringos-web|m4os-seo-preview-web)\n/);
+const web = renderYaml.slice(blockStart);
+const isPreview = web.startsWith('name: m4os-seo-preview-web');
 
 const rules = [...web.matchAll(/- type: rewrite\n\s+source: (\S+)\n\s+destination: (\S+)/g)].map((m) => ({ source: m[1], destination: m[2] }));
-const headerRules = [...web.matchAll(/- path: (\S+)\n\s+name: (\S+)\n\s+value: (.+)/g)].map((m) => ({ path: m[1], name: m[2], value: m[3].trim() }));
+// The preview Blueprint adds a global noindex header so the test site stays out of search. It is not
+// part of the production config, so the emulation drops it to keep checking production behaviour;
+// the live preview is checked separately with curl (see docs/seo/HOSTNAME_TEST_PLAN.md).
+const headerRules = [...web.matchAll(/- path: (\S+)\n\s+name: (\S+)\n\s+value: (.+)/g)]
+  .map((m) => ({ path: m[1], name: m[2], value: m[3].trim() }))
+  .filter((h) => !(isPreview && h.path === '/*' && h.name.toLowerCase() === 'x-robots-tag'));
 const matches = (pattern, url) => (pattern.endsWith('/*') ? url.startsWith(pattern.slice(0, -1)) : pattern === url);
 
 const exists = async (p) => { try { return (await stat(p)).isFile(); } catch { return false; } };
