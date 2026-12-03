@@ -94,6 +94,26 @@ describe('TenancyService.register (invite-only)', () => {
     expect(statements.some((s) => s.includes('INSERT INTO users'))).toBe(false);
   });
 
+  it('stays closed (403 REGISTRATION_CLOSED, not 500) when the invitations table does not exist yet (migration 106 not applied)', async () => {
+    const statements: string[] = [];
+    const sql = jest.fn((strings: TemplateStringsArray) => {
+      const text = strings.join('?'); statements.push(text);
+      if (text.includes('UPDATE company_registration_invites')) return Promise.reject(Object.assign(new Error('relation "company_registration_invites" does not exist'), { code: '42P01' }));
+      return Promise.resolve([]);
+    });
+    const db = { withSystemBypass: jest.fn((fn: (s: unknown) => unknown) => fn(sql)) };
+    const svc = new TenancyService(db as unknown as DatabaseService);
+    await expect(svc.register(dto)).rejects.toMatchObject({ response: { code: 'REGISTRATION_CLOSED' } });
+    expect(statements.some((s) => s.includes('INSERT INTO companies'))).toBe(false);
+  });
+
+  it('any other database error during the claim still propagates (no silent fallback)', async () => {
+    const sql = jest.fn(() => Promise.reject(Object.assign(new Error('boom'), { code: '08006' })));
+    const db = { withSystemBypass: jest.fn((fn: (s: unknown) => unknown) => fn(sql)) };
+    const svc = new TenancyService(db as unknown as DatabaseService);
+    await expect(svc.register(dto)).rejects.toMatchObject({ code: '08006' });
+  });
+
   it('claims the invitation for the lower-cased email and by token hash only (never the raw token)', async () => {
     const { svc, sql } = makeService({ inviteClaimed: true });
     await svc.register(dto);

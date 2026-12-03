@@ -1,0 +1,37 @@
+import { selectMigrations, migrationNumber, APPROVED_MIGRATION_CEILING, HELD_MIGRATION_NUMBERS } from './migration-selection';
+import { readdirSync } from 'fs';
+import { join } from 'path';
+
+describe('selectMigrations (release control for the pre-deploy runner)', () => {
+  const none = new Set<string>();
+  it('runs pending files at or below the ceiling in filename order', () => {
+    const p = selectMigrations(['002_b.sql', '001_a.sql', '003_c.sql'], none, 3);
+    expect(p.run).toEqual(['001_a.sql', '002_b.sql', '003_c.sql']);
+    expect(p.held).toEqual([]);
+  });
+  it('HOLDS every pending file above the ceiling and the explicitly held number 106: never run', () => {
+    const p = selectMigrations(['105_x.sql', '106_y.sql', '107_z.sql', '108_w.sql'], new Set(['105_x.sql']), 107);
+    expect(p.run).toEqual(['107_z.sql']);
+    expect(p.held).toEqual(['106_y.sql', '108_w.sql']);
+    expect(p.skipped).toEqual(['105_x.sql']);
+  });
+  it('a held file stays held even when it is the only pending one, and an applied file above the ceiling is only skipped', () => {
+    expect(selectMigrations(['109_y.sql'], none, 107)).toEqual({ run: [], skipped: [], held: ['109_y.sql'] });
+    expect(selectMigrations(['109_y.sql'], new Set(['109_y.sql']), 107)).toEqual({ run: [], skipped: ['109_y.sql'], held: [] });
+    expect(HELD_MIGRATION_NUMBERS.has(106)).toBe(true);
+  });
+  it('an unnumbered or malformed name is never approved implicitly; non-sql files are ignored', () => {
+    expect(migrationNumber('notes.sql')).toBe(Number.POSITIVE_INFINITY);
+    expect(selectMigrations(['notes.sql', 'readme.md', '001_a.sql'], none, 107)).toEqual({ run: ['001_a.sql'], skipped: [], held: ['notes.sql'] });
+  });
+  it('boundary: the ceiling itself is allowed, one above is held', () => {
+    const p = selectMigrations(['107_a.sql', '108_b.sql'], none, 107);
+    expect(p.run).toEqual(['107_a.sql']); expect(p.held).toEqual(['108_b.sql']);
+  });
+  it('REPOSITORY GUARD: the migrations directory contains no file above the approved ceiling and no 106', () => {
+    const files = readdirSync(join(__dirname, 'migrations')).filter((f) => f.endsWith('.sql'));
+    expect(files.filter((f) => migrationNumber(f) > APPROVED_MIGRATION_CEILING)).toEqual([]);
+    expect(files.some((f) => f.startsWith('106_'))).toBe(false);
+    expect(files.some((f) => f.startsWith('107_'))).toBe(true);
+  });
+});

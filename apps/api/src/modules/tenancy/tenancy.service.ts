@@ -79,15 +79,24 @@ export class TenancyService {
       //    DB error) rolls the claim back so the invitation is not burned. The same
       //    generic error covers unknown, used, expired and wrong-email tokens so the
       //    endpoint cannot be used to probe which tokens or emails exist.
-      const [invite] = await sql`
-        UPDATE company_registration_invites
-           SET used_at = NOW()
-         WHERE token_hash = ${hashInviteToken(dto.inviteToken)}
-           AND used_at IS NULL
-           AND expires_at > NOW()
-           AND lower(invited_email) = ${dto.adminEmail.toLowerCase()}
-        RETURNING id
-      `;
+      let invite: { id: string } | undefined;
+      try {
+        [invite] = await sql`
+          UPDATE company_registration_invites
+             SET used_at = NOW()
+           WHERE token_hash = ${hashInviteToken(dto.inviteToken)}
+             AND used_at IS NULL
+             AND expires_at > NOW()
+             AND lower(invited_email) = ${dto.adminEmail.toLowerCase()}
+          RETURNING id
+        ` as unknown as { id: string }[];
+      } catch (err) {
+        // 42P01 undefined_table: migration 106 (the invitations table) has not been applied in this
+        // environment. Registration then stays CLOSED, exactly as for an unknown token, instead of
+        // answering 500. This lets the application ship before migration 106 without opening sign-up.
+        if ((err as { code?: string }).code !== '42P01') throw err;
+        invite = undefined;
+      }
       if (!invite) {
         throw new ForbiddenException({
           code: 'REGISTRATION_CLOSED',

@@ -9,6 +9,7 @@ import { readdir, readFile } from 'fs/promises';
 import { join } from 'path';
 import postgres from 'postgres';
 import * as dotenv from 'dotenv';
+import { selectMigrations, APPROVED_MIGRATION_CEILING } from './migration-selection';
 import { purgePreLaunchFiles, s3FromEnv, TASK_NAME as PURGE_TASK_NAME } from './purge-pre-launch-files';
 
 // __dirname is apps/api/src/database: two levels up is apps/api, where
@@ -68,18 +69,17 @@ async function runMigrations() {
     const applied = await sql`SELECT filename FROM _migrations ORDER BY filename`;
     const appliedSet = new Set(applied.map(r => r.filename as string));
 
-    // Read all .sql files sorted alphabetically (001_, 002_, 003_ prefix pattern)
-    const files = (await readdir(MIGRATIONS_DIR))
-      .filter(f => f.endsWith('.sql'))
-      .sort();
+    // Read all .sql files sorted alphabetically (001_, 002_, 003_ prefix pattern).
+    // Only files at or below APPROVED_MIGRATION_CEILING may run (see migration-selection.ts): anything
+    // above is HELD and reported, so a branch carrying an unapproved migration cannot apply it by deploying.
+    console.log(`  node ${process.version}; approved migration ceiling ${APPROVED_MIGRATION_CEILING}`);
+    const files = await readdir(MIGRATIONS_DIR);
+    const plan = selectMigrations(files, appliedSet);
+    for (const f of plan.skipped) console.log(`  SKIP  ${f} (already applied)`);
+    for (const f of plan.held) console.warn(`  HELD  ${f} (held: above the approved ceiling ${APPROVED_MIGRATION_CEILING} or explicitly held; not executed)`);
 
     let ran = 0;
-    for (const filename of files) {
-      if (appliedSet.has(filename)) {
-        console.log(`  SKIP  ${filename} (already applied)`);
-        continue;
-      }
-
+    for (const filename of plan.run) {
       const filePath = join(MIGRATIONS_DIR, filename);
       const content  = await readFile(filePath, 'utf-8');
 
