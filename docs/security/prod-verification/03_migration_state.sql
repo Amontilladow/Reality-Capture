@@ -12,7 +12,7 @@
 --     these files are expected to be recorded in _migrations. If production was deployed from an older commit,
 --     the "missing" result will list the newer files; that is information, not an error in the database.
 --  2. PENDING manifest = SQL files that exist in the working tree of the remediation branch but not on main
---     (107 is sequenced in this release; 106 is held out and is not in the release tree). Neither is approved to be applied by anything other than the release runner under its ceiling. The expected state before approval is that none of them is recorded.
+--     (after the 2026-12-03 release only 106 is pending). It is not applied by anything other than the release runner under its ceiling. The expected state before the 106 release is that 106 is not recorded; after it, 106 is recorded and nothing is pending.
 --     After a separately approved release, the expected state changes only by the files that release contains.
 --  3. Files above 105 are therefore handled explicitly by the PENDING manifest, not by a hard-coded number.
 --     The check "unknown to both manifests" covers every migration number, not only numbers above 105.
@@ -36,7 +36,7 @@ SELECT filename, applied_at FROM _migrations ORDER BY filename DESC LIMIT 8;
 \echo '   UNKNOWN           expected: no rows (a recorded SQL migration in neither manifest, any number)'
 \echo '   PENDING-APPLIED   expected before approval: no rows (an unapproved pending migration already recorded)'
 WITH
--- BEGIN APPLIED_MANIFEST (files on origin/main at 5692d95: 105 files)
+-- BEGIN APPLIED_MANIFEST (files on origin/main at 9a55688: 106 files)
     ('001_initial_schema.sql'),
     ('002_notifications.sql'),
     ('003_ifc_processing.sql'),
@@ -141,11 +141,12 @@ WITH
     ('102_structural_checker_titles.sql'),
     ('103_cost_consultant_titles.sql'),
     ('104_subcontractor_titles.sql'),
-    ('105_dormant_party_titles.sql')
+    ('105_dormant_party_titles.sql'),
+    ('107_api_key_project_scopes.sql')
 -- END APPLIED_MANIFEST
 ,
 -- BEGIN PENDING_MANIFEST (files in the working tree that are not on origin/main: 1 files)
-    ('107_api_key_project_scopes.sql')
+    ('106_company_registration_invites.sql')
 -- END PENDING_MANIFEST
 ,
 recorded AS (SELECT filename, applied_at FROM _migrations WHERE filename ~ '^[0-9]{3}_.*\.sql$')
@@ -165,7 +166,7 @@ ORDER BY 1, 2;
 \echo '== 3. One-time non-SQL tasks recorded (for example the pre-launch file purge)'
 SELECT filename, applied_at FROM _migrations WHERE filename !~ '\.sql$' ORDER BY applied_at;
 
-\echo '== 4. Objects that migrations 106 and 107 would create: do they already exist (expected before approval: false | false | false)'
+\echo '== 4. Objects of migrations 106 and 107 (expected BEFORE the 106 release: false | true | true; AFTER: true | true | true)'
 SELECT to_regclass('public.company_registration_invites') IS NOT NULL AS invites_table_exists,
        to_regclass('public.api_key_projects') IS NOT NULL AS api_key_projects_exists,
        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'api_keys' AND column_name = 'project_access') AS api_keys_project_access_exists;
