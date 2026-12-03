@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test doubles and loosely typed HTTP/DB rows */
 import { Body, Controller, Get, INestApplication, Module, Param, Post, Query, Req, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test doubles and loosely typed HTTP/DB rows */
 import { ForbiddenException } from '@nestjs/common';
 import { ApiKeyScopeService } from './api-key-scope.service';
 
