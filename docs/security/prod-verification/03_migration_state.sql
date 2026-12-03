@@ -12,7 +12,7 @@
 --     these files are expected to be recorded in _migrations. If production was deployed from an older commit,
 --     the "missing" result will list the newer files; that is information, not an error in the database.
 --  2. PENDING manifest = SQL files that exist in the working tree of the remediation branch but not on main
---     (migrations 106 and 107). They are NOT approved. The expected state before approval is that none of them is recorded.
+--     (107 is sequenced in this release; 106 is held out and is not in the release tree). Neither is approved to be applied by anything other than the release runner under its ceiling. The expected state before approval is that none of them is recorded.
 --     After a separately approved release, the expected state changes only by the files that release contains.
 --  3. Files above 105 are therefore handled explicitly by the PENDING manifest, not by a hard-coded number.
 --     The check "unknown to both manifests" covers every migration number, not only numbers above 105.
@@ -36,8 +36,7 @@ SELECT filename, applied_at FROM _migrations ORDER BY filename DESC LIMIT 8;
 \echo '   UNKNOWN           expected: no rows (a recorded SQL migration in neither manifest, any number)'
 \echo '   PENDING-APPLIED   expected before approval: no rows (an unapproved pending migration already recorded)'
 WITH
--- BEGIN APPLIED_MANIFEST (files on main at 76602ba: 105 files)
-applied_manifest(filename) AS (VALUES
+-- BEGIN APPLIED_MANIFEST (files on origin/main at 5692d95: 105 files)
     ('001_initial_schema.sql'),
     ('002_notifications.sql'),
     ('003_ifc_processing.sql'),
@@ -143,14 +142,10 @@ applied_manifest(filename) AS (VALUES
     ('103_cost_consultant_titles.sql'),
     ('104_subcontractor_titles.sql'),
     ('105_dormant_party_titles.sql')
-)
 -- END APPLIED_MANIFEST
 ,
--- BEGIN PENDING_MANIFEST (files in the working tree that are not on main: 2 files)
-pending_manifest(filename) AS (VALUES
-    ('106_company_registration_invites.sql'),
+-- BEGIN PENDING_MANIFEST (files in the working tree that are not on origin/main: 1 files)
     ('107_api_key_project_scopes.sql')
-)
 -- END PENDING_MANIFEST
 ,
 recorded AS (SELECT filename, applied_at FROM _migrations WHERE filename ~ '^[0-9]{3}_.*\.sql$')
