@@ -1,0 +1,79 @@
+1
+00:00:04,308 --> 00:00:08,403
+This video shows how to load many drawings
+at once, using a package from your
+
+2
+00:00:08,403 --> 00:00:09,254
+document system.
+
+3
+00:00:09,714 --> 00:00:10,712
+Open the project.
+
+4
+00:00:12,559 --> 00:00:15,577
+Go to Site drawings and select Import
+package.
+
+5
+00:00:21,938 --> 00:00:27,541
+Choose the source system, then drop the
+ZIP, RAR, or PDF file. Packages up to five
+
+6
+00:00:27,541 --> 00:00:29,659
+hundred megabytes are accepted.
+
+7
+00:00:30,117 --> 00:00:34,749
+Select Start import. The system matches
+every drawing against the existing register.
+
+8
+00:00:36,586 --> 00:00:40,762
+The batch shows how many PDFs were found,
+how many are new, how many are new
+
+9
+00:00:40,762 --> 00:00:43,564
+revisions, and how many were skipped as
+duplicates.
+
+10
+00:00:44,023 --> 00:00:47,927
+Drawings the system is not sure about wait
+in the Review Queue. Nothing is approved
+
+11
+00:00:47,927 --> 00:00:48,586
+automatically.
+
+12
+00:00:50,314 --> 00:00:54,198
+For each one, check the drawing number,
+the title, and the revision against the
+
+13
+00:00:54,198 --> 00:00:57,246
+title block. Then write your review notes,
+which are required.
+
+14
+00:01:05,761 --> 00:01:09,933
+Select Confirm. The drawing leaves the
+queue, and joins the register as Under
+
+15
+00:01:09,933 --> 00:01:10,312
+Review.
+
+16
+00:01:13,672 --> 00:01:18,049
+Duplicates are skipped, and superseded
+revisions stay in the history. See the Site
+
+17
+00:01:18,049 --> 00:01:20,824
+Drawing Hub tutorials in Help and training
+for more.

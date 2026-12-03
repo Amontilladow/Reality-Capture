@@ -49,12 +49,13 @@ Sign-in happens behind the title card, so credentials never appear on screen. Al
 | Video | Length | Embedded in |
 |---|---|---|
 | How to register a drawing | 1:19 | Registering a single drawing |
+| How to import a drawing package | 1:21 | Importing a drawing package; Reviewing flagged imports |
 | How to raise and close an NCR | 1:57 | Raising a QA/QC record; Responding, confirming and closing |
 | How to run a GIS check | 1:15 | Running a GIS check |
 
 Files are in `apps/web/public/learning/tasks/` (MP4, WebVTT, SRT, poster). They appear on each tutorial page, as a "Video" badge on cards, and in a "Task videos" section on the Learning Center home.
 Accuracy notes: (1) Auto-read of drawing title blocks needs the AI provider, which was not available in the recording environment, so the video shows manual entry and says auto-fill may apply. (2) The app blocks a user from confirming their own NCR response; the test environment has one account, so the video shows that refusal and explains the rule instead of showing a closed NCR. The QA/QC tutorial now documents the rule. (3) The GIS sample file is a deliberately defective synthetic DXF, so its job ends "Blocked".
-Not produced: an "Import a drawing package" video (needs a prepared ZIP).
+(4) In the import video the Review Queue shows "Nothing could be extracted", because title-block reading needs the AI provider that was unavailable in the recording environment; the narration only says drawings the system is unsure about wait in the queue.
 
 ## 6. QA executed
 
