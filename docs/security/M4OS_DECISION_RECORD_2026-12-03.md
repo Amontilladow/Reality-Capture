@@ -125,3 +125,104 @@ Branch `security/remediation-phase-2`, 20 commits ahead of `main`. Local only. N
 8.5 Documents: this record, `M4OS_API_KEY_LIFECYCLE_PLAN.md`, `M4OS_MIGRATION_AND_DEPLOYMENT_PLAN.md`, `prod-verification/01_runtime_role_and_rls.sql`, `02_schema_fingerprint.sql`, `03_migration_state.sql`, `rollback/106_down.sql` (not authorised to run).
 
 8.6 Local only and unpublished: branch `analysis/r1-without-107` (tip `7c53c6a`), evidence that a release with 106 but without 107 builds and passes (131 suites, 1,568 tests, type check clean). Disposable databases `m4os_scratch_authz`, `m4os_scratch_m107` and `m4os_scratch_baseline105` on the local scratch cluster.
+
+## 9. Update: second set of owner decisions (3 December 2026, later)
+
+Branch `security/remediation-phase-2`, 24 commits ahead of `main`. Local only. Nothing pushed, merged or deployed. No production credential or data was used. Migrations 106 and 107 were not executed against anything except as recorded earlier (107 on disposable local databases).
+
+### 9.1 Decisions recorded
+
+| # | Decision | State | Commit |
+|---|---|---|---|
+| D8 | Audit endpoints stay restricted to the all-projects role list (MEP and civil variants included); Technical Director, Project Director, BIM Manager, Project Managers and ordinary members get no audit access through membership | Re-verified, no code change | `99fa601` |
+| D9 | `SESSION_FRESHNESS_DB_CHECK=all` stays the intended setting; single-statement lookup benchmarked with a 20-connection pool; no cache | Implemented and benchmarked | `afd3bb9` |
+| D10 | Remove the implicit Super Admin private-DM bypass; private conversations need participant authorisation | Implemented | `de1043b` |
+| D11 | A database-committed deactivation returns success even if Redis invalidation fails; log and alert; rely on the database freshness check; test retry and idempotency | Implemented | `de1043b` |
+
+### 9.2 Audit matrix re-verified (D8)
+
+The real `AuditController` runs on real PostgreSQL in 30 tests. The six approved roles are admitted on all three company projects and on the company-wide list. Chairman, General Manager and Operations Manager are admitted. The MEP and civil variants are admitted through the same guard. Technical Director holding a project membership is refused with 403 `INSUFFICIENT_ROLE` (the test inserts the membership first). Project Director, BIM Manager, Project Manager, ordinary members and an employee with a grant are refused on both routes even with a membership. A Company Admin of another company reads none of this company's rows. A demoted Company Admin loses access on the next request.
+
+### 9.3 Single-statement freshness lookup (D9)
+
+9.3.1 Implementation. The guard now issues one statement: it sets the tenant context with `set_config` and reads the user through a `LATERAL` join so the context row exists before the `users` scan and the row-level-security policy applies. It uses one database round trip where the transaction pattern used four. There is no cache.
+
+9.3.2 Correctness checks (real PostgreSQL). Both lookups return identical answers for all 12 seeded users; the new lookup returns nothing for any user under another company's context; after 5,000 lookups none of the pooled connections carries a leftover tenant setting (200 probes across the pool).
+
+9.3.3 Benchmark. Pool of 20 connections (production setting), synthetic users, one machine. Latency was injected with a TCP relay at 1 ms round trip; treat the relay as approximate, because the transaction pattern showed about the same per-request time at 1 ms and 3 ms, which means the relay's timing is coarse. Measure again on a staging database before Gate A.
+
+| Round trip | Requests in flight | Transaction: req/s, p50, p95 | Single: req/s, p50, p95 |
+|---|---|---|---|
+| none (loopback) | 1 | 1,722 / 0.49 ms / 1.07 ms | 7,768 / 0.13 ms / 0.18 ms |
+| none | 20 | 1,953 / 6.0 ms / 15.3 ms | 3,327 / 2.2 ms / 10.9 ms |
+| none | 200 | 1,992 / 92 ms / 134 ms | 7,430 / 14.8 ms / 111 ms |
+| 1 ms | 1 | 88 / 11.2 ms / 13.1 ms | 350 / 2.8 ms / 3.5 ms |
+| 1 ms | 20 | 877 / 17.8 ms / 33.2 ms | 2,845 / 4.3 ms / 10.9 ms |
+| 1 ms | 100 | 1,010 / 82 ms / 148 ms | 4,648 / 9.9 ms / 69.9 ms |
+| 1 ms | 200 | 1,117 / 162 ms / 221 ms | 8,211 / 9.9 ms / 95.8 ms |
+
+9.3.4 Reading. The single statement is about three to seven times faster per request and sustains about seven times the throughput at 200 requests in flight, so the pool-contention concern in section 3.6 is largely removed. The p99 values near 100 ms at 20 or more in flight include the pool opening its connections and are the same for both patterns. No benchmark run produced an error.
+
+9.3.5 Failure and saturation behaviour (guard level, real PostgreSQL, 20-connection pool).
+
+1. Pool saturation: with all 20 connections busy for 1.5 seconds, 100 freshness checks queued and all 100 were then answered correctly (1,433 ms to drain). Nothing was admitted unverified and nothing was lost. The queue is unbounded; a stalled database therefore shows as growing latency until the database statement timeout (60 s in production) turns waiting requests into 503s. A pool queue limit is a possible hardening and is not implemented.
+2. Statement timeout: a lookup blocked by a table lock with a 50 ms timeout was refused with 503 `SESSION_CHECK_UNAVAILABLE` after 64 ms.
+3. Database unreachable: refused with 503 in 2 ms.
+4. Database restart simulated by terminating every runtime connection while idle: both patterns recover fully with no errors.
+5. Same termination while 400 requests are in flight (three runs each, standalone probe `apps/api/test/scripts/postgres-kill-probe.js`): the single statement had no hung requests and recovered fully; in one of three runs postgres.js raised unhandled rejections inside the library. The transaction pattern used by every other tenant query left 9 to 11 requests hanging forever and raised an uncaught exception (`Cannot read properties of null (reading 'write')`) in all three runs. This is a pre-existing weakness of the installed postgres.js 3.4.9, not a result of this change; it is logged as R13.
+
+### 9.4 Super Admin DM bypass removed (D10)
+
+`ChatService.canAccessChannel` no longer admits Super Admin to a direct-message channel it does not belong to. Tests: every role (the six approved, Technical Director, Project Director, BIM Manager, Project Manager, civil engineer) is refused as a non-participant and admitted as a participant (unit); on real PostgreSQL Super Admin is refused a DM between two other users, the send is refused with 404 and nothing is stored, every non-participant seeded role is refused, both participants are admitted and a message round-trips, and a company B administrator cannot see company A DM channels.
+
+Side effect to note: the unit test that skipped Super Admin for cross-company project channels no longer skips it, and passes. No break-glass access exists; one needs its own design, approval and audit trail.
+
+### 9.5 Deactivation succeeds when Redis fails (D11)
+
+9.5.1 Implementation. `SessionRevocationService.denyFutureAccess` retries twice (150 ms and 400 ms), never throws, returns whether the entry was written, and on final failure writes one ERROR line containing the stable tag `SECURITY_ALERT[redis-session-invalidation-failed]` and the user id. The session-invalidation service logs the same tag. The repository has no alerting integration, so an alert rule on that exact string must be created in the log platform before rollout (an operations task, not done here).
+
+9.5.2 Tests. Unit: retry then success; three attempts then false with exactly one tagged error line and no throw; repeating the call writes the identical key and value. Real PostgreSQL and Redis with Redis stopped: `UsersService.update` with `isActive:false` resolves, the row is inactive, refresh tokens are revoked, the old token is refused with 401 `ACCOUNT_INACTIVE` and the tagged error is logged; `UsersService.deactivate` resolves with its success message and is enforced from the database; repeating either path while Redis is still down resolves again and changes nothing; after Redis returns, repeating the deactivation writes the deny-list entry and the user stays refused; a role change with Redis down resolves and the new role applies from the database; and a database failure during deactivation still raises an error with the user left active.
+
+9.5.3 Retry and idempotency. The Redis write is idempotent (same key and value), so repeating the deactivation is the retry mechanism. There is no background job that retries by itself; the database freshness check makes that unnecessary for security, and the deny-list entry is only a second layer.
+
+9.5.4 Mutation control. Making `denyFutureAccess` rethrow fails 4 of the 6 new Redis-down tests.
+
+### 9.6 Changed assertions in this round
+
+No assertion was weakened. Changes that follow from your decisions: the matrix test that only recorded a rejected deactivation now asserts it resolves; the cross-company project-channel unit test no longer skips Super Admin; the freshness unit-test double for the lookup moved from `db.withTenant` to `db.query` (assertions unchanged).
+
+### 9.7 Verification (local)
+
+API: 133 suites passed, 1 skipped (the opt-in benchmark), 1,838 tests passed, 6 skipped (the benchmark), with the real-PostgreSQL matrix enabled; type check, ESLint with zero warnings allowed, and the Nest build pass. Web, agent and mobile were not touched. Running two copies of the matrix against the same scratch database fails spuriously and must not be done.
+
+### 9.8 Risk register changes
+
+| ID | Change |
+|---|---|
+| R3 | Closed by D11. Deactivation reports success; the Redis failure is logged with an alert tag. Residual: the alert rule must exist in the log platform. |
+| R5 | Closed by D10 for private conversations. Break-glass access remains unbuilt by design. |
+| R11 | Re-measured: with the single statement the per-request cost is small at every concurrency tested. Production latency to the database must still be measured on staging. |
+| R13 | New. postgres.js 3.4.9 hangs requests and raises uncaught exceptions when connections are terminated while transactions are in flight (reproduced three of three times under load; clean when connections are idle). Affects every `withTenant` call. A database failover or maintenance restart during traffic could crash the API process and hang requests. Not fixed. Needs a decision on testing a newer postgres.js release (a dependency change) or adding a process-level handler. |
+| R14 | New. The pool wait queue is unbounded; a stalled database produces rising latency until the 60 s statement timeout. |
+
+Remaining open from before: R1 webhooks, R2 Redis restart (reduced), R4 multi-instance socket invalidation, R6 real-device testing, R7 and R8 production role and RLS evidence, R9 release split, R10 API-key lifecycle, R12 log-mode defaults.
+
+### 9.9 The six API-key questions (exact wording, from `M4OS_API_KEY_LIFECYCLE_PLAN.md` section 8)
+
+Q1 Confirm that the owner of a key is its creator by default and may be transferred only to an active Company Admin or Super Admin.
+
+Q2 Is a maximum validity longer than 365 days ever allowed (for example 730 days with a stated reason), or is 365 the ceiling?
+
+Q3 Confirm the rotation overlap defaults (72 hours default, 30 days maximum).
+
+Q4 Confirm that no sunset date is set for legacy keys in this rollout, and that a sunset (section 3.11.4 of the plan) will come back to you as a separate decision.
+
+Q5 Who may transfer ownership: Super Admin and Company Admin (proposed), or Super Admin only.
+
+Q6 Approve a new migration 108 and its place in a third release, after 107.
+
+Recommended answers, for your decision: Q1 yes. Q2 365 is the ceiling; a longer period needs a recorded exception from you. Q3 yes. Q4 yes. Q5 Super Admin and Company Admin, because a Company Admin already administers keys and a transfer within the company is no wider than that. Q6 yes, as a separate migration approved by name at Gate C.
+
+### 9.10 Production verification scripts: complete source for review
+
+Per your instruction nothing is to be run until you have reviewed the source. The three scripts are attached in full: `prod-verification/01_runtime_role_and_rls.sql`, `02_schema_fingerprint.sql`, `03_migration_state.sql`. Properties to check on review: each opens `BEGIN READ ONLY` and ends in `ROLLBACK`; they contain only `SELECT`, `\echo` and `WITH` statements; they read catalog metadata, `_migrations` filenames and timestamps, and (script 01 section D only) two row counts of `companies` that return 0 when row-level security is working; they read no application rows, tokens, keys or personal data; they take no credential and write nothing. Script 01 is run with the runtime credential.
