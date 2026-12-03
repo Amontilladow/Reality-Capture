@@ -9,7 +9,6 @@ services:
     runtime: static
     branch: seo-preview
     autoDeploy: false
-    plan: free
     buildCommand: npm install -g pnpm@11 && pnpm install --frozen-lockfile --filter web... && pnpm --filter @engineeringos/types build && pnpm --filter web build
     staticPublishPath: apps/web/dist
     envVars:
