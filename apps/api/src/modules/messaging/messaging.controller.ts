@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MessagingService } from './messaging.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { ReplyMessageDto } from './dto/reply-message.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -10,7 +11,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('messages')
 export class MessagingController {
-  constructor(private readonly svc: MessagingService) {}
+  constructor(private readonly svc: MessagingService, private readonly access: ProjectAccessService) {}
 
   // Literal-path GET routes declared before the `:id`-shaped routes below
   // so NestJS's declaration-order route matching doesn't let a generic
@@ -52,6 +53,7 @@ export class MessagingController {
   @Post()
   @ApiOperation({ summary: 'Compose a new message (starts a new thread)' })
   async create(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateMessageDto) {
+    await this.access.assertProjectAccess(u, dto.projectId, 'POST /messages');
     return { data: await this.svc.create(u.companyId, u.id, dto), error: null };
   }
 

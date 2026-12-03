@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
 
@@ -88,6 +88,64 @@ export class ProjectAccessService {
         SELECT project_id FROM project_permission_grants WHERE user_id = ${userId}
       `;
       return rows.map((r) => r.projectId as string);
+    });
+  }
+
+  // Phase 2: for project ids that arrive OUTSIDE a /projects/:projectId route (query strings and
+  // request bodies such as /me?projectId=, POST /messages, workforce attribution), where
+  // ProjectAccessGuard cannot see them. Same policy and same off/log/enforce rollout as the guard,
+  // plus two things the guard does not do: a malformed id is a 400, and an all-projects role is
+  // confirmed to be asking about a project of its OWN company (404 otherwise), so a foreign
+  // project id can never be attached to a record.
+  async assertProjectAccess(
+    user: { id: string; companyId: string; companyRole: string },
+    projectId: string | null | undefined,
+    label: string,
+  ): Promise<void> {
+    if (!projectId) return;
+    if (!UUID_PATTERN.test(projectId)) {
+      throw new BadRequestException({ code: 'INVALID_PROJECT_ID', message: 'The project id is not a valid UUID.' });
+    }
+    if (this.mode === 'off') return;
+
+    if (this.hasAllProjectsAccess(user.companyRole)) {
+      if (!(await this.projectExists(user.companyId, projectId))) {
+        throw new NotFoundException({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
+      }
+      return;
+    }
+    if (await this.canAccessProject(user.companyId, user.id, user.companyRole, projectId)) return;
+
+    if (this.mode === 'log') {
+      this.logDenied(user.id, projectId, label);
+      return;
+    }
+    throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
+  }
+
+  // Project chat and project email (Phase 2): the approved all-projects roles take part in every
+  // project of their own company; everyone else needs membership or an explicit grant. Not tied to
+  // PROJECT_ACCESS_MODE: these channels were already strict, and this only widens access for the
+  // approved management roles.
+  async canParticipate(companyId: string, userId: string, companyRole: string, projectId: string): Promise<boolean> {
+    if (!UUID_PATTERN.test(projectId)) return false;
+    if (this.hasAllProjectsAccess(companyRole)) return this.projectExists(companyId, projectId);
+    return this.canAccessProject(companyId, userId, companyRole, projectId);
+  }
+
+  async projectExists(companyId: string, projectId: string): Promise<boolean> {
+    if (!UUID_PATTERN.test(projectId)) return false;
+    return this.db.withTenant(companyId, async (sql) => {
+      const [row] = await sql`SELECT 1 AS ok FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+      return Boolean(row);
+    });
+  }
+
+  // Every project of the company (all-projects roles joining chat rooms).
+  async allProjectIds(companyId: string): Promise<string[]> {
+    return this.db.withTenant(companyId, async (sql) => {
+      const rows = await sql`SELECT id FROM projects WHERE company_id = ${companyId}`;
+      return rows.map((r) => r.id as string);
     });
   }
 
