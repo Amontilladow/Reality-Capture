@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
@@ -7,6 +7,7 @@ import { GmailIntegrationService } from './gmail/gmail-integration.service';
 import type { OutgoingMessage, SendResult } from './email-integration.types';
 import type { SendEmailDto } from './dto/send-email.dto';
 import type { EmailAttachmentUploadUrlDto } from './dto/email-attachment-upload-url.dto';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { CompanyRole, PaginationQuery } from '@engineeringos/types';
 
 // A single, project-scoped reference-number lookup; one entry per table
@@ -33,6 +34,9 @@ export class EmailComposerService {
     private readonly storage: StorageService,
     private readonly outlook: OutlookIntegrationService,
     private readonly gmail: GmailIntegrationService,
+    // Phase 2: optional only so the original four-argument construction in unit tests still works;
+    // always injected at runtime (AuthorizationModule is global).
+    @Optional() private readonly access?: ProjectAccessService,
   ) {}
 
   // Mirrors ChatService.canAccessChannel('project', ...) exactly; same
@@ -41,6 +45,8 @@ export class EmailComposerService {
   // module, but the rule itself (Section 10: only authorized project
   // members see/send project communications) must stay identical.
   private async isProjectMember(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
+    // Phase 2: same approved all-projects policy as project chat (see ProjectAccessService.canParticipate).
+    if (this.access) return this.access.canParticipate(companyId, userId, companyRole, projectId);
     if (companyRole === 'super_admin') return true;
     const [membership] = await this.db.withTenant(companyId, sql => sql`
       SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId}

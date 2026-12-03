@@ -1,12 +1,13 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { PaginationQuery, CompanyRole } from '@engineeringos/types';
 
 export type ChatChannelType = 'project' | 'dm';
 
 @Injectable()
 export class ChatService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService, private readonly access: ProjectAccessService) {}
 
   // ── Shared membership check ─────────────────────────────────────────────
   // Used by both the gateway (chat:join / chat:send) and the REST history
@@ -21,14 +22,16 @@ export class ChatService {
     channelType: ChatChannelType,
     channelId: string,
   ): Promise<boolean> {
-    if (companyRole === 'super_admin') return true;
-
+    // Phase 2: project channels follow the owner-approved hybrid policy. The all-projects roles
+    // (super_admin, company_admin, chairman, general manager, engineering manager, operations
+    // manager) take part in every project of their own company; all other roles need membership
+    // or an explicit grant. Previously only super_admin bypassed membership.
     if (channelType === 'project') {
-      const [membership] = await this.db.withTenant(companyId, sql => sql`
-        SELECT role FROM project_members WHERE project_id = ${channelId} AND user_id = ${userId}
-      `);
-      return !!membership;
+      return this.access.canParticipate(companyId, userId, companyRole, channelId);
     }
+    // Unchanged pre-existing behaviour: super_admin also bypasses the DM-pair check (reported as a
+    // separate finding; not altered in this change).
+    if (companyRole === 'super_admin') return true;
 
     const [channel] = await this.db.withTenant(companyId, sql => sql`
       SELECT id FROM chat_dm_channels

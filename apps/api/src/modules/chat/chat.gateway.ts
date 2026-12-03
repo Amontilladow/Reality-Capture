@@ -15,6 +15,7 @@ import { ChatJoinDto, ChatSendDto } from './dto/chat-gateway.dto';
 import { DatabaseService } from '../../database/database.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { JwtPayload, AuthenticatedUser } from '@engineeringos/types';
 
 // NOTE (scaling): single-instance deployment only. Socket.io rooms live in
@@ -59,6 +60,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     // Phase 2 (optional only so the original four-argument construction in unit tests still works;
     // always injected at runtime).
     @Optional() private readonly invalidation?: SessionInvalidationService,
+    @Optional() private readonly access?: ProjectAccessService,
   ) {}
 
   // Phase 2: live sockets must not outlive a role change, deactivation or project-access removal.
@@ -120,11 +122,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       client.data.session = session;
       client.join(`user:${user.id}`); // lets invalidation target this user's sockets
 
-      // Join every project room this user belongs to.
-      const projects = await this.db.withTenant(user.companyId, sql => sql`
-        SELECT project_id FROM project_members WHERE user_id = ${user.id}
-      `);
-      for (const p of projects) client.join(`project:${p.projectId}`);
+      // Join every project room this user belongs to. Phase 2: the approved all-projects roles
+      // (the same policy as canAccessChannel) join every project room of their own company.
+      if (this.access?.hasAllProjectsAccess(user.companyRole)) {
+        for (const projectId of await this.access.allProjectIds(user.companyId)) client.join(`project:${projectId}`);
+      } else {
+        const projects = await this.db.withTenant(user.companyId, sql => sql`
+          SELECT project_id FROM project_members WHERE user_id = ${user.id}
+        `);
+        for (const p of projects) client.join(`project:${p.projectId}`);
+      }
 
       // Join every existing DM room this user is already part of.
       const dms = await this.db.withTenant(user.companyId, sql => sql`
