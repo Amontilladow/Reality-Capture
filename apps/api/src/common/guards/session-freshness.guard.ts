@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
@@ -13,13 +13,16 @@ export type SessionFreshnessMode = 'privileged' | 'all' | 'off';
 // 1. Stale token: if the user's sessions were invalidated after this token was issued (role
 //    change, approval, deactivation), reject with 401 TOKEN_STALE. Clients refresh once on 401
 //    and retry, so the user sees nothing and the next token carries the current role.
-// 2. Privileged tokens (all-projects roles incl. company_admin and super_admin; every role with
-//    SESSION_FRESHNESS_DB_CHECK=all): confirm the user is still active and replace the role claim
-//    with the current database role. This does not use Redis, so a Redis outage cannot extend a
-//    demoted Company Admin's authority; it costs one primary-key lookup per request for those
-//    roles only.
+// 2. Database check (default 'all' since the 3 Dec 2026 owner decision: every role; 'privileged' limits it
+//    to the all-projects roles incl. company_admin and super_admin; 'off' disables it): confirm the
+//    user is still active and replace the role claim with the current database role. This does not
+//    use Redis, so a Redis outage or restart cannot extend a demoted or deactivated user's access;
+//    it costs one primary-key lookup per request for every role it covers.
+//    The lookup fails closed (503 SESSION_CHECK_UNAVAILABLE) when the database cannot answer.
 @Injectable()
 export class SessionFreshnessGuard implements CanActivate {
+  private readonly logger = new Logger(SessionFreshnessGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService,
@@ -30,7 +33,7 @@ export class SessionFreshnessGuard implements CanActivate {
 
   get mode(): SessionFreshnessMode {
     const m = this.config.get<string>('app.sessionFreshnessDbCheck');
-    return m === 'all' || m === 'off' ? m : 'privileged';
+    return m === 'privileged' || m === 'off' ? m : 'all';
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -49,9 +52,17 @@ export class SessionFreshnessGuard implements CanActivate {
     if (mode === 'off') return true;
     if (mode === 'privileged' && !this.access.hasAllProjectsAccess(user.companyRole)) return true;
 
-    const [row] = await this.db.withTenant(user.companyId, (sql) => sql`
-      SELECT company_role, is_active FROM users WHERE id = ${user.id} AND company_id = ${user.companyId}
-    `);
+    // Fails CLOSED: if the freshness lookup itself errors, the request is refused (503) instead of
+    // being allowed on the strength of a token whose role and active flag could not be confirmed.
+    let row: { companyRole?: unknown; isActive?: unknown } | undefined;
+    try {
+      [row] = await this.db.withTenant(user.companyId, (sql) => sql`
+        SELECT company_role, is_active FROM users WHERE id = ${user.id} AND company_id = ${user.companyId}
+      `);
+    } catch (err) {
+      this.logger.error(`Session freshness lookup failed (mode=${mode}): ${(err as Error).message}`);
+      throw new ServiceUnavailableException({ code: 'SESSION_CHECK_UNAVAILABLE', message: 'Your session could not be verified. Please retry.' });
+    }
     if (!row || !row.isActive) {
       throw new UnauthorizedException({ code: 'ACCOUNT_INACTIVE', message: 'This account is no longer active.' });
     }

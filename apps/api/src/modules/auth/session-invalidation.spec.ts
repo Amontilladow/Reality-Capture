@@ -100,12 +100,26 @@ describe('SessionFreshnessGuard', () => {
     }
   });
 
-  it('non-privileged roles skip the database lookup in the default mode, and are checked with mode=all', async () => {
-    const a = make({});
+  it('non-privileged roles skip the database lookup with mode=privileged, and are checked with mode=all', async () => {
+    const a = make({ mode: 'privileged' });
     await a.guard.canActivate(ctx({ id: 'u2', companyId: 'c1', companyRole: 'civil_engineer', issuedAt: nowSec() }).context);
     expect(a.withTenant).not.toHaveBeenCalled();
     const b = make({ mode: 'all', row: { companyRole: 'civil_engineer', isActive: false } });
     await expect(b.guard.canActivate(ctx({ id: 'u2', companyId: 'c1', companyRole: 'civil_engineer', issuedAt: nowSec() }).context)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('owner decision 3 Dec 2026: with no mode configured (or an unknown one) every role is checked', async () => {
+    for (const mode of [undefined, 'bogus']) {
+      const { guard, withTenant } = make({ mode: mode as any, row: { companyRole: 'civil_engineer', isActive: true } });
+      await guard.canActivate(ctx({ id: 'u2', companyId: 'c1', companyRole: 'civil_engineer', issuedAt: nowSec() }).context);
+      expect(withTenant).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('fails CLOSED: a database error on the freshness lookup is refused with 503 SESSION_CHECK_UNAVAILABLE', async () => {
+    const { guard, withTenant } = make({});
+    withTenant.mockRejectedValueOnce(new Error('connection terminated'));
+    await expect(guard.canActivate(ctx({ id: 'u2', companyId: 'c1', companyRole: 'civil_engineer', issuedAt: nowSec() }).context)).rejects.toMatchObject({ status: 503, response: { code: 'SESSION_CHECK_UNAVAILABLE' } });
   });
 
   it('mode=off performs only the Redis staleness check', async () => {

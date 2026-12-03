@@ -40,7 +40,7 @@ export default registerAs('app', () => ({
   // flag, independent of Redis. privileged (default) | all | off. See SessionFreshnessGuard.
   // Phase 2: legacy (company-wide) API keys on project-level Public API routes. off | log (default) | enforce.
   apiKeyProjectScopeMode: process.env.API_KEY_PROJECT_SCOPE_MODE ?? 'log',
-  sessionFreshnessDbCheck: process.env.SESSION_FRESHNESS_DB_CHECK ?? 'privileged',
+  sessionFreshnessDbCheck: process.env.SESSION_FRESHNESS_DB_CHECK ?? 'all',
   // Extra company roles (comma-separated) that may see every project.
   projectAccessExtraRoles: process.env.PROJECT_ACCESS_EXTRA_ALL_ROLES ?? '',
   // Used by CredentialEncryptionService (common/crypto/) to derive the

@@ -63,9 +63,9 @@ services:
       - key: API_KEY_PROJECT_SCOPE_MODE
         value: log
       # Which access tokens get a database check of role and active flag on every request:
-      # 'privileged' (default: the all-projects roles), 'all', or 'off'.
+      # 'all' (default, owner decision 3 Dec 2026: every role), 'privileged' (the all-projects roles only) or 'off'.
       - key: SESSION_FRESHNESS_DB_CHECK
-        value: privileged
+        value: all
       - key: API_URL
         value: https://api.m4os.com
       - key: FRONTEND_URL

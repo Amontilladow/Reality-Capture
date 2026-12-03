@@ -23,7 +23,7 @@ import { ProjectIdFormatGuard } from '../guards/project-id-format.guard';
 import { SessionFreshnessGuard } from '../guards/session-freshness.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { ApiKeyAuthGuard } from '../guards/api-key-auth.guard';
-import { ROLES_KEY } from '../decorators/roles.decorator';
+import { Roles, ROLES_KEY } from '../decorators/roles.decorator';
 import { AllProjectsRoleGuard } from '../guards/all-projects-role.guard';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { SessionInvalidationService } from '../../modules/auth/session-invalidation.service';
@@ -136,6 +136,13 @@ class Probes {
     const rows = await db.withTenant(req.user.companyId, (sql) => sql`SELECT title FROM issues WHERE project_id = ${projectId} AND company_id = ${req.user.companyId}`);
     return { titles: rows.map((r) => r.title as string) };
   }
+
+  @Get('probe/ping')
+  ping() { return { ok: true }; }
+
+  @Get('probe/pm-only')
+  @Roles('project_manager')
+  pmOnly() { return { ok: true }; }
 
   @Post('probe/body')
   async body(@Req() req: any, @Body() b: any) { await this.access.assertProjectAccess(req.user, b.projectId, 'probe-body'); return { ok: true }; }
@@ -908,6 +915,152 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
         expect((await admin`SELECT count(*)::int AS n FROM api_key_projects WHERE api_key_id = ${k.id}`)[0].n).toBe(1);
         expect((await admin`SELECT project_access FROM api_keys WHERE id = ${k.id}`)[0].project_access).toBe('scoped');
       });
+    });
+  });
+  // ═══ 10. SESSION_FRESHNESS_DB_CHECK=all (owner decision 3 Dec 2026) ═══════════════════════════════
+  // Sections 6 and 7 run in 'privileged' mode on purpose: they document the fallback behaviour and its
+  // known gap. This section runs the production default ('all') against the same failure modes.
+  describe('10. SESSION_FRESHNESS_DB_CHECK=all: database failure, Redis restart gap, performance', () => {
+    beforeEach(() => { cfg['app.sessionFreshnessDbCheck'] = 'all'; });
+    const stale = () => ({ 'x-iat': String(STALE()) });
+    const restartRedis = async () => { await stopRedis(); await startRedis(); await new Promise((r) => setTimeout(r, 2500)); };
+    // app_user also inherits privileges from the NOLOGIN role app_bypass_rls (migration 052), so both are revoked
+    const revokeUsersRead = async () => { await admin.unsafe('REVOKE SELECT ON users FROM app_user, app_bypass_rls'); };
+    const restoreUsersRead = async () => { await admin.unsafe('GRANT SELECT ON users TO app_user, app_bypass_rls'); };
+    const pct = (xs: number[], q: number) => { const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(q * a.length))]; };
+
+    it('default configuration (no value) resolves to mode all', () => {
+      const guard = new SessionFreshnessGuard({} as any, { get: () => undefined } as any, db, app.get(ProjectAccessService), {} as any);
+      expect(guard.mode).toBe('all');
+    });
+
+    it('every role gets the same status as in privileged mode on project routes (no regression for any approved profile)', async () => {
+      const results: Record<string, number[]> = {};
+      for (const mode of ['privileged', 'all']) {
+        cfg['app.sessionFreshnessDbCheck'] = mode;
+        for (const u of Object.keys(USERS)) {
+          results[u] ??= [];
+          for (const k of ['A1', 'A2', 'A3'] as K[]) results[u].push((await get(u, issues(P[k]))).status);
+        }
+      }
+      for (const u of Object.keys(USERS)) expect(results[u].slice(0, 3)).toEqual(results[u].slice(3));
+    });
+
+    describe('closes the Redis-restart gap for every role', () => {
+      const ALL_USERS = Object.keys(USERS).filter((u) => u !== 'company_admin_B');
+      it.each(ALL_USERS)('%s: deactivated, Redis restarted (markers and deny-list lost) -> 401 ACCOUNT_INACTIVE', async (u) => {
+        await users.update(A, U('01'), 'super_admin', USERS[u].id, { isActive: false } as any).catch(() => undefined);
+        await admin`UPDATE users SET is_active = false WHERE id = ${USERS[u].id}`; // for the user that is the actor itself
+        await restartRedis();
+        const r = await get(u, issues(P.A1), stale());
+        expect(r.status).toBe(401); expect(r.code).toBe('ACCOUNT_INACTIVE');
+      }, 60_000);
+
+      it('demotion between non-privileged roles with a stale elevated claim is applied from the database (Redis restarted)', async () => {
+        await admin`UPDATE users SET company_role = 'project_manager' WHERE id = ${U('08')}`;
+        expect((await get('project_member', '/probe/pm-only', { 'x-token-role': 'project_manager' })).status).toBe(200);
+        await admin`UPDATE users SET company_role = 'civil_engineer' WHERE id = ${U('08')}`;
+        await restartRedis();
+        const r = await get('project_member', '/probe/pm-only', { 'x-token-role': 'project_manager', ...stale() });
+        expect(r.status).toBe(403); expect(r.code).toBe('INSUFFICIENT_ROLE');
+      }, 60_000);
+
+      it('contrast: in privileged mode the same ordinary-user deactivation is NOT stopped after a Redis restart (the gap that mode all closes)', async () => {
+        cfg['app.sessionFreshnessDbCheck'] = 'privileged';
+        await admin`UPDATE users SET is_active = false WHERE id = ${U('08')}`;
+        await restartRedis();
+        expect((await get('project_member', issues(P.A1), stale())).status).toBe(200);
+        cfg['app.sessionFreshnessDbCheck'] = 'all';
+        expect((await get('project_member', issues(P.A1), stale())).status).toBe(401);
+      }, 60_000);
+
+      it('works with Redis completely down as well (no Redis dependency in the check)', async () => {
+        await admin`UPDATE users SET is_active = false WHERE id = ${U('09')}`;
+        await stopRedis();
+        const r = await get('employee_with_grant', issues(P.A3));
+        expect(r.status).toBe(401); expect(r.code).toBe('ACCOUNT_INACTIVE');
+      }, 60_000);
+
+      it('GAP NOT CLOSED: an ordinary user removed from a project keeps the project-access answer from the database (membership is read live), so removal is immediate', async () => {
+        await admin`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${P.A2}, ${U('08')}, ${A}, 'site_engineer') ON CONFLICT DO NOTHING`;
+        expect((await get('project_member', issues(P.A2))).status).toBe(200);
+        await restartRedis();
+        await admin`DELETE FROM project_members WHERE project_id = ${P.A2} AND user_id = ${U('08')}`;
+        const r = await get('project_member', issues(P.A2), stale()); expect(r.status).toBe(403);
+      }, 60_000);
+    });
+
+    describe('database failure behaviour (fails closed)', () => {
+      it.each(['project_member', 'company_admin'])('%s: the freshness lookup cannot read users -> 503 SESSION_CHECK_UNAVAILABLE, never 200', async (u) => {
+        await revokeUsersRead();
+        try {
+          const r = await get(u, '/probe/ping');
+          expect(r.status).toBe(503); expect(r.code).toBe('SESSION_CHECK_UNAVAILABLE');
+        } finally { await restoreUsersRead(); }
+        expect((await get(u, '/probe/ping')).status).toBe(200); // recovers on the next request, no restart
+      });
+
+      it('mode=privileged does not protect an ordinary user from the same failure (no check, request proceeds)', async () => {
+        cfg['app.sessionFreshnessDbCheck'] = 'privileged';
+        await revokeUsersRead();
+        try { expect((await get('project_member', '/probe/ping')).status).toBe(200); }
+        finally { await restoreUsersRead(); }
+      });
+
+      it('killed database connections: the next requests recover without restarting the API', async () => {
+        await get('project_member', '/probe/ping');
+        await admin.unsafe("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'app_user' AND pid <> pg_backend_pid()");
+        const seen: number[] = [];
+        for (let i = 0; i < 6; i++) seen.push((await get('project_member', '/probe/ping')).status);
+        console.log(`[db-failure] statuses after terminating every app_user backend: ${seen.join(',')}`);
+        expect(seen.slice(-3)).toEqual([200, 200, 200]);
+        expect(seen.every((x) => x === 200 || x === 503 || x === 500)).toBe(true); // never an unexpected success path
+      }, 30_000);
+
+      it('a deactivated user is still refused when the database answers (no stale cache): 401, immediately', async () => {
+        await admin`UPDATE users SET is_active = false WHERE id = ${U('08')}`;
+        const r = await get('project_member', '/probe/ping'); expect(r.status).toBe(401); expect(r.code).toBe('ACCOUNT_INACTIVE');
+      });
+
+      it('a user of another company id in the token cannot be confirmed: refused (users row not visible under RLS)', async () => {
+        const r = await call('GET', '/probe/ping', { user: 'company_admin_B' }); expect(r.status).toBe(200); // B's own row is visible to B
+        await admin`UPDATE users SET company_id = ${A} WHERE id = ${UB}`; // token still says company B
+        const r2 = await call('GET', '/probe/ping', { user: 'company_admin_B' });
+        expect(r2.status).toBe(401); expect(r2.code).toBe('ACCOUNT_INACTIVE');
+      });
+    });
+
+    describe('performance (measured locally; numbers are for comparison, not production figures)', () => {
+      const run = async (mode: string, n: number) => {
+        cfg['app.sessionFreshnessDbCheck'] = mode;
+        for (let i = 0; i < 20; i++) await get('project_member', '/probe/ping'); // warm-up
+        const t: number[] = [];
+        for (let i = 0; i < n; i++) { const t0 = process.hrtime.bigint(); const r = await get('project_member', '/probe/ping'); t.push(Number(process.hrtime.bigint() - t0) / 1e6); expect(r.status).toBe(200); }
+        return t;
+      };
+      it('sequential latency: off vs privileged vs all (300 requests each)', async () => {
+        const out: Record<string, { p50: number; p95: number; p99: number }> = {};
+        for (const mode of ['off', 'privileged', 'all']) { const t = await run(mode, 300); out[mode] = { p50: pct(t, 0.5), p95: pct(t, 0.95), p99: pct(t, 0.99) }; }
+        console.log(`[perf] sequential ordinary-user request, ms: ${JSON.stringify(out, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))}`);
+        expect(out.all.p50 - out.off.p50).toBeLessThan(25); // generous bound: one transaction on a local socket
+      }, 120_000);
+
+      it('concurrency: 200 simultaneous requests through a pool of 6 connections, all answered, none refused', async () => {
+        cfg['app.sessionFreshnessDbCheck'] = 'all';
+        const t0 = Date.now();
+        const rs = await Promise.all(Array.from({ length: 200 }, () => get('project_member', '/probe/ping')));
+        const ms = Date.now() - t0;
+        const codes = rs.reduce<Record<number, number>>((m, r) => ((m[r.status] = (m[r.status] ?? 0) + 1), m), {});
+        console.log(`[perf] 200 concurrent requests, pool=6, mode=all: ${ms} ms total, statuses ${JSON.stringify(codes)}`);
+        expect(codes).toEqual({ 200: 200 });
+      }, 120_000);
+
+      it('concurrency, mode=off baseline (same 200 requests)', async () => {
+        cfg['app.sessionFreshnessDbCheck'] = 'off';
+        const t0 = Date.now();
+        await Promise.all(Array.from({ length: 200 }, () => get('project_member', '/probe/ping')));
+        console.log(`[perf] 200 concurrent requests, pool=6, mode=off: ${Date.now() - t0} ms total`);
+      }, 120_000);
     });
   });
 });
