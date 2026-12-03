@@ -34,6 +34,16 @@ export class SessionInvalidationService implements OnModuleDestroy {
       port: this.config.get('redis.port'),
       password: this.config.get('redis.password'),
       lazyConnect: false,
+      // Fail fast. With ioredis defaults a command issued while Redis is down waits for ~20
+      // reconnect attempts (about ten seconds) before it rejects, which would stall every
+      // authenticated request during an outage. These checks fail open anyway, so there is nothing
+      // to gain by waiting: with the offline queue off, a command rejects immediately while the
+      // connection is down and the client keeps reconnecting in the background.
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 2000,
+      commandTimeout: 1000,
+      retryStrategy: (times: number) => Math.min(times * 100, 1000), // reconnect within about a second once Redis is back
     });
     this.redis.on('error', (err) => this.logger.warn(`Redis connection error: ${err.message}`));
   }

@@ -25,6 +25,15 @@ export class SessionRevocationService implements OnModuleDestroy {
       port: this.config.get('redis.port'),
       password: this.config.get('redis.password'),
       lazyConnect: false,
+      // Phase 2 verification: fail fast. With ioredis defaults a command issued while Redis is down
+      // waits for ~20 reconnect attempts (about ten seconds) before it rejects, and isDenied() runs
+      // on every authenticated request, so a Redis outage stalled the whole API. isDenied() fails
+      // open anyway; rejecting at once changes only how long that takes, not the outcome.
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 2000,
+      commandTimeout: 1000,
+      retryStrategy: (times: number) => Math.min(times * 100, 1000),
     });
     this.redis.on('error', (err) => this.logger.warn(`Redis connection error: ${err.message}`));
   }
