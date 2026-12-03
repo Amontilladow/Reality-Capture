@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles and loosely typed HTTP/DB rows */
-import { Body, Controller, Get, INestApplication, Module, Param, Post, Query, Req, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Get, INestApplication, Logger, Module, Param, Post, Query, Req, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -376,6 +376,30 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
   });
 
   // ═══ 3. AUDIT ENDPOINT ═════════════════════════════════════════════════════════════════════════
+  describe('2b. private conversations (real DB): participants only, no role bypass', () => {
+    const dmOf = async (a: string, b: string) => (await chat.getOrCreateDmChannel(A, USERS[a].id, USERS[b].id)).id as string;
+    const canDm = (u: string, ch: string) => chat.canAccessChannel(A, USERS[u].id, USERS[u].role as any, 'dm', ch);
+    it('super_admin is refused a DM between two other users, over REST-equivalent service and over the socket check', async () => {
+      const ch = await dmOf('company_admin', 'chairman');
+      expect(await canDm('super_admin', ch)).toBe(false);
+      await expect(chat.sendMessage(A, USERS.super_admin.id, 'super_admin' as any, 'dm', ch, 'x')).rejects.toMatchObject({ status: 404 });
+      expect((await admin`SELECT count(*)::int AS n FROM chat_messages WHERE channel_id = ${ch}`)[0].n).toBe(0);
+    });
+    it.each(Object.keys(USERS).filter((u) => !['company_admin', 'chairman', 'company_admin_B'].includes(u)))('%s (not a participant) is refused', async (u) => {
+      expect(await canDm(u, await dmOf('company_admin', 'chairman'))).toBe(false);
+    });
+    it('both participants are admitted and a message round-trips', async () => {
+      const ch = await dmOf('company_admin', 'chairman');
+      expect(await canDm('company_admin', ch)).toBe(true); expect(await canDm('chairman', ch)).toBe(true);
+      await chat.sendMessage(A, USERS.chairman.id, 'chairman' as any, 'dm', ch, 'hello');
+      expect((await admin`SELECT count(*)::int AS n FROM chat_messages WHERE channel_id = ${ch}`)[0].n).toBe(1);
+    });
+    it('a company B administrator cannot see company A DM channels (RLS)', async () => {
+      const ch = await dmOf('company_admin', 'chairman');
+      expect(await chat.canAccessChannel(B, USERS.company_admin_B.id, 'company_admin' as any, 'dm', ch)).toBe(false);
+    });
+  });
+
   describe('3. audit endpoints (real AuditController, all-projects role policy)', () => {
     const audit = (u: string, p: string) => get(u, `/audit/project/${p}`);
     const auditAll = (u: string) => get(u, '/audit');
@@ -629,13 +653,14 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       expect(r.status).toBe(200); // bounded by the 15-minute access-token lifetime; refresh tokens are revoked in the database
     }, 90_000);
 
-    it('deactivation through UsersService while Redis is down: outcome recorded', async () => {
+    it('deactivation through UsersService while Redis is down: reports success (database commit is authoritative)', async () => {
       await stopRedis();
       let outcome = 'resolved';
       try { await users.update(A, U('01'), 'super_admin', U('08'), { isActive: false } as any); } catch (e) { outcome = `rejected: ${(e as Error).message}`; }
       const row = (await admin`SELECT is_active FROM users WHERE id = ${U('08')}`)[0];
       const open = (await admin`SELECT count(*)::int AS n FROM refresh_tokens WHERE user_id = ${U('08')} AND revoked_at IS NULL`)[0].n;
       console.log(`[redis-down] deactivate -> ${outcome}; is_active=${row.is_active}; open refresh tokens=${open}`);
+      expect(outcome).toBe('resolved');    // owner decision 3 Dec 2026: a committed deactivation reports success
       expect(row.is_active).toBe(false);   // the database change is made first and always sticks
       expect(open).toBe(0);                // refresh tokens are revoked in the database, not Redis
     }, 90_000);
@@ -1062,5 +1087,67 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
         console.log(`[perf] 200 concurrent requests, pool=6, mode=off: ${Date.now() - t0} ms total`);
       }, 120_000);
     });
+  });
+  // ═══ 11. DEACTIVATION WHEN REDIS INVALIDATION FAILS (owner decision 3 Dec 2026) ══════════════════
+  describe('11. committed deactivation succeeds when Redis is unavailable', () => {
+    beforeEach(() => { cfg['app.sessionFreshnessDbCheck'] = 'all'; });
+    const row = async (id: string) => (await admin`SELECT is_active FROM users WHERE id = ${id}`)[0].is_active as boolean;
+    const openRefresh = async (id: string) => (await admin`SELECT count(*)::int AS n FROM refresh_tokens WHERE user_id = ${id} AND revoked_at IS NULL`)[0].n as number;
+    const denyKey = async (id: string) => { const r = new Redis({ port: REDIS_PORT, lazyConnect: false }); try { return await r.exists(`auth:deactivated:${id}`); } finally { r.disconnect(); } };
+    const seedRefresh = async (id: string) => { await admin`INSERT INTO refresh_tokens (user_id, company_id, token_hash, expires_at) VALUES (${id}, ${A}, ${'h' + id + Date.now()}, now() + interval '7 days')`; };
+
+    it('PATCH path (UsersService.update): resolves, is_active=false, refresh tokens revoked, old token refused, error logged with the alert tag', async () => {
+      await seedRefresh(U('08'));
+      const spy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await stopRedis();
+      try {
+        const r = await users.update(A, U('01'), 'super_admin', U('08'), { isActive: false } as any);
+        expect(r.isActive).toBe(false);
+        expect(await row(U('08'))).toBe(false); expect(await openRefresh(U('08'))).toBe(0);
+        const resp = await get('project_member', issues(P.A1)); expect(resp.status).toBe(401); expect(resp.code).toBe('ACCOUNT_INACTIVE');
+        expect(spy.mock.calls.some((c) => String(c[0]).includes('SECURITY_ALERT[redis-session-invalidation-failed]'))).toBe(true);
+      } finally { spy.mockRestore(); }
+    }, 90_000);
+
+    it('DELETE-style path (UsersService.deactivate): resolves with the success message and is enforced from the database', async () => {
+      await seedRefresh(U('09'));
+      await stopRedis();
+      const r = await users.deactivate(A, U('09'));
+      expect(r.message).toMatch(/deactivated/i);
+      expect(await row(U('09'))).toBe(false); expect(await openRefresh(U('09'))).toBe(0);
+      const resp = await get('employee_with_grant', issues(P.A3)); expect(resp.status).toBe(401); expect(resp.code).toBe('ACCOUNT_INACTIVE');
+    }, 90_000);
+
+    it('idempotent: repeating the deactivation (both paths) while Redis is still down resolves again and changes nothing', async () => {
+      await stopRedis();
+      await users.update(A, U('01'), 'super_admin', U('08'), { isActive: false } as any);
+      await users.update(A, U('01'), 'super_admin', U('08'), { isActive: false } as any);
+      await users.deactivate(A, U('08')); await users.deactivate(A, U('08'));
+      expect(await row(U('08'))).toBe(false);
+    }, 90_000);
+
+    it('retry after recovery: once Redis is back, repeating the deactivation writes the deny-list entry and the user stays refused', async () => {
+      await stopRedis();
+      await users.deactivate(A, U('08'));
+      await startRedis(); await new Promise((r) => setTimeout(r, 2500));
+      expect(await denyKey(U('08'))).toBe(0);                 // the first attempt could not write it
+      await users.deactivate(A, U('08'));                      // admin (or automation) retries
+      expect(await denyKey(U('08'))).toBe(1);
+      const resp = await get('project_member', issues(P.A1)); expect(resp.status).toBe(401);
+    }, 90_000);
+
+    it('role change while Redis is down also resolves (invalidation is best-effort) and the new role applies from the database', async () => {
+      await stopRedis();
+      await users.update(A, U('01'), 'super_admin', U('08'), { companyRole: 'civil_engineer' } as any);
+      const r = await get('project_member', '/probe/pm-only', { 'x-token-role': 'project_manager' });
+      expect(r.status).toBe(403);
+    }, 90_000);
+
+    it('a database failure during deactivation is still an error (nothing was committed)', async () => {
+      await admin.unsafe('REVOKE UPDATE ON users FROM app_user, app_bypass_rls');
+      try { await expect(users.deactivate(A, U('08'))).rejects.toBeDefined(); }
+      finally { await admin.unsafe('GRANT UPDATE ON users TO app_user, app_bypass_rls'); }
+      expect(await row(U('08'))).toBe(true);
+    }, 90_000);
   });
 });

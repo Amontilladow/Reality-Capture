@@ -29,10 +29,9 @@ export class ChatService {
     if (channelType === 'project') {
       return this.access.canParticipate(companyId, userId, companyRole, channelId);
     }
-    // Unchanged pre-existing behaviour: super_admin also bypasses the DM-pair check (reported as a
-    // separate finding; not altered in this change).
-    if (companyRole === 'super_admin') return true;
-
+    // Owner decision (3 Dec 2026): NO role bypasses the private-conversation check, super_admin included.
+    // A DM is readable and writable only by the two participants. Any future break-glass access to
+    // private conversations must be separately designed, approved and audited; it must not be added here.
     const [channel] = await this.db.withTenant(companyId, sql => sql`
       SELECT id FROM chat_dm_channels
       WHERE id = ${channelId} AND (user_a_id = ${userId} OR user_b_id = ${userId})

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter } from 'events';
 import Redis from 'ioredis';
 import ms from 'ms';
+import { REDIS_INVALIDATION_ALERT } from './session-revocation.service';
 
 export type InvalidationReason = 'role_changed' | 'deactivated' | 'approved';
 
@@ -62,7 +63,7 @@ export class SessionInvalidationService implements OnModuleDestroy {
     try {
       await this.redis.set(this.key(userId), String(Math.floor(Date.now() / 1000)), 'PX', ttlMs);
     } catch (err) {
-      this.logger.warn(`Redis unavailable, could not record session invalidation (${reason}) for user ${userId}: ${(err as Error).message}`);
+      this.logger.error(`${REDIS_INVALIDATION_ALERT} could not record session invalidation (${reason}) for user ${userId}: ${(err as Error).message}. The database change stands; the per-request database freshness check enforces it.`);
     }
     this.events.emit('user-invalidated', userId, reason);
   }
