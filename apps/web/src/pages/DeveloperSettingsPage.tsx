@@ -37,14 +37,14 @@ function ProjectPicker({ projects, selected, onChange }: {
 }) {
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((p) => p !== id) : [...selected, id]);
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="field-label">Projects this key may read</span>
-        <button type="button" className="btn-ghost !px-2 !py-1 text-xs" onClick={() => onChange(selected.length === projects.length ? [] : projects.map((p) => p.id))}>
+        <button type="button" className="btn-ghost !px-2 !py-2 text-xs" onClick={() => onChange(selected.length === projects.length ? [] : projects.map((p) => p.id))}>
           {selected.length === projects.length ? 'Clear all' : 'Select all'}
         </button>
       </div>
-      <div className="max-h-40 overflow-y-auto border border-base-700/60 rounded p-2 space-y-1">
+      <div className="max-h-40 overflow-y-auto border border-base-700/60 rounded p-2 space-y-2">
         {projects.length === 0 && <p className="text-xs text-ink-500">No projects yet.</p>}
         {projects.map((p) => (
           <label key={p.id} className="flex items-center gap-2 text-sm text-ink-100">
@@ -92,7 +92,7 @@ function ApiKeysSection() {
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div>
           <label className="field-label" htmlFor="apikey-name">Name</label>
           <input id="apikey-name" className="field-input" placeholder="e.g. Procore sync" value={name} onChange={(e) => setName(e.target.value)} />
@@ -122,7 +122,7 @@ function ApiKeysSection() {
                   )}
                 </div>
                 {!k.revokedAt && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-2">
                     <button onClick={() => { setEditingKey(editingKey === k.id ? null : k.id); setEditSelected(k.projectIds); }} className="btn-ghost !px-2 !py-2">
                       {k.projectAccess === 'legacy_all' ? 'Assign projects' : 'Manage projects'}
                     </button>
