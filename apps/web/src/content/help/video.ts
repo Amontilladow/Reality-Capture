@@ -6,7 +6,7 @@ export const INTRO_VIDEO = {
   captions: '/learning/reality-capture-walkthrough.en.vtt',
   captionsSrt: '/learning/reality-capture-walkthrough.en.srt',
   poster: '/learning/reality-capture-walkthrough-poster.jpg',
-  durationSeconds: 301, // from the produced file; regenerate with tools/learning-video/build_video.py
+  durationSeconds: 311, // from the produced file; regenerate with tools/learning-video/build_video.py
   title: 'Welcome to Reality Capture: product walkthrough',
 };
 
@@ -16,9 +16,9 @@ export const VIDEO_CHAPTERS: VideoChapter[] = [
   { id: 'intro', title: 'Introduction', start: 4 },
   { id: 'navigation', title: 'Dashboard and navigation', start: 28 },
   { id: 'drawings', title: 'Site drawings', start: 71 },
-  { id: 'records', title: 'Issues, RFIs and QA/QC', start: 162 },
-  { id: 'advanced', title: 'Models, GIS and reports', start: 198 },
-  { id: 'help', title: 'Getting help', start: 261 },
+  { id: 'records', title: 'Issues, RFIs and QA/QC', start: 163 },
+  { id: 'advanced', title: 'Models, GIS and reports', start: 199 },
+  { id: 'help', title: 'Getting help', start: 271 },
 ];
 
 export function formatDuration(totalSeconds: number): string {

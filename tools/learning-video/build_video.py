@@ -29,7 +29,7 @@ import numpy as np
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from narration import CHAPTERS, SUBTITLE, TITLE  # noqa: E402
+from narration import CAPTIONS, CHAPTERS, SUBTITLE, TITLE  # noqa: E402
 
 BASE = os.environ.get('RC_BASE_URL', 'http://127.0.0.1:5173')
 EMAIL = os.environ['RC_DEMO_EMAIL']
@@ -92,6 +92,18 @@ INIT_JS = r"""
       d.appendChild(t);
     }
     requestAnimationFrame(() => { d.style.opacity = '1'; });
+  };
+  window.__cap = (text, step) => {
+    let c = document.getElementById('__cap');
+    if (!c) {
+      c = document.createElement('div'); c.id = '__cap';
+      Object.assign(c.style, {position:'fixed', left:'50%', top:'24px', transform:'translateX(-50%)', zIndex:2147483100, pointerEvents:'none',
+        background:'rgba(17,17,20,.92)', color:'#fff', font:'600 26px Inter,system-ui,sans-serif', padding:'12px 26px', borderRadius:'14px',
+        borderLeft:'8px solid #ffb020', boxShadow:'0 8px 30px rgba(0,0,0,.35)', transition:'opacity .35s', opacity:'0', whiteSpace:'nowrap'});
+      document.documentElement.appendChild(c);
+    }
+    if (!text) { c.style.opacity = '0'; return; }
+    c.textContent = (step ? step + '  ' : '') + text; c.style.opacity = '1';
   };
   window.__clear = () => document.querySelectorAll('.__hl').forEach(n => n.remove());
   window.__card = (html, show) => {
@@ -160,12 +172,12 @@ async def ensure_group(pg, heading, item):
 
 # ───────────────────────── scene actions ─────────────────────────
 async def a_none(pg): await asyncio.sleep(0.2)
-async def a_projects_page(pg): await hover(pg, pg.get_by_text('Marina Heights Tower (Demo)').first)
+async def a_projects_page(pg): await hover(pg, pg.locator(f'a[href="/projects/{PID}"]').first)
 async def a_highlight_project_card(pg):
-    await hl(pg, pg.get_by_text('Marina Heights Tower (Demo)').first, pad=60)
+    await hl(pg, pg.locator(f'a[href="/projects/{PID}"]').first, pad=60)
 async def a_open_project(pg):
     await clear(pg)
-    await move_click(pg, pg.get_by_text('Marina Heights Tower (Demo)').first)
+    await move_click(pg, pg.locator(f'a[href="/projects/{PID}"]').first)
     await pg.wait_for_url(f'**/projects/{PID}**', timeout=15000); await settle(pg, 1500)
 
 async def a_hl_sidebar(pg): await pg.evaluate('([x,y,w,h]) => window.__hl(x,y,w,h)', [12, 12, 312, 1056])
@@ -211,15 +223,15 @@ async def a_hl_drawing_status(pg):
 async def a_add_revision(pg):
     await clear(pg)
     await move_click(pg, pg.get_by_role('button', name='Add revision').first); await pg.wait_for_timeout(800)
-    await pg.locator('[role=dialog] input[type=file]').last.set_input_files(str(ASSETS / 'MHT-S-101_F.pdf'))
+    await pg.locator('[role=dialog] input[type=file]').last.set_input_files(str(ASSETS / 'MHT-S-101_G.pdf'))
     await pg.wait_for_timeout(700)
-    await move_click(pg, pg.locator('#rev-number')); await pg.keyboard.type('F', delay=200)
+    await move_click(pg, pg.locator('#rev-number')); await pg.keyboard.type('G', delay=200)
     await pg.wait_for_timeout(500)
     await move_click(pg, pg.get_by_role('button', name='Add revision').last)
     await pg.wait_for_timeout(2500)
 async def a_show_history(pg):
     await move_click(pg, pg.get_by_role('button', name='Revision history').first); await pg.wait_for_timeout(900)
-    await hl_union(pg, [pg.get_by_text(re.compile(r'Rev\.\s*F')).first, pg.get_by_text(re.compile(r'Rev\.\s*E')).first], pad=30)
+    await hl_union(pg, [pg.get_by_text(re.compile(r'Rev\.\s*G')).first, pg.get_by_text(re.compile(r'Rev\.\s*F')).first], pad=30)
 async def a_show_import(pg):
     await clear(pg); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(700)
     await move_click(pg, pg.get_by_role('button', name='Import package')); await pg.wait_for_timeout(900)
@@ -347,6 +359,7 @@ async def record(audio):
                 start = time.monotonic() - t0
                 if si == 0: chapters.append((cid, ctitle, start))
                 fn = ACTIONS.get(action, a_none)
+                await pg.evaluate('([t,n]) => window.__cap(t,n)', [CAPTIONS.get(action, ''), f'{ci_}.{si+1}' if False else ''])
                 task = asyncio.create_task(fn(pg))
                 await asyncio.sleep(dur + 0.45)
                 try:
@@ -356,6 +369,7 @@ async def record(audio):
                 cues.append((start, start + dur, text, wav, sr))
                 print(f'[{start:6.1f}s] {cid}/{action}')
             await clear(pg)
+        await pg.evaluate('window.__cap("")')
         await asyncio.sleep(1.0)
         await pg.evaluate('window.__card(null, false)')
         t_end = time.monotonic() - t0
