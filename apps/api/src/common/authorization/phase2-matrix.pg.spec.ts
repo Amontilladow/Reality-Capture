@@ -234,7 +234,7 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
     await startRedis();
     Object.assign(cfg, {
       'app.projectAccessMode': 'enforce', 'app.projectAccessExtraRoles': '', 'app.sessionFreshnessDbCheck': 'privileged',
-      'app.apiKeyProjectScopeMode': 'log', 'redis.host': '127.0.0.1', 'redis.port': REDIS_PORT, 'jwt.accessExpiresIn': '15m',
+      'app.apiKeyProjectScopeMode': 'log', 'jwt.accessSecret': 'test-only-secret', 'redis.host': '127.0.0.1', 'redis.port': REDIS_PORT, 'jwt.accessExpiresIn': '15m',
     });
     admin = postgres(ADMIN_URL!, { max: 2 });
     sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel });
@@ -526,10 +526,41 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       await users.update(A, U('01'), 'super_admin', U('08'), { companyRole: 'civil_draftsman' } as any);
       expect((await get('employee_with_grant', issues(P.A3), stale())).status).toBe(200);
     });
-    it('refresh path re-reads role and active flag from the database (static check of the SQL)', () => {
-      const src = fs.readFileSync(path.resolve(__dirname, '../../modules/auth/auth.service.ts'), 'utf8');
-      expect(src).toMatch(/SELECT rt\.id AS refresh_token_id, u\.id, u\.company_id, u\.company_role/);
-      expect(src).toMatch(/is_active/);
+    describe('refresh tokens (real AuthService against the database)', () => {
+      const authSvc = () => new AuthService(db, jwt, app.get(ConfigService), {} as any);
+      const seedRefresh = async (userId: string, raw: string) => {
+        const { createHash } = await import('crypto');
+        await admin`INSERT INTO refresh_tokens (user_id, company_id, token_hash, expires_at) VALUES (${userId}, ${A}, ${createHash('sha256').update(raw).digest('hex')}, now() + interval '30 days')`;
+      };
+      it('after a role change, refreshing yields an access token with the CURRENT role, and that token is not stale', async () => {
+        await seedRefresh(U('08'), 'raw-refresh-1');
+        await users.update(A, U('01'), 'super_admin', U('08'), { companyRole: 'civil_draftsman' } as any);
+        const t = await authSvc().refresh('raw-refresh-1');
+        const claims = jwt.decode(t.accessToken) as any;
+        expect(claims.companyRole).toBe('civil_draftsman');
+        const r = await get('project_member', issues(P.A1), { 'x-iat': String(claims.iat) });
+        expect(r.status).toBe(200); // issued at/after the invalidation marker, so it is accepted
+      });
+      it('refresh tokens are single-use (rotation): the old one is rejected', async () => {
+        await seedRefresh(U('08'), 'raw-refresh-2');
+        await authSvc().refresh('raw-refresh-2');
+        await expect(authSvc().refresh('raw-refresh-2')).rejects.toThrow(/Invalid or expired/);
+      });
+      it('deactivation through UsersService revokes refresh tokens: refresh is refused', async () => {
+        await seedRefresh(U('08'), 'raw-refresh-3');
+        await users.update(A, U('01'), 'super_admin', U('08'), { isActive: false } as any);
+        await expect(authSvc().refresh('raw-refresh-3')).rejects.toThrow(/Invalid or expired/);
+      });
+      it('even an unrevoked refresh token is refused when the account was deactivated directly in the database', async () => {
+        await seedRefresh(U('08'), 'raw-refresh-4');
+        await admin`UPDATE users SET is_active = false WHERE id = ${U('08')}`;
+        await expect(authSvc().refresh('raw-refresh-4')).rejects.toThrow(/Account deactivated/);
+      });
+      it('a deactivated company cannot refresh either', async () => {
+        await seedRefresh(U('08'), 'raw-refresh-5');
+        await admin`UPDATE companies SET is_active = false WHERE id = ${A}`;
+        await expect(authSvc().refresh('raw-refresh-5')).rejects.toThrow(/Account deactivated/);
+      });
     });
   });
 
