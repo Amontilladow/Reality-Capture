@@ -55,6 +55,7 @@ export const PRIVATE_PREFIXES = [
   '/register-company',
   '/pending-approval',
   '/notifications',
+  '/workforce',
   '/rfi',
   '/progress-report',
   '/documents',

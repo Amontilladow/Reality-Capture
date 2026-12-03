@@ -8,11 +8,6 @@ import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';
 import './fonts.css';
 import './index.css';
-import { startWebVitals } from './lib/web-vitals';
-
-// Real user monitoring (Core Web Vitals) in production builds only; dev
-// servers and test runs would just add noise to the numbers.
-if (import.meta.env.PROD) startWebVitals();
 
 // Public marketing pages ship prerendered HTML inside #prerender (see
 // scripts/prerender.mjs) so crawlers and link previews get real text without

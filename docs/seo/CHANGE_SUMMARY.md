@@ -64,7 +64,7 @@ NOT TESTED: any real request from any real crawler or with any crawler user-agen
 1. Render behaviour must be confirmed on a preview before any production deploy. The riskiest assumptions: static files take precedence over rewrite rules, `404.html` returns status 404, `/product` resolves, and a missed app route would 404. The CI test reduces the last risk but cannot prove the first three. A Render preview deploy is infrastructure activity, so I have not started one.
 2. Deep links in emails and bookmarks (invitations, RFI and report share links, notifications) must still resolve. The emulation covers `/rfi/external/*`, `/projects/*` and the auth routes; confirm on a preview with real links.
 3. Cloudflare may block or challenge the allowed crawlers regardless of robots.txt. Needs a log or test review.
-4. The duplicate host `engineeringos-web.onrender.com` is still publicly reachable and will serve the same pages; its canonical points to m4os.com, which mitigates but does not remove duplication. Apex versus `www` redirect is unverified.
+4. The duplicate host `engineeringos-web.onrender.com` is still publicly reachable and will serve the same pages; its canonical points to `https://www.m4os.com/`, which mitigates but does not remove duplication. The existing apex-to-www redirect is preserved and not changed by this release.
 5. Prerendered markup differs only by the time the app boots; a visitor may briefly see the static snapshot before the app replaces it.
 6. `Allow: /$` and `Allow: /product$` rely on `$` support. It is part of the robots standard and works in Google and Bing; other parsers are unconfirmed.
 7. The new pages depend on the feature matrix. Product copy is limited to claims that were already public; Stage 3 content must wait for approval.
@@ -96,3 +96,12 @@ NOT TESTED: any real request from any real crawler or with any crawler user-agen
 3. New documents in `docs/seo/`: `FEATURE_VERIFICATION_MATRIX.md` (v2, owner classifications, production test protocol W1 to W10), `DUPLICATE_HOST_RISK_ASSESSMENT.md`, `LEGAL_READINESS_CHECKLIST.md`.
 4. Verification: 75 of 75 build checks pass (emulated routing), 16 of 16 marketing unit tests pass.
 5. Render preview: NOT yet done. See the outstanding blocker in the final report.
+
+## 6. Final remediation (owner authorization of 2026-12-03)
+
+1. Canonical host is `https://www.m4os.com` throughout (canonicals, sitemap, robots.txt `Sitemap:` line, JSON-LD, 404 text). No apex migration.
+2. Token-link pages (`/rfi/external/:token`, `/progress-report/:token`, `/documents/external/:token`) no longer call `/auth/refresh`. Token validation, expiry and authorization are server-side and unchanged; backend not modified.
+3. Production routing is explicit: every application route and every link the API emits (`/workforce` was added) is rewritten to the noindex app shell; there is no catch-all, so unknown URLs return a genuine HTTP 404.
+4. `/404.html` and `/app-shell.html` carry `X-Robots-Tag: noindex, nofollow` and a noindex meta tag when served directly.
+5. Web-vitals telemetry is not started for an anonymous visitor on a public marketing page. Application, auth and token routes keep it. Application monitoring is not disabled globally.
+6. Self-hosted fonts, lazy-loaded IBM Plex Mono and the HSTS policy (`max-age=31536000; includeSubDomains`, no preload) are unchanged.

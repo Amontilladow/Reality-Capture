@@ -55,6 +55,9 @@ services:
         source: /notifications
         destination: /app-shell.html
       - type: rewrite
+        source: /workforce
+        destination: /app-shell.html
+      - type: rewrite
         source: /rfi
         destination: /app-shell.html
       - type: rewrite
@@ -130,6 +133,9 @@ services:
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /notifications
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /workforce
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /app-shell.html

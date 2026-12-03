@@ -110,6 +110,34 @@ const expect = [
 ];
 for (const [u, code] of expect) { const r = await fetch(base + u); check(`status: ${u} -> ${code}`, r.status === code, `got ${r.status}`); }
 
+// ---- every application deep link keeps working: all App.tsx routes (params filled in) and every
+// link the API emits to the web app (OAuth callbacks, share links, password reset) get the noindex app shell with 200.
+{
+  const appSrc = await readFile(path.join(root, 'src/App.tsx'), 'utf8');
+  const appLinks = [...appSrc.matchAll(/<Route path="(\/[^"*]*)"/g)].map((m) => m[1].replace(/:[A-Za-z]+/g, 'abc')).filter((u) => !['/', '/product'].includes(u));
+  const apiLinks = [];
+  const apiRoot = path.resolve(root, '../api/src');
+  if (await exists(path.join(apiRoot, 'app.module.ts'))) {
+    for (const f of (await walk(apiRoot)).filter((x) => x.endsWith('.ts') && !x.endsWith('.spec.ts'))) {
+      for (const m of (await readFile(f, 'utf8')).matchAll(/\$\{frontendUrl\}(\/[a-z][a-z0-9\-/]*)/g)) apiLinks.push(m[1].replace(/\/$/, '') + (m[1].endsWith('/') ? '/tok' : ''));
+    }
+  }
+  const links = [...new Set([...appLinks, ...apiLinks])].sort();
+  check(`deep links: found App.tsx routes (${appLinks.length}) and API-emitted links (${new Set(apiLinks).size})`, appLinks.length > 20 && (apiLinks.length === 0 || new Set(apiLinks).size >= 6), `${appLinks.length} app, ${apiLinks.length} api`);
+  const bad = [];
+  for (const u of links) {
+    const r = await fetch(base + u + (u === '/reset-password' || u === '/accept-invitation' ? '?token=x' : ''));
+    const html = await r.text();
+    if (!(r.status === 200 && /noindex/.test(r.headers.get('x-robots-tag') ?? '') && /name="robots" content="noindex/.test(html) && html.includes('id="root"'))) bad.push(`${u}:${r.status}`);
+  }
+  check('deep links: every app route and API-emitted link returns 200 + app shell + noindex (no 404, no soft redirect)', bad.length === 0, bad.join(' '));
+}
+// ---- genuine 404s for everything else, with the noindex 404 page
+for (const u of ['/workforce/x', '/projects-old', '/loginx', '/assets/missing.js', '/branding/missing.png', '/static/app.js', '/index.html.bak', '/wp-login.php', '/product.html', '/product/x/y', '/documents.pdf']) {
+  const r = await fetch(base + u); const html = await r.text();
+  check(`404: ${u} is a genuine 404 serving the noindex 404 page`, r.status === 404 && /name="robots" content="noindex/.test(html) && !/rel="canonical"/.test(html), `got ${r.status}`);
+}
+
 // ---- private routes not indexable
 for (const u of ['/login', '/signup', '/projects', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/notifications', '/pending-approval']) {
   const r = await fetch(base + u); const html = await r.text();

@@ -10,9 +10,16 @@ import { USER_KEY } from '../store/auth.store';
 //
 //   skip  = a published marketing page (marketing/pages.ts) AND this browser
 //           has no session hint (never signed in, or signed out since).
-//   run   = everything else: auth pages, private routes, token links, 404s,
-//           and marketing pages visited by a browser that holds a session
-//           (so a signed-in user opening "/" is still sent into the app).
+//   skip  = a share-token link page (/rfi/external/:token,
+//           /progress-report/:token, /documents/external/:token), always, with
+//           or without a session hint. Those pages never read the auth store,
+//           and their public endpoints ignore any bearer token and answer
+//           404/403, never 401, so a refresh there is pure noise (and rotates
+//           a signed-in visitor's refresh cookie for nothing). Token
+//           validation, expiry and authorization are server-side and untouched.
+//   run   = everything else: auth pages, private routes, 404s, and marketing
+//           pages visited by a browser that holds a session (so a signed-in
+//           user opening "/" is still sent into the app).
 //
 // The hint is the same localStorage record the auth store already keeps
 // (eos.user). It is removed on sign-out and on a failed refresh, so it can go
@@ -28,6 +35,14 @@ export function isPublicMarketingPath(pathname: string): boolean {
   return publishedPages().some((page) => page.path === path);
 }
 
+// A token page is exactly <prefix>/<one segment>; "/rfi/external" alone or a
+// deeper path is not a token link and keeps the normal behaviour.
+const TOKEN_LINK = /^\/(rfi\/external|progress-report|documents\/external)\/[^/]+$/;
+
+export function isTokenLinkPath(pathname: string): boolean {
+  return TOKEN_LINK.test(normalisePath(pathname));
+}
+
 export function hasSessionHint(): boolean {
   try {
     return localStorage.getItem(USER_KEY) !== null;
@@ -38,5 +53,12 @@ export function hasSessionHint(): boolean {
 }
 
 export function shouldBootstrapSession(pathname: string, sessionHint: boolean = hasSessionHint()): boolean {
+  if (isTokenLinkPath(pathname)) return false;
+  return !(isPublicMarketingPath(pathname) && !sessionHint);
+}
+
+// Web-vitals telemetry is off for anonymous visitors on public marketing
+// pages only. Token links, auth pages and the application keep it.
+export function shouldCollectTelemetry(pathname: string, sessionHint: boolean = hasSessionHint()): boolean {
   return !(isPublicMarketingPath(pathname) && !sessionHint);
 }

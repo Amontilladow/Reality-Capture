@@ -12,13 +12,13 @@ Date: 2 December 2026. Read-only investigation. No production infrastructure was
 
 ## 2. What could NOT be established
 
-Fetching the onrender host and the www host through the web-fetch tool returned inconsistent summaries (one reported a canonical of `https://www.m4os.com/`, another reported `https://m4os.com/`). Those results are not reliable evidence. The repository's `index.html` hard-codes `https://m4os.com/` as the canonical. I could not make direct HTTP requests (network proxy blocks the host) and Claude in Chrome was not connected, so the live headers, redirects and canonical on all three hostnames (apex, www, onrender) remain UNVERIFIED.
+Fetching the onrender host and the www host through the web-fetch tool returned inconsistent summaries (one reported a canonical of `https://www.m4os.com/`, another reported `https://m4os.com/`). Those results are not reliable evidence. (Update: the canonical is `https://www.m4os.com/`; the repository's `index.html` and the generated pages now use it.) I could not make direct HTTP requests (network proxy blocks the host) and Claude in Chrome was not connected, so the live headers, redirects and canonical on all three hostnames (apex, www, onrender) remain UNVERIFIED.
 
 ## 3. Risks
 
-1. Duplicate content: the same pages on two hosts. Mitigated, not removed, by the self-referencing canonical to the main domain in this branch.
+1. Duplicate content: the same pages on two hosts. Mitigated, not removed, by the self-referencing canonical to the www host in this branch.
 2. Indexing of the onrender host: the generated robots.txt applies on that host too, so search crawlers may crawl its public pages. Render's own feedback board shows a request to disable, redirect or add noindex headers for onrender.com URLs, marked in progress; I found no confirmation that it ships.
-3. Canonical host inconsistency: the owner refers to `www.m4os.com` as canonical, while the repository and the main-domain checks point to the apex `m4os.com`. Both hosts must redirect to one canonical host, and the canonical tag, sitemap, robots.txt Sitemap line, structured data and API CORS must all agree. This must be settled before deployment.
+3. Canonical host: RESOLVED by owner decision. The canonical host is `https://www.m4os.com`; existing redirects are preserved and there is no apex migration in this release. The canonical tag, sitemap, robots.txt Sitemap line, structured data and API CORS must all agree on www (verified by the build verifier).
 4. Cloudflare cannot protect the onrender host: it is not proxied through the custom domain's Cloudflare zone, so rules written there do not apply to it.
 5. The same applies to the API: its onrender hostname is a second public entry point to the API surface.
 
@@ -31,7 +31,7 @@ Fetching the onrender host and the www host through the web-fetch tool returned 
 
 ## 5. Recommendation
 
-1. Decide the canonical host first (apex or www) and make the other redirect to it at the DNS/Cloudflare layer.
+1. Canonical host is decided: `www.m4os.com`. The existing apex-to-www redirect stays as is; no DNS or Cloudflare change is made in this release.
 2. Then disable the Render subdomain on `engineeringos-web` (option 1), after removing its dependency from `ALLOWED_ORIGINS` in a separate reviewed change. Do the same assessment for `engineeringos-api`.
 3. Until then, keep the canonical tag in place (already in this branch) and add the interim script only if the owner wants it.
 4. These are production infrastructure changes, so none has been made. Each needs the owner's explicit approval.

@@ -13,7 +13,7 @@ vi.mock('./api', () => ({
 import { bootstrapSession } from './api';
 import { MARKETING_PAGES, publishedPages } from '../marketing/pages';
 import { USER_KEY, useAuthStore } from '../store/auth.store';
-import { hasSessionHint, isPublicMarketingPath, shouldBootstrapSession } from './session-bootstrap';
+import { hasSessionHint, isPublicMarketingPath, isTokenLinkPath, shouldBootstrapSession, shouldCollectTelemetry } from './session-bootstrap';
 import { useSessionBootstrap } from './useSessionBootstrap';
 
 const PRIVATE_AND_AUTH_ROUTES = [
@@ -28,9 +28,6 @@ const PRIVATE_AND_AUTH_ROUTES = [
   '/projects/123',
   '/projects/123/issues',
   '/notifications',
-  '/rfi/external/abc',
-  '/progress-report/abc',
-  '/documents/external/abc',
   '/this-does-not-exist',
   '/about',
 ];
@@ -56,7 +53,7 @@ describe('shouldBootstrapSession (pure rule)', () => {
     }
   });
 
-  it('always refreshes on auth, private, token-link, draft and unknown routes, with or without a hint', () => {
+  it('always refreshes on auth, private, draft and unknown routes, with or without a hint', () => {
     for (const route of PRIVATE_AND_AUTH_ROUTES) {
       expect(shouldBootstrapSession(route, false), `${route} anon`).toBe(true);
       expect(shouldBootstrapSession(route, true), `${route} signed-in`).toBe(true);
@@ -73,6 +70,42 @@ describe('shouldBootstrapSession (pure rule)', () => {
     for (const route of PRIVATE_AND_AUTH_ROUTES) {
       if (route === '/about') continue; // draft, covered above
       expect(isPublicMarketingPath(route), route).toBe(false);
+    }
+  });
+});
+
+const TOKEN_LINKS = ['/rfi/external/abc', '/progress-report/abc', '/documents/external/abc', '/rfi/external/abc/'];
+
+describe('token-link pages', () => {
+  it('never refresh, with or without a session hint', () => {
+    for (const route of TOKEN_LINKS) {
+      expect(isTokenLinkPath(route), route).toBe(true);
+      expect(shouldBootstrapSession(route, false), `${route} anon`).toBe(false);
+      expect(shouldBootstrapSession(route, true), `${route} signed-in`).toBe(false);
+    }
+  });
+
+  it('only exact token routes are exempt: bare prefixes, deeper paths and internal routes still refresh', () => {
+    for (const route of ['/rfi/external', '/rfi/external/abc/extra', '/rfi', '/rfi/abc', '/documents', '/documents/abc', '/progress-report', '/projects/1/progress-report', '/login']) {
+      expect(isTokenLinkPath(route), route).toBe(false);
+      expect(shouldBootstrapSession(route, false), route).toBe(true);
+    }
+  });
+
+  it('keeps web-vitals telemetry on token pages (only anonymous marketing pages are exempt)', () => {
+    for (const route of TOKEN_LINKS) expect(shouldCollectTelemetry(route, false), route).toBe(true);
+  });
+});
+
+describe('shouldCollectTelemetry', () => {
+  it('is off only for an anonymous visitor on a published marketing page', () => {
+    for (const page of publishedPages()) {
+      expect(shouldCollectTelemetry(page.path, false), page.path).toBe(false);
+      expect(shouldCollectTelemetry(page.path, true), `${page.path} signed-in`).toBe(true);
+    }
+    for (const route of [...PRIVATE_AND_AUTH_ROUTES, '/projects/1/issues']) {
+      expect(shouldCollectTelemetry(route, false), route).toBe(true);
+      expect(shouldCollectTelemetry(route, true), route).toBe(true);
     }
   });
 });
@@ -121,7 +154,7 @@ describe('useSessionBootstrap (regression: no /auth/refresh for anonymous public
     expect(bootstrapSession).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['/login', '/projects', '/projects/1/issues', '/pending-approval', '/rfi/external/abc'])(
+  it.each(['/login', '/projects', '/projects/1/issues', '/pending-approval'])(
     'refreshes exactly once on %s for an anonymous browser (private-route auth unchanged)',
     (path) => {
       renderHook(() => useSessionBootstrap(), { wrapper: wrapperFor(path) });
