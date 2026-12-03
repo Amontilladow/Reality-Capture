@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
 import { RiskService } from '../risk/risk.service';
 import type { CreateDrawingDto } from './dto/create-drawing.dto';
@@ -82,6 +83,9 @@ export class DrawingsService {
     // client-declared size to check in the first place (getUploadUrl()
     // above only takes a filename). This HEAD-based check against the
     // actual stored object is the only enforcement that exists.
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['drawings']);
     const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the drawing.');

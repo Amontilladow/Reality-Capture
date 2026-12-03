@@ -3,6 +3,7 @@ import { COMPANY } from './company';
 import { MARKETING_PAGES, SITE_URL } from './pages';
 import {
   PRIVATE_PREFIXES,
+  PUBLIC_RESOURCES,
   SEARCH_CRAWLERS,
   TRAINING_CRAWLERS,
   USER_FETCHERS,
@@ -54,6 +55,20 @@ describe('robots.txt', () => {
     for (const prefix of PRIVATE_PREFIXES) expect(allows.join('\n')).not.toContain(prefix);
     expect(allows.join('\n')).not.toContain('/about');
     expect(allows.join('\n')).not.toContain('/api');
+  });
+
+  it('lets search and retrieval crawlers fetch the render resources, but never training crawlers', () => {
+    for (const bot of [...SEARCH_CRAWLERS, ...USER_FETCHERS]) {
+      for (const r of PUBLIC_RESOURCES) expect(groupFor(bot), `${bot} ${r}`).toContain(`Allow: ${r}`);
+    }
+    for (const bot of TRAINING_CRAWLERS) expect(groupFor(bot)).not.toContain('/assets/');
+  });
+
+  it('only allows static resources, never an application or private path', () => {
+    for (const r of PUBLIC_RESOURCES) {
+      for (const prefix of PRIVATE_PREFIXES) expect(r.startsWith(prefix)).toBe(false);
+      expect(r).not.toMatch(/api|upload|storage|signed/i);
+    }
   });
 
   it('points to the sitemap', () => {

@@ -46,7 +46,7 @@ export const userManagementArticles: HelpArticle[] = [
     summary: 'Bringing a new person into your company account.',
     requiredPermissions: 'Super Admin, Company Admin, Technical Director, Engineering Manager, BIM Manager, or Project Manager.',
     steps: [
-      'Open "Team & Permissions" from a project (or the company-wide user list) and select "Invite."',
+      'Open the project, select "More" at the top of the Overview, then "Team & roles". In the "Project team" window, select "Invite a new person".',
       'Enter the person\'s email address.',
       'Share the generated invitation link with them -- email delivery is not wired up, so you hand it to them directly.',
     ],

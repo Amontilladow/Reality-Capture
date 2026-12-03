@@ -293,7 +293,7 @@ export class AiToolsService {
   async getRiskForCurrentResource(ctx: AssistantContext): Promise<ToolResult | null> {
     if (!ctx.currentResourceType || !ctx.currentResourceId) return null;
     const nodeType = ctx.currentResourceType === 'snag_item' ? 'snag_item' : ctx.currentResourceType;
-    const risk = await this.risk.getRiskByEntity(ctx.companyId, nodeType as 'issue' | 'rfi' | 'snag_item', ctx.currentResourceId);
+    const risk = await this.risk.getRiskByEntity(ctx.companyId, nodeType as 'issue' | 'rfi' | 'snag_item', ctx.currentResourceId, ctx.projectId);
     if (!risk) return null;
     return {
       tool: 'getRiskForCurrentResource', category: 'risk',

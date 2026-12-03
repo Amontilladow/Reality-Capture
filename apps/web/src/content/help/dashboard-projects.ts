@@ -110,7 +110,7 @@ export const dashboardProjectsArticles: HelpArticle[] = [
     whoCanUse: 'Viewing a project\'s organization slots is open to any project member.',
     requiredPermissions: 'Configuring a slot or assigning a member to it requires the "manage_team" project permission, or being the project\'s Project Lead.',
     steps: [
-      'Open the project\'s "Team & Permissions" page.',
+      'Open the project, select "More" at the top of the Overview, then "Team & roles" to open the "Project team" window.',
       'Select an organization slot and set its name/logo, or assign an existing project member to it.',
     ],
     relatedSlugs: ['editing-project-details', 'understanding-project-access'],

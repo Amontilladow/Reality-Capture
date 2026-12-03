@@ -69,10 +69,30 @@ export function indexablePages(pages: MarketingPage[]): MarketingPage[] {
   return pages.filter((p) => p.indexable);
 }
 
+/**
+ * First-party static resources the public pages need in order to render. A bare
+ * "Disallow: /" would also block them (and the JS/CSS bundle under /assets), so a
+ * crawler could fetch an allowed page but not render it. This is the same
+ * minimum list production's robots.txt already carried; it is NOT a general
+ * "allow everything" rule and holds only public build output and brand images.
+ */
+export const PUBLIC_RESOURCES = [
+  '/assets/',
+  '/favicon.png',
+  '/favicon.ico',
+  '/apple-touch-icon.png',
+  '/manifest.webmanifest',
+  '/og-image.png',
+  '/logo-mark.png',
+  '/branding/reality-capture-hero-dark.webp',
+  '/branding/reality-capture-hero-light.webp',
+];
+
 export function buildRobotsTxt(pages: MarketingPage[]): string {
   const allow = [
     ...indexablePages(pages).map((p) => `Allow: ${p.path === '/' ? '/$' : `${p.path}$`}`),
     'Allow: /sitemap.xml$',
+    ...PUBLIC_RESOURCES.map((r) => `Allow: ${r}`),
   ];
   const rules = [...allow, 'Disallow: /'].join('\n');
   const group = (agents: string[], body: string) =>

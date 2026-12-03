@@ -1,0 +1,323 @@
+1
+00:00:04,308 --> 00:00:09,649
+Reality Capture connects site capture,
+drawings, BIM models and quality records in
+
+2
+00:00:09,649 --> 00:00:11,147
+one auditable workflow.
+
+3
+00:00:11,603 --> 00:00:15,872
+Everything you do is recorded against a
+project, a drawing or a location, so the
+
+4
+00:00:15,872 --> 00:00:18,860
+team can always see what happened, when,
+and who did it.
+
+5
+00:00:19,314 --> 00:00:24,154
+This video uses a synthetic demonstration
+project, so no real client information is
+
+6
+00:00:24,154 --> 00:00:24,504
+shown.
+
+7
+00:00:24,958 --> 00:00:26,096
+Let's open the project.
+
+8
+00:00:27,691 --> 00:00:32,065
+This is the project overview. The left
+sidebar is your main navigation, grouped by
+
+9
+00:00:32,065 --> 00:00:33,345
+the kind of work you do.
+
+10
+00:00:33,802 --> 00:00:39,607
+Under Project you will find Site drawings,
+Floor plans, Issues, QA/QC, RFIs and
+
+11
+00:00:39,607 --> 00:00:40,269
+Snagging.
+
+12
+00:00:40,724 --> 00:00:44,924
+Reporting and insights holds the Progress
+report, Reports, Risk and the project
+
+13
+00:00:44,924 --> 00:00:45,402
+Calendar.
+
+14
+00:00:45,856 --> 00:00:50,442
+Reality capture holds BIM models and
+BuildLens, and Engineering tools holds GIS
+
+15
+00:00:50,442 --> 00:00:51,139
+preparation.
+
+16
+00:00:51,916 --> 00:00:56,151
+At the top of the sidebar, your name,
+company role and project role show what you
+
+17
+00:00:56,151 --> 00:01:00,386
+are allowed to do. Menus and buttons that
+your role does not permit are hidden or
+
+18
+00:01:00,386 --> 00:01:00,856
+disabled.
+
+19
+00:01:01,312 --> 00:01:06,222
+On the overview, the quick actions let you
+upload a drawing or raise an issue, and
+
+20
+00:01:06,222 --> 00:01:10,113
+the tiles summarise drawings, open items
+and document compliance.
+
+21
+00:01:10,571 --> 00:01:14,460
+Open Site drawings. This is the controlled
+drawing register for the project.
+
+22
+00:01:15,069 --> 00:01:19,122
+The overview tiles show how many drawings
+are current and authorized, how many are
+
+23
+00:01:19,122 --> 00:01:21,199
+under review, and how many need attention.
+
+24
+00:01:21,656 --> 00:01:26,958
+Search by drawing number or title, and
+filter by discipline, building, level,
+
+25
+00:01:26,958 --> 00:01:28,610
+subcontractor or status.
+
+26
+00:01:29,063 --> 00:01:33,466
+Only Approved and Approved for
+Construction drawings are valid for site use. A
+
+27
+00:01:33,466 --> 00:01:38,095
+warning triangle means the drawing is
+still under review, so do not build from it.
+
+28
+00:01:38,547 --> 00:01:40,092
+Select a drawing to open it.
+
+29
+00:01:41,930 --> 00:01:46,333
+The window shows the current revision and
+its status. You can open the PDF, change
+
+30
+00:01:46,333 --> 00:01:47,944
+the status, or add a revision.
+
+31
+00:01:48,400 --> 00:01:52,844
+When a new revision arrives, choose Add
+revision, drop the new PDF, enter the
+
+32
+00:01:52,844 --> 00:01:54,345
+revision letter, and save.
+
+33
+00:02:14,314 --> 00:02:18,560
+The previous revision is marked Superseded
+and stays in the revision history for the
+
+34
+00:02:18,560 --> 00:02:19,167
+audit trail.
+
+35
+00:02:25,029 --> 00:02:30,204
+To load many drawings at once, use Import
+package. Upload a ZIP, RAR or PDF, and the
+
+36
+00:02:30,204 --> 00:02:35,071
+system matches each drawing to the
+register. Nothing is approved automatically.
+
+37
+00:02:38,139 --> 00:02:41,936
+Export to Excel downloads the register
+exactly as you have filtered it.
+
+38
+00:02:42,394 --> 00:02:46,766
+Issues record problems found on site, such
+as defects, clashes and safety
+
+39
+00:02:46,766 --> 00:02:50,660
+observations. Each issue has an owner, a
+priority and a deadline.
+
+40
+00:02:51,114 --> 00:02:55,375
+RFIs record questions to the design team
+and track the answer to closure.
+
+41
+00:02:55,827 --> 00:03:00,824
+QA/QC holds four quality records.
+Non-Conformance Reports and Site Observation
+
+42
+00:03:00,824 --> 00:03:05,886
+Reports are raised by the QA/QC team. Work
+and Material Inspection Requests are
+
+43
+00:03:05,886 --> 00:03:07,936
+raised by the construction team.
+
+44
+00:03:08,391 --> 00:03:13,886
+Each record is answered by the other
+party, then confirmed or sent back by QA/QC, so
+
+45
+00:03:13,886 --> 00:03:17,157
+every close-out is a two-step, auditable
+decision.
+
+46
+00:03:17,621 --> 00:03:22,271
+Under Reality capture, BIM models lists
+the IFC models uploaded to the project. A
+
+47
+00:03:22,271 --> 00:03:24,970
+model is ready when it shows its element
+count.
+
+48
+00:03:25,421 --> 00:03:29,679
+Open the viewer to explore the model in
+three dimensions. Use the spatial tree to
+
+49
+00:03:29,679 --> 00:03:32,781
+browse the building, and the search box to
+find an element.
+
+50
+00:03:43,086 --> 00:03:47,921
+BuildLens captures lets you pin camera
+locations on a plan, and the BuildLens
+
+51
+00:03:47,921 --> 00:03:50,934
+timeline shows how a location changes over
+time.
+
+52
+00:03:55,666 --> 00:04:00,971
+Under Engineering tools, GIS preparation
+checks DXF drawings before an ADM or DRM
+
+53
+00:04:00,971 --> 00:04:01,691
+submission.
+
+54
+00:04:02,145 --> 00:04:07,458
+Every result is marked provisional.
+Acceptance is decided only by the official ADM
+
+55
+00:04:07,458 --> 00:04:08,948
+or DRM quality control.
+
+56
+00:04:09,400 --> 00:04:14,045
+Open a finished job to see its tool status
+and the summary in official QC terms, and
+
+57
+00:04:14,045 --> 00:04:15,483
+download the full package.
+
+58
+00:04:15,945 --> 00:04:20,833
+Reports shows the key figures for the
+project and can be exported to Excel or PDF.
+
+59
+00:04:21,287 --> 00:04:24,817
+When you need help, open Help and training
+at the bottom of the sidebar.
+
+60
+00:04:26,671 --> 00:04:31,203
+The Learning Center has this video, a
+recommended learning path for new engineers,
+
+61
+00:04:31,203 --> 00:04:32,917
+and tutorials for every module.
+
+62
+00:04:33,368 --> 00:04:38,089
+Search by feature, module, task or
+keyword. Each tutorial shows its level, its
+
+63
+00:04:38,089 --> 00:04:40,752
+reading time, and whether a video covers
+it.
+
+64
+00:04:41,203 --> 00:04:46,336
+Open a tutorial for step-by-step
+instructions, screenshots, a practical example,
+
+65
+00:04:46,336 --> 00:04:48,645
+common mistakes and troubleshooting.
+
+66
+00:04:49,100 --> 00:04:53,380
+Mark tutorials complete as you go, and use
+Previous and Next to move through a
+
+67
+00:04:53,380 --> 00:04:53,709
+topic.
+
+68
+00:04:54,168 --> 00:04:58,263
+That is the tour. Open Help and training
+in Reality Capture to follow the learning
+
+69
+00:04:58,263 --> 00:05:00,960
+path, and watch this video again whenever
+you need it.

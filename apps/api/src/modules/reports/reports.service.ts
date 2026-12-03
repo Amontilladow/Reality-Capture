@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
@@ -25,6 +26,7 @@ export class ReportsService {
     private readonly aiClient: AiClientService,
     private readonly bim: BimService,
     private readonly aiUsage: AiUsageService,
+    @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
   // withTenant required: projects carries the tenant_isolation RLS policy,
@@ -111,10 +113,16 @@ export class ReportsService {
   // returning the lean summary fields each project needs for its
   // priority-signal ranking, never the full breakdown/openList payload
   // getKpis() returns (those are heavy and unused at company scale).
-  async getCompanySummary(companyId: string) {
+  async getCompanySummary(companyId: string, caller?: { userId: string; companyRole: string }) {
+    // Hybrid project-access policy: the cross-project executive view only
+    // covers projects the caller may access (all of them for the management team).
+    const visibleIds = caller && this.projectAccess
+      ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
+      : null;
     const projects = await this.db.withTenant(companyId, sql => sql<{ id: string; name: string; code: string | null }[]>`
       SELECT id, name, code FROM projects
       WHERE company_id = ${companyId} AND status != 'archived'
+        AND (${visibleIds}::uuid[] IS NULL OR id = ANY(${visibleIds}::uuid[]))
       ORDER BY created_at DESC
     `);
 

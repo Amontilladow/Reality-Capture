@@ -506,14 +506,14 @@ describe('QaqcService', () => {
     it('addAttachment stores the storage key using the verified (not client-declared) size', async () => {
       const { svc, storage } = makeService((text) => {
         if (text.includes('INSERT INTO qaqc_attachments')) {
-          return [{ id: 'att-1', qaqcId, storageKey: 'k1', filename: 'photo.jpg', sizeBytes: 1000, kind: 'issue' }];
+          return [{ id: 'att-1', qaqcId, storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'photo.jpg', sizeBytes: 1000, kind: 'issue' }];
         }
         return undefined;
       });
       storage.getObjectSize.mockResolvedValue(1000);
 
       const result = await svc.addAttachment(companyId, projectId, qaqcId, 'user-1', {
-        storageKey: 'k1', filename: 'photo.jpg', sizeBytes: 1, // deliberately wrong declared size
+        storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'photo.jpg', sizeBytes: 1, // deliberately wrong declared size
       });
       expect((result as Record<string, unknown>).sizeBytes).toBe(1000);
     });
@@ -522,16 +522,16 @@ describe('QaqcService', () => {
       const { svc, storage } = makeService(() => undefined);
       storage.getObjectSize.mockResolvedValue(999_999_999);
 
-      await expect(svc.addAttachment(companyId, projectId, qaqcId, 'user-1', { storageKey: 'k1', filename: 'photo.jpg', sizeBytes: 1 }))
+      await expect(svc.addAttachment(companyId, projectId, qaqcId, 'user-1', { storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'photo.jpg', sizeBytes: 1 }))
         .rejects.toBeInstanceOf(BadRequestException);
-      expect(storage.deleteIfExists).toHaveBeenCalledWith('k1');
+      expect(storage.deleteIfExists).toHaveBeenCalledWith('company-1/qaqc-attachments/project-1/k1.jpg');
     });
 
     it('addAttachment rejects registration when the declared storage key was never actually uploaded', async () => {
       const { svc, storage } = makeService(() => undefined);
       storage.getObjectSize.mockResolvedValue(null);
 
-      await expect(svc.addAttachment(companyId, projectId, qaqcId, 'user-1', { storageKey: 'k1', filename: 'photo.jpg', sizeBytes: 1 }))
+      await expect(svc.addAttachment(companyId, projectId, qaqcId, 'user-1', { storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'photo.jpg', sizeBytes: 1 }))
         .rejects.toBeInstanceOf(BadRequestException);
     });
 
@@ -545,7 +545,7 @@ describe('QaqcService', () => {
         }
         return undefined;
       });
-      await svc.addAttachment(companyId, projectId, qaqcId, 'user-1', { storageKey: 'k1', filename: 'photo.jpg', sizeBytes: 1000 });
+      await svc.addAttachment(companyId, projectId, qaqcId, 'user-1', { storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'photo.jpg', sizeBytes: 1000 });
     });
 
     it('stores an explicit documentType when given', async () => {
@@ -557,7 +557,7 @@ describe('QaqcService', () => {
         return undefined;
       });
       await svc.addAttachment(companyId, projectId, qaqcId, 'user-1', {
-        storageKey: 'k1', filename: 'ms.pdf', sizeBytes: 1000, documentType: 'method_statement',
+        storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'ms.pdf', sizeBytes: 1000, documentType: 'method_statement',
       });
     });
   });
@@ -652,7 +652,7 @@ describe('QaqcService', () => {
     it('addAttachment: succeeds under the real project, rejects the same qaqcId under another project', async () => {
       const { svc, storage } = makeScopedService((text) => (text.includes('INSERT INTO qaqc_attachments') ? [{ id: 'att-1' }] : undefined));
       storage.getObjectSize.mockResolvedValue(1000);
-      const dto = { storageKey: 'k1', filename: 'photo.jpg', sizeBytes: 1000 };
+      const dto = { storageKey: 'company-1/qaqc-attachments/project-A/k1.jpg', filename: 'photo.jpg', sizeBytes: 1000 };
 
       await expect(svc.addAttachment(companyId, REAL_PROJECT, qaqcId, 'user-1', dto)).resolves.toBeDefined();
       await expect(svc.addAttachment(companyId, OTHER_PROJECT, qaqcId, 'user-1', dto)).rejects.toThrow(NotFoundException);

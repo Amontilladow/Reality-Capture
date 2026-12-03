@@ -33,6 +33,16 @@ export default registerAs('app', () => ({
   // internal secret as the AI service.
   gisPrepServiceUrl: process.env.GIS_PREP_SERVICE_URL ?? 'http://localhost:8002',
   internalServiceSecret: process.env.INTERNAL_SERVICE_SECRET ?? '',
+  // Project-level access policy (security remediation Phase 1); see
+  // common/authorization/project-access.service.ts. off | log | enforce.
+  projectAccessMode: process.env.PROJECT_ACCESS_MODE ?? 'log',
+  // Phase 2: privileged (all-projects) roles get a per-request database check of role and active
+  // flag, independent of Redis. privileged (default) | all | off. See SessionFreshnessGuard.
+  // Phase 2: legacy (company-wide) API keys on project-level Public API routes. off | log (default) | enforce.
+  apiKeyProjectScopeMode: process.env.API_KEY_PROJECT_SCOPE_MODE ?? 'log',
+  sessionFreshnessDbCheck: process.env.SESSION_FRESHNESS_DB_CHECK ?? 'all',
+  // Extra company roles (comma-separated) that may see every project.
+  projectAccessExtraRoles: process.env.PROJECT_ACCESS_EXTRA_ALL_ROLES ?? '',
   // Used by CredentialEncryptionService (common/crypto/) to derive the
   // AES-256-GCM key for OAuth email-integration tokens and BYO AI provider
   // credentials. No insecure fallback; the process refuses to start

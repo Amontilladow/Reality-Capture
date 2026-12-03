@@ -9,6 +9,7 @@ function qaqcNotificationCategory(recordType: QaqcRecordType): NotificationCateg
   return recordType === 'ncr' || recordType === 'sor' ? recordType : undefined;
 }
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { RiskService } from '../risk/risk.service';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
@@ -395,6 +396,9 @@ export class QaqcService {
     await this.assertQaqcInProject(companyId, projectId, qaqcId);
     // Real post-upload size enforcement: dto.sizeBytes was only checked
     // against the limit at upload-url time, never trusted for persistence.
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['qaqc-attachments']);
     const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');

@@ -1,7 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Optional, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
 import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
@@ -20,9 +23,19 @@ export class ProjectsService {
     private readonly db: DatabaseService,
     private readonly subscription: SubscriptionService,
     private readonly storage: StorageService,
+    @Optional() private readonly projectAccess?: ProjectAccessService,
+    // Phase 2: tells the chat gateway to drop a removed user's live sockets from the project room.
+    @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
-  async findAll(companyId: string, query: PaginationQuery) {
+  async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }, restrictToProjectIds?: string[] | null) {
+    // Hybrid project-access policy: outside the management team, a user's list
+    // is limited to projects they belong to (applied when PROJECT_ACCESS_MODE=enforce).
+    // Phase 2: restrictToProjectIds is an explicit list (an API key's project scope); it takes
+    // precedence over the user-based filter.
+    const visibleIds = restrictToProjectIds ?? (caller && this.projectAccess
+      ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
+      : null);
     const page = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset = (page - 1) * perPage;
@@ -43,6 +56,7 @@ export class ProjectsService {
       LEFT JOIN issues i ON i.project_id = p.id
       WHERE p.company_id = ${companyId}
         AND p.status != 'archived'
+        AND (${visibleIds}::uuid[] IS NULL OR p.id = ANY(${visibleIds}::uuid[]))
         AND (${search}::text IS NULL OR LOWER(p.name) LIKE LOWER(${search}) OR LOWER(p.code) LIKE LOWER(${search}))
       GROUP BY p.id
       ORDER BY p.created_at DESC
@@ -126,8 +140,8 @@ export class ProjectsService {
     // logoStorageKey/stampStorageKey value is ever persisted. Only runs when
     // the field is actually present in this PATCH, so an update that leaves
     // the logo/stamp untouched is unaffected.
-    if (dto.logoStorageKey) await this.assertBrandingImageWithinLimit(dto.logoStorageKey);
-    if (dto.stampStorageKey) await this.assertBrandingImageWithinLimit(dto.stampStorageKey);
+    if (dto.logoStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.logoStorageKey);
+    if (dto.stampStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.stampStorageKey);
 
     // withTenant required; see create() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
@@ -223,7 +237,7 @@ export class ProjectsService {
     // Same rationale as update()'s logo/stamp check; this is the one place
     // an organization's logoStorageKey value is ever persisted, and only
     // runs when the field is actually present in this request.
-    if (dto.logoStorageKey) await this.assertBrandingImageWithinLimit(dto.logoStorageKey);
+    if (dto.logoStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.logoStorageKey);
 
     const [row] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO project_organizations (project_id, company_id, slot, name, org_ref, contact_name, contact_email, logo_storage_key)
@@ -369,6 +383,8 @@ export class ProjectsService {
     if (result.count === 0) {
       throw new NotFoundException('That person is not a member of this project.');
     }
+    // REST access ends immediately (membership is read per request); also end live chat delivery.
+    this.invalidation?.projectAccessRevoked(userId, projectId);
     return { message: 'Member removed from project.' };
   }
 
@@ -429,6 +445,7 @@ export class ProjectsService {
     if (result.count === 0) {
       throw new NotFoundException('That permission grant does not exist.');
     }
+    this.invalidation?.projectAccessRevoked(userId, projectId);
     return { message: 'Permission revoked.' };
   }
 
@@ -475,7 +492,9 @@ export class ProjectsService {
   // uses. Those two call sites *are* the safe, server-controlled completion
   // point (the actual DB write happens there), so this runs there rather
   // than needing a new registration endpoint.
-  private async assertBrandingImageWithinLimit(storageKey: string): Promise<void> {
+  private async assertBrandingImageWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<void> {
+    // Ownership first (403, no storage access); see storage-ownership.ts.
+    assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['branding']);
     const actualSizeBytes = await this.storage.getObjectSize(storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded image not found in storage. Complete the upload before saving.');

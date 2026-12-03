@@ -34,7 +34,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (await this.sessionRevocation.isDenied(payload.sub)) {
       throw new UnauthorizedException('This account has been deactivated.');
     }
-    return {
+    // issuedAt (iat, seconds) lets SessionFreshnessGuard recognise tokens issued before a role
+    // change or deactivation. Extra field only; every existing consumer ignores it.
+    const user: AuthenticatedUser & { issuedAt?: number } = {
       id: payload.sub,
       email: payload.email,
       companyId: payload.companyId,
@@ -42,6 +44,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       firstName: payload.firstName ?? '',
       lastName: payload.lastName ?? '',
       pendingApproval: payload.pendingApproval ?? false,
+      issuedAt: (payload as JwtPayload & { iat?: number }).iat,
     };
+    return user;
   }
 }

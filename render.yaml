@@ -53,6 +53,19 @@ services:
         value: production
       - key: PORT
         value: 3000
+      # Project-level access control. 'log' records would-be denials without blocking;
+      # the owner flips to 'enforce' after reviewing logs (see docs/security).
+      - key: PROJECT_ACCESS_MODE
+        value: log
+      # Public API keys without a project scope (every key created before migration 107).
+      # 'log' (default) allows and logs their use on project-level routes; 'enforce' refuses them until
+      # an administrator assigns projects; 'off' allows silently. Keys created after 107 are always scoped.
+      - key: API_KEY_PROJECT_SCOPE_MODE
+        value: log
+      # Which access tokens get a database check of role and active flag on every request:
+      # 'all' (default, owner decision 3 Dec 2026: every role), 'privileged' (the all-projects roles only) or 'off'.
+      - key: SESSION_FRESHNESS_DB_CHECK
+        value: all
       - key: API_URL
         value: https://api.m4os.com
       - key: FRONTEND_URL

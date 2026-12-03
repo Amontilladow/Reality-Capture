@@ -25,7 +25,7 @@ export class ProjectsController {
   @Get()
   @ApiOperation({ summary: 'List all projects for the company' })
   async findAll(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
-    const result = await this.projects.findAll(u.companyId, query);
+    const result = await this.projects.findAll(u.companyId, query, { userId: u.id, companyRole: u.companyRole });
     return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
   }
 

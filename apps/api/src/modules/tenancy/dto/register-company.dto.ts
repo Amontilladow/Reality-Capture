@@ -21,4 +21,8 @@ export class RegisterCompanyDto {
 
   @IsString() @MinLength(8)
   adminPassword: string;
+
+  @ApiProperty({ description: 'One-time company invitation token issued by the platform operator. Registration is invite-only.' })
+  @IsString() @MinLength(32) @MaxLength(128)
+  inviteToken: string;
 }

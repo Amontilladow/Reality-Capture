@@ -21,6 +21,11 @@ import type { CompanyRole, ProjectRole } from '@engineeringos/types';
 export const HELP_CATEGORIES = [
   'getting-started',
   'dashboard-projects',
+  'site-drawing-hub',
+  'reality-capture',
+  'qaqc',
+  'engineering-tools',
+  'my-workspace',
   'floor-plans-pinpoints',
   'issues-snagging',
   'rfi',
@@ -39,6 +44,11 @@ export type HelpCategoryKey = typeof HELP_CATEGORIES[number];
 export const HELP_CATEGORY_LABELS: Record<HelpCategoryKey, string> = {
   'getting-started': 'Getting Started',
   'dashboard-projects': 'Dashboard & Projects',
+  'site-drawing-hub': 'Site Drawing Hub',
+  'reality-capture': 'Reality Capture & BIM',
+  qaqc: 'QA/QC (NCR, SOR, WIR, MIR)',
+  'engineering-tools': 'Engineering Tools (GIS)',
+  'my-workspace': 'My Workspace',
   'floor-plans-pinpoints': 'Floor Plans & Pinpoints',
   'issues-snagging': 'Issues & Snagging',
   rfi: 'RFI',
@@ -61,6 +71,16 @@ export const HELP_CATEGORY_LABELS: Record<HelpCategoryKey, string> = {
 export interface HelpArticleRoles {
   companyRoles?: CompanyRole[];
   projectRoles?: ProjectRole[];
+}
+
+export type HelpDifficulty = 'beginner' | 'intermediate';
+
+// A screenshot taken from the running application (never mocked up).
+// `file` is a path under apps/web/public/learning/screens/.
+export interface HelpScreenshot {
+  file: string;
+  alt: string;
+  caption: string;
 }
 
 export interface TroubleshootingStep {
@@ -107,4 +127,16 @@ export interface HelpArticle {
   // brief's own suggested article list names something this audit
   // confirmed is not implemented (e.g. notification preferences).
   notYetAvailable?: boolean;
+
+  // ── Learning Center metadata (all optional) ─────────────────────────
+  // Beginner/Intermediate label shown on cards and in the article header.
+  difficulty?: HelpDifficulty;
+  // A realistic M4 scenario that walks through the feature end to end.
+  practicalExample?: string;
+  // Real screenshots, shown inside the article.
+  screenshots?: HelpScreenshot[];
+  // Chapter id in the walkthrough video (see content/help/video.ts) that
+  // demonstrates this feature; drives the "Video" badge and the
+  // "Watch this chapter" link.
+  videoChapter?: string;
 }

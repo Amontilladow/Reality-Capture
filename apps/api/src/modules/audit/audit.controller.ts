@@ -1,19 +1,21 @@
-import { Controller, Get, Query, Param } from '@nestjs/common';
+import { Controller, Get, Query, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { DatabaseService } from '../../database/database.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { AllProjectsRoleGuard } from '../../common/guards/all-projects-role.guard';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 
 @ApiTags('audit')
 @ApiBearerAuth()
+// Phase 2 (owner decision 3 Dec 2026): both routes admit exactly the all-projects management roles
+// (see AllProjectsRoleGuard), not a minimum role weight.
+@UseGuards(AllProjectsRoleGuard)
 @Controller('audit')
 export class AuditController {
   constructor(private readonly db: DatabaseService) {}
 
   @Get()
-  @Roles('company_admin', 'engineering_manager')
   @RequireFeature('auditExport')
   @ApiOperation({ summary: 'List audit log entries for the company' })
   async findAll(
@@ -42,6 +44,10 @@ export class AuditController {
     return { data: rows, meta: { page, perPage }, error: null };
   }
 
+  // Phase 2: this route previously had no role restriction and sat outside ProjectAccessGuard's
+  // route pattern, so any authenticated company user could read any project's audit log.
+  // Now covered by ProjectAccessGuard (singular "/project/" pattern) and restricted to the same
+  // all-projects roles as the company-wide audit list above.
   @Get('project/:projectId')
   @ApiOperation({ summary: 'Audit log for a specific project' })
   async forProject(

@@ -1,20 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/layout/PageHeader';
 import { ArticleView } from '../components/help/ArticleView';
+import { ArticleCard } from '../components/help/ArticleCard';
+import { HelpVideoPlayer, type HelpVideoHandle } from '../components/help/HelpVideoPlayer';
 import { getArticleSectionTitles, slugifySectionTitle } from '../components/help/article-sections';
 import {
-  HELP_CATEGORIES, HELP_CATEGORY_LABELS,
+  ALL_HELP_ARTICLES, HELP_CATEGORIES, HELP_CATEGORY_LABELS,
   getArticle, getArticlesByCategory, getRelatedArticles, searchHelpArticles,
   type HelpArticle, type HelpCategoryKey,
 } from '../content/help';
+import { LEARNING_PATH, getDifficulty } from '../content/help/learning';
+import { INTRO_VIDEO, VIDEO_CHAPTERS, formatDuration } from '../content/help/video';
 import { ROLE_GUIDE_SLUGS } from '../content/help/role-guides';
 import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
+import { useLearningProgress } from '../lib/learning-progress';
 import { useAuthStore } from '../store/auth.store';
 import { setOnboardingCompleted } from '../lib/users.api';
 
-const DEFAULT_CATEGORY: HelpCategoryKey = 'getting-started';
-
+// Learning Center: the landing view (no article, category or role guide
+// selected) is the welcome page with the walkthrough video and a learning
+// path. Everything else (categories, articles, role guides, search) keeps
+// the URL contract the Help Centre already had: ?article=<slug> and
+// ?category=<key>, so existing links to articles keep working.
 export default function HelpPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState('');
@@ -22,6 +30,8 @@ export default function HelpPage() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const companyRole = user?.companyRole;
+  const { completed, recent, toggleCompleted, markViewed } = useLearningProgress(user?.id);
+  const videoRef = useRef<HelpVideoHandle>(null);
 
   function restartOnboarding() {
     if (!user) return;
@@ -32,21 +42,48 @@ export default function HelpPage() {
   }
 
   const activeSlug = searchParams.get('article');
-  const activeCategory = (searchParams.get('category') as HelpCategoryKey | null) ?? DEFAULT_CATEGORY;
+  const categoryParam = searchParams.get('category') as HelpCategoryKey | null;
+  const activeCategory: HelpCategoryKey | null = categoryParam && HELP_CATEGORIES.includes(categoryParam) ? categoryParam : null;
   const activeArticle = activeSlug ? getArticle(activeSlug) : undefined;
+  const isLanding = !activeArticle && !activeCategory && !showRoleGuide;
+
+  useEffect(() => {
+    if (activeArticle) markViewed(activeArticle.slug);
+  }, [activeArticle, markViewed]);
+
+  // ?chapter=<id> (from the "Watch" badge on an article) lands on the video at that chapter.
+  const chapterParam = searchParams.get('chapter');
+  useEffect(() => {
+    if (!isLanding || !chapterParam) return;
+    const chapter = VIDEO_CHAPTERS.find((c) => c.id === chapterParam);
+    if (!chapter) return;
+    const t = setTimeout(() => videoRef.current?.seekTo(chapter.start), 300);
+    return () => clearTimeout(t);
+  }, [isLanding, chapterParam]);
 
   function openArticle(slug: string) {
     setQuery('');
+    setShowRoleGuide(false);
     setSearchParams({ article: slug });
   }
   function openCategory(category: HelpCategoryKey) {
+    setQuery('');
     setShowRoleGuide(false);
     setSearchParams({ category });
+  }
+  function openLanding() {
+    setQuery('');
+    setShowRoleGuide(false);
+    setSearchParams({});
   }
   function openRoleGuide() {
     setQuery('');
     setSearchParams({});
     setShowRoleGuide(true);
+  }
+  function watchChapter(chapterId: string) {
+    setShowRoleGuide(false);
+    setSearchParams({ chapter: chapterId });
   }
 
   const roleGuideArticles: HelpArticle[] = companyRole
@@ -54,31 +91,46 @@ export default function HelpPage() {
     : [];
 
   const searchResults = query.trim() ? searchHelpArticles(query) : [];
-  const categoryArticles = getArticlesByCategory(activeCategory);
+  const categoryArticles = activeCategory ? getArticlesByCategory(activeCategory) : [];
   const sectionTitles = activeArticle ? getArticleSectionTitles(activeArticle) : [];
   const relatedTips = activeArticle?.commonMistakes ?? [];
 
+  // Previous / next follow the article's own category order.
+  const siblings = activeArticle ? getArticlesByCategory(activeArticle.category) : [];
+  const siblingIndex = activeArticle ? siblings.findIndex((a) => a.slug === activeArticle.slug) : -1;
+  const previous = siblingIndex > 0 ? siblings[siblingIndex - 1] : undefined;
+  const next = siblingIndex >= 0 && siblingIndex < siblings.length - 1 ? siblings[siblingIndex + 1] : undefined;
+
   return (
     <>
-      <PageHeader eyebrow="Workspace" title="Help & training" />
+      <PageHeader eyebrow="Workspace" title="Help & training" subtitle="Learning Center: tutorials, the product walkthrough video and troubleshooting." />
 
       <div className="p-6 space-y-4 max-w-6xl">
         <div className="relative max-w-md">
           <input
             type="search"
             className="field-input w-full"
-            placeholder="Search articles, keywords, RFI, BIM, QA/QC…"
+            placeholder="Search by feature, module, task or keyword: RFI, BIM, drawing, NCR…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search the Help Centre"
+            aria-label="Search the Learning Center"
           />
         </div>
 
         {query.trim() ? (
-          <SearchResultsPanel query={query} results={searchResults} onOpenArticle={openArticle} />
+          <SearchResultsPanel query={query} results={searchResults} completed={completed} onOpenArticle={openArticle} />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr_260px] gap-6">
             <nav aria-label="Help categories" className="space-y-0">
+              <button
+                onClick={openLanding}
+                aria-current={isLanding ? 'true' : undefined}
+                className={`w-full text-left px-4 py-2 rounded text-sm font-medium transition-colors mb-2 ${
+                  isLanding ? 'bg-signal text-on-signal' : 'text-ink-200 hover:bg-base-700'
+                }`}
+              >
+                Learning Center home
+              </button>
               {companyRole && (
                 <button
                   onClick={openRoleGuide}
@@ -115,13 +167,34 @@ export default function HelpPage() {
               )}
             </nav>
 
-            <div className="panel tick-frame p-6 min-w-0">
-              {activeArticle ? (
-                <ArticleView article={activeArticle} onOpenArticle={openArticle} />
-              ) : showRoleGuide && companyRole ? (
-                <RoleGuideList roleLabel={COMPANY_ROLE_LABELS[companyRole]} articles={roleGuideArticles} onOpenArticle={openArticle} />
+            <div className="min-w-0">
+              {isLanding ? (
+                <LearningCenterHome
+                  videoRef={videoRef}
+                  completed={completed}
+                  recent={recent}
+                  onOpenArticle={openArticle}
+                  onOpenCategory={openCategory}
+                />
               ) : (
-                <CategoryArticleList category={activeCategory} articles={categoryArticles} onOpenArticle={openArticle} />
+                <div className="panel tick-frame p-6 min-w-0">
+                  {activeArticle ? (
+                    <ArticleView
+                      article={activeArticle}
+                      onOpenArticle={openArticle}
+                      completed={completed.includes(activeArticle.slug)}
+                      onToggleCompleted={toggleCompleted}
+                      previous={previous}
+                      next={next}
+                      onBackToLearningCenter={openLanding}
+                      onWatchChapter={watchChapter}
+                    />
+                  ) : showRoleGuide && companyRole ? (
+                    <RoleGuideList roleLabel={COMPANY_ROLE_LABELS[companyRole]} articles={roleGuideArticles} completed={completed} onOpenArticle={openArticle} />
+                  ) : activeCategory ? (
+                    <CategoryArticleList category={activeCategory} articles={categoryArticles} completed={completed} onOpenArticle={openArticle} />
+                  ) : null}
+                </div>
               )}
             </div>
 
@@ -140,7 +213,7 @@ export default function HelpPage() {
               )}
               {activeArticle && getRelatedArticles(activeArticle).length > 0 && (
                 <div>
-                  <div className="field-label mb-2">Related topics</div>
+                  <div className="field-label mb-2">Related tutorials</div>
                   <ul className="space-y-2 text-sm">
                     {getRelatedArticles(activeArticle).map((r) => (
                       <li key={r.slug}>
@@ -158,6 +231,18 @@ export default function HelpPage() {
                   </ul>
                 </div>
               )}
+              {isLanding && recent.length > 0 && (
+                <div>
+                  <div className="field-label mb-2">Recently viewed</div>
+                  <ul className="space-y-2 text-sm">
+                    {recent.map(getArticle).filter((a): a is HelpArticle => Boolean(a)).map((a) => (
+                      <li key={a.slug}>
+                        <button onClick={() => openArticle(a.slug)} className="text-blueprint hover:text-blueprint-hover text-left">{a.title}</button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </aside>
           </div>
         )}
@@ -166,31 +251,120 @@ export default function HelpPage() {
   );
 }
 
+function LearningCenterHome({
+  videoRef, completed, recent, onOpenArticle, onOpenCategory,
+}: {
+  videoRef: React.RefObject<HelpVideoHandle>;
+  completed: string[];
+  recent: string[];
+  onOpenArticle: (slug: string) => void;
+  onOpenCategory: (key: HelpCategoryKey) => void;
+}) {
+  const pathArticles = useMemo(
+    () => LEARNING_PATH.map((step) => ({ title: step.title, articles: step.slugs.map(getArticle).filter((a): a is HelpArticle => Boolean(a)) })),
+    [],
+  );
+  const pathTotal = pathArticles.reduce((n, s) => n + s.articles.length, 0);
+  const pathDone = pathArticles.reduce((n, s) => n + s.articles.filter((a) => completed.includes(a.slug)).length, 0);
+  const recentArticles = recent.map(getArticle).filter((a): a is HelpArticle => Boolean(a));
+
+  return (
+    <div className="space-y-8">
+      <section aria-labelledby="lc-welcome" className="panel tick-frame p-6 space-y-4">
+        <div>
+          <div className="field-label mb-2">Featured introduction</div>
+          <h2 id="lc-welcome" className="text-xl font-semibold text-ink-100">Welcome to Reality Capture</h2>
+          <p className="text-sm text-ink-300 mt-2 max-w-measure">
+            Reality Capture connects site capture, drawings, BIM models and quality records in one auditable workflow, so
+            engineers can find the latest valid drawing, record what they see on site, and follow every issue to close-out.
+            Watch the walkthrough first, then follow the learning path below.
+          </p>
+          {INTRO_VIDEO.durationSeconds > 0 && (
+            <p className="text-xs text-ink-500 mt-2">Video length: {formatDuration(INTRO_VIDEO.durationSeconds)} · English subtitles included</p>
+          )}
+        </div>
+        <HelpVideoPlayer ref={videoRef} />
+      </section>
+
+      <section aria-labelledby="lc-path" className="space-y-4">
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <h2 id="lc-path" className="text-lg font-semibold text-ink-100">Your learning path</h2>
+            <p className="text-xs text-ink-500 mt-2">The recommended order for a new engineer. Mark each tutorial complete as you go.</p>
+          </div>
+          <div className="text-xs text-ink-300" role="status">{pathDone} of {pathTotal} complete</div>
+        </div>
+        <div className="h-1.5 rounded-full bg-base-700 overflow-hidden" role="progressbar" aria-label="Learning path progress" aria-valuemin={0} aria-valuemax={pathTotal} aria-valuenow={pathDone}>
+          <div className="h-full bg-signal" style={{ width: `${pathTotal ? (pathDone / pathTotal) * 100 : 0}%` }} />
+        </div>
+        <div className="space-y-4">
+          {pathArticles.map((step) => (
+            <div key={step.title}>
+              <div className="text-xs text-ink-500 font-medium mb-2">{step.title}</div>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {step.articles.map((a) => (
+                  <li key={a.slug}><ArticleCard article={a} onOpen={onOpenArticle} completed={completed.includes(a.slug)} /></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {recentArticles.length > 0 && (
+        <section aria-labelledby="lc-recent" className="space-y-4">
+          <h2 id="lc-recent" className="text-lg font-semibold text-ink-100">Recently viewed</h2>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {recentArticles.slice(0, 4).map((a) => (
+              <li key={a.slug}><ArticleCard article={a} onOpen={onOpenArticle} completed={completed.includes(a.slug)} /></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="lc-categories" className="space-y-4">
+        <h2 id="lc-categories" className="text-lg font-semibold text-ink-100">Browse by topic</h2>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {HELP_CATEGORIES.map((key) => {
+            const list = getArticlesByCategory(key);
+            const beginner = list.filter((a) => getDifficulty(a) === 'beginner').length;
+            const done = list.filter((a) => completed.includes(a.slug)).length;
+            return (
+              <li key={key}>
+                <button type="button" onClick={() => onOpenCategory(key)} className="text-left w-full panel p-4 hover:bg-base-700 transition-colors h-full">
+                  <div className="font-medium text-ink-100 text-sm">{HELP_CATEGORY_LABELS[key]}</div>
+                  <div className="text-xs text-ink-500 mt-2">{list.length} tutorial{list.length === 1 ? '' : 's'} · {beginner} beginner · {done} complete</div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-xs text-ink-500">{ALL_HELP_ARTICLES.length} tutorials in total.</p>
+      </section>
+    </div>
+  );
+}
+
 function RoleGuideList({
-  roleLabel, articles, onOpenArticle,
+  roleLabel, articles, completed, onOpenArticle,
 }: {
   roleLabel: string;
   articles: HelpArticle[];
+  completed: string[];
   onOpenArticle: (slug: string) => void;
 }) {
   return (
     <div>
       <h1 className="text-lg font-semibold text-ink-100 mb-2">Guide for {roleLabel}</h1>
       <p className="text-xs text-ink-500 mb-4">
-        A quick-start subset of the Help Centre for your role. The rest is still available via the categories on the left.
+        A quick-start subset of the Learning Center for your role. The rest is still available via the categories on the left.
       </p>
       {articles.length === 0 ? (
         <div className="text-sm text-ink-500">No role-specific guide is available yet for {roleLabel}.</div>
       ) : (
-        <ul className="space-y-4">
+        <ul className="grid grid-cols-1 gap-4">
           {articles.map((a) => (
-            <li key={a.slug}>
-              <button onClick={() => onOpenArticle(a.slug)} className="text-left w-full panel p-4 hover:bg-base-700 transition-colors">
-                <div className="text-xs text-ink-500 font-medium">{HELP_CATEGORY_LABELS[a.category]}</div>
-                <div className="font-medium text-ink-100 text-sm">{a.title}</div>
-                <div className="text-xs text-ink-500 max-w-measure">{a.summary}</div>
-              </button>
-            </li>
+            <li key={a.slug}><ArticleCard article={a} onOpen={onOpenArticle} completed={completed.includes(a.slug)} /></li>
           ))}
         </ul>
       )}
@@ -199,10 +373,11 @@ function RoleGuideList({
 }
 
 function CategoryArticleList({
-  category, articles, onOpenArticle,
+  category, articles, completed, onOpenArticle,
 }: {
   category: HelpCategoryKey;
   articles: ReturnType<typeof getArticlesByCategory>;
+  completed: string[];
   onOpenArticle: (slug: string) => void;
 }) {
   if (articles.length === 0) {
@@ -216,14 +391,9 @@ function CategoryArticleList({
   return (
     <div>
       <h1 className="text-lg font-semibold text-ink-100 mb-4">{HELP_CATEGORY_LABELS[category]}</h1>
-      <ul className="space-y-4">
+      <ul className="grid grid-cols-1 gap-4">
         {articles.map((a) => (
-          <li key={a.slug}>
-            <button onClick={() => onOpenArticle(a.slug)} className="text-left w-full panel p-4 hover:bg-base-700 transition-colors">
-              <div className="font-medium text-ink-100 text-sm">{a.title}</div>
-              <div className="text-xs text-ink-500 max-w-measure">{a.summary}</div>
-            </button>
-          </li>
+          <li key={a.slug}><ArticleCard article={a} onOpen={onOpenArticle} completed={completed.includes(a.slug)} /></li>
         ))}
       </ul>
     </div>
@@ -231,18 +401,19 @@ function CategoryArticleList({
 }
 
 function SearchResultsPanel({
-  query, results, onOpenArticle,
+  query, results, completed, onOpenArticle,
 }: {
   query: string;
   results: ReturnType<typeof searchHelpArticles>;
+  completed: string[];
   onOpenArticle: (slug: string) => void;
 }) {
   if (results.length === 0) {
     return (
       <div className="panel tick-frame p-8 text-center space-y-4">
-        <p className="text-sm text-ink-300">No articles matched "{query}".</p>
+        <p className="text-sm text-ink-300">No tutorials matched "{query}".</p>
         <p className="text-xs text-ink-500">
-          Try a shorter term, or browse a category below: {HELP_CATEGORIES.slice(0, 4).map((c) => HELP_CATEGORY_LABELS[c]).join(', ')}.
+          Try a shorter term, or browse a topic: {HELP_CATEGORIES.slice(0, 4).map((c) => HELP_CATEGORY_LABELS[c]).join(', ')}.
         </p>
       </div>
     );
@@ -250,16 +421,10 @@ function SearchResultsPanel({
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-ink-500">{results.length} result{results.length === 1 ? '' : 's'} for "{query}"</p>
-      <ul className="space-y-2">
+      <p className="text-xs text-ink-500" role="status">{results.length} result{results.length === 1 ? '' : 's'} for "{query}"</p>
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {results.map(({ article }) => (
-          <li key={article.slug}>
-            <button onClick={() => onOpenArticle(article.slug)} className="text-left w-full panel p-4 hover:bg-base-700 transition-colors">
-              <div className="text-xs text-ink-500 font-medium">{HELP_CATEGORY_LABELS[article.category]}</div>
-              <div className="font-medium text-ink-100 text-sm">{article.title}</div>
-              <div className="text-xs text-ink-500 mt-0">{article.summary}</div>
-            </button>
-          </li>
+          <li key={article.slug}><ArticleCard article={article} onOpen={onOpenArticle} completed={completed.includes(article.slug)} /></li>
         ))}
       </ul>
     </div>

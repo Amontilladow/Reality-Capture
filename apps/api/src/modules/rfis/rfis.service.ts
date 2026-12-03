@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { MessagingService } from '../messaging/messaging.service';
 import { RiskService } from '../risk/risk.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -985,6 +986,9 @@ export class RfisService {
     // Real post-upload size enforcement: the client-declared dto.sizeBytes
     // was only ever checked against the limit at upload-url time (see
     // getAttachmentUploadUrl() above); it is not trusted for persistence.
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['rfi-attachments']);
     const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');

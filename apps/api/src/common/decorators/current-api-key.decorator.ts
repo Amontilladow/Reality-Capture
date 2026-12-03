@@ -4,6 +4,8 @@ export interface ApiKeyContext {
   apiKeyId: string;
   companyId: string;
   scopes: string[];
+  // 'legacy_all' = pre-Phase-2 company-wide key; 'scoped' = limited to api_key_projects.
+  projectAccess?: 'legacy_all' | 'scoped';
 }
 
 // Parallel to current-user.decorator.ts's @CurrentUser(), but for the

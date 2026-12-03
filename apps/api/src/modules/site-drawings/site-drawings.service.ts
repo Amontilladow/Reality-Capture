@@ -7,6 +7,7 @@ import type {
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import { NotificationsService, type NotificationPriority } from '../notifications/notifications.service';
 import { AiClientService } from '../ai-client/ai-client.service';
@@ -60,7 +61,9 @@ export class SiteDrawingsService {
     return { ...url, storageKey: key };
   }
 
-  private async assertUploadedSizeWithinLimit(storageKey: string): Promise<number> {
+  private async assertUploadedSizeWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<number> {
+    // Ownership first (403, no storage access); see storage-ownership.ts.
+    assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['documents']);
     const actualSizeBytes = await this.storage.getObjectSize(storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the drawing.');
@@ -85,7 +88,7 @@ export class SiteDrawingsService {
   // entry, exactly like today.
   async extractFields(companyId: string, projectId: string, storageKey: string): Promise<ExtractedDrawingFields | null> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
-    await this.assertUploadedSizeWithinLimit(storageKey);
+    await this.assertUploadedSizeWithinLimit(companyId, projectId, storageKey);
     const buffer = await this.storage.download(storageKey);
     const { fields } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, buffer, storageKey);
     return fields;
@@ -130,7 +133,7 @@ export class SiteDrawingsService {
 
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
-    const fileSizeBytes = await this.assertUploadedSizeWithinLimit(dto.storageKey);
+    const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
     await this.assertDrawingNumberAvailable(companyId, projectId, dto.drawingNumber);
 
     const result = await this.db.withTenant(companyId, async (sql) => {
@@ -195,7 +198,7 @@ export class SiteDrawingsService {
   // revisions accessible ... label superseded revisions clearly").
   async addRevision(companyId: string, projectId: string, drawingId: string, userId: string, dto: RegisterSiteDrawingRevisionDto): Promise<SiteDrawingWithCurrentRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
-    const fileSizeBytes = await this.assertUploadedSizeWithinLimit(dto.storageKey);
+    const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
 
     const result = await this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;

@@ -14,6 +14,9 @@ import ms from 'ms';
 // a short-TTL deny-list entry per deactivated user, checked once per
 // request by JwtStrategy, not a DB round trip on every authenticated
 // request in the app.
+// Stable token for log-based alerting. Create an alert rule on this exact string in the log platform.
+export const REDIS_INVALIDATION_ALERT = 'SECURITY_ALERT[redis-session-invalidation-failed]';
+
 @Injectable()
 export class SessionRevocationService implements OnModuleDestroy {
   private readonly logger = new Logger(SessionRevocationService.name);
@@ -25,6 +28,15 @@ export class SessionRevocationService implements OnModuleDestroy {
       port: this.config.get('redis.port'),
       password: this.config.get('redis.password'),
       lazyConnect: false,
+      // Phase 2 verification: fail fast. With ioredis defaults a command issued while Redis is down
+      // waits for ~20 reconnect attempts (about ten seconds) before it rejects, and isDenied() runs
+      // on every authenticated request, so a Redis outage stalled the whole API. isDenied() fails
+      // open anyway; rejecting at once changes only how long that takes, not the outcome.
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      connectTimeout: 2000,
+      commandTimeout: 1000,
+      retryStrategy: (times: number) => Math.min(times * 100, 1000),
     });
     this.redis.on('error', (err) => this.logger.warn(`Redis connection error: ${err.message}`));
   }
@@ -44,9 +56,29 @@ export class SessionRevocationService implements OnModuleDestroy {
   // deactivation would have expired under JwtStrategy's own
   // ignoreExpiration: false check anyway, so the deny-list entry never
   // needs to outlive it.
-  async denyFutureAccess(userId: string): Promise<void> {
+  //
+  // Owner decision (3 Dec 2026): the committed database change is authoritative. This write is
+  // best-effort and NEVER throws, so a deactivation that has already committed is always reported as a
+  // success. It retries twice (SET is idempotent, so a retry or a repeated deactivation is harmless),
+  // and on final failure logs one ERROR line carrying the stable alert tag below. Safety then rests on
+  // SessionFreshnessGuard, which reads is_active from the database on every request (mode 'all'), so a
+  // missing deny-list entry cannot keep a deactivated user's access token alive. Returns whether the
+  // entry was written.
+  async denyFutureAccess(userId: string): Promise<boolean> {
     const ttlMs = ms(this.config.get<string>('jwt.accessExpiresIn') ?? '15m') + 60_000;
-    await this.redis.set(this.key(userId), '1', 'PX', ttlMs);
+    const delays = [0, 150, 400];
+    let lastError: Error | undefined;
+    for (const delay of delays) {
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      try {
+        await this.redis.set(this.key(userId), '1', 'PX', ttlMs);
+        return true;
+      } catch (err) {
+        lastError = err as Error;
+      }
+    }
+    this.logger.error(`${REDIS_INVALIDATION_ALERT} deny-list write failed after ${delays.length} attempts for user ${userId}: ${lastError?.message}. The database change stands; the per-request database freshness check enforces it.`);
+    return false;
   }
 
   // Fails OPEN on a Redis outage: an auth-path dependency that fails
