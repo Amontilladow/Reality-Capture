@@ -240,3 +240,11 @@ Per your instruction nothing is to be run until you have reviewed the source. Th
 10.5 Alert: definition, severity, destination options, owner and delivery test in `M4OS_REDIS_ALERT_DEFINITION.md`; tag pinned by a unit test. Destination and owner names need your input.
 
 10.6 Risk register: R13 is now a release blocker with a candidate fix and open compatibility items; R4 and the alert rule remain open.
+
+## 11. Update: fourth set of owner decisions (3 December 2026, 11:33)
+
+11.1 R13: postgres.js 4.2.0 approved as a candidate for local validation only. Evidence extended (`M4OS_R13_DRIVER_COMPARISON.md` sections 7 and 8): fresh-database runner tests, compiled pre-deploy runner, failure-stop behaviour, real PostgreSQL service restart under 60 in-flight API transactions (3.4.9 failed 4 of 4; 4.2.0 passed 6 of 6), behaviour probe (24 of 25 identical; one Date difference unreachable in this schema), release notes, Render runtime read from repository files only. No dependency changed. Rollback plan written for separate approval.
+11.2 API-key lifecycle: 365-day maximum; Super Admin exception only, with written reason and approval reference stored on the key and in the append-only audit trail; Company Admin cannot grant it. Plan sections 9.3 and test rows LC-03 to LC-03e and LC-25 updated. Migration 108 not written. One owner confirmation requested: an absolute ceiling of 1,825 days even with an exception.
+11.3 Redis alert: approved in principle; no integration created, nothing sent; waiting for platform, channel, owner and deputy.
+11.4 Production verification scripts revised (revision 2), still NOT APPROVED FOR EXECUTION: 01 covers partitioned tables and partitions, corrects the A1 expectation, labels B3 an indicator, drops PostgreSQL 16-only columns; 02 is extended and documented as a structural fingerprint with an explicit list of what it does not cover; 03 reconciles two manifests (applied and pending) against the repository files with a generator and checker (`migration-manifest.sh`). Local output in `prod-verification/LOCAL_TEST_OUTPUT_2026-12-03.txt`.
+11.5 Observation: the restart test and the freshness lookup change confirm that the transaction path, not the single statement, is what R13 endangers.

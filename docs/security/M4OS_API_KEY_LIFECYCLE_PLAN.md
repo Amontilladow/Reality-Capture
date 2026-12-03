@@ -132,7 +132,12 @@ Q6 Approve a new migration 108 and its place in a third release, after 107.
 
 9.2 Authorisation boundary. Nothing in this section is implemented. Migration 108 is not written to the migrations directory, not applied anywhere, and not run on the scratch database until the owner authorises Gate C by name.
 
-9.3 Exception mechanism for validity above 365 days (new design point, needs your confirmation in the Gate C package). Recommendation: the API refuses any `expiresAt` beyond 365 days from creation for every role. An exception is recorded, not self-served: a Super Admin may set a longer expiry only by supplying a written `expiryExceptionReason` and an owner-approval reference; both are stored on the key (two nullable columns in migration 108) and written to the audit log. Company Admin cannot grant exceptions. Without a reference the request fails with 422.
+9.3 Exception for validity above 365 days (APPROVED by the owner, 3 December 2026, 11:33). Normal key creation is capped at 365 days for every role. A longer expiry is allowed only through a Super Admin exception that carries a written reason and an explicit approval reference. Company Admin cannot grant it, in the API or the web client.
+9.3.1 Request: `expiresInDays` above 365 is accepted only when the caller is Super Admin and the body includes `expiryExceptionReason` (written reason, minimum length 20 characters, maximum 1,000) and `expiryExceptionApprovalRef` (non-empty reference, for example a ticket or decision record identifier, maximum 200 characters). Any other combination returns 403 (role) or 422 (missing or too short reason or reference) and creates nothing. An absolute upper limit of 1,825 days (5 years) applies even with an exception, so an exception cannot create a key that never expires. OWNER: confirm or change this ceiling.
+9.3.2 Persistence on the key: columns `expiry_exception_reason`, `expiry_exception_approval_ref`, `expiry_exception_granted_by` (user id) and `expiry_exception_granted_at`, all null for ordinary keys, set together or not at all (check constraint). They are written once at creation and are never updated by the application.
+9.3.3 Immutable audit trail: the same transaction writes an `audit_log` row (action `api_key.expiry_exception_granted`) with key id, actor, role, requested days, reason and approval reference. The runtime database role has INSERT and SELECT only on `audit_log` (migration 052 revokes UPDATE and DELETE) and the table has a checksum trigger, so the application cannot alter or delete the row; the owner and migrator roles still can, which is outside the application and is stated here so the word "immutable" is not over-read. A failure writing the audit row rolls back the key creation.
+9.3.4 Rotation and transfer: a rotation successor does not inherit the exception; it gets 365 days unless a new exception is granted. Transfer does not change expiry or exception fields. Editing an existing key to extend expiry beyond 365 days is not offered; extension is by rotation with a new exception.
+9.3.5 Visibility: the key list shows an "exception" marker with the reason and reference to Super Admin and Company Admin (read only), and warnings at 30, 7 and 1 days apply as for any key.
 
 9.4 Implementation sequence after Gate C approval, each step a separate commit with its tests.
 1. Migration 108 (additive, idempotent): owner_user_id, expires_at, revoked_reason, rotated_from_key_id, lifecycle_enforced, expiry_exception_reason, expiry_exception_ref; backfill owner_user_id from created_by; legacy rows get lifecycle_enforced = false and expires_at NULL.
@@ -152,7 +157,12 @@ Each row must pass with Redis running and with Redis stopped, in modes log and e
 
 LC-01 Create without expiry: expires_at = creation + 365 days (boundary exact to the second).
 LC-02 Create with 30 days: honoured.
-LC-03 Create with 366 days by Company Admin: 422. By Super Admin without reason and reference: 422. With both: accepted, columns stored, audit row written.
+LC-03 Create with 366 days: Company Admin 403 (also with a reason and reference supplied); Project-level and other roles 403; Super Admin without reason 422, without reference 422, reason shorter than 20 characters 422; Super Admin with both 201, all four exception columns stored, one audit row written in the same transaction.
+LC-03a Above the 1,825-day absolute limit: Super Admin with reason and reference 422. Exactly 365 days by Company Admin: 201, no exception columns.
+LC-03b Immutability: connected as the runtime role, UPDATE and DELETE on the exception audit row fail with permission denied; the checksum trigger still passes; UPDATE of the four exception columns through the application is not reachable (no endpoint, and a service-level test proves the update path ignores them).
+LC-03c Atomicity: a forced failure of the audit insert rolls back the key; a forced failure of the key insert leaves no audit row.
+LC-03d Check constraint: reason without reference, or reference without reason, is rejected by the database.
+LC-03e Rotation and transfer: the successor has no exception columns and a 365-day expiry; transfer leaves expiry and exception columns unchanged.
 LC-04 Use before expiry: 200. At expiry second and after: 401 KEY_EXPIRED (enforced keys only).
 LC-05 Legacy key (lifecycle_enforced false, expires_at NULL): never rejected for expiry in any mode.
 LC-06 Owner deactivated: all enforced keys revoked in the same transaction; next use 401; revoked_reason = OWNER_DEACTIVATED.
@@ -173,4 +183,5 @@ LC-20 Redis independence: every LC row above passes with Redis stopped.
 LC-21 Migration 108 on a database built from 001 to 105 plus 107: backfill correctness, defaults, second run is a no-op, down-script restores the prior shape. Migration 106 stays unexecuted.
 LC-22 Existing API-key tests and project-scope tests (mode enforce, log, off) unchanged and passing; no assertion edited.
 LC-23 Mutation controls: removing the expiry check, the owner-privilege check, or the same-transaction revocation each fails at least one named row.
+LC-25 Web client: the Company Admin view offers no exception fields; the Super Admin view requires both fields before enabling submit.
 LC-24 Whole suite, type check, lint and build as in the Phase 2 report.

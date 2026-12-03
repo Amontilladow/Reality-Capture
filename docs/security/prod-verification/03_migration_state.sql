@@ -1,12 +1,43 @@
--- READ-ONLY: which migrations production has applied. Expected before any approval: last SQL migration
--- is 105 and neither 106 nor 107 is listed. Only filenames and timestamps are read.
+-- READ-ONLY: which migrations production has applied.   (revision 2, 3 December 2026)
+-- NOT APPROVED FOR EXECUTION. Run only after the owner has reviewed this source and given written approval.
+--
+--   psql "<connection string>" -v ON_ERROR_STOP=1 -f 03_migration_state.sql
+--
+-- Only file names and timestamps in _migrations, two catalog lookups and one information_schema lookup are read.
+-- If the table _migrations does not exist the first statement fails: that is itself the finding.
+--
+-- How the two manifests below were produced and how they are kept honest:
+--  1. APPLIED manifest = every SQL file on the git branch main at the commit recorded in its header comment.
+--     ASSUMPTION for the owner to confirm: production's last deploy was built from that commit, so exactly
+--     these files are expected to be recorded in _migrations. If production was deployed from an older commit,
+--     the "missing" result will list the newer files; that is information, not an error in the database.
+--  2. PENDING manifest = SQL files that exist in the working tree of the remediation branch but not on main
+--     (migrations 106 and 107). They are NOT approved. The expected state before approval is that none of them is recorded.
+--     After a separately approved release, the expected state changes only by the files that release contains.
+--  3. Files above 105 are therefore handled explicitly by the PENDING manifest, not by a hard-coded number.
+--     The check "unknown to both manifests" covers every migration number, not only numbers above 105.
+--  4. The repository has no file numbered 030 (the sequence jumps from 029 to 031) and has two files numbered 052;
+--     both are as they are in the repository and the manifest follows the files, not the numbers.
+--  5. The manifests are regenerated and verified by apps/api/test/scripts/migration-manifest.sh
+--     (generate / check). check exits non-zero if either embedded list differs from the repository.
+-- Tested only on disposable local databases with synthetic data.
 BEGIN READ ONLY;
-\echo '== Applied migrations, newest first (top 8)'
+
+\echo '== 0. Environment (record this with the output)'
+SELECT current_database() AS database, current_user AS connected_as, current_setting('server_version') AS server_version,
+       current_setting('transaction_read_only') AS read_only_transaction;
+
+\echo '== 1. Applied migrations, newest first (top 8)'
 SELECT filename, applied_at FROM _migrations ORDER BY filename DESC LIMIT 8;
-\echo '== Count of applied SQL migrations (expected 105, the number of files 001-105 in the repository)'
-SELECT count(*) AS applied_sql_migrations FROM _migrations WHERE filename ~ '^[0-9]{3}_.*\.sql$';
-\echo '== Expected files (001-105 as in the repository) missing from _migrations (expected: no rows)'
-WITH expected(filename) AS (VALUES
+
+\echo '== 2. Reconciliation against the manifests below. One result table; the column "check" says what each row is.'
+\echo '   counts            expected: recorded_sql equals expected_from_applied_manifest'
+\echo '   MISSING           expected: no rows (an APPLIED-manifest file not recorded in _migrations)'
+\echo '   UNKNOWN           expected: no rows (a recorded SQL migration in neither manifest, any number)'
+\echo '   PENDING-APPLIED   expected before approval: no rows (an unapproved pending migration already recorded)'
+WITH
+-- BEGIN APPLIED_MANIFEST (files on main at 76602ba: 105 files)
+applied_manifest(filename) AS (VALUES
     ('001_initial_schema.sql'),
     ('002_notifications.sql'),
     ('003_ifc_processing.sql'),
@@ -113,16 +144,35 @@ WITH expected(filename) AS (VALUES
     ('104_subcontractor_titles.sql'),
     ('105_dormant_party_titles.sql')
 )
-SELECT e.filename AS missing_in_database FROM expected e
-WHERE NOT EXISTS (SELECT 1 FROM _migrations m WHERE m.filename = e.filename) ORDER BY 1;
-\echo '== Entries in _migrations that are not in the repository list (expected: only the one-time tasks below)'
-SELECT m.filename AS unknown_to_repository FROM _migrations m WHERE m.filename ~ '^[0-9]{3}_.*\.sql$' AND substring(m.filename, 1, 3) > '105' ORDER BY 1;
-\echo '== 106 / 107 present? (expected: no rows before approval)'
-SELECT filename FROM _migrations WHERE filename LIKE '106\_%' OR filename LIKE '107\_%';
-\echo '== One-time non-SQL tasks recorded'
+-- END APPLIED_MANIFEST
+,
+-- BEGIN PENDING_MANIFEST (files in the working tree that are not on main: 2 files)
+pending_manifest(filename) AS (VALUES
+    ('106_company_registration_invites.sql'),
+    ('107_api_key_project_scopes.sql')
+)
+-- END PENDING_MANIFEST
+,
+recorded AS (SELECT filename, applied_at FROM _migrations WHERE filename ~ '^[0-9]{3}_.*\.sql$')
+SELECT 'counts' AS check, 'recorded_sql=' || (SELECT count(*) FROM recorded)
+       || ' expected_from_applied_manifest=' || (SELECT count(*) FROM applied_manifest)
+       || ' pending_manifest_files=' || (SELECT count(*) FROM pending_manifest) AS detail
+UNION ALL
+SELECT 'MISSING', a.filename FROM applied_manifest a WHERE NOT EXISTS (SELECT 1 FROM recorded r WHERE r.filename = a.filename)
+UNION ALL
+SELECT 'UNKNOWN', r.filename FROM recorded r
+WHERE NOT EXISTS (SELECT 1 FROM applied_manifest a WHERE a.filename = r.filename)
+  AND NOT EXISTS (SELECT 1 FROM pending_manifest p WHERE p.filename = r.filename)
+UNION ALL
+SELECT 'PENDING-APPLIED', r.filename || ' at ' || r.applied_at FROM recorded r JOIN pending_manifest p ON p.filename = r.filename
+ORDER BY 1, 2;
+
+\echo '== 3. One-time non-SQL tasks recorded (for example the pre-launch file purge)'
 SELECT filename, applied_at FROM _migrations WHERE filename !~ '\.sql$' ORDER BY applied_at;
-\echo '== Objects that 106 / 107 would create already exist? (expected: all false before approval)'
+
+\echo '== 4. Objects that migrations 106 and 107 would create: do they already exist (expected before approval: false | false | false)'
 SELECT to_regclass('public.company_registration_invites') IS NOT NULL AS invites_table_exists,
        to_regclass('public.api_key_projects') IS NOT NULL AS api_key_projects_exists,
-       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'api_keys' AND column_name = 'project_access') AS api_keys_project_access_exists;
+       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'api_keys' AND column_name = 'project_access') AS api_keys_project_access_exists;
+
 ROLLBACK;

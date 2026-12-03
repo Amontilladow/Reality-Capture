@@ -1,0 +1,332 @@
+LOCAL TEST OUTPUT for the revised verification scripts (revision 2). Disposable local PostgreSQL 16 only, synthetic data. NOTHING was run against production.
+Databases: m4os_scratch_run339 (migrations 001-105 built by the runner), m4os_scratch_baseline105 (independent build of 001-105), m4os_scratch_run420 (001-105 + 107), m4os_scratch_part (synthetic partitioned tables), m4os_scratch_mut2 (clone used for mutation and drift tests).
+
+################ SCRIPT 01 on run339 as app_user (runtime role) ################
+BEGIN
+== 0. Environment (record this with the output)
+      database       | connected_as |            server_version             | read_only_transaction 
+---------------------+--------------+---------------------------------------+-----------------------
+ m4os_scratch_run339 | app_user     | 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) | on
+(1 row)
+
+== A1. Who am I (columns: who | rolsuper | rolbypassrls | rolcreaterole | rolcreatedb. Expected for the runtime role: app_user | f | f | f | f)
+   who    | rolsuper | rolbypassrls | rolcreaterole | rolcreatedb 
+----------+----------+--------------+---------------+-------------
+ app_user | f        | f            | f             | f
+(1 row)
+
+== A2. Roles the runtime role belongs to (expected: no rows; a row naming a BYPASSRLS or superuser role is a finding; rolinherit shows whether the privilege is inherited automatically)
+   member_of    | rolbypassrls | rolsuper | member_inherits 
+----------------+--------------+----------+-----------------
+ app_bypass_rls | t            | f        | t
+(1 row)
+
+== A3. Does app_bypass_rls exist, and who can use it (expected: no rows, because migration 057 notes it may never have been created)
+    rolname     | rolbypassrls | rolcanlogin | members  
+----------------+--------------+-------------+----------
+ app_bypass_rls | t            | f           | app_user
+(1 row)
+
+== A4. Table owners, ordinary and partitioned (expected: the owner is NOT the runtime role)
+     owner     | tables 
+---------------+--------
+ scratch_admin |    104
+(1 row)
+
+== A5. Tables where the runtime role is the owner (expected: no rows)
+ relname | relkind 
+---------+---------
+(0 rows)
+
+== B0. Partitioned tables and partitions (expected today: no rows; any row means B1 and B2 below cover them and each needs review)
+ relname | relkind | relispartition | parent 
+---------+---------+----------------+--------
+(0 rows)
+
+== B1. Tables (ordinary, partitioned, partitions) with RLS enabled but NOT forced (expected: no rows)
+             relname              | relkind | relispartition 
+----------------------------------+---------+----------------
+ document_external_shares         | r       | f
+ notification_email_deliveries    | r       | f
+ notification_whatsapp_deliveries | r       | f
+(3 rows)
+
+== B2. Tables (ordinary, partitioned, partitions) with a company_id column and RLS NOT enabled (review each; expected: only deliberate platform tables)
+ relname | relkind | relispartition 
+---------+---------+----------------
+(0 rows)
+
+== B3. INDICATOR ONLY, NOT PROOF: tenant_isolation policies whose expression does not contain the word CASE (the migration 052 form that guards an empty company setting). Listed for review; it neither proves nor disproves that any policy is safe.
+            tablename             |    policyname    |                                     qual                                     
+----------------------------------+------------------+------------------------------------------------------------------------------
+ ai_usage_log                     | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ api_keys                         | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ bim_element_status_history       | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ document_external_shares         | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ email_integrations               | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ email_messages                   | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ gis_prep_jobs                    | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ notification_email_deliveries    | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ notification_whatsapp_deliveries | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ progress_report_shares           | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ project_organization_members     | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ risk_assessment_history          | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ site_drawing_import_batches      | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ user_ai_connections              | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ webhook_deliveries               | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ webhook_endpoints                | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ zone_progress                    | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+ zone_progress_history            | tenant_isolation | (company_id = (current_setting('app.current_company_id'::text, true))::uuid)
+(18 rows)
+
+== B4. Policy count per table (expected: at least tenant_isolation + system_bypass on tenant tables)
+            tablename             | policies |             names              
+----------------------------------+----------+--------------------------------
+ activities                       |        2 | system_bypass,tenant_isolation
+ activity_project_attributions    |        2 | system_bypass,tenant_isolation
+ ai_usage_log                     |        1 | tenant_isolation
+ api_keys                         |        2 | system_bypass,tenant_isolation
+ application_registry             |        2 | system_bypass,tenant_isolation
+ audit_log                        |        2 | system_bypass,tenant_isolation
+ bim_element_classifications      |        2 | system_bypass,tenant_isolation
+ bim_element_materials            |        2 | system_bypass,tenant_isolation
+ bim_element_quantities           |        2 | system_bypass,tenant_isolation
+ bim_element_relationships        |        2 | system_bypass,tenant_isolation
+ bim_element_status_history       |        2 | system_bypass,tenant_isolation
+ bim_elements                     |        2 | system_bypass,tenant_isolation
+ bim_import_reports               |        2 | system_bypass,tenant_isolation
+ bim_materials                    |        2 | system_bypass,tenant_isolation
+ bim_models                       |        2 | system_bypass,tenant_isolation
+ bim_spatial_nodes                |        2 | system_bypass,tenant_isolation
+ buildings                        |        2 | system_bypass,tenant_isolation
+ capture_drawing_links            |        2 | system_bypass,tenant_isolation
+ capture_element_links            |        2 | system_bypass,tenant_isolation
+ capture_points                   |        2 | system_bypass,tenant_isolation
+ capture_renditions               |        2 | system_bypass,tenant_isolation
+ captures                         |        2 | system_bypass,tenant_isolation
+ chat_dm_channels                 |        2 | system_bypass,tenant_isolation
+ chat_messages                    |        2 | system_bypass,tenant_isolation
+ chat_reads                       |        2 | system_bypass,tenant_isolation
+ companies                        |        2 | system_bypass,tenant_isolation
+ company_subscriptions            |        2 | system_bypass,tenant_isolation
+ devices                          |        2 | system_bypass,tenant_isolation
+ doc_integrations                 |        2 | system_bypass,tenant_isolation
+ document_external_shares         |        1 | tenant_isolation
+ document_links                   |        2 | system_bypass,tenant_isolation
+ documents                        |        2 | system_bypass,tenant_isolation
+ drawings                         |        2 | system_bypass,tenant_isolation
+ email_integrations               |        1 | tenant_isolation
+ email_messages                   |        1 | tenant_isolation
+ gis_prep_jobs                    |        2 | system_bypass,tenant_isolation
+ hotspots                         |        2 | system_bypass,tenant_isolation
+ issue_activities                 |        2 | system_bypass,tenant_isolation
+ issue_captures                   |        2 | system_bypass,tenant_isolation
+ issue_reminders                  |        2 | system_bypass,tenant_isolation
+ issues                           |        2 | system_bypass,tenant_isolation
+ levels                           |        2 | system_bypass,tenant_isolation
+ locations                        |        2 | system_bypass,tenant_isolation
+ message_recipients               |        2 | system_bypass,tenant_isolation
+ messages                         |        2 | system_bypass,tenant_isolation
+ notification_email_deliveries    |        1 | tenant_isolation
+ notification_whatsapp_deliveries |        1 | tenant_isolation
+ notifications                    |        2 | system_bypass,tenant_isolation
+ productivity_scores              |        2 | system_bypass,tenant_isolation
+ progress_report_shares           |        2 | system_bypass,tenant_isolation
+ project_members                  |        2 | system_bypass,tenant_isolation
+ project_organization_members     |        1 | tenant_isolation
+ project_organizations            |        2 | system_bypass,tenant_isolation
+ project_permission_grants        |        2 | system_bypass,tenant_isolation
+ projects                         |        2 | system_bypass,tenant_isolation
+ push_subscriptions               |        2 | system_bypass,tenant_isolation
+ qa_inspections                   |        2 | system_bypass,tenant_isolation
+ qaqc_attachments                 |        1 | tenant_isolation
+ qaqc_captures                    |        1 | tenant_isolation
+ qaqc_records                     |        1 | tenant_isolation
+ refresh_tokens                   |        2 | system_bypass,tenant_isolation
+ rfi_attachments                  |        2 | system_bypass,tenant_isolation
+ rfi_comments                     |        2 | system_bypass,tenant_isolation
+ rfi_external_access              |        2 | system_bypass,tenant_isolation
+ rfi_notice_letters               |        2 | system_bypass,tenant_isolation
+ rfis                             |        2 | system_bypass,tenant_isolation
+ risk_assessment_history          |        2 | system_bypass,tenant_isolation
+ risk_evidence                    |        2 | system_bypass,tenant_isolation
+ risk_graph_edges                 |        2 | system_bypass,tenant_isolation
+ risk_graph_nodes                 |        2 | system_bypass,tenant_isolation
+ risk_signals                     |        2 | system_bypass,tenant_isolation
+ risk_snapshots                   |        2 | system_bypass,tenant_isolation
+ risk_status_history              |        2 | system_bypass,tenant_isolation
+ risks                            |        2 | system_bypass,tenant_isolation
+ saved_items                      |        2 | system_bypass,tenant_isolation
+ site_drawing_import_batches      |        2 | system_bypass,tenant_isolation
+ site_drawing_notification_mutes  |        2 | system_bypass,tenant_isolation
+ site_drawing_offline_packages    |        2 | system_bypass,tenant_isolation
+ site_drawing_org_mappings        |        2 | system_bypass,tenant_isolation
+ site_drawing_revisions           |        2 | system_bypass,tenant_isolation
+ site_drawing_sync_log            |        2 | system_bypass,tenant_isolation
+ site_drawings                    |        2 | system_bypass,tenant_isolation
+ snag_activities                  |        2 | system_bypass,tenant_isolation
+ snag_items                       |        2 | system_bypass,tenant_isolation
+ submittals                       |        2 | system_bypass,tenant_isolation
+ timeline_entries                 |        2 | system_bypass,tenant_isolation
+ transmittals                     |        2 | system_bypass,tenant_isolation
+ usage_metrics                    |        2 | system_bypass,tenant_isolation
+ user_ai_connections              |        1 | tenant_isolation
+ user_tasks                       |        2 | system_bypass,tenant_isolation
+ users                            |        2 | system_bypass,tenant_isolation
+ webhook_deliveries               |        2 | system_bypass,tenant_isolation
+ webhook_endpoints                |        2 | system_bypass,tenant_isolation
+ workforce_absences               |        2 | system_bypass,tenant_isolation
+ workforce_calendar_integrations  |        2 | system_bypass,tenant_isolation
+ workforce_privacy_settings       |        2 | system_bypass,tenant_isolation
+ workforce_reporting_lines        |        2 | system_bypass,tenant_isolation
+ workforce_screenshots            |        2 | system_bypass,tenant_isolation
+ workforce_shift_assignments      |        2 | system_bypass,tenant_isolation
+ workforce_shift_preferences      |        2 | system_bypass,tenant_isolation
+ zone_progress                    |        2 | system_bypass,tenant_isolation
+ zone_progress_history            |        2 | system_bypass,tenant_isolation
+(102 rows)
+
+== B5. Effective privileges of the runtime role on audit_log (expected: no UPDATE, no DELETE)
+ can_select | can_insert | can_update | can_delete 
+------------+------------+------------+------------
+ t          | t          | f          | f
+(1 row)
+
+== B6. Does the runtime role hold the built-in read-all or write-all data roles (expected: false | false; NULL means the server predates these roles)
+ read_all_data | write_all_data 
+---------------+----------------
+ f             | f
+(1 row)
+
+== C1. Login roles that exist (review: only the runtime role and the migrator should log in)
+    rolname    | rolsuper | rolbypassrls | rolcreaterole 
+---------------+----------+--------------+---------------
+ app_user      | f        | f            | f
+ postgres      | t        | t            | t
+ scratch_admin | t        | f            | f
+(3 rows)
+
+== C2. Default privileges (expected: grants to the runtime role come from migration 052)
+    grantor    | objtype |                            defaclacl                            
+---------------+---------+-----------------------------------------------------------------
+ scratch_admin | S       | {app_user=rU/scratch_admin,app_bypass_rls=rU/scratch_admin}
+ scratch_admin | r       | {app_user=arwd/scratch_admin,app_bypass_rls=arwd/scratch_admin}
+(2 rows)
+
+== D1. Black-box RLS control (the only behavioural evidence here, one table): rows of companies visible with NO tenant context (expected: 0. Any other number means RLS is not applied to this connection)
+ companies_visible_without_tenant_context 
+------------------------------------------
+                                        0
+(1 row)
+
+== D2. Same with a tenant id that matches nothing (expected: 0)
+ context_set 
+-------------
+ t
+(1 row)
+
+ companies_visible_to_a_nonexistent_tenant 
+-------------------------------------------
+                                         0
+(1 row)
+
+ROLLBACK
+
+################ SCRIPT 01, partition test on synthetic database (sections B0 to B2 only) ################
+== B0. Partitioned tables and partitions (expected today: no rows; any row means B1 and B2 below cover them and each needs review)
+ relname | relkind | relispartition | parent 
+---------+---------+----------------+--------
+ ev      | p       | f              | 
+ ev_2026 | r       | t              | ev
+ ev_2027 | r       | t              | ev
+(3 rows)
+
+== B1. Tables (ordinary, partitioned, partitions) with RLS enabled but NOT forced (expected: no rows)
+ relname | relkind | relispartition 
+---------+---------+----------------
+ ev      | p       | f
+(1 row)
+
+== B2. Tables (ordinary, partitioned, partitions) with a company_id column and RLS NOT enabled (review each; expected: only deliberate platform tables)
+ relname | relkind | relispartition 
+---------+---------+----------------
+ ev_2026 | r       | t
+(1 row)
+
+
+################ SCRIPT 02 SECTION summary lines ################
+-- run339 (001-105):
+SECTION ENV-default-acl count=2 md5=15e7290029ba660a5cb33263303fa2d0
+SECTION ENV-grants count=219 md5=f66333fa44caf48edafcb0c37a65c05d
+SECTION ENV-owners count=107 md5=11d684c508b8de0dc4ec616fdc596f35
+SECTION columns count=1393 md5=40af711888760730e8f849b49f23e0c5
+SECTION constraints count=586 md5=bb27e153f689b9d32717142c0c6e94e0
+SECTION extensions count=4 md5=64a77587a29f6fc2d164accb72d65819
+SECTION functions count=3 md5=8aff39a866af61c437766afae462c7ae
+SECTION indexes count=328 md5=7d5838c6fee222c285cd645435db4ac9
+SECTION policies count=193 md5=6972e294bae62462776e1010d1aa13bb
+SECTION relations count=107 md5=0d619914450bafd4f911b9cee2702d4b
+SECTION sequences count=4 md5=5a135f2a79fe6762b337d2998b0b0c93
+SECTION triggers count=3 md5=938a6c8d5c1184ca950c60f45369bd98
+SECTION types count=26 md5=f2c8ef21f068a75aaf1fa71151c4d13b
+-- baseline105 (independent build of 001-105): IDENTICAL to run339 in every SECTION line: yes
+-- run420 (001-105 + 107) differs from run339 in sections: ENV-grants ENV-owners columns constraints indexes policies relations 
+
+################ SCRIPT 02 mutation tests (each change must move its own section; later rows also include earlier un-reverted function, trigger and enum mutations, as marked) ################
+restrictive policy added -> policies
+policy roles changed -> policies
+column default changed -> columns
+sequence increment -> sequences
+force rls turned off -> relations
+view added -> views (+ relations, columns, ENV-owners, ENV-grants, as expected)
+partitioned table added -> relations (+ columns, ENV-owners, ENV-grants, as expected)
+grant added -> ENV-grants only
+function body changed -> functions
+trigger dropped -> triggers (+ functions from the earlier un-reverted mutation)
+enum label added -> types (+ earlier mutations)
+
+################ SCRIPT 03 ################
+-- run339 (105 only, the expected production state):
+== 2. Reconciliation against the manifests below. One result table; the column "check" says what each row is.
+   counts            expected: recorded_sql equals expected_from_applied_manifest
+   MISSING           expected: no rows (an APPLIED-manifest file not recorded in _migrations)
+   UNKNOWN           expected: no rows (a recorded SQL migration in neither manifest, any number)
+   PENDING-APPLIED   expected before approval: no rows (an unapproved pending migration already recorded)
+ check  |                                    detail                                    
+--------+------------------------------------------------------------------------------
+ counts | recorded_sql=105 expected_from_applied_manifest=105 pending_manifest_files=2
+(1 row)
+
+== 3. One-time non-SQL tasks recorded (for example the pre-launch file purge)
+ filename | applied_at 
+----------+------------
+(0 rows)
+
+== 4. Objects that migrations 106 and 107 would create: do they already exist (expected before approval: false | false | false)
+ invites_table_exists | api_key_projects_exists | api_keys_project_access_exists 
+----------------------+-------------------------+--------------------------------
+ f                    | f                       | f
+(1 row)
+
+ROLLBACK
+-- run420 (105 + 107 recorded):
+      check      |                                    detail                                    
+-----------------+------------------------------------------------------------------------------
+ PENDING-APPLIED | 107_api_key_project_scopes.sql at 2026-12-03 07:34:40.040482+00
+ counts          | recorded_sql=106 expected_from_applied_manifest=105 pending_manifest_files=2
+(2 rows)
+-- drift database (one expected file removed, unknown 200_ and 050_ names, 106 recorded):
+      check      |                                    detail                                    
+-----------------+------------------------------------------------------------------------------
+ MISSING         | 050_risk_graph.sql
+ PENDING-APPLIED | 106_company_registration_invites.sql at 2026-12-03 07:47:04.191416+00
+ UNKNOWN         | 050_other_unknown.sql
+ UNKNOWN         | 200_unexpected.sql
+ counts          | recorded_sql=107 expected_from_applied_manifest=105 pending_manifest_files=2
+(5 rows)
+-- manifest checker:
+OK    applied manifest equals the repository (105 files)
+OK    pending manifest equals the repository (2 files)
+-- manifest checker negative test (one file removed from a copy): FAIL  applied manifest differs from the repository: > 010_location_element_place_check.sql  exit=1
+
+################ Write-statement scan of all three scripts (INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, GRANT, REVOKE, TRUNCATE, COPY, DO at line start): 0 matches ################
