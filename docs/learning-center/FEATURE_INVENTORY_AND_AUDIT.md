@@ -86,7 +86,7 @@ Corrected:
 3. RFI: button is "New RFI" and submit is "Create RFI"; Subject, Question and Discipline are required; new RFIs start as Open (no draft step; the Submit button only appears for legacy drafts); closing needs the "Closing as…" party; review uses "Submit for review", "Approve & close", "Reject" and "Send back".
 
 Not verified or still open:
-1. Snag fixed/verify and issue close on a full evidence path were checked from code and labels only, not recorded end to end.
+1. Snag fixed/verify and issue close: walked in 5e.
 2. SharePoint and Workforce: articles added (see 5c).
 3. The RFI Subcontractor register and external access: articles added (see 5d).
 
@@ -101,3 +101,9 @@ Not verified: a real SharePoint connection, sync and conflict handling (needs a 
 ## 5d. Subcontractor RFI register and external access (2026-12-03)
 
 Added "The two RFI registers: Main contractor and Subcontractor" and "Sharing an RFI with someone outside the platform". Verified in a local build: the landing cards, the Subcontractor register and its New RFI button, generating a Respond link for a Lead Design Consultant, the Active/expiry row with Revoke, and opening the generated link as a signed-out recipient (shows the RFI, question and a response box). The Review and Comment-only link variants and the revoked/expired messages were read from code only. Expiry default (14 days) comes from the API service.
+
+## 5e. Close flows walked (2026-12-03)
+
+Snag: created, "Mark as fixed" (status Fixed, logged in Activity), then "Verify" as the same user. The app refused: "You cannot verify a snag item you marked as fixed yourself -- a different person must sign off." The old article claimed the platform did not stop this; corrected. A successful verification by a second user was not exercised (the demo company has one user).
+
+Issue: moved through Open, Under review, Assigned, In progress, Waiting for information and Resolved with the main "Move to" button. Closing is an item in the "Status" menu, shown as "Closed (needs evidence)" until evidence is attached. Evidence is added from existing captures ("Attach a capture"), and the demo project has no captures, so the final close was not completed. Articles corrected to match.
