@@ -63,8 +63,8 @@ describe('SessionFreshnessGuard', () => {
     return { request, context: { switchToHttp: () => ({ getRequest: () => request }), getHandler: () => ({}), getClass: () => ({}), __p: isPublic } as unknown as ExecutionContext };
   };
   function make(opts: { stale?: boolean; row?: { companyRole: string; isActive: boolean } | null; mode?: string; redisDown?: boolean } = {}) {
-    const withTenant = jest.fn(async (_c: string, fn: (s: unknown) => Promise<unknown>) => fn(async () => (opts.row === null ? [] : [opts.row ?? { companyRole: 'company_admin', isActive: true }])));
-    const db = { withTenant } as unknown as DatabaseService;
+    const withTenant = jest.fn(async () => (opts.row === null ? [] : [opts.row ?? { companyRole: 'company_admin', isActive: true }]));
+    const db = { query: withTenant } as unknown as DatabaseService; // single-statement lookup (db.query)
     const config = cfg({ 'app.sessionFreshnessDbCheck': opts.mode });
     const access = new ProjectAccessService(db, config);
     const invalidation = { isStale: jest.fn().mockResolvedValue(opts.redisDown ? false : (opts.stale ?? false)) } as unknown as SessionInvalidationService;

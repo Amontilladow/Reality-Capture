@@ -56,9 +56,20 @@ export class SessionFreshnessGuard implements CanActivate {
     // being allowed on the strength of a token whose role and active flag could not be confirmed.
     let row: { companyRole?: unknown; isActive?: unknown } | undefined;
     try {
-      [row] = await this.db.withTenant(user.companyId, (sql) => sql`
-        SELECT company_role, is_active FROM users WHERE id = ${user.id} AND company_id = ${user.companyId}
-      `);
+      // ONE statement, ONE round trip (owner decision 3 Dec 2026). withTenant() costs four (BEGIN,
+      // set_config, SELECT, COMMIT). The tenant context is set inside the same statement: set_config(..., true)
+      // is transaction-local and the statement runs in its own implicit transaction, so nothing leaks to the
+      // pooled connection. The LATERAL reference forces the context row to be produced before the users scan,
+      // so the row-level-security policy sees the tenant. If that ordering ever failed, the policy would
+      // match no row and the user would be refused (ACCOUNT_INACTIVE), never admitted: it fails closed.
+      [row] = await this.db.query`
+        SELECT u.company_role, u.is_active
+        FROM (SELECT set_config('app.current_company_id', ${user.companyId}, true) AS company_id) ctx
+        CROSS JOIN LATERAL (
+          SELECT company_role, is_active FROM users
+          WHERE id = ${user.id} AND company_id = ctx.company_id::uuid
+        ) u
+      `;
     } catch (err) {
       this.logger.error(`Session freshness lookup failed (mode=${mode}): ${(err as Error).message}`);
       throw new ServiceUnavailableException({ code: 'SESSION_CHECK_UNAVAILABLE', message: 'Your session could not be verified. Please retry.' });
