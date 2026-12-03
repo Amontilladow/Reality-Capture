@@ -10,7 +10,7 @@ Source of truth: the application code and a running local build (same commit) wi
 3. New tutorials written and checked against the running app: 20 (Site Drawing Hub 8, QA/QC 3, Reality Capture and BIM 5, Engineering Tools/GIS 2, My Workspace 2). New total: 152 articles, 18 categories.
 4. Obsolete tutorials removed: 0.
 5. Existing tutorials not walked step by step: the remainder. For those, every quoted UI label was machine-checked against source (117 articles; real mismatches verified by hand and fixed). They are classed "label-checked, not yet verified end to end". This is an explicit coverage gap, not a pass.
-6. Video: 5:01, 1920x1080, H.264/AAC, English narration (offline Piper voice), English subtitles (soft track, SRT and WebVTT), 6 chapters.
+6. Video: 5:11, 1920x1080, H.264/AAC, English narration (offline Piper voice), English subtitles (soft track, SRT and WebVTT), 6 chapters.
 
 ## 2. Feature inventory (current app)
 
@@ -41,7 +41,7 @@ Featured walkthrough with player; learning path with progress; recently viewed; 
 
 ## 5. Video
 
-Files in `apps/web/public/learning/`: `reality-capture-walkthrough.mp4` (20.5 MB), `.en.srt`, `.en.vtt`, poster JPG. Rebuild with `tools/learning-video` (see its README). Chapters: Introduction 0:04, Dashboard and navigation 0:28, Site drawings 1:11, Issues/RFIs/QA-QC 2:42, Models/GIS/reports 3:18, Getting help 4:21.
+Files in `apps/web/public/learning/`: `reality-capture-walkthrough.mp4` (20.5 MB), `.en.srt`, `.en.vtt`, poster JPG. Rebuild with `tools/learning-video` (see its README). Chapters: Introduction 0:04, Dashboard and navigation 0:28, Site drawings 1:11, Issues/RFIs/QA-QC 2:43, Models/GIS/reports 3:19, Getting help 4:31.
 Sign-in happens behind the title card, so credentials never appear on screen. All data is synthetic.
 
 ## 6. QA executed
@@ -61,3 +61,4 @@ Not executed: automated end-to-end suite in CI, screen-reader audit, cross-brows
 4. Revision-history highlight is missing in the video (the history is shown and narrated).
 5. BuildLens pages show empty states in the video (no captures were seeded).
 6. Narration is synthetic (offline Piper voice); replace with a human recording if preferred.
+7. Version 2 (2026-12-03) adds on-screen step captions and richer demo data (9 issues, 4 RFIs). The GIS job's package download highlight and the revision-history highlight are missing in the recording.
