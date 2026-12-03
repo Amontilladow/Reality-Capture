@@ -72,7 +72,7 @@ export const faqArticles: HelpArticle[] = [
     slug: 'faq-does-documents-sync-with-procore',
     category: 'faq',
     title: 'Does Documents sync with Procore, Aconex, SharePoint, or BIM 360?',
-    summary: 'No. A document here is either a file you upload or a manually entered link to somewhere external -- there is no live sync or integration with any of those systems.',
+    summary: 'No. A document here is either a file you upload or a manually entered link to somewhere external. The one exception is the Site Drawing Hub, which can sync drawings from SharePoint (see "Connecting SharePoint to the Site Drawing Hub").',
     relatedSlugs: ['uploading-a-document'],
     keywords: ['procore', 'aconex', 'sharepoint', 'bim 360', 'integration'],
   },

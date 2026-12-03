@@ -33,7 +33,7 @@ export const drawingsDocumentsArticles: HelpArticle[] = [
       'Select "Add."',
     ],
     afterSubmission: 'The document appears in the list. An uploaded file can be opened directly; a linked document opens the external URL in a new tab.',
-    commonMistakes: ['Direct integration with external systems like Procore, Aconex, SharePoint, or BIM 360 is not implemented -- an "external" document here is always a manually entered link, not a live sync.'],
+    commonMistakes: ['The Documents module has no integration with Procore, Aconex, SharePoint or BIM 360 -- an "external" document here is always a manually entered link, not a live sync. (A separate SharePoint integration exists for the Site Drawing Hub only.)'],
     relatedSlugs: ['understanding-documents'],
     keywords: ['upload document'],
   },

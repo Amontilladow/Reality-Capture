@@ -87,5 +87,13 @@ Corrected:
 
 Not verified or still open:
 1. Snag fixed/verify and issue close on a full evidence path were checked from code and labels only, not recorded end to end.
-2. SharePoint and Workforce modules have no tutorials. They remain a documented gap; no article was written because the flows were not walked.
+2. SharePoint and Workforce: articles added (see 5c).
 3. The RFI Subcontractor register (external access, "Generate link") is not yet covered by an article.
+
+## 5c. SharePoint and Workforce tutorials (2026-12-03)
+
+Added: "Connecting SharePoint to the Site Drawing Hub", "Using Workforce: your activity, schedule and time off", and "Workforce admin settings". Also corrected the Documents and FAQ statements that said no SharePoint integration exists (it exists for the Site Drawing Hub only).
+
+Verified: the rendered Workforce tabs (My activity, My schedule, Team admin) and the SharePoint integration page copy, labels and buttons, in a local build.
+
+Not verified: a real SharePoint connection, sync and conflict handling (needs a Microsoft tenant), Google Calendar connect, device-agent activity data, and screenshots. The articles describe these from on-screen text and code only. Reviewers with a tenant should confirm the SharePoint steps.
