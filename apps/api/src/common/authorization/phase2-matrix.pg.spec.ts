@@ -5,7 +5,6 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { IoAdapter } from '@nestjs/platform-socket.io';
-import { PATH_METADATA } from '@nestjs/common/constants';
 import { spawn, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -24,7 +23,8 @@ import { ProjectIdFormatGuard } from '../guards/project-id-format.guard';
 import { SessionFreshnessGuard } from '../guards/session-freshness.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { ApiKeyAuthGuard } from '../guards/api-key-auth.guard';
-import { Roles, ROLES_KEY } from '../decorators/roles.decorator';
+import { ROLES_KEY } from '../decorators/roles.decorator';
+import { AllProjectsRoleGuard } from '../guards/all-projects-role.guard';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { SessionInvalidationService } from '../../modules/auth/session-invalidation.service';
 import { SessionRevocationService } from '../../modules/auth/session-revocation.service';
@@ -137,10 +137,6 @@ class Probes {
     return { titles: rows.map((r) => r.title as string) };
   }
 
-  @Get('audit/project/:projectId')
-  @Roles('company_admin', 'engineering_manager')
-  audit() { return { ok: true }; }
-
   @Post('probe/body')
   async body(@Req() req: any, @Body() b: any) { await this.access.assertProjectAccess(req.user, b.projectId, 'probe-body'); return { ok: true }; }
 
@@ -172,7 +168,7 @@ class PublicApiDouble {
 
 @Module({
   imports: [JwtModule.register({ secret: 'test-only-secret' })],
-  controllers: [Probes, ApiKeysController, PublicApiController],
+  controllers: [Probes, ApiKeysController, PublicApiController, AuditController],
   providers: [
     Reflector,
     ProjectAccessService, SessionInvalidationService, SessionRevocationService,
@@ -373,36 +369,57 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
   });
 
   // ═══ 3. AUDIT ENDPOINT ═════════════════════════════════════════════════════════════════════════
-  describe('3. GET /audit/project/:projectId', () => {
-    it('real AuditController route carries @Roles(company_admin, engineering_manager)', () => {
-      const proto = AuditController.prototype as any;
-      const fn = Object.getOwnPropertyNames(proto).find((n) => n !== 'constructor' && Reflect.getMetadata(PATH_METADATA, proto[n]) === 'project/:projectId');
-      expect(fn).toBeDefined();
-      expect(Reflect.getMetadata(ROLES_KEY, proto[fn!])).toEqual(['company_admin', 'engineering_manager']);
-    });
+  describe('3. audit endpoints (real AuditController, all-projects role policy)', () => {
     const audit = (u: string, p: string) => get(u, `/audit/project/${p}`);
-    it.each([['super_admin', 200], ['company_admin', 200], ['engineering_manager', 200]] as const)('%s -> %i on any company project', async (u, s) => {
-      for (const k of ['A1', 'A2', 'A3'] as K[]) expect((await audit(u, P[k])).status).toBe(s);
+    const auditAll = (u: string) => get(u, '/audit');
+    const ALLOWED_AUDIT = [...SIX, 'mep_general_manager', 'civil_operations_manager', 'mep_operations_manager'];
+    it('the real AuditController uses AllProjectsRoleGuard and no weight-based @Roles()', () => {
+      const guards = Reflect.getMetadata('__guards__', AuditController) as unknown[];
+      expect(guards).toContain(AllProjectsRoleGuard);
+      const proto = AuditController.prototype as any;
+      for (const n of Object.getOwnPropertyNames(proto).filter((x) => x !== 'constructor')) expect(Reflect.getMetadata(ROLES_KEY, proto[n])).toBeUndefined();
     });
-    // OBSERVATION (owner decision needed): the role check is minimum-weight and Chairman (15), General
-    // Manager (14) and Operations Manager (13) weigh less than engineering_manager (70), so these three
-    // approved all-projects roles can reach the project but are refused by the role requirement.
-    it.each(['chairman', 'general_manager', 'operations_manager'])('%s passes project access but is refused by the role requirement (403 INSUFFICIENT_ROLE)', async (u) => {
-      const r = await audit(u, P.A1); expect(r.status).toBe(403); expect(r.code).toBe('INSUFFICIENT_ROLE');
+    it.each(SIX)('%s -> 200 on every company project', async (u) => {
+      for (const k of ['A1', 'A2', 'A3'] as K[]) expect((await audit(u, P[k])).status).toBe(200);
     });
-    it.each(['technical_director', 'project_director', 'bim_manager', 'project_manager', 'project_member', 'employee_with_grant'])('%s without project link -> 403 PROJECT_ACCESS_DENIED', async (u) => {
-      const r = await audit(u, P.A2); expect(r.status).toBe(403); expect(r.code).toBe('PROJECT_ACCESS_DENIED');
+    it.each(SIX)('%s -> 200 on the company-wide list', async (u) => { expect((await auditAll(u)).status).toBe(200); });
+    // Owner decision 3 Dec 2026: Chairman, General Manager and Operations Manager are authorised
+    // (previously 403 INSUFFICIENT_ROLE because of the minimum-weight check).
+    it.each(['chairman', 'general_manager', 'operations_manager'])('%s is authorised (was refused by weight before the owner decision)', async (u) => {
+      expect((await audit(u, P.A1)).status).toBe(200);
     });
-    it('a Technical Director holding a membership still reaches the audit log of that project only (weight 80 >= 70)', async () => {
-      await admin`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${P.A2}, ${U('0a')}, ${A}, 'site_engineer')`;
-      expect((await audit('technical_director', P.A2)).status).toBe(200);
-      expect((await audit('technical_director', P.A1)).status).toBe(403);
+    it.each(NOT_APPROVED.concat(['project_manager', 'project_member', 'employee_with_grant']))('%s -> 403 on both routes: INSUFFICIENT_ROLE where it holds a membership, never 200', async (u) => {
+      await admin`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${P.A2}, ${USERS[u].id}, ${A}, 'site_engineer') ON CONFLICT DO NOTHING`;
+      const member = await audit(u, P.A2); expect(member.status).toBe(403); expect(member.code).toBe('INSUFFICIENT_ROLE');
+      const other = await audit(u, P.A1); expect(other.status).toBe(403); expect(['PROJECT_ACCESS_DENIED', 'INSUFFICIENT_ROLE']).toContain(other.code); // project guard runs first when unlinked
+      const list = await auditAll(u); expect(list.status).toBe(403); expect(list.code).toBe('INSUFFICIENT_ROLE');
+    });
+    it('a Technical Director (weight 80) is refused: the old minimum-weight rule no longer applies', async () => {
+      await admin`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${P.A2}, ${USERS.technical_director.id}, ${A}, 'site_engineer') ON CONFLICT DO NOTHING`;
+      const r = await audit('technical_director', P.A2); expect(r.status).toBe(403); expect(r.code).toBe('INSUFFICIENT_ROLE');
+    });
+    it.each(ALLOWED_AUDIT.slice(6))('MEP / civil variant %s is authorised through the same list', async (u) => {
+      // variants are not seeded users: verify through the guard with the role claim
+      const g = new AllProjectsRoleGuard(app.get(ProjectAccessService));
+      expect(g.canActivate({ switchToHttp: () => ({ getRequest: () => ({ user: { companyRole: u } }) }) } as any)).toBe(true);
+    });
+    it('PROJECT_ACCESS_EXTRA_ROLES extends the audit list in step with project access', () => {
+      const svc = new ProjectAccessService(db, { get: (k: string) => (k === 'app.projectAccessExtraRoles' ? 'technical_director' : undefined) } as any);
+      expect(new AllProjectsRoleGuard(svc).canActivate({ switchToHttp: () => ({ getRequest: () => ({ user: { companyRole: 'technical_director' } }) }) } as any)).toBe(true);
     });
     it('invalid uuid -> 400 before any role or database logic', async () => {
       const r = await audit('company_admin', 'not-a-uuid'); expect(r.status).toBe(400); expect(r.code).toBe('INVALID_PROJECT_ID');
     });
-    it('another company admin is not allowed through to company A data', async () => {
-      const r = await audit('company_admin_B', P.A1); expect(r.status).toBe(200); // guard cannot know the company of an id; the service query is tenant-scoped (see section 5)
+    it('company admin of another company reads only its own audit rows (tenant-scoped query)', async () => {
+      const marker = `probe.${Date.now()}`;
+      await admin`INSERT INTO audit_log (company_id, project_id, action, resource_type, occurred_at) VALUES (${A}, ${P.A1}, ${marker}, 'issue', now())`;
+      const r = await audit('company_admin_B', P.A1); expect(r.status).toBe(200); expect(r.body.data.filter((x: any) => x.action === marker)).toEqual([]);
+      const own = await audit('company_admin', P.A1); expect(own.body.data.filter((x: any) => x.action === marker).length).toBe(1);
+    });
+    it('a demoted Company Admin (stale token) loses audit access at once', async () => {
+      await admin`UPDATE users SET company_role = 'project_manager' WHERE id = ${USERS.company_admin.id}`;
+      const r = await call('GET', `/audit/project/${P.A1}`, { user: 'company_admin' });
+      expect(r.status).toBe(403);
     });
   });
 
