@@ -57,6 +57,15 @@ services:
       # the owner flips to 'enforce' after reviewing logs (see docs/security).
       - key: PROJECT_ACCESS_MODE
         value: log
+      # Public API keys without a project scope (every key created before migration 107).
+      # 'log' (default) allows and logs their use on project-level routes; 'enforce' refuses them until
+      # an administrator assigns projects; 'off' allows silently. Keys created after 107 are always scoped.
+      - key: API_KEY_PROJECT_SCOPE_MODE
+        value: log
+      # Which access tokens get a database check of role and active flag on every request:
+      # 'privileged' (default: the all-projects roles), 'all', or 'off'.
+      - key: SESSION_FRESHNESS_DB_CHECK
+        value: privileged
       - key: API_URL
         value: https://api.m4os.com
       - key: FRONTEND_URL
