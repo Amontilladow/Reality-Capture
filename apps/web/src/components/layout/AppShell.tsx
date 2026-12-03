@@ -22,6 +22,8 @@ import { useAuthStore } from '../../store/auth.store';
 import { logout as apiLogout } from '../../lib/auth.api';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
+import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
+import { applyOwnerNav } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
@@ -79,6 +81,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '', label: 'Projects', icon: IconGrid, end: true, anim: aGrid },
       { to: 'messages', label: 'Messages', icon: IconMail, anim: aMessage },
       { to: 'workforce', label: 'Workforce', icon: IconGauge, anim: aUsers },
+      { to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook },
     ],
   },
   MY_WORKSPACE_GROUP,
@@ -153,6 +156,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'buildlens', label: 'BuildLens timeline', icon: IconTimeline },
     ],
   },
+  { id: 'engineering-library', items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook }] },
   {
     id: 'engineering-tools',
     heading: 'Engineering tools',
@@ -164,6 +168,9 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   // Inside a project the calendar lives under Reporting & insights.
   { ...MY_WORKSPACE_GROUP, items: MY_WORKSPACE_GROUP.items.filter((i) => i.to !== 'my-calendar') },
 ];
+
+// Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
+const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link
@@ -242,7 +249,9 @@ export function AppShell() {
     enabled: inProject,
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
-  const effectiveProjectNavGroups = isSubcontractor ? SUBCONTRACTOR_NAV_GROUPS : PROJECT_NAV_GROUPS;
+  const ownerStatus = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
+  const effectiveProjectNavGroups = isSubcontractor ? SUBCONTRACTOR_NAV_GROUPS : applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP);
+  const companyNavGroups = applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
@@ -316,7 +325,7 @@ export function AppShell() {
               {inProject && params.projectId ? (
                 <NavTree groups={effectiveProjectNavGroups} basePath={`/projects/${params.projectId}`} />
               ) : (
-                <NavTree groups={NAV_GROUPS} basePath="/projects" />
+                <NavTree groups={companyNavGroups} basePath="/projects" />
               )}
             </nav>
 
@@ -638,6 +647,22 @@ function IconChevron({ className }: { className?: string }) {
   );
 }
 // GIS preparation: a globe, so it no longer shares Floor plans' map icon.
+function IconLibrary({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
+      <path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h12M9 7h5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconVault({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
+      <rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function IconGlobe({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">

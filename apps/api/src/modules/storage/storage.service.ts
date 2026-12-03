@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 import type { Readable } from 'stream';
@@ -68,6 +68,32 @@ export class StorageService {
   async getReadUrl(key: string, expiresIn?: number): Promise<string> {
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
     return getSignedUrl(this.s3, command, { expiresIn: expiresIn ?? this.presignExpiresIn });
+  }
+
+  // Short-lived presigned download that is always served as an attachment with a neutral content type, so a
+  // stored file (installer, script, HTML, SVG) can never be rendered or run by the browser from our origin.
+  // The filename is sanitised for the header; the key itself is never derived from it.
+  async getDownloadUrl(key: string, filename: string, expiresIn = 120): Promise<string> {
+    const safe = filename.replace(/[\u0000-\u001f\u007f"\\/]/g, '_').slice(0, 200) || 'download';
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ResponseContentType: 'application/octet-stream',
+      ResponseContentDisposition: `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(safe)}`,
+    });
+    return getSignedUrl(this.s3, command, { expiresIn });
+  }
+
+  // Server-side copy inside the bucket. Used to promote a client-uploaded "incoming" object to its final,
+  // client-unwritable key, so the presigned PUT the browser held can never overwrite a registered file.
+  async copy(sourceKey: string, destKey: string): Promise<void> {
+    await this.s3.send(new CopyObjectCommand({
+      Bucket: this.bucket,
+      Key: destKey,
+      CopySource: `${this.bucket}/${sourceKey.split('/').map(encodeURIComponent).join('/')}`,
+      MetadataDirective: 'REPLACE',
+      ContentType: 'application/octet-stream',
+    }));
   }
 
   // Resolve multiple keys to presigned URLs in one call (batch for list endpoints)

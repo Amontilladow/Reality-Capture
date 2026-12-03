@@ -25,6 +25,8 @@ export function selectOrphans(objects: StoredObject[], liveCompanyIds: Set<strin
     .filter((o) => {
       const companyId = o.key.split('/')[0];
       if (liveCompanyIds.has(companyId)) return false;
+      // Private Vault objects (migration 108) live outside any company prefix: never an orphan.
+      if (companyId.startsWith('platform-vault')) return false;
       // Unknown age: keep it, rather than guess.
       return o.lastModified !== undefined && o.lastModified < cutoff;
     })

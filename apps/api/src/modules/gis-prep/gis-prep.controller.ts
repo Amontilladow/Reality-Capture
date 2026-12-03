@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
+import { EngineeringTool, PlatformOwnerGuard } from '../../common/platform-owner/platform-owner.guard';
 import { GisPrepService } from './gis-prep.service';
 import { CreateGisPrepJobDto, GetGisPrepUploadUrlDto, RerunGisPrepJobDto } from './dto/gis-prep.dto';
 
@@ -12,6 +13,10 @@ import { CreateGisPrepJobDto, GetGisPrepUploadUrlDto, RerunGisPrepJobDto } from 
 // reads ungated, mutations gated by the existing 'drawings' category.
 @ApiTags('gis-prep')
 @ApiBearerAuth()
+// Engineering tool: reachable only by the Platform Owner unless ENGINEERING_TOOLS_PUBLIC=true. Nothing else in this
+// module changed; flipping that variable restores the previous behaviour for everyone.
+@UseGuards(PlatformOwnerGuard)
+@EngineeringTool()
 @Controller('projects/:projectId/gis-prep')
 export class GisPrepController {
   constructor(private readonly svc: GisPrepService) {}

@@ -35,3 +35,17 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
     expect(files.some((f) => f.startsWith('107_'))).toBe(true);
   });
 });
+
+describe('migration 108 (Engineering Library + Private Vault) release control', () => {
+  const pending = readdirSync(join(__dirname, 'pending-migrations'));
+  it('is staged outside the executed migrations folder, and the ceiling is untouched, so a deploy cannot run it', () => {
+    expect(pending).toEqual(['108_engineering_library_and_private_vault.sql']);
+    expect(readdirSync(join(__dirname, 'migrations')).some((f) => f.startsWith('108_'))).toBe(false);
+    expect(APPROVED_MIGRATION_CEILING).toBe(107);
+  });
+  it('would be HELD even if copied in without raising the ceiling, and runs only once the ceiling is raised to 108', () => {
+    const applied = new Set<string>();
+    expect(selectMigrations(pending, applied, 107).held).toEqual(pending);
+    expect(selectMigrations(pending, applied, 108).run).toEqual(pending);
+  });
+});

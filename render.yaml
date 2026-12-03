@@ -57,6 +57,21 @@ services:
       # the owner flips to 'enforce' after reviewing logs (see docs/security).
       - key: PROJECT_ACCESS_MODE
         value: log
+      # Platform Owner (Engineering Library destructive actions, Private Vault, Engineering Tools/GIS).
+      # Set in the Render dashboard; with no value nobody is the owner and the vault stays sealed (fail closed).
+      - key: PLATFORM_OWNER_EMAILS
+        sync: false
+      - key: PLATFORM_OWNER_COMPANY_IDS
+        sync: false # pins the owner identity to the owner's own company id(s)
+      # 'true' re-opens Engineering Tools / GIS to ordinary users. Default (unset) keeps them owner-only.
+      - key: ENGINEERING_TOOLS_PUBLIC
+        value: "false"
+      - key: LIBRARY_MAX_FILE_BYTES
+        value: "209715200"
+      - key: VAULT_MAX_FILE_BYTES
+        value: "5368709120"
+      - key: VAULT_QUOTA_BYTES
+        value: "0"
       # Public API keys without a project scope (every key created before migration 107).
       # 'log' (default) allows and logs their use on project-level routes; 'enforce' refuses them until
       # an administrator assigns projects; 'off' allows silently. Keys created after 107 are always scoped.
