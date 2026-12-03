@@ -86,7 +86,7 @@ Corrected:
 3. RFI: button is "New RFI" and submit is "Create RFI"; Subject, Question and Discipline are required; new RFIs start as Open (no draft step; the Submit button only appears for legacy drafts); closing needs the "Closing as…" party; review uses "Submit for review", "Approve & close", "Reject" and "Send back".
 
 Not verified or still open:
-1. Snag fixed/verify and issue close on a full evidence path were checked from code and labels only, not recorded end to end.
+1. Snag fixed/verify and issue close: walked in 5e.
 2. SharePoint and Workforce: articles added (see 5c).
 3. The RFI Subcontractor register (external access, "Generate link") is not yet covered by an article.
 
@@ -97,3 +97,9 @@ Added: "Connecting SharePoint to the Site Drawing Hub", "Using Workforce: your a
 Verified: the rendered Workforce tabs (My activity, My schedule, Team admin) and the SharePoint integration page copy, labels and buttons, in a local build.
 
 Not verified: a real SharePoint connection, sync and conflict handling (needs a Microsoft tenant), Google Calendar connect, device-agent activity data, and screenshots. The articles describe these from on-screen text and code only. Reviewers with a tenant should confirm the SharePoint steps.
+
+## 5e. Close flows walked (2026-12-03)
+
+Snag: created, "Mark as fixed" (status Fixed, logged in Activity), then "Verify" as the same user. The app refused: "You cannot verify a snag item you marked as fixed yourself -- a different person must sign off." The old article claimed the platform did not stop this; corrected. A successful verification by a second user was not exercised (the demo company has one user).
+
+Issue: moved through Open, Under review, Assigned, In progress, Waiting for information and Resolved with the main "Move to" button. Closing is an item in the "Status" menu, shown as "Closed (needs evidence)" until evidence is attached. Evidence is added from existing captures ("Attach a capture"), and the demo project has no captures, so the final close was not completed. Articles corrected to match.
