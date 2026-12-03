@@ -234,8 +234,8 @@ importers:
         specifier: ^2.4.5
         version: 2.4.5(patch_hash=0689ff87090db50498f5d59efc969a4b876b8d4dc18d79a734f757b219d38fcf)
       postgres:
-        specifier: ^3.4.4
-        version: 3.4.9
+        specifier: 4.2.0
+        version: 4.2.0
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -8579,6 +8579,10 @@ packages:
   postgres@3.4.9:
     resolution: {integrity: sha512-GD3qdB0x1z9xgFI6cdRD6xu2Sp2WCOEoe3mtnyB5Ee0XrrL5Pe+e4CCnJrRMnL1zYtRDZmQQVbvOttLnKDLnaw==}
     engines: {node: '>=12'}
+
+  postgres@4.2.0:
+    resolution: {integrity: sha512-9/HKJPaDuY7bhg97y8aYcTaF9hNAXGu85Fo/TNGnPkVoTGZWLsJNcLmhjv291K4mxC4glRdsfsbV42986JbntQ==}
+    engines: {node: '>=18'}
 
   pouchdb-collections@1.0.1:
     resolution: {integrity: sha512-31db6JRg4+4D5Yzc2nqsRqsA2oOkZS8DpFav3jf/qVNBxusKa2ClkEIZ2bJNpaDbMfWtnuSq59p6Bn+CipPMdg==}
@@ -19930,6 +19934,8 @@ snapshots:
       xtend: 4.0.2
 
   postgres@3.4.9: {}
+
+  postgres@4.2.0: {}
 
   pouchdb-collections@1.0.1: {}
 
