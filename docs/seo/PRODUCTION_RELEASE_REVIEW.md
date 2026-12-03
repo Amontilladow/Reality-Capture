@@ -3,6 +3,8 @@
 Date: 3 December 2026. Canonical host: `https://www.m4os.com` (unchanged). HSTS: `max-age=31536000; includeSubDomains`, no preload (unchanged).
 Status: prepared for the owner's decision. Nothing has been pushed, merged, deployed or synchronized. No DNS, canonical, HSTS, Render or production configuration was changed.
 
+Baseline update (3 Dec 2026, 15:10 Dubai): production `origin/main` is now `94cb7591c72ce9437f3afcd8d1918a2dc26e8cae` (PR #224, migration 106, confirmed deployed by the owner). The candidate has been merged forward onto it locally (merge commit `9f706f6`, no conflicts, no migration file in the SEO diff). Every `9a55688` reference below that describes a production baseline now means 94cb759; the rollback targets in R1 and R3 are already changed to 94cb759, because rolling back to 9a55688 would remove the migration 106 code. Re-run results on the merged candidate: web 330/330, API 1,615 passed (134 suites; 3 suites skipped because they need PostgreSQL, one more than before: the new migration 106 spec from main), tsc clean for web and API, verifier 113/113, and the render.yaml impact comparison against 94cb759 shows only `engineeringos-web` routes and headers changing (no API, AI, IFC, Qdrant, Redis or environment-variable change).
+
 ## 1. Exact commits
 
 Release candidate branch `seo/release-candidate` (local only), code HEAD `907d938d7c8b7d48f959f83b5e718212bcfc547c` (the commit that adds this document follows it and changes documentation only), on top of production `origin/main` `9a556884b6a46a71e4d7076ebc41946ef91a1f14` (PR #223, live on web, API, AI and IFC services per Render deploy records).
@@ -134,9 +136,9 @@ Post-deploy checks (read-only, on www.m4os.com): `/`, `/product` 200 with canoni
 ## 8. Rollback procedure
 
 Principle: routing first, code second. The new build works with the old catch-all, but the old build does not work with the new routes.
-R1. Routing problem (private routes or legitimate URLs returning 404): restore the previous `routes` and `headers` blocks of the web service (revert only the `render.yaml` hunk in a small PR, or sync the Blueprint from the previous commit 9a55688). Effect is immediate and needs no build. The new build keeps working under the catch-all.
+R1. Routing problem (private routes or legitimate URLs returning 404): restore the previous `routes` and `headers` blocks of the web service (revert only the `render.yaml` hunk in a small PR, or sync the Blueprint from the previous commit 94cb759). Effect is immediate and needs no build. The new build keeps working under the catch-all.
 R2. Full rollback of the web release: do R1 first, then revert the release merge (a new web build of the previous code). Never roll the static site back to the previous deploy before R1, because the old build has no `/app-shell.html`.
-R3. API: the only API change is a redirect target. Revert it, or redeploy 9a55688. No migration, data or configuration change is involved, nothing to undo in the database. If the API is reverted but the web release stays, in-flight callbacks to `/workforce` are still handled by the web compatibility redirect.
+R3. API: the only API change is a redirect target. Revert it, or redeploy 94cb759. No migration, data or configuration change is involved, nothing to undo in the database. If the API is reverted but the web release stays, in-flight callbacks to `/workforce` are still handled by the web compatibility redirect.
 R4. After any rollback: purge the Cloudflare HTML cache for www.m4os.com (HTML is cached up to 5 minutes), then re-run the post-deploy checks.
 R5. Search engines: nothing here is irreversible. 404s are recrawled; the sitemap and robots.txt revert with the build.
 
