@@ -88,7 +88,7 @@ Corrected:
 Not verified or still open:
 1. Snag fixed/verify and issue close: walked in 5e.
 2. SharePoint and Workforce: articles added (see 5c).
-3. The RFI Subcontractor register (external access, "Generate link") is not yet covered by an article.
+3. The RFI Subcontractor register and external access: articles added (see 5d).
 
 ## 5c. SharePoint and Workforce tutorials (2026-12-03)
 
@@ -97,6 +97,10 @@ Added: "Connecting SharePoint to the Site Drawing Hub", "Using Workforce: your a
 Verified: the rendered Workforce tabs (My activity, My schedule, Team admin) and the SharePoint integration page copy, labels and buttons, in a local build.
 
 Not verified: a real SharePoint connection, sync and conflict handling (needs a Microsoft tenant), Google Calendar connect, device-agent activity data, and screenshots. The articles describe these from on-screen text and code only. Reviewers with a tenant should confirm the SharePoint steps.
+
+## 5d. Subcontractor RFI register and external access (2026-12-03)
+
+Added "The two RFI registers: Main contractor and Subcontractor" and "Sharing an RFI with someone outside the platform". Verified in a local build: the landing cards, the Subcontractor register and its New RFI button, generating a Respond link for a Lead Design Consultant, the Active/expiry row with Revoke, and opening the generated link as a signed-out recipient (shows the RFI, question and a response box). The Review and Comment-only link variants and the revoked/expired messages were read from code only. Expiry default (14 days) comes from the API service.
 
 ## 5e. Close flows walked (2026-12-03)
 
