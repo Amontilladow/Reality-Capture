@@ -70,7 +70,7 @@ function allowed(groups, agent, url) {
 }
 const groups = parseRobots(robots);
 const PUBLIC = ['/', '/product'];
-const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/assets/index.js'];
+const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/404.html', '/assets/index.js'];
 for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'ChatGPT-User', 'Claude-User', 'SomeOtherBot']) {
   check(`robots: ${bot} may crawl public pages`, PUBLIC.every((u) => allowed(groups, bot, u)));
   check(`robots: ${bot} blocked from private/draft paths`, PRIVATE.every((u) => !allowed(groups, bot, u)), PRIVATE.filter((u) => allowed(groups, bot, u)).join(' '));
@@ -92,6 +92,14 @@ for (const loc of locs) {
   const canon = html.match(/rel="canonical" href="([^"]+)"/)?.[1];
   check(`sitemap: ${p} returns 200, is indexable and self-canonical`, r.status === 200 && canon === loc && /name="robots" content="index, follow"/.test(html) && !r.headers.get('x-robots-tag'), `${r.status} ${canon}`);
   check(`sitemap: ${p} robots.txt-allowed`, allowed(groups, 'Googlebot', p));
+}
+
+// ---- internal HTML files requested directly: never indexable, never carry data
+for (const f of ['/app-shell.html', '/404.html']) {
+  const r = await fetch(base + f); const html = await r.text();
+  check(`direct ${f}: noindex header and meta, no canonical, no JSON-LD`,
+    /noindex/.test(r.headers.get('x-robots-tag') ?? '') && /name="robots" content="noindex/.test(html) && !/rel="canonical"/.test(html) && !/application\/ld\+json/.test(html),
+    `${r.status} x-robots-tag=${r.headers.get('x-robots-tag')}`);
 }
 
 // ---- status codes (emulated Render routing)

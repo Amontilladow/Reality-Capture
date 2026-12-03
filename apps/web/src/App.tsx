@@ -1,9 +1,9 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { LogoMark } from './components/ui/LogoMark';
-import { bootstrapSession } from './lib/api';
+import { useSessionBootstrap } from './lib/useSessionBootstrap';
 import { useAuthStore } from './store/auth.store';
 
 // The public landing page and login are the first screen for signed-out
@@ -110,10 +110,10 @@ export default function App() {
   // Re-establishes a session from the httpOnly refresh cookie once per full
   // page load; the access token is kept in memory only (see auth.store.ts)
   // and doesn't survive a reload on its own. ProtectedRoute waits on
-  // isHydrated before deciding whether to redirect to /login.
-  useEffect(() => {
-    void bootstrapSession();
-  }, []);
+  // isHydrated before deciding whether to redirect to /login. The refresh is
+  // skipped for anonymous visitors on public marketing pages (see
+  // lib/session-bootstrap.ts); every other route behaves exactly as before.
+  useSessionBootstrap();
 
   return (
     <Suspense fallback={<RouteLoading />}>

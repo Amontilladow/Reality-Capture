@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 import type { AuthenticatedUser } from '@engineeringos/types';
 
-const USER_KEY = 'eos.user';
+// Also the "has this browser ever held a session" hint read by
+// lib/session-bootstrap.ts: set on sign-in, removed by clear() on sign-out or
+// a failed refresh. Not a credential (the refresh token is httpOnly).
+export const USER_KEY = 'eos.user';
 
 interface AuthState {
   // In memory only: never persisted. The refresh token lives entirely in

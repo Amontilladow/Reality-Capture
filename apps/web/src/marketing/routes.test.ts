@@ -50,4 +50,11 @@ describe('render.yaml routing matches App.tsx', () => {
       expect(web).toMatch(new RegExp(`path: ${prefix}\\n\\s+name: X-Robots-Tag`));
     }
   });
+
+  // These two build outputs are served directly by Render when requested by
+  // name (static files win over rewrites and the 404 fallback), so they need
+  // their own noindex header, not just the meta tag inside the file.
+  it.each(['/app-shell.html', '/404.html'])('%s has its own X-Robots-Tag noindex header', (file) => {
+    expect(web).toMatch(new RegExp(`path: ${file.replace('.', '\\.')}\\n\\s+name: X-Robots-Tag\\n\\s+value: noindex, nofollow`));
+  });
 });

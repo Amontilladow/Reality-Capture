@@ -545,6 +545,9 @@ services:
       - path: /app-shell.html
         name: X-Robots-Tag
         value: noindex, nofollow
+      - path: /404.html
+        name: X-Robots-Tag
+        value: noindex, nofollow
       - path: /rfi
         name: X-Robots-Tag
         value: noindex, nofollow
