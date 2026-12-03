@@ -152,8 +152,8 @@ export class RiskController {
 
   @Get('graph/nodes/:nodeId')
   @ApiOperation({ summary: 'Node detail for the graph visualization: the node, its associated risk if any, and its direct neighbors' })
-  async getGraphNodeDetail(@CurrentUser() u: AuthenticatedUser, @Param('nodeId') nodeId: string) {
-    return { data: await this.risk.getNodeDetail(u.companyId, nodeId), error: null };
+  async getGraphNodeDetail(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('nodeId') nodeId: string) {
+    return { data: await this.risk.getNodeDetail(u.companyId, nodeId, pid), error: null };
   }
 
   @Get()
@@ -184,7 +184,7 @@ export class RiskController {
   @Get('by-entity')
   @ApiOperation({ summary: 'The Risk (if any) for a given issue/RFI/snag/etc -- for the inline Human Risk Assessment widget on those forms. Read-only: never creates a Risk.' })
   async getByEntity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('nodeType') nodeType: string, @Query('entityId') entityId: string) {
-    return { data: await this.risk.getRiskByEntity(u.companyId, this.parseNodeType(nodeType), entityId), error: null };
+    return { data: await this.risk.getRiskByEntity(u.companyId, this.parseNodeType(nodeType), entityId, pid), error: null };
   }
 
   @Patch('by-entity/human-assessment')
@@ -201,7 +201,8 @@ export class RiskController {
   }
 
   @Get(':riskId')
-  async getOne(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string) {
+  async getOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.getRiskWithDiscrepancy(u.companyId, riskId), error: null };
   }
 
@@ -224,19 +225,22 @@ export class RiskController {
 
   @Get(':riskId/chain')
   @ApiOperation({ summary: 'Linear, explainable Risk Chain for this risk' })
-  async getChain(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string) {
+  async getChain(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.getRiskChain(u.companyId, riskId), error: null };
   }
 
   @Get(':riskId/evidence')
   @ApiOperation({ summary: 'Clickable evidence — every graph node backing this risk, resolved to display data' })
-  async getEvidence(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string) {
+  async getEvidence(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.getEvidenceWithNodes(u.companyId, riskId), error: null };
   }
 
   @Get(':riskId/history')
   @ApiOperation({ summary: 'Historical score snapshots for this risk' })
-  async getHistory(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string) {
+  async getHistory(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.getRiskHistory(u.companyId, riskId), error: null };
   }
 
@@ -273,7 +277,8 @@ export class RiskController {
 
   @Get(':riskId/assessment-history')
   @ApiOperation({ summary: 'Audit trail of human/AI/override Risk Matrix assessments for this risk' })
-  async getAssessmentHistory(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string) {
+  async getAssessmentHistory(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.getRiskAssessmentHistory(u.companyId, riskId), error: null };
   }
 
@@ -289,14 +294,16 @@ export class RiskController {
   @Patch(':riskId/override')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'User override — never silently replaces the automated score, both are preserved' })
-  async override(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string, @Body() dto: OverrideRiskDto) {
+  async override(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: OverrideRiskDto) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.overrideRisk(u.companyId, riskId, u.id, dto), error: null };
   }
 
   @Delete(':riskId/override')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Clear a user override, reverting to the automated score' })
-  async clearOverride(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string) {
+  async clearOverride(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.clearOverride(u.companyId, riskId), error: null };
   }
 
@@ -308,13 +315,15 @@ export class RiskController {
 
   @Patch(':riskId/owner')
   @RequireProjectPermission('manage_project_records')
-  async assignOwner(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string, @Body() dto: AssignRiskOwnerDto) {
+  async assignOwner(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: AssignRiskOwnerDto) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.assignOwner(u.companyId, riskId, dto.ownerId ?? null), error: null };
   }
 
   @Patch(':riskId/due-date')
   @RequireProjectPermission('manage_project_records')
-  async setDueDate(@CurrentUser() u: AuthenticatedUser, @Param('riskId') riskId: string, @Body() dto: SetRiskDueDateDto) {
+  async setDueDate(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: SetRiskDueDateDto) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return { data: await this.risk.setDueDate(u.companyId, riskId, dto.dueDate ?? null), error: null };
   }
 }

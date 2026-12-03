@@ -30,7 +30,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     // it's exactly what this lookup resolves. Same bootstrap category as
     // auth.service.ts's login-by-email lookup.
     const [key] = await this.db.withSystemBypass(sql => sql`
-      SELECT id, company_id, scopes FROM api_keys
+      SELECT id, company_id, scopes, project_access FROM api_keys
       WHERE key_hash = ${keyHash} AND revoked_at IS NULL
     `);
     if (!key) {
@@ -42,7 +42,7 @@ export class ApiKeyAuthGuard implements CanActivate {
       UPDATE api_keys SET last_used_at = NOW() WHERE id = ${key.id}
     `).catch(() => undefined);
 
-    request.apiKeyContext = { apiKeyId: key.id, companyId: key.companyId, scopes: key.scopes };
+    request.apiKeyContext = { apiKeyId: key.id, companyId: key.companyId, scopes: key.scopes, projectAccess: key.projectAccess };
     return true;
   }
 }

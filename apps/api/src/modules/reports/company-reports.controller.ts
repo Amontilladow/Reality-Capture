@@ -18,6 +18,6 @@ export class CompanyReportsController {
   @Get('company-summary')
   @ApiOperation({ summary: 'Get a lean risk/issues/snagging/RFI/QAQC summary for every project in the company, for the cross-project executive view' })
   async getCompanySummary(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getCompanySummary(u.companyId), error: null };
+    return { data: await this.svc.getCompanySummary(u.companyId, { userId: u.id, companyRole: u.companyRole }), error: null };
   }
 }

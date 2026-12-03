@@ -1,5 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { randomBytes, createHash } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 
 // 8 chars from an unambiguous 32-symbol alphabet (no 0/O/1/I/L): short
@@ -7,6 +7,11 @@ import { DatabaseService } from '../../database/database.service';
 // trillion) large enough that a random collision on UNIQUE insert is not a
 // realistic concern, same judgment call this codebase already makes for
 // invitation/reset tokens (randomBytes with no collision-retry loop).
+/** Invitation tokens are stored only as a SHA-256 hash (see migration 106). */
+export function hashInviteToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 const SIGNUP_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export function generateSignupCode(): string {
   const bytes = randomBytes(8);
@@ -66,8 +71,42 @@ export class TenancyService {
    * role from migration 052 for exactly this operation; see
    * DatabaseService.withSystemBypass().
    */
-  async register(dto: { companyName: string; slug: string; adminEmail: string; adminFirstName: string; adminLastName: string; adminPassword: string }) {
+  async register(dto: { companyName: string; slug: string; adminEmail: string; adminFirstName: string; adminLastName: string; adminPassword: string; inviteToken: string }) {
     return this.db.withSystemBypass(async (sql) => {
+      // 0. Invite-only: claim a valid, unused, unexpired invitation issued for THIS email.
+      //    The claim is one atomic UPDATE inside this transaction, so two concurrent
+      //    registrations cannot both use one token, and any later failure (duplicate slug,
+      //    DB error) rolls the claim back so the invitation is not burned. The same
+      //    generic error covers unknown, used, expired and wrong-email tokens so the
+      //    endpoint cannot be used to probe which tokens or emails exist.
+      let invite: { id: string } | undefined;
+      try {
+        [invite] = await sql`
+          UPDATE company_registration_invites
+             SET used_at = NOW()
+           WHERE token_hash = ${hashInviteToken(dto.inviteToken)}
+             AND used_at IS NULL
+             AND expires_at > NOW()
+             AND lower(invited_email) = ${dto.adminEmail.toLowerCase()}
+          RETURNING id
+        ` as unknown as { id: string }[];
+      } catch (err) {
+        // 42P01 undefined_table: migration 106 (the invitations table) has not been applied in this
+        // environment. Registration then stays CLOSED, exactly as for an unknown token, instead of
+        // answering 500. This lets the application ship before migration 106 without opening sign-up.
+        if ((err as { code?: string }).code !== '42P01') throw err;
+        invite = undefined;
+      }
+      if (!invite) {
+        throw new ForbiddenException({
+          code: 'REGISTRATION_CLOSED',
+          message: 'Company registration is by invitation only. Contact the platform operator for an invitation.',
+        });
+      }
+
+      const [slugTaken] = await sql`SELECT 1 AS taken FROM companies WHERE slug = ${dto.slug.toLowerCase()} LIMIT 1`;
+      if (slugTaken) throw new ConflictException(`The slug "${dto.slug}" is already taken.`);
+
       // 1. Plan: owner's decision (30 Nov 2026): until payment validation is
       //    connected, a newly registered company gets full access with no
       //    trial and no end date: the Enterprise plan (every feature, no
@@ -119,6 +158,8 @@ export class TenancyService {
           NULL, NOW(), '2099-12-31T23:59:59Z'
         )
       `;
+
+      await sql`UPDATE company_registration_invites SET used_company_id = ${company.id as string} WHERE id = ${invite.id as string}`;
 
       return { company, user };
     });

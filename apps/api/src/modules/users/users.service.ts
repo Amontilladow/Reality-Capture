@@ -1,11 +1,12 @@
 import {
-  Injectable, NotFoundException, ConflictException, ForbiddenException, Logger,
+  Injectable, NotFoundException, ConflictException, ForbiddenException, Logger, Optional,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { AuthService } from '../auth/auth.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
+import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
 import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
@@ -20,6 +21,9 @@ export class UsersService {
     private readonly subscription: SubscriptionService,
     private readonly auth: AuthService,
     private readonly sessionRevocation: SessionRevocationService,
+    // Phase 2: optional only so older unit tests can construct the service with four arguments;
+    // always injected at runtime (AuthModule exports it).
+    @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery) {
@@ -164,17 +168,34 @@ export class UsersService {
         company_role = COALESCE(${dto.companyRole ?? null}, company_role),
         requested_company_role = CASE WHEN ${dto.companyRole ?? null}::company_role_enum IS NOT NULL THEN NULL ELSE requested_company_role END,
         is_active    = COALESCE(${dto.isActive ?? null}, is_active),
+        -- (Phase 2 verification: the ::boolean cast above is required. Without it PostgreSQL cannot infer
+        -- the type of a NULL parameter and rejects every update that omits onboardingCompleted.)
         -- Reuses the existing preferences JSONB column -- no new migration,
         -- no new table. Only ever merges the single onboardingCompleted key,
         -- never the whole dto, so nothing else a caller might add here could
         -- accidentally be written into it.
-        preferences  = CASE WHEN ${dto.onboardingCompleted ?? null} IS NOT NULL
+        preferences  = CASE WHEN ${dto.onboardingCompleted ?? null}::boolean IS NOT NULL
                          THEN jsonb_set(preferences, '{onboardingCompleted}', to_jsonb(${dto.onboardingCompleted ?? null}::boolean))
                          ELSE preferences END,
         updated_at   = NOW()
       WHERE id = ${targetUserId} AND company_id = ${companyId}
       RETURNING id, email, first_name, last_name, company_role, is_active, requested_company_role, preferences
     `);
+
+    // Phase 2: take effect immediately instead of at the next 15-minute token refresh.
+    // Setting a role explicitly (change or approval) and deactivation both invalidate the user's
+    // already-issued access tokens; the next request gets 401 TOKEN_STALE, the client refreshes,
+    // and the new token carries the current role. Done after the database change so a refresh that
+    // races with it can only ever read the new role.
+    if (dto.isActive === false) {
+      await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${targetUserId} AND company_id = ${companyId} AND revoked_at IS NULL`);
+      // Invalidate first: it never throws and also drops live chat sockets in-process, so it must run
+      // even if the Redis deny-list write below fails.
+      await this.invalidation?.invalidateUserSessions(targetUserId, 'deactivated');
+      await this.sessionRevocation.denyFutureAccess(targetUserId);
+    } else if (dto.companyRole !== undefined) {
+      await this.invalidation?.invalidateUserSessions(targetUserId, 'role_changed');
+    }
     return { ...updated, onboardingCompleted: Boolean((updated.preferences as Record<string, unknown> | null)?.onboardingCompleted) };
   }
 
@@ -200,6 +221,7 @@ export class UsersService {
     // revoked here). denyFutureAccess() closes that gap; see
     // SessionRevocationService's own comment; so the message is now
     // accurate rather than aspirational.
+    await this.invalidation?.invalidateUserSessions(userId, 'deactivated'); // first: never throws, drops live sockets
     await this.sessionRevocation.denyFutureAccess(userId);
     return { message: 'User deactivated and all sessions revoked.' };
   }

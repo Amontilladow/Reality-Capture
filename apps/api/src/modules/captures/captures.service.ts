@@ -6,6 +6,7 @@ import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { TenancyService } from '../tenancy/tenancy.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import type { UploadUrlDto } from './dto/upload-url.dto';
@@ -84,6 +85,9 @@ export class CapturesService {
     // dto.originalSizeBytes is never trusted for the DB row below; the
     // verified size from storage is used instead.
     const maxSize = this.maxSizeForCaptureType(dto.captureType);
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['captures']);
     const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the capture.');

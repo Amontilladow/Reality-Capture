@@ -83,7 +83,7 @@ export default function Login() {
         Don’t have an account? <Link to="/signup" className="text-blueprint underline underline-offset-2 hover:text-blueprint-hover">Sign up</Link> with your company’s signup code.
       </p>
       <p className="text-sm text-ink-500 mt-2 text-center">
-        New company? <Link to="/register-company" className="text-blueprint underline underline-offset-2 hover:text-blueprint-hover">Register your company</Link>.
+        Invited to set up a new company? <Link to="/register-company" className="text-blueprint underline underline-offset-2 hover:text-blueprint-hover">Register with your invitation</Link>.
       </p>
     </AuthLayout>
   );

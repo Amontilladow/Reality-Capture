@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import type { CreateDocumentDto } from './dto/create-document.dto';
 import type { LinkDocumentDto } from './dto/link-document.dto';
 import type { GenerateDocumentShareDto } from './dto/generate-document-share.dto';
@@ -57,11 +58,24 @@ export class DocumentsService {
     // document legitimately has no storageKey at all.
     const isInternalUpload = (dto.source ?? 'internal') === 'internal' && Boolean(dto.storageKey);
     if (isInternalUpload) {
+      // Ownership first: a key outside this company/project is rejected with 403 and
+      // storage is never touched, so a failed check cannot destroy anyone's file.
+      assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['documents']);
+      // A key may back one document only; re-registering it would let a second
+      // record (e.g. in another project's view) expose or later remove the same object.
+      const [inUse] = await this.db.withTenant(companyId, (sql) => sql`
+        SELECT 1 AS used FROM documents WHERE storage_key = ${dto.storageKey!} LIMIT 1
+      `);
+      if (inUse) {
+        throw new BadRequestException('This uploaded file is already registered as a document.');
+      }
       const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey!);
       if (actualSizeBytes === null) {
         throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the document.');
       }
       if (actualSizeBytes > DOCUMENT_MAX_SIZE_BYTES) {
+        // Safe to remove: the key is server-shaped, owned by this company+project, and
+        // referenced by no document. It is the caller's own oversized, unregistered upload.
         await this.storage.deleteIfExists(dto.storageKey!);
         throw new BadRequestException(
           `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${DOCUMENT_MAX_SIZE_BYTES / 1024 / 1024} MB ` +

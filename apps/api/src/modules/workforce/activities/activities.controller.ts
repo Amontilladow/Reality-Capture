@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ActivitiesService } from './activities.service';
+import { ProjectAccessService } from '../../../common/authorization/project-access.service';
 import { IngestActivitiesDto } from './dto/ingest-activities.dto';
 import { AttributeActivityDto } from './dto/attribute-activity.dto';
 import { ActivitySummaryQueryDto } from './dto/activity-summary-query.dto';
@@ -13,7 +14,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 @RequireFeature('workforce')
 @Controller('workforce/activities')
 export class ActivitiesController {
-  constructor(private readonly svc: ActivitiesService) {}
+  constructor(private readonly svc: ActivitiesService, private readonly access: ProjectAccessService) {}
 
   @Post('ingest')
   @ApiOperation({ summary: 'Batch-ingest activity events from a device agent (idempotent per device+clientEventId)' })
@@ -40,6 +41,7 @@ export class ActivitiesController {
   @Post(':activityId/attribute')
   @ApiOperation({ summary: 'Manually attribute one of the current user\'s own activities to a project' })
   async attribute(@CurrentUser() u: AuthenticatedUser, @Param('activityId') activityId: string, @Body() dto: AttributeActivityDto) {
+    await this.access.assertProjectAccess(u, dto.projectId, 'POST /workforce/activities/:activityId/attribute');
     return { data: await this.svc.attribute(u.companyId, u.id, activityId, dto.projectId), error: null };
   }
 }

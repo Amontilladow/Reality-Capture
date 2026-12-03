@@ -6,6 +6,7 @@ import { DatabaseService } from '../../database/database.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { RiskService } from '../risk/risk.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { renderIssuePdf } from './issue-pdf.template';
@@ -153,6 +154,7 @@ export class IssuesService {
     // signature level. Verify the actual object before it's ever persisted
     // or queued.
     if (dto.screenshotStorageKey) {
+      assertStorageKeyOwnedBy(dto.screenshotStorageKey, companyId, projectId, ['issues']);
       const actualSizeBytes = await this.storage.getObjectSize(dto.screenshotStorageKey);
       if (actualSizeBytes === null) {
         throw new BadRequestException('Uploaded screenshot not found in storage. Complete the upload before creating the issue.');
@@ -1201,6 +1203,9 @@ export class IssuesService {
     // Real post-upload size enforcement: the client-declared dto.sizeBytes
     // was only ever checked against the limit at upload-url time; it is not
     // trusted for persistence here.
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['issues']);
     const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');

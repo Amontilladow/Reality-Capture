@@ -19,11 +19,14 @@ describe('DocumentsService upload enforcement', () => {
   function makeService(opts: {
     projectExists?: boolean;
     actualSizeBytes?: number | null;
+    keyInUse?: boolean;
   }) {
     const projectExists = opts.projectExists ?? true;
-    const withTenant = jest.fn()
-      .mockResolvedValueOnce(projectExists ? [{ id: projectId }] : [])
-      .mockResolvedValueOnce([{ id: 'document-1', title: 'Spec Sheet' }]);
+    const internal = opts.actualSizeBytes !== undefined || opts.keyInUse !== undefined;
+    const withTenant = jest.fn().mockResolvedValueOnce(projectExists ? [{ id: projectId }] : []);
+    // Internal uploads run an extra "is this key already registered" lookup before the insert.
+    if (internal) withTenant.mockResolvedValueOnce(opts.keyInUse ? [{ used: 1 }] : []);
+    withTenant.mockResolvedValueOnce([{ id: 'document-1', title: 'Spec Sheet' }]);
     const db = { withTenant };
     const getObjectSize = jest.fn().mockResolvedValue(opts.actualSizeBytes ?? null);
     const deleteIfExists = jest.fn().mockResolvedValue(undefined);
@@ -69,6 +72,43 @@ describe('DocumentsService upload enforcement', () => {
       const { svc, getObjectSize } = makeService({ projectExists: false, actualSizeBytes: 1024 });
       await expect(svc.create(companyId, 'someone-elses-project', 'user-1', baseDto)).rejects.toThrow(NotFoundException);
       expect(getObjectSize).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create — storage key ownership (cross-tenant / cross-project)', () => {
+    const foreignKeys: Array<[string, string]> = [
+      ['another company', 'company-2/documents/project-1/spec.pdf'],
+      ['another project of the same company', 'company-1/documents/project-9/spec.pdf'],
+      ['a different storage area (drawings)', 'company-1/drawings/project-1/spec.pdf'],
+      ['a path-traversal attempt', 'company-1/documents/project-1/../project-9/spec.pdf'],
+      ['a leading-slash key', '/company-1/documents/project-1/spec.pdf'],
+      ['a bare filename', 'spec.pdf'],
+    ];
+
+    it.each(foreignKeys)('rejects %s with 403 and never touches storage', async (_label, key) => {
+      // Oversized on purpose: a failed ownership check must NOT delete the victim's file.
+      const { svc, getObjectSize, deleteIfExists } = makeService({ actualSizeBytes: 500 * 1024 * 1024 });
+      await expect(
+        svc.create(companyId, projectId, 'user-1', { docType: 'specification', title: 'x', storageKey: key }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(getObjectSize).not.toHaveBeenCalled();
+      expect(deleteIfExists).not.toHaveBeenCalled();
+    });
+
+    it('rejects a key that is already registered as a document and does not delete it', async () => {
+      const { svc, deleteIfExists } = makeService({ actualSizeBytes: 500 * 1024 * 1024, keyInUse: true });
+      await expect(
+        svc.create(companyId, projectId, 'user-1', { docType: 'specification', title: 'x', storageKey: 'company-1/documents/project-1/spec.pdf' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(deleteIfExists).not.toHaveBeenCalled();
+    });
+
+    it('still deletes only the caller\'s own oversized, unregistered upload', async () => {
+      const { svc, deleteIfExists } = makeService({ actualSizeBytes: 51 * 1024 * 1024 });
+      await expect(
+        svc.create(companyId, projectId, 'user-1', { docType: 'specification', title: 'x', storageKey: 'company-1/documents/project-1/mine.pdf' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(deleteIfExists).toHaveBeenCalledWith('company-1/documents/project-1/mine.pdf');
     });
   });
 

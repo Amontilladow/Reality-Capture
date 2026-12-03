@@ -7,6 +7,7 @@ import type {
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import type { ResolveReviewDto } from './dto/resolve-review.dto';
 import type { SplitAsNewDrawingDto } from './dto/split-as-new-drawing.dto';
 
@@ -79,6 +80,9 @@ export class SiteDrawingImportService {
 
   async createBatch(companyId: string, projectId: string, userId: string, input: { storageKey: string; originalFilename: string; sourceSystem: DocSource }): Promise<SiteDrawingImportBatch> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(input.storageKey, companyId, projectId, ['documents']);
     const sizeBytes = await this.storage.getObjectSize(input.storageKey);
     if (sizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before creating the import batch.');

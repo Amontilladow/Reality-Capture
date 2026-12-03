@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- reading the private logger of the service under test */
 import type { ConfigService } from '@nestjs/config';
 
 // Same jest.mock('ioredis', ...) convention as ai-usage.service.spec.ts
@@ -10,7 +11,7 @@ jest.mock('ioredis', () => jest.fn().mockImplementation(() => ({
   set: setMock, exists: existsMock, on: jest.fn(), disconnect: jest.fn(),
 })));
 
-import { SessionRevocationService } from './session-revocation.service';
+import { SessionRevocationService, REDIS_INVALIDATION_ALERT } from './session-revocation.service';
 
 describe('SessionRevocationService', () => {
   function makeService(accessExpiresIn = '15m') {
@@ -45,6 +46,36 @@ describe('SessionRevocationService', () => {
     await svc.denyFutureAccess('user-2');
 
     expect(setMock).toHaveBeenCalledWith('auth:deactivated:user-2', '1', 'PX', 60 * 60_000 + 60_000);
+  });
+
+  // Owner decision 3 Dec 2026: a failed Redis write must never fail a committed deactivation.
+  describe('denyFutureAccess is best-effort and idempotent', () => {
+    it('retries and succeeds when Redis recovers within the retry window', async () => {
+      const { svc } = makeService();
+      setMock.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce('OK');
+      await expect(svc.denyFutureAccess('user-1')).resolves.toBe(true);
+      expect(setMock).toHaveBeenCalledTimes(2);
+    });
+    it('uses the exact alert tag that the operations alert rule matches', () => {
+      expect(REDIS_INVALIDATION_ALERT).toBe('SECURITY_ALERT[redis-session-invalidation-failed]');
+    });
+    it('never throws when every attempt fails: returns false and logs one ERROR line with the alert tag', async () => {
+      const { svc } = makeService();
+      const err = jest.spyOn((svc as any).logger, 'error').mockImplementation(() => undefined);
+      setMock.mockRejectedValue(new Error('Stream isn\'t writeable'));
+      await expect(svc.denyFutureAccess('user-1')).resolves.toBe(false);
+      expect(setMock).toHaveBeenCalledTimes(3);
+      expect(err).toHaveBeenCalledTimes(1);
+      expect(String(err.mock.calls[0][0])).toContain(REDIS_INVALIDATION_ALERT);
+      expect(String(err.mock.calls[0][0])).toContain('user-1');
+      setMock.mockReset();
+    });
+    it('is idempotent: repeating it writes the same key and value', async () => {
+      const { svc } = makeService();
+      setMock.mockResolvedValue('OK');
+      await svc.denyFutureAccess('user-1'); await svc.denyFutureAccess('user-1');
+      expect(setMock.mock.calls[0]).toEqual(setMock.mock.calls[1]);
+    });
   });
 
   // Normal read path.

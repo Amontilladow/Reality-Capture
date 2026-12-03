@@ -23,8 +23,8 @@ export class PublicApiService {
     private readonly progressReports: ProgressReportsService,
   ) {}
 
-  async listProjects(companyId: string, query: PaginationQuery) {
-    return this.projects.findAll(companyId, query);
+  async listProjects(companyId: string, query: PaginationQuery, restrictToProjectIds?: string[] | null) {
+    return this.projects.findAll(companyId, query, undefined, restrictToProjectIds);
   }
 
   async listCaptures(companyId: string, projectId: string, query: PaginationQuery) {

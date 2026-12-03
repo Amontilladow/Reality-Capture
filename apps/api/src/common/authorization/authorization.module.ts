@@ -3,6 +3,7 @@ import { ProjectAuthorizationService } from './project-authorization.service';
 import { SiteRoleService } from './site-role.service';
 import { SubcontractorRfiAccessService } from './subcontractor-rfi-access.service';
 import { OrgCategoryPermissionService } from './org-category-permission.service';
+import { ProjectAccessService } from './project-access.service';
 
 // Global, same as DatabaseModule; ProjectAuthorizationService is consumed
 // by ProjectPermissionGuard (app-wide, via APP_GUARD) and by individual
@@ -20,7 +21,7 @@ import { OrgCategoryPermissionService } from './org-category-permission.service'
 // APP_GUARD).
 @Global()
 @Module({
-  providers: [ProjectAuthorizationService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
-  exports: [ProjectAuthorizationService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
+  providers: [ProjectAuthorizationService, ProjectAccessService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
+  exports: [ProjectAuthorizationService, ProjectAccessService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],
 })
 export class AuthorizationModule {}

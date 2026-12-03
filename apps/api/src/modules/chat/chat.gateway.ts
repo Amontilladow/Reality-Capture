@@ -1,4 +1,4 @@
-import { Injectable, Logger, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional, UsePipes, ValidationPipe } from '@nestjs/common';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -14,6 +14,8 @@ import { ChatService } from './chat.service';
 import { ChatJoinDto, ChatSendDto } from './dto/chat-gateway.dto';
 import { DatabaseService } from '../../database/database.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
+import { SessionInvalidationService } from '../auth/session-invalidation.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { JwtPayload, AuthenticatedUser } from '@engineeringos/types';
 
 // NOTE (scaling): single-instance deployment only. Socket.io rooms live in
@@ -37,6 +39,7 @@ function isAllowedOrigin(origin: string | undefined): boolean {
 interface ChatSocketSession {
   user: AuthenticatedUser;
   tokenExpiresAt: number; // epoch seconds, from the JWT's exp claim
+  issuedAt?: number;      // epoch seconds, from the JWT's iat claim (staleness check)
 }
 
 @Injectable()
@@ -44,7 +47,7 @@ interface ChatSocketSession {
   cors: { origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, isAllowedOrigin(origin)), credentials: true },
   namespace: '/chat',
 })
-export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit {
   private readonly logger = new Logger(ChatGateway.name);
 
   @WebSocketServer() server: Server;
@@ -54,7 +57,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly chat: ChatService,
     private readonly db: DatabaseService,
     private readonly sessionRevocation: SessionRevocationService,
+    // Phase 2 (optional only so the original four-argument construction in unit tests still works;
+    // always injected at runtime).
+    @Optional() private readonly invalidation?: SessionInvalidationService,
+    @Optional() private readonly access?: ProjectAccessService,
   ) {}
+
+  // Phase 2: live sockets must not outlive a role change, deactivation or project-access removal.
+  onModuleInit() {
+    // The client reconnects with a freshly refreshed token, which carries the current role.
+    this.invalidation?.onUserInvalidated((userId) => {
+      this.server?.in(`user:${userId}`).disconnectSockets(true);
+    });
+    // Stop delivering a project's messages to a user whose access to it was just revoked.
+    this.invalidation?.onProjectAccessRevoked((userId, projectId) => {
+      this.server?.in(`user:${userId}`).socketsLeave(`project:${projectId}`);
+    });
+  }
 
   // The REST equivalent of this is JwtStrategy.validate() (deny-list) plus
   // TenancyGuard (company still active), which run on every HTTP request.
@@ -63,6 +82,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private async isSessionValid(session: ChatSocketSession): Promise<boolean> {
     if (Date.now() / 1000 >= session.tokenExpiresAt) return false;
     if (await this.sessionRevocation.isDenied(session.user.id)) return false;
+    if (this.invalidation && await this.invalidation.isStale(session.user.id, session.issuedAt)) return false;
     const [company] = await this.db.withSystemBypass(sql => sql`
       SELECT id FROM companies WHERE id = ${session.user.companyId} AND is_active = true
     `);
@@ -97,15 +117,21 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         lastName: payload.lastName ?? '',
         pendingApproval: payload.pendingApproval ?? false,
       };
-      const session: ChatSocketSession = { user, tokenExpiresAt: payload.exp };
+      const session: ChatSocketSession = { user, tokenExpiresAt: payload.exp, issuedAt: (payload as JwtPayload & { iat?: number }).iat };
       if (!(await this.isSessionValid(session))) throw new Error('Session revoked or company inactive');
       client.data.session = session;
+      client.join(`user:${user.id}`); // lets invalidation target this user's sockets
 
-      // Join every project room this user belongs to.
-      const projects = await this.db.withTenant(user.companyId, sql => sql`
-        SELECT project_id FROM project_members WHERE user_id = ${user.id}
-      `);
-      for (const p of projects) client.join(`project:${p.projectId}`);
+      // Join every project room this user belongs to. Phase 2: the approved all-projects roles
+      // (the same policy as canAccessChannel) join every project room of their own company.
+      if (this.access?.hasAllProjectsAccess(user.companyRole)) {
+        for (const projectId of await this.access.allProjectIds(user.companyId)) client.join(`project:${projectId}`);
+      } else {
+        const projects = await this.db.withTenant(user.companyId, sql => sql`
+          SELECT project_id FROM project_members WHERE user_id = ${user.id}
+        `);
+        for (const p of projects) client.join(`project:${p.projectId}`);
+      }
 
       // Join every existing DM room this user is already part of.
       const dms = await this.db.withTenant(user.companyId, sql => sql`

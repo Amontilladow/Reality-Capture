@@ -86,7 +86,7 @@ describe('SiteDrawingsService', () => {
       ]);
 
       const result = await svc.addRevision(companyId, projectId, drawingId, userId, {
-        revisionNumber: 'C', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', storageKey: 'key.pdf',
+        revisionNumber: 'C', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', storageKey: 'company-1/documents/project-1/key.pdf',
       });
 
       expect(result.currentRevision?.id).toBe(newRevisionId);
@@ -102,9 +102,9 @@ describe('SiteDrawingsService', () => {
       (storage.getObjectSize as jest.Mock).mockResolvedValue(500 * 1024 * 1024);
 
       await expect(
-        svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'C', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf' }),
+        svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'C', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf' }),
       ).rejects.toThrow(BadRequestException);
-      expect(storage.deleteIfExists).toHaveBeenCalledWith('key.pdf');
+      expect(storage.deleteIfExists).toHaveBeenCalledWith('company-1/documents/project-1/key.pdf');
     });
 
     it('rejects a revision number that matches the drawing\'s current revision, instead of silently superseding it with its own duplicate', async () => {
@@ -117,7 +117,7 @@ describe('SiteDrawingsService', () => {
       ]);
 
       await expect(
-        svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'c', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf' }),
+        svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'c', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf' }),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -371,15 +371,23 @@ describe('SiteDrawingsService', () => {
       await expect(svc.extractFields(companyId, 'someone-elses-project', 'key.pdf')).rejects.toThrow(NotFoundException);
     });
 
+    it('rejects another tenant\'s storage key with 403 and never downloads it or sends it to the AI service', async () => {
+      const { svc, storage } = makeService([single([{ id: projectId }])]);
+      await expect(svc.extractFields(companyId, projectId, 'company-2/documents/project-9/victim.pdf')).rejects.toThrow(ForbiddenException);
+      expect(storage.getObjectSize).not.toHaveBeenCalled();
+      expect(storage.deleteIfExists).not.toHaveBeenCalled();
+      expect(storage.download).not.toHaveBeenCalled();
+    });
+
     it('rejects when the declared storage key was never actually uploaded', async () => {
       const { svc, storage } = makeService([single([{ id: projectId }])]);
       (storage.getObjectSize as jest.Mock).mockResolvedValue(null);
-      await expect(svc.extractFields(companyId, projectId, 'key.pdf')).rejects.toThrow(BadRequestException);
+      await expect(svc.extractFields(companyId, projectId, 'company-1/documents/project-1/key.pdf')).rejects.toThrow(BadRequestException);
     });
 
     it('returns null (not an error) when nothing at all can be read -- manual entry stays the fallback', async () => {
       const { svc } = makeService([single([{ id: projectId }])]);
-      const fields = await svc.extractFields(companyId, projectId, 'key.pdf');
+      const fields = await svc.extractFields(companyId, projectId, 'company-1/documents/project-1/key.pdf');
       expect(fields).toBeNull();
     });
 
@@ -390,7 +398,7 @@ describe('SiteDrawingsService', () => {
         regions: [], wholePageNativeText: '', wholePageOcrText: 'DRAWING NO: A-101\nREV: B', wholePageOcrConfidence: 0.9,
       });
 
-      const fields = await svc.extractFields(companyId, projectId, 'key.pdf');
+      const fields = await svc.extractFields(companyId, projectId, 'company-1/documents/project-1/key.pdf');
 
       expect(fields?.drawingNumber).toBe('A-101');
       expect(fields?.revisionNumber).toBe('B');
@@ -559,7 +567,7 @@ describe('SiteDrawingsService', () => {
       ]);
 
       await svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf',
+        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
       });
 
       expect(withTenant).toHaveBeenCalledTimes(5);
@@ -585,7 +593,7 @@ describe('SiteDrawingsService', () => {
       ]);
 
       await svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf',
+        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
         originator: 'Hand-typed Consultant', responsibleSubcontractor: 'Hand-typed Sub',
       });
 
@@ -601,7 +609,7 @@ describe('SiteDrawingsService', () => {
       ]);
 
       await expect(svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'key.pdf',
+        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
       })).rejects.toThrow(ConflictException);
     });
   });

@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional, NotFoundException, BadRequestException, F
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { RiskService } from '../risk/risk.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { CreateSnagItemDto } from './dto/create-snag-item.dto';
@@ -540,6 +541,9 @@ export class SnaggingService {
 
     // Real post-upload size enforcement: dto.sizeBytes was only ever
     // checked at upload-url time; it is not trusted for persistence.
+    // Ownership first (403, no storage access): a key outside this company/project must
+    // never be read, registered or deleted. See storage-ownership.ts.
+    assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['snag-items']);
     const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
     if (actualSizeBytes === null) {
       throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');

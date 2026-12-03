@@ -6,6 +6,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { WorkspaceService } from './workspace.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { CommandCenterService } from './command-center.service';
 import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto, SAVE_TYPES } from './dto/workspace.dto';
 
@@ -16,7 +17,7 @@ import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto
 @ApiBearerAuth()
 @Controller('me')
 export class WorkspaceController {
-  constructor(private readonly svc: WorkspaceService) {}
+  constructor(private readonly svc: WorkspaceService, private readonly access: ProjectAccessService) {}
 
   @Get('preferences')
   async getPreferences(@CurrentUser() u: AuthenticatedUser) {
@@ -30,16 +31,19 @@ export class WorkspaceController {
 
   @Get('tasks')
   async listTasks(@CurrentUser() u: AuthenticatedUser, @Query('status') status?: string, @Query('kind') kind?: string, @Query('projectId') projectId?: string) {
+    await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/tasks');
     return { data: await this.svc.listTasks(u.companyId, u.id, { status, kind, projectId: projectId || undefined }), error: null };
   }
 
   @Post('tasks')
   async createTask(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateUserTaskDto) {
+    await this.access.assertProjectAccess(u, dto.projectId, 'POST /me/tasks');
     return { data: await this.svc.createTask(u.companyId, u.id, dto), error: null };
   }
 
   @Patch('tasks/:id')
   async updateTask(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserTaskDto) {
+    await this.access.assertProjectAccess(u, dto.projectId, 'PATCH /me/tasks/:id');
     return { data: await this.svc.updateTask(u.companyId, u.id, id, dto), error: null };
   }
 
@@ -67,24 +71,27 @@ export class WorkspaceController {
   @Get('agenda')
   @ApiOperation({ summary: 'Calendar items between two dates (YYYY-MM-DD), in the caller\'s time zone' })
   async agenda(@CurrentUser() u: AuthenticatedUser, @Query('from') from: string, @Query('to') to: string, @Query('projectId') projectId?: string, @Query('tz') tz?: string) {
+    await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/agenda');
     return { data: await this.svc.agenda(u.companyId, u.id, { from, to, projectId: projectId || undefined, tz }), error: null };
   }
 
   @Get('priorities')
   @ApiOperation({ summary: "Today's priorities, ranked by documented rules" })
   async priorities(@CurrentUser() u: AuthenticatedUser, @Query('projectId') projectId?: string, @Query('tz') tz?: string, @Query('limit') limit?: string) {
+    await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/priorities');
     const n = Math.min(Math.max(parseInt(limit ?? '7', 10) || 7, 1), 50);
     return { data: await this.svc.priorities(u.companyId, u.id, tz, projectId || undefined, n), error: null };
   }
 
   @Get('workspace')
   async workspace(@CurrentUser() u: AuthenticatedUser, @Query('projectId') projectId?: string, @Query('tz') tz?: string) {
+    await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/workspace');
     return { data: await this.svc.workspace(u.companyId, u.id, tz, projectId || undefined), error: null };
   }
 
   @Get('search')
   async search(@CurrentUser() u: AuthenticatedUser, @Query('q') q = '') {
-    return { data: await this.svc.search(u.companyId, u.id, q.slice(0, 100)), error: null };
+    return { data: await this.svc.search(u.companyId, u.id, q.slice(0, 100), u.companyRole), error: null };
   }
 }
 
