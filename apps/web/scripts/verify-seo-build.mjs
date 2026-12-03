@@ -122,6 +122,11 @@ for (const p of ['/', '/product']) {
   check(`html ${p}: no links to private app routes other than login/signup`, ![...html.matchAll(/href="(\/[^"#]*)"/g)].some((m) => /^\/(projects|rfi|progress-report|documents|notifications|pending-approval)/.test(m[1])));
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => { try { return JSON.parse(m[1]); } catch { return null; } });
   check(`jsonld ${p}: every block parses`, blocks.every(Boolean), `${blocks.length} blocks`);
+  // Unconditional: the per-block checks below only exist if a block is found, so a missing block would
+  // silently remove checks instead of failing. Assert the expected blocks explicitly.
+  const types = blocks.filter(Boolean).map((b) => b['@type']);
+  const required = p === '/' ? ['Organization', 'WebSite'] : ['BreadcrumbList'];
+  check(`jsonld ${p}: required blocks present (${required.join(', ')})`, required.every((t) => types.includes(t)), `found: ${types.join(', ') || 'none'}`);
   for (const b of blocks.filter(Boolean)) {
     check(`jsonld ${p}: ${b['@type']} has @context and values that appear in visible text`, b['@context'] === 'https://schema.org' && (b.name ? text.includes(b.name) || b['@type'] === 'BreadcrumbList' : true) && !('aggregateRating' in b) && !('review' in b) && !('offers' in b));
     if (b['@type'] === 'BreadcrumbList') check(`jsonld ${p}: breadcrumb items are absolute URLs`, b.itemListElement.every((i) => i.item.startsWith('https://m4os.com/')));
