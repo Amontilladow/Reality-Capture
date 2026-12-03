@@ -168,11 +168,13 @@ export class UsersService {
         company_role = COALESCE(${dto.companyRole ?? null}, company_role),
         requested_company_role = CASE WHEN ${dto.companyRole ?? null}::company_role_enum IS NOT NULL THEN NULL ELSE requested_company_role END,
         is_active    = COALESCE(${dto.isActive ?? null}, is_active),
+        -- (Phase 2 verification: the ::boolean cast above is required. Without it PostgreSQL cannot infer
+        -- the type of a NULL parameter and rejects every update that omits onboardingCompleted.)
         -- Reuses the existing preferences JSONB column -- no new migration,
         -- no new table. Only ever merges the single onboardingCompleted key,
         -- never the whole dto, so nothing else a caller might add here could
         -- accidentally be written into it.
-        preferences  = CASE WHEN ${dto.onboardingCompleted ?? null} IS NOT NULL
+        preferences  = CASE WHEN ${dto.onboardingCompleted ?? null}::boolean IS NOT NULL
                          THEN jsonb_set(preferences, '{onboardingCompleted}', to_jsonb(${dto.onboardingCompleted ?? null}::boolean))
                          ELSE preferences END,
         updated_at   = NOW()
@@ -187,8 +189,10 @@ export class UsersService {
     // races with it can only ever read the new role.
     if (dto.isActive === false) {
       await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${targetUserId} AND company_id = ${companyId} AND revoked_at IS NULL`);
-      await this.sessionRevocation.denyFutureAccess(targetUserId);
+      // Invalidate first: it never throws and also drops live chat sockets in-process, so it must run
+      // even if the Redis deny-list write below fails.
       await this.invalidation?.invalidateUserSessions(targetUserId, 'deactivated');
+      await this.sessionRevocation.denyFutureAccess(targetUserId);
     } else if (dto.companyRole !== undefined) {
       await this.invalidation?.invalidateUserSessions(targetUserId, 'role_changed');
     }
@@ -217,8 +221,8 @@ export class UsersService {
     // revoked here). denyFutureAccess() closes that gap; see
     // SessionRevocationService's own comment; so the message is now
     // accurate rather than aspirational.
+    await this.invalidation?.invalidateUserSessions(userId, 'deactivated'); // first: never throws, drops live sockets
     await this.sessionRevocation.denyFutureAccess(userId);
-    await this.invalidation?.invalidateUserSessions(userId, 'deactivated');
     return { message: 'User deactivated and all sessions revoked.' };
   }
 
