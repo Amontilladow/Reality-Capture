@@ -110,7 +110,7 @@ describe('SessionFreshnessGuard', () => {
 
   it('owner decision 3 Dec 2026: with no mode configured (or an unknown one) every role is checked', async () => {
     for (const mode of [undefined, 'bogus']) {
-      const { guard, withTenant } = make({ mode: mode as any, row: { companyRole: 'civil_engineer', isActive: true } });
+      const { guard, withTenant } = make({ mode: mode as string | undefined, row: { companyRole: 'civil_engineer', isActive: true } });
       await guard.canActivate(ctx({ id: 'u2', companyId: 'c1', companyRole: 'civil_engineer', issuedAt: nowSec() }).context);
       expect(withTenant).toHaveBeenCalledTimes(1);
     }

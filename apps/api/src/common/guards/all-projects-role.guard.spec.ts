@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- minimal test doubles for ExecutionContext and ConfigService */
 import { ForbiddenException } from '@nestjs/common';
 import { AllProjectsRoleGuard } from './all-projects-role.guard';
 import { ALL_PROJECTS_ACCESS_ROLES, ProjectAccessService } from '../authorization/project-access.service';
