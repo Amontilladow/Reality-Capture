@@ -62,6 +62,7 @@ import { CategoryActionGuard } from './common/guards/category-action.guard';
 import { TenancyGuard } from './common/guards/tenancy.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
+import { SessionFreshnessGuard } from './common/guards/session-freshness.guard';
 import { SiteRoleRestrictionGuard } from './common/guards/site-role-restriction.guard';
 import { SubcontractorRfiAccessGuard } from './common/guards/subcontractor-rfi-access.guard';
 import { SectionSevenViewOnlyGuard } from './common/guards/section-seven-view-only.guard';
@@ -172,6 +173,10 @@ import gmailConfig from './config/google-gmail.config';
     // company-role gate above has already passed.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // Phase 2: stale-token rejection (401 TOKEN_STALE after a role change or deactivation) and the
+    // database freshness check for privileged roles; runs before every other guard so they all
+    // see the current role. See SessionFreshnessGuard.
+    { provide: APP_GUARD, useClass: SessionFreshnessGuard },
     { provide: APP_GUARD, useClass: PendingApprovalGuard },
     { provide: APP_GUARD, useClass: TenancyGuard },
     // Baseline project boundary: membership (or an all-projects management

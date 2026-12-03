@@ -4,6 +4,7 @@ import { SubscriptionService } from '../subscription/subscription.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
 import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
@@ -23,6 +24,8 @@ export class ProjectsService {
     private readonly subscription: SubscriptionService,
     private readonly storage: StorageService,
     @Optional() private readonly projectAccess?: ProjectAccessService,
+    // Phase 2: tells the chat gateway to drop a removed user's live sockets from the project room.
+    @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }) {
@@ -378,6 +381,8 @@ export class ProjectsService {
     if (result.count === 0) {
       throw new NotFoundException('That person is not a member of this project.');
     }
+    // REST access ends immediately (membership is read per request); also end live chat delivery.
+    this.invalidation?.projectAccessRevoked(userId, projectId);
     return { message: 'Member removed from project.' };
   }
 
@@ -438,6 +443,7 @@ export class ProjectsService {
     if (result.count === 0) {
       throw new NotFoundException('That permission grant does not exist.');
     }
+    this.invalidation?.projectAccessRevoked(userId, projectId);
     return { message: 'Permission revoked.' };
   }
 

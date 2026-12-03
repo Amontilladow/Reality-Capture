@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { SessionRevocationService } from './session-revocation.service';
+import { SessionInvalidationService } from './session-invalidation.service';
 import { EmailModule } from '../email/email.module';
 
 @Module({
@@ -21,7 +22,7 @@ import { EmailModule } from '../email/email.module';
     EmailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, SessionRevocationService],
-  exports: [AuthService, JwtModule, SessionRevocationService],
+  providers: [AuthService, JwtStrategy, SessionRevocationService, SessionInvalidationService],
+  exports: [AuthService, JwtModule, SessionRevocationService, SessionInvalidationService],
 })
 export class AuthModule {}

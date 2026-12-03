@@ -36,6 +36,9 @@ export default registerAs('app', () => ({
   // Project-level access policy (security remediation Phase 1); see
   // common/authorization/project-access.service.ts. off | log | enforce.
   projectAccessMode: process.env.PROJECT_ACCESS_MODE ?? 'log',
+  // Phase 2: privileged (all-projects) roles get a per-request database check of role and active
+  // flag, independent of Redis. privileged (default) | all | off. See SessionFreshnessGuard.
+  sessionFreshnessDbCheck: process.env.SESSION_FRESHNESS_DB_CHECK ?? 'privileged',
   // Extra company roles (comma-separated) that may see every project.
   projectAccessExtraRoles: process.env.PROJECT_ACCESS_EXTRA_ALL_ROLES ?? '',
   // Used by CredentialEncryptionService (common/crypto/) to derive the
