@@ -15,6 +15,13 @@ describe('selectOrphans', () => {
     ], live);
     expect(keys).toEqual(['gone-co/captures/p1/a.jpg']);
   });
+
+  it('never selects Private Vault objects, even ones older than the cutoff', () => {
+    expect(selectOrphans([
+      { key: 'platform-vault/aaaa', lastModified: before },
+      { key: 'platform-vault-incoming/owner/bbbb', lastModified: before },
+    ], new Set(['live-co']))).toEqual([]);
+  });
 });
 
 describe('purgePreLaunchFiles', () => {

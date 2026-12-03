@@ -76,6 +76,17 @@ export class DatabaseService {
     }) as Promise<T>;
   }
 
+  // ── Platform-owner scope (Private Vault) ───────────────────────────────────
+  // The vault tables carry a policy that is true ONLY when this flag is set (migration 108); neither
+  // withTenant() nor withSystemBypass() can read them. Reached solely through PlatformOwnerGuard-protected
+  // routes, after PlatformOwnerService has verified the caller against the database.
+  async withPlatformOwner<T>(fn: (sql: TransactionSql) => Promise<T>): Promise<T> {
+    return this.sql.begin(async (txSql) => {
+      await txSql`SELECT set_config('app.platform_owner', 'true', true)`;
+      return fn(txSql);
+    }) as Promise<T>;
+  }
+
   // ── Pagination helper ──────────────────────────────────────────────────────
   // Returns { data, total } from any query result set
   paginate<T extends Row>(

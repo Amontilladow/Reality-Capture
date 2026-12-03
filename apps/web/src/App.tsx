@@ -50,6 +50,8 @@ const SharePointIntegrationPage = lazy(() => import('./pages/SharePointIntegrati
 const EmailSettingsPage = lazy(() => import('./pages/EmailSettingsPage'));
 const BuildLensPage = lazy(() => import('./pages/BuildLensPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
+const EngineeringLibraryPage = lazy(() => import('./pages/EngineeringLibraryPage'));
+const PrivateVaultPage = lazy(() => import('./pages/PrivateVaultPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 // These four pull in the heaviest dependencies in the app (Three.js +
@@ -164,6 +166,10 @@ export default function App() {
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
             <Route path="/projects/help" element={<HelpPage />} />
+            <Route path="/projects/library" element={<EngineeringLibraryPage />} />
+            <Route path="/projects/vault" element={<PrivateVaultPage />} />
+            <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />
+            <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/projects/:projectId" element={<ProjectDetail />} />
             <Route path="/projects/:projectId/captures" element={<CapturesPage />} />
