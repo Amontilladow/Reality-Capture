@@ -134,3 +134,36 @@ describe('AuthService.forgotPassword', () => {
     await expect(svc.forgotPassword('pat@aecom.com')).resolves.toBeUndefined();
   });
 });
+
+describe('AuthService.acceptInvitation email binding', () => {
+  const dto = {
+    token: 'a'.repeat(64),
+    email: 'Invitee@aecom.com',
+    firstName: 'Pat',
+    lastName: 'Lee',
+    password: 'longenough1',
+    requestedRole: 'consultant' as const,
+  };
+
+  function makeService(rows: Array<Array<Record<string, unknown>>>) {
+    const queries: string[] = [];
+    const sqlFn = jest.fn();
+    rows.forEach((r) => sqlFn.mockImplementationOnce((strings: TemplateStringsArray) => { queries.push(strings.join('?')); return Promise.resolve(r); }));
+    const withSystemBypass = jest.fn((fn: (sql: unknown) => unknown) => fn(sqlFn));
+    const jwt = { sign: jest.fn().mockReturnValue('signed.jwt.token') };
+    const config = { get: jest.fn(() => 'secret') };
+    const svc = new AuthService({ withSystemBypass, withTenant: jest.fn() } as unknown as DatabaseService, jwt as unknown as JwtService, config as unknown as ConfigService, {} as EmailService);
+    return { svc, queries };
+  }
+
+  it('requires the supplied email to match the invited address in the consuming UPDATE itself', async () => {
+    const { svc, queries } = makeService([[], []]);
+    await expect(svc.acceptInvitation(dto)).rejects.toThrow(BadRequestException);
+    expect(queries[0]).toMatch(/LOWER\(email\) = LOWER\(/);
+  });
+
+  it('tells the caller the invite belongs to a different address when the token exists but the email differs', async () => {
+    const { svc } = makeService([[], [{ emailVerified: false, invitationExpiresAt: new Date(Date.now() + 1e6).toISOString(), emailMatches: false }]]);
+    await expect(svc.acceptInvitation(dto)).rejects.toThrow('different email address');
+  });
+});

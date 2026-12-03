@@ -27,6 +27,7 @@ export function fetchMe() {
 
 export interface AcceptInvitationPayload {
   token: string;
+  email: string;
   firstName: string;
   lastName: string;
   password: string;

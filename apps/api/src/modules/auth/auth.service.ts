@@ -165,6 +165,7 @@ export class AuthService {
         requested_company_role = ${dto.requestedRole},
         updated_at = NOW()
       WHERE invitation_token = ${dto.token}
+        AND LOWER(email) = LOWER(${dto.email})
         AND invitation_expires_at > NOW()
         AND email_verified = false
       RETURNING *
@@ -192,8 +193,12 @@ export class AuthService {
     // The UPDATE above matched nothing: work out why, for a clearer
     // message than one generic catch-all.
     const [existing] = await this.db.withSystemBypass(sql => sql`
-      SELECT email_verified, invitation_expires_at FROM users WHERE invitation_token = ${dto.token}
+      SELECT email_verified, invitation_expires_at, LOWER(email) = LOWER(${dto.email}) AS email_matches
+      FROM users WHERE invitation_token = ${dto.token}
     `);
+    if (existing && !existing.emailMatches) {
+      throw new BadRequestException('This invitation was issued to a different email address.');
+    }
     if (existing?.emailVerified) {
       throw new BadRequestException('This invitation has already been used.');
     }
