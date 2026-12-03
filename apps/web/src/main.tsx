@@ -6,6 +6,7 @@ import { queryClient } from './lib/queryClient';
 import { ToastViewport } from './components/ui/Toast';
 import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';
+import './fonts.css';
 import './index.css';
 import { startWebVitals } from './lib/web-vitals';
 

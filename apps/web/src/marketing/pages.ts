@@ -7,7 +7,9 @@
 // Nothing here may describe functionality that has not been approved in
 // docs/seo/FEATURE_VERIFICATION_MATRIX.md.
 
-export const SITE_URL = 'https://m4os.com';
+// The production canonical host is www (the apex redirects to it at the host).
+// Owner decision 2026-12-03: preserve that; no apex migration in this release.
+export const SITE_URL = 'https://www.m4os.com';
 export const BRAND_NAME = 'M4OS';
 export const PRODUCT_NAME = 'Reality Capture by M4OS';
 

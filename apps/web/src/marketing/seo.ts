@@ -79,7 +79,7 @@ export function buildRobotsTxt(pages: MarketingPage[]): string {
 
   return (
     [
-      '# robots.txt for m4os.com (generated at build time from src/marketing/pages.ts; do not edit by hand).',
+      '# robots.txt for www.m4os.com (generated at build time from src/marketing/pages.ts; do not edit by hand).',
       '#',
       '# Default is deny: only the public marketing pages listed below can be crawled.',
       '# Application routes, project data, drawings, documents, token-gated share',
@@ -263,7 +263,7 @@ export function build404Html(template: string): string {
   <body class="bg-base-950 text-ink-100">
     <main style="max-width:36rem;margin:0 auto;padding:6rem 1.5rem;font-family:system-ui,sans-serif">
       <h1 style="font-size:2rem;font-weight:300">Page not found</h1>
-      <p style="margin-top:1rem;opacity:.8">This address does not exist on m4os.com.</p>
+      <p style="margin-top:1rem;opacity:.8">This address does not exist on www.m4os.com.</p>
       <p style="margin-top:1.5rem"><a href="/" style="text-decoration:underline">Go to the ${esc(PRODUCT_NAME)} home page</a></p>
     </main>
   </body>

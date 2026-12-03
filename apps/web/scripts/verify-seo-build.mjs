@@ -79,13 +79,13 @@ for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Bytespide
   check(`robots: training crawler ${bot} blocked everywhere`, [...PUBLIC, ...PRIVATE].every((u) => !allowed(groups, bot, u)));
 }
 check('robots: sitemap fetchable by Googlebot', allowed(groups, 'Googlebot', '/sitemap.xml'));
-check('robots: Sitemap directive present', /^Sitemap: https:\/\/m4os\.com\/sitemap\.xml$/m.test(robots));
+check('robots: Sitemap directive present', /^Sitemap: https:\/\/www\.m4os\.com\/sitemap\.xml$/m.test(robots));
 
 // ---- sitemap
 const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 check('sitemap: well-formed urlset', sitemap.startsWith('<?xml') && sitemap.includes('<urlset') && sitemap.trim().endsWith('</urlset>'));
-check('sitemap: only canonical https://m4os.com URLs, no duplicates', locs.every((l) => l.startsWith('https://m4os.com/')) && new Set(locs).size === locs.length, locs.join(' '));
+check('sitemap: only canonical https://www.m4os.com URLs, no duplicates', locs.every((l) => l.startsWith('https://www.m4os.com/')) && new Set(locs).size === locs.length, locs.join(' '));
 for (const loc of locs) {
   const p = new URL(loc).pathname;
   const r = await fetch(base + p); const html = await r.text();
@@ -137,7 +137,7 @@ for (const p of ['/', '/product']) {
   check(`jsonld ${p}: required blocks present (${required.join(', ')})`, required.every((t) => types.includes(t)), `found: ${types.join(', ') || 'none'}`);
   for (const b of blocks.filter(Boolean)) {
     check(`jsonld ${p}: ${b['@type']} has @context and values that appear in visible text`, b['@context'] === 'https://schema.org' && (b.name ? text.includes(b.name) || b['@type'] === 'BreadcrumbList' : true) && !('aggregateRating' in b) && !('review' in b) && !('offers' in b));
-    if (b['@type'] === 'BreadcrumbList') check(`jsonld ${p}: breadcrumb items are absolute URLs`, b.itemListElement.every((i) => i.item.startsWith('https://m4os.com/')));
+    if (b['@type'] === 'BreadcrumbList') check(`jsonld ${p}: breadcrumb items are absolute URLs`, b.itemListElement.every((i) => i.item.startsWith('https://www.m4os.com/')));
   }
 }
 check('draft /about is unpublished: not built, not in sitemap, not in robots', !(await exists(path.join(dist, 'about', 'index.html'))) && !locs.some((l) => l.endsWith('/about')) && !/^\s*(Allow|Disallow):\s*\/about/im.test(robots));
@@ -151,6 +151,21 @@ const htmlFiles = files.filter((f) => f.endsWith('.html')).sort();
 check('dist: only the expected HTML files exist', JSON.stringify(htmlFiles) === JSON.stringify(['404.html', 'app-shell.html', 'index.html', 'product/index.html']), htmlFiles.join(' '));
 const sitemapPaths = locs.map((l) => new URL(l).pathname).sort();
 check('sitemap: exactly the published indexable pages', JSON.stringify(sitemapPaths) === JSON.stringify(['/', '/product']), sitemapPaths.join(' '));
+
+// ---- fonts: self-hosted, no third-party font host, Plex Mono only inside the app
+{
+  const assets = await readdir(path.join(dist, 'assets'));
+  const textFiles = [...htmlFiles.map((f) => path.join(dist, f)), ...assets.filter((f) => /\.(css|js)$/.test(f)).map((f) => path.join(dist, 'assets', f))];
+  const bodies = await Promise.all(textFiles.map(async (f) => [f, await readFile(f, 'utf8')]));
+  const hits = bodies.filter(([, b]) => /fonts\.googleapis\.com|fonts\.gstatic\.com/.test(b)).map(([f]) => path.relative(dist, f));
+  check('fonts: no reference to fonts.googleapis.com or fonts.gstatic.com anywhere in dist', hits.length === 0, hits.join(' '));
+  check('fonts: Outfit woff2 emitted and preloaded in public pages', assets.some((f) => /^outfit-latin-wght-normal-.+\.woff2$/.test(f)) && ['index.html', 'product/index.html'].every((f) => /<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/assets\/outfit-latin-wght-normal-[^"]+\.woff2"/.test(bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '')));
+  const mainCss = bodies.find(([f]) => /assets\/index-.+\.css$/.test(f))?.[1] ?? '';
+  const monoCss = assets.filter((f) => /^fonts-mono-.+\.css$/.test(f));
+  check('fonts: IBM Plex Mono @font-face is a separate on-demand chunk, not in the main stylesheet', monoCss.length === 1 && !/@font-face\{[^}]*IBM Plex Mono/.test(mainCss), monoCss.join(' '));
+  const publicHtml = ['index.html', 'product/index.html'].map((f) => bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '');
+  check('fonts: public pages do not preload or link Plex Mono', publicHtml.every((h) => !/ibm-plex-mono|fonts-mono/.test(h)));
+}
 
 server.close();
 const pad = (s, n) => s + ' '.repeat(Math.max(0, n - s.length));

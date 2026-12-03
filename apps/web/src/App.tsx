@@ -4,6 +4,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { LogoMark } from './components/ui/LogoMark';
 import { useSessionBootstrap } from './lib/useSessionBootstrap';
+import { useAppFonts } from './lib/useAppFonts';
 import { useAuthStore } from './store/auth.store';
 
 // The public landing page and login are the first screen for signed-out
@@ -114,6 +115,8 @@ export default function App() {
   // skipped for anonymous visitors on public marketing pages (see
   // lib/session-bootstrap.ts); every other route behaves exactly as before.
   useSessionBootstrap();
+  // IBM Plex Mono loads on demand, only on application routes (lib/useAppFonts.ts).
+  useAppFonts();
 
   return (
     <Suspense fallback={<RouteLoading />}>

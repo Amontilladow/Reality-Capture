@@ -38,40 +38,11 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="M4OS" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- A plain rel="stylesheet" link here would block first paint on a
-         network round-trip to fonts.googleapis.com, even with preconnect
-         (which cuts connection setup time but not the fetch itself). Loading
-         it as a non-blocking preload and swapping its media to "all" once
-         fetched (the standard loadCSS pattern) keeps the font stylesheet off
-         the critical rendering path; font-display: swap (already in the
-         URL) then shows fallback-font text immediately and swaps once this
-         loads, rather than the page waiting on it to paint anything at all.
-         The <noscript> fallback covers the rare case of JS disabled. -->
-    <!-- Outfit replaces IBM Plex Sans as the body/heading face: a free,
-         Google Fonts-hosted geometric sans in the same family as the
-         requested "Grift" typeface (a paid 38-lineart font with no free/CDN
-         license available) -- same rounded, circular-dot letterforms.
-         IBM Plex Mono stays for the app's technical eyebrow/label accents,
-         unrelated to this swap. -->
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
-    />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700;800&display=swap"
-      />
-    </noscript>
+    <!-- Fonts are self-hosted (see the font stylesheets under src/); no request
+         goes to any third-party font host. The one critical
+         file (Outfit, latin) is preloaded; IBM Plex Mono loads only inside the
+         application. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/assets/fonts/outfit-latin-wght-normal.woff2" />
   </head>
   <body class="bg-base-950 text-ink-100">
     <div id="prerender"><!--SSR_OUTLET--></div>
