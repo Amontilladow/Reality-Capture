@@ -64,7 +64,7 @@ export const qaqcArticles: HelpArticle[] = [
     keywords: ['respond', 'confirm', 'reject', 'reopen', 'pending confirmation', 'close ncr', 'download pdf'],
     whatItDoes:
       'Closing is a two-step process. Step 1: the responding party writes a response and the record becomes "Pending confirmation". Step 2: QA/QC confirms the response ("Confirm & close") or rejects it with a reason, which sets the record to "Reopened" for a new response.',
-    requiredPermissions: 'Responding: the responder role for that record type. Confirming or rejecting: the QA/QC team (and, for WIR/MIR, supervision inspectors), or an admin.',
+    requiredPermissions: 'Responding: the responder role for that record type. Confirming or rejecting: the QA/QC team (and, for WIR/MIR, supervision inspectors), or an admin, but never the same person who submitted the response.',
     steps: [
       'Open the record from the list.',
       'The responder writes the response in the Response box and selects "Submit response". The record shows "Responded by … awaiting QAQC confirmation".',
@@ -73,7 +73,13 @@ export const qaqcArticles: HelpArticle[] = [
       'To refuse, select "Reject", write the "Reason for rejecting (required)" and select "Send back (reopen)". The record becomes "Reopened" and the responder writes a new response.',
       'Select "Download PDF" to save a formatted copy of the record.',
     ],
-    commonMistakes: ['Rejecting without a clear reason. The reason is required and is what the responder will act on.'],
+    commonMistakes: [
+      'Rejecting without a clear reason. The reason is required and is what the responder will act on.',
+      'Trying to confirm a response you wrote yourself. The person who responded can never confirm their own response; a different person must sign off.',
+    ],
+    troubleshootingSteps: [
+      { problem: 'You see "You cannot confirm your own response -- a different person must sign off."', likelyCause: 'You submitted the response on this record, and the person who responds cannot also confirm it.', fix: 'Ask another QA/QC team member, or an admin who did not respond, to confirm or reject the record.' },
+    ],
     relatedSlugs: ['raising-a-qaqc-record'],
   },
 ];

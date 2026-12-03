@@ -1,17 +1,19 @@
 import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
 import { INTRO_VIDEO, VIDEO_CHAPTERS, formatDuration } from '../../content/help/video';
 
+export interface PlayerVideo { src: string; captions: string; poster: string; durationSeconds: number; title: string }
+
 export interface HelpVideoHandle { seekTo: (seconds: number) => void }
 
 // The Learning Center's embedded walkthrough. Uses the browser's own video
 // element (play/pause, volume, full screen, timeline seeking and subtitle
 // menu come from it), so there is no external player dependency. Never
 // autoplays: playback starts only when the user presses Play.
-export const HelpVideoPlayer = forwardRef<HelpVideoHandle, { compact?: boolean }>(function HelpVideoPlayer({ compact }, ref) {
+export const HelpVideoPlayer = forwardRef<HelpVideoHandle, { compact?: boolean; video?: PlayerVideo }>(function HelpVideoPlayer({ compact, video = INTRO_VIDEO }, ref) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [started, setStarted] = useState(false);
-  const [duration, setDuration] = useState(INTRO_VIDEO.durationSeconds);
+  const [duration, setDuration] = useState(video.durationSeconds);
 
   const play = useCallback(() => {
     setStarted(true);
@@ -37,14 +39,14 @@ export const HelpVideoPlayer = forwardRef<HelpVideoHandle, { compact?: boolean }
           controls
           playsInline
           preload="metadata"
-          poster={INTRO_VIDEO.poster}
-          aria-label={INTRO_VIDEO.title}
+          poster={video.poster}
+          aria-label={video.title}
           onLoadedMetadata={(e) => { setState('ready'); setDuration(e.currentTarget.duration); }}
           onError={() => setState('error')}
           onPlay={() => setStarted(true)}
         >
-          <source src={INTRO_VIDEO.src} type="video/mp4" />
-          <track kind="subtitles" srcLang="en" label="English" src={INTRO_VIDEO.captions} default />
+          <source src={video.src} type="video/mp4" />
+          <track kind="subtitles" srcLang="en" label="English" src={video.captions} default />
         </video>
 
         {state === 'loading' && (
@@ -57,7 +59,7 @@ export const HelpVideoPlayer = forwardRef<HelpVideoHandle, { compact?: boolean }
           <button
             type="button"
             onClick={play}
-            aria-label={`Play video: ${INTRO_VIDEO.title}`}
+            aria-label={`Play video: ${video.title}`}
             className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 hover:bg-black/30 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px]"
           >
             <span className="flex items-center justify-center w-16 h-16 rounded-full bg-signal text-on-signal shadow-lg">
@@ -71,12 +73,12 @@ export const HelpVideoPlayer = forwardRef<HelpVideoHandle, { compact?: boolean }
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-base-900 p-6 text-center" role="alert">
             <p className="text-sm text-ink-100">The video could not be loaded.</p>
             <p className="text-xs text-ink-500 max-w-measure">Check your connection and reload the page. The written tutorials below contain the same steps.</p>
-            <a href={INTRO_VIDEO.src} className="text-xs text-blueprint hover:text-blueprint-hover underline">Open the video file directly</a>
+            <a href={video.src} className="text-xs text-blueprint hover:text-blueprint-hover underline">Open the video file directly</a>
           </div>
         )}
       </div>
 
-      {!compact && VIDEO_CHAPTERS.length > 0 && (
+      {!compact && video === INTRO_VIDEO && VIDEO_CHAPTERS.length > 0 && (
         <div>
           <div className="field-label mb-2">Chapters</div>
           <ul className="flex flex-wrap gap-2">

@@ -1,0 +1,57 @@
+WEBVTT
+
+00:00:04.308 --> 00:00:08.093
+This video shows how to run a preliminary
+GIS check on a DXF drawing.
+
+00:00:08.557 --> 00:00:09.532
+Open the project.
+
+00:00:11.342 --> 00:00:15.912
+Open Engineering tools, then GIS
+preparation. Every result here is provisional.
+
+00:00:15.912 --> 00:00:18.052
+Choose Check an existing GIS drawing.
+
+00:00:20.578 --> 00:00:24.525
+Drop the DXF file. The page confirms when
+the file is detected.
+
+00:00:24.980 --> 00:00:29.757
+Fill in the zone, sector, plot, building,
+floor, and contractor, so the report can
+
+00:00:29.757 --> 00:00:31.563
+be traced to the right drawing.
+
+00:00:40.591 --> 00:00:44.359
+Leave the coordinate system on Unknown
+unless you know it. Tick the confirmations
+
+00:00:44.359 --> 00:00:47.476
+only if they are true. Strict mode makes
+any warning block the job.
+
+00:00:47.942 --> 00:00:52.260
+Select Prepare for GIS. The job appears in
+the table with its status.
+
+00:00:55.920 --> 00:01:00.526
+Open the job to read its report. Start
+with the tool status, then the summary in
+
+00:01:00.526 --> 00:01:01.563
+official QC terms.
+
+00:01:02.016 --> 00:01:06.996
+Download the full package for the QC
+report and the processed files. Acceptance is
+
+00:01:06.996 --> 00:01:10.398
+decided only by the official ADM or DRM
+quality control.
+
+00:01:10.863 --> 00:01:15.054
+For the full steps and troubleshooting,
+open the GIS tutorials in Help and training.
