@@ -51,7 +51,7 @@ function MarketingHeader() {
   }, [menuOpen]);
 
   return (
-    <header className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-4">
+    <header className="relative max-w-7xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between gap-4">
       <Link to="/" aria-label="Reality Capture by M4OS home"><BrandLockup /></Link>
       <nav aria-label="Main" className="hidden lg:flex items-center gap-2 rounded-full bg-base-800/80 p-2">
         <NavLinks className={PILL_LINK} />
@@ -77,7 +77,7 @@ function MarketingHeader() {
       {/* Rendered only while open, so the closed (prerendered) page carries each
           nav link once, in the desktop nav above. */}
       {menuOpen && (
-        <nav id="mobile-menu" aria-label="Main (menu)" className="lg:hidden basis-full rounded-2xl bg-base-800/95 p-2 flex flex-col">
+        <nav id="mobile-menu" aria-label="Main (menu)" className="lg:hidden absolute inset-x-4 sm:inset-x-6 top-full z-20 rounded-2xl bg-base-800 p-2 flex flex-col">
           <NavLinks className={MENU_LINK} />
         </nav>
       )}
