@@ -5,7 +5,7 @@ Status: prepared for the owner's decision. Nothing has been pushed, merged, depl
 
 ## 1. Exact commits
 
-Release candidate branch `seo/release-candidate` (local only), HEAD `907d938d7c8b7d48f959f83b5e718212bcfc547c`, on top of production `origin/main` `9a556884b6a46a71e4d7076ebc41946ef91a1f14` (PR #223, live on web, API, AI and IFC services per Render deploy records).
+Release candidate branch `seo/release-candidate` (local only), code HEAD `907d938d7c8b7d48f959f83b5e718212bcfc547c` (the commit that adds this document follows it and changes documentation only), on top of production `origin/main` `9a556884b6a46a71e4d7076ebc41946ef91a1f14` (PR #223, live on web, API, AI and IFC services per Render deploy records).
 
 | Commit | Content |
 |---|---|
