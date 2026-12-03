@@ -26,3 +26,31 @@ export function formatDuration(totalSeconds: number): string {
   const s = Math.round(totalSeconds % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+// Short task videos. Each belongs to one or more tutorials (by slug).
+export interface TaskVideo {
+  id: string;
+  title: string;
+  src: string;
+  captions: string;
+  poster: string;
+  durationSeconds: number;
+  articleSlugs: string[];
+}
+
+const taskVideo = (id: string, title: string, durationSeconds: number, articleSlugs: string[]): TaskVideo => ({
+  id, title, durationSeconds, articleSlugs,
+  src: `/learning/tasks/${id}.mp4`,
+  captions: `/learning/tasks/${id}.en.vtt`,
+  poster: `/learning/tasks/${id}-poster.jpg`,
+});
+
+export const TASK_VIDEOS: TaskVideo[] = [
+  taskVideo('register-a-drawing', 'How to register a drawing', 79, ['registering-a-drawing']),
+  taskVideo('raise-and-close-an-ncr', 'How to raise and close an NCR', 117, ['raising-a-qaqc-record', 'responding-to-and-closing-a-qaqc-record']),
+  taskVideo('run-a-gis-check', 'How to run a GIS check', 75, ['running-a-gis-check']),
+];
+
+export function getTaskVideo(slug: string): TaskVideo | undefined {
+  return TASK_VIDEOS.find((t) => t.articleSlugs.includes(slug));
+}

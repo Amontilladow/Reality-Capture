@@ -29,7 +29,11 @@ import numpy as np
 from playwright.async_api import async_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from narration import CAPTIONS, CHAPTERS, SUBTITLE, TITLE  # noqa: E402
+import importlib  # noqa: E402
+_N = importlib.import_module(os.environ.get('RC_NARRATION', 'narration'))
+CAPTIONS, CHAPTERS, SUBTITLE, TITLE = _N.CAPTIONS, _N.CHAPTERS, _N.SUBTITLE, _N.TITLE
+CLOSING = getattr(_N, 'CLOSING', ('Open Help & training', 'Start the Learning Center in Reality Capture'))
+TASK_PDF = os.environ.get('RC_TASK_PDF', '')
 
 BASE = os.environ.get('RC_BASE_URL', 'http://127.0.0.1:5173')
 EMAIL = os.environ['RC_DEMO_EMAIL']
@@ -303,8 +307,93 @@ async def a_hl_tutorial_footer(pg):
     await hl_union(pg, [pg.get_by_role('button', name='Mark as complete').first, pg.get_by_label('Tutorial navigation').first], pad=14)
 async def a_closing_card(pg):
     await clear(pg)
-    await pg.evaluate('([h]) => window.__card(h, true)', [card_html('Open Help & training', 'Start the Learning Center in Reality Capture', 'Welcome to Reality Capture · product walkthrough')])
+    await pg.evaluate('([h]) => window.__card(h, true)', [card_html(CLOSING[0], CLOSING[1], 'Reality Capture · task video')])
     await asyncio.sleep(5.5)
+
+
+# ───────── task-video actions (register a drawing, NCR, GIS check) ─────────
+async def a_reg_open(pg):
+    await clear(pg); await ensure_group(pg, 'Project', 'Site drawings')
+    await move_click(pg, link(pg, 'Site drawings').first); await pg.get_by_text('Register overview').wait_for(timeout=15000); await settle(pg)
+    await move_click(pg, pg.get_by_role('button', name='Register a drawing').first); await pg.wait_for_timeout(900)
+async def a_reg_drop(pg):
+    await pg.locator('[role=dialog] input[type=file]').first.set_input_files(TASK_PDF)
+    await pg.get_by_text(re.compile("Fields auto-filled|Couldn't read this drawing|Auto-fill failed")).first.wait_for(timeout=40000); await pg.wait_for_timeout(600)
+async def a_reg_fields(pg):
+    # Auto-fill needs the AI provider; where it cannot read the drawing the fields are typed by hand.
+    vals = {'#sd-number': os.environ.get('RC_TASK_NO', ''), '#sd-revision': 'A', '#sd-title': 'Level 2 Reflected Ceiling Plan'}
+    for sel, v in vals.items():
+        f = pg.locator(sel)
+        if sel in ('#sd-title', '#sd-revision') or not (await f.input_value()).strip():
+            await move_click(pg, f, dwell=0.15); await f.fill(''); await pg.keyboard.type(v, delay=45)
+    await hl_union(pg, [pg.locator('#sd-number'), pg.locator('#sd-revision'), pg.locator('#sd-title')], pad=12)
+async def a_reg_optional(pg):
+    await clear(pg)
+    for sel, v in {'#sd-discipline': 'Architectural', '#sd-building': 'Tower A', '#sd-floor': 'Level 2'}.items():
+        f = pg.locator(sel); await move_click(pg, f, dwell=0.15); await f.fill(''); await pg.keyboard.type(v, delay=40)
+    await hl_union(pg, [pg.locator('#sd-discipline'), pg.locator('#sd-issue-date')], pad=12)
+async def a_reg_status(pg):
+    await hl(pg, pg.locator('#sd-status'), pad=10)
+async def a_reg_submit(pg):
+    await clear(pg)
+    await move_click(pg, pg.get_by_role('button', name='Register drawing').last); await pg.wait_for_timeout(2500)
+    await hl(pg, pg.get_by_role('row', name=re.compile(re.escape(os.environ.get('RC_TASK_NO', 'MHT-A-3')))).first, pad=6)
+
+async def a_ncr_open(pg):
+    await clear(pg); await ensure_group(pg, 'Project', 'QA/QC')
+    await move_click(pg, link(pg, 'QA/QC').first); await settle(pg, 1500)
+    await move_click(pg, pg.get_by_text('Non-Conformance Report', exact=True).first); await settle(pg, 1500)
+async def a_ncr_new(pg):
+    await move_click(pg, pg.get_by_role('button', name='New NCR').first); await pg.wait_for_timeout(900)
+async def a_ncr_fill(pg):
+    await move_click(pg, pg.locator('#qaqc-subject')); await pg.keyboard.type('Honeycombing on column C4, Level 1', delay=45)
+    await move_click(pg, pg.locator('#qaqc-description')); await pg.keyboard.type('Voids exposed after formwork removal on the east face. Repair method statement required.', delay=30)
+    await move_click(pg, pg.locator('#qaqc-discipline')); await pg.wait_for_timeout(500)
+    await move_click(pg, pg.get_by_role('option', name='Structural').first); await pg.wait_for_timeout(400)
+    await move_click(pg, pg.locator('#qaqc-priority')); await pg.wait_for_timeout(500)
+    await move_click(pg, pg.get_by_role('option', name='High').first); await pg.wait_for_timeout(500)
+async def a_ncr_create(pg):
+    await move_click(pg, pg.get_by_role('button', name='Create NCR').last); await pg.wait_for_timeout(2500)
+    await hl(pg, pg.get_by_text('Honeycombing on column C4, Level 1').first, pad=10)
+async def a_ncr_open_record(pg):
+    await clear(pg); await move_click(pg, pg.get_by_text('Honeycombing on column C4, Level 1').first); await pg.wait_for_timeout(2000)
+async def a_ncr_respond(pg):
+    ta = pg.get_by_placeholder('Write the response…')
+    await move_click(pg, ta); await pg.keyboard.type('Defect repaired with approved non-shrink mortar and re-inspected. Photos attached.', delay=32)
+    await pg.wait_for_timeout(500)
+    await move_click(pg, pg.get_by_role('button', name='Submit response')); await pg.wait_for_timeout(2500)
+async def a_ncr_confirm_hl(pg):
+    await hl_union(pg, [pg.get_by_role('button', name='Confirm & close NCR').first, pg.get_by_role('button', name='Reject').first], pad=14)
+async def a_ncr_confirm(pg):
+    await clear(pg); await move_click(pg, pg.get_by_role('button', name='Confirm & close NCR').first); await pg.wait_for_timeout(2500)
+    await hl(pg, pg.get_by_text(re.compile('cannot confirm your own response')).first, pad=14)
+async def a_ncr_pdf(pg):
+    await clear(pg); await hl(pg, pg.get_by_role('button', name='Download PDF').first, pad=12)
+
+async def a_gis_mode(pg):
+    await clear(pg); await ensure_group(pg, 'Engineering tools', 'GIS preparation')
+    await move_click(pg, link(pg, 'GIS preparation').first); await pg.get_by_text('PROVISIONAL').first.wait_for(timeout=15000); await settle(pg, 1200)
+    await move_click(pg, pg.get_by_text('Check an existing GIS drawing').first); await pg.wait_for_timeout(700)
+async def a_gis_drop(pg):
+    await pg.locator('main input[type=file]').first.set_input_files(TASK_PDF)
+    await pg.get_by_text('DXF detected').first.wait_for(timeout=30000); await pg.wait_for_timeout(700)
+async def a_gis_fields(pg):
+    vals = ['MARINA HEIGHTS', 'SE45_01', 'C8', '1', 'G, F1, M1', 'M4 Contracting']
+    boxes = pg.locator('main input[type=text], main input:not([type])').filter(visible=True)
+    for i, v in enumerate(vals):
+        b = boxes.nth(i); await move_click(pg, b, dwell=0.15); await b.fill(''); await pg.keyboard.type(v, delay=35)
+    await hl_union(pg, [boxes.nth(0), boxes.nth(5)], pad=14)
+async def a_gis_checks(pg):
+    await clear(pg)
+    await hl_union(pg, [pg.get_by_text('Source coordinate system').first, pg.get_by_text(re.compile('Strict mode')).first], pad=14)
+async def a_gis_submit(pg):
+    await clear(pg); await move_click(pg, pg.get_by_role('button', name='Prepare for GIS')); await pg.wait_for_timeout(6000)
+    await hl(pg, pg.locator('main table tbody tr').first, pad=6)
+async def a_gis_job(pg):
+    await clear(pg); await move_click(pg, pg.locator('main table tbody tr').first); await pg.wait_for_timeout(3000)
+    await hl(pg, pg.get_by_text('Tool status').first, pad=14)
+async def a_gis_package(pg):
+    await clear(pg); await hl(pg, pg.get_by_text(re.compile('Download full package')).first, pad=12)
 
 ACTIONS = {k[2:]: v for k, v in globals().items() if k.startswith('a_')}
 

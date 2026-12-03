@@ -1,0 +1,93 @@
+1
+00:00:04,309 --> 00:00:08,406
+This video shows the life of a
+Non-Conformance Report, from raising it to closing
+
+2
+00:00:08,406 --> 00:00:08,558
+it.
+
+3
+00:00:09,021 --> 00:00:09,985
+Open the project.
+
+4
+00:00:11,896 --> 00:00:18,109
+Go to QA/QC and select the NCR card.
+Non-Conformance Reports are raised by the QA/QC
+
+5
+00:00:18,109 --> 00:00:18,479
+team.
+
+6
+00:00:21,548 --> 00:00:23,685
+Select New NCR to open the form.
+
+7
+00:00:24,478 --> 00:00:28,563
+Enter a clear subject and a description,
+choose the discipline and the priority,
+
+8
+00:00:28,563 --> 00:00:30,248
+then add photos if you have them.
+
+9
+00:00:58,000 --> 00:01:01,541
+Select Create NCR. The record is created
+with the status Open.
+
+10
+00:01:05,303 --> 00:01:08,298
+The responsible party opens the record and
+writes the response.
+
+11
+00:01:09,328 --> 00:01:12,010
+They write what was done, and select
+Submit response.
+
+12
+00:01:20,142 --> 00:01:25,684
+The record now waits for QA/QC. QA/QC can
+confirm and close it, or reject it with a
+
+13
+00:01:25,684 --> 00:01:29,290
+written reason, which reopens it for
+another response.
+
+14
+00:01:29,751 --> 00:01:34,197
+Here I wrote the response and the
+confirmation with the same test account, so the
+
+15
+00:01:34,197 --> 00:01:38,533
+system refuses. The person who responds
+can never confirm their own response. A
+
+16
+00:01:38,533 --> 00:01:42,815
+different QA/QC person must sign off, and
+then the record closes and shows who
+
+17
+00:01:42,815 --> 00:01:44,077
+confirmed it, and when.
+
+18
+00:01:44,538 --> 00:01:48,114
+Use Download PDF to save a formatted copy
+of the full record.
+
+19
+00:01:48,575 --> 00:01:53,248
+Work and Material Inspection Requests
+follow the same pattern, in the other
+
+20
+00:01:53,248 --> 00:01:56,737
+direction. See the QA/QC tutorials in Help
+and training.

@@ -11,7 +11,7 @@ import {
   type HelpArticle, type HelpCategoryKey,
 } from '../content/help';
 import { LEARNING_PATH, getDifficulty } from '../content/help/learning';
-import { INTRO_VIDEO, VIDEO_CHAPTERS, formatDuration } from '../content/help/video';
+import { INTRO_VIDEO, TASK_VIDEOS, VIDEO_CHAPTERS, formatDuration } from '../content/help/video';
 import { ROLE_GUIDE_SLUGS } from '../content/help/role-guides';
 import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
 import { useLearningProgress } from '../lib/learning-progress';
@@ -309,6 +309,25 @@ function LearningCenterHome({
             </div>
           ))}
         </div>
+      </section>
+
+      <section aria-labelledby="lc-tasks" className="space-y-4">
+        <h2 id="lc-tasks" className="text-lg font-semibold text-ink-100">Task videos</h2>
+        <p className="text-sm text-ink-300">Short videos that show one task from start to finish.</p>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {TASK_VIDEOS.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => onOpenArticle(t.articleSlugs[0])}
+                className="panel w-full text-left p-4 space-y-2 hover:border-base-500 focus-visible:outline focus-visible:outline-2"
+              >
+                <div className="text-sm font-medium text-ink-100">{t.title}</div>
+                <div className="text-xs text-ink-500">Video · {formatDuration(t.durationSeconds)} · English subtitles</div>
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {recentArticles.length > 0 && (

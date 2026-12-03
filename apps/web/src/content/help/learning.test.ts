@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ALL_HELP_ARTICLES, HELP_CATEGORIES, HELP_CATEGORY_LABELS, getArticle, searchHelpArticles } from './index';
 import { LEARNING_PATH, getDifficulty, readingMinutes } from './learning';
-import { VIDEO_CHAPTERS } from './video';
+import { TASK_VIDEOS, VIDEO_CHAPTERS, getTaskVideo } from './video';
 
 const SCREENS = path.resolve(__dirname, '../../../public/learning/screens');
 
@@ -63,5 +63,15 @@ describe('Learning Center search', () => {
   it('returns nothing for an empty query and for nonsense', () => {
     expect(searchHelpArticles('   ')).toEqual([]);
     expect(searchHelpArticles('zzzxqv')).toEqual([]);
+  });
+
+  it('task videos point to real tutorials and real files', () => {
+    const pub = path.resolve(__dirname, '../../../public');
+    for (const t of TASK_VIDEOS) {
+      for (const slug of t.articleSlugs) expect(getArticle(slug), `${t.id}: ${slug}`).toBeTruthy();
+      for (const f of [t.src, t.captions, t.poster]) expect(fs.existsSync(path.join(pub, f)), f).toBe(true);
+      expect(t.durationSeconds).toBeGreaterThan(30);
+      expect(getTaskVideo(t.articleSlugs[0])?.id).toBe(t.id);
+    }
   });
 });

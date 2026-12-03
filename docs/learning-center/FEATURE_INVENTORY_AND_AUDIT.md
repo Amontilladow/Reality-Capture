@@ -44,9 +44,21 @@ Featured walkthrough with player; learning path with progress; recently viewed; 
 Files in `apps/web/public/learning/`: `reality-capture-walkthrough.mp4` (20.5 MB), `.en.srt`, `.en.vtt`, poster JPG. Rebuild with `tools/learning-video` (see its README). Chapters: Introduction 0:04, Dashboard and navigation 0:28, Site drawings 1:11, Issues/RFIs/QA-QC 2:43, Models/GIS/reports 3:19, Getting help 4:31.
 Sign-in happens behind the title card, so credentials never appear on screen. All data is synthetic.
 
+## 5a. Task videos (added 2026-12-03)
+
+| Video | Length | Embedded in |
+|---|---|---|
+| How to register a drawing | 1:19 | Registering a single drawing |
+| How to raise and close an NCR | 1:57 | Raising a QA/QC record; Responding, confirming and closing |
+| How to run a GIS check | 1:15 | Running a GIS check |
+
+Files are in `apps/web/public/learning/tasks/` (MP4, WebVTT, SRT, poster). They appear on each tutorial page, as a "Video" badge on cards, and in a "Task videos" section on the Learning Center home.
+Accuracy notes: (1) Auto-read of drawing title blocks needs the AI provider, which was not available in the recording environment, so the video shows manual entry and says auto-fill may apply. (2) The app blocks a user from confirming their own NCR response; the test environment has one account, so the video shows that refusal and explains the rule instead of showing a closed NCR. The QA/QC tutorial now documents the rule. (3) The GIS sample file is a deliberately defective synthetic DXF, so its job ends "Blocked".
+Not produced: an "Import a drawing package" video (needs a prepared ZIP).
+
 ## 6. QA executed
 
-1. Web unit tests: 38 files, 216 tests, all passed (includes 11 new Learning Center tests).
+1. Web unit tests: 39 files, 224 tests, all passed (includes 19 Learning Center tests).
 2. TypeScript: 0 errors. ESLint on changed files: clean. `vite build`: succeeded.
 3. Runtime check at 1920x1080, 820x1180 and 390x844: landing, video metadata (duration 300.96 s, one subtitle track, no autoplay), no horizontal overflow, zero console errors, zero HTTP 4xx/5xx.
 4. Search, open article, mark complete, Next navigation: passed (desktop). Play, captions showing, chapter seek: passed.

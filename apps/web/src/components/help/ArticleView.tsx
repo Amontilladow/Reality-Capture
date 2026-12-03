@@ -3,7 +3,8 @@ import { Alert } from '../ui/Alert';
 import type { HelpArticle } from '../../content/help';
 import { getRelatedArticles } from '../../content/help';
 import { DIFFICULTY_LABELS, getDifficulty, readingMinutes } from '../../content/help/learning';
-import { VIDEO_CHAPTERS } from '../../content/help/video';
+import { VIDEO_CHAPTERS, formatDuration, getTaskVideo } from '../../content/help/video';
+import { HelpVideoPlayer } from './HelpVideoPlayer';
 import { slugifySectionTitle } from './article-sections';
 
 // Renders the brief's 16-field article template: but only the fields a
@@ -22,6 +23,7 @@ interface ArticleViewProps {
 export function ArticleView({ article, onOpenArticle, completed, onToggleCompleted, previous, next, onBackToLearningCenter, onWatchChapter }: ArticleViewProps) {
   const related = getRelatedArticles(article);
   const level = getDifficulty(article);
+  const taskVideo = getTaskVideo(article.slug);
   const chapter = article.videoChapter ? VIDEO_CHAPTERS.find((c) => c.id === article.videoChapter) : undefined;
 
   return (
@@ -44,6 +46,13 @@ export function ArticleView({ article, onOpenArticle, completed, onToggleComplet
           )}
         </div>
       </header>
+
+      {taskVideo && (
+        <section aria-label="Task video" className="space-y-2">
+          <div className="field-label">Watch: {taskVideo.title} · {formatDuration(taskVideo.durationSeconds)}</div>
+          <HelpVideoPlayer key={taskVideo.id} video={taskVideo} compact />
+        </section>
+      )}
 
       {article.notYetAvailable && (
         <Alert tone="warning" title="Not yet available">
