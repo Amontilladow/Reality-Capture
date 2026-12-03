@@ -105,3 +105,10 @@ NOT TESTED: any real request from any real crawler or with any crawler user-agen
 4. `/404.html` and `/app-shell.html` carry `X-Robots-Tag: noindex, nofollow` and a noindex meta tag when served directly.
 5. Web-vitals telemetry is not started for an anonymous visitor on a public marketing page. Application, auth and token routes keep it. Application monitoring is not disabled globally.
 6. Self-hosted fonts, lazy-loaded IBM Plex Mono and the HSTS policy (`max-age=31536000; includeSubDomains`, no preload) are unchanged.
+
+## 7. Release candidate additions (merge with production main 9a55688)
+
+1. Merged current production main; `index.html` resolved in favour of the generated per-page head (www canonical and JSON-LD now generated); static `public/sitemap.xml` removed in favour of the generated one.
+2. robots.txt allows the public render resources (`/assets/`, favicons, manifest, OG image, logo, hero images) for search and retrieval crawlers, as production's current robots.txt does; training crawlers stay blocked.
+3. Google Calendar OAuth return fixed: API redirects to `/projects/workforce`, web keeps `/workforce` as a query-preserving redirect, the Workforce page opens on the schedule tab when `?calendar=` is present.
+4. Full review, Blueprint plan, deployment sequence and rollback: `PRODUCTION_RELEASE_REVIEW.md`.
