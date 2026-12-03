@@ -42,7 +42,12 @@ export class AuditController {
     return { data: rows, meta: { page, perPage }, error: null };
   }
 
+  // Phase 2: this route previously had no role restriction and sat outside ProjectAccessGuard's
+  // route pattern, so any authenticated company user could read any project's audit log.
+  // Now covered by ProjectAccessGuard (singular "/project/" pattern) and restricted to the same
+  // minimum role as the company-wide audit list above.
   @Get('project/:projectId')
+  @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: 'Audit log for a specific project' })
   async forProject(
     @CurrentUser() user: AuthenticatedUser,

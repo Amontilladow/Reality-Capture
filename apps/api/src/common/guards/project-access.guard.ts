@@ -6,7 +6,8 @@ import { ProjectAccessService, UUID_PATTERN } from '../authorization/project-acc
 // Matches the project segment of every authenticated project-scoped route:
 //   /api/v1/projects/:projectId/...   (every module controller)
 //   /api/v1/projects/:id/...          (ProjectsController's own routes)
-const PROJECT_ROUTE = /\/projects\/:(projectId|id)(?:\/|$)/;
+//   /api/v1/audit/project/:projectId  (singular; Phase 2: previously outside the guard)
+const PROJECT_ROUTE = /\/projects?\/:(projectId|id)(?:\/|$)/;
 
 // Baseline project-level read/write boundary (security remediation Phase 1).
 // Applied to every project-scoped route by default, so a newly added module

@@ -61,6 +61,7 @@ import { ProjectPermissionGuard } from './common/guards/project-permission.guard
 import { CategoryActionGuard } from './common/guards/category-action.guard';
 import { TenancyGuard } from './common/guards/tenancy.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
+import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
 import { SiteRoleRestrictionGuard } from './common/guards/site-role-restriction.guard';
 import { SubcontractorRfiAccessGuard } from './common/guards/subcontractor-rfi-access.guard';
 import { SectionSevenViewOnlyGuard } from './common/guards/section-seven-view-only.guard';
@@ -176,6 +177,8 @@ import gmailConfig from './config/google-gmail.config';
     // Baseline project boundary: membership (or an all-projects management
     // role) is required for any /projects/:projectId/... route. Rolled out in
     // PROJECT_ACCESS_MODE=log first; see ProjectAccessGuard.
+    // Phase 2: malformed project ids get HTTP 400 here, before ProjectAccessGuard.
+    { provide: APP_GUARD, useClass: ProjectIdFormatGuard },
     { provide: APP_GUARD, useClass: ProjectAccessGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     // Membership-based sibling to RolesGuard's weight threshold; see
