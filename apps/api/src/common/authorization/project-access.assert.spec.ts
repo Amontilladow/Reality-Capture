@@ -5,10 +5,11 @@ import { WorkspaceController } from '../../modules/workspace/workspace.controlle
 import { MessagingController } from '../../modules/messaging/messaging.controller';
 import { ActivitiesController } from '../../modules/workforce/activities/activities.controller';
 import type { DatabaseService } from '../../database/database.service';
+import type { AuthenticatedUser, CompanyRole } from '@engineeringos/types';
 
 const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const P2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const user = (role: string) => ({ id: 'u1', companyId: 'c1', companyRole: role, email: 'u@x', firstName: 'a', lastName: 'b', pendingApproval: false });
+const user = (role: string): AuthenticatedUser => ({ id: 'u1', companyId: 'c1', companyRole: role as CompanyRole, email: 'u@x', firstName: 'a', lastName: 'b', pendingApproval: false });
 
 // Fake tenant SQL: answers the membership query and the project-exists query.
 function service(mode: string, opts: { member?: string[]; exists?: string[] } = {}) {
