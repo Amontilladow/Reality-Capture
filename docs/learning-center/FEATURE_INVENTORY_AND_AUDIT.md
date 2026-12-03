@@ -75,3 +75,17 @@ Not executed: automated end-to-end suite in CI, screen-reader audit, cross-brows
 5. BuildLens pages show empty states in the video (no captures were seeded).
 6. Narration is synthetic (offline Piper voice); replace with a human recording if preferred.
 7. Version 2 (2026-12-03) adds on-screen step captions and richer demo data (9 issues, 4 RFIs). The GIS job's package download highlight and the revision-history highlight are missing in the recording.
+
+## 5b. Verification pass: Issues, Snagging and RFI (2026-12-03)
+
+Method: each flow was walked against a local build of main with synthetic data, and the RFI actions were cross-checked in `RfiDetailPage.tsx` and `rfis.service.ts`.
+
+Corrected:
+1. Issues: Title, Deadline and Discipline are required (articles said Deadline and Discipline were optional). Button is "New issue", not "+ New issue". Evidence is added with "Attach a capture". Status is advanced with the "Move to" button through Open, Under review, Assigned, In progress, Waiting for information, Resolved, Closed. Edit, email, forward, reminder and PDF/Excel export live under "More actions".
+2. Snagging: button is "New snag item"; submit label is "Create snag item"; building, level and room are cascading pickers.
+3. RFI: button is "New RFI" and submit is "Create RFI"; Subject, Question and Discipline are required; new RFIs start as Open (no draft step; the Submit button only appears for legacy drafts); closing needs the "Closing as…" party; review uses "Submit for review", "Approve & close", "Reject" and "Send back".
+
+Not verified or still open:
+1. Snag fixed/verify and issue close on a full evidence path were checked from code and labels only, not recorded end to end.
+2. SharePoint and Workforce modules have no tutorials. They remain a documented gap; no article was written because the flows were not walked.
+3. The RFI Subcontractor register (external access, "Generate link") is not yet covered by an article.
