@@ -41,7 +41,9 @@ export class CalendarIntegrationController {
     const redirectTo = (outcome: 'connected' | 'declined' | 'failed') => ({
       url: returnTo === 'calendar'
         ? `${frontendUrl}/projects/my-calendar?calendar=${outcome}&provider=google_calendar`
-        : `${frontendUrl}/workforce?calendar=${outcome}`,
+        // The Workforce page is the application route /projects/workforce. (This used to be
+        // /workforce, which is not an application route, so the outcome was lost.)
+        : `${frontendUrl}/projects/workforce?calendar=${outcome}`,
       statusCode: HttpStatus.FOUND,
     });
 

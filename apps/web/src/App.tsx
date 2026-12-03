@@ -6,6 +6,7 @@ import { LogoMark } from './components/ui/LogoMark';
 import { useSessionBootstrap } from './lib/useSessionBootstrap';
 import { useAppFonts } from './lib/useAppFonts';
 import { useWebVitalsGate } from './lib/useWebVitalsGate';
+import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
 import { useAuthStore } from './store/auth.store';
 
 // The public landing page and login are the first screen for signed-out
@@ -133,6 +134,8 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/signup" element={<SelfSignup />} />
+        {/* Legacy OAuth return path; see components/LegacyWorkforceRedirect.tsx */}
+        <Route path="/workforce" element={<LegacyWorkforceRedirect />} />
         <Route path="/register-company" element={<RegisterCompany />} />
 
         {/* No M4OS account, no session; the opaque token in the URL

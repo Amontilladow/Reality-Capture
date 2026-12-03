@@ -70,7 +70,7 @@ function allowed(groups, agent, url) {
 }
 const groups = parseRobots(robots);
 const PUBLIC = ['/', '/product'];
-const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/404.html', '/assets/index.js'];
+const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/404.html', '/workforce', '/projects/abc/assets/'];
 for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'ChatGPT-User', 'Claude-User', 'SomeOtherBot']) {
   check(`robots: ${bot} may crawl public pages`, PUBLIC.every((u) => allowed(groups, bot, u)));
   check(`robots: ${bot} blocked from private/draft paths`, PRIVATE.every((u) => !allowed(groups, bot, u)), PRIVATE.filter((u) => allowed(groups, bot, u)).join(' '));
