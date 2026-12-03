@@ -7,13 +7,14 @@
  * ceiling is a code change that goes through review, so a migration can only run in the release that
  * explicitly raises it. Files at or below the ceiling behave exactly as before.
  *
+ * 108 = engineering_library_and_private_vault (additive: six new tables, no existing data touched; released 3 Dec 2026).
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
- * separately, after 107, under its own approval). 108 and above stay HELD until a reviewed change raises
+ * separately, after 107, under its own approval). 109 and above stay HELD until a reviewed change raises
  * the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 107;
+export const APPROVED_MIGRATION_CEILING = 108;
 
-/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 108 stays above the ceiling. */
+/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 109 and above stay above the ceiling. */
 export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);
 
 export function migrationNumber(filename: string): number {
