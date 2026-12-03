@@ -56,6 +56,9 @@ describe('SessionRevocationService', () => {
       await expect(svc.denyFutureAccess('user-1')).resolves.toBe(true);
       expect(setMock).toHaveBeenCalledTimes(2);
     });
+    it('uses the exact alert tag that the operations alert rule matches', () => {
+      expect(REDIS_INVALIDATION_ALERT).toBe('SECURITY_ALERT[redis-session-invalidation-failed]');
+    });
     it('never throws when every attempt fails: returns false and logs one ERROR line with the alert tag', async () => {
       const { svc } = makeService();
       const err = jest.spyOn((svc as any).logger, 'error').mockImplementation(() => undefined);

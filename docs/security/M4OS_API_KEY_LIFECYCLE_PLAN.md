@@ -112,7 +112,7 @@ Status: PLAN FOR APPROVAL. No code, migration or configuration for this plan has
 
 7.4 The owner-status check adds one join to the API-key lookup. Expected cost is a primary-key lookup; it will be measured the way the session check was.
 
-## 8. Decisions needed before implementation
+## 8. Decisions (Q1 to Q6 answered by the owner on 3 December 2026, 11:14; see section 9)
 
 Q1 Confirm that the owner of a key is its creator by default and may be transferred only to an active Company Admin or Super Admin.
 
@@ -125,3 +125,52 @@ Q4 Confirm that no sunset date is set for legacy keys in this rollout, and that 
 Q5 Who may transfer ownership: Super Admin and Company Admin (proposed), or Super Admin only.
 
 Q6 Approve a new migration 108 and its place in a third release, after 107.
+
+## 9. Approved decisions and implementation plan (plan only; nothing implemented)
+
+9.1 Approved policy. Q1 creator owns the key by default; transfer only to an active Company Admin or Super Admin. Q2 maximum validity 365 days; longer only by a documented, owner-approved exception. Q3 rotation overlap default 72 hours, maximum 30 days. Q4 no legacy-key sunset in this rollout; any sunset proposal returns as a separate decision. Q5 Company Admin and Super Admin may transfer ownership. Q6 migration 108 is a separate third release (Gate C).
+
+9.2 Authorisation boundary. Nothing in this section is implemented. Migration 108 is not written to the migrations directory, not applied anywhere, and not run on the scratch database until the owner authorises Gate C by name.
+
+9.3 Exception mechanism for validity above 365 days (new design point, needs your confirmation in the Gate C package). Recommendation: the API refuses any `expiresAt` beyond 365 days from creation for every role. An exception is recorded, not self-served: a Super Admin may set a longer expiry only by supplying a written `expiryExceptionReason` and an owner-approval reference; both are stored on the key (two nullable columns in migration 108) and written to the audit log. Company Admin cannot grant exceptions. Without a reference the request fails with 422.
+
+9.4 Implementation sequence after Gate C approval, each step a separate commit with its tests.
+1. Migration 108 (additive, idempotent): owner_user_id, expires_at, revoked_reason, rotated_from_key_id, lifecycle_enforced, expiry_exception_reason, expiry_exception_ref; backfill owner_user_id from created_by; legacy rows get lifecycle_enforced = false and expires_at NULL.
+2. Key creation: default expires_at = now + 365 days; cap at 365 unless 9.3 applies; owner = creator.
+3. Validation at use: reject expired keys; reject enforced keys whose owner is inactive or no longer holds an administration role (database check, no cache; same pattern as session freshness).
+4. Same-transaction revocation: owner deactivation and owner role demotion revoke the owner's enforced keys in the same transaction as the change; revoked_reason recorded.
+5. Ownership transfer endpoint (Company Admin and Super Admin; target active and eligible, same company), audit logged.
+6. Rotation endpoint: successor created with the same project scopes; predecessor keeps working for the overlap (default 72 h, maximum 30 d), then expires; one rotation per key.
+7. API_KEY_LIFECYCLE_MODE=off|log|enforce, default log. Legacy keys are never expired or revoked by the lifecycle in this rollout in any mode (only logged).
+8. Operator runbook: list of legacy keys, owner assignment, rotation schedule.
+
+9.5 Rollback. Code: revert the commits; the new columns are nullable or defaulted and ignored by the previous code. Migration 108 down-script is prepared but not authorised to run. Mode `off` disables enforcement instantly without a deploy.
+
+## 10. Test matrix (real PostgreSQL, disposable local database, synthetic data)
+
+Each row must pass with Redis running and with Redis stopped, in modes log and enforce unless stated. IDs are stable so the Gate C evidence can cite them.
+
+LC-01 Create without expiry: expires_at = creation + 365 days (boundary exact to the second).
+LC-02 Create with 30 days: honoured.
+LC-03 Create with 366 days by Company Admin: 422. By Super Admin without reason and reference: 422. With both: accepted, columns stored, audit row written.
+LC-04 Use before expiry: 200. At expiry second and after: 401 KEY_EXPIRED (enforced keys only).
+LC-05 Legacy key (lifecycle_enforced false, expires_at NULL): never rejected for expiry in any mode.
+LC-06 Owner deactivated: all enforced keys revoked in the same transaction; next use 401; revoked_reason = OWNER_DEACTIVATED.
+LC-07 Owner demoted from Company Admin or Super Admin to any other role without prior transfer: enforced keys revoked; revoked_reason = OWNER_LOST_PRIVILEGE.
+LC-08 Transfer first, then demote: keys stay active under the new owner.
+LC-09 Transfer to: inactive user, non-administrator, another company, the same owner: each refused (422 or 403 as specified).
+LC-10 Transfer by an ordinary administrator-less role (project_manager, engineering_manager, general_manager): 403.
+LC-11 Transfer by Company Admin and by Super Admin: allowed; audit row contains old owner, new owner, actor.
+LC-12 Rollback atomicity: a forced failure of the revocation statement rolls back the deactivation or demotion.
+LC-13 Defence in depth: owner role changed directly in the database; next use refused for an enforced key, allowed and logged for a legacy key in log mode.
+LC-14 Rotation: successor works at once, keeps project scopes and legacy_all or scoped setting; predecessor works during overlap and fails after.
+LC-15 Rotation overlap: omitted gives 72 h; 30 d accepted; above 30 d refused; zero or negative refused.
+LC-16 Second rotation of a key already rotated: 409.
+LC-17 Rotation of a revoked or expired key: refused.
+LC-18 Cross-tenant: administrator of company B cannot read, transfer, rotate or revoke company A keys (RLS and service checks); malformed UUIDs return 400.
+LC-19 Mode matrix: off changes nothing; log records would-be actions only; enforce acts. Legacy keys unchanged in all three.
+LC-20 Redis independence: every LC row above passes with Redis stopped.
+LC-21 Migration 108 on a database built from 001 to 105 plus 107: backfill correctness, defaults, second run is a no-op, down-script restores the prior shape. Migration 106 stays unexecuted.
+LC-22 Existing API-key tests and project-scope tests (mode enforce, log, off) unchanged and passing; no assertion edited.
+LC-23 Mutation controls: removing the expiry check, the owner-privilege check, or the same-transaction revocation each fails at least one named row.
+LC-24 Whole suite, type check, lint and build as in the Phase 2 report.

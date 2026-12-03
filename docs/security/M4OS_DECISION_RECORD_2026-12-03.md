@@ -226,3 +226,17 @@ Recommended answers, for your decision: Q1 yes. Q2 365 is the ceiling; a longer 
 ### 9.10 Production verification scripts: complete source for review
 
 Per your instruction nothing is to be run until you have reviewed the source. The three scripts are attached in full: `prod-verification/01_runtime_role_and_rls.sql`, `02_schema_fingerprint.sql`, `03_migration_state.sql`. Properties to check on review: each opens `BEGIN READ ONLY` and ends in `ROLLBACK`; they contain only `SELECT`, `\echo` and `WITH` statements; they read catalog metadata, `_migrations` filenames and timestamps, and (script 01 section D only) two row counts of `companies` that return 0 when row-level security is working; they read no application rows, tokens, keys or personal data; they take no credential and write nothing. Script 01 is run with the runtime credential.
+
+## 10. Update: third set of owner decisions (3 December 2026, 11:14)
+
+10.1 Accepted as intended local behaviour (not authorised for push, merge, deployment or migration): the audit role list including MEP and civil variants; the single-statement, no-cache freshness lookup; participant-only private DMs for every role including Super Admin; successful deactivation when Redis fails, with retries and the alert tag.
+
+10.2 R13 is a release blocker. Evidence in `M4OS_R13_DRIVER_COMPARISON.md`: reproduced on 3.4.9 and on 3.4.10; 4.0.0, 4.1.1 and 4.2.0 pass every scenario (bounded failure, no process-level event, recovery, no tenant leak). Full suite on 4.2.0 in a scratch copy equals the baseline. ESM-only driver needs a jest change. No dependency changed; no process-level handler added. Waiting for your review.
+
+10.3 API-key lifecycle: Q1 to Q6 approved as recommended; plan and test matrix LC-01 to LC-24 added to `M4OS_API_KEY_LIFECYCLE_PLAN.md` (sections 9 and 10). Plan only; migration 108 not written or run. One new design point for your confirmation: the exception mechanism for validity above 365 days (plan 9.3).
+
+10.4 Production verification scripts: not executed. Full source supplied for review; execution needs separate approval.
+
+10.5 Alert: definition, severity, destination options, owner and delivery test in `M4OS_REDIS_ALERT_DEFINITION.md`; tag pinned by a unit test. Destination and owner names need your input.
+
+10.6 Risk register: R13 is now a release blocker with a candidate fix and open compatibility items; R4 and the alert rule remain open.
