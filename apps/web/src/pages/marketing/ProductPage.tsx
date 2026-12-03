@@ -11,9 +11,9 @@ const PAGE = MARKETING_PAGES.find((p) => p.path === '/product')!;
 // docs/seo/FEATURE_VERIFICATION_MATRIX.md.
 const STEPS = [
   { name: 'Capture', body: 'Register 360° photos, standard photos and video against a building, level and precise location, not a loose folder of files. Every capture is tied to a place and a moment, so BuildLens can play back how a location changed over time.' },
-  { name: 'Coordinate', body: 'Issues, snags and RFIs live on the same floor plan as the capture that raised them. Drop a pin, assign an owner, set a deadline, and every open item stays on the drawing it belongs to.' },
-  { name: 'Resolve', body: 'Non-conformance reports move through a two-step close: issued, responded to, and confirmed by a different role. A Risk Engine scores exposure from real signals, and a person can assess or override every score.' },
-  { name: 'Report', body: 'Risk scores and progress reports are built from what actually happened on the project.' },
+  { name: 'Coordinate', body: 'Issues are pinned on the floor plan, with captures attached as evidence. Snags and RFIs are raised against the location or drawing they relate to. Assign an owner and set a deadline on each.' },
+  { name: 'Resolve', body: 'Non-conformance reports move through a two-step close: issued, responded to, then confirmed by a different person. A Risk Engine scores exposure from project records, and a person can assess or override a score.' },
+  { name: 'Report', body: 'Risk scores and progress reports are built from project records.' },
 ];
 
 export default function ProductPage() {
@@ -35,7 +35,7 @@ export default function ProductPage() {
             site captures, drawings, BIM models and open items connected to the building, level and location they
             belong to, for contractors and engineering teams.
           </p>
-          <p className="text-xs text-ink-500 mt-4">Last updated 2 December 2026</p>
+          <p className="text-xs text-ink-500 mt-4">Last updated 3 December 2026</p>
         </header>
 
         <section aria-labelledby="loop">

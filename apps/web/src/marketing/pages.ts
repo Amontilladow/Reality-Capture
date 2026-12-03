@@ -46,7 +46,7 @@ export const MARKETING_PAGES: MarketingPage[] = [
     description:
       'Reality Capture by M4OS is an engineering and construction technology platform that ties 360° site captures, drawings, BIM models, issues and RFIs to one location.',
     indexable: true,
-    lastModified: '2026-12-02',
+    lastModified: '2026-12-03',
     breadcrumb: [],
   },
   {
@@ -55,7 +55,7 @@ export const MARKETING_PAGES: MarketingPage[] = [
     description:
       'How Reality Capture by M4OS works: capture, coordinate, resolve and report on construction sites, with every record tied to a building, level and location.',
     indexable: true,
-    lastModified: '2026-12-02',
+    lastModified: '2026-12-03',
     breadcrumb: ['Platform overview'],
   },
   {

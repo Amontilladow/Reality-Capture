@@ -33,7 +33,7 @@ function Hero() {
         <h1 className="text-4xl sm:text-5xl font-light tracking-tight leading-[1.1]">Site documentation and BIM coordination for construction teams.</h1>
         <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-6">
           Reality Capture by M4OS is an engineering and construction technology platform. It ties 360° photos,
-          drawings, BIM models, issues, snags and RFIs to the exact building, level and location they belong to,
+          drawings, BIM models, issues, snags and RFIs to the building, level and location they belong to,
           so site and office teams work from the same record.
         </p>
         <div className="flex flex-wrap items-center gap-4 mt-8">
@@ -97,7 +97,7 @@ function Capabilities() {
           <p className="text-sm text-ink-300 leading-relaxed">
             Register 360° photos, standard photos, and video against a building, level, and precise
             location, not a loose folder of files. Every capture is tied to a place and a moment, so
-            BuildLens can play back exactly how a location changed over time.
+            BuildLens can play back how a location changed over time.
           </p>
           <div className="mt-auto pt-6 flex flex-wrap items-end gap-x-2 gap-y-2">
             <span className="text-6xl font-light tracking-tight leading-none">360°</span>
@@ -114,14 +114,14 @@ function Capabilities() {
       <div id="coordinate" className="scroll-mt-6 min-w-0">
         <DashCard title="Coordinate" tone="noir" className="h-full">
           <p className="text-sm text-on-noir/80 leading-relaxed mb-4">
-            Issues, snags, and RFIs live on the same floor plan as the capture that raised them. Drop a
-            pin, assign an owner, set a deadline, and every open item stays on the drawing it belongs to.
+            Issues are pinned on the floor plan, with captures attached as evidence. Snags and RFIs are
+            raised against the location or drawing they relate to. Assign an owner and set a deadline on each.
           </p>
           <NoirList
             empty=""
             items={[
               { key: 'i', title: 'Issues', meta: 'Pinned to a drawing, with an owner and deadline', icon: <Glyph name="flag" />, state: 'flag' },
-              { key: 's', title: 'Snags', meta: 'Fixed, then verified on site', icon: <Glyph name="check" />, state: 'idle' },
+              { key: 's', title: 'Snags', meta: 'Fixed, then verified', icon: <Glyph name="check" />, state: 'idle' },
               { key: 'r', title: 'RFIs', meta: 'Raised against a drawing, then answered', icon: <Glyph name="doc" />, state: 'idle' },
             ]}
           />
@@ -131,9 +131,9 @@ function Capabilities() {
       <div id="resolve" className="scroll-mt-6 min-w-0">
         <DashCard title="Resolve" className="h-full">
           <p className="text-sm text-ink-300 leading-relaxed">
-            Non-conformance reports move through a real two-step close: issued, responded to, and
-            confirmed by a different role. An automated Risk Engine scores exposure from real signals,
-            and a human can assess or override every score.
+            Non-conformance reports move through a two-step close: issued, responded to, then
+            confirmed by a different person. A Risk Engine scores exposure from project records,
+            and a person can assess or override a score.
           </p>
           <div className="mt-auto pt-4">
             <RadialGauge value={14} max={25} label="Illustrative risk score" caption="of 25" />
@@ -147,9 +147,9 @@ function Capabilities() {
 
 const WORKFLOW_STEPS = [
   { label: 'Capture', body: '360° photos, standard photos, and video, registered against a precise location.', cls: 'bg-ink-100 text-base-800' },
-  { label: 'Coordinate', body: 'Issues, snags, and RFIs raised against the same drawing and location.', cls: 'bg-sun text-noir' },
-  { label: 'Resolve', body: 'A two-step close: responded to, then confirmed by a different role.', cls: 'dash-stripes border border-base-600 text-ink-100' },
-  { label: 'Report', body: 'Risk scores and progress reports built from what actually happened.', cls: 'border border-ink-500/50 text-ink-100' },
+  { label: 'Coordinate', body: 'Issues, snags, and RFIs raised against the drawing and location they relate to.', cls: 'bg-sun text-noir' },
+  { label: 'Resolve', body: 'A two-step close: responded to, then confirmed by a different person.', cls: 'dash-stripes border border-base-600 text-ink-100' },
+  { label: 'Report', body: 'Risk scores and progress reports built from project records.', cls: 'border border-ink-500/50 text-ink-100' },
 ];
 
 function WorkflowSequence() {
@@ -172,7 +172,7 @@ function WorkflowSequence() {
 }
 
 const FAQ = [
-  { q: 'What is Reality Capture by M4OS?', a: 'Reality Capture by M4OS is an engineering and construction technology platform for site documentation, BIM coordination and issue tracking. Every capture, issue and inspection is tied to the building, level and location it belongs to.' },
+  { q: 'What is Reality Capture by M4OS?', a: 'Reality Capture by M4OS is an engineering and construction technology platform for site documentation, BIM coordination and issue tracking. Captures, issues and snags are linked to the building, level and location they relate to.' },
   { q: 'Who develops Reality Capture by M4OS?', a: 'It is developed by M4OS.' },
   { q: 'Who is it for?', a: 'Contractors and engineering teams that run construction projects, including site engineers, BIM and coordination teams and project managers.' },
   { q: 'Is it photogrammetry or 3D scanning software?', a: 'No. It does not create 3D models from photographs or process laser scans. It organises photos, 360° imagery, video, drawings, BIM models and site issues so teams can find and act on them by location.' },
