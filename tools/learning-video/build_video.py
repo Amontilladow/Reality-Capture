@@ -395,6 +395,36 @@ async def a_gis_job(pg):
 async def a_gis_package(pg):
     await clear(pg); await hl(pg, pg.get_by_text(re.compile('Download full package')).first, pad=12)
 
+
+async def a_imp_open(pg):
+    await clear(pg); await ensure_group(pg, 'Project', 'Site drawings')
+    await move_click(pg, link(pg, 'Site drawings').first); await pg.get_by_text('Register overview').wait_for(timeout=15000); await settle(pg)
+    await move_click(pg, pg.get_by_role('button', name='Import package').first); await pg.wait_for_timeout(900)
+async def a_imp_drop(pg):
+    await hl(pg, pg.locator('#import-source'), pad=10); await asyncio.sleep(1.5); await clear(pg)
+    await pg.locator('[role=dialog] input[type=file]').first.set_input_files(TASK_PDF); await pg.wait_for_timeout(1200)
+async def a_imp_start(pg):
+    await move_click(pg, pg.get_by_role('button', name='Start import')); await pg.wait_for_timeout(1500)
+async def a_imp_batch(pg):
+    await pg.get_by_text('Completed').first.wait_for(timeout=60000); await pg.wait_for_timeout(500)
+    await hl(pg, pg.get_by_text(re.compile(r'\d+ PDFs')).first, pad=12)
+async def a_imp_queue(pg):
+    await clear(pg); await move_click(pg, pg.get_by_role('button', name=re.compile('Review Queue'))); await pg.wait_for_timeout(1500)
+    await hl(pg, pg.get_by_text('Needs review').first, pad=12)
+async def a_imp_fill(pg):
+    await clear(pg)
+    card = pg.locator('[role=dialog]').get_by_text('Review notes (required)').first
+    nums = pg.locator('[role=dialog] input').filter(visible=True)
+    # first card: number, title, revision, notes
+    number = (await nums.nth(0).input_value()).strip()
+    title = {'A': 'Level 3 General Arrangement', 'S': 'Level 3 Slab Reinforcement', 'M': 'Level 3 HVAC Ductwork Layout'}.get(number.split('-')[1] if '-' in number else '', number)
+    await move_click(pg, nums.nth(1), dwell=0.15); await nums.nth(1).fill(''); await pg.keyboard.type(title, delay=35)
+    await move_click(pg, nums.nth(2), dwell=0.15); await nums.nth(2).fill(''); await pg.keyboard.type('A', delay=60)
+    await move_click(pg, nums.nth(3), dwell=0.15); await pg.keyboard.type('Checked against the title block: correct.', delay=30)
+async def a_imp_confirm(pg):
+    await move_click(pg, pg.get_by_role('button', name='Confirm').first); await pg.wait_for_timeout(2500)
+    await hl(pg, pg.get_by_role('tab', name=re.compile('Review Queue')).or_(pg.get_by_role('button', name=re.compile('Review Queue'))).first, pad=10)
+
 ACTIONS = {k[2:]: v for k, v in globals().items() if k.startswith('a_')}
 
 # ───────────────────────── recording ─────────────────────────

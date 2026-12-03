@@ -47,6 +47,7 @@ const taskVideo = (id: string, title: string, durationSeconds: number, articleSl
 
 export const TASK_VIDEOS: TaskVideo[] = [
   taskVideo('register-a-drawing', 'How to register a drawing', 79, ['registering-a-drawing']),
+  taskVideo('import-a-drawing-package', 'How to import a drawing package', 81, ['importing-a-drawing-package', 'reviewing-flagged-imports']),
   taskVideo('raise-and-close-an-ncr', 'How to raise and close an NCR', 117, ['raising-a-qaqc-record', 'responding-to-and-closing-a-qaqc-record']),
   taskVideo('run-a-gis-check', 'How to run a GIS check', 75, ['running-a-gis-check']),
 ];
