@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { listApiKeys, createApiKey, revokeApiKey, type ApiKey } from '../lib/api-keys.api';
+import { listApiKeys, createApiKey, revokeApiKey, setApiKeyProjects, type ApiKey } from '../lib/api-keys.api';
+import { listProjects } from '../lib/projects.api';
 import {
   listWebhookEndpoints, createWebhookEndpoint, deleteWebhookEndpoint, setWebhookActive,
   listWebhookDeliveries, WEBHOOK_EVENT_TYPES, type WebhookEndpoint,
@@ -28,18 +29,57 @@ function SecretReveal({ label, secret }: { label: string; secret: string }) {
   );
 }
 
+// Phase 2: every API key is limited to the projects chosen here (owner decision: no unrestricted
+// company-wide access to project data). Keys created before this change are shown as company-wide
+// and can be converted by assigning projects.
+function ProjectPicker({ projects, selected, onChange }: {
+  projects: { id: string; name: string }[]; selected: string[]; onChange: (ids: string[]) => void;
+}) {
+  const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((p) => p !== id) : [...selected, id]);
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between">
+        <span className="field-label">Projects this key may read</span>
+        <button type="button" className="btn-ghost !px-2 !py-1 text-xs" onClick={() => onChange(selected.length === projects.length ? [] : projects.map((p) => p.id))}>
+          {selected.length === projects.length ? 'Clear all' : 'Select all'}
+        </button>
+      </div>
+      <div className="max-h-40 overflow-y-auto border border-base-700/60 rounded p-2 space-y-1">
+        {projects.length === 0 && <p className="text-xs text-ink-500">No projects yet.</p>}
+        {projects.map((p) => (
+          <label key={p.id} className="flex items-center gap-2 text-sm text-ink-100">
+            <input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggle(p.id)} />
+            {p.name}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ApiKeysSection() {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editSelected, setEditSelected] = useState<string[]>([]);
 
   const keysQuery = useQuery({ queryKey: ['api-keys'], queryFn: listApiKeys });
+  const projectsQuery = useQuery({ queryKey: ['api-key-projects'], queryFn: () => listProjects({ perPage: 100 }) });
+  const projects = (projectsQuery.data?.data ?? []).map((p) => ({ id: p.id, name: p.name }));
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id.slice(0, 8);
+
   const createMutation = useMutation({
-    mutationFn: () => createApiKey(name.trim()),
-    onSuccess: () => { setName(''); queryClient.invalidateQueries({ queryKey: ['api-keys'] }); },
+    mutationFn: () => createApiKey(name.trim(), selected),
+    onSuccess: () => { setName(''); setSelected([]); queryClient.invalidateQueries({ queryKey: ['api-keys'] }); },
   });
   const revokeMutation = useMutation({
     mutationFn: (keyId: string) => revokeApiKey(keyId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['api-keys'] }),
+  });
+  const projectsMutation = useMutation({
+    mutationFn: (keyId: string) => setApiKeyProjects(keyId, editSelected),
+    onSuccess: () => { setEditingKey(null); queryClient.invalidateQueries({ queryKey: ['api-keys'] }); },
   });
 
   return (
@@ -48,15 +88,17 @@ function ApiKeysSection() {
         <h2 className="text-sm font-semibold text-ink-100">Public API keys</h2>
         <p className="text-xs text-ink-500 mt-2">
           Authenticate read-only requests to projects, captures, issues and progress via the X-API-Key header.
+          A key can only read the projects you select.
         </p>
       </div>
 
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
+      <div className="space-y-3">
+        <div>
           <label className="field-label" htmlFor="apikey-name">Name</label>
           <input id="apikey-name" className="field-input" placeholder="e.g. Procore sync" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <button onClick={() => createMutation.mutate()} disabled={!name.trim() || createMutation.isPending} className="btn-primary">
+        <ProjectPicker projects={projects} selected={selected} onChange={setSelected} />
+        <button onClick={() => createMutation.mutate()} disabled={!name.trim() || selected.length === 0 || createMutation.isPending} className="btn-primary">
           {createMutation.isPending ? 'Generating…' : 'Generate key'}
         </button>
       </div>
@@ -68,16 +110,36 @@ function ApiKeysSection() {
       ) : (
         <div className="divide-y divide-base-700/60">
           {(keysQuery.data ?? []).map((k: ApiKey) => (
-            <div key={k.id} className="flex items-center justify-between py-2 text-sm">
-              <div>
-                <span className="text-ink-100">{k.name}</span>
-                <span className="text-ink-500 ml-2 text-xs font-mono">{k.keyPrefix}…</span>
-                {k.revokedAt && <span className="badge bg-base-700 text-ink-500 ml-2">Revoked</span>}
+            <div key={k.id} className="py-2 text-sm space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-ink-100">{k.name}</span>
+                  <span className="text-ink-500 ml-2 text-xs font-mono">{k.keyPrefix}…</span>
+                  {k.revokedAt && <span className="badge bg-base-700 text-ink-500 ml-2">Revoked</span>}
+                  {!k.revokedAt && k.projectAccess === 'legacy_all' && <span className="badge bg-base-700 text-danger ml-2">Company-wide (assign projects)</span>}
+                  {!k.revokedAt && k.projectAccess === 'scoped' && (
+                    <span className="text-ink-500 ml-2 text-xs">{k.projectIds.length} project{k.projectIds.length === 1 ? '' : 's'}: {k.projectIds.slice(0, 3).map(projectName).join(', ')}{k.projectIds.length > 3 ? '…' : ''}</span>
+                  )}
+                </div>
+                {!k.revokedAt && (
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => { setEditingKey(editingKey === k.id ? null : k.id); setEditSelected(k.projectIds); }} className="btn-ghost !px-2 !py-2">
+                      {k.projectAccess === 'legacy_all' ? 'Assign projects' : 'Manage projects'}
+                    </button>
+                    <button onClick={() => revokeMutation.mutate(k.id)} disabled={revokeMutation.isPending} className="btn-ghost !px-2 !py-2 text-danger">
+                      Revoke
+                    </button>
+                  </div>
+                )}
               </div>
-              {!k.revokedAt && (
-                <button onClick={() => revokeMutation.mutate(k.id)} disabled={revokeMutation.isPending} className="btn-ghost !px-2 !py-2 text-danger">
-                  Revoke
-                </button>
+              {editingKey === k.id && (
+                <div className="space-y-2">
+                  <ProjectPicker projects={projects} selected={editSelected} onChange={setEditSelected} />
+                  <button onClick={() => projectsMutation.mutate(k.id)} disabled={editSelected.length === 0 || projectsMutation.isPending} className="btn-primary">
+                    {projectsMutation.isPending ? 'Saving…' : 'Save projects'}
+                  </button>
+                  {projectsMutation.isError && <p className="field-error">{apiErrorMessage(projectsMutation.error)}</p>}
+                </div>
               )}
             </div>
           ))}

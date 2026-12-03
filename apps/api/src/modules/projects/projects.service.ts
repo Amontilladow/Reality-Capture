@@ -28,12 +28,14 @@ export class ProjectsService {
     @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
-  async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }) {
+  async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }, restrictToProjectIds?: string[] | null) {
     // Hybrid project-access policy: outside the management team, a user's list
     // is limited to projects they belong to (applied when PROJECT_ACCESS_MODE=enforce).
-    const visibleIds = caller && this.projectAccess
+    // Phase 2: restrictToProjectIds is an explicit list (an API key's project scope); it takes
+    // precedence over the user-based filter.
+    const visibleIds = restrictToProjectIds ?? (caller && this.projectAccess
       ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
-      : null;
+      : null);
     const page = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset = (page - 1) * perPage;
