@@ -1,6 +1,9 @@
 -- Manual rollback for migration 107 (NOT in the migrations directory, so the runner never applies it).
--- Run only with explicit owner approval. Old application code does not need this: it ignores the
--- new column and table, so a code rollback alone is enough in almost every case.
+-- Run only with explicit owner approval.
+-- WARNING (found in Phase 2 verification): application code that predates migration 107 ignores the new
+-- column and table, so it would treat a project-scoped key as COMPANY-WIDE. Rolling back the application
+-- WITHOUT this script therefore widens every scoped key. Whenever the code is rolled back, run at least
+-- docs/security/rollback/107_revoke_scoped_keys.sql first (or this whole script, whose first statement is the same).
 BEGIN;
 -- IMPORTANT: scoped keys have no meaning to code that predates migration 107, which treats every key
 -- as company-wide. Revoke them first so rolling back can never widen a key's reach. Re-issue keys
