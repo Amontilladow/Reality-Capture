@@ -1,5 +1,5 @@
 import { selectMigrations, migrationNumber, APPROVED_MIGRATION_CEILING, HELD_MIGRATION_NUMBERS } from './migration-selection';
-import { readdirSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 
 describe('selectMigrations (release control for the pre-deploy runner)', () => {
@@ -37,15 +37,17 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
 });
 
 describe('migration 108 (Engineering Library + Private Vault) release control', () => {
-  const pending = readdirSync(join(__dirname, 'pending-migrations'));
-  it('is staged outside the executed migrations folder, and the ceiling is untouched, so a deploy cannot run it', () => {
-    expect(pending).toEqual(['108_engineering_library_and_private_vault.sql']);
-    expect(readdirSync(join(__dirname, 'migrations')).some((f) => f.startsWith('108_'))).toBe(false);
-    expect(APPROVED_MIGRATION_CEILING).toBe(107);
+  const files = readdirSync(join(__dirname, 'migrations')).filter((f) => f.endsWith('.sql'));
+  it('is released: lives in the executed folder, nothing remains staged, and the ceiling is 108', () => {
+    expect(files.filter((f) => f.startsWith('108_'))).toEqual(['108_engineering_library_and_private_vault.sql']);
+    const staged = join(__dirname, 'pending-migrations');
+    expect(existsSync(staged) ? readdirSync(staged).filter((f) => f.endsWith('.sql')) : []).toEqual([]);
+    expect(APPROVED_MIGRATION_CEILING).toBe(108);
   });
-  it('would be HELD even if copied in without raising the ceiling, and runs only once the ceiling is raised to 108', () => {
-    const applied = new Set<string>();
-    expect(selectMigrations(pending, applied, 107).held).toEqual(pending);
-    expect(selectMigrations(pending, applied, 108).run).toEqual(pending);
+  it('runs once when pending, and is skipped when already applied; anything above 108 stays held', () => {
+    const f = '108_engineering_library_and_private_vault.sql';
+    expect(selectMigrations([f], new Set<string>()).run).toEqual([f]);
+    expect(selectMigrations([f], new Set([f])).run).toEqual([]);
+    expect(selectMigrations(['109_x.sql'], new Set<string>()).held).toEqual(['109_x.sql']);
   });
 });
