@@ -38,7 +38,7 @@ export class ApiKeysController {
 
   @Delete(':keyId')
   @ApiOperation({ summary: 'Revoke a Public API key' })
-  async revoke(@CurrentUser() u: AuthenticatedUser, @Param('keyId') keyId: string) {
+  async revoke(@CurrentUser() u: AuthenticatedUser, @Param('keyId', ParseUUIDPipe) keyId: string) {
     return { data: await this.svc.revoke(u.companyId, keyId, u.id), error: null };
   }
 }

@@ -45,9 +45,24 @@ CREATE INDEX IF NOT EXISTS idx_api_key_projects_project ON api_key_projects(proj
 ALTER TABLE api_key_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE api_key_projects FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON api_key_projects;
+-- CASE form from migration 052: an empty-string GUC on a reused pooled connection filters rows
+-- instead of raising "invalid input syntax for type uuid".
 CREATE POLICY tenant_isolation ON api_key_projects
-  USING (company_id = current_setting('app.current_company_id', true)::UUID)
-  WITH CHECK (company_id = current_setting('app.current_company_id', true)::UUID);
+  USING (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false
+              ELSE company_id = current_setting('app.current_company_id', true)::UUID END)
+  WITH CHECK (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false
+                   ELSE company_id = current_setting('app.current_company_id', true)::UUID END);
+
+-- Found while verifying Phase 2 against a real database: api_keys (migration 056) still has the
+-- unguarded form of this policy. The Public API key lookup runs under app.system_bypass on a pooled
+-- connection whose company GUC is '' after earlier tenant work, and PostgreSQL can evaluate the
+-- unguarded tenant policy first, failing the lookup with HTTP 500. The CASE form is identical when
+-- a company is set and returns no rows (instead of an error) when it is not. system_bypass (057)
+-- is untouched, so the key lookup keeps working exactly as designed.
+DROP POLICY IF EXISTS tenant_isolation ON api_keys;
+CREATE POLICY tenant_isolation ON api_keys
+  USING (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false
+              ELSE company_id = current_setting('app.current_company_id', true)::UUID END);
 
 DO $$
 BEGIN
