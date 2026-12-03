@@ -12,7 +12,10 @@ const read = (rel: string) => readFileSync(path.resolve(__dirname, rel), 'utf8')
 describe('render.yaml routing matches App.tsx', () => {
   const app = read('../App.tsx');
   const render = read('../../../../render.yaml');
-  const web = render.slice(render.indexOf('name: engineeringos-web'));
+  // Production service name, or the preview-only Blueprint's name (same routes and headers).
+  const start = render.search(/name: (engineeringos-web|m4os-seo-preview-web)\n/);
+  it('finds the static-site block in render.yaml', () => expect(start).toBeGreaterThan(-1));
+  const web = render.slice(start);
   const sources = [...web.matchAll(/source: (\S+)/g)].map((m) => m[1]);
 
   const appPaths = [...app.matchAll(/<Route path="([^"*]+)"/g)].map((m) => m[1]);
