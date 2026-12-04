@@ -68,6 +68,33 @@ export const MARKETING_PAGES: MarketingPage[] = [
     breadcrumb: ['Platform', 'Reality Capture'],
   },
   {
+    path: '/product/drawing-management',
+    title: 'Construction Drawing Management Software | M4OS',
+    description:
+      'Register and import construction drawings in M4OS, then pin issues and raise RFIs against them so site and office teams work from the same drawing.',
+    indexable: true,
+    lastModified: '2026-12-04',
+    breadcrumb: ['Platform', 'Drawing management'],
+  },
+  {
+    path: '/product/bim-coordination',
+    title: 'BIM and Construction Coordination Platform | M4OS',
+    description:
+      'Upload IFC models, explore them in 3D and connect issues to model elements in M4OS, so BIM and site teams share one record. BIM features are in beta.',
+    indexable: true,
+    lastModified: '2026-12-04',
+    breadcrumb: ['Platform', 'BIM coordination'],
+  },
+  {
+    path: '/product/construction-project-management',
+    title: 'Construction Project Management Software | M4OS',
+    description:
+      'M4OS manages the site side of construction projects: issues, snags, RFIs, QA/QC and progress reports. It does not replace scheduling or cost control.',
+    indexable: true,
+    lastModified: '2026-12-04',
+    breadcrumb: ['Platform', 'Project management'],
+  },
+  {
     // UNPUBLISHED DRAFT: contains owner-approval placeholders. It is not
     // built, routed or reachable (404) until the owner supplies and approves
     // the official company information.

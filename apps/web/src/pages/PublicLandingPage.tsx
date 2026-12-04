@@ -84,8 +84,11 @@ function WhatItIs() {
           <h3 className="text-base text-ink-100 mb-2">Learn more</h3>
           <p>
             Read the <Link to="/product" className="underline hover:text-ink-100">platform overview</Link> for how
-            capture, coordination, resolution and reporting fit together, or see the{' '}
-            <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>.
+            capture, coordination, resolution and reporting fit together, or see{' '}
+            <Link to="/product/drawing-management" className="underline hover:text-ink-100">construction drawing management</Link>,{' '}
+            <Link to="/product/bim-coordination" className="underline hover:text-ink-100">BIM and construction coordination</Link>,{' '}
+            <Link to="/product/construction-project-management" className="underline hover:text-ink-100">construction project management</Link>{' '}
+            and the <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>.
           </p>
         </div>
       </div>
