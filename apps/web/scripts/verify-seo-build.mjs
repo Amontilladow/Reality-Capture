@@ -79,7 +79,7 @@ for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 
 for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Bytespider', 'Meta-ExternalAgent', 'Applebot-Extended', 'AI2Bot', 'Amazonbot']) {
   check(`robots: training crawler ${bot} blocked everywhere`, [...PUBLIC, ...PRIVATE].every((u) => !allowed(groups, bot, u)));
 }
-for (const res of ['/assets/index-abc.js', '/assets/x.css', '/favicon.png', '/favicon.ico', '/apple-touch-icon.png', '/manifest.webmanifest', '/og-image.png', '/logo-mark.png', '/branding/reality-capture-hero-dark.webp', '/branding/reality-capture-hero-light.webp']) {
+for (const res of ['/assets/index-abc.js', '/assets/x.css', '/favicon.png', '/favicon.ico', '/favicon-48.png', '/favicon-144.png', '/apple-touch-icon.png', '/manifest.webmanifest', '/og-image.png', '/logo-mark.png', '/branding/reality-capture-hero-dark.webp', '/branding/reality-capture-hero-light.webp']) {
   check(`robots: render resource ${res} fetchable by Googlebot and Bingbot`, allowed(groups, 'Googlebot', res) && allowed(groups, 'Bingbot', res));
 }
 check('robots: training crawlers still blocked from render resources', ['GPTBot', 'ClaudeBot', 'Google-Extended'].every((b) => !allowed(groups, b, '/assets/x.js')));
