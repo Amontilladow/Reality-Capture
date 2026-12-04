@@ -1,6 +1,9 @@
 import type { ComponentType } from 'react';
 import PublicLandingPage from '../pages/PublicLandingPage';
 import ProductPage from '../pages/marketing/ProductPage';
+import DrawingManagementPage from '../pages/marketing/DrawingManagementPage';
+import BimCoordinationPage from '../pages/marketing/BimCoordinationPage';
+import ConstructionProjectManagementPage from '../pages/marketing/ConstructionProjectManagementPage';
 import RealityCapturePage from '../pages/marketing/RealityCapturePage';
 import AboutPage from '../pages/marketing/AboutPage';
 
@@ -10,5 +13,8 @@ export const MARKETING_COMPONENTS: Record<string, ComponentType> = {
   '/': PublicLandingPage,
   '/product': ProductPage,
   '/product/reality-capture': RealityCapturePage,
+  '/product/drawing-management': DrawingManagementPage,
+  '/product/bim-coordination': BimCoordinationPage,
+  '/product/construction-project-management': ConstructionProjectManagementPage,
   '/about': AboutPage,
 };

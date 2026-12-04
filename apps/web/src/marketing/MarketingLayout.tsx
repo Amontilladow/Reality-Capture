@@ -7,10 +7,10 @@ import { ThemeToggle } from '../components/ui/ThemeToggle';
 // in-page anchors, <Link> for real routes, so every link is a crawlable href.
 const NAV = [
   { href: '/product', label: 'Platform', route: true },
+  { href: '/product/drawing-management', label: 'Drawings', route: true },
+  { href: '/product/bim-coordination', label: 'BIM', route: true },
+  { href: '/product/construction-project-management', label: 'Project management', route: true },
   { href: '/product/reality-capture', label: 'Reality Capture', route: true },
-  { href: '/#capture', label: 'Capture' },
-  { href: '/#coordinate', label: 'Coordinate' },
-  { href: '/#resolve', label: 'Resolve' },
   { href: '/#how-it-works', label: 'How it works' },
 ];
 
@@ -96,6 +96,9 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
         <nav aria-label="Footer" className="flex gap-4 text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-100">Home</Link>
           <Link to="/product" className="hover:text-ink-100">Platform</Link>
+          <Link to="/product/drawing-management" className="hover:text-ink-100">Drawing management</Link>
+          <Link to="/product/bim-coordination" className="hover:text-ink-100">BIM coordination</Link>
+          <Link to="/product/construction-project-management" className="hover:text-ink-100">Project management</Link>
           <Link to="/product/reality-capture" className="hover:text-ink-100">Reality Capture</Link>
           <Link to="/login" className="hover:text-ink-100">Sign in</Link>
         </nav>

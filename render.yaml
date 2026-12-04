@@ -476,6 +476,15 @@ services:
         source: /product/reality-capture
         destination: /product/reality-capture/index.html
       - type: rewrite
+        source: /product/drawing-management
+        destination: /product/drawing-management/index.html
+      - type: rewrite
+        source: /product/bim-coordination
+        destination: /product/bim-coordination/index.html
+      - type: rewrite
+        source: /product/construction-project-management
+        destination: /product/construction-project-management/index.html
+      - type: rewrite
         source: /login
         destination: /app-shell.html
       - type: rewrite

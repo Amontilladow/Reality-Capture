@@ -33,8 +33,11 @@ export default function ProductPage() {
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">
             M4OS is an engineering operations platform for construction companies. It keeps site captures, drawings,
             BIM models and open items connected to the building, level and location they belong to, for contractors
-            and engineering teams. Site capture is provided by the{' '}
-            <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>.
+            and engineering teams. Explore{' '}
+            <Link to="/product/drawing-management" className="underline hover:text-ink-100">construction drawing management</Link>,{' '}
+            <Link to="/product/bim-coordination" className="underline hover:text-ink-100">BIM and construction coordination</Link>,{' '}
+            <Link to="/product/construction-project-management" className="underline hover:text-ink-100">construction project management</Link>{' '}
+            and the <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link> for site capture.
           </p>
           <p className="text-xs text-ink-500 mt-4">Last updated 4 December 2026</p>
         </header>

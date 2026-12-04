@@ -69,7 +69,8 @@ function allowed(groups, agent, url) {
   return best.allow;
 }
 const groups = parseRobots(robots);
-const PUBLIC = ['/', '/product', '/product/reality-capture'];
+const PUBLIC = ['/', '/product', '/product/reality-capture', '/product/drawing-management', '/product/bim-coordination', '/product/construction-project-management'];
+const PUBLIC_HTML = PUBLIC.map((p) => (p === '/' ? 'index.html' : p.slice(1) + '/index.html'));
 const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/404.html', '/workforce', '/projects/abc/assets/'];
 for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'ChatGPT-User', 'Claude-User', 'SomeOtherBot']) {
   check(`robots: ${bot} may crawl public pages`, PUBLIC.every((u) => allowed(groups, bot, u)));
@@ -109,7 +110,7 @@ for (const f of ['/app-shell.html', '/404.html']) {
 
 // ---- status codes (emulated Render routing)
 const expect = [
-  ['/', 200], ['/product', 200], ['/product/reality-capture', 200], ['/about', 404], ['/about/index.html', 404], ['/sitemap.xml', 200], ['/robots.txt', 200],
+  ['/', 200], ['/product', 200], ['/product/reality-capture', 200], ['/product/drawing-management', 200], ['/product/bim-coordination', 200], ['/product/construction-project-management', 200], ['/about', 404], ['/about/index.html', 404], ['/sitemap.xml', 200], ['/robots.txt', 200],
   ['/login', 200], ['/signup', 200], ['/projects', 200], ['/projects/abc/issues', 200], ['/rfi/external/tok', 200],
   ['/does-not-exist', 404], ['/product/nope', 404], ['/random/deep/path', 404], ['/sitemap2.xml', 404], ['/.env', 404], ['/api', 404],
 ];
@@ -119,7 +120,7 @@ for (const [u, code] of expect) { const r = await fetch(base + u); check(`status
 // link the API emits to the web app (OAuth callbacks, share links, password reset) get the noindex app shell with 200.
 {
   const appSrc = await readFile(path.join(root, 'src/App.tsx'), 'utf8');
-  const appLinks = [...appSrc.matchAll(/<Route path="(\/[^"*]*)"/g)].map((m) => m[1].replace(/:[A-Za-z]+/g, 'abc')).filter((u) => !['/', '/product', '/product/reality-capture'].includes(u));
+  const appLinks = [...appSrc.matchAll(/<Route path="(\/[^"*]*)"/g)].map((m) => m[1].replace(/:[A-Za-z]+/g, 'abc')).filter((u) => !PUBLIC.includes(u));
   const apiLinks = [];
   const apiRoot = path.resolve(root, '../api/src');
   if (await exists(path.join(apiRoot, 'app.module.ts'))) {
@@ -153,7 +154,7 @@ check('404 page: status 404, noindex, no scripts', r404.status === 404 && /noind
 
 // ---- rendered public HTML
 const strip = (h) => h.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-for (const p of ['/', '/product', '/product/reality-capture']) {
+for (const p of PUBLIC) {
   const html = await (await fetch(base + p)).text();
   const text = strip(html);
   check(`html ${p}: exactly one <h1> in raw HTML`, (html.match(/<h1/g) ?? []).length === 1);
@@ -181,9 +182,9 @@ const files = (await walk(dist)).map((f) => path.relative(dist, f));
 check('dist: no source maps', !files.some((f) => f.endsWith('.map')));
 check('dist: no env, key, pem or backup files', !files.some((f) => /(^|\/)\.env|\.pem$|\.key$|\.bak$|\.sql$|\.log$/i.test(f)));
 const htmlFiles = files.filter((f) => f.endsWith('.html')).sort();
-check('dist: only the expected HTML files exist', JSON.stringify(htmlFiles) === JSON.stringify(['404.html', 'app-shell.html', 'index.html', 'product/index.html', 'product/reality-capture/index.html']), htmlFiles.join(' '));
+check('dist: only the expected HTML files exist', JSON.stringify(htmlFiles) === JSON.stringify(['404.html', 'app-shell.html', ...PUBLIC_HTML].sort()), htmlFiles.join(' '));
 const sitemapPaths = locs.map((l) => new URL(l).pathname).sort();
-check('sitemap: exactly the published indexable pages', JSON.stringify(sitemapPaths) === JSON.stringify(['/', '/product', '/product/reality-capture']), sitemapPaths.join(' '));
+check('sitemap: exactly the published indexable pages', JSON.stringify(sitemapPaths) === JSON.stringify([...PUBLIC].sort()), sitemapPaths.join(' '));
 
 // ---- fonts: self-hosted, no third-party font host, Plex Mono only inside the app
 {
@@ -192,11 +193,11 @@ check('sitemap: exactly the published indexable pages', JSON.stringify(sitemapPa
   const bodies = await Promise.all(textFiles.map(async (f) => [f, await readFile(f, 'utf8')]));
   const hits = bodies.filter(([, b]) => /fonts\.googleapis\.com|fonts\.gstatic\.com/.test(b)).map(([f]) => path.relative(dist, f));
   check('fonts: no reference to fonts.googleapis.com or fonts.gstatic.com anywhere in dist', hits.length === 0, hits.join(' '));
-  check('fonts: Outfit woff2 emitted and preloaded in public pages', assets.some((f) => /^outfit-latin-wght-normal-.+\.woff2$/.test(f)) && ['index.html', 'product/index.html', 'product/reality-capture/index.html'].every((f) => /<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/assets\/outfit-latin-wght-normal-[^"]+\.woff2"/.test(bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '')));
+  check('fonts: Outfit woff2 emitted and preloaded in public pages', assets.some((f) => /^outfit-latin-wght-normal-.+\.woff2$/.test(f)) && PUBLIC_HTML.every((f) => /<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/assets\/outfit-latin-wght-normal-[^"]+\.woff2"/.test(bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '')));
   const mainCss = bodies.find(([f]) => /assets\/index-.+\.css$/.test(f))?.[1] ?? '';
   const monoCss = assets.filter((f) => /^fonts-mono-.+\.css$/.test(f));
   check('fonts: IBM Plex Mono @font-face is a separate on-demand chunk, not in the main stylesheet', monoCss.length === 1 && !/@font-face\{[^}]*IBM Plex Mono/.test(mainCss), monoCss.join(' '));
-  const publicHtml = ['index.html', 'product/index.html', 'product/reality-capture/index.html'].map((f) => bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '');
+  const publicHtml = PUBLIC_HTML.map((f) => bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '');
   check('fonts: public pages do not preload or link Plex Mono', publicHtml.every((h) => !/ibm-plex-mono|fonts-mono/.test(h)));
 }
 

@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { MarketingLayout } from './MarketingLayout';
 
-const LABELS = ['Platform', 'Reality Capture', 'Capture', 'Coordinate', 'Resolve', 'How it works'];
+const LABELS = ['Platform', 'Drawings', 'BIM', 'Project management', 'Reality Capture', 'How it works'];
 
 const renderLayout = (path = '/') =>
   render(
@@ -34,7 +34,7 @@ describe('MarketingLayout responsive menu', () => {
     expect(screen.getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true');
     for (const label of LABELS) expect(within(menu).getByRole('link', { name: label })).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Platform' })).toHaveAttribute('href', '/product');
-    expect(within(menu).getByRole('link', { name: 'Capture' })).toHaveAttribute('href', '/#capture');
+    expect(within(menu).getByRole('link', { name: 'Drawings' })).toHaveAttribute('href', '/product/drawing-management');
   });
 
   it('closes on Escape and returns focus to the button', async () => {
@@ -73,7 +73,7 @@ describe('prerendered HTML (SEO)', () => {
   );
 
   it('carries each section link exactly once (menu is not rendered while closed)', () => {
-    for (const href of ['/product', '/product/reality-capture', '/#capture', '/#coordinate', '/#resolve', '/#how-it-works']) {
+    for (const href of ['/product', '/product/drawing-management', '/product/bim-coordination', '/product/construction-project-management', '/product/reality-capture', '/#how-it-works']) {
       const count = html.split(`href="${href}"`).length - 1;
       // /product also appears in the footer nav.
       expect(count, href).toBe(href.startsWith('/product') ? 2 : 1);
