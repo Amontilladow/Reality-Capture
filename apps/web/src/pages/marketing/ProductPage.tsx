@@ -24,18 +24,19 @@ export default function ProductPage() {
         <ol className="flex gap-2">
           <li><Link to="/" className="hover:text-ink-100">Home</Link></li>
           <li aria-hidden="true">/</li>
-          <li aria-current="page">Platform overview</li>
+          <li aria-current="page">Platform</li>
         </ol>
       </nav>
       <article className="panel p-6 sm:p-10 space-y-8">
         <header>
-          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">Reality Capture by M4OS: platform overview</h1>
+          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">The M4OS engineering platform</h1>
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">
-            Reality Capture by M4OS is an engineering and construction technology platform developed by M4OS. It keeps
-            site captures, drawings, BIM models and open items connected to the building, level and location they
-            belong to, for contractors and engineering teams.
+            M4OS is an engineering operations platform for construction companies. It keeps site captures, drawings,
+            BIM models and open items connected to the building, level and location they belong to, for contractors
+            and engineering teams. Site capture is provided by the{' '}
+            <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>.
           </p>
-          <p className="text-xs text-ink-500 mt-4">Last updated 3 December 2026</p>
+          <p className="text-xs text-ink-500 mt-4">Last updated 4 December 2026</p>
         </header>
 
         <section aria-labelledby="loop">
@@ -53,9 +54,10 @@ export default function ProductPage() {
         <section aria-labelledby="scope">
           <h2 id="scope" className="text-2xl font-light tracking-tight mb-4">What it is, and what it is not</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
-            It is a site documentation and coordination platform. It is not photogrammetry or 3D scanning software: it
-            does not reconstruct 3D models from photographs or process laser scans. It does not claim to replace a
-            complete construction management suite.
+            M4OS addresses engineering and construction operations workflows: site records, coordination and sign-off. It
+            is not photogrammetry or 3D scanning software: it does not reconstruct 3D models from photographs or process
+            laser scans. It does not replace scheduling, cost-control, estimating or enterprise project-management
+            systems.
           </p>
         </section>
 

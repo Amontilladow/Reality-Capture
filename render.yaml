@@ -473,6 +473,9 @@ services:
         source: /product
         destination: /product/index.html
       - type: rewrite
+        source: /product/reality-capture
+        destination: /product/reality-capture/index.html
+      - type: rewrite
         source: /login
         destination: /app-shell.html
       - type: rewrite

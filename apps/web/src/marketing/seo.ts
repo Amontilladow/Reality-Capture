@@ -174,7 +174,7 @@ export function buildJsonLd(page: MarketingPage): Json[] {
       '@type': 'WebSite',
       '@id': `${SITE_URL}/#website`,
       url: `${SITE_URL}/`,
-      name: PRODUCT_NAME,
+      name: BRAND_NAME,
       inLanguage: 'en',
       publisher: { '@id': orgId },
     });
@@ -184,7 +184,7 @@ export function buildJsonLd(page: MarketingPage): Json[] {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       '@id': `${SITE_URL}/#software`,
-      name: PRODUCT_NAME,
+      name: BRAND_NAME,
       url: `${SITE_URL}/`,
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web browser',
@@ -193,7 +193,12 @@ export function buildJsonLd(page: MarketingPage): Json[] {
     });
   }
   if (page.breadcrumb.length) {
-    const trail = [{ name: 'Home', path: '/' }, { name: page.breadcrumb[0], path: page.path }];
+    // One label = a top-level page; two labels = child page under its parent path (/product/x).
+    const parentPath = page.path.split('/').slice(0, -1).join('/') || '/';
+    const trail =
+      page.breadcrumb.length > 1
+        ? [{ name: 'Home', path: '/' }, { name: page.breadcrumb[0], path: parentPath }, { name: page.breadcrumb[1], path: page.path }]
+        : [{ name: 'Home', path: '/' }, { name: page.breadcrumb[0], path: page.path }];
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
@@ -232,7 +237,7 @@ function pageHead(page: MarketingPage): string {
       : `<meta name="robots" content="noindex, nofollow" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="${esc(PRODUCT_NAME)}" />`,
+    `<meta property="og:site_name" content="${esc(BRAND_NAME)}" />`,
     `<meta property="og:title" content="${esc(page.title)}" />`,
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
