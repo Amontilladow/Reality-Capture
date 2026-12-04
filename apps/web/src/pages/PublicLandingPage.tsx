@@ -29,12 +29,14 @@ function Hero() {
   return (
     <section className="grid gap-6 lg:grid-cols-2 lg:min-h-[42rem]">
       <div className="flex flex-col justify-center py-8 lg:py-16 lg:pr-6">
-        <p className="text-sm text-ink-300 mb-4">Reality Capture by <Wordmark /></p>
-        <h1 className="text-4xl sm:text-5xl font-light tracking-tight leading-[1.1]">Site documentation and BIM coordination for construction teams.</h1>
+        <p className="text-sm text-ink-300 mb-4"><Wordmark /> engineering operations platform</p>
+        <h1 className="text-4xl sm:text-5xl font-light tracking-tight leading-[1.1]">The engineering operations platform for construction companies.</h1>
         <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-6">
-          Reality Capture by M4OS is an engineering and construction technology platform. It ties 360° photos,
+          M4OS is an engineering operations platform for construction companies. It ties 360° photos,
           drawings, BIM models, issues, snags and RFIs to the building, level and location they belong to,
-          so site and office teams work from the same record.
+          so site and office teams work from the same record. Site capture is provided by{' '}
+          <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture by M4OS</Link>,
+          a module of the platform.
         </p>
         <div className="flex flex-wrap items-center gap-4 mt-8">
           <Link to="/login" className="btn h-12 px-8 bg-signal text-on-signal text-base hover:bg-signal-hover">Sign in</Link>
@@ -59,12 +61,12 @@ function Hero() {
 function WhatItIs() {
   return (
     <section aria-labelledby="what-it-is" className="panel p-6 sm:p-8">
-      <h2 id="what-it-is" className="text-3xl font-light tracking-tight mb-4">What Reality Capture by M4OS is</h2>
+      <h2 id="what-it-is" className="text-3xl font-light tracking-tight mb-4">What M4OS is</h2>
       <div className="grid gap-6 lg:grid-cols-3 text-sm text-ink-300 leading-relaxed">
         <div>
           <h3 className="text-base text-ink-100 mb-2">A platform for site and office teams</h3>
           <p>
-            It is built by M4OS for contractors and engineering teams that run construction projects, so that
+            M4OS is built for contractors and engineering teams that run construction projects, so that
             captures, drawings, BIM models and open items stay connected to the place they relate to instead of
             living in separate folders and spreadsheets.
           </p>
@@ -74,14 +76,16 @@ function WhatItIs() {
           <p>
             It is not photogrammetry or 3D scanning software. It does not reconstruct 3D models from photographs
             or process laser scans. It registers photos, 360° imagery and video against a building, level and
-            location, and connects them with drawings, BIM models, issues and RFIs.
+            location, and connects them with drawings, BIM models, issues and RFIs. It is also not a scheduling,
+            cost-control or estimating system: it covers the site and engineering records around those workflows.
           </p>
         </div>
         <div>
           <h3 className="text-base text-ink-100 mb-2">Learn more</h3>
           <p>
             Read the <Link to="/product" className="underline hover:text-ink-100">platform overview</Link> for how
-            capture, coordination, resolution and reporting fit together.
+            capture, coordination, resolution and reporting fit together, or see the{' '}
+            <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>.
           </p>
         </div>
       </div>
@@ -172,8 +176,8 @@ function WorkflowSequence() {
 }
 
 const FAQ = [
-  { q: 'What is Reality Capture by M4OS?', a: 'Reality Capture by M4OS is an engineering and construction technology platform for site documentation, BIM coordination and issue tracking. Captures, issues and snags are linked to the building, level and location they relate to.' },
-  { q: 'Who develops Reality Capture by M4OS?', a: 'It is developed by M4OS.' },
+  { q: 'What is M4OS?', a: 'M4OS is an engineering operations platform for construction companies. It supports site documentation, BIM coordination and issue tracking, and links captures, issues, snags and RFIs to the building, level and location they relate to.' },
+  { q: 'What is Reality Capture by M4OS?', a: 'Reality Capture by M4OS is the site-capture module of the M4OS platform. It registers 360° photos, standard photos and video against a building, level and location.' },
   { q: 'Who is it for?', a: 'Contractors and engineering teams that run construction projects, including site engineers, BIM and coordination teams and project managers.' },
   { q: 'Is it photogrammetry or 3D scanning software?', a: 'No. It does not create 3D models from photographs or process laser scans. It organises photos, 360° imagery, video, drawings, BIM models and site issues so teams can find and act on them by location.' },
   { q: 'How do I get access?', a: 'Sign in with an existing account, or create an account using your company’s signup code.' },

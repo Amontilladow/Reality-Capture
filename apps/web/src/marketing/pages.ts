@@ -42,21 +42,30 @@ export interface MarketingPage {
 export const MARKETING_PAGES: MarketingPage[] = [
   {
     path: '/',
-    title: 'Reality Capture by M4OS: Site Documentation & BIM Coordination',
+    title: 'M4OS: Engineering Operations Platform for Construction',
     description:
-      'Reality Capture by M4OS is an engineering and construction technology platform that ties 360° site captures, drawings, BIM models, issues and RFIs to one location.',
+      'M4OS brings site captures, drawings, BIM models, issues, RFIs and QA/QC records into one engineering operations platform for construction companies.',
     indexable: true,
-    lastModified: '2026-12-03',
+    lastModified: '2026-12-04',
     breadcrumb: [],
   },
   {
     path: '/product',
-    title: 'Platform Overview | Reality Capture by M4OS',
+    title: 'M4OS Engineering Platform: Capture, Coordinate, Resolve',
     description:
-      'How Reality Capture by M4OS works: capture, coordinate, resolve and report on construction sites, with every record tied to a building, level and location.',
+      'How the M4OS engineering platform works: capture, coordinate, resolve and report on construction sites, with records tied to a building, level and location.',
     indexable: true,
-    lastModified: '2026-12-03',
-    breadcrumb: ['Platform overview'],
+    lastModified: '2026-12-04',
+    breadcrumb: ['Platform'],
+  },
+  {
+    path: '/product/reality-capture',
+    title: 'Reality Capture by M4OS: Site Capture Module',
+    description:
+      'Reality Capture is the M4OS module that registers 360° photos, photos and video to a building, level and location and plays back how a location changed.',
+    indexable: true,
+    lastModified: '2026-12-04',
+    breadcrumb: ['Platform', 'Reality Capture'],
   },
   {
     // UNPUBLISHED DRAFT: contains owner-approval placeholders. It is not
