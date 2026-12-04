@@ -1,9 +1,12 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { LogoMark } from './components/ui/LogoMark';
-import { bootstrapSession } from './lib/api';
+import { useSessionBootstrap } from './lib/useSessionBootstrap';
+import { useAppFonts } from './lib/useAppFonts';
+import { useWebVitalsGate } from './lib/useWebVitalsGate';
+import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
 import { useAuthStore } from './store/auth.store';
 
 // The public landing page and login are the first screen for signed-out
@@ -11,6 +14,7 @@ import { useAuthStore } from './store/auth.store';
 // lazily-loaded chunk: a user downloads only the pages they open.
 import PublicLandingPage from './pages/PublicLandingPage';
 import Login from './pages/auth/Login';
+const ProductPage = lazy(() => import('./pages/marketing/ProductPage'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
@@ -111,20 +115,29 @@ export default function App() {
   // Re-establishes a session from the httpOnly refresh cookie once per full
   // page load; the access token is kept in memory only (see auth.store.ts)
   // and doesn't survive a reload on its own. ProtectedRoute waits on
-  // isHydrated before deciding whether to redirect to /login.
-  useEffect(() => {
-    void bootstrapSession();
-  }, []);
+  // isHydrated before deciding whether to redirect to /login. The refresh is
+  // skipped for anonymous visitors on public marketing pages (see
+  // lib/session-bootstrap.ts); every other route behaves exactly as before.
+  useSessionBootstrap();
+  // IBM Plex Mono loads on demand, only on application routes (lib/useAppFonts.ts).
+  useAppFonts();
+  // Core Web Vitals monitoring (production only), skipped on anonymous public marketing pages.
+  useWebVitalsGate();
 
   return (
     <Suspense fallback={<RouteLoading />}>
       <Routes>
+        {/* Public marketing pages (prerendered at build time; registry in marketing/pages.ts) */}
+        <Route path="/product" element={<ProductPage />} />
+
         {/* Public / auth routes */}
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/accept-invitation" element={<AcceptInvitation />} />
         <Route path="/signup" element={<SelfSignup />} />
+        {/* Legacy OAuth return path; see components/LegacyWorkforceRedirect.tsx */}
+        <Route path="/workforce" element={<LegacyWorkforceRedirect />} />
         <Route path="/register-company" element={<RegisterCompany />} />
 
         {/* No M4OS account, no session; the opaque token in the URL

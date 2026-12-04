@@ -6,12 +6,24 @@ import { queryClient } from './lib/queryClient';
 import { ToastViewport } from './components/ui/Toast';
 import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';
+import './fonts.css';
 import './index.css';
-import { startWebVitals } from './lib/web-vitals';
 
-// Real user monitoring (Core Web Vitals) in production builds only; dev
-// servers and test runs would just add noise to the numbers.
-if (import.meta.env.PROD) startWebVitals();
+// Public marketing pages ship prerendered HTML inside #prerender (see
+// scripts/prerender.mjs) so crawlers and link previews get real text without
+// running JavaScript. It stays visible until React has painted its own
+// content into #root, then is removed so nothing is shown twice.
+const prerendered = document.getElementById('prerender');
+if (prerendered && prerendered.childNodes.length > 0) {
+  const rootEl = document.getElementById('root')!;
+  const observer = new MutationObserver(() => {
+    if (rootEl.childNodes.length > 0) {
+      prerendered.remove();
+      observer.disconnect();
+    }
+  });
+  observer.observe(rootEl, { childList: true });
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

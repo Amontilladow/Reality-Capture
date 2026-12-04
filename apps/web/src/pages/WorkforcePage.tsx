@@ -83,7 +83,10 @@ export default function WorkforcePage() {
   // see whom (self, weight-based leadership, or reporting-chain
   // visibility); this is just which one the page currently displays.
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [tab, setTab] = useState<WorkforceTab>('activity');
+  // The Google Calendar OAuth return (?calendar=connected|declined|failed) reports its outcome in the
+  // schedule tab's calendar panel, so open there when it is present; otherwise the result is hidden.
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<WorkforceTab>(() => (searchParams.get('calendar') ? 'schedule' : 'activity'));
   const isSelf = selectedUserId === null;
 
   // Computed once (lazy initializer, not on every render) so both queries

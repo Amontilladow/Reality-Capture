@@ -25,6 +25,8 @@ function readInitialTheme(): Theme {
 }
 
 function applyTheme(theme: Theme, { animate = false }: { animate?: boolean } = {}) {
+  // No DOM during build-time prerendering (scripts/prerender.mjs); nothing to apply.
+  if (typeof document === 'undefined') return;
   const root = document.documentElement;
   if (animate) {
     root.classList.add('theme-transition');

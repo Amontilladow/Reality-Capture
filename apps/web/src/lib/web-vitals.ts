@@ -17,7 +17,14 @@ export function normalizePath(path: string): string {
     .slice(0, 200);
 }
 
-export function startWebVitals(endpoint = `${API_BASE}/telemetry/web-vitals`): void {
+export function startWebVitals(
+  endpoint = `${API_BASE}/telemetry/web-vitals`,
+  // false when started after the first page has already loaded (an anonymous
+  // visitor moved from a marketing page into the app): FCP/LCP/TTFB would
+  // describe the marketing page, so only CLS/INP are reported.
+  options: { loadMetrics?: boolean } = {},
+): void {
+  const { loadMetrics = true } = options;
   // LCP/FCP/TTFB describe the page the visitor first loaded, not wherever
   // client-side routing has taken them by the time the report is sent.
   const path = normalizePath(window.location.pathname);
@@ -38,10 +45,12 @@ export function startWebVitals(endpoint = `${API_BASE}/telemetry/web-vitals`): v
 
   const queue = (metric: Metric) => { pending.push(metric); };
   onCLS(queue);
-  onFCP(queue);
   onINP(queue);
-  onLCP(queue);
-  onTTFB(queue);
+  if (loadMetrics) {
+    onFCP(queue);
+    onLCP(queue);
+    onTTFB(queue);
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush();

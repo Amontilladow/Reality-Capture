@@ -1,0 +1,178 @@
+# PREVIEW-ONLY Blueprint for the private scratch repo m4os-seo-preview-scratch.
+# Defines exactly one free static site. No databases, no workers, no API, no
+# environment groups, no secrets. VITE_API_BASE points at a non-resolving
+# host (.invalid is reserved by RFC 2606) so the preview cannot reach any
+# production service. NEVER apply the production render.yaml as a Blueprint.
+services:
+  - type: web
+    name: m4os-seo-preview-web
+    runtime: static
+    branch: seo-preview
+    autoDeploy: false
+    buildCommand: npm install -g pnpm@11 && pnpm install --frozen-lockfile --filter web... && pnpm --filter @engineeringos/types build && pnpm --filter web build
+    staticPublishPath: apps/web/dist
+    envVars:
+      - key: VITE_API_BASE
+        value: https://api.invalid/api/v1
+      - key: NODE_VERSION
+        value: "22"
+      - key: PNPM_VERSION
+        value: "11.15.1"
+    # Routing (generated page list lives in apps/web/src/marketing/pages.ts;
+    # apps/web/src/marketing/routes.test.ts fails if this block drifts from
+    # the routes declared in App.tsx).
+    #   - Real files (assets, robots.txt, sitemap.xml, prerendered pages) are
+    #     served as-is by Render before any rule below is considered.
+    #   - Private application routes get the noindex SPA shell.
+    #   - Anything else matches no rule, so Render serves dist/404.html with
+    #     a real HTTP 404 instead of the old catch-all that returned 200.
+    routes:
+      - type: rewrite
+        source: /product
+        destination: /product/index.html
+      - type: rewrite
+        source: /login
+        destination: /app-shell.html
+      - type: rewrite
+        source: /forgot-password
+        destination: /app-shell.html
+      - type: rewrite
+        source: /reset-password
+        destination: /app-shell.html
+      - type: rewrite
+        source: /accept-invitation
+        destination: /app-shell.html
+      - type: rewrite
+        source: /signup
+        destination: /app-shell.html
+      - type: rewrite
+        source: /register-company
+        destination: /app-shell.html
+      - type: rewrite
+        source: /pending-approval
+        destination: /app-shell.html
+      - type: rewrite
+        source: /notifications
+        destination: /app-shell.html
+      - type: rewrite
+        source: /workforce
+        destination: /app-shell.html
+      - type: rewrite
+        source: /rfi
+        destination: /app-shell.html
+      - type: rewrite
+        source: /rfi/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /progress-report
+        destination: /app-shell.html
+      - type: rewrite
+        source: /progress-report/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /documents
+        destination: /app-shell.html
+      - type: rewrite
+        source: /documents/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /projects
+        destination: /app-shell.html
+      - type: rewrite
+        source: /projects/*
+        destination: /app-shell.html
+    # Browser security headers for the SPA (the API sets its own via helmet()).
+    # CSP is deliberately limited to the directives that can't break the app
+    # (no script/connect-src allowlist, which would need to track the API,
+    # R2 presigned-URL and web-ifc WASM origins): it blocks framing
+    # (clickjacking), <base> hijacking, plugins and off-site form posts.
+    headers:
+      # PREVIEW ONLY: keeps this test site out of search. Not in production.
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /*
+        name: Content-Security-Policy
+        value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+      # Private application routes must never be indexed, even by a crawler
+      # that ignores robots.txt. Marketing pages are intentionally NOT listed.
+      - path: /login
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /forgot-password
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /reset-password
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /accept-invitation
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /signup
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /register-company
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /pending-approval
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /notifications
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /workforce
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /app-shell.html
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /404.html
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /rfi
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /rfi/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /progress-report
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /progress-report/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /documents
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /documents/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /projects
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /projects/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      # Vite writes every JS/CSS/asset bundle to /assets/ with a content hash
+      # in its filename, so a given URL's bytes never change: browsers can
+      # keep them for a year without revalidating. index.html (not under
+      # /assets/) keeps Render's default caching, so a new deploy's
+      # index.html still points browsers at the new hashed files.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
