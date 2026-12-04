@@ -81,7 +81,7 @@ export function ManageMembersModal({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companyUsers'] }),
   });
 
-  const inviteLink = inviteMutation.data
+  const inviteLink = inviteMutation.data?.invitationToken
     ? `${window.location.origin}/accept-invitation?token=${inviteMutation.data.invitationToken}`
     : null;
 
@@ -317,7 +317,7 @@ export function ManageMembersModal({
               <div className="field-label">Invite a new person</div>
               <p className="text-xs text-ink-500">
                 They'll pick their own position when they accept, and it stays pending until you approve it below.
-                Email delivery isn’t set up yet. Inviting someone gives you a link to copy and send them yourself (WhatsApp, email, however). It won't land in their inbox automatically.
+                The invitation is emailed to them automatically. If email delivery is unavailable you'll get a link to send yourself instead.
               </p>
               <input
                 type="email"
@@ -329,10 +329,14 @@ export function ManageMembersModal({
 
               {inviteMutation.isError && <p className="field-error">{apiErrorMessage(inviteMutation.error)}</p>}
 
-              {inviteLink ? (
+              {inviteMutation.data?.invitationSent ? (
+                <p className="text-xs text-ink-100">
+                  Invitation emailed to {inviteMutation.data.email}. The link expires in 7 days.
+                </p>
+              ) : inviteLink ? (
                 <div className="space-y-2">
                   <p className="text-xs text-ink-100">
-                    Invite created for {inviteMutation.data?.email}. Send them this link, which expires in 7 days:
+                    Invite created for {inviteMutation.data?.email}, but the email could not be sent. Send them this link, which expires in 7 days:
                   </p>
                   <div className="flex gap-2">
                     <input readOnly className="field-input font-mono text-xs" value={inviteLink} onClick={(e) => e.currentTarget.select()} />
@@ -350,7 +354,7 @@ export function ManageMembersModal({
                   className="btn-primary w-full"
                   disabled={!inviteEmail || inviteMutation.isPending}
                 >
-                  {inviteMutation.isPending ? 'Creating invite…' : 'Create invite link'}
+                  {inviteMutation.isPending ? 'Sending invite…' : 'Send invite'}
                 </button>
               )}
             </>

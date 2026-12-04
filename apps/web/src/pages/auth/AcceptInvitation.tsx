@@ -12,6 +12,7 @@ import { Button } from '../../components/ui/Button';
 import { CategoryRolePicker } from '../../components/ui/CategoryRolePicker';
 
 interface FormValues {
+  email: string;
   firstName: string;
   lastName: string;
   password: string;
@@ -37,6 +38,7 @@ export default function AcceptInvitation() {
     mutationFn: (values: FormValues) =>
       acceptInvitation({
         token,
+        email: values.email,
         firstName: values.firstName,
         lastName: values.lastName,
         password: values.password,
@@ -64,6 +66,14 @@ export default function AcceptInvitation() {
   return (
     <AuthLayout title="Accept your invitation" subtitle="Set up your account to join your company's workspace.">
       <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
+        <Input
+          label="Email address"
+          type="email"
+          placeholder="The address this invitation was sent to"
+          error={errors.email?.message}
+          {...register('email', { required: 'Enter the email address this invitation was sent to' })}
+        />
+
         <div className="grid grid-cols-2 gap-4">
           <Input
             label="First name"

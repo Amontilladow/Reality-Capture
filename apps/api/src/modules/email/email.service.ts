@@ -71,4 +71,20 @@ export class EmailService {
       `,
     );
   }
+
+  async sendInvitationEmail(to: string, acceptLink: string, personalMessage?: string): Promise<void> {
+    const note = personalMessage?.trim();
+    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    await this.send(
+      to,
+      'You have been invited to join RealityCapture',
+      `You have been invited to join a RealityCapture workspace.\n\n${note ? `Message from the sender: ${note}\n\n` : ''}Follow this link to set up your account (it expires in 7 days):\n\n${acceptLink}\n\nWhen you sign up, enter this email address. If you were not expecting this invitation, you can safely ignore this email.`,
+      `
+        <p>You have been invited to join a RealityCapture workspace.</p>
+        ${note ? `<p>Message from the sender: ${esc(note)}</p>` : ''}
+        <p><a href="${acceptLink}">Click here to set up your account</a> (this link expires in 7 days).</p>
+        <p>When you sign up, enter this email address. If you were not expecting this invitation, you can safely ignore this email.</p>
+      `,
+    );
+  }
 }

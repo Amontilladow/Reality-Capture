@@ -244,3 +244,50 @@ describe('UsersService.deactivate', () => {
     expect(sessionRevocation.denyFutureAccess).not.toHaveBeenCalled();
   });
 });
+
+describe('UsersService.invite email delivery', () => {
+  function makeService(sendInvitationEmail: jest.Mock | null) {
+    const withTenant = jest.fn()
+      .mockResolvedValueOnce([]) // existing-user lookup
+      .mockResolvedValueOnce([{ id: 'new-user-9', email: 'invitee@aecom.com' }]); // insert
+    const db = { withTenant };
+    const subscription = { checkLimit: jest.fn().mockResolvedValue({ allowed: true }) };
+    const config = { get: jest.fn(() => 'https://app.example.com') };
+    const svc = new UsersService(
+      db as unknown as DatabaseService,
+      subscription as never,
+      {} as AuthService,
+      { denyFutureAccess: jest.fn() } as unknown as SessionRevocationService,
+      undefined,
+      sendInvitationEmail ? ({ sendInvitationEmail } as never) : undefined,
+      sendInvitationEmail ? (config as never) : undefined,
+    );
+    return svc;
+  }
+
+  it('emails the accept link and does NOT hand the token back to the inviting admin', async () => {
+    const send = jest.fn().mockResolvedValue(undefined);
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'Invitee@aecom.com' });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const [to, link] = send.mock.calls[0] as [string, string];
+    expect(to).toBe('invitee@aecom.com');
+    expect(link).toMatch(/^https:\/\/app\.example\.com\/accept-invitation\?token=[0-9a-f]{64}$/);
+    expect((result as { invitationSent?: boolean }).invitationSent).toBe(true);
+    expect(result).not.toHaveProperty('invitationToken');
+  });
+
+  it('falls back to returning the token, with invitationSent false, when the send fails', async () => {
+    const send = jest.fn().mockRejectedValue(new Error('SMTP is not configured'));
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+
+    expect((result as { invitationSent?: boolean }).invitationSent).toBe(false);
+    expect(result).toHaveProperty('invitationToken');
+  });
+
+  it('reports not-sent with a manual-link fallback when no email service is wired in', async () => {
+    const result = await makeService(null).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+    expect((result as { invitationSent?: boolean }).invitationSent).toBe(false);
+    expect(result).toHaveProperty('invitationToken');
+  });
+});

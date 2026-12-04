@@ -5,6 +5,8 @@ import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { AuthService } from '../auth/auth.service';
+import { EmailService } from '../email/email.service';
+import { ConfigService } from '@nestjs/config';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
@@ -24,6 +26,10 @@ export class UsersService {
     // Phase 2: optional only so older unit tests can construct the service with four arguments;
     // always injected at runtime (AuthModule exports it).
     @Optional() private readonly invalidation?: SessionInvalidationService,
+    // Optional for the same reason: older unit tests build this service by hand. Without both, invite()
+    // simply reports the email as not delivered and falls back to the manual-link behaviour.
+    @Optional() private readonly email?: EmailService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery) {
@@ -123,14 +129,31 @@ export class UsersService {
       RETURNING id, email
     `);
 
-    // TODO: send invitation email; until that exists, the caller (an
-    // authenticated admin) gets the raw token back in the response below so
-    // they can build/share the accept-invitation link themselves. It must
-    // not also go to the server log; a bearer credential for completing
-    // account setup has no business sitting in plaintext log output.
-    this.logger.log(`Invitation created for ${dto.email}`);
+    // Deliver the invitation by email. The token is a bearer credential, so
+    // when delivery succeeds it travels ONLY to the invited mailbox and is
+    // not echoed back to the inviting admin or written to the log. If email
+    // is unconfigured or the send fails, the admin gets the token back as a
+    // manual-delivery fallback (copy the link and send it another way), and
+    // invitationSent is false so the UI can say so truthfully.
+    let delivered = false;
+    if (this.email && this.config) {
+      const frontendUrl = this.config.get<string>('app.frontendUrl');
+      const acceptLink = `${frontendUrl}/accept-invitation?token=${token}`;
+      try {
+        await this.email.sendInvitationEmail(newUser.email as string, acceptLink, dto.message);
+        delivered = true;
+      } catch (err) {
+        this.logger.error(`Failed to send invitation email to ${dto.email}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    this.logger.log(`Invitation created for ${dto.email} (emailed: ${delivered})`);
 
-    return { id: newUser.id, email: newUser.email, invitationSent: true, invitationToken: token };
+    return {
+      id: newUser.id,
+      email: newUser.email,
+      invitationSent: delivered,
+      ...(delivered ? {} : { invitationToken: token }),
+    };
   }
 
   async update(companyId: string, requestingUserId: string, requestingUserRole: string, targetUserId: string, dto: UpdateUserDto) {
