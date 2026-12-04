@@ -16,6 +16,8 @@ import PublicLandingPage from './pages/PublicLandingPage';
 import Login from './pages/auth/Login';
 const ProductPage = lazy(() => import('./pages/marketing/ProductPage'));
 const RealityCapturePage = lazy(() => import('./pages/marketing/RealityCapturePage'));
+const ResourcesPage = lazy(() => import('./pages/marketing/ResourcesPage'));
+const EngineeringOperationsPlatformArticle = lazy(() => import('./pages/marketing/EngineeringOperationsPlatformArticle'));
 const DrawingManagementPage = lazy(() => import('./pages/marketing/DrawingManagementPage'));
 const BimCoordinationPage = lazy(() => import('./pages/marketing/BimCoordinationPage'));
 const ConstructionProjectManagementPage = lazy(() => import('./pages/marketing/ConstructionProjectManagementPage'));
@@ -134,6 +136,8 @@ export default function App() {
         {/* Public marketing pages (prerendered at build time; registry in marketing/pages.ts) */}
         <Route path="/product" element={<ProductPage />} />
         <Route path="/product/reality-capture" element={<RealityCapturePage />} />
+        <Route path="/resources" element={<ResourcesPage />} />
+        <Route path="/resources/what-is-an-engineering-operations-platform" element={<EngineeringOperationsPlatformArticle />} />
         <Route path="/product/drawing-management" element={<DrawingManagementPage />} />
         <Route path="/product/bim-coordination" element={<BimCoordinationPage />} />
         <Route path="/product/construction-project-management" element={<ConstructionProjectManagementPage />} />

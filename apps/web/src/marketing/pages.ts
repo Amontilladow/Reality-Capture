@@ -95,6 +95,24 @@ export const MARKETING_PAGES: MarketingPage[] = [
     breadcrumb: ['Platform', 'Project management'],
   },
   {
+    path: '/resources',
+    title: 'M4OS Resources: Engineering Operations for Construction',
+    description:
+      'Plain-language guides from M4OS on engineering operations in construction: drawings, issues, RFIs, quality records and BIM coordination.',
+    indexable: true,
+    lastModified: '2026-12-04',
+    breadcrumb: ['Resources'],
+  },
+  {
+    path: '/resources/what-is-an-engineering-operations-platform',
+    title: 'What Is an Engineering Operations Platform? | M4OS',
+    description:
+      'What an engineering operations platform is, what it covers in construction, how it differs from scheduling and document control, and five questions to ask.',
+    indexable: true,
+    lastModified: '2026-12-04',
+    breadcrumb: ['Resources', 'Engineering operations platform'],
+  },
+  {
     // UNPUBLISHED DRAFT: contains owner-approval placeholders. It is not
     // built, routed or reachable (404) until the owner supplies and approves
     // the official company information.

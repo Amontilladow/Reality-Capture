@@ -485,6 +485,12 @@ services:
         source: /product/construction-project-management
         destination: /product/construction-project-management/index.html
       - type: rewrite
+        source: /resources
+        destination: /resources/index.html
+      - type: rewrite
+        source: /resources/what-is-an-engineering-operations-platform
+        destination: /resources/what-is-an-engineering-operations-platform/index.html
+      - type: rewrite
         source: /login
         destination: /app-shell.html
       - type: rewrite

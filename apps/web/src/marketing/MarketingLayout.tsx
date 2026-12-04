@@ -100,6 +100,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
           <Link to="/product/bim-coordination" className="hover:text-ink-100">BIM coordination</Link>
           <Link to="/product/construction-project-management" className="hover:text-ink-100">Project management</Link>
           <Link to="/product/reality-capture" className="hover:text-ink-100">Reality Capture</Link>
+          <Link to="/resources" className="hover:text-ink-100">Resources</Link>
           <Link to="/login" className="hover:text-ink-100">Sign in</Link>
         </nav>
         <p className="text-xs text-ink-500">&copy; 2026 M4OS. All rights reserved.</p>

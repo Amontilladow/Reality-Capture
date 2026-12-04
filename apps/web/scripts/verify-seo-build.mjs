@@ -69,7 +69,7 @@ function allowed(groups, agent, url) {
   return best.allow;
 }
 const groups = parseRobots(robots);
-const PUBLIC = ['/', '/product', '/product/reality-capture', '/product/drawing-management', '/product/bim-coordination', '/product/construction-project-management'];
+const PUBLIC = ['/', '/product', '/product/reality-capture', '/product/drawing-management', '/product/bim-coordination', '/product/construction-project-management', '/resources', '/resources/what-is-an-engineering-operations-platform'];
 const PUBLIC_HTML = PUBLIC.map((p) => (p === '/' ? 'index.html' : p.slice(1) + '/index.html'));
 const PRIVATE = ['/login', '/signup', '/forgot-password', '/reset-password', '/accept-invitation', '/register-company', '/pending-approval', '/notifications', '/projects', '/projects/abc/drawings', '/projects/abc/documents', '/rfi/external/tok', '/progress-report/tok', '/documents/external/tok', '/api/v1/health', '/about', '/app-shell.html', '/404.html', '/workforce', '/projects/abc/assets/'];
 for (const bot of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'ChatGPT-User', 'Claude-User', 'SomeOtherBot']) {
@@ -110,9 +110,9 @@ for (const f of ['/app-shell.html', '/404.html']) {
 
 // ---- status codes (emulated Render routing)
 const expect = [
-  ['/', 200], ['/product', 200], ['/product/reality-capture', 200], ['/product/drawing-management', 200], ['/product/bim-coordination', 200], ['/product/construction-project-management', 200], ['/about', 404], ['/about/index.html', 404], ['/sitemap.xml', 200], ['/robots.txt', 200],
+  ['/', 200], ['/product', 200], ['/product/reality-capture', 200], ['/product/drawing-management', 200], ['/product/bim-coordination', 200], ['/product/construction-project-management', 200], ['/resources', 200], ['/resources/what-is-an-engineering-operations-platform', 200], ['/about', 404], ['/about/index.html', 404], ['/sitemap.xml', 200], ['/robots.txt', 200],
   ['/login', 200], ['/signup', 200], ['/projects', 200], ['/projects/abc/issues', 200], ['/rfi/external/tok', 200],
-  ['/does-not-exist', 404], ['/product/nope', 404], ['/random/deep/path', 404], ['/sitemap2.xml', 404], ['/.env', 404], ['/api', 404],
+  ['/does-not-exist', 404], ['/product/nope', 404], ['/resources/nope', 404], ['/random/deep/path', 404], ['/sitemap2.xml', 404], ['/.env', 404], ['/api', 404],
 ];
 for (const [u, code] of expect) { const r = await fetch(base + u); check(`status: ${u} -> ${code}`, r.status === code, `got ${r.status}`); }
 
