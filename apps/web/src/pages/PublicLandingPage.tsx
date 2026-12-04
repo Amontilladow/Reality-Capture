@@ -88,7 +88,8 @@ function WhatItIs() {
             <Link to="/product/drawing-management" className="underline hover:text-ink-100">construction drawing management</Link>,{' '}
             <Link to="/product/bim-coordination" className="underline hover:text-ink-100">BIM and construction coordination</Link>,{' '}
             <Link to="/product/construction-project-management" className="underline hover:text-ink-100">construction project management</Link>{' '}
-            and the <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>.
+            and the <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture module</Link>, or read{' '}
+            <Link to="/resources/what-is-an-engineering-operations-platform" className="underline hover:text-ink-100">what an engineering operations platform is</Link>.
           </p>
         </div>
       </div>
