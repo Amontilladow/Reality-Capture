@@ -1,6 +1,8 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, BadRequestException, HttpStatus, Redirect } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Public } from '../../common/decorators/public.decorator';
+import { CreateTodayDeferralDto } from './dto/today-deferral.dto';
+import { TodayDeferralsService } from './today-deferrals.service';
 import { ConnectCaldavDto } from '../workforce/calendar-integration/dto/connect-caldav.dto';
 import { CalendarIntegrationService, type CalendarProvider } from '../workforce/calendar-integration/calendar-integration.service';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -18,7 +20,11 @@ import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto
 @ApiBearerAuth()
 @Controller('me')
 export class WorkspaceController {
-  constructor(private readonly svc: WorkspaceService, private readonly access: ProjectAccessService) {}
+  constructor(
+    private readonly svc: WorkspaceService,
+    private readonly access: ProjectAccessService,
+    private readonly deferrals: TodayDeferralsService,
+  ) {}
 
   @Get('preferences')
   async getPreferences(@CurrentUser() u: AuthenticatedUser) {
@@ -74,6 +80,23 @@ export class WorkspaceController {
   async agenda(@CurrentUser() u: AuthenticatedUser, @Query('from') from: string, @Query('to') to: string, @Query('projectId') projectId?: string, @Query('tz') tz?: string) {
     await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/agenda');
     return { data: await this.svc.agenda(u.companyId, u.id, { from, to, projectId: projectId || undefined, tz }), error: null };
+  }
+
+  // Today board: the caller's own "can't make it" decisions. Never changes an
+  // external calendar; there is no user id parameter, so only the caller's own.
+  @Get('today-deferrals')
+  async todayDeferrals(@CurrentUser() u: AuthenticatedUser, @Query('date') date: string) {
+    return { data: await this.deferrals.list(u.companyId, u.id, date), error: null };
+  }
+
+  @Post('today-deferrals')
+  async deferToday(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateTodayDeferralDto) {
+    return { data: await this.deferrals.create(u.companyId, u.id, dto), error: null };
+  }
+
+  @Delete('today-deferrals/:id')
+  async undoDeferral(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.deferrals.undo(u.companyId, u.id, id), error: null };
   }
 
   @Get('priorities')

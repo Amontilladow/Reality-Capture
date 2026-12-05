@@ -79,9 +79,9 @@ export class CalendarIntegrationService {
   }
 
   /**
-   * CalDAV needs migration 109 (held; see docs/pending-migrations). Until it
-   * is released and CALDAV_ENABLED=true is set, CalDAV is shown as not set up
-   * and cannot be connected.
+   * CalDAV needs migration 109 (released). It stays off until the operator sets
+   * CALDAV_ENABLED=true; until then CalDAV is shown as not set up and cannot
+   * be connected.
    */
   private caldavEnabled(): boolean {
     return Boolean(this.caldavClient) && process.env.CALDAV_ENABLED === 'true';

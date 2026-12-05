@@ -204,3 +204,14 @@ export interface CommandCenterSummary {
 }
 export const getCommandCenter = (projectId: string) =>
   apiGet<CommandCenterSummary>(`/projects/${projectId}/command-center`, { params: { tz: browserTimeZone() } });
+
+// Today board: "can't make it" decisions. Never changes an external calendar;
+// a personal task given a new date also has its due date moved (undo restores it).
+export interface TodayDeferral {
+  id: string; itemKey: string; source: string; itemId: string; localDate: string;
+  reason: string | null; newDate: string | null; createdAt: string;
+}
+export const listTodayDeferrals = (date: string) => apiGet<TodayDeferral[]>('/me/today-deferrals', { params: { date } });
+export const deferTodayItem = (body: { itemKey: string; source: string; itemId: string; date: string; reason?: string; newDate?: string }) =>
+  apiPost<TodayDeferral>('/me/today-deferrals', body);
+export const undoTodayDeferral = (id: string) => apiDelete<{ id: string }>(`/me/today-deferrals/${id}`);
