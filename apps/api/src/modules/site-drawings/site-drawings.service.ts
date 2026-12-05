@@ -14,9 +14,10 @@ import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import { NotificationsService, type NotificationPriority } from '../notifications/notifications.service';
 import { DrawingEventDispatchTrigger } from '../notifications/drawing-event-dispatch-trigger.service';
-import { isDrawingOutboxAvailable, recordDrawingChange, snapshotDrawing } from './drawing-change-events';
+import { SIGNED_URL_TTL_SECONDS } from '../storage/signed-url-ttl';
+import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 import { AiClientService } from '../ai-client/ai-client.service';
-import { isConfirmedCurrent, workflowStatusLabel } from './site-drawing-workflow';
+import { isConfirmedCurrent } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
 import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';
 import type { RegisterSiteDrawingDto } from './dto/register-drawing.dto';
@@ -50,13 +51,11 @@ export class SiteDrawingsService {
     @Optional() private readonly eventTrigger?: DrawingEventDispatchTrigger,
   ) {}
 
-  // After a drawing operation COMMITS: when the change events were written to the outbox (migration 110
-  // applied), ask the worker to deliver them and return true; the caller then skips its legacy direct
-  // notification. Returns false while the outbox does not exist, so the previous behaviour is unchanged.
-  async afterDrawingChanges(companyId: string, batchId?: string | null): Promise<boolean> {
-    if (isDrawingOutboxAvailable() !== true) return false;
+  // After a drawing operation COMMITS: ask the worker to deliver the change events that operation wrote to the
+  // outbox in its own transaction. The events are already durable; if the queue is unreachable the per-minute
+  // sweeper delivers them. There is no direct-notification path: the outbox is the only one.
+  async afterDrawingChanges(companyId: string, batchId?: string | null): Promise<void> {
     await this.eventTrigger?.afterCommit(companyId, batchId ?? null);
-    return true;
   }
 
   // ── Upload / registration (Local/internal source; brief section 6's
@@ -139,7 +138,7 @@ export class SiteDrawingsService {
     if (!revision) throw new NotFoundException(`Revision ${drawing.currentRevisionId} not found.`);
 
     const readUrl = revision.storageKey
-      ? await this.storage.getReadUrl(revision.storageKey, 300)
+      ? await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingAiExtraction)
       : (await this.getAuthorizedFileFromSource(companyId, projectId, revision)).url;
 
     const { fields } = await extractDrawingFieldsFromUrl(this.aiClient, companyId, projectId, readUrl, drawingId);
@@ -159,7 +158,7 @@ export class SiteDrawingsService {
       drawingTitle: dto.drawingTitle, discipline: dto.discipline, buildingOrZone: dto.buildingOrZone, floorOrLevel: dto.floorOrLevel,
       originator: dto.originator, responsibleSubcontractor: dto.responsibleSubcontractor,
     }, dto, fileSizeBytes, contentHash);
-    await this.afterManualResolution(companyId, projectId, userId, dto.storageKey, result, dto.revisionNumber);
+    await this.afterManualResolution(companyId, dto.storageKey, result);
     return result;
   }
 
@@ -176,7 +175,7 @@ export class SiteDrawingsService {
     const result = await this.resolveManual(companyId, projectId, userId, existing.drawingNumber, { drawingTitle: existing.drawingTitle }, {
       revisionNumber: dto.revisionNumber, workflowStatus: dto.workflowStatus, issueDate: dto.issueDate, storageKey: dto.storageKey,
     }, fileSizeBytes, contentHash, dto.offlineEligibility);
-    await this.afterManualResolution(companyId, projectId, userId, dto.storageKey, result, dto.revisionNumber);
+    await this.afterManualResolution(companyId, dto.storageKey, result);
     return result;
   }
 
@@ -205,29 +204,15 @@ export class SiteDrawingsService {
   }
 
   // After the transaction: remove an uploaded object no revision kept (an
-  // identical re-upload), and tell the team what actually happened.
+  // identical re-upload), and hand the change events to the worker.
   private async afterManualResolution(
-    companyId: string, projectId: string, userId: string, storageKey: string,
-    result: SiteDrawingWithCurrentRevision & { uploadedFileUnused: boolean }, revisionNumber: string,
+    companyId: string, storageKey: string,
+    result: { uploadedFileUnused: boolean },
   ): Promise<void> {
-    const outcome = result.resolution!.outcome;
     if (result.uploadedFileUnused) await this.storage.deleteIfExists(storageKey).catch(() => undefined);
-    // With the outbox active the change events are already durable and a worker notifies the project
-    // members (in-app + consented WhatsApp); only the previous direct path runs otherwise.
-    if (await this.afterDrawingChanges(companyId)) return;
-    if (outcome === 'created') {
-      await this.notifyProjectMembers(companyId, projectId, userId, {
-        type: 'site_drawing_added',
-        title: `New drawing ${result.drawingNumber}: ${result.drawingTitle}` + (result.currentRevision ? ` (revision ${result.currentRevision.revisionNumber})` : ''),
-        resourceType: 'site_drawing', resourceId: result.id, priority: 'normal',
-      });
-    } else if (outcome === 'revision_added') {
-      await this.notifyDrawingWatchers(companyId, projectId, result.id, userId, {
-        type: 'site_drawing_revision_added',
-        title: `New revision ${revisionNumber} for drawing ${result.drawingNumber}: ${result.drawingTitle}`,
-        resourceType: 'site_drawing', resourceId: result.id, priority: 'normal',
-      });
-    }
+    // The change events were written to the outbox in the resolver's transaction; the worker notifies the
+    // project members (in-app + consented WhatsApp).
+    await this.afterDrawingChanges(companyId);
   }
 
   // Best-effort SHA-256 of an uploaded object, so a repeat upload of the very
@@ -528,7 +513,7 @@ export class SiteDrawingsService {
     const { url, expiresInSeconds } = revision.isSuperseded
       ? await this.getSupersededViewingCopyUrl(companyId, projectId, revision)
       : revision.storageKey
-        ? { url: await this.storage.getReadUrl(revision.storageKey, 900), expiresInSeconds: 900 }
+        ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
         : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
 
     await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : revision.isSuperseded ? 'site_drawing.viewed_superseded' : 'site_drawing.viewed');
@@ -559,7 +544,7 @@ export class SiteDrawingsService {
         throw new ServiceUnavailableException('The watermarked view of this superseded revision could not be prepared, so it is not shown. Try again, or open the current revision.');
       }
     }
-    return { url: await this.storage.getReadUrl(copyKey, 300), expiresInSeconds: 300 };
+    return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingSupersededCopy), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingSupersededCopy };
   }
 
   // The "not stored locally" branch above: resolves the revision's own
@@ -596,7 +581,7 @@ export class SiteDrawingsService {
 
   async setWorkflowStatus(companyId: string, projectId: string, drawingId: string, revisionId: string, status: SiteDrawingWorkflowStatus, userId?: string, batchId?: string): Promise<SiteDrawingRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
-    const { revision, drawingNumber, drawingTitle } = await this.db.withTenant(companyId, async (sql) => {
+    const { revision } = await this.db.withTenant(companyId, async (sql) => {
       const before = await snapshotDrawing(sql, drawingId);
       const [updatedRevision] = await sql<SiteDrawingRevisionRow[]>`
         UPDATE site_drawing_revisions SET workflow_status = ${status}, updated_at = now()
@@ -616,22 +601,9 @@ export class SiteDrawingsService {
       return { revision: updatedRevision, drawingNumber: drawing?.drawingNumber, drawingTitle: drawing?.drawingTitle };
     });
 
-    // Brief section 5: "Notify relevant users" on every status change --
-    // an approval, a rejection, a withdrawal are all decisions the rest of
-    // the project needs to know about, unless they've muted this specific
-    // drawing (notifyDrawingWatchers()). bulkSetWorkflowStatus() calls this
-    // once per drawing, so a batch status change respects each drawing's
-    // own mutes too, with no extra wiring needed.
-    // (Outbox active: delivered by the worker; a bulk caller triggers once for the whole batch.)
-    if (batchId ? isDrawingOutboxAvailable() === true : await this.afterDrawingChanges(companyId)) return toSiteDrawingRevision(revision);
-    await this.notifyDrawingWatchers(companyId, projectId, drawingId, userId, {
-      type: 'site_drawing_status_changed',
-      title: `Drawing ${drawingNumber ?? drawingId} (${drawingTitle ?? ''}) revision ${revision.revisionNumber} is now ${workflowStatusLabel(status)}`,
-      resourceType: 'site_drawing',
-      resourceId: drawingId,
-      priority: (['SUPERSEDED', 'REJECTED', 'WITHDRAWN'] as SiteDrawingWorkflowStatus[]).includes(status) ? 'high' : 'normal',
-    });
-
+    // The status change was recorded in the same transaction as a change event; the worker notifies the project
+    // members. A bulk caller (batchId set) triggers once for the whole batch after it has finished.
+    if (!batchId) await this.afterDrawingChanges(companyId);
     return toSiteDrawingRevision(revision);
   }
 
@@ -886,32 +858,6 @@ export class SiteDrawingsService {
     if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
   }
 
-  // "Every project member" (brief section 5), not a narrower watchers/
-  // subscribers list -- this register has no such concept yet. Excludes
-  // the actor who made the change: a user doesn't need to be told about
-  // their own action. Runs after the triggering write's own withTenant
-  // call has already resolved -- each notification is its own separate
-  // withTenant call (NotificationsService.create()), never nested inside
-  // another one.
-  //
-  // Public (not private) so SiteDrawingImportProcessor can reuse the exact
-  // same fan-out for its own batch-completion notification, rather than
-  // duplicating this query: the bulk ZIP/PDF import path previously sent
-  // no notification at all, unlike every other write in this module.
-  async notifyProjectMembers(
-    companyId: string, projectId: string, excludeUserId: string | undefined,
-    input: { type: string; title: string; resourceType: string; resourceId: string; priority?: NotificationPriority },
-  ): Promise<void> {
-    const members = await this.db.withTenant(companyId, sql => sql<{ userId: string }[]>`
-      SELECT user_id FROM project_members WHERE project_id = ${projectId} AND company_id = ${companyId}
-    `);
-    await Promise.all(
-      members
-        .filter((m) => m.userId !== excludeUserId)
-        .map((m) => this.notifications.create(companyId, { ...input, category: 'drawing', userId: m.userId, projectId, createdBy: excludeUserId ?? null })),
-    );
-  }
-
   // An operational message for ONE person (for example the user who ran an import), not a project broadcast.
   async notifyUser(
     companyId: string, projectId: string, userId: string,
@@ -954,30 +900,6 @@ export class SiteDrawingsService {
       }
     });
     return { notifying: notify };
-  }
-
-  // Same fan-out as notifyProjectMembers(), minus whoever has explicitly
-  // muted THIS drawing. Used for the two drawing-scoped notification types
-  // (a new revision, a workflow-status change) -- never for the
-  // batch-level import-completed notification, which isn't about any one
-  // drawing a mute could meaningfully apply to.
-  private async notifyDrawingWatchers(
-    companyId: string, projectId: string, drawingId: string, excludeUserId: string | undefined,
-    input: { type: string; title: string; resourceType: string; resourceId: string; priority?: NotificationPriority },
-  ): Promise<void> {
-    const watchers = await this.db.withTenant(companyId, sql => sql<{ userId: string }[]>`
-      SELECT pm.user_id FROM project_members pm
-      WHERE pm.project_id = ${projectId} AND pm.company_id = ${companyId}
-        AND NOT EXISTS (
-          SELECT 1 FROM site_drawing_notification_mutes m
-          WHERE m.drawing_id = ${drawingId} AND m.user_id = pm.user_id
-        )
-    `);
-    await Promise.all(
-      watchers
-        .filter((m) => m.userId !== excludeUserId)
-        .map((m) => this.notifications.create(companyId, { ...input, category: 'drawing', userId: m.userId, projectId, createdBy: excludeUserId ?? null })),
-    );
   }
 }
 

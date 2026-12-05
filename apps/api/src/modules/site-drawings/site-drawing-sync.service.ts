@@ -10,11 +10,6 @@ import type { DiscoveredDrawing } from './adapters/drawing-source-adapter.interf
 import { fallbackMapSourceStatus } from './site-drawing-workflow';
 import { SiteDrawingsService } from './site-drawings.service';
 
-// How each source reads in a notification title.
-const SOURCE_LABELS: Partial<Record<SiteDrawingSourceProvider, string>> = {
-  sharepoint: 'SharePoint', procore: 'Procore', aconex: 'Aconex', bim360: 'BIM 360',
-};
-
 export interface SiteDrawingSyncOutcome {
   status: 'SUCCESS' | 'FAILED';
   drawingsSeen: number;
@@ -145,11 +140,8 @@ export class SiteDrawingSyncService {
 
       await this.writeSyncLog(companyId, projectId, provider, startedAt, 'SUCCESS', drawingsSeen, drawingsCreated, revisionsCreated, conflictsCreated, null);
       await this.touchConnectionSyncFacts(companyId, provider, true, null);
-      // Committed: hand the run's change events to the worker. The sync-summary message below is only the
-      // fallback for a database that has no outbox yet.
-      if (!(await this.siteDrawings.afterDrawingChanges(companyId, batchId))) {
-        await this.notifySyncResult(companyId, projectId, provider, drawingsCreated, revisionsCreated, conflictsCreated);
-      }
+      // Committed: hand the run's change events to the worker (the outbox is the only notification path).
+      await this.siteDrawings.afterDrawingChanges(companyId, batchId);
       return { status: 'SUCCESS', drawingsSeen, drawingsCreated, revisionsCreated, conflictsCreated };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown sync error';
@@ -160,34 +152,6 @@ export class SiteDrawingSyncService {
       // is the only caller that deliberately swallows it, to keep sweeping
       // the rest of the connections after one project's failure.
       throw err;
-    }
-  }
-
-  // One summary notification per sync that brought something new -- never
-  // one per drawing: a single sync can pull in dozens of files, and a
-  // notification each would flood every project member. A sync that found
-  // nothing new stays silent (it runs every 15 minutes). Best-effort: a
-  // failed notification must never mark a successful sync as failed.
-  private async notifySyncResult(
-    companyId: string, projectId: string, provider: SiteDrawingSourceProvider,
-    drawingsCreated: number, revisionsCreated: number, conflictsCreated: number,
-  ): Promise<void> {
-    if (drawingsCreated + revisionsCreated + conflictsCreated === 0) return;
-    const parts = [
-      drawingsCreated > 0 ? `${drawingsCreated} new drawing${drawingsCreated === 1 ? '' : 's'}` : null,
-      revisionsCreated > 0 ? `${revisionsCreated} new revision${revisionsCreated === 1 ? '' : 's'}` : null,
-      conflictsCreated > 0 ? `${conflictsCreated} need${conflictsCreated === 1 ? 's' : ''} review` : null,
-    ].filter(Boolean);
-    try {
-      await this.siteDrawings.notifyProjectMembers(companyId, projectId, undefined, {
-        type: 'site_drawing_sync_completed',
-        title: `Drawing sync from ${SOURCE_LABELS[provider] ?? provider}: ${parts.join(', ')}.`,
-        resourceType: 'site_drawing_sync',
-        resourceId: projectId,
-        priority: conflictsCreated > 0 ? 'high' : 'normal',
-      });
-    } catch (err) {
-      this.logger.warn(`Sync notification failed for project ${projectId}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

@@ -34,7 +34,7 @@ function makeService(withTenantSteps: ((callback: WithTenantCallback) => unknown
   const withSystemBypass = jest.fn();
   const db = { withTenant, withSystemBypass } as unknown as DatabaseService;
   const registry = { resolve: () => adapter as DrawingSourceAdapter } as unknown as SiteDrawingAdapterRegistry;
-  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined), notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(false) };
+  const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) };
   return { svc: new SiteDrawingSyncService(db, registry, siteDrawings as unknown as SiteDrawingsService), withTenant, withSystemBypass, siteDrawings };
 }
 
@@ -54,16 +54,15 @@ describe('SiteDrawingSyncService', () => {
     const outcome = (o: string) => (resolveIncomingRevision as jest.Mock).mockResolvedValueOnce({ outcome: o, drawingId: 'd1', revisionId: 'r1', reason: '' });
     const steps = () => [single([]), multi([[]]), single([]), single([])]; // reconcile tx, markMissingAsWithdrawn, writeSyncLog, touchConnectionSyncFacts
 
-    it('counts a created drawing and sends ONE summary notification', async () => {
+    it('counts a created drawing and hands the run outbox events to the worker once (no direct summary message)', async () => {
       outcome('created');
       const { svc, withTenant, siteDrawings } = makeService(steps(), { listDrawings: jest.fn().mockResolvedValue([discovered()]) });
       const result = await svc.syncProject(companyId, projectId, 'sharepoint');
       expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 1, revisionsCreated: 0, conflictsCreated: 0 });
       expect(withTenant).toHaveBeenCalledTimes(4);
-      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledTimes(1);
-      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledWith(companyId, projectId, undefined, expect.objectContaining({
-        type: 'site_drawing_sync_completed', title: 'Drawing sync from SharePoint: 1 new drawing.', priority: 'normal',
-      }));
+      expect(siteDrawings.afterDrawingChanges).toHaveBeenCalledTimes(1);
+      expect(siteDrawings.afterDrawingChanges).toHaveBeenCalledWith(companyId, expect.any(String));
+      expect((siteDrawings as unknown as Record<string, unknown>).notifyProjectMembers).toBeUndefined();
     });
 
     it('counts a new revision of an existing drawing, whichever provider delivered either revision', async () => {
@@ -76,7 +75,7 @@ describe('SiteDrawingSyncService', () => {
       outcome('unchanged');
       const { svc, siteDrawings } = makeService(steps(), { listDrawings: jest.fn().mockResolvedValue([discovered()]) });
       expect(await svc.syncProject(companyId, projectId, 'sharepoint')).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 0 });
-      expect(siteDrawings.notifyProjectMembers).not.toHaveBeenCalled();
+      expect(siteDrawings.notifyUser).not.toHaveBeenCalled();
     });
 
     it('history-only (older revision) is not reported as a new revision; a conflict is reported for review', async () => {

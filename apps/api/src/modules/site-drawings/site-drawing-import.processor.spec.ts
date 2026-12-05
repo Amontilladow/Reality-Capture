@@ -70,7 +70,7 @@ function makeProcessor(withTenantSteps: ((callback: WithTenantCallback) => unkno
     deleteIfExists: jest.fn().mockResolvedValue(undefined),
   } as unknown as StorageService;
   const aiClient = { extractDrawingStructure: jest.fn() } as unknown as AiClientService;
-  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined), notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(false) } as unknown as SiteDrawingsService;
+  const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
   return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings), db, storage, aiClient, siteDrawings, withTenant };
 }
 
@@ -188,8 +188,8 @@ describe('SiteDrawingImportProcessor', () => {
 
     await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
 
-    expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledTimes(1);
-    expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledWith(
+    expect(siteDrawings.notifyUser).toHaveBeenCalledTimes(1);
+    expect(siteDrawings.notifyUser).toHaveBeenCalledWith(
       companyId, projectId, batchRow.uploadedBy,
       expect.objectContaining({ type: 'site_drawing_import_completed', title: expect.stringContaining('1 new') }),
     );
@@ -274,7 +274,7 @@ describe('SiteDrawingImportProcessor', () => {
       expect(finished[3]).toBe(0); // created
       expect(finished[4]).toBe(1); // revisions
       expect(finished[7]).toBe(0); // errors
-      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledWith(companyId, projectId, batchRow.uploadedBy, expect.objectContaining({ title: expect.stringContaining('1 new revision') }));
+      expect(siteDrawings.notifyUser).toHaveBeenCalledWith(companyId, projectId, batchRow.uploadedBy, expect.objectContaining({ title: expect.stringContaining('1 new revision') }));
     });
 
     it('the source system is provenance only: the same number from any provider is handed over identically', async () => {

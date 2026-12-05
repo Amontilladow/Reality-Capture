@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
@@ -8,6 +8,7 @@ import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import { batchSummaryMessage, describeEvent, drawingLink, eventFooter, singleEventMessage, toTemplateParam, type DrawingEventView } from './drawing-change-messages';
 import { normalizeE164 } from './whatsapp-phone';
+import { inspectDrawingOutboxSchema } from '../site-drawings/drawing-outbox-schema';
 
 // ══════════════════════════════════════════════════════════════════════════
 // Turns COMMITTED drawing change events into notifications.
@@ -46,7 +47,7 @@ export interface FlushScope { batchId?: string | null; sweep?: boolean }
 const HIGH_PRIORITY_STATUSES = new Set(['SUPERSEDED', 'REJECTED', 'WITHDRAWN']);
 
 @Injectable()
-export class DrawingChangeNotificationService {
+export class DrawingChangeNotificationService implements OnApplicationBootstrap {
   private readonly logger = new Logger(DrawingChangeNotificationService.name);
 
   constructor(
@@ -264,7 +265,29 @@ export class DrawingChangeNotificationService {
 
   // ── Maintenance (run by the sweeper) ──────────────────────────────────────
 
+  private lastSchemaAlertAt = 0;
+
+  // Startup diagnostic only: log (never crash, never migrate) when migration 110 is not in place.
+  async onApplicationBootstrap(): Promise<void> {
+    try { await this.outboxSchemaReady(); } catch (err) {
+      this.logger.warn(`Could not inspect the drawing notification schema at startup: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // The outbox is only usable with migration 110 fully applied. If it is not, say so loudly (at most every ten
+  // minutes) instead of failing every minute with a bare SQL error. Nothing is delivered and nothing is lost:
+  // there can be no events without the schema, and the application never applies migrations itself.
+  async outboxSchemaReady(): Promise<boolean> {
+    const report = await this.db.withSystemBypass((sql) => inspectDrawingOutboxSchema(sql));
+    if (!report.ok && Date.now() - this.lastSchemaAlertAt > 10 * 60 * 1000) {
+      this.lastSchemaAlertAt = Date.now();
+      this.logger.error(`Drawing notification schema is missing or incomplete (migration 110): ${report.missing.join('; ')}. Drawing changes are refused until an operator applies migrations 109 and 110.`);
+    }
+    return report.ok;
+  }
+
   async sweepAll(): Promise<{ companies: number }> {
+    if (!(await this.outboxSchemaReady())) return { companies: 0 };
     const companies = await this.db.withSystemBypass(sql => sql<{ companyId: string }[]>`
       SELECT DISTINCT company_id FROM drawing_change_events
       WHERE status IN ('pending', 'failed', 'processing') AND attempts < ${MAX_EVENT_ATTEMPTS + 1}

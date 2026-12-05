@@ -1,3 +1,4 @@
+import { assertDrawingOutboxSchema, DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, isSchemaErrorCode } from './drawing-outbox-schema';
 import type { TransactionSql } from 'postgres';
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -55,11 +56,6 @@ export interface PlannedEvent {
   revisionId: string | null;
 }
 
-let outboxAvailable: boolean | null = null;
-// false only after an insert proved the table is missing; null = not yet known.
-export function isDrawingOutboxAvailable(): boolean | null { return outboxAvailable; }
-export function resetDrawingOutboxAvailabilityForTests(): void { outboxAvailable = null; }
-
 export async function snapshotDrawing(sql: TransactionSql, drawingId: string): Promise<DrawingSnapshot | null> {
   const [row] = await sql<DrawingSnapshot[]>`
     SELECT d.id AS drawing_id, d.project_id, d.drawing_number, d.drawing_title, d.current_revision_id,
@@ -112,14 +108,12 @@ export function planEvents(before: DrawingSnapshot | null, after: DrawingSnapsho
 export async function recordDrawingChange(
   sql: TransactionSql, before: DrawingSnapshot | null, after: DrawingSnapshot | null, ctx: DrawingChangeContext,
 ): Promise<number> {
-  // Learn once per process whether the outbox exists, even for an unchanged result, so callers never fall
-  // back to the legacy direct notification (which fired on every call) on a database that has the outbox.
-  if (outboxAvailable === null) {
-    const [probe] = await sql<{ ok: boolean }[]>`SELECT to_regclass('drawing_change_events') IS NOT NULL AS ok`;
-    outboxAvailable = Boolean(probe?.ok);
-  }
+  // The outbox is the only notification path. If a change has to be announced and the migration 110 schema is
+  // missing or incomplete this throws DrawingOutboxSchemaMissingError, the caller's transaction rolls back and
+  // the change is NOT saved: a drawing change is never committed without its durable event.
   const events = planEvents(before, after);
-  if (events.length === 0 || !after || outboxAvailable === false) return 0;
+  if (events.length === 0 || !after) return 0;
+  await assertDrawingOutboxSchema(sql);
   let written = 0;
   try {
     await sql.savepoint(async (sp) => {
@@ -153,11 +147,11 @@ export async function recordDrawingChange(
         }
       }
     });
-    outboxAvailable = true;
   } catch (err) {
-    if ((err as { code?: string })?.code === '42P01') {
-      outboxAvailable = false;
-      return 0;
+    if (isSchemaErrorCode(err)) {
+      // The failed savepoint is already rolled back, so the outer transaction can still be queried.
+      const report = await inspectDrawingOutboxSchema(sql);
+      if (!report.ok) throw new DrawingOutboxSchemaMissingError(report.missing);
     }
     throw err;
   }

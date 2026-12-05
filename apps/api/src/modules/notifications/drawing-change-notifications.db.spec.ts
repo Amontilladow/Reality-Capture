@@ -2,7 +2,7 @@ import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { resolveIncomingRevision } from '../site-drawings/drawing-identity';
-import { recordDrawingChange, snapshotDrawing, resetDrawingOutboxAvailabilityForTests } from '../site-drawings/drawing-change-events';
+import { recordDrawingChange, snapshotDrawing } from '../site-drawings/drawing-change-events';
 import { NotificationsService } from './notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
@@ -97,7 +97,6 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
 
   beforeAll(async () => {
     sql = postgres(URL!, { transform: postgres.camel, max: 20, onnotice: () => undefined });
-    resetDrawingOutboxAvailabilityForTests();
     await sql`INSERT INTO companies (id, name, slug) VALUES (${companyId}, ${'t-' + companyId}, ${'t-' + companyId})`;
     const roles: Record<string, string> = { actor: 'project_manager', a: 'site_engineer_placeholder', b: 'project_engineer', c: 'project_engineer', susp: 'project_engineer', chair: 'chairman', mgmt: 'general_manager', other: 'project_engineer', removed: 'project_engineer' };
     for (const [k, id] of Object.entries(ids)) {

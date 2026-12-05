@@ -79,7 +79,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
     } as unknown as StorageService;
     const extractDrawingStructure = jest.fn();
     const aiClient = { extractDrawingStructure } as unknown as AiClientService;
-    const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined), notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(false) } as unknown as SiteDrawingsService;
+    const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
     return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings), db, storage, aiClient, extractDrawingStructure };
   }
 

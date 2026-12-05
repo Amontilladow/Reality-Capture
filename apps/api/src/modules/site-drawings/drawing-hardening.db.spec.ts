@@ -6,7 +6,6 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingImportService } from './site-drawing-import.service';
 import { resolveIncomingRevision, ConflictQueueUnavailableError } from './drawing-identity';
-import { resetDrawingOutboxAvailabilityForTests } from './drawing-change-events';
 import { DuplicateDrawingNumberException } from './drawing-number';
 import { PDFDocument } from 'pdf-lib';
 
@@ -42,7 +41,6 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 110 
 
   beforeAll(async () => {
     sql = postgres(URL!, { transform: postgres.camel, max: 10, onnotice: () => undefined });
-    resetDrawingOutboxAvailabilityForTests();
     for (const c of [companyId, otherCompany]) await sql`INSERT INTO companies (id, name, slug) VALUES (${c}, ${'t-' + c}, ${'t-' + c})`;
     await sql`INSERT INTO users (id, company_id, email, first_name, last_name) VALUES (${userId}, ${companyId}, ${userId + '@t.co'}, 'T', 'T')`;
     projectId = randomUUID();
@@ -97,15 +95,16 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 110 
     it('a conflicting file with the queue table missing raises an actionable error, rolls back, and invents no revision label', async () => {
       const first = await dbImpl.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, incoming('NOQ-1', '02', { contentHash: 'h1', fileSizeBytes: 10 }) as never));
       const revisionsBefore = (await sql`SELECT revision_number FROM site_drawing_revisions WHERE drawing_id = ${first.drawingId}`).map((r) => r.revisionNumber);
-      await sql`ALTER TABLE site_drawing_revision_conflicts RENAME TO site_drawing_revision_conflicts_hidden`;
-      try {
-        await expect(dbImpl.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, incoming('NOQ-1', '02', { contentHash: 'h2', fileSizeBytes: 11 }) as never)))
-          .rejects.toBeInstanceOf(ConflictQueueUnavailableError);
-        await expect(dbImpl.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, incoming('NOQ-1', '02', { contentHash: 'h3', fileSizeBytes: 12 }) as never)))
-          .rejects.toThrow(/migration 110/);
-      } finally {
-        await sql`ALTER TABLE site_drawing_revision_conflicts_hidden RENAME TO site_drawing_revision_conflicts`;
-      }
+      // The table is hidden INSIDE a transaction that is always rolled back, so no other test sharing this database
+      // ever sees it missing.
+      class Rollback extends Error {}
+      await sql.begin(async (tx) => {
+        await tx`ALTER TABLE site_drawing_revision_conflicts RENAME TO site_drawing_revision_conflicts_hidden`;
+        const attempt = (hash: string) => tx.savepoint((sp) => resolveIncomingRevision(sp as unknown as postgres.TransactionSql, incoming('NOQ-1', '02', { contentHash: hash, fileSizeBytes: 11 }) as never));
+        await expect(attempt('h2')).rejects.toBeInstanceOf(ConflictQueueUnavailableError);
+        await expect(attempt('h3')).rejects.toThrow(/migration 110/);
+        throw new Rollback();
+      }).catch((e) => { if (!(e instanceof Rollback)) throw e; });
       const revisionsAfter = (await sql`SELECT revision_number FROM site_drawing_revisions WHERE drawing_id = ${first.drawingId}`).map((r) => r.revisionNumber);
       expect(revisionsAfter).toEqual(revisionsBefore);
       expect(revisionsAfter.some((r) => /-v\d+$|copy/i.test(r as string))).toBe(false);

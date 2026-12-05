@@ -137,8 +137,8 @@ export class SiteDrawingImportProcessor {
     // a feature.
     // The batch's per-drawing change events are committed; the worker now delivers them as ONE group (one
     // grouped in-app item and one WhatsApp summary per project member, however many drawings changed).
-    const viaOutbox = await this.siteDrawings.afterDrawingChanges(companyId, batch.id);
-    await this.notifyBatchComplete(companyId, projectId, batch, status, counts, errorMessage, viaOutbox);
+    await this.siteDrawings.afterDrawingChanges(companyId, batch.id);
+    await this.notifyBatchComplete(companyId, projectId, batch, status, counts, errorMessage);
   }
 
   private emptyCounts(): ImportBatchCounts {
@@ -146,27 +146,15 @@ export class SiteDrawingImportProcessor {
   }
 
   private async notifyBatchComplete(
-    companyId: string, projectId: string, batch: ImportBatchDbRow, status: ImportBatchStatus, counts: ImportBatchCounts, errorMessage: string | null, viaOutbox = false,
+    companyId: string, projectId: string, batch: ImportBatchDbRow, status: ImportBatchStatus, counts: ImportBatchCounts, errorMessage: string | null,
   ): Promise<void> {
-    // With the outbox active, project members hear about real drawing changes from the change events. This
-    // job-status message (counts, failures, items needing review) is operational, so it goes only to the
-    // person who ran the import, and nothing at all when nothing changed or needs attention.
-    if (viaOutbox) {
-      if (status === 'COMPLETED' && counts.createdCount + counts.revisionCount === 0) return;
-      await this.siteDrawings.notifyUser(companyId, projectId, batch.uploadedBy, {
-        type: 'site_drawing_import_completed', title: this.importTitle(batch, status, counts, errorMessage),
-        resourceType: 'site_drawing_import_batch', resourceId: batch.id, priority: status === 'COMPLETED' ? 'normal' : 'high',
-      });
-      return;
-    }
-    const title = this.importTitle(batch, status, counts, errorMessage);
-
-    await this.siteDrawings.notifyProjectMembers(companyId, projectId, batch.uploadedBy, {
-      type: 'site_drawing_import_completed',
-      title,
-      resourceType: 'site_drawing_import_batch',
-      resourceId: batch.id,
-      priority: status === 'COMPLETED' ? 'normal' : 'high',
+    // Project members hear about real drawing changes from the change events. This job-status message (counts,
+    // failures, items needing review) is operational, so it goes only to the person who ran the import, and
+    // nothing at all when nothing changed or needs attention.
+    if (status === 'COMPLETED' && counts.createdCount + counts.revisionCount === 0) return;
+    await this.siteDrawings.notifyUser(companyId, projectId, batch.uploadedBy, {
+      type: 'site_drawing_import_completed', title: this.importTitle(batch, status, counts, errorMessage),
+      resourceType: 'site_drawing_import_batch', resourceId: batch.id, priority: status === 'COMPLETED' ? 'normal' : 'high',
     });
   }
 
