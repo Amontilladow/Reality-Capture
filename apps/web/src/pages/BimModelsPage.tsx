@@ -121,8 +121,8 @@ export default function BimModelsPage() {
 
         <ul className="space-y-4">
           {models.map((model) => (
-            <li key={model.id} className="flex items-center justify-between rounded-lg border border-base-600 p-4">
-              <div className="flex items-center gap-4 flex-1">
+            <li key={model.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-base-600 p-4">
+              <div className="flex items-center gap-4 flex-1 min-w-0">
                 <input
                   type="checkbox"
                   checked={selectedIds.has(model.id)}
@@ -132,9 +132,9 @@ export default function BimModelsPage() {
                     return next;
                   })}
                 />
-                <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{model.name}</span>
+                <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium break-all">{model.name}</span>
                   <span className={`rounded px-2 py-0 text-xs ${STATUS_COLOR[model.status]}`}>
                     {STATUS_LABEL[model.status]}
                   </span>
