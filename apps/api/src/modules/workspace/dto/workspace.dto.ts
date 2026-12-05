@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString, ValidateIf } from 'class-validator';
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'];
 const STATUSES = ['todo', 'in_progress', 'done'];
@@ -41,4 +41,6 @@ export class UpdatePreferencesDto {
   @IsOptional() @IsString() @MaxLength(64) timezone?: string | null;
   @IsOptional() @IsIn(['12h', '24h', 'auto']) clockFormat?: '12h' | '24h' | 'auto';
   @IsOptional() @IsIn(['management', 'engineer', 'auto']) perspective?: 'management' | 'engineer' | 'auto';
+  /** Minutes before a timed item to send a reminder; null turns reminders off. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn([5, 10, 15, 30, 60]) reminderLeadMinutes?: number | null;
 }

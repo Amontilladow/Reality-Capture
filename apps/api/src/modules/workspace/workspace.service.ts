@@ -24,6 +24,8 @@ export interface WorkspacePreferences {
   timezone: string | null;
   clockFormat: '12h' | '24h' | 'auto';
   perspective: 'management' | 'engineer' | 'auto';
+  /** Minutes before a timed item to remind the person; null = reminders off. */
+  reminderLeadMinutes: number | null;
 }
 
 const MANAGEMENT_ROLES = new Set([
@@ -159,6 +161,7 @@ export class WorkspaceService {
       timezone: isValidTimeZone(p.timezone) ? p.timezone : null,
       clockFormat: p.clockFormat === '12h' || p.clockFormat === '24h' ? p.clockFormat : 'auto',
       perspective: p.dashboardPerspective === 'management' || p.dashboardPerspective === 'engineer' ? p.dashboardPerspective : 'auto',
+      reminderLeadMinutes: typeof p.reminderLeadMinutes === 'number' && p.reminderLeadMinutes > 0 ? p.reminderLeadMinutes : null,
     };
     return { ...prefs, defaultPerspective: MANAGEMENT_ROLES.has(companyRole ?? '') ? 'management' : 'engineer' };
   }
@@ -171,6 +174,7 @@ export class WorkspaceService {
     }
     if (dto.clockFormat !== undefined) patch.clockFormat = dto.clockFormat;
     if (dto.perspective !== undefined) patch.dashboardPerspective = dto.perspective;
+    if (dto.reminderLeadMinutes !== undefined) patch.reminderLeadMinutes = dto.reminderLeadMinutes;
     await this.db.withTenant(companyId, (sql) => sql`
       UPDATE users SET preferences = preferences || ${sql.json(patch as never)}, updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}

@@ -4,10 +4,12 @@ import { WorkspaceController, CommandCenterController, CalendarConnectionsContro
 import { WorkspaceService } from './workspace.service';
 import { CommandCenterService } from './command-center.service';
 import { TodayDeferralsService } from './today-deferrals.service';
+import { TodayRemindersService } from './today-reminders.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [WorkforceModule],
+  imports: [WorkforceModule, NotificationsModule],
   controllers: [WorkspaceController, CommandCenterController, CalendarConnectionsController],
-  providers: [WorkspaceService, CommandCenterService, TodayDeferralsService],
+  providers: [WorkspaceService, CommandCenterService, TodayDeferralsService, TodayRemindersService],
 })
 export class WorkspaceModule {}
