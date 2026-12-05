@@ -35,13 +35,24 @@ function readUser(): AuthenticatedUser | null {
   }
 }
 
+// Storage can be blocked (private mode, policy). The user hint is only a
+// convenience, so a failed write must never break sign-in or sign-out.
+function writeUser(user: AuthenticatedUser | null): void {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_KEY);
+  } catch {
+    /* storage unavailable: in-memory state still carries the session */
+  }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   user: readUser(),
   isHydrated: false,
 
   setSession: (tokens, user) => {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    writeUser(user);
     set({ accessToken: tokens.accessToken, user });
   },
 
@@ -50,14 +61,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   setUser: (user) => {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    writeUser(user);
     set({ user });
   },
 
   setHydrated: () => set({ isHydrated: true }),
 
   clear: () => {
-    localStorage.removeItem(USER_KEY);
+    writeUser(null);
     set({ accessToken: null, user: null });
   },
 }));

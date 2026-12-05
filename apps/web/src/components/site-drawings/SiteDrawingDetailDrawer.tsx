@@ -324,7 +324,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                         {' · '}Received {formatDate(r.createdAt)}
                         {r.sourceProvider ? ` · via ${sourceProviderLabel(r.sourceProvider)}` : ''}
                       </div>
-                      {r.reviewNotes && <div className="text-xs text-warn mt-1">{r.reviewNotes}</div>}
+                      {r.reviewNotes && <div className="text-xs text-warn mt-2">{r.reviewNotes}</div>}
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge tone={WORKFLOW_STATUS_TONE[r.workflowStatus]} label={WORKFLOW_STATUS_LABELS[r.workflowStatus]} dot />

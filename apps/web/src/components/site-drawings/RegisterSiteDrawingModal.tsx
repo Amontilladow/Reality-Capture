@@ -213,7 +213,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
               value={drawingNumber} onChange={(e) => setDrawingNumber(e.target.value)}
             />
             {isDuplicateNumber && (
-              <p className="text-xs text-warn mt-1" data-testid="existing-number-note">
+              <p className="text-xs text-warn mt-2" data-testid="existing-number-note">
                 Drawing number "{drawingNumber.trim()}" is already in this register ("{duplicateCheck.data?.existingTitle}"). This file will be added to
                 that drawing as a revision, not registered as a second drawing.
               </p>
