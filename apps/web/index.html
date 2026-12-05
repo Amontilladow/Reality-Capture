@@ -57,6 +57,8 @@
           document.documentElement.setAttribute('data-theme', next);
           try { localStorage.setItem('rc-theme', next); } catch (err) { /* still applied for this page view */ }
           paint(next);
+          // Keep an already-loaded React theme store in step (see theme.store.ts).
+          try { document.dispatchEvent(new CustomEvent('rc-theme-change', { detail: next })); } catch (err) { /* old browser: store re-reads the page on its next toggle */ }
         });
         document.addEventListener('DOMContentLoaded', function () {
           paint(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
