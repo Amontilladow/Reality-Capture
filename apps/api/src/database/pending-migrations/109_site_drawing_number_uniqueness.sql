@@ -14,6 +14,18 @@
 -- "Same number" = whitespace runs collapsed, trimmed, case-insensitive. This
 -- is the same normalisation as normalizeDrawingNumber() in
 -- apps/api/src/modules/site-drawings/drawing-number.ts; keep the two in sync.
+-- PostgreSQL's \s does NOT match NBSP, U+2003, U+FEFF and the other Unicode
+-- spaces that JavaScript's \s matches, so the class is spelled out below
+-- (identical to DRAWING_NUMBER_WS_PATTERN in drawing-number.ts). The
+-- application also normalises incoming values in SQL with this same
+-- expression, so both sides agree whatever the database locale.
+--
+-- APPLYING: the runner executes this file as ONE multi-statement query, i.e.
+-- one transaction: it either applies completely or not at all, and every
+-- statement is idempotent (CREATE OR REPLACE, DROP ... IF EXISTS, CREATE ...
+-- IF NOT EXISTS), so a re-run after an interruption is safe. NOTE: if the
+-- function body is ever changed after the index exists, drop and recreate
+-- the index too: CREATE OR REPLACE does not rebuild index entries.
 --
 -- WHY THIS EXISTS: commit 4dafcd8 guarded only the manual register/rename
 -- forms, in application code, "not a DB unique constraint" for fear of
@@ -39,7 +51,7 @@
 
 CREATE OR REPLACE FUNCTION site_drawing_number_key(num text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
-  SELECT lower(btrim(regexp_replace(num, '\s+', ' ', 'g')))
+  SELECT lower(btrim(regexp_replace(num, '[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', ' ', 'g')))
 $$;
 
 -- Backstop for every write path, including ones that bypass the service's
@@ -80,6 +92,12 @@ DO $$
 DECLARE
   dup_groups integer;
 BEGIN
+  -- Block concurrent writers (reads continue) for the few milliseconds between
+  -- counting duplicates and building the index, so a row inserted in between
+  -- by an old application instance cannot make CREATE UNIQUE INDEX fail and
+  -- roll the whole migration back. Released automatically at commit.
+  LOCK TABLE site_drawings IN SHARE ROW EXCLUSIVE MODE;
+
   SELECT count(*) INTO dup_groups FROM (
     SELECT 1 FROM site_drawings GROUP BY project_id, site_drawing_number_key(drawing_number) HAVING count(*) > 1
   ) t;

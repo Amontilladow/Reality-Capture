@@ -46,9 +46,9 @@ describe('SiteDrawingSyncService', () => {
   describe('syncProject', () => {
     it('creates a new drawing and revision for a source file not already in the register, under a drawing number never seen before', async () => {
       const { svc, withTenant, siteDrawings } = makeService([
-        // reconcileDrawing: SELECT existingRevision (none), SELECT sameNumberDrawing (none),
-        // claimDrawingNumber (lock + SELECT), INSERT drawing, INSERT revision, UPDATE current_revision_id
-        multi([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]),
+        // reconcileDrawing: SELECT existingRevision (none), advisory lock on the number,
+        // SELECT sameNumberDrawing (none), INSERT drawing, INSERT revision, UPDATE current_revision_id
+        multi([[], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]),
         multi([[]]), // markMissingAsWithdrawn: SELECT stale (none)
         single([]), // writeSyncLog
         single([]), // touchConnectionSyncFacts
@@ -72,8 +72,8 @@ describe('SiteDrawingSyncService', () => {
           [{ id: 'revision-old', drawingId: 'drawing-1', revisionNumber: 'B' }], // SELECT existingRevision
           [{ id: 'drawing-1', currentRevisionId: 'revision-old' }],              // SELECT drawing (isCurrent: true)
           [],                                                                     // UPDATE site_drawings metadata
+          [],                                                                     // UPDATE old revision -> superseded, hands over the source-file tag
           [{ id: 'revision-new' }],                                              // INSERT new revision
-          [],                                                                     // UPDATE old revision -> superseded
           [],                                                                     // UPDATE site_drawings -> current_revision_id
         ]),
         multi([[]]),
@@ -115,7 +115,9 @@ describe('SiteDrawingSyncService', () => {
         const { svc } = makeService([
           multi([
             [], // SELECT existingRevision (provider='procore', this file never synced before) -- none
+            [], // advisory lock on the number
             [{ id: 'drawing-1', drawingTitle: 'BS 60 & 90 Min Fire Rated', currentRevisionId: 'revision-sp-1' }], // SELECT sameNumberDrawing (registered earlier from SharePoint)
+            [], // SELECT same revision number on that drawing -- none
             [{ id: 'revision-sp-1', revisionNumber: '1' }], // SELECT currentRevision
             [{ id: 'revision-procore-1' }], // INSERT new revision (CONFIRMED, supersedes revision-sp-1)
             [], // UPDATE old revision -> superseded
@@ -137,7 +139,9 @@ describe('SiteDrawingSyncService', () => {
         const { svc } = makeService([
           multi([
             [], // SELECT existingRevision -- none
+            [], // advisory lock on the number
             [{ id: 'drawing-2', drawingTitle: 'Single Leaf Steel Door', currentRevisionId: 'revision-sp-2' }], // SELECT sameNumberDrawing
+            [], // SELECT same revision number on that drawing -- none
             [{ id: 'revision-sp-2', revisionNumber: '1' }], // SELECT currentRevision
             [{ id: 'revision-procore-2' }], // INSERT new revision (CONFLICT, supersedes_revision_id NULL) -- no promotion follows
           ]),

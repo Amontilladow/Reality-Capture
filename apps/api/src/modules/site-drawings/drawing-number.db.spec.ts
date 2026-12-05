@@ -182,6 +182,31 @@ d('Drawing number uniqueness against a real database', () => {
       await sql.unsafe(ddl);
       expect(await sql`SELECT 1 FROM pg_indexes WHERE indexname = 'site_drawings_project_number_unique'`).toHaveLength(1);
     });
+    it('Unicode whitespace (NBSP, em space, BOM) normalises identically in the application and the database', async () => {
+      await expect(reg(projectA, 'U\u00a0100', '00')).resolves.toBeDefined();
+      for (const v of ['u 100', ' U\u2003\u2003100\ufeff', 'U\u3000100', 'u\u00a0\u00a0100\t']) {
+        await expect(reg(projectA, v, '01')).rejects.toMatchObject({ status: 409, response: { code: 'DUPLICATE_DRAWING_NUMBER' } });
+      }
+      // the database backstop alone agrees (raw INSERT bypassing the application)
+      await expect(sql`INSERT INTO site_drawings (company_id, project_id, drawing_number, drawing_title, current_workflow_status)
+        VALUES (${companyId}, ${projectA}, ${'u\u00a0100'}, 'bypass', 'UNDER_REVIEW')`).rejects.toMatchObject({ code: '23505' });
+      expect(await service.checkDrawingNumberExists(companyId, projectA, 'U 100')).toBeTruthy();
+    });
+    it('moving a drawing to another project is blocked when that project already holds the number, and allowed when it does not', async () => {
+      const a = await reg(projectA, 'MV-1', '00'); await reg(projectB, 'MV-1', '00');
+      await expect(sql`UPDATE site_drawings SET project_id = ${projectB} WHERE id = ${(a as { id: string }).id}`).rejects.toMatchObject({ code: '23505' });
+      const b = await reg(projectA, 'MV-2', '00');
+      await expect(sql`UPDATE site_drawings SET project_id = ${projectB} WHERE id = ${(b as { id: string }).id}`).resolves.toBeDefined();
+    });
+    it('migration 109 is idempotent: applying it again on a clean register changes no data and keeps exactly one index and one trigger', async () => {
+      const fs = await import('fs'); const path = await import('path');
+      const ddl = fs.readFileSync(path.join(__dirname, '../../database/pending-migrations/109_site_drawing_number_uniqueness.sql'), 'utf8');
+      const before = Number((await sql`SELECT count(*) FROM site_drawings WHERE company_id = ${companyId}`)[0].count);
+      await sql.unsafe(ddl); await sql.unsafe(ddl);
+      expect(Number((await sql`SELECT count(*) FROM site_drawings WHERE company_id = ${companyId}`)[0].count)).toBe(before);
+      expect(await sql`SELECT 1 FROM pg_indexes WHERE indexname = 'site_drawings_project_number_unique'`).toHaveLength(1);
+      expect(await sql`SELECT 1 FROM pg_trigger WHERE tgname = 'trg_site_drawings_unique_number' AND NOT tgisinternal`).toHaveLength(1);
+    });
     it('claimDrawingNumber is exported for any new write path', () => { expect(typeof claimDrawingNumber).toBe('function'); });
   });
 });

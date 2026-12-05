@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { claimDrawingNumber, normalizeDrawingNumber, rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
@@ -848,7 +848,7 @@ export class SiteDrawingsService {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const [existing] = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingTitle: string }[]>`
       SELECT id, drawing_title FROM site_drawings
-      WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, '\\s+', ' ', 'g'))) = ${normalizeDrawingNumber(drawingNumber)}
+      WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
         AND (${excludeDrawingId ?? null}::uuid IS NULL OR id != ${excludeDrawingId ?? null})
     `);
     return existing ? { exists: true, existingDrawingId: existing.id, existingTitle: existing.drawingTitle } : { exists: false };

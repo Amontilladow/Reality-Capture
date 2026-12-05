@@ -14,7 +14,15 @@ import type { TransactionSql } from 'postgres';
 // Normalisation: collapse whitespace runs, trim, case-insensitive. The SQL
 // form (DRAWING_NUMBER_NORMALIZED_SQL) must stay identical to this function
 // and to migration 109's index expression:
-//   lower(btrim(regexp_replace(drawing_number, '\s+', ' ', 'g')))
+//   lower(btrim(regexp_replace(drawing_number, DRAWING_NUMBER_WS_PATTERN, ' ', 'g')))
+//
+// PostgreSQL's \s does not match NBSP, U+2003, U+FEFF and the other Unicode
+// spaces that JavaScript's \s does, so the SQL side spells the class out
+// (DRAWING_NUMBER_WS_PATTERN = JS \s exactly). Every lookup also normalises
+// the INCOMING value in SQL with the same expression, so app and database can
+// never disagree about two spellings (lower() included, which is
+// locale-dependent in PostgreSQL).
+export const DRAWING_NUMBER_WS_PATTERN = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+';
 export function normalizeDrawingNumber(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -46,15 +54,25 @@ export class DuplicateDrawingNumberException extends ConflictException {
 // committed row and is rejected instead of inserting a duplicate. Must run
 // inside the same transaction as the INSERT/UPDATE it protects. Works before
 // migration 109 is applied; the migration adds the database-level backstop.
+// Lock only. Paths that LOOK UP the holder of a number and then decide what
+// to do (the sync service attaches a revision to the existing drawing rather
+// than rejecting) take this lock BEFORE the lookup, so two racing writers
+// serialise and the loser sees the winner's committed row.
+export async function lockDrawingNumber(sql: TransactionSql, projectId: string, drawingNumber: string): Promise<string> {
+  const normalized = normalizeDrawingNumber(drawingNumber);
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${projectId}|drawing-number|${normalized}`}, 0))`;
+  return normalized;
+}
+
 export async function claimDrawingNumber(
   sql: TransactionSql, projectId: string, drawingNumber: string, excludeDrawingId?: string,
 ): Promise<void> {
-  const normalized = normalizeDrawingNumber(drawingNumber);
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${projectId}|drawing-number|${normalized}`}, 0))`;
+  await lockDrawingNumber(sql, projectId, drawingNumber);
   const [existing] = await sql<ExistingDrawingRef[]>`
     SELECT id, drawing_number, drawing_title FROM site_drawings
     WHERE project_id = ${projectId}
-      AND lower(btrim(regexp_replace(drawing_number, '\\s+', ' ', 'g'))) = ${normalized}
+      AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
+        = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
       AND (${excludeDrawingId ?? null}::uuid IS NULL OR id <> ${excludeDrawingId ?? null}::uuid)
     LIMIT 1
   `;

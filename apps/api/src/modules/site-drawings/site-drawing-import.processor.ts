@@ -13,7 +13,7 @@ import { extractPdfEntriesFromRar } from './extraction/rar-extraction.util';
 import { isConfidentExtraction } from './extraction/title-block-extractor';
 import { extractDrawingFields } from './extraction/extract-drawing-fields';
 import { resolveOrgMapping } from './extraction/org-mapping-lookup';
-import { claimDrawingNumber, normalizeDrawingNumber, rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 
 // Outcomes of one file. A file whose drawing number already exists in the
 // project (any revision, source, case or spacing) is NOT an outcome: it is
@@ -326,7 +326,7 @@ export class SiteDrawingImportProcessor {
       // added explicitly ("Add Revision"), not inferred from a re-upload.
       const [existing] = await sql<ExistingDrawingRow[]>`
         SELECT id, drawing_number, drawing_title, current_revision_id FROM site_drawings
-        WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, '\\s+', ' ', 'g'))) = ${normalizeDrawingNumber(drawingNumber)}
+        WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
         LIMIT 1
       `;
 
