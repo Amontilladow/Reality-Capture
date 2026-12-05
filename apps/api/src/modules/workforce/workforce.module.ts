@@ -25,6 +25,7 @@ import { CalendarIntegrationController } from './calendar-integration/calendar-i
 import { CalendarIntegrationService } from './calendar-integration/calendar-integration.service';
 import { GoogleCalendarClient } from './calendar-integration/google-calendar-client';
 import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-client';
+import { CalDavClient } from './calendar-integration/caldav-client';
 
 @Module({
   imports: [HttpModule, CryptoModule],
@@ -55,6 +56,7 @@ import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-c
     CalendarIntegrationService,
     GoogleCalendarClient,
     OutlookCalendarClient,
+    CalDavClient,
   ],
   exports: [ActivitiesService, ProductivityService, CalendarIntegrationService],
 })

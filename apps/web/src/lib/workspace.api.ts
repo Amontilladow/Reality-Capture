@@ -113,7 +113,7 @@ export const getWorkspace = (projectId?: string) =>
   apiGet<WorkspaceResponse>('/me/workspace', { params: { projectId, tz: browserTimeZone() } });
 
 export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';
-export type CalendarProvider = 'google_calendar' | 'outlook_calendar';
+export type CalendarProvider = 'google_calendar' | 'outlook_calendar' | 'caldav';
 export interface AgendaItem {
   key: string;
   source: WorkSource | 'event';
@@ -150,10 +150,12 @@ export interface CalendarConnection {
   connectedAt: string | null;
   lastUsedAt: string | null;
 }
-const SLUG: Record<CalendarProvider, string> = { google_calendar: 'google', outlook_calendar: 'outlook' };
-export const CALENDAR_PROVIDER_LABEL: Record<CalendarProvider, string> = { google_calendar: 'Google Calendar', outlook_calendar: 'Outlook Calendar' };
+const SLUG: Record<CalendarProvider, string> = { google_calendar: 'google', outlook_calendar: 'outlook', caldav: 'caldav' };
+export const CALENDAR_PROVIDER_LABEL: Record<CalendarProvider, string> = { google_calendar: 'Google Calendar', outlook_calendar: 'Outlook Calendar', caldav: 'CalDAV (self-hosted)' };
 export const listCalendarConnections = () => apiGet<CalendarConnection[]>('/me/calendar-connections');
 export const getCalendarAuthorizeUrl = (p: CalendarProvider) => apiGet<{ url: string }>(`/me/calendar-connections/${SLUG[p]}/authorize-url`);
+export const connectCaldav = (body: { calendarUrl: string; username: string; password: string }) =>
+  apiPost<{ connected: boolean }>('/me/calendar-connections/caldav', body);
 export const disconnectCalendar = (p: CalendarProvider) => apiDelete(`/me/calendar-connections/${SLUG[p]}`);
 export const getAgenda = (from: string, to: string, projectId?: string) =>
   apiGet<AgendaResponse>('/me/agenda', { params: { from, to, projectId, tz: browserTimeZone() } });

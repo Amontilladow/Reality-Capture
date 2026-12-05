@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { safeRequest, type SafeRequestOptions, type SafeResponse } from '../../../common/net/ssrf-guard';
 import type { ExternalCalendarEvent } from './google-calendar-client';
 import { parseIcsEvents } from './ical';
@@ -10,6 +10,8 @@ export interface CalDavConfig {
   /** An app password. Never the account's main password. */
   password: string;
 }
+
+export const CALDAV_REQUESTER = Symbol('CALDAV_REQUESTER');
 
 export type CalDavRequester = (url: string, options: SafeRequestOptions) => Promise<SafeResponse>;
 
@@ -53,7 +55,11 @@ export function extractCalendarData(xml: string): string[] {
  */
 @Injectable()
 export class CalDavClient {
-  constructor(private readonly requester: CalDavRequester = safeRequest) {}
+  private readonly requester: CalDavRequester;
+
+  constructor(@Optional() @Inject(CALDAV_REQUESTER) requester?: CalDavRequester) {
+    this.requester = requester ?? safeRequest;
+  }
 
   private headers(cfg: CalDavConfig, body: string, extra: Record<string, string> = {}): Record<string, string> {
     const token = Buffer.from(`${cfg.username}:${cfg.password}`, 'utf8').toString('base64');
