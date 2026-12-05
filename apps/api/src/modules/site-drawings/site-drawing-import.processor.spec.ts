@@ -169,7 +169,7 @@ describe('SiteDrawingImportProcessor', () => {
     const { processor, aiClient, siteDrawings } = makeProcessor([
       single(undefined), // markStarted
       single([batchRow]), // getBatch
-      multi([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
+      multi([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: SELECT existing, claim lock, claim SELECT, org mapping, INSERT drawing, INSERT revision, UPDATE pointer
       single(undefined), // finish
     ]);
     mockExtraction(aiClient, { nativeText: 'DRAWING NO: A-101\nREV: B' });
@@ -215,158 +215,6 @@ describe('SiteDrawingImportProcessor', () => {
     expect(db.withTenant).toHaveBeenCalledTimes(4); // no extra INSERT/UPDATE statements beyond the two SELECTs
   });
 
-  it('creates a new, superseding revision when the title corroborates identity and the revision is confidently newer', async () => {
-    // Title-block text includes a TITLE line this time -- confirming
-    // identity against the existing drawing's own title -- and the
-    // incoming revision ('B') is a confidently-newer single-letter label
-    // than the current one ('A'); both gates (Phase 1/2) must pass for
-    // this to auto-promote at all.
-    const buffer = Buffer.from('a real new revision of the drawing');
-
-    const insertCalls: unknown[][] = [];
-    const captureSql = (results: unknown[]) => (callback: WithTenantCallback) => {
-      let i = 0;
-      const sql = withJson((...args: unknown[]) => { insertCalls.push(args); return Promise.resolve(results[i++] ?? []); });
-      return callback(sql);
-    };
-
-    const { processor, db, storage, aiClient } = makeProcessor([
-      single(undefined), // markStarted
-      single([batchRow]), // getBatch
-      // reconcile: SELECT existing, SELECT currentRevision (rev 'A', different hash), SELECT usedRevisionNumbers (just 'A', no collision with 'B'), INSERT newRevision, supersede UPDATE, UPDATE current_revision_id
-      captureSql([
-        [{ id: 'drawing-1', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1' }],
-        [{ id: 'revision-1', revisionNumber: 'A', contentHash: sha256(Buffer.from('the previous revision')) }],
-        [{ revisionNumber: 'A' }],
-        [{ id: 'revision-2' }],
-        [],
-        [],
-      ]),
-      single(undefined), // finish
-    ]);
-    (storage.download as jest.Mock).mockResolvedValue(buffer);
-    mockExtraction(aiClient, { nativeText: 'DRAWING NO: A-101\nREV: B\nTITLE: Ground Floor Plan' });
-
-    await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
-
-    expect(db.withTenant).toHaveBeenCalledTimes(4);
-    // The promotion steps (supersede the old current revision, repoint
-    // current_revision_id) must have actually run -- not just the INSERT --
-    // proving both the identity and chronology gates were satisfied.
-    expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawing_revisions SET is_superseded'))).toBe(true);
-    expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawings SET current_revision_id'))).toBe(true);
-  });
-
-  it('does NOT promote a new revision when its title is missing, even though the drawing number matched -- Phase 1 identity gate', async () => {
-    // The exact shape of the real production incident (import batch
-    // 05f82c73): a second file matches an existing drawing by number
-    // alone, but its own title could not be read at all. Previously this
-    // sailed through as a confirmed, auto-promoted revision; now it must
-    // be preserved as a pending CONFLICT, with the existing drawing's
-    // current revision left completely untouched.
-    const buffer = Buffer.from('a different physical drawing with no readable title');
-
-    const insertCalls: unknown[][] = [];
-    const captureSql = (results: unknown[]) => (callback: WithTenantCallback) => {
-      let i = 0;
-      const sql = withJson((...args: unknown[]) => { insertCalls.push(args); return Promise.resolve(results[i++] ?? []); });
-      return callback(sql);
-    };
-
-    const { processor, storage, aiClient } = makeProcessor([
-      single(undefined), // markStarted
-      single([batchRow]), // getBatch
-      captureSql([
-        [{ id: 'drawing-1', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1' }], // SELECT existing
-        [{ id: 'revision-1', revisionNumber: 'A', contentHash: sha256(Buffer.from('the current, unrelated revision')) }], // SELECT currentRevision
-        [{ revisionNumber: 'A' }], // SELECT usedRevisionNumbers
-        [{ id: 'revision-pending' }], // INSERT newRevision (pending, not promoted)
-      ]),
-      single(undefined), // finish
-    ]);
-    (storage.download as jest.Mock).mockResolvedValue(buffer);
-    mockExtraction(aiClient, { nativeText: 'DRAWING NO: A-101' });
-
-    await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
-
-    // No promotion statements at all -- the existing current revision is
-    // untouched.
-    expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawing_revisions SET is_superseded'))).toBe(false);
-    expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawings SET current_revision_id'))).toBe(false);
-
-    const revisionInsertCall = insertCalls.find((args) => (args[0] as string[]).join('?').includes('INSERT INTO site_drawing_revisions'));
-    expect(revisionInsertCall).toBeDefined();
-    // Column order: ..., content_hash, supersedes_revision_id, synchronization_status, extraction_status, ...
-    // args[9] = supersedes_revision_id (must be NULL: nothing was superseded), args[10] = extraction_status.
-    expect(revisionInsertCall![9]).toBeNull();
-    expect(revisionInsertCall![10]).toBe('CONFLICT');
-  });
-
-  it('does NOT promote when the revision label cannot be confirmed as newer than the current one -- Phase 2 chronology gate', async () => {
-    // Title corroborates identity (same drawing), but the incoming label
-    // ('A') sorts BEFORE the current one ('C') -- an older revision
-    // processed out of order (e.g. ZIP entry order, not real chronology)
-    // must never become current.
-    const buffer = Buffer.from('an older revision, uploaded/processed after the newer one');
-
-    const insertCalls: unknown[][] = [];
-    const captureSql = (results: unknown[]) => (callback: WithTenantCallback) => {
-      let i = 0;
-      const sql = withJson((...args: unknown[]) => { insertCalls.push(args); return Promise.resolve(results[i++] ?? []); });
-      return callback(sql);
-    };
-
-    const { processor, storage, aiClient } = makeProcessor([
-      single(undefined), // markStarted
-      single([batchRow]), // getBatch
-      captureSql([
-        [{ id: 'drawing-1', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-current' }],
-        [{ id: 'revision-current', revisionNumber: 'C', contentHash: sha256(Buffer.from('the current, newer revision')) }],
-        [{ revisionNumber: 'C' }],
-        [{ id: 'revision-pending' }],
-      ]),
-      single(undefined), // finish
-    ]);
-    (storage.download as jest.Mock).mockResolvedValue(buffer);
-    mockExtraction(aiClient, { nativeText: 'DRAWING NO: A-101\nREV: A\nTITLE: Ground Floor Plan' });
-
-    await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
-
-    expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawings SET current_revision_id'))).toBe(false);
-    const revisionInsertCall = insertCalls.find((args) => (args[0] as string[]).join('?').includes('INSERT INTO site_drawing_revisions'));
-    expect(revisionInsertCall![10]).toBe('CONFLICT');
-  });
-
-  it('disambiguates and flags CONFLICT when content differs but extraction lands on the same revision label as the current revision', async () => {
-    // Both the original import and this reimport failed extraction
-    // entirely and defaulted to the UNVERIFIED_REVISION_NUMBER fallback --
-    // but the file content genuinely changed. The UNIQUE(drawing_id,
-    // revision_number) constraint means this can't be inserted as a
-    // second "UNVERIFIED"; it must be disambiguated and routed to review
-    // instead of silently dropped.
-    const buffer = Buffer.from('a different file, same failed-extraction fallback label');
-
-    const { processor, db, storage, aiClient } = makeProcessor([
-      single(undefined), // markStarted
-      single([batchRow]), // getBatch
-      // reconcile: SELECT existing, SELECT currentRevision ('UNVERIFIED', different hash), SELECT usedRevisionNumbers (just 'UNVERIFIED', collides), INSERT newRevision ('UNVERIFIED-v2'), supersede UPDATE, UPDATE current_revision_id
-      multi([
-        [{ id: 'drawing-1', drawingTitle: 'A-101', currentRevisionId: 'revision-1' }],
-        [{ id: 'revision-1', revisionNumber: 'UNVERIFIED', contentHash: sha256(Buffer.from('the previous revision, same failed label')) }],
-        [{ revisionNumber: 'UNVERIFIED' }],
-        [{ id: 'revision-2' }],
-        [],
-        [],
-      ]),
-      single(undefined), // finish
-    ]);
-    (storage.download as jest.Mock).mockResolvedValue(buffer);
-    mockExtraction(aiClient, { nativeText: '', ocrText: null });
-
-    await expect(processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never)).resolves.toBeUndefined();
-    expect(db.withTenant).toHaveBeenCalledTimes(4);
-  });
-
   it('never throws and stores no issue_date when extraction produces a date-shaped value that is not a real calendar date', async () => {
     // Reproduces the real production incident: commit 13360bd already
     // rejects one specific garbled-date shape ("60/90/2025") inside
@@ -395,7 +243,7 @@ describe('SiteDrawingImportProcessor', () => {
     const { processor } = makeProcessor([
       single(undefined), // markStarted
       single([batchRow]), // getBatch
-      captureSql([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
+      captureSql([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
       single(undefined), // finish
     ]);
 
@@ -410,62 +258,57 @@ describe('SiteDrawingImportProcessor', () => {
     expect(revisionInsertCall![5]).toBeNull();
   });
 
-  it('disambiguates against a SUPERSEDED revision number, not just the current one -- reproduces the real production unique-constraint crash', async () => {
-    // The real bug: the prior disambiguation logic only compared the
-    // extracted/fallback revisionNumber against the CURRENT revision's own
-    // label. A drawing reimported many times over this session had several
-    // now-superseded revisions sitting under it, one of them labeled
-    // UNVERIFIED (a prior failed-extraction fallback) that was no longer
-    // current -- the current revision was '2'. A later reimport, whose
-    // extraction also failed and fell back to UNVERIFIED, saw no collision
-    // against '2' and tried to insert a second revision_number UNVERIFIED
-    // for the same drawing_id, which site_drawing_revisions'
-    // UNIQUE(drawing_id, revision_number) constraint rejected outright:
-    // confirmed by hand against production, `duplicate key value violates
-    // unique constraint "site_drawing_revisions_drawing_id_revision_number_key"`.
-    const buffer = Buffer.from('yet another reimport, different content, same failed-extraction fallback label');
-
-    const insertCalls: unknown[][] = [];
-    const captureSql = (results: unknown[]) => (callback: WithTenantCallback) => {
-      let i = 0;
-      const sql = withJson((...args: unknown[]) => { insertCalls.push(args); return Promise.resolve(results[i++] ?? []); });
-      return callback(sql);
-    };
-
-    const { processor, db, storage, aiClient } = makeProcessor([
-      single(undefined), // markStarted
-      single([batchRow]), // getBatch
-      captureSql([
-        [{ id: 'drawing-1', drawingTitle: 'A-101', currentRevisionId: 'revision-current' }], // SELECT existing
-        [{ id: 'revision-current', revisionNumber: '2', contentHash: sha256(Buffer.from('the current revision, different content')) }], // SELECT currentRevision ('2' -- no collision against the fallback UNVERIFIED alone)
-        [{ revisionNumber: '2' }, { revisionNumber: 'UNVERIFIED' }], // SELECT usedRevisionNumbers: UNVERIFIED was used by an OLDER, now-superseded revision
-        [{ id: 'revision-new' }], // INSERT newRevision
-        [], // supersede UPDATE
-        [], // UPDATE current_revision_id
-      ]),
-      single(undefined), // finish
-    ]);
-    (storage.download as jest.Mock).mockResolvedValue(buffer);
-    mockExtraction(aiClient, { nativeText: '', ocrText: null });
-
-    await expect(processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never)).resolves.toBeUndefined();
-    expect(db.withTenant).toHaveBeenCalledTimes(4); // never aborted into the per-file error path
-
-    const revisionInsertCall = insertCalls.find((args) => (args[0] as string[]).join('?').includes('INSERT INTO site_drawing_revisions'));
-    expect(revisionInsertCall).toBeDefined();
-    // Column order: company_id, project_id, drawing_id, revision_number, ...
-    // -- args[4] is revision_number. Disambiguated to 'UNVERIFIED-v2' (not
-    // the colliding 'UNVERIFIED'), since 'UNVERIFIED' is taken but
-    // 'UNVERIFIED-v2' is free.
-    expect(revisionInsertCall![4]).toBe('UNVERIFIED-v2');
-  });
-
   // Engineering improvement assignment, Phase 1: the silent '1' default
   // was indistinguishable from a genuinely-read value anywhere it
   // displayed. These three tests cover exactly the three cases asked for:
   // a missing revision, an otherwise-ambiguous one, and a genuinely
   // extracted one -- proving the fallback is visible, never promotable,
   // and never mistaken for (or mistakenly substituted over) real data.
+  describe('duplicate drawing numbers are rejected, never attached as revisions (business rule)', () => {
+    async function runWithExisting(filenameText: string, existingNumber: string, existingContentHash: string) {
+      const buffer = Buffer.from('a different file for the same drawing number');
+      const insertCalls: unknown[][] = [];
+      let finished: unknown[] | null = null;
+      const captureSql = (results: unknown[]) => (callback: WithTenantCallback) => {
+        let i = 0;
+        const sql = withJson((...args: unknown[]) => { insertCalls.push(args); return Promise.resolve(results[i++] ?? []); });
+        return callback(sql);
+      };
+      const captureFinish = (callback: WithTenantCallback) =>
+        callback(withJson((...args: unknown[]) => { finished = args; return Promise.resolve([]); }));
+      const { processor, storage, aiClient, siteDrawings } = makeProcessor([
+        single(undefined), single([batchRow]),
+        captureSql([
+          [{ id: 'drawing-1', drawingNumber: existingNumber, drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1' }],
+          [{ id: 'revision-1', revisionNumber: '00', contentHash: existingContentHash }],
+        ]),
+        captureFinish,
+      ]);
+      (storage.download as jest.Mock).mockResolvedValue(buffer);
+      mockExtraction(aiClient, { nativeText: filenameText });
+      await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
+      return { insertCalls, finished: finished as unknown as unknown[], storage, siteDrawings };
+    }
+    const wroteAnything = (calls: unknown[][]) => calls.some((a) => /INSERT INTO|UPDATE site_draw/.test((a[0] as string[]).join('?')));
+
+    it('same drawing number, different revision (Rev 01 after Rev 00): rejected, nothing written, file removed, number reported', async () => {
+      const { insertCalls, finished, storage, siteDrawings } = await runWithExisting('DRAWING NO: A-101\nREV: 01\nTITLE: Ground Floor Plan', 'A-101', 'hash-of-rev-00');
+      expect(wroteAnything(insertCalls)).toBe(false);
+      expect(storage.deleteIfExists).toHaveBeenCalled();
+      expect(finished[1]).toBe('FAILED'); // nothing created or skipped
+      expect(finished[7]).toBe(1); // errorCount
+      expect(String(finished[9])).toContain('A-101');
+      expect(String(finished[9])).toContain('already exists');
+      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledWith(companyId, projectId, batchRow.uploadedBy, expect.objectContaining({ priority: 'high' }));
+    });
+
+    it('letter casing and whitespace do not defeat the check (existing "A-101", incoming " a-101 ")', async () => {
+      const { insertCalls, finished } = await runWithExisting('DRAWING NO: a-101\nREV: 02', 'A-101', 'hash-of-rev-00');
+      expect(wroteAnything(insertCalls)).toBe(false);
+      expect(finished[7]).toBe(1);
+    });
+  });
+
   describe('UNVERIFIED_REVISION_NUMBER fallback (no schema NULL available: revision_number is NOT NULL)', () => {
     it('stores a missing revision as UNVERIFIED (never a fabricated numeric default), flags NEEDS_REVIEW, and preserves the original extraction verbatim', async () => {
       const rawFields = { drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', confidence: 0.9, source: 'embedded_text' as const };
@@ -481,7 +324,7 @@ describe('SiteDrawingImportProcessor', () => {
       const { processor } = makeProcessor([
         single(undefined), // markStarted
         single([batchRow]), // getBatch
-        captureSql([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
+        captureSql([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
         single(undefined), // finish
       ]);
 
@@ -503,50 +346,6 @@ describe('SiteDrawingImportProcessor', () => {
       expect((revisionInsertCall![10] as ExtractedDrawingFields).revisionNumber).toBeUndefined();
     });
 
-    it('never auto-promotes an UNVERIFIED revision over an existing one, even when title identity is confirmed -- chronology against a non-revision-shaped sentinel is always ambiguous', async () => {
-      // Title matches perfectly (identity CONFIRMED), which is the one
-      // gate real confidently-extracted revisions need to auto-promote.
-      // The other gate -- confident, strictly-newer chronology -- must
-      // still fail here, because UNVERIFIED cannot be parsed as any real
-      // revision shape at all (not pure-numeric, not a letter, not a
-      // recognized prefix+number), so compareRevisionOrder() can only
-      // ever call it 'ambiguous' against any real current label.
-      const buffer = Buffer.from('a real reimport whose own revision could not be read this time');
-
-      const insertCalls: unknown[][] = [];
-      const captureSql = (results: unknown[]) => (callback: WithTenantCallback) => {
-        let i = 0;
-        const sql = withJson((...args: unknown[]) => { insertCalls.push(args); return Promise.resolve(results[i++] ?? []); });
-        return callback(sql);
-      };
-
-      const { processor, storage, aiClient } = makeProcessor([
-        single(undefined), // markStarted
-        single([batchRow]), // getBatch
-        captureSql([
-          [{ id: 'drawing-1', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1' }], // SELECT existing
-          [{ id: 'revision-1', revisionNumber: 'B', contentHash: sha256(Buffer.from('the current revision')) }], // SELECT currentRevision
-          [{ revisionNumber: 'B' }], // SELECT usedRevisionNumbers -- no collision (UNVERIFIED not used yet)
-          [{ id: 'revision-pending' }], // INSERT newRevision (pending, not promoted)
-        ]),
-        single(undefined), // finish
-      ]);
-      (storage.download as jest.Mock).mockResolvedValue(buffer);
-      mockExtraction(aiClient, { nativeText: 'DRAWING NO: A-101\nTITLE: Ground Floor Plan' });
-
-      await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
-
-      // No promotion statements at all -- the existing current revision
-      // ('B') is left completely untouched, title match notwithstanding.
-      expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawing_revisions SET is_superseded'))).toBe(false);
-      expect(insertCalls.some((args) => (args[0] as string[]).join('?').includes('UPDATE site_drawings SET current_revision_id'))).toBe(false);
-
-      const revisionInsertCall = insertCalls.find((args) => (args[0] as string[]).join('?').includes('INSERT INTO site_drawing_revisions'));
-      expect(revisionInsertCall![4]).toBe('UNVERIFIED');
-      expect(revisionInsertCall![9]).toBeNull(); // supersedes_revision_id: nothing was superseded
-      expect(revisionInsertCall![10]).toBe('CONFLICT');
-    });
-
     it('a genuinely extracted revision "1" is stored and promoted exactly as read -- never replaced by or confused with the UNVERIFIED fallback', async () => {
       const rawFields = { drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: '1', confidence: 0.9, source: 'embedded_text' as const };
       jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockResolvedValue({ fields: rawFields, pageCount: 1 });
@@ -561,7 +360,7 @@ describe('SiteDrawingImportProcessor', () => {
       const { processor } = makeProcessor([
         single(undefined), // markStarted
         single([batchRow]), // getBatch
-        captureSql([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
+        captureSql([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: created
         single(undefined), // finish
       ]);
 
@@ -610,7 +409,7 @@ describe('SiteDrawingImportProcessor', () => {
         // Each file is a brand-new drawing: SELECT existing (none),
         // resolveOrgMapping SELECT, INSERT drawing, INSERT revision,
         // UPDATE current_revision_id.
-        const results = [[], [], [{ id: `drawing-${Math.random()}` }], [{ id: `revision-${Math.random()}` }], []];
+        const results = [[], [], [], [], [{ id: `drawing-${Math.random()}` }], [{ id: `revision-${Math.random()}` }], []];
         const sql = withJson(() => Promise.resolve(results[i++] ?? []));
         return callback(sql);
       };
@@ -655,7 +454,7 @@ describe('SiteDrawingImportProcessor', () => {
 
       const perFileCreate = () => (callback: WithTenantCallback) => {
         let i = 0;
-        const results = [[], [], [{ id: `drawing-${Math.random()}` }], [{ id: `revision-${Math.random()}` }], []];
+        const results = [[], [], [], [], [{ id: `drawing-${Math.random()}` }], [{ id: `revision-${Math.random()}` }], []];
         const sql = withJson(() => Promise.resolve(results[i++] ?? []));
         return callback(sql);
       };
@@ -731,7 +530,7 @@ describe('SiteDrawingImportProcessor', () => {
       const { processor, aiClient } = makeProcessor([
         single(undefined), // markStarted
         single([batchRow]), // getBatch
-        captureSql([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // new drawing: created
+        captureSql([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // new drawing: created
         single(undefined), // finish
       ]);
       // A confident, complete-looking extraction -- drawing number, title
@@ -773,7 +572,7 @@ describe('SiteDrawingImportProcessor', () => {
 
       const perFileCreate = () => (callback: WithTenantCallback) => {
         let i = 0;
-        const results = [[], [], [{ id: `drawing-${Math.random()}` }], [{ id: `revision-${Math.random()}` }], []];
+        const results = [[], [], [], [], [{ id: `drawing-${Math.random()}` }], [{ id: `revision-${Math.random()}` }], []];
         const sql = withJson(() => Promise.resolve(results[i++] ?? []));
         return callback(sql);
       };

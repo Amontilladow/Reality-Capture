@@ -47,8 +47,8 @@ describe('SiteDrawingSyncService', () => {
     it('creates a new drawing and revision for a source file not already in the register, under a drawing number never seen before', async () => {
       const { svc, withTenant, siteDrawings } = makeService([
         // reconcileDrawing: SELECT existingRevision (none), SELECT sameNumberDrawing (none),
-        // INSERT drawing, INSERT revision, UPDATE current_revision_id
-        multi([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]),
+        // claimDrawingNumber (lock + SELECT), INSERT drawing, INSERT revision, UPDATE current_revision_id
+        multi([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]),
         multi([[]]), // markMissingAsWithdrawn: SELECT stale (none)
         single([]), // writeSyncLog
         single([]), // touchConnectionSyncFacts

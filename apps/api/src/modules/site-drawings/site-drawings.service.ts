@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { claimDrawingNumber, normalizeDrawingNumber, rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
@@ -134,9 +135,8 @@ export class SiteDrawingsService {
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
-    await this.assertDrawingNumberAvailable(companyId, projectId, dto.drawingNumber);
-
     const result = await this.db.withTenant(companyId, async (sql) => {
+      await claimDrawingNumber(sql, projectId, dto.drawingNumber);
       // An explicit value on the DTO always wins; only resolved from the
       // project's own org mapping (master spec section 4) when the human
       // left a field blank.
@@ -173,7 +173,7 @@ export class SiteDrawingsService {
       `;
 
       return { ...toSiteDrawing(updated), currentRevision: toSiteDrawingRevision(revision) };
-    });
+    }).catch((err) => rethrowAsDuplicateDrawingNumber(err, dto.drawingNumber));
 
     // A brand-new drawing is news for the whole project team, the same as a
     // new revision (addRevision() below). Nobody can have muted a drawing
@@ -430,12 +430,10 @@ export class SiteDrawingsService {
       throw new BadRequestException('Provide at least one field to update.');
     }
     await this.assertProjectBelongsToCompany(companyId, projectId);
-    if (dto.drawingNumber !== undefined) {
-      await this.assertDrawingNumberAvailable(companyId, projectId, dto.drawingNumber, drawingId);
-    }
     return this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
+      if (dto.drawingNumber !== undefined) await claimDrawingNumber(sql, projectId, dto.drawingNumber, drawingId);
 
       const [updated] = await sql<SiteDrawingRow[]>`
         UPDATE site_drawings SET
@@ -454,7 +452,7 @@ export class SiteDrawingsService {
         : undefined;
 
       return { ...toSiteDrawing(updated), currentRevision: revision ? toSiteDrawingRevision(revision) : null };
-    });
+    }).catch((err) => rethrowAsDuplicateDrawingNumber(err, dto.drawingNumber ?? ''));
   }
 
   // Deletes the drawing itself, not just a revision -- the register entry
@@ -850,20 +848,10 @@ export class SiteDrawingsService {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const [existing] = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingTitle: string }[]>`
       SELECT id, drawing_title FROM site_drawings
-      WHERE project_id = ${projectId} AND lower(drawing_number) = lower(${drawingNumber.trim()})
+      WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, '\\s+', ' ', 'g'))) = ${normalizeDrawingNumber(drawingNumber)}
         AND (${excludeDrawingId ?? null}::uuid IS NULL OR id != ${excludeDrawingId ?? null})
     `);
     return existing ? { exists: true, existingDrawingId: existing.id, existingTitle: existing.drawingTitle } : { exists: false };
-  }
-
-  private async assertDrawingNumberAvailable(companyId: string, projectId: string, drawingNumber: string, excludeDrawingId?: string): Promise<void> {
-    const { exists, existingTitle } = await this.checkDrawingNumberExists(companyId, projectId, drawingNumber, excludeDrawingId);
-    if (exists) {
-      throw new ConflictException(
-        `Drawing number "${drawingNumber}" is already in this register ("${existingTitle}"). `
-        + 'A drawing number must be unique -- to add a new version of that drawing, use "Add Revision" on it instead of registering a new one.',
-      );
-    }
   }
 
   private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {

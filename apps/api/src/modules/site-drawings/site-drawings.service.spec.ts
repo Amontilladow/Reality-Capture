@@ -555,9 +555,8 @@ describe('SiteDrawingsService', () => {
     it('resolves originator/subcontractor from the project\'s org mapping when the caller left them blank', async () => {
       const { svc, withTenant, notificationsCreate } = makeService([
         single([{ id: projectId }]), // assertUploadedSizeWithinLimit -> getObjectSize doesn't call withTenant; this is assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
         multi([
+          [], [], // claimDrawingNumber: advisory lock, SELECT of another drawing holding the number (none)
           [{ pattern: 'A-', organizationName: 'Acme Consultants', role: 'originator' }], // resolveOrgMapping SELECT
           [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing
           [{ id: 'revision-1', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW' }], // INSERT revision
@@ -570,7 +569,7 @@ describe('SiteDrawingsService', () => {
         drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
       });
 
-      expect(withTenant).toHaveBeenCalledTimes(5);
+      expect(withTenant).toHaveBeenCalledTimes(3);
       // The project team hears about the new drawing; the uploader doesn't.
       expect(notificationsCreate).toHaveBeenCalledTimes(1);
       expect(notificationsCreate).toHaveBeenCalledWith(companyId, expect.objectContaining({
@@ -582,9 +581,8 @@ describe('SiteDrawingsService', () => {
     it('lets an explicit originator/subcontractor on the DTO win over any org mapping', async () => {
       const { svc, withTenant } = makeService([
         single([{ id: projectId }]),
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
         multi([
+          [], [], // claimDrawingNumber: advisory lock + SELECT (none)
           [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing (no mapping lookup -- both fields were explicit)
           [{ id: 'revision-1', workflowStatus: 'UNDER_REVIEW' }],
           [{ id: drawingId, currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW' }],
@@ -597,20 +595,24 @@ describe('SiteDrawingsService', () => {
         originator: 'Hand-typed Consultant', responsibleSubcontractor: 'Hand-typed Sub',
       });
 
-      // No resolveOrgMapping SELECT issued -- confirmed by the exact 3-statement multi() above being consumed without a 4th step.
-      expect(withTenant).toHaveBeenCalledTimes(5);
+      // No resolveOrgMapping SELECT issued -- confirmed by the multi() above being consumed without an extra step.
+      expect(withTenant).toHaveBeenCalledTimes(3);
     });
 
-    it('rejects a drawing number already used by another drawing in this project', async () => {
+    it('rejects a drawing number already used by another drawing in this project (409, nothing inserted)', async () => {
       const { svc } = makeService([
         single([{ id: projectId }]), // assertUploadedSizeWithinLimit's own assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([{ id: 'other-drawing', drawingTitle: 'Some Other Title' }]), // an existing drawing already has this number
+        multi([
+          [], // claimDrawingNumber: advisory lock
+          [{ id: 'other-drawing', drawingNumber: 'a-101', drawingTitle: 'Some Other Title' }], // another drawing already has this (normalised) number
+        ]),
       ]);
 
-      await expect(svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
-      })).rejects.toThrow(ConflictException);
+      const err = await svc.registerDrawing(companyId, projectId, userId, {
+        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'B', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
+      }).catch((e) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect(err.getResponse()).toMatchObject({ code: 'DUPLICATE_DRAWING_NUMBER', drawingNumber: 'A-101' });
     });
   });
 
@@ -632,10 +634,9 @@ describe('SiteDrawingsService', () => {
     it('corrects drawingNumber/drawingTitle and the current revision\'s own revisionNumber in one call', async () => {
       const { svc, withTenant } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([]), // checkDrawingNumberExists's own SELECT -- no OTHER drawing has this number
         multi([
           [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'PR-169', drawingTitle: 'SE45_01' }], // SELECT drawing
+          [], [], // claimDrawingNumber: advisory lock + SELECT (no OTHER drawing has this number)
           [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731', drawingTitle: 'Drainage Layout' }], // UPDATE drawing RETURNING *
           [{ id: 'revision-1', revisionNumber: '02' }], // UPDATE revision RETURNING *
         ]),
@@ -647,17 +648,20 @@ describe('SiteDrawingsService', () => {
 
       expect(result.drawingNumber).toBe('M19-M4C-C0-PW-AX-SD-05731');
       expect(result.currentRevision?.revisionNumber).toBe('02');
-      expect(withTenant).toHaveBeenCalledTimes(4);
+      expect(withTenant).toHaveBeenCalledTimes(2);
     });
 
     it('rejects changing drawingNumber to one already used by ANOTHER drawing in this project', async () => {
       const { svc } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([{ id: 'other-drawing', drawingTitle: 'Some Other Title' }]), // another drawing already has this number
+        multi([
+          [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'PR-169', drawingTitle: 'SE45_01' }], // SELECT drawing
+          [], // claimDrawingNumber: advisory lock
+          [{ id: 'other-drawing', drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731', drawingTitle: 'Some Other Title' }], // another drawing holds it
+        ]),
       ]);
 
-      await expect(svc.updateDrawing(companyId, projectId, drawingId, { drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731' }))
+      await expect(svc.updateDrawing(companyId, projectId, drawingId, { drawingNumber: ' m19-m4c-c0-pw-ax-sd-05731 ' }))
         .rejects.toThrow(ConflictException);
     });
 

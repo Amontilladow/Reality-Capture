@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { claimDrawingNumber, normalizeDrawingNumber } from './drawing-number';
 import { Cron } from '@nestjs/schedule';
 import type { SiteDrawingSourceProvider, SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
@@ -300,10 +301,12 @@ export class SiteDrawingSyncService {
       // same number already exist in this project, from ANY provider?
       const [sameNumberDrawing] = await sql<{ id: string; drawingTitle: string; currentRevisionId: string | null }[]>`
         SELECT id, drawing_title, current_revision_id FROM site_drawings
-        WHERE project_id = ${projectId} AND drawing_number = ${d.drawingNumber}
+        WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, '\\s+', ' ', 'g'))) = ${normalizeDrawingNumber(d.drawingNumber)}
+        LIMIT 1
       `;
 
       if (!sameNumberDrawing) {
+        await claimDrawingNumber(sql, projectId, d.drawingNumber);
         const [drawing] = await sql<{ id: string }[]>`
           INSERT INTO site_drawings (
             company_id, project_id, drawing_number, drawing_title, discipline, building_or_zone, floor_or_level,

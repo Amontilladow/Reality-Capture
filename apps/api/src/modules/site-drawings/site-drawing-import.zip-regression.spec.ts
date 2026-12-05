@@ -108,10 +108,10 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
     const { processor, db, extractDrawingStructure } = makeProcessor([
       single(undefined), // markStarted
       single([zipBatchRow]), // getBatch
-      perFileCapture(0, [[], [], [{ id: 'drawing-A-101' }], [{ id: 'revision-A-101' }], []]),
-      perFileCapture(1, [[], [], [{ id: 'drawing-S-201' }], [{ id: 'revision-S-201' }], []]),
-      perFileCapture(2, [[], [], [{ id: 'drawing-M-301' }], [{ id: 'revision-M-301' }], []]),
-      perFileCapture(3, [[], [], [{ id: 'drawing-E-401' }], [{ id: 'revision-E-401' }], []]),
+      perFileCapture(0, [[], [], [], [], [{ id: 'drawing-A-101' }], [{ id: 'revision-A-101' }], []]),
+      perFileCapture(1, [[], [], [], [], [{ id: 'drawing-S-201' }], [{ id: 'revision-S-201' }], []]),
+      perFileCapture(2, [[], [], [], [], [{ id: 'drawing-M-301' }], [{ id: 'revision-M-301' }], []]),
+      perFileCapture(3, [[], [], [], [], [{ id: 'drawing-E-401' }], [{ id: 'revision-E-401' }], []]),
       single(undefined), // finish
     ]);
 

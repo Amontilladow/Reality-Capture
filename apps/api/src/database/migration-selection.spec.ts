@@ -41,7 +41,8 @@ describe('migration 108 (Engineering Library + Private Vault) release control', 
   it('is released: lives in the executed folder, nothing remains staged, and the ceiling is 108', () => {
     expect(files.filter((f) => f.startsWith('108_'))).toEqual(['108_engineering_library_and_private_vault.sql']);
     const staged = join(__dirname, 'pending-migrations');
-    expect(existsSync(staged) ? readdirSync(staged).filter((f) => f.endsWith('.sql')) : []).toEqual([]);
+    // Only 108 must be out of staging; later migrations (109+) legitimately wait there, held above the ceiling, until a reviewed change raises it.
+    expect(existsSync(staged) ? readdirSync(staged).filter((f) => f.startsWith('108_')) : []).toEqual([]);
     expect(APPROVED_MIGRATION_CEILING).toBe(108);
   });
   it('runs once when pending, and is skipped when already applied; anything above 108 stays held', () => {

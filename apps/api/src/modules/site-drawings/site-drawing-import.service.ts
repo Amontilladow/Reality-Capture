@@ -8,6 +8,7 @@ import type {
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
+import { claimDrawingNumber } from './drawing-number';
 import type { ResolveReviewDto } from './dto/resolve-review.dto';
 import type { SplitAsNewDrawingDto } from './dto/split-as-new-drawing.dto';
 
@@ -217,6 +218,7 @@ export class SiteDrawingImportService {
         SELECT source_provider, discipline FROM site_drawings WHERE id = ${revision.drawingId}`;
       if (!originalDrawing) throw new NotFoundException(`Drawing for revision ${revisionId} not found.`);
 
+      await claimDrawingNumber(sql, projectId, dto.drawingNumber);
       const [newDrawing] = await sql<{ id: string }[]>`
         INSERT INTO site_drawings (
           company_id, project_id, drawing_number, drawing_title, discipline, source_provider, source_file_id, current_workflow_status
@@ -264,6 +266,7 @@ export class SiteDrawingImportService {
       `;
 
       if (dto.drawingNumber || dto.drawingTitle) {
+        if (dto.drawingNumber) await claimDrawingNumber(sql, projectId, dto.drawingNumber, revision.drawingId);
         await sql`
           UPDATE site_drawings SET
             drawing_number = COALESCE(${dto.drawingNumber ?? null}, drawing_number),
