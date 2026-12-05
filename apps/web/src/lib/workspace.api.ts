@@ -21,9 +21,11 @@ export interface WorkspacePreferences {
   clockFormat: '12h' | '24h' | 'auto';
   perspective: 'management' | 'engineer' | 'auto';
   defaultPerspective: 'management' | 'engineer';
+  /** Minutes before a timed item to send a reminder; null = off. */
+  reminderLeadMinutes: number | null;
 }
 export const getPreferences = () => apiGet<WorkspacePreferences>('/me/preferences');
-export const updatePreferences = (body: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective'>>) =>
+export const updatePreferences = (body: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective' | 'reminderLeadMinutes'>>) =>
   apiPatch<WorkspacePreferences>('/me/preferences', body);
 
 export interface UserTask {

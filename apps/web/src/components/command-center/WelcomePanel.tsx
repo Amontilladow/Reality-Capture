@@ -58,6 +58,18 @@ export function WelcomePanel({ projectId, subtitle, onAddTask }: { projectId?: s
             >
               {hour12 === false ? '24h' : '12h'}
             </button>
+            <label className="flex items-center gap-2">
+              <span>Remind me</span>
+              <select
+                value={prefs?.reminderLeadMinutes ?? 0}
+                onChange={(e) => update({ reminderLeadMinutes: Number(e.target.value) || null })}
+                className="h-8 px-2 rounded-lg border border-ink-100/10 bg-transparent hover:text-ink-100"
+                aria-label="Reminder lead time for timed items"
+              >
+                <option value={0}>Off</option>
+                {[5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m} min before</option>)}
+              </select>
+            </label>
             {!prefs?.timezone && timeZone && (
               <button type="button" onClick={() => update({ timezone: timeZone })} className="h-8 px-2 rounded-lg border border-ink-100/10 hover:text-ink-100">
                 Save zone
