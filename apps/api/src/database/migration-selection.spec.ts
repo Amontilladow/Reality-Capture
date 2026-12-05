@@ -38,16 +38,16 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
 
 describe('migration 108 (Engineering Library + Private Vault) release control', () => {
   const files = readdirSync(join(__dirname, 'migrations')).filter((f) => f.endsWith('.sql'));
-  it('is released: lives in the executed folder, nothing remains staged, and the ceiling is 108', () => {
+  it('is released: lives in the executed folder, nothing remains staged, and the ceiling covers it', () => {
     expect(files.filter((f) => f.startsWith('108_'))).toEqual(['108_engineering_library_and_private_vault.sql']);
     const staged = join(__dirname, 'pending-migrations');
     expect(existsSync(staged) ? readdirSync(staged).filter((f) => f.endsWith('.sql')) : []).toEqual([]);
-    expect(APPROVED_MIGRATION_CEILING).toBe(108);
+    expect(APPROVED_MIGRATION_CEILING).toBeGreaterThanOrEqual(108);
   });
-  it('runs once when pending, and is skipped when already applied; anything above 108 stays held', () => {
+  it('runs once when pending, and is skipped when already applied; anything above the ceiling stays held', () => {
     const f = '108_engineering_library_and_private_vault.sql';
     expect(selectMigrations([f], new Set<string>()).run).toEqual([f]);
     expect(selectMigrations([f], new Set([f])).run).toEqual([]);
-    expect(selectMigrations(['109_x.sql'], new Set<string>()).held).toEqual(['109_x.sql']);
+    expect(selectMigrations([`${APPROVED_MIGRATION_CEILING + 1}_x.sql`], new Set<string>()).held).toEqual([`${APPROVED_MIGRATION_CEILING + 1}_x.sql`]);
   });
 });

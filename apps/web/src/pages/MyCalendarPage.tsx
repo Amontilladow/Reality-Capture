@@ -8,6 +8,7 @@ import { usePreferences, useToday, useAgenda, dayMarks } from '../components/com
 import { addDays, monthRange, weekOf, fmt } from '../components/command-center/time';
 import { CALENDAR_PROVIDER_LABEL, type AgendaCategory, type AgendaItem } from '../lib/workspace.api';
 import { ConnectCalendar } from '../components/workspace/ConnectCalendar';
+import { TodayBoard } from '../components/command-center/TodayBoard';
 import { useCalendarReturnToast } from '../components/workspace/useCalendarReturnToast';
 
 type View = 'month' | 'week' | 'day';
@@ -66,6 +67,10 @@ export default function MyCalendarPage() {
           </>
         }
       />
+      {/* Beta: hidden unless the deployment sets VITE_TODAY_BOARD=true. */}
+      {import.meta.env.VITE_TODAY_BOARD === 'true' && !projectId && (
+        <div className="px-4 sm:px-6 pt-4 sm:pt-6"><TodayBoard /></div>
+      )}
       <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         <section className="xl:col-span-2 panel p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
