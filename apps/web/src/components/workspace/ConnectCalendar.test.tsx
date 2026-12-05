@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   listCalendarConnections: vi.fn(),
   getCalendarAuthorizeUrl: vi.fn(),
   disconnectCalendar: vi.fn(),
+  connectCaldav: vi.fn(),
 }));
 vi.mock('../../lib/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/workspace.api')>()), ...api }));
 
@@ -48,5 +49,23 @@ describe('ConnectCalendar', () => {
     await userEvent.click(button);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Disconnect Outlook' }));
     expect(api.disconnectCalendar).toHaveBeenCalledWith('outlook_calendar');
+  });
+
+  it('connects a CalDAV calendar from a form instead of a consent screen', async () => {
+    api.listCalendarConnections.mockResolvedValue([
+      { provider: 'caldav', configured: true, connected: false, connectedAt: null, lastUsedAt: null },
+    ]);
+    api.connectCaldav.mockResolvedValue({ connected: true });
+    renderIt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect calendar' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'CalDAV (self-hosted)' }));
+    await userEvent.type(screen.getByLabelText('Calendar address'), 'https://cal.example.com/moe/work/');
+    await userEvent.type(screen.getByLabelText('Username'), 'moe');
+    await userEvent.type(screen.getByLabelText('App password'), 'app-pass');
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await vi.waitFor(() => expect(api.connectCaldav).toHaveBeenCalledWith({
+      calendarUrl: 'https://cal.example.com/moe/work/', username: 'moe', password: 'app-pass',
+    }));
+    expect(api.getCalendarAuthorizeUrl).not.toHaveBeenCalled();
   });
 });
