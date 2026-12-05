@@ -1,10 +1,11 @@
-import { randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
-  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole,
+  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
@@ -15,7 +16,6 @@ import { AiClientService } from '../ai-client/ai-client.service';
 import { isConfirmedCurrent, workflowStatusLabel } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
 import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';
-import { resolveOrgMapping } from './extraction/org-mapping-lookup';
 import type { RegisterSiteDrawingDto } from './dto/register-drawing.dto';
 import type { RegisterSiteDrawingRevisionDto } from './dto/register-revision.dto';
 import type { CompleteOfflinePackageDto } from './dto/offline-package.dto';
@@ -132,133 +132,96 @@ export class SiteDrawingsService {
     return fields;
   }
 
+  // Registers a file against the drawing identified by project + normalised
+  // Drawing Number. A number that is new creates the drawing; a number that
+  // already exists is NOT an error and never a second record: the file is
+  // resolved against the existing drawing by the central resolver
+  // (drawing-identity.ts): new revision, no-op, history, or review conflict.
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
-    const result = await this.db.withTenant(companyId, async (sql) => {
-      await claimDrawingNumber(sql, projectId, dto.drawingNumber);
-      // An explicit value on the DTO always wins; only resolved from the
-      // project's own org mapping (master spec section 4) when the human
-      // left a field blank.
-      const mapped = (dto.originator === undefined || dto.responsibleSubcontractor === undefined)
-        ? await resolveOrgMapping(sql, projectId, dto.drawingNumber)
-        : { originator: undefined, responsibleSubcontractor: undefined };
-      const originator = dto.originator ?? mapped.originator ?? null;
-      const responsibleSubcontractor = dto.responsibleSubcontractor ?? mapped.responsibleSubcontractor ?? null;
-
-      const [drawing] = await sql<SiteDrawingRow[]>`
-        INSERT INTO site_drawings (
-          company_id, project_id, drawing_number, drawing_title, discipline, building_or_zone, floor_or_level,
-          originator, responsible_subcontractor, source_provider, source_file_id, created_by, current_workflow_status
-        ) VALUES (
-          ${companyId}, ${projectId}, ${dto.drawingNumber}, ${dto.drawingTitle}, ${dto.discipline ?? null},
-          ${dto.buildingOrZone ?? null}, ${dto.floorOrLevel ?? null}, ${originator}, ${responsibleSubcontractor},
-          'internal', ${randomUUID()}, ${userId}, ${dto.workflowStatus}
-        ) RETURNING *
-      `;
-
-      const [revision] = await sql<SiteDrawingRevisionRow[]>`
-        INSERT INTO site_drawing_revisions (
-          company_id, project_id, drawing_id, revision_number, workflow_status, issue_date,
-          storage_key, file_size_bytes, synchronization_status, uploaded_by
-        ) VALUES (
-          ${companyId}, ${projectId}, ${drawing.id}, ${dto.revisionNumber}, ${dto.workflowStatus}, ${dto.issueDate ?? null},
-          ${dto.storageKey}, ${fileSizeBytes}, 'NOT_APPLICABLE', ${userId}
-        ) RETURNING *
-      `;
-
-      const [updated] = await sql<SiteDrawingRow[]>`
-        UPDATE site_drawings SET current_revision_id = ${revision.id}, current_workflow_status = ${revision.workflowStatus}
-        WHERE id = ${drawing.id} RETURNING *
-      `;
-
-      return { ...toSiteDrawing(updated), currentRevision: toSiteDrawingRevision(revision) };
-    }).catch((err) => rethrowAsDuplicateDrawingNumber(err, dto.drawingNumber));
-
-    // A brand-new drawing is news for the whole project team, the same as a
-    // new revision (addRevision() below). Nobody can have muted a drawing
-    // that didn't exist yet, so every project member except the uploader
-    // is told. After the transaction commits, never inside it.
-    await this.notifyProjectMembers(companyId, projectId, userId, {
-      type: 'site_drawing_added',
-      title: `New drawing ${result.drawingNumber}: ${result.drawingTitle}`
-        + (result.currentRevision ? ` (revision ${result.currentRevision.revisionNumber})` : ''),
-      resourceType: 'site_drawing',
-      resourceId: result.id,
-      priority: 'normal',
-    });
-
+    const contentHash = await this.hashStoredFile(dto.storageKey);
+    const result = await this.resolveManual(companyId, projectId, userId, dto.drawingNumber, {
+      drawingTitle: dto.drawingTitle, discipline: dto.discipline, buildingOrZone: dto.buildingOrZone, floorOrLevel: dto.floorOrLevel,
+      originator: dto.originator, responsibleSubcontractor: dto.responsibleSubcontractor,
+    }, dto, fileSizeBytes, contentHash);
+    await this.afterManualResolution(companyId, projectId, userId, dto.storageKey, result, dto.revisionNumber);
     return result;
   }
 
-  // Adds a new revision to an existing drawing. The previous current
-  // revision (if any) is marked superseded; section 5's "latest revision
-  // known to the system" moves forward, but the old file stays in the
-  // register, clearly labeled, not deleted (section 5: "Keep historical
-  // revisions accessible ... label superseded revisions clearly").
+  // Explicit "Add Revision" on a drawing the user is looking at. Goes through
+  // the same resolver as every other path, so it gets the same protections
+  // (same revision = no-op, same label with different content = conflict,
+  // older revision never downgrades the current one).
   async addRevision(companyId: string, projectId: string, drawingId: string, userId: string, dto: RegisterSiteDrawingRevisionDto): Promise<SiteDrawingWithCurrentRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
-
-    const result = await this.db.withTenant(companyId, async (sql) => {
-      const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
-      if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
-
-      const previousRevisionId = drawing.currentRevisionId ?? null;
-      const [previousRevision] = previousRevisionId
-        ? await sql<SiteDrawingRevisionRow[]>`SELECT revision_number FROM site_drawing_revisions WHERE id = ${previousRevisionId}`
-        : [];
-
-      // Same duplicate concept the bulk import path reconciles against
-      // (site-drawing-import.processor.ts's `currentRevision.revisionNumber
-      // === revisionNumber` check) -- a human re-adding the current
-      // revision's own number isn't a new revision; rejecting it here beats
-      // silently creating a second row with the same revision number and
-      // marking the real one superseded by its own duplicate.
-      if (previousRevision && previousRevision.revisionNumber.trim().toLowerCase() === dto.revisionNumber.trim().toLowerCase()) {
-        throw new BadRequestException(`Revision ${previousRevision.revisionNumber} is already the current revision for this drawing. Give the new file its own revision number.`);
-      }
-
-      const [revision] = await sql<SiteDrawingRevisionRow[]>`
-        INSERT INTO site_drawing_revisions (
-          company_id, project_id, drawing_id, revision_number, workflow_status, issue_date,
-          storage_key, file_size_bytes, supersedes_revision_id, synchronization_status, uploaded_by,
-          offline_eligibility
-        ) VALUES (
-          ${companyId}, ${projectId}, ${drawingId}, ${dto.revisionNumber}, ${dto.workflowStatus}, ${dto.issueDate ?? null},
-          ${dto.storageKey}, ${fileSizeBytes}, ${previousRevisionId}, 'NOT_APPLICABLE', ${userId},
-          ${dto.offlineEligibility ?? true}
-        ) RETURNING *
-      `;
-
-      if (previousRevisionId) {
-        await sql`UPDATE site_drawing_revisions SET is_superseded = true WHERE id = ${previousRevisionId}`;
-      }
-
-      const [updated] = await sql<SiteDrawingRow[]>`
-        UPDATE site_drawings
-        SET current_revision_id = ${revision.id}, current_workflow_status = ${revision.workflowStatus}, current_is_superseded = false
-        WHERE id = ${drawingId} RETURNING *
-      `;
-
-      return { ...toSiteDrawing(updated), currentRevision: toSiteDrawingRevision(revision) };
-    });
-
-    // Brief section 5: "Notify relevant users" when a new revision becomes
-    // current. Every project member watching this drawing (the default,
-    // unless they've explicitly muted it -- see notifyDrawingWatchers());
-    // called after the transaction commits, never nested inside it
-    // (notifications writes through its own withTenant call, a separate
-    // connection).
-    await this.notifyDrawingWatchers(companyId, projectId, drawingId, userId, {
-      type: 'site_drawing_revision_added',
-      title: `New revision ${dto.revisionNumber} for drawing ${result.drawingNumber}: ${result.drawingTitle}`,
-      resourceType: 'site_drawing',
-      resourceId: drawingId,
-      priority: 'normal',
-    });
-
+    const contentHash = await this.hashStoredFile(dto.storageKey);
+    const [existing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`);
+    if (!existing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
+    const result = await this.resolveManual(companyId, projectId, userId, existing.drawingNumber, { drawingTitle: existing.drawingTitle }, {
+      revisionNumber: dto.revisionNumber, workflowStatus: dto.workflowStatus, issueDate: dto.issueDate, storageKey: dto.storageKey,
+    }, fileSizeBytes, contentHash, dto.offlineEligibility);
+    await this.afterManualResolution(companyId, projectId, userId, dto.storageKey, result, dto.revisionNumber);
     return result;
+  }
+
+  private async resolveManual(
+    companyId: string, projectId: string, userId: string, drawingNumber: string,
+    meta: { drawingTitle: string; discipline?: string; buildingOrZone?: string; floorOrLevel?: string; originator?: string; responsibleSubcontractor?: string },
+    file: { revisionNumber: string; workflowStatus: SiteDrawingWorkflowStatus; issueDate?: string; storageKey: string },
+    fileSizeBytes: number, contentHash: string | null, offlineEligibility?: boolean,
+  ): Promise<SiteDrawingWithCurrentRevision & { resolution: SiteDrawingResolution; uploadedFileUnused: boolean }> {
+    return this.db.withTenant(companyId, async (sql) => {
+      const res = await resolveIncomingRevision(sql, {
+        companyId, projectId, origin: 'manual', drawingNumber, ...meta,
+        revisionNumber: file.revisionNumber, workflowStatus: file.workflowStatus, issueDate: file.issueDate ?? null,
+        fileSizeBytes, contentHash, storageKey: file.storageKey, sourceProvider: 'internal', uploadedBy: userId, extractionStatus: 'MANUAL',
+      });
+      if (offlineEligibility === false && res.revisionId && res.outcome !== 'unchanged') {
+        await sql`UPDATE site_drawing_revisions SET offline_eligibility = false WHERE id = ${res.revisionId}`;
+      }
+      const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${res.drawingId}`;
+      const [current] = drawing.currentRevisionId ? await sql<SiteDrawingRevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${drawing.currentRevisionId}` : [];
+      return {
+        ...toSiteDrawing(drawing), currentRevision: current ? toSiteDrawingRevision(current) : null,
+        resolution: toResolution(res), uploadedFileUnused: res.uploadedFileUnused,
+      };
+    }).catch((err) => rethrowAsDuplicateDrawingNumber(err, drawingNumber));
+  }
+
+  // After the transaction: remove an uploaded object no revision kept (an
+  // identical re-upload), and tell the team what actually happened.
+  private async afterManualResolution(
+    companyId: string, projectId: string, userId: string, storageKey: string,
+    result: SiteDrawingWithCurrentRevision & { uploadedFileUnused: boolean }, revisionNumber: string,
+  ): Promise<void> {
+    const outcome = result.resolution!.outcome;
+    if (result.uploadedFileUnused) await this.storage.deleteIfExists(storageKey).catch(() => undefined);
+    if (outcome === 'created') {
+      await this.notifyProjectMembers(companyId, projectId, userId, {
+        type: 'site_drawing_added',
+        title: `New drawing ${result.drawingNumber}: ${result.drawingTitle}` + (result.currentRevision ? ` (revision ${result.currentRevision.revisionNumber})` : ''),
+        resourceType: 'site_drawing', resourceId: result.id, priority: 'normal',
+      });
+    } else if (outcome === 'revision_added') {
+      await this.notifyDrawingWatchers(companyId, projectId, result.id, userId, {
+        type: 'site_drawing_revision_added',
+        title: `New revision ${revisionNumber} for drawing ${result.drawingNumber}: ${result.drawingTitle}`,
+        resourceType: 'site_drawing', resourceId: result.id, priority: 'normal',
+      });
+    }
+  }
+
+  // Best-effort SHA-256 of an uploaded object, so a repeat upload of the very
+  // same file is recognised and a same-revision-different-file is flagged.
+  // Unavailable storage degrades to "no hash" (size comparison still applies).
+  private async hashStoredFile(storageKey: string): Promise<string | null> {
+    try {
+      return createHash('sha256').update(await this.storage.download(storageKey)).digest('hex');
+    } catch {
+      return null;
+    }
   }
 
   // ── Register: search, filter, list ──────────────────────────────────────
@@ -676,6 +639,7 @@ export class SiteDrawingsService {
     return this.db.withTenant(companyId, async (sql) => {
       const [revision] = await sql<SiteDrawingRevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}`;
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
+      if (revision.isSuperseded) throw new ForbiddenException('A superseded revision cannot be downloaded for offline use. Open the current revision instead.');
       if (!revision.offlineEligibility) throw new BadRequestException('This revision is not eligible for offline download.');
 
       const [pkg] = await sql<SiteDrawingOfflinePackageRow[]>`
@@ -1003,6 +967,10 @@ function toOrgMapping(row: SiteDrawingOrgMappingRow): SiteDrawingOrgMapping {
   };
 }
 
+function toResolution(r: ResolutionResult): SiteDrawingResolution {
+  return { outcome: r.outcome, message: r.reason, affectedRevisionId: r.revisionId ?? undefined, storedRevisionNumber: r.storedRevisionNumber ?? undefined };
+}
+
 function toSiteDrawing(row: SiteDrawingRow): SiteDrawing {
   return {
     id: row.id, companyId: row.companyId, projectId: row.projectId, drawingNumber: row.drawingNumber,
@@ -1021,7 +989,8 @@ function toSiteDrawingRevision(r: SiteDrawingRevisionRow): SiteDrawingRevision {
     id: r.id, companyId: r.companyId, projectId: r.projectId, drawingId: r.drawingId, revisionNumber: r.revisionNumber,
     workflowStatus: r.workflowStatus, sourceStatusRaw: r.sourceStatusRaw ?? undefined, issueDate: r.issueDate ?? undefined,
     sourceModifiedAt: r.sourceModifiedAt ?? undefined, lastVerifiedAt: r.lastVerifiedAt ?? undefined, contentHash: r.contentHash ?? undefined,
-    storageKey: r.storageKey ?? undefined, sourceRevisionId: r.sourceRevisionId ?? undefined, sourceWebUrl: r.sourceWebUrl ?? undefined,
+    // A superseded revision's storage key is never sent to a client: the file is reachable only through the authorized, watermarked view route.
+    storageKey: r.isSuperseded ? undefined : (r.storageKey ?? undefined), sourceRevisionId: r.sourceRevisionId ?? undefined, sourceWebUrl: r.sourceWebUrl ?? undefined,
     fileSizeBytes: r.fileSizeBytes != null ? Number(r.fileSizeBytes) : undefined, supersedesRevisionId: r.supersedesRevisionId ?? undefined,
     isSuperseded: r.isSuperseded, offlineEligibility: r.offlineEligibility, synchronizationStatus: r.synchronizationStatus,
     uploadedBy: r.uploadedBy ?? undefined, documentClassification: r.documentClassification, suitabilityCode: r.suitabilityCode ?? undefined,
@@ -1039,7 +1008,7 @@ function toSiteDrawingRevisionFromJoin(r: SiteDrawingRow & SiteDrawingRevisionJo
     id: r.revisionId!, companyId: r.companyId, projectId: r.projectId, drawingId: r.id,
     revisionNumber: r.revisionNumber, workflowStatus: r.revisionWorkflowStatus, sourceStatusRaw: r.sourceStatusRaw ?? undefined,
     issueDate: r.issueDate ?? undefined, sourceModifiedAt: r.sourceModifiedAt ?? undefined, lastVerifiedAt: r.lastVerifiedAt ?? undefined,
-    contentHash: r.contentHash ?? undefined, storageKey: r.storageKey ?? undefined, sourceRevisionId: r.sourceRevisionId ?? undefined, sourceWebUrl: r.revisionSourceWebUrl ?? undefined,
+    contentHash: r.contentHash ?? undefined, storageKey: r.isSuperseded ? undefined : (r.storageKey ?? undefined), sourceRevisionId: r.sourceRevisionId ?? undefined, sourceWebUrl: r.revisionSourceWebUrl ?? undefined,
     fileSizeBytes: r.fileSizeBytes != null ? Number(r.fileSizeBytes) : undefined, supersedesRevisionId: r.supersedesRevisionId ?? undefined,
     isSuperseded: r.isSuperseded, offlineEligibility: r.offlineEligibility, synchronizationStatus: r.synchronizationStatus,
     uploadedBy: r.uploadedBy ?? undefined, documentClassification: r.documentClassification, suitabilityCode: r.suitabilityCode ?? undefined,

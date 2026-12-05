@@ -69,17 +69,19 @@ d('Drawing sync vs. drawing number uniqueness (real database)', () => {
     expect((await revisions(rows[0].id)).map((r) => r.revisionNumber).sort()).toEqual(['00', '01', '02']);
   });
 
-  it('3. sync of a number already registered by a MANUAL upload attaches to that drawing (no duplicate), and manual re-upload of the same number is still rejected afterwards', async () => {
+  it('3. sync of a number already registered by a MANUAL upload attaches to that drawing (no duplicate), and a later manual upload of the same number joins the same drawing', async () => {
     await manual.registerDrawing(companyId, projectA, userId, {
       drawingNumber: 'E-300', drawingTitle: 'Ground Floor Plan', revisionNumber: '00', workflowStatus: 'UNDER_REVIEW',
       storageKey: `${companyId}/documents/${projectA}/${randomUUID()}.pdf`,
     } as never);
     expect(await reconcile(projectA, 'sharepoint', { drawingNumber: 'E-300', revisionNumber: '01' })).toBe('revision_added');
     expect((await drawings(projectA)).filter((r) => r.drawingNumber === 'E-300')).toHaveLength(1);
-    await expect(manual.registerDrawing(companyId, projectA, userId, {
-      drawingNumber: 'E-300', drawingTitle: 'x', revisionNumber: '02', workflowStatus: 'UNDER_REVIEW',
+    const joined = await manual.registerDrawing(companyId, projectA, userId, {
+      drawingNumber: 'E-300', drawingTitle: 'Ground Floor Plan', revisionNumber: '02', workflowStatus: 'UNDER_REVIEW',
       storageKey: `${companyId}/documents/${projectA}/${randomUUID()}.pdf`,
-    } as never)).rejects.toMatchObject({ status: 409, response: { code: 'DUPLICATE_DRAWING_NUMBER' } });
+    } as never);
+    expect(joined.resolution).toMatchObject({ outcome: 'revision_added' });
+    expect((await drawings(projectA)).filter((r) => r.drawingNumber === 'E-300')).toHaveLength(1);
   });
 
   it('4. one provider listing two files for the same number (Rev 00 and Rev 01) yields ONE drawing with two revisions', async () => {

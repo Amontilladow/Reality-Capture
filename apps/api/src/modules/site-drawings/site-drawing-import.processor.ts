@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 import { Process, Processor } from '@nestjs/bull';
 import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
@@ -12,47 +12,14 @@ import { extractPdfEntriesFromZip, type ExtractedZipEntry } from './extraction/z
 import { extractPdfEntriesFromRar } from './extraction/rar-extraction.util';
 import { isConfidentExtraction } from './extraction/title-block-extractor';
 import { extractDrawingFields } from './extraction/extract-drawing-fields';
-import { resolveOrgMapping } from './extraction/org-mapping-lookup';
-import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { resolveIncomingRevision, type ResolutionOutcome } from './drawing-identity';
 
-// Outcomes of one file. A file whose drawing number already exists in the
-// project (any revision, source, case or spacing) is NOT an outcome: it is
-// rejected by throwing DuplicateDrawingNumberImportError, so nothing is
-// stored, nothing is replaced, and the batch reports the number. Only a
-// byte-identical re-upload of the current file is a quiet skip.
-type ReconcileOutcome = 'created' | 'duplicate_skipped';
-
-export class DuplicateDrawingNumberImportError extends Error {
-  constructor(
-    readonly filename: string, readonly attemptedNumber: string, readonly existingNumber: string,
-    readonly existingTitle: string, readonly incomingRevision: string, readonly existingRevision?: string,
-  ) {
-    super(
-      `"${filename}": drawing number "${attemptedNumber.trim()}" already exists as "${existingNumber}" (${existingTitle}`
-      + `${existingRevision ? `, current revision ${existingRevision}` : ''}); rejected (incoming revision ${incomingRevision}). `
-      + 'Use "Add Revision" on the existing drawing to issue a new revision.',
-    );
-  }
-}
-
-// Stands in for revision_number when extraction found none at all
-// (site_drawing_revisions.revision_number is NOT NULL, so a literal
-// schema NULL isn't an option without a migration -- this sentinel gives
-// the same "we genuinely do not know" meaning without one). Deliberately
-// NOT '1': a real, plausible-looking revision label is indistinguishable
-// from a genuinely-read one anywhere it's displayed (the Register, the
-// Review Queue, a drawing's own detail view), which is exactly what
-// production data showed happening -- confirmed by hand, a drawing whose
-// revision was never actually read was shown as "Rev. 1" with no visual
-// difference from a confidently-extracted "1". Never a value
-// compareRevisionOrder() can parse as a real label (not pure-numeric,
-// not a letter, not a recognized prefixed-number shape), which is what
-// keeps it out of current_revision_id on its own: chronology against it
-// always comes back 'ambiguous', so canAutoPromote below is false by
-// construction, with no separate special-case needed. Distinct from
-// workflow_status's own literal 'UNKNOWN' (a status, not a label) used a
-// few lines below, so the two concerns never read as the same sentinel.
-const UNVERIFIED_REVISION_NUMBER = 'UNVERIFIED';
+// Outcomes of one file, as decided by the central drawing-identity resolver
+// (drawing-identity.ts). A file never decides on its own whether a drawing
+// record exists: project + normalised Drawing Number does, whatever source
+// or upload method delivered it.
+type ReconcileOutcome = ResolutionOutcome;
 
 interface ImportBatchDbRow {
   id: string;
@@ -60,19 +27,6 @@ interface ImportBatchDbRow {
   originalFilename: string;
   sourceSystem: DocSource;
   uploadedBy: string;
-}
-
-interface ExistingDrawingRow {
-  id: string;
-  drawingNumber: string;
-  drawingTitle: string;
-  currentRevisionId: string | null;
-}
-
-interface CurrentRevisionRow {
-  id: string;
-  revisionNumber: string;
-  contentHash: string | null;
 }
 
 type ImportBatchStatus = 'COMPLETED' | 'PARTIAL' | 'FAILED';
@@ -147,45 +101,32 @@ export class SiteDrawingImportProcessor {
       throw err;
     }
 
-    let createdCount = 0, skippedCount = 0, errorCount = 0;
-    const rejections: string[] = [];
+    let createdCount = 0, revisionCount = 0, conflictCount = 0, skippedCount = 0, errorCount = 0;
     for (const entry of entries) {
       const startedAt = Date.now();
       try {
         const outcome = await this.processOneFile(companyId, projectId, batch, entry);
         if (outcome === 'created') createdCount++;
+        else if (outcome === 'revision_added' || outcome === 'historical_added') revisionCount++;
+        else if (outcome === 'conflict') conflictCount++;
         else skippedCount++;
-        // Phase 7: a per-file audit trail for every outcome, not just
-        // failures (see describeFileOutcome).
         this.logger.log(this.describeFileOutcome(batch.id, companyId, projectId, entry.filename, outcome, Date.now() - startedAt));
       } catch (err) {
         errorCount++;
-        if (err instanceof DuplicateDrawingNumberImportError || isDuplicateNumberConflict(err)) {
-          rejections.push(this.describeError(err));
-          this.logger.warn(`Import batch ${batch.id}: rejected duplicate drawing number: ${this.describeError(err)}`);
-        } else {
-          this.logger.warn(`Import batch ${batch.id}: failed to process "${entry.filename}": ${this.describeError(err)}`);
-        }
+        this.logger.warn(`Import batch ${batch.id}: failed to process "${entry.filename}": ${this.describeError(err)}`);
       }
     }
 
     const counts: ImportBatchCounts = {
-      fileCount: entries.length, createdCount, revisionCount: 0, conflictCount: 0, skippedCount, errorCount, unsupportedCount,
+      fileCount: entries.length, createdCount, revisionCount, conflictCount, skippedCount, errorCount, unsupportedCount,
     };
-    // COMPLETED only when every file succeeded outright with nothing left
-    // to review; PARTIAL when some needed attention (an error, or a
-    // conflict awaiting a human decision) but something still went
-    // through cleanly; FAILED only when literally nothing could be
-    // processed or confirmed.
-    const nothingProcessed = createdCount + skippedCount === 0;
-    const status: ImportBatchStatus = errorCount === 0 ? 'COMPLETED' : nothingProcessed ? 'FAILED' : 'PARTIAL';
-    const otherErrors = errorCount - rejections.length;
-    const errorMessage = errorCount > 0
-      ? [
-        rejections.length > 0 ? `${rejections.length} file(s) rejected because their drawing number already exists: ${rejections.slice(0, 10).join(' | ')}${rejections.length > 10 ? ` | (+${rejections.length - 10} more)` : ''}` : null,
-        otherErrors > 0 ? `${otherErrors} of ${entries.length} file(s) could not be processed.` : null,
-      ].filter(Boolean).join(' ')
-      : null;
+    // COMPLETED only when every file succeeded outright with nothing left to
+    // review; PARTIAL when some needed attention (an error, or a conflict
+    // awaiting a human decision) but something still went through; FAILED
+    // only when literally nothing could be processed.
+    const nothingProcessed = createdCount + revisionCount + conflictCount + skippedCount === 0;
+    const status: ImportBatchStatus = errorCount === 0 && conflictCount === 0 ? 'COMPLETED' : nothingProcessed ? 'FAILED' : 'PARTIAL';
+    const errorMessage = errorCount > 0 ? `${errorCount} of ${entries.length} file(s) could not be processed.` : null;
     await this.finish(companyId, batchId, status, counts, errorMessage);
 
     // Brief section 5: "Notify relevant users" -- the same expectation
@@ -207,8 +148,8 @@ export class SiteDrawingImportProcessor {
     const title = status === 'FAILED' && counts.fileCount === 0
       ? `Import of "${batch.originalFilename}" failed: ${errorMessage ?? 'the archive could not be processed.'}`
       : `Import of "${batch.originalFilename}" ${status === 'COMPLETED' ? 'completed' : 'completed with items needing attention'}: `
-        + `${counts.createdCount} new, ${counts.skippedCount} identical file(s) skipped`
-        + `${counts.errorCount > 0 ? `, ${counts.errorCount} rejected or failed (duplicate drawing numbers are never added)` : ''}.`;
+        + `${counts.createdCount} new drawing(s), ${counts.revisionCount} new revision(s), ${counts.skippedCount} unchanged file(s) skipped`
+        + `${counts.conflictCount > 0 ? `, ${counts.conflictCount} needing review` : ''}${counts.errorCount > 0 ? `, ${counts.errorCount} failed` : ''}.`;
 
     await this.siteDrawings.notifyProjectMembers(companyId, projectId, batch.uploadedBy, {
       type: 'site_drawing_import_completed',
@@ -275,7 +216,6 @@ export class SiteDrawingImportProcessor {
     const filenameWithoutExtension = filename.replace(/\.pdf$/i, '');
     const drawingNumber = fields?.drawingNumber ?? filenameWithoutExtension;
     const drawingTitle = fields?.drawingTitle ?? filenameWithoutExtension;
-    const revisionNumber = fields?.revisionNumber ?? UNVERIFIED_REVISION_NUMBER;
     // Second, independent check at the insert boundary itself -- not a
     // substitute for extractDate()'s own calendar-validity check
     // (title-block-extractor.ts, commit 13360bd), a backstop for it. That
@@ -317,68 +257,20 @@ export class SiteDrawingImportProcessor {
     }
 
     return this.db.withTenant(companyId, async (sql) => {
-      // Drawing Number is unique per project regardless of revision, source
-      // provider, letter case or stray whitespace (drawing-number.ts). The
-      // claim takes a per-number advisory lock first, so two imports (or an
-      // import and a manual upload) racing on the same number cannot both
-      // pass the check. A match is NEVER attached as a new revision and
-      // never replaces anything here: revisions of an existing drawing are
-      // added explicitly ("Add Revision"), not inferred from a re-upload.
-      const [existing] = await sql<ExistingDrawingRow[]>`
-        SELECT id, drawing_number, drawing_title, current_revision_id FROM site_drawings
-        WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
-        LIMIT 1
-      `;
-
-      if (existing) {
-        // "Repeated packages containing previously imported drawings": the
-        // exact same file again is a harmless skip, detected by content
-        // hash, never by the extracted revision label (a failed extraction
-        // falls back to UNVERIFIED_REVISION_NUMBER, which proves nothing).
-        const [currentRevision] = existing.currentRevisionId
-          ? await sql<CurrentRevisionRow[]>`SELECT id, revision_number, content_hash FROM site_drawing_revisions WHERE id = ${existing.currentRevisionId}`
-          : [];
-        if (currentRevision && currentRevision.contentHash === contentHash) {
-          await this.storage.deleteIfExists(storageKey);
-          return 'duplicate_skipped';
-        }
-        // Different content under an existing number (another revision, a
-        // different drawing that extracted the same number, a different
-        // source): rejected. Throwing makes processOneFile() remove the
-        // just-uploaded object, and the batch reports the number.
-        throw new DuplicateDrawingNumberImportError(filename, drawingNumber, existing.drawingNumber, existing.drawingTitle, revisionNumber, currentRevision?.revisionNumber);
-      }
-
-      await claimDrawingNumber(sql, projectId, drawingNumber);
-
-      // Master spec section 4: resolve originator/subcontractor from the
-      // project's own org mapping, matched against this drawing's
-      // number; never guessed from title-block text directly.
-      const mapped = await resolveOrgMapping(sql, projectId, drawingNumber);
-      const [drawing] = await sql<{ id: string }[]>`
-        INSERT INTO site_drawings (
-          company_id, project_id, drawing_number, drawing_title, discipline, originator, responsible_subcontractor,
-          source_provider, source_file_id, current_workflow_status
-        )
-        VALUES (
-          ${companyId}, ${projectId}, ${drawingNumber}, ${drawingTitle}, ${fields?.discipline ?? null},
-          ${mapped.originator ?? null}, ${mapped.responsibleSubcontractor ?? null},
-          ${batch.sourceSystem}, ${randomUUID()}, 'UNKNOWN'
-        )
-        RETURNING id
-      `;
-      const [revision] = await sql<{ id: string }[]>`
-        INSERT INTO site_drawing_revisions (
-          company_id, project_id, drawing_id, revision_number, workflow_status, issue_date, storage_key, file_size_bytes,
-          content_hash, synchronization_status, extraction_status, extracted_fields_raw, import_batch_id, uploaded_by, review_notes
-        ) VALUES (
-          ${companyId}, ${projectId}, ${drawing.id}, ${revisionNumber}, 'UNKNOWN', ${issueDate}, ${storageKey}, ${fileSizeBytes},
-          ${contentHash}, 'NOT_APPLICABLE', ${baseExtractionStatus}, ${sql.json(toJsonSafe(fields))}, ${batch.id}, ${batch.uploadedBy ?? null},
-          ${multiPageNote}
-        ) RETURNING id
-      `;
-      await sql`UPDATE site_drawings SET current_revision_id = ${revision.id} WHERE id = ${drawing.id}`;
-      return 'created';
+      const res = await resolveIncomingRevision(sql, {
+        companyId, projectId, origin: 'import', drawingNumber, drawingTitle, discipline: fields?.discipline ?? null,
+        revisionNumber: fields?.revisionNumber ?? null,
+        // A file arrives without a consultant decision: it enters review. Never an invented approval.
+        workflowStatus: 'UNDER_REVIEW', issueDate, fileSizeBytes, contentHash, storageKey,
+        sourceProvider: batch.sourceSystem, uploadedBy: batch.uploadedBy ?? null, importBatchId: batch.id,
+        extractionStatus: baseExtractionStatus, extractedFieldsRaw: toJsonSafe(fields), reviewNote: multiPageNote,
+        extracted: fields,
+      });
+      return res;
+    }).then(async (res) => {
+      // The resolver kept no revision for this object (identical re-upload): remove the orphan.
+      if (res.uploadedFileUnused) await this.storage.deleteIfExists(storageKey);
+      return res.outcome;
     }).catch((err) => rethrowAsDuplicateDrawingNumber(err, drawingNumber));
   }
 
@@ -424,10 +316,6 @@ export class SiteDrawingImportProcessor {
   private describeFileOutcome(batchId: string, companyId: string, projectId: string, filename: string, outcome: ReconcileOutcome, durationMs: number): string {
     return `Import batch ${batchId} (company ${companyId}, project ${projectId}): "${filename}" -> ${outcome} (${durationMs}ms)`;
   }
-}
-
-function isDuplicateNumberConflict(err: unknown): boolean {
-  return (err as { response?: { code?: string } } | null)?.response?.code === 'DUPLICATE_DRAWING_NUMBER';
 }
 
 // sql.json()'s JSONValue type needs an index signature a plain interface

@@ -1,7 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingImportProcessor, DuplicateDrawingNumberImportError } from './site-drawing-import.processor';
+import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
 import { claimDrawingNumber } from './drawing-number';
 
 // Real-database regression tests for the Drawing Number business rule
@@ -66,23 +66,21 @@ d('Drawing number uniqueness against a real database', () => {
   });
 
   describe('individual upload (registerDrawing)', () => {
-    it('accepts A-001 Rev 00, rejects A-001 Rev 01, accepts A-002 and A-003', async () => {
-      await expect(reg(projectA, 'A-001', '00')).resolves.toMatchObject({ drawingNumber: 'A-001' });
-      await expect(reg(projectA, 'A-001', '01')).rejects.toMatchObject({ status: 409, response: { code: 'DUPLICATE_DRAWING_NUMBER', drawingNumber: 'A-001' } });
+    it('A-001 Rev 00 creates the drawing; A-001 Rev 01 becomes a revision of the SAME drawing', async () => {
+      await expect(reg(projectA, 'A-001', '00')).resolves.toMatchObject({ drawingNumber: 'A-001', resolution: { outcome: 'created' } });
+      await expect(reg(projectA, 'A-001', '01')).resolves.toMatchObject({ drawingNumber: 'A-001', resolution: { outcome: 'revision_added' }, currentRevision: { revisionNumber: '01' } });
       await expect(reg(projectA, 'A-002', '00')).resolves.toBeDefined();
       await expect(reg(projectA, 'A-003', '00')).resolves.toBeDefined();
       expect(await count(projectA)).toBe(3);
     });
-    it('rejects the same number with the same revision', async () => {
-      await expect(reg(projectA, 'A-001', '00')).rejects.toMatchObject({ status: 409 });
-    });
-    it('rejects letter-case and whitespace variants', async () => {
-      for (const v of ['a-001', '  A-001  ', 'a-001\t', 'A-001 ']) await expect(reg(projectA, v, '02')).rejects.toMatchObject({ status: 409 });
+    it('letter-case and whitespace variants resolve to the same drawing', async () => {
+      for (const v of ['a-001', '  A-001  ', 'a-001\t', 'A-001 ']) await expect(reg(projectA, v, '02')).resolves.toMatchObject({ drawingNumber: 'A-001' });
       expect(await count(projectA)).toBe(3);
     });
-    it('does not overwrite or alter the existing drawing and its revision', async () => {
-      const [row] = await sql`SELECT d.drawing_number, r.revision_number FROM site_drawings d JOIN site_drawing_revisions r ON r.id = d.current_revision_id WHERE d.project_id = ${projectA} AND d.drawing_number = 'A-001'`;
-      expect(row).toMatchObject({ drawingNumber: 'A-001', revisionNumber: '00' });
+    it('keeps history: Rev 00 and 01 remain, only the newest is current', async () => {
+      const revs = await sql`SELECT r.revision_number, r.is_superseded FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id WHERE d.project_id = ${projectA} AND d.drawing_number = 'A-001' ORDER BY r.created_at`;
+      expect(revs.map((r) => r.revisionNumber)).toEqual(['00', '01', '02']);
+      expect(revs.map((r) => r.isSuperseded)).toEqual([true, true, false]);
     });
     it('scopes uniqueness to the project: another project and another company may reuse A-001', async () => {
       await expect(reg(projectB, 'A-001', '00')).resolves.toBeDefined();
@@ -102,40 +100,39 @@ d('Drawing number uniqueness against a real database', () => {
   });
 
   describe('bulk ZIP import (reconcile)', () => {
-    it('creates a new drawing, then REJECTS a different file with the same number (different revision) without touching anything', async () => {
+    it('creates a drawing, then attaches a later revision to the same record (any case, spacing or source)', async () => {
       await expect(imp(projectA, 'Z-100', '00', 'h-z100-00')).resolves.toBe('created');
-      await expect(imp(projectA, 'Z-100', '01', 'h-z100-01')).rejects.toBeInstanceOf(DuplicateDrawingNumberImportError);
-      const revs = await sql`SELECT r.revision_number FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id WHERE d.project_id = ${projectA} AND d.drawing_number = 'Z-100'`;
-      expect(revs.map((r) => r.revisionNumber)).toEqual(['00']);
+      await expect(imp(projectA, 'Z-100', '01', 'h-z100-01')).resolves.toBe('revision_added');
+      await expect(imp(projectA, ' z-100 ', '02', 'h2')).resolves.toBe('revision_added');
+      await expect(imp(projectA, 'Z-100', '03', 'h3', 'procore')).resolves.toBe('revision_added');
       expect(await sql`SELECT 1 FROM site_drawings WHERE project_id = ${projectA} AND lower(drawing_number) = 'z-100'`).toHaveLength(1);
     });
-    it('rejects case/whitespace variants and a different source provider', async () => {
-      await expect(imp(projectA, ' z-100 ', '02', 'h2')).rejects.toBeInstanceOf(DuplicateDrawingNumberImportError);
-      await expect(imp(projectA, 'Z-100', '03', 'h3', 'procore')).rejects.toBeInstanceOf(DuplicateDrawingNumberImportError);
+    it('resolves to a drawing registered through the individual path', async () => {
+      await expect(imp(projectA, 'A-001', '03', 'h-a001-03')).resolves.toBe('revision_added');
+      expect(await count(projectA)).toBeGreaterThanOrEqual(3);
     });
-    it('rejects a number already registered through the individual path (cross-path consistency)', async () => {
-      await expect(imp(projectA, 'A-001', '01', 'h-a001-01')).rejects.toBeInstanceOf(DuplicateDrawingNumberImportError);
+    it('a byte-identical re-upload is a quiet no-op', async () => {
+      await expect(imp(projectA, 'Z-100', '03', 'h3', 'procore')).resolves.toBe('unchanged');
     });
-    it('still skips (does not error on) a byte-identical re-upload', async () => {
-      await expect(imp(projectA, 'Z-100', '00', 'h-z100-00')).resolves.toBe('duplicate_skipped');
-    });
-    it('different numbers are accepted', async () => {
+    it('different numbers create separate drawings', async () => {
       await expect(imp(projectA, 'Z-101', '00', 'h-z101')).resolves.toBe('created');
       await expect(imp(projectA, 'Z-102', '00', 'h-z102')).resolves.toBe('created');
     });
   });
 
   describe('concurrency', () => {
-    it('12 parallel register calls for variants of one number: exactly one wins', async () => {
+    it('12 parallel register calls for variants of one number: exactly ONE drawing, every revision kept', async () => {
       const variants = Array.from({ length: 12 }, (_, i) => (i % 3 === 0 ? 'C-900' : i % 3 === 1 ? 'c-900 ' : ' C-900'));
       const results = await Promise.allSettled(variants.map((v, i) => reg(projectA, v, String(i).padStart(2, '0'))));
-      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-      for (const r of results.filter((x) => x.status === 'rejected')) expect((r as PromiseRejectedResult).reason).toMatchObject({ status: 409 });
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(12);
+      const created = results.filter((r) => r.status === 'fulfilled' && (r as PromiseFulfilledResult<{ resolution: { outcome: string } }>).value.resolution.outcome === 'created');
+      expect(created).toHaveLength(1);
       expect(await sql`SELECT 1 FROM site_drawings WHERE project_id = ${projectA} AND lower(btrim(drawing_number)) = 'c-900'`).toHaveLength(1);
+      expect(await sql`SELECT 1 FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id WHERE d.project_id = ${projectA} AND lower(btrim(d.drawing_number)) = 'c-900'`).toHaveLength(12);
     });
-    it('parallel import + register of the same number: exactly one wins', async () => {
+    it('parallel import + register of the same number: exactly one drawing', async () => {
       const results = await Promise.allSettled([imp(projectA, 'C-901', '00', 'hc1'), reg(projectA, 'c-901', '00'), imp(projectA, 'C-901', '01', 'hc2'), reg(projectA, 'C-901 ', '01')]);
-      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(results.filter((r) => r.status === 'rejected')).toHaveLength(0);
       expect(await sql`SELECT 1 FROM site_drawings WHERE project_id = ${projectA} AND lower(btrim(drawing_number)) = 'c-901'`).toHaveLength(1);
     });
     it('database backstop alone (no application guard) also lets exactly one raw INSERT through', async () => {
@@ -153,12 +150,12 @@ d('Drawing number uniqueness against a real database', () => {
     it('explicit Add Revision on an existing drawing still works and keeps history', async () => {
       const [a1] = await sql`SELECT id FROM site_drawings WHERE project_id = ${projectA} AND drawing_number = 'A-001'`;
       const out = await service.addRevision(companyId, projectA, a1.id, userId, {
-        revisionNumber: '01', workflowStatus: 'UNDER_REVIEW', storageKey: key(companyId, projectA),
+        revisionNumber: '04', workflowStatus: 'UNDER_REVIEW', storageKey: key(companyId, projectA),
       } as never);
       expect(out.drawingNumber).toBe('A-001');
       const revs = await sql`SELECT revision_number, is_superseded FROM site_drawing_revisions WHERE drawing_id = ${a1.id} ORDER BY created_at`;
-      expect(revs.map((r) => r.revisionNumber)).toEqual(['00', '01']);
-      expect(revs[0].isSuperseded).toBe(true);
+      expect(revs.map((r) => r.revisionNumber)).toEqual(expect.arrayContaining(['00', '01', '04']));
+      expect(revs.find((r) => r.revisionNumber === '00')!.isSuperseded).toBe(true);
     });
     it('legacy duplicates (created before the rule) stay readable and editable, and migration 109 does not fail on them', async () => {
       await sql`ALTER TABLE site_drawings DISABLE TRIGGER trg_site_drawings_unique_number`;
@@ -169,8 +166,9 @@ d('Drawing number uniqueness against a real database', () => {
       await sql`ALTER TABLE site_drawings ENABLE TRIGGER trg_site_drawings_unique_number`;
       // a status/title update on a legacy duplicate is not blocked
       await expect(sql`UPDATE site_drawings SET current_workflow_status = 'APPROVED', drawing_title = 'still editable' WHERE id = ${one.id}`).resolves.toBeDefined();
-      // ...but a NEW duplicate is
-      await expect(reg(projectB, 'leg-1', '00')).rejects.toMatchObject({ status: 409 });
+      // ...and a new upload under that number attaches to the OLDEST legacy record, never a third one
+      await expect(reg(projectB, 'leg-1', '00')).resolves.toMatchObject({ id: expect.any(String) });
+      expect(await sql`SELECT 1 FROM site_drawings WHERE project_id = ${projectB} AND drawing_number = 'LEG-1'`).toHaveLength(2);
       // re-running the migration is safe with duplicates present: warns, skips the index, changes no data
       const fs = await import('fs'); const path = await import('path');
       const ddl = fs.readFileSync(path.join(__dirname, '../../database/pending-migrations/109_site_drawing_number_uniqueness.sql'), 'utf8');
@@ -184,9 +182,10 @@ d('Drawing number uniqueness against a real database', () => {
     });
     it('Unicode whitespace (NBSP, em space, BOM) normalises identically in the application and the database', async () => {
       await expect(reg(projectA, 'U\u00a0100', '00')).resolves.toBeDefined();
-      for (const v of ['u 100', ' U\u2003\u2003100\ufeff', 'U\u3000100', 'u\u00a0\u00a0100\t']) {
-        await expect(reg(projectA, v, '01')).rejects.toMatchObject({ status: 409, response: { code: 'DUPLICATE_DRAWING_NUMBER' } });
+      for (const [i, v] of ['u 100', ' U\u2003\u2003100\ufeff', 'U\u3000100', 'u\u00a0\u00a0100\t'].entries()) {
+        await expect(reg(projectA, v, String(i + 1).padStart(2, '0'))).resolves.toMatchObject({ drawingNumber: 'U\u00a0100' });
       }
+      expect(await sql`SELECT 1 FROM site_drawings WHERE project_id = ${projectA} AND lower(btrim(replace(drawing_number, E'\\u00a0', ' '))) = 'u 100'`).toHaveLength(1);
       // the database backstop alone agrees (raw INSERT bypassing the application)
       await expect(sql`INSERT INTO site_drawings (company_id, project_id, drawing_number, drawing_title, current_workflow_status)
         VALUES (${companyId}, ${projectA}, ${'u\u00a0100'}, 'bypass', 'UNDER_REVIEW')`).rejects.toMatchObject({ code: '23505' });
