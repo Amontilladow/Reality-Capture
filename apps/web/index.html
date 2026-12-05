@@ -28,6 +28,42 @@
       })();
     </script>
 
+    <!-- Makes the theme toggle in the prerendered (pre-React) copy of a public
+         page work. That copy is static HTML with no React handlers, so until
+         the app bundle has loaded and replaced it -- or for good, if the
+         bundle is slow, stale-cached or fails to load -- the toggle was
+         visible but dead. This delegated listener only matches buttons
+         inside #prerender; once React removes that container, the real
+         ThemeToggle (store/theme.store.ts) takes over with the same
+         'rc-theme' key and data-theme attribute. -->
+    <script>
+      (function () {
+        var SEL = '#prerender button[aria-label^="Switch to"]';
+        function paint(theme) {
+          var btns = document.querySelectorAll(SEL);
+          for (var i = 0; i < btns.length; i++) {
+            var b = btns[i], svgs = b.querySelectorAll('svg');
+            b.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+            if (svgs.length < 2) continue;
+            var sun = svgs[0], moon = svgs[1];
+            sun.setAttribute('class', 'w-4 h-4 absolute transition-[opacity,transform] duration-200 ' + (theme === 'dark' ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 rotate-90'));
+            moon.setAttribute('class', 'w-4 h-4 absolute transition-[opacity,transform] duration-200 ' + (theme === 'dark' ? 'opacity-0 scale-50 -rotate-90' : 'opacity-100 scale-100 rotate-0'));
+          }
+        }
+        document.addEventListener('click', function (e) {
+          var t = e.target;
+          if (!t || !t.closest || !t.closest(SEL)) return;
+          var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('rc-theme', next); } catch (err) { /* still applied for this page view */ }
+          paint(next);
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+          paint(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+        });
+      })();
+    </script>
+
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48" />
     <link rel="icon" type="image/png" href="/favicon-144.png" sizes="144x144" />
