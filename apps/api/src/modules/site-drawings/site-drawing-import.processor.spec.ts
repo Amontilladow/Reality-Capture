@@ -70,7 +70,7 @@ function makeProcessor(withTenantSteps: ((callback: WithTenantCallback) => unkno
     deleteIfExists: jest.fn().mockResolvedValue(undefined),
   } as unknown as StorageService;
   const aiClient = { extractDrawingStructure: jest.fn() } as unknown as AiClientService;
-  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
+  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined), notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(false) } as unknown as SiteDrawingsService;
   return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings), db, storage, aiClient, siteDrawings, withTenant };
 }
 

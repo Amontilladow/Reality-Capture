@@ -135,7 +135,10 @@ export class SiteDrawingImportProcessor {
     // notification per BATCH, not per file: a 200-file import firing 200
     // separate notifications at every project member would be noise, not
     // a feature.
-    await this.notifyBatchComplete(companyId, projectId, batch, status, counts, errorMessage);
+    // The batch's per-drawing change events are committed; the worker now delivers them as ONE group (one
+    // grouped in-app item and one WhatsApp summary per project member, however many drawings changed).
+    const viaOutbox = await this.siteDrawings.afterDrawingChanges(companyId, batch.id);
+    await this.notifyBatchComplete(companyId, projectId, batch, status, counts, errorMessage, viaOutbox);
   }
 
   private emptyCounts(): ImportBatchCounts {
@@ -143,13 +146,20 @@ export class SiteDrawingImportProcessor {
   }
 
   private async notifyBatchComplete(
-    companyId: string, projectId: string, batch: ImportBatchDbRow, status: ImportBatchStatus, counts: ImportBatchCounts, errorMessage: string | null,
+    companyId: string, projectId: string, batch: ImportBatchDbRow, status: ImportBatchStatus, counts: ImportBatchCounts, errorMessage: string | null, viaOutbox = false,
   ): Promise<void> {
-    const title = status === 'FAILED' && counts.fileCount === 0
-      ? `Import of "${batch.originalFilename}" failed: ${errorMessage ?? 'the archive could not be processed.'}`
-      : `Import of "${batch.originalFilename}" ${status === 'COMPLETED' ? 'completed' : 'completed with items needing attention'}: `
-        + `${counts.createdCount} new drawing(s), ${counts.revisionCount} new revision(s), ${counts.skippedCount} unchanged file(s) skipped`
-        + `${counts.conflictCount > 0 ? `, ${counts.conflictCount} needing review` : ''}${counts.errorCount > 0 ? `, ${counts.errorCount} failed` : ''}.`;
+    // With the outbox active, project members hear about real drawing changes from the change events. This
+    // job-status message (counts, failures, items needing review) is operational, so it goes only to the
+    // person who ran the import, and nothing at all when nothing changed or needs attention.
+    if (viaOutbox) {
+      if (status === 'COMPLETED' && counts.createdCount + counts.revisionCount === 0) return;
+      await this.siteDrawings.notifyUser(companyId, projectId, batch.uploadedBy, {
+        type: 'site_drawing_import_completed', title: this.importTitle(batch, status, counts, errorMessage),
+        resourceType: 'site_drawing_import_batch', resourceId: batch.id, priority: status === 'COMPLETED' ? 'normal' : 'high',
+      });
+      return;
+    }
+    const title = this.importTitle(batch, status, counts, errorMessage);
 
     await this.siteDrawings.notifyProjectMembers(companyId, projectId, batch.uploadedBy, {
       type: 'site_drawing_import_completed',
@@ -158,6 +168,14 @@ export class SiteDrawingImportProcessor {
       resourceId: batch.id,
       priority: status === 'COMPLETED' ? 'normal' : 'high',
     });
+  }
+
+  private importTitle(batch: ImportBatchDbRow, status: ImportBatchStatus, counts: ImportBatchCounts, errorMessage: string | null): string {
+    return status === 'FAILED' && counts.fileCount === 0
+      ? `Import of "${batch.originalFilename}" failed: ${errorMessage ?? 'the archive could not be processed.'}`
+      : `Import of "${batch.originalFilename}" ${status === 'COMPLETED' ? 'completed' : 'completed with items needing attention'}: `
+        + `${counts.createdCount} new drawing(s), ${counts.revisionCount} new revision(s), ${counts.skippedCount} unchanged file(s) skipped`
+        + `${counts.conflictCount > 0 ? `, ${counts.conflictCount} needing review` : ''}${counts.errorCount > 0 ? `, ${counts.errorCount} failed` : ''}.`;
   }
 
   private async processOneFile(companyId: string, projectId: string, batch: ImportBatchDbRow, entry: ExtractedZipEntry): Promise<ReconcileOutcome> {

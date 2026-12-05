@@ -136,15 +136,19 @@ d('Drawing identity and revision management (real database)', () => {
       await expect(ingest('sync:bim360', p, 'ARC-001', '04')).resolves.toBe('unchanged');
       expect((await revs(p, 'ARC-001')).length).toBe(before);
     });
-    it('8. Same revision number with DIFFERENT content is a conflict for review; neither file is overwritten', async () => {
-      const original = (await revs(p, 'ARC-001')).find((x) => x.revisionNumber === '04')!;
+    it('8. Same revision number with DIFFERENT content is a conflict record; both files kept, nothing invented or promoted', async () => {
+      const before = await revs(p, 'ARC-001');
+      const original = before.find((x) => x.revisionNumber === '04')!;
       await expect(ingest('zip:aconex', p, 'ARC-001', '04', 'DIFFERENT BYTES')).resolves.toBe('conflict');
       const all = await revs(p, 'ARC-001');
-      const kept = all.find((x) => x.id === original.id)!;
-      expect(kept.contentHash).toBe(original.contentHash);
-      const flagged = all.find((x) => x.extractionStatus === 'CONFLICT')!;
-      expect(flagged.revisionNumber).toMatch(/^04-v\d+$/);
-      expect(flagged.reviewNotes).toMatch(/neither was overwritten/i);
+      expect(all).toHaveLength(before.length); // no extra revision row, and no invented "04-v2"
+      expect(all.some((x) => /-v\d+$/.test(x.revisionNumber))).toBe(false);
+      expect(all.find((x) => x.id === original.id)!.contentHash).toBe(original.contentHash);
+      const [conflict] = await sql`SELECT * FROM site_drawing_revision_conflicts WHERE existing_revision_id = ${original.id} AND status = 'OPEN'`;
+      expect(conflict.revisionNumber).toBe('04');
+      expect(conflict.incomingContentHash).toBe(hash('DIFFERENT BYTES'));
+      expect(conflict.incomingSourceProvider).toBe('aconex');
+      expect(conflict.incomingStorageKey).toBeTruthy(); // the incoming file is preserved separately
       expect((await current(p, 'ARC-001')).revisionNumber).toBe('04'); // not promoted
     });
     it('9. An older revision arriving after a newer one never downgrades the current revision', async () => {

@@ -44,7 +44,7 @@ export default function SiteDrawingHubPage() {
   const [orgMappingsOpen, setOrgMappingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [activityInitialTab, setActivityInitialTab] = useState<'batches' | 'review'>('batches');
-  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
+  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(newParams.get('drawing'));
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());

@@ -1,0 +1,93 @@
+import { workflowStatusLabel } from '../site-drawings/site-drawing-workflow';
+import type { SiteDrawingWorkflowStatus } from '@engineeringos/types';
+
+// Wording for drawing-change notifications. Pure functions: no I/O, fully unit-tested.
+// The link is always the application deep link; the user signs in and passes the normal project and
+// drawing authorisation before anything is shown. Storage keys and signed file URLs never appear here.
+
+export interface DrawingEventView {
+  eventType: 'drawing_created' | 'revision_changed' | 'workflow_status_changed' | 'classification_changed';
+  drawingId: string; drawingNumber: string; drawingTitle: string | null;
+  fromRevision: string | null; toRevision: string | null;
+  fromStatus: string | null; toStatus: string | null;
+  fromClassification: string | null; toClassification: string | null;
+  sourceProvider: string | null; actorName: string | null; occurredAt: Date | string;
+}
+
+const statusText = (s: string | null) => (s ? workflowStatusLabel(s as SiteDrawingWorkflowStatus) : 'none');
+const CLASSIFICATION: Record<string, string> = { CONSTRUCTION: 'Construction', FINAL: 'Final', AS_BUILT: 'As built' };
+const classText = (c: string | null) => (c ? (CLASSIFICATION[c] ?? c) : 'none');
+const PROVIDER: Record<string, string> = { internal: 'manual upload', procore: 'Procore', aconex: 'Aconex', sharepoint: 'SharePoint', bim360: 'BIM 360', manual_link: 'linked source' };
+
+export function drawingLink(frontendUrl: string, projectId: string, drawingId?: string): string {
+  const base = frontendUrl.replace(/\/+$/, '');
+  return `${base}/projects/${projectId}/site-drawings${drawingId ? `?drawing=${drawingId}` : ''}`;
+}
+
+function when(d: Date | string): string {
+  const date = typeof d === 'string' ? new Date(d) : d;
+  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+export function describeEvent(e: DrawingEventView): { headline: string; detail: string } {
+  const name = `${e.drawingNumber}${e.drawingTitle ? ` (${e.drawingTitle})` : ''}`;
+  switch (e.eventType) {
+    case 'drawing_created':
+      return { headline: `New drawing ${e.drawingNumber}`, detail: `${name} was added at revision ${e.toRevision ?? 'n/a'}, status ${statusText(e.toStatus)}.` };
+    case 'revision_changed':
+      return {
+        headline: `Drawing ${e.drawingNumber}: revision ${e.fromRevision ?? 'none'} → ${e.toRevision ?? 'n/a'}`,
+        detail: `${name}: revision ${e.toRevision ?? 'n/a'} is now current; ${e.fromRevision ?? 'the previous revision'} is superseded. Status of the new revision: ${statusText(e.toStatus)}.`,
+      };
+    case 'workflow_status_changed':
+      return {
+        headline: `Drawing ${e.drawingNumber}: ${statusText(e.fromStatus)} → ${statusText(e.toStatus)}`,
+        detail: `${name}, revision ${e.toRevision ?? 'n/a'}: status changed from ${statusText(e.fromStatus)} to ${statusText(e.toStatus)}.`,
+      };
+    case 'classification_changed':
+      return {
+        headline: `Drawing ${e.drawingNumber}: classification ${classText(e.fromClassification)} → ${classText(e.toClassification)}`,
+        detail: `${name}, revision ${e.toRevision ?? 'n/a'}: construction classification changed from ${classText(e.fromClassification)} to ${classText(e.toClassification)}.`,
+      };
+  }
+}
+
+export function eventFooter(e: DrawingEventView): string {
+  const parts = [when(e.occurredAt)];
+  if (e.sourceProvider) parts.push(`via ${PROVIDER[e.sourceProvider] ?? e.sourceProvider}`);
+  if (e.actorName) parts.push(`by ${e.actorName}`);
+  return parts.join(', ');
+}
+
+export function singleEventMessage(e: DrawingEventView, projectName: string, link: string): { title: string; body: string } {
+  const { headline, detail } = describeEvent(e);
+  return { title: `${projectName}: ${headline}`, body: `${detail} ${eventFooter(e)}. Open: ${link}` };
+}
+
+export interface BatchSummaryInput { events: DrawingEventView[]; projectName: string; link: string; actorName: string | null }
+
+export function batchSummaryMessage({ events, projectName, link, actorName }: BatchSummaryInput): { title: string; body: string } {
+  const count = (t: DrawingEventView['eventType']) => events.filter((e) => e.eventType === t).length;
+  const parts: string[] = [];
+  if (count('drawing_created')) parts.push(`${count('drawing_created')} new drawing${count('drawing_created') === 1 ? '' : 's'}`);
+  if (count('revision_changed')) parts.push(`${count('revision_changed')} new current revision${count('revision_changed') === 1 ? '' : 's'}`);
+  if (count('workflow_status_changed')) parts.push(`${count('workflow_status_changed')} status change${count('workflow_status_changed') === 1 ? '' : 's'}`);
+  if (count('classification_changed')) parts.push(`${count('classification_changed')} classification change${count('classification_changed') === 1 ? '' : 's'}`);
+  const distinct = [...new Set(events.map((e) => e.drawingNumber))];
+  const sample = distinct.slice(0, 5).map((n) => {
+    const ev = events.find((x) => x.drawingNumber === n)!;
+    return ev.toRevision ? `${n} rev ${ev.toRevision}` : n;
+  }).join(', ');
+  const more = distinct.length > 5 ? ` and ${distinct.length - 5} more` : '';
+  return {
+    title: `${projectName}: ${distinct.length} drawing${distinct.length === 1 ? '' : 's'} updated`,
+    body: `${parts.join(', ')}${actorName ? ` (by ${actorName})` : ''}. Includes: ${sample}${more}. Open the register: ${link}`,
+  };
+}
+
+// WhatsApp template parameters may not contain newlines, tabs or runs of 4+ spaces, and the body is capped
+// at 1024 characters; the template's own text wraps these two values.
+export function toTemplateParam(text: string, max: number): string {
+  const flat = text.replace(/[\r\n\t]+/g, ' | ').replace(/ {4,}/g, '   ').trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
+}

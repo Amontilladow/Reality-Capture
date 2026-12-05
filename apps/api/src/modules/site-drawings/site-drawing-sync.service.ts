@@ -1,4 +1,6 @@
+import { randomUUID } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 import { resolveIncomingRevision } from './drawing-identity';
 import { Cron } from '@nestjs/schedule';
 import type { SiteDrawingSourceProvider, SiteDrawingWorkflowStatus } from '@engineeringos/types';
@@ -118,6 +120,8 @@ export class SiteDrawingSyncService {
     let drawingsCreated = 0;
     let revisionsCreated = 0;
     let conflictsCreated = 0;
+    // The events of this sync run form one aggregation group: members get one summary, not one message per drawing.
+    const batchId = randomUUID();
 
     try {
       const discovered = await adapter.listDrawings(companyId, projectId);
@@ -126,7 +130,7 @@ export class SiteDrawingSyncService {
 
       for (const d of discovered) {
         seenSourceFileIds.push(d.sourceFileId);
-        const reconciled = await this.reconcileDrawing(companyId, projectId, provider, d);
+        const reconciled = await this.reconcileDrawing(companyId, projectId, provider, d, batchId);
         if (reconciled === 'created') drawingsCreated++;
         if (reconciled === 'revision_added') revisionsCreated++;
         if (reconciled === 'conflict') conflictsCreated++;
@@ -137,11 +141,15 @@ export class SiteDrawingSyncService {
       // an empty discovered[] from a empty library still runs
       // this (correctly withdraws everything), but a thrown error above
       // skips straight to the catch block below and never reaches here.
-      await this.markMissingAsWithdrawn(companyId, projectId, provider, seenSourceFileIds);
+      await this.markMissingAsWithdrawn(companyId, projectId, provider, seenSourceFileIds, batchId);
 
       await this.writeSyncLog(companyId, projectId, provider, startedAt, 'SUCCESS', drawingsSeen, drawingsCreated, revisionsCreated, conflictsCreated, null);
       await this.touchConnectionSyncFacts(companyId, provider, true, null);
-      await this.notifySyncResult(companyId, projectId, provider, drawingsCreated, revisionsCreated, conflictsCreated);
+      // Committed: hand the run's change events to the worker. The sync-summary message below is only the
+      // fallback for a database that has no outbox yet.
+      if (!(await this.siteDrawings.afterDrawingChanges(companyId, batchId))) {
+        await this.notifySyncResult(companyId, projectId, provider, drawingsCreated, revisionsCreated, conflictsCreated);
+      }
       return { status: 'SUCCESS', drawingsSeen, drawingsCreated, revisionsCreated, conflictsCreated };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown sync error';
@@ -201,7 +209,7 @@ export class SiteDrawingSyncService {
   // by revisionId, regardless of which pipeline created the pending
   // revision).
   private async reconcileDrawing(
-    companyId: string, projectId: string, provider: SiteDrawingSourceProvider, d: DiscoveredDrawing,
+    companyId: string, projectId: string, provider: SiteDrawingSourceProvider, d: DiscoveredDrawing, batchId: string,
   ): Promise<'created' | 'revision_added' | 'unchanged' | 'conflict'> {
     const adapter = this.adapters.resolve(provider);
     const workflowStatus: SiteDrawingWorkflowStatus = adapter?.mapStatus ? adapter.mapStatus(d.sourceStatusRaw) : fallbackMapSourceStatus(d.sourceStatusRaw);
@@ -215,7 +223,7 @@ export class SiteDrawingSyncService {
       revisionNumber: d.revisionNumber, workflowStatus, sourceStatusRaw: d.sourceStatusRaw ?? null, issueDate: d.issueDate ?? null,
       sourceModifiedAt: d.sourceModifiedAt ?? null, sourceWebUrl: d.sourceWebUrl ?? null, fileSizeBytes: d.fileSizeBytes ?? null, contentHash: d.contentHash ?? null,
       sourceProvider: provider, sourceFileId: d.sourceFileId, extractionStatus: 'CONFIRMED',
-      compareTitle: true,
+      compareTitle: true, batchId,
     }));
     // Older history rows are kept but are not a "new revision" for the sync summary.
     return res.outcome === 'historical_added' ? 'unchanged' : res.outcome;
@@ -231,7 +239,7 @@ export class SiteDrawingSyncService {
   // that provider no longer gets a say in what's current. Never deleted
   // from the register either way (section 5: historical revisions stay
   // accessible).
-  private async markMissingAsWithdrawn(companyId: string, projectId: string, provider: SiteDrawingSourceProvider, seenSourceFileIds: string[]): Promise<void> {
+  private async markMissingAsWithdrawn(companyId: string, projectId: string, provider: SiteDrawingSourceProvider, seenSourceFileIds: string[], batchId?: string): Promise<void> {
     await this.db.withTenant(companyId, async (sql) => {
       const stale = await sql<{ id: string; currentRevisionId: string | null }[]>`
         SELECT d.id, d.current_revision_id FROM site_drawings d
@@ -241,10 +249,12 @@ export class SiteDrawingSyncService {
           AND NOT (r.source_file_id = ANY(${seenSourceFileIds}))
       `;
       for (const row of stale) {
+        const before = await snapshotDrawing(sql, row.id);
         if (row.currentRevisionId) {
           await sql`UPDATE site_drawing_revisions SET workflow_status = 'WITHDRAWN' WHERE id = ${row.currentRevisionId}`;
         }
         await sql`UPDATE site_drawings SET current_workflow_status = 'WITHDRAWN' WHERE id = ${row.id}`;
+        await recordDrawingChange(sql, before, await snapshotDrawing(sql, row.id), { companyId, batchId: batchId ?? null, actorLabel: `${provider} sync` });
       }
     });
   }

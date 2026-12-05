@@ -34,7 +34,7 @@ function makeService(withTenantSteps: ((callback: WithTenantCallback) => unknown
   const withSystemBypass = jest.fn();
   const db = { withTenant, withSystemBypass } as unknown as DatabaseService;
   const registry = { resolve: () => adapter as DrawingSourceAdapter } as unknown as SiteDrawingAdapterRegistry;
-  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined) };
+  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined), notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(false) };
   return { svc: new SiteDrawingSyncService(db, registry, siteDrawings as unknown as SiteDrawingsService), withTenant, withSystemBypass, siteDrawings };
 }
 

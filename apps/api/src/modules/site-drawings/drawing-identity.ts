@@ -6,6 +6,7 @@ import { compareRevisionOrder } from './extraction/revision-order';
 import { resolveOrgMapping } from './extraction/org-mapping-lookup';
 import { assessIdentityMatch, titlesCompatible } from './extraction/identity-match';
 import type { ExtractedDrawingFields } from '@engineeringos/types';
+import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 
 // ══════════════════════════════════════════════════════════════════════════
 // THE drawing identity and revision resolver.
@@ -32,15 +33,18 @@ import type { ExtractedDrawingFields } from '@engineeringos/types';
 //   3. byte-identical file already stored on the drawing            (unchanged)
 //   4. revision label already on the drawing
 //        no content difference found -> nothing to do                (unchanged)
-//        different content           -> keep both, flag for review   (conflict)
+//        different content           -> conflict record, both files kept, nothing promoted (conflict)
 //   5. new revision label, compared with the CURRENT revision
 //        newer + identity confirmed  -> becomes current, old one superseded
 //        older (identity confirmed)  -> kept as history, current untouched
 //        ambiguous/unverified/title mismatch -> kept, flagged        (conflict)
 //
-// Nothing is ever deleted or overwritten: an original file is never replaced
-// and a conflicting file is stored beside the existing one under a
-// disambiguated label ("01-v2") with review notes.
+// Nothing is ever deleted or overwritten: an original file is never replaced.
+// A same-revision-different-content file is preserved in its own conflict
+// record (site_drawing_revision_conflicts) with full provenance for both
+// files; no revision number is invented and neither file is promoted until an
+// authorised person resolves it. (Before migration 110 exists the previous
+// behaviour, a flagged "<label>-vN" row, is used as a transitional fallback.)
 // ══════════════════════════════════════════════════════════════════════════
 
 export const UNVERIFIED_REVISION_NUMBER = 'UNVERIFIED';
@@ -93,6 +97,9 @@ export interface IncomingRevision {
   extracted?: ExtractedDrawingFields | null;
   // Connector metadata path: the source reports a title; a different title under the same number is a possible collision.
   compareTitle?: boolean;
+  // Notification context: groups the events of one bulk operation; names a non-human actor.
+  batchId?: string | null;
+  actorLabel?: string | null;
 }
 
 export interface ResolutionResult {
@@ -109,6 +116,8 @@ export interface ResolutionResult {
   // the caller owns deleting that orphaned object.
   uploadedFileUnused: boolean;
   reason: string;
+  // Set when the outcome is 'conflict' and the incoming file was kept in a conflict record.
+  conflictId?: string | null;
 }
 
 const clean = (v: string | null | undefined): string | null => (v && v.trim() !== '' ? v.trim() : null);
@@ -124,7 +133,29 @@ interface RevRow {
   isSuperseded: boolean; workflowStatus: string; sourceProvider: string | null; sourceFileId: string | null; sourceStatusRaw: string | null;
 }
 
+// Public entry point: resolves the incoming revision, then records what ACTUALLY changed on the drawing
+// (new drawing, different current revision, different status) in the notification outbox, inside the
+// caller's transaction. An unchanged result records nothing.
 export async function resolveIncomingRevision(sql: TransactionSql, inc: IncomingRevision): Promise<ResolutionResult> {
+  await lockDrawingNumber(sql, inc.projectId, inc.drawingNumber);
+  const [existing] = await sql<{ id: string }[]>`
+    SELECT id FROM site_drawings
+    WHERE project_id = ${inc.projectId}
+      AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
+        = lower(btrim(regexp_replace(${inc.drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
+    ORDER BY created_at, id LIMIT 1
+  `;
+  const before = existing ? await snapshotDrawing(sql, existing.id) : null;
+  const result = await resolveCore(sql, inc);
+  const after = await snapshotDrawing(sql, result.drawingId);
+  await recordDrawingChange(sql, before, after, {
+    companyId: inc.companyId, actorUserId: inc.uploadedBy ?? null, batchId: inc.batchId ?? inc.importBatchId ?? null,
+    actorLabel: inc.actorLabel ?? (inc.uploadedBy ? null : inc.origin === 'sync' ? `${inc.sourceProvider} sync` : inc.origin === 'import' ? 'bulk import' : null),
+  });
+  return result;
+}
+
+async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<ResolutionResult> {
   await lockDrawingNumber(sql, inc.projectId, inc.drawingNumber);
   const label = labelOf(inc.revisionNumber);
 
@@ -176,6 +207,15 @@ export async function resolveIncomingRevision(sql: TransactionSql, inc: Incoming
         await refreshTracked(sql, inc, tracked, drawing, tracked.id === drawing.currentRevisionId && sameRev);
         return result('unchanged', { revisionId: tracked.id, uploadedFileUnused: !!inc.storageKey, reason: 'Same source file and revision: refreshed in place, nothing new created.' });
       }
+      // The tracked file now reports a label that another stored revision already carries: two files claim one
+      // revision. Never invent a label; preserve it as a conflict for a reviewer.
+      const labelOwner = revisions.find((r) => sameLabel(r.revisionNumber, label));
+      if (labelOwner) {
+        const why = `The tracked source file ${inc.sourceFileId} now reports revision "${label}", which already exists on this drawing as a different stored revision. `
+          + `Both are preserved; nothing was promoted and no revision number was invented.`;
+        const conflictId = await recordConflict(sql, inc, drawing.id, labelOwner.id, label, why);
+        if (conflictId) return result('conflict', { conflictId, storedRevisionNumber: null, reason: why });
+      }
       // New version of the file that currently drives the drawing: it hands over its source tag and is superseded.
       await sql`UPDATE site_drawing_revisions SET is_superseded = true, source_provider = NULL, source_file_id = NULL, updated_at = now() WHERE id = ${tracked.id}`;
       const usedLabels = new Set(revisions.map((r) => r.revisionNumber.toLowerCase()));
@@ -209,12 +249,16 @@ export async function resolveIncomingRevision(sql: TransactionSql, inc: Incoming
       await fillMetadata(sql, inc, drawing, false);
       return result('unchanged', { revisionId: clash.id, uploadedFileUnused: !!inc.storageKey, reason: `Revision ${clash.revisionNumber} already exists with no detectable content difference; nothing created.` });
     }
+    const why = `A different file arrived for revision "${label}", which already exists on this drawing (${clash.contentHash && inc.contentHash ? 'content hash differs' : 'file size differs'}). `
+      + `Both files are preserved and neither is current-by-default: an authorised reviewer must decide. No revision number was invented.`;
+    const conflictId = await recordConflict(sql, inc, drawing.id, clash.id, label, why);
+    if (conflictId) return result('conflict', { conflictId, storedRevisionNumber: null, reason: why });
+    // Transitional fallback (migration 110 not applied yet): the previous flagged-row behaviour.
     const usedLabels = new Set(revisions.map((r) => r.revisionNumber.toLowerCase()));
     const stored = freeLabel(label, usedLabels);
-    const note = `A different file arrived for revision "${label}", which already exists on this drawing (${clash.contentHash && inc.contentHash ? 'content hash differs' : 'file size differs'}). `
-      + `Both are kept; this one is stored as "${stored}". Review which file is the true revision "${label}"; neither was overwritten.`;
-    const revisionId = await insertRevision(sql, inc, drawing.id, stored, { supersedes: null, extractionStatus: 'CONFLICT', reviewNote: note, isSuperseded: false });
-    return result('conflict', { revisionId, storedRevisionNumber: stored, reason: note });
+    const legacyNote = `${why} (stored as "${stored}" until the conflict review queue is available)`;
+    const revisionId = await insertRevision(sql, inc, drawing.id, stored, { supersedes: null, extractionStatus: 'CONFLICT', reviewNote: legacyNote, isSuperseded: false });
+    return result('conflict', { revisionId, storedRevisionNumber: stored, reason: legacyNote });
   }
 
   // ── 5. A new revision label: where does it sit relative to the current one? ──
@@ -249,6 +293,40 @@ export async function resolveIncomingRevision(sql: TransactionSql, inc: Incoming
 }
 
 // ── helpers ────────────────────────────────────────────────────────────────
+
+// Preserves a same-revision/different-content file in the conflict review queue. Returns the conflict id,
+// or null when the queue table does not exist yet (migration 110 pending). A repeat of the very same
+// incoming file while a conflict is open returns the existing record instead of piling up duplicates.
+async function recordConflict(sql: TransactionSql, inc: IncomingRevision, drawingId: string, existingRevisionId: string, label: string, why: string): Promise<string | null> {
+  try {
+    return await sql.savepoint(async (sp) => {
+      if (inc.contentHash) {
+        const [open] = await sp<{ id: string }[]>`
+          SELECT id FROM site_drawing_revision_conflicts
+          WHERE existing_revision_id = ${existingRevisionId} AND incoming_content_hash = ${inc.contentHash} AND status = 'OPEN'
+        `;
+        if (open) return open.id;
+      }
+      const [row] = await sp<{ id: string }[]>`
+        INSERT INTO site_drawing_revision_conflicts (
+          company_id, project_id, drawing_id, existing_revision_id, revision_number, incoming_storage_key, incoming_content_hash,
+          incoming_file_size, incoming_source_provider, incoming_source_file_id, incoming_source_revision_id, incoming_source_web_url,
+          incoming_workflow_status, incoming_uploaded_by, incoming_import_batch_id, incoming_metadata, reason
+        ) VALUES (
+          ${inc.companyId}, ${inc.projectId}, ${drawingId}, ${existingRevisionId}, ${label}, ${inc.storageKey ?? null}, ${inc.contentHash ?? null},
+          ${inc.fileSizeBytes ?? null}, ${inc.sourceProvider}, ${inc.sourceFileId ?? null}, ${inc.sourceRevisionId ?? null}, ${inc.sourceWebUrl ?? null},
+          ${inc.workflowStatus}, ${inc.uploadedBy ?? null}, ${inc.importBatchId ?? null},
+          ${sp.json({ drawingTitle: inc.drawingTitle ?? null, discipline: inc.discipline ?? null, issueDate: inc.issueDate ?? null, sourceStatusRaw: inc.sourceStatusRaw ?? null, origin: inc.origin } as never)},
+          ${why}
+        ) RETURNING id
+      `;
+      return row.id;
+    });
+  } catch (err) {
+    if ((err as { code?: string })?.code === '42P01') return null;
+    throw err;
+  }
+}
 
 function freeLabel(label: string, used: Set<string>): string {
   const base = label.slice(0, 44);

@@ -198,9 +198,12 @@ describe('SiteDrawingImportService', () => {
       const { svc, withTenant } = makeService([
         multi([
           [revision], // SELECT revision
+          [], // snapshot before
           [{ currentRevisionId: null }], // drawing has no current revision at all
           [], // UPDATE site_drawings SET current_revision_id = rev-1
           [updated], // final UPDATE ... RETURNING *
+          [], // snapshot after
+          [{ ok: false }], // outbox probe
         ]),
       ]);
       await svc.confirmRevisionAsNew(companyId, projectId, 'rev-1', 'first revision for this drawing');

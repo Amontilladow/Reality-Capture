@@ -8,6 +8,7 @@ import type { SiteDrawingSharePointAdapter } from './adapters/sharepoint-adapter
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
 import { resolveIncomingRevision } from './drawing-identity';
+import { resetDrawingOutboxAvailabilityForTests } from './drawing-change-events';
 
 // Identity decisions are made by the central resolver (drawing-identity.ts) and are proven against a real
 // database in drawing-identity.db.spec.ts / drawing-number.db.spec.ts. These unit tests stub it and check
@@ -42,6 +43,7 @@ function multi(results: unknown[]) {
 }
 
 describe('SiteDrawingsService', () => {
+  beforeEach(() => resetDrawingOutboxAvailabilityForTests());
   const companyId = 'company-1';
   const projectId = 'project-1';
   const userId = 'user-1';
@@ -137,7 +139,7 @@ describe('SiteDrawingsService', () => {
     it('404s when the revision does not exist on this drawing/project', async () => {
       const { svc } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        multi([[]]), // UPDATE ... RETURNING * -- nothing matched
+        multi([[], []]), // snapshot before; UPDATE ... RETURNING * -- nothing matched
       ]);
       await expect(svc.setWorkflowStatus(companyId, projectId, drawingId, revisionId, 'APPROVED', userId)).rejects.toThrow(NotFoundException);
     });
@@ -146,9 +148,12 @@ describe('SiteDrawingsService', () => {
       const { svc, withTenant, notificationsCreate } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionId, revisionNumber: 'B', workflowStatus: 'APPROVED' }], // UPDATE revision RETURNING *
           [{ currentRevisionId: revisionId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // SELECT drawing
           [], // UPDATE site_drawings.current_workflow_status
+          [], // snapshot after
+          [{ ok: false }], // outbox probe: migration 110 not applied -> legacy notification path
         ]),
         single([{ userId: 'member-1' }, { userId: 'member-2' }, { userId }]), // notifyProjectMembers
       ]);
@@ -182,18 +187,22 @@ describe('SiteDrawingsService', () => {
         // setWorkflowStatus(drawingA, revisionA)
         single([{ id: projectId }]),
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionA, revisionNumber: 'A', workflowStatus: 'APPROVED' }],
           [{ currentRevisionId: revisionA, drawingNumber: 'A-101', drawingTitle: 'Plan A' }],
           [],
+          [], [{ ok: false }],
         ]),
         single([]), // notifyProjectMembers: no other members
 
         // setWorkflowStatus(drawingB, revisionB)
         single([{ id: projectId }]),
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionB, revisionNumber: 'B', workflowStatus: 'APPROVED' }],
           [{ currentRevisionId: revisionB, drawingNumber: 'B-101', drawingTitle: 'Plan B' }],
           [],
+          [], [{ ok: false }],
         ]),
         single([]), // notifyProjectMembers: no other members
       ]);
@@ -215,9 +224,11 @@ describe('SiteDrawingsService', () => {
 
         single([{ id: projectId }]),
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionA, revisionNumber: 'A', workflowStatus: 'REJECTED' }],
           [{ currentRevisionId: revisionA, drawingNumber: 'A-101', drawingTitle: 'Plan A' }],
           [],
+          [], [{ ok: false }],
         ]),
         single([]),
       ]);

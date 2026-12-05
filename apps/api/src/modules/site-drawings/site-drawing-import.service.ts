@@ -9,6 +9,7 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { claimDrawingNumber } from './drawing-number';
+import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 import type { ResolveReviewDto } from './dto/resolve-review.dto';
 import type { SplitAsNewDrawingDto } from './dto/split-as-new-drawing.dto';
 
@@ -186,11 +187,13 @@ export class SiteDrawingImportService {
       const [revision] = await sql<RevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}`;
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
 
+      const before = await snapshotDrawing(sql, revision.drawingId);
       const [drawing] = await sql<{ currentRevisionId: string | null }[]>`SELECT current_revision_id FROM site_drawings WHERE id = ${revision.drawingId}`;
       if (drawing?.currentRevisionId && drawing.currentRevisionId !== revisionId) {
         await sql`UPDATE site_drawing_revisions SET is_superseded = true WHERE id = ${drawing.currentRevisionId}`;
       }
-      await sql`UPDATE site_drawings SET current_revision_id = ${revisionId}, current_is_superseded = false WHERE id = ${revision.drawingId}`;
+      // The drawing's denormalised status follows the revision that is now current (it was left stale before).
+      await sql`UPDATE site_drawings SET current_revision_id = ${revisionId}, current_is_superseded = false, current_workflow_status = ${revision.workflowStatus} WHERE id = ${revision.drawingId}`;
 
       const [updatedRevision] = await sql<RevisionRow[]>`
         UPDATE site_drawing_revisions SET
@@ -198,6 +201,7 @@ export class SiteDrawingImportService {
           review_notes = ${reviewNotes}, updated_at = now()
         WHERE id = ${revisionId} RETURNING *
       `;
+      await recordDrawingChange(sql, before, await snapshotDrawing(sql, revision.drawingId), { companyId, actorLabel: 'review queue' });
       return toRevision(updatedRevision);
     });
   }
@@ -239,7 +243,8 @@ export class SiteDrawingImportService {
           review_notes = ${dto.reviewNotes}, updated_at = now()
         WHERE id = ${revisionId} RETURNING *
       `;
-      await sql`UPDATE site_drawings SET current_revision_id = ${revisionId} WHERE id = ${newDrawing.id}`;
+      await sql`UPDATE site_drawings SET current_revision_id = ${revisionId}, current_workflow_status = ${movedRevision.workflowStatus} WHERE id = ${newDrawing.id}`;
+      await recordDrawingChange(sql, null, await snapshotDrawing(sql, newDrawing.id), { companyId, actorLabel: 'review queue' });
       return toRevision(movedRevision);
     });
   }

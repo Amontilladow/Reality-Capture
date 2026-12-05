@@ -1,8 +1,8 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
@@ -13,6 +13,8 @@ import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import { NotificationsService, type NotificationPriority } from '../notifications/notifications.service';
+import { DrawingEventDispatchTrigger } from '../notifications/drawing-event-dispatch-trigger.service';
+import { isDrawingOutboxAvailable, recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { isConfirmedCurrent, workflowStatusLabel } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
@@ -44,7 +46,18 @@ export class SiteDrawingsService {
     private readonly adapters: SiteDrawingAdapterRegistry,
     private readonly notifications: NotificationsService,
     private readonly aiClient: AiClientService,
+    // Optional so hand-built specs keep working; always provided by SiteDrawingsModule.
+    @Optional() private readonly eventTrigger?: DrawingEventDispatchTrigger,
   ) {}
+
+  // After a drawing operation COMMITS: when the change events were written to the outbox (migration 110
+  // applied), ask the worker to deliver them and return true; the caller then skips its legacy direct
+  // notification. Returns false while the outbox does not exist, so the previous behaviour is unchanged.
+  async afterDrawingChanges(companyId: string, batchId?: string | null): Promise<boolean> {
+    if (isDrawingOutboxAvailable() !== true) return false;
+    await this.eventTrigger?.afterCommit(companyId, batchId ?? null);
+    return true;
+  }
 
   // ── Upload / registration (Local/internal source; brief section 6's
   // "first source for which valid API access and administrator
@@ -199,6 +212,9 @@ export class SiteDrawingsService {
   ): Promise<void> {
     const outcome = result.resolution!.outcome;
     if (result.uploadedFileUnused) await this.storage.deleteIfExists(storageKey).catch(() => undefined);
+    // With the outbox active the change events are already durable and a worker notifies the project
+    // members (in-app + consented WhatsApp); only the previous direct path runs otherwise.
+    if (await this.afterDrawingChanges(companyId)) return;
     if (outcome === 'created') {
       await this.notifyProjectMembers(companyId, projectId, userId, {
         type: 'site_drawing_added',
@@ -578,9 +594,10 @@ export class SiteDrawingsService {
   // ── Workflow status (document-control decisions; gated by the
   // 'approve' category action in the controller, stricter than 'edit') ────
 
-  async setWorkflowStatus(companyId: string, projectId: string, drawingId: string, revisionId: string, status: SiteDrawingWorkflowStatus, userId?: string): Promise<SiteDrawingRevision> {
+  async setWorkflowStatus(companyId: string, projectId: string, drawingId: string, revisionId: string, status: SiteDrawingWorkflowStatus, userId?: string, batchId?: string): Promise<SiteDrawingRevision> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const { revision, drawingNumber, drawingTitle } = await this.db.withTenant(companyId, async (sql) => {
+      const before = await snapshotDrawing(sql, drawingId);
       const [updatedRevision] = await sql<SiteDrawingRevisionRow[]>`
         UPDATE site_drawing_revisions SET workflow_status = ${status}, updated_at = now()
         WHERE id = ${revisionId} AND drawing_id = ${drawingId} AND project_id = ${projectId} RETURNING *
@@ -593,6 +610,9 @@ export class SiteDrawingsService {
       if (drawing?.currentRevisionId === revisionId) {
         await sql`UPDATE site_drawings SET current_workflow_status = ${status} WHERE id = ${drawingId}`;
       }
+      // Recorded in the same transaction: a change to the CURRENT revision's status is an event, an
+      // identical status or a historical revision's status is not.
+      await recordDrawingChange(sql, before, await snapshotDrawing(sql, drawingId), { companyId, actorUserId: userId ?? null, batchId: batchId ?? null });
       return { revision: updatedRevision, drawingNumber: drawing?.drawingNumber, drawingTitle: drawing?.drawingTitle };
     });
 
@@ -602,6 +622,8 @@ export class SiteDrawingsService {
     // drawing (notifyDrawingWatchers()). bulkSetWorkflowStatus() calls this
     // once per drawing, so a batch status change respects each drawing's
     // own mutes too, with no extra wiring needed.
+    // (Outbox active: delivered by the worker; a bulk caller triggers once for the whole batch.)
+    if (batchId ? isDrawingOutboxAvailable() === true : await this.afterDrawingChanges(companyId)) return toSiteDrawingRevision(revision);
     await this.notifyDrawingWatchers(companyId, projectId, drawingId, userId, {
       type: 'site_drawing_status_changed',
       title: `Drawing ${drawingNumber ?? drawingId} (${drawingTitle ?? ''}) revision ${revision.revisionNumber} is now ${workflowStatusLabel(status)}`,
@@ -630,6 +652,9 @@ export class SiteDrawingsService {
     `);
     const currentRevisionIdByDrawing = new Map(rows.map((r) => [r.id, r.currentRevisionId]));
 
+    // One bulk operation = one aggregation group: the worker sends each project member ONE WhatsApp summary
+    // (and one grouped in-app item) however many drawings changed, while every drawing keeps its own event.
+    const batchId = randomUUID();
     let updated = 0;
     let failed = 0;
     for (const drawingId of drawingIds) {
@@ -639,12 +664,14 @@ export class SiteDrawingsService {
         continue;
       }
       try {
-        await this.setWorkflowStatus(companyId, projectId, drawingId, revisionId, status, userId);
+        await this.setWorkflowStatus(companyId, projectId, drawingId, revisionId, status, userId, batchId);
         updated++;
       } catch {
         failed++;
       }
     }
+    // Everything is committed: now (and only now) let the worker deliver this operation's events as one group.
+    await this.afterDrawingChanges(companyId, batchId);
     return { updated, failed };
   }
 
@@ -883,6 +910,14 @@ export class SiteDrawingsService {
         .filter((m) => m.userId !== excludeUserId)
         .map((m) => this.notifications.create(companyId, { ...input, category: 'drawing', userId: m.userId, projectId, createdBy: excludeUserId ?? null })),
     );
+  }
+
+  // An operational message for ONE person (for example the user who ran an import), not a project broadcast.
+  async notifyUser(
+    companyId: string, projectId: string, userId: string,
+    input: { type: string; title: string; resourceType: string; resourceId: string; priority?: NotificationPriority },
+  ): Promise<void> {
+    await this.notifications.create(companyId, { ...input, category: 'drawing', userId, projectId });
   }
 
   // ── Per-drawing "Notify me" toggle (watchers) ───────────────────────────

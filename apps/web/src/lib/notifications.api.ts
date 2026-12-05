@@ -22,6 +22,8 @@ export interface Notification {
   priority: NotificationPriority;
   actionRequired: boolean;
   acknowledgedAt?: string;
+  /** Set on the per-drawing rows of one bulk operation; they are presented as ONE grouped item. */
+  groupKey?: string | null;
 }
 
 export function listNotifications(query?: { perPage?: number; page?: number; unreadOnly?: boolean; category?: string; search?: string }) {
@@ -100,4 +102,26 @@ export function listEmailDeliveries(query?: { page?: number; perPage?: number })
 
 export function listWhatsAppDeliveries(query?: { page?: number; perPage?: number }) {
   return apiGetWithMeta<WhatsAppDelivery[]>('/notifications/admin/whatsapp-deliveries', { params: query });
+}
+
+export function markNotificationGroupRead(groupKey: string) {
+  return apiPatch<{ updated: number }>(`/notifications/group/${encodeURIComponent(groupKey)}/read`, {});
+}
+
+// WhatsApp drawing updates are a SEPARATE explicit opt-in. They never affect the mandatory in-app notifications.
+export interface WhatsAppConsentState {
+  optedIn: boolean;
+  phone: string | null;
+  consentedAt: string | null;
+  consentSource: string | null;
+  optedOutAt: string | null;
+  consentTextVersion: string | null;
+}
+
+export function getWhatsAppConsent() {
+  return apiGet<WhatsAppConsentState>('/notifications/whatsapp-consent');
+}
+
+export function setWhatsAppConsent(input: { optIn: boolean; phone?: string }) {
+  return apiPatch<WhatsAppConsentState>('/notifications/whatsapp-consent', input);
 }

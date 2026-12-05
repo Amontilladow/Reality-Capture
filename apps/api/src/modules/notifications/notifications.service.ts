@@ -217,6 +217,7 @@ export class NotificationsService {
   private async dispatchChannels(
     companyId: string, notificationId: string, userId: string,
     priority: NotificationPriority, actionRequired: boolean, category: NotificationCategory | null,
+    options: { skipWhatsApp?: boolean } = {},
   ): Promise<void> {
     const [recipient] = await this.db.withTenant(companyId, sql => sql`
       SELECT email, phone, preferences FROM users WHERE id = ${userId} AND is_active = true
@@ -245,7 +246,9 @@ export class NotificationsService {
     // call Meta's API, so a WhatsApp channel without real credentials (or
     // a user who hasn't opted in) costs nothing and leaves no delivery-log
     // noise -- master spec section 10's zero-unapproved-cost requirement.
-    const shouldWhatsApp = priority === 'critical' && prefs.whatsappEnabled && this.whatsapp.isConfigured();
+    // Drawing-change events never take this legacy critical-only path: their WhatsApp delivery is decided by
+    // DrawingChangeNotificationService against explicit consent records.
+    const shouldWhatsApp = !options.skipWhatsApp && priority === 'critical' && prefs.whatsappEnabled && this.whatsapp.isConfigured();
     const toPhone = shouldWhatsApp ? toWhatsAppPhone(recipient.phone as string | null) : null;
     if (toPhone) {
       try {
@@ -259,6 +262,57 @@ export class NotificationsService {
         this.logger.warn(`Failed to enqueue notification WhatsApp message for user ${userId}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
+  }
+
+  // ── Drawing-change events ────────────────────────────────────────────────
+  // The in-app notification for one project member and one drawing event. The (user_id, event_id) unique
+  // index makes a retried worker job a no-op: the existing row is returned with `created: false` and no
+  // channel side effect runs a second time. Never routed through create()'s legacy WhatsApp rule.
+  async createForDrawingEvent(
+    companyId: string,
+    input: CreateNotificationInput & { eventId: string; groupKey?: string | null; secondaryChannels?: boolean },
+  ): Promise<{ id: string; created: boolean }> {
+    const priority = input.priority ?? 'normal';
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      INSERT INTO notifications
+        (company_id, user_id, type, title, body, resource_type, resource_id, project_id, created_by,
+         category, priority, action_required, event_id, group_key)
+      VALUES
+        (${companyId}, ${input.userId}, ${input.type}, ${input.title}, ${input.body ?? null}, ${input.resourceType ?? null},
+         ${input.resourceId ?? null}, ${input.projectId ?? null}, ${input.createdBy ?? null},
+         ${input.category ?? 'drawing'}, ${priority}, ${input.actionRequired ?? false}, ${input.eventId}, ${input.groupKey ?? null})
+      ON CONFLICT (user_id, event_id) WHERE event_id IS NOT NULL DO NOTHING
+      RETURNING id, user_id, type, title, body, resource_type, resource_id, project_id, read_at, created_at,
+                category, priority, action_required, acknowledged_at, group_key
+    `);
+    if (!row) {
+      const [existing] = await this.db.withTenant(companyId, sql => sql`
+        SELECT id FROM notifications WHERE user_id = ${input.userId} AND event_id = ${input.eventId}
+      `);
+      return { id: existing.id as string, created: false };
+    }
+    try { this.gateway.emitToUser(input.userId, row); } catch { /* socket-less client falls back to polling */ }
+    if (input.secondaryChannels !== false) {
+      try {
+        await this.dispatchChannels(companyId, row.id as string, input.userId, priority, false, 'drawing', { skipWhatsApp: true });
+      } catch (err) {
+        this.logger.warn(`Failed to dispatch secondary channels for user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      void this.pushToDevices(companyId, row, input, priority);
+    }
+    return { id: row.id as string, created: true };
+  }
+
+  // Grouping columns exist only once migration 110 is applied; until then the original queries run unchanged.
+  private groupingKnown: { value: boolean; checkedAt: number } | null = null;
+  private async groupingAvailable(companyId: string): Promise<boolean> {
+    const now = Date.now();
+    if (this.groupingKnown && (this.groupingKnown.value || now - this.groupingKnown.checkedAt < 60_000)) return this.groupingKnown.value;
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'notifications' AND column_name = 'group_key') AS present
+    `);
+    this.groupingKnown = { value: Boolean(row?.present), checkedAt: now };
+    return this.groupingKnown.value;
   }
 
   async findAll(companyId: string, userId: string, query: PaginationQuery & { unreadOnly?: boolean; category?: string; search?: string }) {
@@ -278,10 +332,12 @@ export class NotificationsService {
     const category = query.category || null;
     const search = query.search?.trim() || null;
 
+    const grouped = await this.groupingAvailable(companyId);
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT
         id, type, title, body, resource_type, resource_id, project_id, read_at, created_at,
         category, priority, action_required, acknowledged_at,
+        ${grouped ? sql`group_key` : sql`NULL::text AS group_key`},
         COUNT(*) OVER() AS full_count
       FROM notifications
       WHERE user_id = ${userId}
@@ -296,7 +352,13 @@ export class NotificationsService {
   }
 
   async getUnreadCount(companyId: string, userId: string) {
-    const [row] = await this.db.withTenant(companyId, sql => sql`
+    // A bulk operation's per-drawing notifications share a group_key and count as ONE unread item; the
+    // individual rows stay in the history so every drawing's change remains inspectable.
+    const grouped = await this.groupingAvailable(companyId);
+    const [row] = await this.db.withTenant(companyId, sql => grouped ? sql`
+      SELECT COUNT(DISTINCT COALESCE(group_key, id::text))::int AS count FROM notifications
+      WHERE user_id = ${userId} AND read_at IS NULL
+    ` : sql`
       SELECT COUNT(*)::int AS count FROM notifications
       WHERE user_id = ${userId} AND read_at IS NULL
     `);
@@ -320,6 +382,13 @@ export class NotificationsService {
       return existing;
     }
     return row;
+  }
+
+  async markGroupRead(companyId: string, userId: string, groupKey: string) {
+    const rows = await this.db.withTenant(companyId, sql => sql`
+      UPDATE notifications SET read_at = NOW() WHERE user_id = ${userId} AND group_key = ${groupKey} AND read_at IS NULL RETURNING id
+    `);
+    return { updated: rows.length };
   }
 
   async markAllRead(companyId: string, userId: string) {
@@ -376,7 +445,7 @@ export class NotificationsService {
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
     const rows = await this.db.withTenant(companyId, sql => sql`
-      SELECT d.id, d.to_phone, d.status, d.provider_message_id, d.attempts, d.last_attempted_at, d.last_error, d.created_at,
+      SELECT d.id, '***' || right(d.to_phone, 4) AS to_phone, d.status, d.provider_message_id, d.attempts, d.last_attempted_at, d.last_error, d.created_at,
              n.type AS notification_type, n.title AS notification_title,
              COUNT(*) OVER() AS full_count
       FROM notification_whatsapp_deliveries d
