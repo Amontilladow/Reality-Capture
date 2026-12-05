@@ -241,7 +241,7 @@ export const bulkSetSiteDrawingWorkflowStatus = (projectId: string, drawingIds: 
 // superseded (master spec section 8: enforced on the backend, not by
 // hiding the button).
 export const getSiteDrawingDownloadUrl = (projectId: string, revisionId: string, purpose: 'view' | 'download' = 'view') =>
-  apiGet<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean }>(`${base(projectId)}/revisions/${revisionId}/download`, { params: { purpose } });
+  apiGet<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }>(`${base(projectId)}/revisions/${revisionId}/download`, { params: { purpose } });
 
 export const listOfflinePackages = (projectId: string) =>
   apiGet<SiteDrawingOfflinePackage[]>(`${base(projectId)}/offline-packages`);

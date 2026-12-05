@@ -1,4 +1,4 @@
-import { NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
@@ -305,17 +305,57 @@ describe('SiteDrawingsService', () => {
       expect(withTenant).toHaveBeenCalledTimes(3);
     });
 
-    it('allows "view" on a superseded revision (the viewer must still open it, watermarked)', async () => {
-      const { svc, storage } = makeService([
-        single([{ id: projectId }]),
-        single([{ id: 'revision-1', storageKey: 'key.pdf', workflowStatus: 'SUPERSEDED', isSuperseded: true }]),
-        single([]), // writeAccessAudit
-      ]);
+    describe('superseded revisions: view-only, watermarked, original never exposed', () => {
+      const supersededRow = { id: 'revision-1', drawingId: 'drawing-1', storageKey: 'orig/key.pdf', revisionNumber: '00', contentHash: 'abcdef0123456789ff', workflowStatus: 'SUPERSEDED', isSuperseded: true };
+      const COPY_KEY = 'company-1/derived/project-1/superseded-view-revision-1-abcdef0123456789.pdf';
+      async function realPdf(): Promise<Buffer> {
+        const { PDFDocument } = await import('pdf-lib');
+        const doc = await PDFDocument.create(); doc.addPage([600, 400]);
+        return Buffer.from(await doc.save());
+      }
 
-      const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+      it('"view" returns the URL of a separate watermarked copy, never the original file', async () => {
+        const { svc, storage } = makeService([
+          single([{ id: projectId }]), single([supersededRow]),
+          single([{ id: 'drawing-1', drawingNumber: 'A-101' }]), // drawing lookup for the watermark text
+          single([]), // writeAccessAudit
+        ]);
+        (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null); // no cached copy yet
+        (storage.download as jest.Mock).mockResolvedValue(await realPdf());
+        (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
 
-      expect(result.isSuperseded).toBe(true);
-      expect(storage.getReadUrl).toHaveBeenCalledWith('key.pdf', 900);
+        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+
+        expect(result).toMatchObject({ isSuperseded: true, watermarked: true, expiresInSeconds: 300 });
+        expect(storage.download).toHaveBeenCalledWith('orig/key.pdf');
+        expect((storage as unknown as { upload: jest.Mock }).upload).toHaveBeenCalledWith(COPY_KEY, expect.any(Buffer), 'application/pdf');
+        expect(storage.getReadUrl).toHaveBeenCalledTimes(1);
+        expect(storage.getReadUrl).toHaveBeenCalledWith(COPY_KEY, 300);
+        expect(storage.getReadUrl).not.toHaveBeenCalledWith('orig/key.pdf', expect.anything()); // the original is never signed
+      });
+
+      it('reuses an already generated watermarked copy', async () => {
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([supersededRow]), single([])]);
+        (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(1234);
+        await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+        expect(storage.download).not.toHaveBeenCalled();
+        expect(storage.getReadUrl).toHaveBeenCalledWith(COPY_KEY, 300);
+      });
+
+      it('fails closed (503) when the watermarked copy cannot be produced: the original is NOT served instead', async () => {
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([supersededRow]), single([{ id: 'drawing-1', drawingNumber: 'A-101' }])]);
+        (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+        (storage.download as jest.Mock).mockResolvedValue(Buffer.from('this is not a pdf'));
+        await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view')).rejects.toThrow(ServiceUnavailableException);
+        expect(storage.getReadUrl).not.toHaveBeenCalled();
+      });
+
+      it('a CURRENT revision still gets its original, un-watermarked file', async () => {
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([])]);
+        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+        expect(result).toMatchObject({ isSuperseded: false, watermarked: false, expiresInSeconds: 900 });
+        expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 900);
+      });
     });
 
     it('blocks "download" on a superseded revision -- master spec section 8, enforced server-side', async () => {

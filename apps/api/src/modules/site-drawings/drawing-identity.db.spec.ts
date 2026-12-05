@@ -4,6 +4,7 @@ import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
 import { SiteDrawingSyncService } from './site-drawing-sync.service';
 import { resolveIncomingRevision } from './drawing-identity';
+import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 // Real-database acceptance tests for the universal Drawing Identity rule:
 // a drawing is identified by project + normalised Drawing Number and NEVER by
@@ -30,16 +31,18 @@ d('Drawing identity and revision management (real database)', () => {
   // Minimal object store: a manual upload's bytes are what the service later downloads/measures, like real storage.
   const objects = new Map<string, Buffer>();
   const storage = {
-    getObjectSize: async (k: string) => objects.get(k)?.length ?? 1024, download: async (k: string) => { const b = objects.get(k); if (!b) throw new Error('missing'); return b; },
+    getObjectSize: async (k: string) => (k.includes('/derived/') ? (objects.get(k)?.length ?? null) : (objects.get(k)?.length ?? 1024)), download: async (k: string) => { const b = objects.get(k); if (!b) throw new Error('missing'); return b; },
+    upload: async (k: string, b: Buffer) => { objects.set(k, b); },
+    getReadUrl: async (k: string, ttl: number) => `https://signed.test/${k}?ttl=${ttl}`,
     deleteIfExists: jest.fn(async (k: string) => { objects.delete(k); }), generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
   const service = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
   const processor = new SiteDrawingImportProcessor(db, storage, {} as never, { notifyProjectMembers: async () => undefined } as never);
   const sync = new SiteDrawingSyncService(db, { resolve: () => undefined } as never, { notifyProjectMembers: async () => undefined } as never);
 
-  const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+  const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
   // One entry point per way a file can arrive. `content` stands for the file's bytes.
-  async function ingest(via: Via, projectId: string, num: string, rev: string, content = `${num}@${rev}`, extra: { title?: string; discipline?: string | null } = {}) {
+  async function ingest(via: Via, projectId: string, num: string, rev: string, content: string | Buffer = `${num}@${rev}`, extra: { title?: string; discipline?: string | null } = {}) {
     const title = extra.title ?? 'General Arrangement';
     if (via === 'manual') {
       const storageKey = `${companyId}/documents/${projectId}/${randomUUID()}.pdf`;
@@ -259,6 +262,61 @@ d('Drawing identity and revision management (real database)', () => {
         expect(after[i].currentRevisionId).toBe(snapshot[i].currentRevisionId);
         expect((await revs(p, after[i].drawingNumber))).toHaveLength(1);
       }
+    });
+  });
+  describe('superseded revisions: access protection (real database, real PDF bytes)', () => {
+    let p: string; let drawingId: string; let rev00: string; let rev01: string; let originalKey00: string; let originalBytes00: Buffer;
+    const textOf = (pdf: PDFDocument, i: number) => {
+      const c = pdf.getPages()[i].node.Contents() as unknown as { asArray?: () => unknown[] };
+      const raw = (c.asArray ? c.asArray() : [c]).map((r) => Buffer.from(decodePDFRawStream(pdf.context.lookup(r as never) as PDFRawStream).decode()).toString('latin1')).join('\n');
+      return [...raw.matchAll(/<([0-9a-fA-F]+)>\s*Tj/g)].map((m) => Buffer.from(m[1], 'hex').toString('latin1')).join('\n');
+    };
+    const mkPdf = async (label: string) => { const d = await PDFDocument.create(); d.addPage([800, 600]).drawText(label, { x: 40, y: 500, size: 20 }); return Buffer.from(await d.save()); };
+
+    beforeAll(async () => {
+      p = await newProject();
+      originalBytes00 = await mkPdf('REV 00 CONTENT');
+      await ingest('manual', p, 'SUP-1', '00', originalBytes00);
+      await ingest('zip:aconex', p, 'SUP-1', '01', (await mkPdf('REV 01 CONTENT')).toString('latin1'));
+      const [dr] = await drawings(p); drawingId = dr.id; rev01 = dr.currentRevisionId;
+      const r = await revs(p, 'SUP-1'); rev00 = r.find((x) => x.revisionNumber === '00')!.id; originalKey00 = r.find((x) => x.revisionNumber === '00')!.storageKey;
+    });
+
+    it('the superseded revision stays visible in history and is marked Superseded; the current one is not', async () => {
+      const history = await service.listRevisions(companyId, p, drawingId);
+      expect(history.map((h) => [h.revisionNumber, h.isSuperseded])).toEqual(expect.arrayContaining([['00', true], ['01', false]]));
+    });
+    it('a client never receives the storage key of a superseded revision (no direct object URL to guess or bypass with)', async () => {
+      const history = await service.listRevisions(companyId, p, drawingId);
+      expect(history.find((h) => h.revisionNumber === '00')!.storageKey).toBeUndefined();
+    });
+    it('view: serves a separate watermarked copy; the original object is never signed and stays byte-identical', async () => {
+      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'view');
+      expect(out).toMatchObject({ isSuperseded: true, watermarked: true });
+      expect(out.url).toContain('/derived/');
+      expect(out.url).not.toContain(originalKey00);
+      const copyKey = decodeURIComponent(out.url.replace('https://signed.test/', '').split('?')[0]);
+      const copy = await PDFDocument.load(objects.get(copyKey)!);
+      expect(textOf(copy, 0)).toContain('SUPERSEDED');
+      expect(textOf(copy, 0)).toContain('NOT FOR CONSTRUCTION');
+      expect(textOf(copy, 0)).toContain('REV 00 CONTENT');
+      expect(objects.get(originalKey00)!.equals(originalBytes00)).toBe(true); // original unchanged
+      expect(textOf(await PDFDocument.load(objects.get(originalKey00)!), 0)).not.toContain('SUPERSEDED');
+    });
+    it('download of a superseded revision is rejected server-side (direct API call, any client)', async () => {
+      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'download')).rejects.toMatchObject({ status: 403 });
+    });
+    it('offline download of a superseded revision is rejected', async () => {
+      await expect(service.startOfflinePackage(companyId, userId, p, rev00)).rejects.toMatchObject({ status: 403 });
+    });
+    it('the current revision still downloads normally and un-watermarked', async () => {
+      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+      expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
+      expect(out.url).not.toContain('/derived/');
+    });
+    it('access to a superseded revision from another project is a 404 (no cross-project leak)', async () => {
+      const other = await newProject();
+      await expect(service.getAuthorizedDownloadUrl(companyId, other, userId, rev00, 'view')).rejects.toMatchObject({ status: 404 });
     });
   });
 });

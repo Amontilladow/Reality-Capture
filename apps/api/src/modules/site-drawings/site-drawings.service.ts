@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { buildSupersededViewingCopy } from './drawing-watermark';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
@@ -266,7 +267,7 @@ export class SiteDrawingsService {
                r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
                r.uploaded_by, r.document_classification, r.suitability_code, r.extraction_status,
                r.extracted_fields_raw, r.import_batch_id, r.review_notes,
-               r.created_at AS revision_created_at, r.updated_at AS revision_updated_at,
+               r.created_at AS revision_created_at, r.updated_at AS revision_updated_at, r.source_provider AS revision_source_provider,
                count(*) OVER() AS full_count
         FROM site_drawings d
         LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
@@ -326,7 +327,7 @@ export class SiteDrawingsService {
                r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
                r.uploaded_by, r.document_classification, r.suitability_code, r.extraction_status,
                r.extracted_fields_raw, r.import_batch_id, r.review_notes,
-               r.created_at AS revision_created_at, r.updated_at AS revision_updated_at
+               r.created_at AS revision_created_at, r.updated_at AS revision_updated_at, r.source_provider AS revision_source_provider
         FROM site_drawings d
         LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
         WHERE d.project_id = ${projectId}
@@ -493,7 +494,7 @@ export class SiteDrawingsService {
   // download" needs this logged regardless of HTTP verb.
   async getAuthorizedDownloadUrl(
     companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view',
-  ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean }> {
+  ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     const [revision] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRevisionRow[]>`
       SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}
@@ -504,12 +505,45 @@ export class SiteDrawingsService {
       throw new ForbiddenException('This revision has been superseded and can no longer be downloaded through Reality Capture. View it in the browser, or open the current revision to download.');
     }
 
-    const { url, expiresInSeconds } = revision.storageKey
-      ? { url: await this.storage.getReadUrl(revision.storageKey, 900), expiresInSeconds: 900 }
-      : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+    // A superseded revision is never handed out as its original file: not as a download, not as a "view" URL
+    // (a view URL IS the file: whoever receives it can save it). It is served only as a separate, server-generated
+    // copy with the SUPERSEDED / NOT FOR CONSTRUCTION watermark written into every page. If that copy cannot be
+    // produced the request fails; it never falls back to the unmarked original.
+    const { url, expiresInSeconds } = revision.isSuperseded
+      ? await this.getSupersededViewingCopyUrl(companyId, projectId, revision)
+      : revision.storageKey
+        ? { url: await this.storage.getReadUrl(revision.storageKey, 900), expiresInSeconds: 900 }
+        : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
 
-    await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : 'site_drawing.viewed');
-    return { url, expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded };
+    await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : revision.isSuperseded ? 'site_drawing.viewed_superseded' : 'site_drawing.viewed');
+    return { url, expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded, watermarked: revision.isSuperseded };
+  }
+
+  // The watermarked viewing copy lives under its own key and is generated once per (revision, file content);
+  // the original object is only ever read. A revision synced from an external source with no local file is
+  // fetched through its adapter's short-lived URL, server-side, and stamped the same way.
+  private async getSupersededViewingCopyUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow): Promise<{ url: string; expiresInSeconds: number }> {
+    const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
+    const copyKey = `${companyId}/derived/${projectId}/superseded-view-${revision.id}-${fingerprint}.pdf`;
+    if ((await this.storage.getObjectSize(copyKey)) === null) {
+      const [drawing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${revision.drawingId} AND project_id = ${projectId}`);
+      let original: Buffer;
+      try {
+        if (revision.storageKey) {
+          original = await this.storage.download(revision.storageKey);
+        } else {
+          const source = await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+          const res = await fetch(source.url);
+          if (!res.ok) throw new Error(`source responded ${res.status}`);
+          original = Buffer.from(await res.arrayBuffer());
+        }
+        const copy = await buildSupersededViewingCopy(original, { drawingNumber: drawing?.drawingNumber ?? '', revisionNumber: revision.revisionNumber });
+        await this.storage.upload(copyKey, copy, 'application/pdf');
+      } catch (err) {
+        throw new ServiceUnavailableException('The watermarked view of this superseded revision could not be prepared, so it is not shown. Try again, or open the current revision.');
+      }
+    }
+    return { url: await this.storage.getReadUrl(copyKey, 300), expiresInSeconds: 300 };
   }
 
   // The "not stored locally" branch above: resolves the revision's own
@@ -946,7 +980,7 @@ interface SiteDrawingRevisionJoinRow {
   uploadedBy: string | null; documentClassification: SiteDrawingRevision['documentClassification']; suitabilityCode: string | null;
   extractionStatus: SiteDrawingRevision['extractionStatus']; extractedFieldsRaw: SiteDrawingRevision['extractedFieldsRaw'] | null;
   importBatchId: string | null; reviewNotes: string | null;
-  revisionCreatedAt: string; revisionUpdatedAt: string; fullCount: string | number;
+  revisionCreatedAt: string; revisionUpdatedAt: string; revisionSourceProvider?: SiteDrawingRevision['sourceProvider'] | null; fullCount: string | number;
 }
 
 interface SiteDrawingOfflinePackageRow {
@@ -1013,7 +1047,7 @@ function toSiteDrawingRevisionFromJoin(r: SiteDrawingRow & SiteDrawingRevisionJo
     isSuperseded: r.isSuperseded, offlineEligibility: r.offlineEligibility, synchronizationStatus: r.synchronizationStatus,
     uploadedBy: r.uploadedBy ?? undefined, documentClassification: r.documentClassification, suitabilityCode: r.suitabilityCode ?? undefined,
     extractionStatus: r.extractionStatus, extractedFieldsRaw: r.extractedFieldsRaw ?? undefined, importBatchId: r.importBatchId ?? undefined,
-    reviewNotes: r.reviewNotes ?? undefined, createdAt: r.revisionCreatedAt, updatedAt: r.revisionUpdatedAt,
+    reviewNotes: r.reviewNotes ?? undefined, sourceProvider: r.revisionSourceProvider ?? undefined, createdAt: r.revisionCreatedAt, updatedAt: r.revisionUpdatedAt,
   };
 }
 

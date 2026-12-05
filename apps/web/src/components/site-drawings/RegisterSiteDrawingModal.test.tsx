@@ -143,10 +143,11 @@ describe('RegisterSiteDrawingModal', () => {
     expect(screen.getByRole('button', { name: 'Register drawing' })).toBeDisabled();
   });
 
-  it('blocks registering a drawing number already used by another drawing in this project, with a warning naming it', async () => {
+  it('an existing drawing number is NOT blocked: the user is told the file joins that drawing as a revision', async () => {
     api.uploadSiteDrawingFile.mockResolvedValue({ storageKey: 'key-1' });
     api.extractSiteDrawingFields.mockResolvedValue(null);
     api.checkSiteDrawingNumberExists.mockResolvedValue({ exists: true, existingDrawingId: 'drawing-2', existingTitle: 'Ground Floor Plan' });
+    api.registerSiteDrawing.mockResolvedValue({ id: 'drawing-2', resolution: { outcome: 'revision_added', message: 'Revision A added.' } });
     renderIt();
 
     await userEvent.upload(fileInput(), pdfFile);
@@ -154,9 +155,24 @@ describe('RegisterSiteDrawingModal', () => {
     await userEvent.type(screen.getByLabelText('Drawing number'), 'A-101');
     await userEvent.type(screen.getByLabelText('Revision'), 'A');
 
-    expect(await screen.findByText(/already in this register \("Ground Floor Plan"\)/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Register drawing' })).toBeDisabled();
-    expect(api.registerSiteDrawing).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('existing-number-note')).toHaveTextContent(/added to that drawing as a revision, not registered as a second drawing/i);
+  });
+
+  it('when the file changed nothing (identical re-upload) the modal stays open and says so', async () => {
+    api.uploadSiteDrawingFile.mockResolvedValue({ storageKey: 'key-1' });
+    api.extractSiteDrawingFields.mockResolvedValue(null);
+    api.checkSiteDrawingNumberExists.mockResolvedValue({ exists: true, existingDrawingId: 'drawing-2', existingTitle: 'Ground Floor Plan' });
+    api.registerSiteDrawing.mockResolvedValue({ id: 'drawing-2', resolution: { outcome: 'unchanged', message: 'Identical file already stored as revision A; no duplicate revision created.' } });
+    renderIt();
+
+    await userEvent.upload(fileInput(), pdfFile);
+    await screen.findByText(/couldn't read this drawing automatically/i);
+    await userEvent.type(screen.getByLabelText('Drawing number'), 'A-101');
+    await userEvent.type(screen.getByLabelText('Title'), 'Ground Floor Plan');
+    await userEvent.type(screen.getByLabelText('Revision'), 'A');
+    await userEvent.click(screen.getByRole('button', { name: 'Register drawing' }));
+
+    expect(await screen.findByTestId('resolution-note')).toHaveTextContent(/no duplicate revision created/i);
   });
 
   it('allows registering once a genuinely new, unused drawing number is entered', async () => {
