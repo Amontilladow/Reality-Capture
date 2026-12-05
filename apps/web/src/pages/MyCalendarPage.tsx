@@ -9,6 +9,7 @@ import { addDays, monthRange, weekOf, fmt } from '../components/command-center/t
 import { CALENDAR_PROVIDER_LABEL, type AgendaCategory, type AgendaItem } from '../lib/workspace.api';
 import { ConnectCalendar } from '../components/workspace/ConnectCalendar';
 import { TodayBoard } from '../components/command-center/TodayBoard';
+import { StickyNotes } from '../components/command-center/StickyNotes';
 import { useCalendarReturnToast } from '../components/workspace/useCalendarReturnToast';
 
 type View = 'month' | 'week' | 'day';
@@ -67,6 +68,7 @@ export default function MyCalendarPage() {
           </>
         }
       />
+      {!projectId && <div className="px-4 sm:px-6 pt-4 sm:pt-6"><StickyNotes /></div>}
       {/* Beta: hidden unless the deployment sets VITE_TODAY_BOARD=true. */}
       {import.meta.env.VITE_TODAY_BOARD === 'true' && !projectId && (
         <div className="px-4 sm:px-6 pt-4 sm:pt-6"><TodayBoard /></div>

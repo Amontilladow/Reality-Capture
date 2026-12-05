@@ -23,7 +23,7 @@ export function usePreferences() {
     timeZone,
     hour12: hour12For(prefs?.clockFormat),
     perspective,
-    update: (patch: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective' | 'reminderLeadMinutes'>>) => mutation.mutate(patch),
+    update: (patch: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective'>>) => mutation.mutate(patch),
   };
 }
 

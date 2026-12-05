@@ -21,11 +21,9 @@ export interface WorkspacePreferences {
   clockFormat: '12h' | '24h' | 'auto';
   perspective: 'management' | 'engineer' | 'auto';
   defaultPerspective: 'management' | 'engineer';
-  /** Minutes before a timed item to send a reminder; null = off. */
-  reminderLeadMinutes: number | null;
 }
 export const getPreferences = () => apiGet<WorkspacePreferences>('/me/preferences');
-export const updatePreferences = (body: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective' | 'reminderLeadMinutes'>>) =>
+export const updatePreferences = (body: Partial<Pick<WorkspacePreferences, 'timezone' | 'clockFormat' | 'perspective'>>) =>
   apiPatch<WorkspacePreferences>('/me/preferences', body);
 
 export interface UserTask {
@@ -45,8 +43,13 @@ export interface UserTask {
   linkedId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Sticky-note look and reminder (migration 112). */
+  color: NoteColor | null;
+  pinned: boolean;
+  remindMinutes: number | null;
 }
-export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId'>> & {
+export type NoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orange';
+export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes'>> & {
   linkedType?: RecordType | null;
   linkedId?: string | null;
 };
