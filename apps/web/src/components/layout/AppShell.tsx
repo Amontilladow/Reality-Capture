@@ -435,18 +435,17 @@ function ProfileName({ name, role }: { name: string; role?: string }) {
 // one-line hint, so it reads as a link to the help pages. (It replaces an
 // image-and-panel "notice" card that read like a rendering glitch, and the
 // plain Help row it duplicated.)
-function HelpCard() {
+export function HelpCard() {
   return (
     <WithAnimatedIcon animation={aBook} size={20} interaction="hover-replay">
       {(ev, icon) => (
-        <NavLink
-          to="/projects/help"
+        <a
+          href="/projects/help"
+          target="_blank"
+          rel="noopener noreferrer"
           {...ev}
-          className={({ isActive }) =>
-            `group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors ${
-              isActive ? 'border-signal/60 bg-signal/10' : 'border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10'
-            }`
-          }
+          title="Opens Help & training in a new tab"
+          className="group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10"
         >
           <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-signal text-on-signal">{icon}</span>
           <span className="min-w-0 flex-1">
@@ -454,7 +453,7 @@ function HelpCard() {
             <span className="block text-xs text-ink-500 truncate">Guides and videos</span>
           </span>
           <IconChevron className="w-4 h-4 -rotate-90 text-ink-500 group-hover:text-ink-100 group-hover:translate-x-1 transition motion-reduce:transition-none" />
-        </NavLink>
+        </a>
       )}
     </WithAnimatedIcon>
   );

@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
+import { HelpWindowLayout } from './components/layout/HelpWindowLayout';
 import { LogoMark } from './components/ui/LogoMark';
 import { useSessionBootstrap } from './lib/useSessionBootstrap';
 import { useAppFonts } from './lib/useAppFonts';
@@ -166,6 +167,14 @@ export default function App() {
           <Route path="/projects/:projectId/bim/:modelId" element={<BimViewerPage />} />
         </Route>
 
+        {/* Help & training opens in its own tab: authenticated, but full-width
+            instead of inside the sidebar shell (HelpWindowLayout). */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<HelpWindowLayout />}>
+            <Route path="/projects/help" element={<HelpPage />} />
+          </Route>
+        </Route>
+
         {/* Needs a valid token (ProtectedRoute) but no AppShell; this is the
             hard-gated dead end a pending-approval user is confined to. */}
         <Route element={<ProtectedRoute />}>
@@ -190,7 +199,6 @@ export default function App() {
             <Route path="/projects/sharepoint-integration" element={<SharePointIntegrationPage />} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
-            <Route path="/projects/help" element={<HelpPage />} />
             <Route path="/projects/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
             <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />
