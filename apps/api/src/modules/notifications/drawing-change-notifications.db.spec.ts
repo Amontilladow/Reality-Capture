@@ -7,6 +7,7 @@ import { NotificationsService } from './notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
 import { WhatsAppConsentService } from './whatsapp-consent.service';
+import { RevisionConflictsService } from '../site-drawings/revision-conflicts.service';
 import { WhatsAppSendError } from '../whatsapp/whatsapp.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
@@ -236,7 +237,7 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
       expect(await inApp(ids.other, q)).toHaveLength(0);
     });
 
-    it('8. a deactivated member and a member removed before delivery receive nothing new; the reason is recorded', async () => {
+    it('8. a deactivated member receives nothing (reason recorded); a member REMOVED after the event keeps the notification from the recipient snapshot', async () => {
       const p = await newProject([...ACTIVE_MEMBERS(), ids.susp, ids.removed]);
       const dr = await register(p, 'ARC-800');
       await clear(p);
@@ -246,8 +247,75 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
       const [ev] = await events(p, 'workflow_status_changed');
       expect(await inApp(ids.susp, p)).toHaveLength(0);
       expect((await recipient(ev.id, ids.susp)).inAppStatus).toBe('skipped_inactive_user');
-      expect(await inApp(ids.removed, p, 'workflow_status_changed')).toHaveLength(0);
-      expect(await recipient(ev.id, ids.removed)).toBeUndefined();
+      // The snapshot was taken when the change committed: removal afterwards does not make them silently disappear.
+      expect(await inApp(ids.removed, p, 'workflow_status_changed')).toHaveLength(1);
+      expect((await recipient(ev.id, ids.removed)).inAppStatus).toBe('created');
+    });
+
+    it('8b. a member ADDED after the event (before the worker runs) receives nothing for it, but does for the next change', async () => {
+      const p = await newProject([ids.actor, ids.a]);
+      const dr = await register(p, 'SNAP-1');
+      await clear(p);
+      await service.setWorkflowStatus(companyId, p, dr.id, dr.currentRevision!.id, 'APPROVED', ids.actor);
+      const [ev] = await events(p, 'workflow_status_changed');
+      expect((await sql`SELECT user_id FROM drawing_change_event_recipients WHERE event_id = ${ev.id}`).map((r) => r.userId).sort()).toEqual([ids.actor, ids.a].sort()); // snapshot exists BEFORE any worker ran
+      await sql`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${p}, ${ids.c}, ${companyId}, 'viewer')`; // joins after the event
+      await flush();
+      expect(await inApp(ids.c, p, 'workflow_status_changed')).toHaveLength(0);
+      expect(await recipient(ev.id, ids.c)).toBeUndefined();
+      await service.setWorkflowStatus(companyId, p, dr.id, dr.currentRevision!.id, 'REJECTED', ids.actor);
+      await flush();
+      expect(await inApp(ids.c, p, 'workflow_status_changed')).toHaveLength(1); // only the later event
+    });
+
+    it('8c. a valid HISTORICAL revision addition is a real change: event, in-app notification, current revision untouched', async () => {
+      const p = await newProject();
+      await register(p, 'HIST-1', '05');
+      await clear(p);
+      await tdb.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, {
+        companyId, projectId: p, origin: 'manual', drawingNumber: 'HIST-1', drawingTitle: 'General Arrangement', revisionNumber: '02', workflowStatus: 'UNDER_REVIEW',
+        sourceProvider: 'internal', extractionStatus: 'MANUAL', contentHash: randomUUID(), fileSizeBytes: 5, uploadedBy: ids.actor,
+      } as never));
+      const ev = await events(p, 'historical_revision_added');
+      expect(ev).toHaveLength(1);
+      expect(ev[0].toRevision).toBe('02');
+      await flush();
+      for (const u of ACTIVE_MEMBERS()) expect((await inApp(u, p, 'historical_revision_added'))[0].title).toMatch(/earlier revision 02/);
+      expect((await sql`SELECT r.revision_number FROM site_drawings d JOIN site_drawing_revisions r ON r.id = d.current_revision_id WHERE d.project_id = ${p}`)[0].revisionNumber).toBe('05');
+    });
+
+    it('a per-drawing mute silences only email/push: the in-app notification AND the opted-in WhatsApp message still arrive', async () => {
+      const p = await newProject([ids.actor, ids.a]);
+      const dr = await register(p, 'MUTE-1');
+      await clear(p);
+      await sql`INSERT INTO site_drawing_notification_mutes (company_id, project_id, drawing_id, user_id) VALUES (${companyId}, ${p}, ${dr.id}, ${ids.a})`;
+      await service.setWorkflowStatus(companyId, p, dr.id, dr.currentRevision!.id, 'APPROVED', ids.actor);
+      await flush();
+      expect(await inApp(ids.a, p, 'workflow_status_changed')).toHaveLength(1);
+      expect((await deliveries(p)).filter((x) => x.userId === ids.a)).toHaveLength(1);
+    });
+
+    it('a conflict accepted by an authorised reviewer becomes a committed revision AND notifies; the pending conflict itself notifies nobody', async () => {
+      const p = await newProject();
+      const batch = randomUUID();
+      const conflicts = new RevisionConflictsService(db);
+      await tdb.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, {
+        companyId, projectId: p, origin: 'import', drawingNumber: 'CONF-1', drawingTitle: 'GA', revisionNumber: '03', workflowStatus: 'UNDER_REVIEW',
+        sourceProvider: 'aconex', extractionStatus: 'CONFIRMED', contentHash: 'aaa', fileSizeBytes: 10, storageKey: `${companyId}/k1.pdf`, importBatchId: undefined,
+      } as never));
+      await clear(p);
+      const res = await tdb.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, {
+        companyId, projectId: p, origin: 'import', drawingNumber: 'CONF-1', drawingTitle: 'GA', revisionNumber: '03', workflowStatus: 'UNDER_REVIEW',
+        sourceProvider: 'bim360', extractionStatus: 'CONFIRMED', contentHash: 'bbb', fileSizeBytes: 11, storageKey: `${companyId}/k2.pdf`, batchId: batch,
+      } as never));
+      expect(res.outcome).toBe('conflict');
+      expect(await events(p, 'revision_changed')).toHaveLength(0); // the pending conflict announced nothing
+      expect(await events(p, 'historical_revision_added')).toHaveLength(0);
+      await conflicts.resolve(companyId, p, res.conflictId!, ids.actor, { action: 'ACCEPT_AS_REVISION', note: 'Reissued by contractor', revisionNumber: '04' });
+      const accepted = (await events(p, 'revision_changed')).filter((e) => e.toRevision === '04');
+      expect(accepted).toHaveLength(1);
+      await flush();
+      for (const u of ACTIVE_MEMBERS()) expect((await inApp(u, p, 'revision_changed')).some((n) => /04/.test(n.title as string))).toBe(true);
     });
   });
 

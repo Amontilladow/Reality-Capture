@@ -21,7 +21,7 @@ import type { TransactionSql } from 'postgres';
 // direct-notification behaviour until the migration is released.
 // ══════════════════════════════════════════════════════════════════════════
 
-export type DrawingChangeEventType = 'drawing_created' | 'revision_changed' | 'workflow_status_changed' | 'classification_changed';
+export type DrawingChangeEventType = 'drawing_created' | 'revision_changed' | 'historical_revision_added' | 'workflow_status_changed' | 'classification_changed';
 
 export interface DrawingSnapshot {
   drawingId: string;
@@ -33,6 +33,9 @@ export interface DrawingSnapshot {
   workflowStatus: string | null;
   classification: string | null;
   sourceProvider: string | null;
+  // Every stored revision, so a valid HISTORICAL addition (older than the current one, stored as superseded)
+  // is a detectable change too even though the current revision did not move.
+  revisions?: Array<{ id: string; label: string; superseded: boolean; status: string | null }>;
 }
 
 export interface DrawingChangeContext {
@@ -61,7 +64,9 @@ export async function snapshotDrawing(sql: TransactionSql, drawingId: string): P
   const [row] = await sql<DrawingSnapshot[]>`
     SELECT d.id AS drawing_id, d.project_id, d.drawing_number, d.drawing_title, d.current_revision_id,
            r.revision_number, COALESCE(r.workflow_status::text, d.current_workflow_status::text) AS workflow_status,
-           r.document_classification::text AS classification, d.source_provider::text AS source_provider
+           r.document_classification::text AS classification, d.source_provider::text AS source_provider,
+           COALESCE((SELECT json_agg(json_build_object('id', x.id, 'label', x.revision_number, 'superseded', x.is_superseded, 'status', x.workflow_status::text))
+                     FROM site_drawing_revisions x WHERE x.drawing_id = d.id), '[]'::json) AS revisions
     FROM site_drawings d
     LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
     WHERE d.id = ${drawingId}
@@ -85,6 +90,15 @@ export function planEvents(before: DrawingSnapshot | null, after: DrawingSnapsho
     return [{ eventType: 'revision_changed', fromRevision: before.revisionNumber, fromStatus: before.workflowStatus, fromClassification: before.classification, ...base }];
   }
   const events: PlannedEvent[] = [];
+  // A valid older revision stored as superseded history: a real revision-history change, current revision untouched.
+  // (A revision stored for review is not superseded, so a pending item is never announced as a committed revision.)
+  const knownBefore = new Set((before.revisions ?? []).map((r) => r.id));
+  for (const r of after.revisions ?? []) {
+    if (!knownBefore.has(r.id) && r.superseded && r.id !== after.currentRevisionId) {
+      events.push({ eventType: 'historical_revision_added', fromRevision: null, fromStatus: null, fromClassification: null,
+        toRevision: r.label, toStatus: r.status, toClassification: null, revisionId: r.id });
+    }
+  }
   if (before.workflowStatus !== after.workflowStatus) {
     events.push({ eventType: 'workflow_status_changed', fromRevision: before.revisionNumber, fromStatus: before.workflowStatus, fromClassification: before.classification, ...base });
   }
@@ -119,11 +133,24 @@ export async function recordDrawingChange(
             ${ctx.companyId}, ${after.projectId}, ${after.drawingId}, ${ctx.batchId ?? null}, ${e.eventType}, ${after.drawingNumber}, ${after.drawingTitle}, ${e.revisionId},
             ${e.fromRevision}, ${e.toRevision}, ${e.fromStatus}, ${e.toStatus}, ${e.fromClassification}, ${e.toClassification},
             ${after.sourceProvider}, ${ctx.actorUserId ?? null}, ${ctx.actorLabel ?? null},
-            ${`${after.drawingId}|${e.eventType}|`}::text || txid_current()::text
+            ${`${after.drawingId}|${e.eventType}|${e.revisionId ?? ''}|`}::text || txid_current()::text
           ) ON CONFLICT (company_id, idempotency_key) DO NOTHING
           RETURNING id
         `;
         written += rows.length;
+        // THE RECIPIENT SNAPSHOT, in the same transaction as the event: this project's membership right now.
+        // Later joins/removals cannot change who this event was for; the worker delivers to these rows only.
+        if (rows.length > 0) {
+          await sp`
+            INSERT INTO drawing_change_event_recipients (company_id, event_id, project_id, user_id, in_app_status, whatsapp_status)
+            SELECT ${ctx.companyId}, ${rows[0].id}, pm.project_id, pm.user_id,
+                   CASE WHEN u.is_active THEN 'pending' ELSE 'skipped_inactive_user' END,
+                   CASE WHEN u.is_active THEN 'pending' ELSE 'skipped_inactive_user' END
+            FROM project_members pm JOIN users u ON u.id = pm.user_id AND u.company_id = ${ctx.companyId}
+            WHERE pm.project_id = ${after.projectId} AND pm.company_id = ${ctx.companyId}
+            ON CONFLICT (event_id, user_id) DO NOTHING
+          `;
+        }
       }
     });
     outboxAvailable = true;

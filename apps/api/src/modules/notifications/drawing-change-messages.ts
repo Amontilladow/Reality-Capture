@@ -6,7 +6,7 @@ import type { SiteDrawingWorkflowStatus } from '@engineeringos/types';
 // drawing authorisation before anything is shown. Storage keys and signed file URLs never appear here.
 
 export interface DrawingEventView {
-  eventType: 'drawing_created' | 'revision_changed' | 'workflow_status_changed' | 'classification_changed';
+  eventType: 'drawing_created' | 'revision_changed' | 'historical_revision_added' | 'workflow_status_changed' | 'classification_changed';
   drawingId: string; drawingNumber: string; drawingTitle: string | null;
   fromRevision: string | null; toRevision: string | null;
   fromStatus: string | null; toStatus: string | null;
@@ -38,6 +38,11 @@ export function describeEvent(e: DrawingEventView): { headline: string; detail: 
       return {
         headline: `Drawing ${e.drawingNumber}: revision ${e.fromRevision ?? 'none'} → ${e.toRevision ?? 'n/a'}`,
         detail: `${name}: revision ${e.toRevision ?? 'n/a'} is now current; ${e.fromRevision ?? 'the previous revision'} is superseded. Status of the new revision: ${statusText(e.toStatus)}.`,
+      };
+    case 'historical_revision_added':
+      return {
+        headline: `Drawing ${e.drawingNumber}: earlier revision ${e.toRevision ?? 'n/a'} added to history`,
+        detail: `${name}: revision ${e.toRevision ?? 'n/a'} was added to the revision history as superseded. The current revision is unchanged.`,
       };
     case 'workflow_status_changed':
       return {
@@ -71,6 +76,7 @@ export function batchSummaryMessage({ events, projectName, link, actorName }: Ba
   const parts: string[] = [];
   if (count('drawing_created')) parts.push(`${count('drawing_created')} new drawing${count('drawing_created') === 1 ? '' : 's'}`);
   if (count('revision_changed')) parts.push(`${count('revision_changed')} new current revision${count('revision_changed') === 1 ? '' : 's'}`);
+  if (count('historical_revision_added')) parts.push(`${count('historical_revision_added')} earlier revision${count('historical_revision_added') === 1 ? '' : 's'} added to history`);
   if (count('workflow_status_changed')) parts.push(`${count('workflow_status_changed')} status change${count('workflow_status_changed') === 1 ? '' : 's'}`);
   if (count('classification_changed')) parts.push(`${count('classification_changed')} classification change${count('classification_changed') === 1 ? '' : 's'}`);
   const distinct = [...new Set(events.map((e) => e.drawingNumber))];

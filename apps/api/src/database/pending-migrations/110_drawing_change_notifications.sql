@@ -8,8 +8,13 @@
 --    status or document classification, so it commits or rolls back with the
 --    change. A worker turns committed events into notifications afterwards.
 --    UNIQUE (company_id, idempotency_key) makes a re-emitted event a no-op.
--- 2. drawing_change_event_recipients: one row per project member per event:
---    the audit trail answering "why did / didn't this person get notified".
+-- 2. drawing_change_event_recipients: the RECIPIENT SNAPSHOT. Rows are written in
+--    the same transaction as the event, from the project's membership AT THAT
+--    MOMENT (active users 'pending'; inactive users recorded as skipped). The worker
+--    only delivers to this snapshot, so a member added later gets nothing for an
+--    earlier event and a member removed later keeps their row. The rows are then
+--    updated with the outcome: the audit trail answering "why did / didn't this
+--    person get notified".
 -- 3. notifications.event_id / group_key: link an in-app notification to its
 --    event (UNIQUE per user, so a retried job cannot create a second one) and
 --    to a bulk operation (the UI groups by group_key; every drawing keeps its
@@ -34,7 +39,7 @@ CREATE TABLE IF NOT EXISTS drawing_change_events (
   project_id          UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   drawing_id          UUID NOT NULL REFERENCES site_drawings(id) ON DELETE CASCADE,
   batch_id            UUID,
-  event_type          TEXT NOT NULL CHECK (event_type IN ('drawing_created', 'revision_changed', 'workflow_status_changed', 'classification_changed')),
+  event_type          TEXT NOT NULL CHECK (event_type IN ('drawing_created', 'revision_changed', 'historical_revision_added', 'workflow_status_changed', 'classification_changed')),
   drawing_number      TEXT NOT NULL,
   drawing_title       TEXT,
   revision_id         UUID,
@@ -65,11 +70,12 @@ CREATE TABLE IF NOT EXISTS drawing_change_event_recipients (
   event_id             UUID NOT NULL REFERENCES drawing_change_events(id) ON DELETE CASCADE,
   project_id           UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  in_app_status        TEXT NOT NULL CHECK (in_app_status IN ('created', 'skipped_inactive_user')),
+  in_app_status        TEXT NOT NULL DEFAULT 'pending' CHECK (in_app_status IN ('pending', 'created', 'skipped_inactive_user')),
   notification_id      UUID REFERENCES notifications(id) ON DELETE SET NULL,
-  whatsapp_status      TEXT NOT NULL CHECK (whatsapp_status IN ('queued', 'aggregated', 'skipped_not_configured', 'skipped_no_consent', 'skipped_opted_out', 'skipped_invalid_phone', 'skipped_muted_drawing', 'skipped_inactive_user')),
+  whatsapp_status      TEXT NOT NULL DEFAULT 'pending' CHECK (whatsapp_status IN ('pending', 'queued', 'aggregated', 'skipped_not_configured', 'skipped_no_consent', 'skipped_opted_out', 'skipped_invalid_phone', 'skipped_inactive_user')),
   whatsapp_delivery_id UUID,
-  resolved_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  snapshot_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at          TIMESTAMPTZ,
   UNIQUE (event_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_dce_recipients_user ON drawing_change_event_recipients (user_id);
@@ -159,6 +165,15 @@ BEGIN
     EXECUTE format($p$CREATE POLICY system_bypass ON %I USING (current_setting('app.system_bypass', true) = 'true')$p$, t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
+END $$;
+
+-- The application role (RLS-subject) needs the new tables explicitly, as in migrations 107 and 108.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON drawing_change_events, drawing_change_event_recipients, user_whatsapp_consent,
+                                            user_whatsapp_consent_log, site_drawing_revision_conflicts TO app_user;
+  END IF;
 END $$;
 
 INSERT INTO _migrations (filename)

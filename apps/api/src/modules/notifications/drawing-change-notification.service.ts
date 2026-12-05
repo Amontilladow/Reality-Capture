@@ -12,14 +12,14 @@ import { normalizeE164 } from './whatsapp-phone';
 // ══════════════════════════════════════════════════════════════════════════
 // Turns COMMITTED drawing change events into notifications.
 //
-// Recipients: exactly the rows of project_members for the event's project (company-scoped), minus users
-// who are deactivated. Nothing else qualifies a person: not the company role, not management-team
-// membership, not a permission grant, not working on another project.
+// Recipients: the SNAPSHOT of the project's active members taken in the same transaction as the event
+// (drawing_change_event_recipients). Nothing else qualifies a person: not the company role, not management-team
+// membership, not a permission grant, not working on another project, not joining the project later.
 //
 // Channels per recipient:
 //   in-app   : always, one row per (user, event); the unique (user_id, event_id) index makes a retry a no-op.
-//   WhatsApp : only with an explicit consent record, valid number, a configured Business API and a drawing
-//              the user has not muted. One message per (project, operation, user): a single event gets a
+//   WhatsApp : only with an explicit consent record, valid number and a configured Business API.
+//              Consent is the only control: a per-drawing mute never overrides it. One message per (project, operation, user): a single event gets a
 //              concise message, a bulk operation gets ONE summary however many drawings changed.
 // External calls (the WhatsApp API) never run inside a database transaction here: events are claimed in a
 // short transaction, delivery rows are created, and a separate worker performs the send.
@@ -30,7 +30,7 @@ const BATCH_QUIET_SECONDS = 120;   // a bulk operation with no new event for thi
 const SINGLE_GRACE_SECONDS = 20;   // sweeper picks up an un-flushed single event after this
 
 export type WhatsAppSkipReason =
-  | 'skipped_not_configured' | 'skipped_no_consent' | 'skipped_opted_out' | 'skipped_invalid_phone' | 'skipped_muted_drawing' | 'skipped_inactive_user';
+  | 'skipped_not_configured' | 'skipped_no_consent' | 'skipped_opted_out' | 'skipped_invalid_phone' | 'skipped_inactive_user';
 
 interface ClaimedEvent {
   id: string; projectId: string; drawingId: string; batchId: string | null; eventType: DrawingEventView['eventType'];
@@ -38,7 +38,6 @@ interface ClaimedEvent {
   fromStatus: string | null; toStatus: string | null; fromClassification: string | null; toClassification: string | null;
   sourceProvider: string | null; actorUserId: string | null; actorLabel: string | null; occurredAt: string; actorName: string | null;
 }
-interface Member { userId: string; isActive: boolean }
 interface ConsentRow { userId: string; optedIn: boolean; phoneE164: string | null; optedOutAt: string | null }
 
 export interface ProcessSummary { events: number; notificationsCreated: number; whatsappQueued: number; failedProjects: number }
@@ -118,19 +117,28 @@ export class DrawingChangeNotificationService {
   private async processProject(companyId: string, projectId: string, events: ClaimedEvent[]): Promise<{ notificationsCreated: number; whatsappQueued: number }> {
     const [project] = await this.db.withTenant(companyId, sql => sql`SELECT name FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`);
     const projectName = (project?.name as string | undefined) ?? 'Project';
-    // THE recipient rule: this project's own membership rows, nothing else.
-    const members = await this.db.withTenant(companyId, sql => sql<Member[]>`
-      SELECT pm.user_id, u.is_active
-      FROM project_members pm JOIN users u ON u.id = pm.user_id AND u.company_id = ${companyId}
-      WHERE pm.project_id = ${projectId} AND pm.company_id = ${companyId}
-      ORDER BY pm.user_id
+    // THE recipient rule, applied at the moment of the change and stored with the event: the project's active
+    // membership AT THAT TIME (see recordDrawingChange). Delivery never re-reads the live membership, so a member
+    // added later receives nothing for an earlier event and one removed later still receives theirs.
+    const snapshot = await this.db.withTenant(companyId, sql => sql<{ eventId: string; userId: string; activeNow: boolean }[]>`
+      SELECT r.event_id, r.user_id, u.is_active AS active_now
+      FROM drawing_change_event_recipients r JOIN users u ON u.id = r.user_id
+      WHERE r.company_id = ${companyId} AND r.event_id = ANY(${events.map((e) => e.id)}) AND r.in_app_status IN ('pending', 'created')
     `);
-    const activeIds = members.filter((m) => m.isActive).map((m) => m.userId);
+    const recipientsOf = new Map<string, Set<string>>();
+    const activeNow = new Map<string, boolean>();
+    for (const r of snapshot) {
+      recipientsOf.set(r.eventId, (recipientsOf.get(r.eventId) ?? new Set()).add(r.userId));
+      activeNow.set(r.userId, r.activeNow);
+    }
+    const userIds = [...activeNow.keys()].sort();
     const consent = new Map((await this.db.withTenant(companyId, sql => sql<ConsentRow[]>`
-      SELECT user_id, opted_in, phone_e164, opted_out_at FROM user_whatsapp_consent WHERE user_id = ANY(${activeIds})
+      SELECT user_id, opted_in, phone_e164, opted_out_at FROM user_whatsapp_consent WHERE user_id = ANY(${userIds})
     `)).map((c) => [c.userId, c]));
+    // A per-drawing mute silences ONLY the optional email/push extras. It never touches the mandatory in-app
+    // notification and never overrides WhatsApp consent (consent alone controls WhatsApp).
     const mutes = await this.db.withTenant(companyId, sql => sql<{ drawingId: string; userId: string }[]>`
-      SELECT drawing_id, user_id FROM site_drawing_notification_mutes WHERE project_id = ${projectId} AND user_id = ANY(${activeIds})
+      SELECT drawing_id, user_id FROM site_drawing_notification_mutes WHERE project_id = ${projectId} AND user_id = ANY(${userIds})
     `);
     const muted = new Set(mutes.map((m) => `${m.userId}|${m.drawingId}`));
     const waConfigured = this.whatsapp.isConfigured();
@@ -144,51 +152,44 @@ export class DrawingChangeNotificationService {
     let whatsappQueued = 0;
 
     for (const [groupKey, group] of groups) {
-      const bulk = group.length > 1;
-      const views: DrawingEventView[] = group.map((e) => ({ ...e, actorName: e.actorName ?? e.actorLabel }));
-      const viewById = new Map(group.map((e, i) => [e.id, views[i]]));
+      const viewById = new Map(group.map((e) => [e.id, { ...e, actorName: e.actorName ?? e.actorLabel } as DrawingEventView]));
 
-      // Inactive project members: recorded for diagnosis, notified of nothing.
-      for (const m of members.filter((x) => !x.isActive)) {
-        for (const e of group) await this.recordRecipient(companyId, e, projectId, m.userId, 'skipped_inactive_user', null, 'skipped_inactive_user', null);
-      }
-
-      for (let i = 0; i < activeIds.length; i += 10) {
-        await Promise.all(activeIds.slice(i, i + 10).map(async (userId) => {
+      for (let i = 0; i < userIds.length; i += 10) {
+        await Promise.all(userIds.slice(i, i + 10).map(async (userId) => {
+          // Only the events this person was a member for when they happened.
+          const mine = group.filter((e) => recipientsOf.get(e.id)?.has(userId));
+          if (mine.length === 0) return;
+          const bulk = mine.length > 1;
           const anchors: { event: ClaimedEvent; notificationId: string }[] = [];
-          for (const e of group) {
+          for (const e of mine) {
             const view = viewById.get(e.id)!;
             const { title, body } = this.inAppText(view, projectName);
             const priority: NotificationPriority = !bulk && e.toStatus && HIGH_PRIORITY_STATUSES.has(e.toStatus) && e.eventType !== 'drawing_created' ? 'high' : 'normal';
-            const drawingMuted = muted.has(`${userId}|${e.drawingId}`);
             const { id, created } = await this.notifications.createForDrawingEvent(companyId, {
               userId, type: this.typeOf(e.eventType), title, body, resourceType: 'site_drawing', resourceId: e.drawingId, projectId,
               createdBy: e.actorUserId, priority, eventId: e.id, groupKey: bulk ? groupKey : null,
-              // The in-app notification is mandatory and never muted; a mute only silences the optional extras.
-              secondaryChannels: !bulk && !drawingMuted,
+              secondaryChannels: !bulk && !muted.has(`${userId}|${e.drawingId}`),
             });
             if (created) notificationsCreated++;
             anchors.push({ event: e, notificationId: id });
           }
 
-          // ── WhatsApp: one decision per (user, group) ────────────────────
-          const wa = this.whatsappDecision(userId, consent.get(userId), waConfigured);
-          const eligibleEvents = group.filter((e) => !muted.has(`${userId}|${e.drawingId}`));
-          let reason: WhatsAppSkipReason | null = wa.reason ?? (eligibleEvents.length === 0 ? 'skipped_muted_drawing' : null);
+          // ── WhatsApp: one decision per (user, group), governed by consent alone ──
+          const wa = activeNow.get(userId) === false
+            ? { reason: 'skipped_inactive_user' as WhatsAppSkipReason, phone: null }
+            : this.whatsappDecision(userId, consent.get(userId), waConfigured);
+          const reason: WhatsAppSkipReason | null = wa.reason;
           let deliveryId: string | null = null;
           if (!reason && wa.phone) {
-            const eligibleViews = eligibleEvents.map((e) => viewById.get(e.id)!);
-            const msg = eligibleViews.length === 1
-              ? singleEventMessage(eligibleViews[0], projectName, drawingLink(frontendUrl, projectId, eligibleViews[0].drawingId))
-              : batchSummaryMessage({ events: eligibleViews, projectName, link: drawingLink(frontendUrl, projectId), actorName: eligibleViews[0].actorName });
-            const anchor = anchors.find((a) => a.event.id === eligibleEvents[0].id)!;
-            deliveryId = await this.queueWhatsApp(companyId, projectId, userId, groupKey, anchor.notificationId, wa.phone, eligibleViews.length, msg);
+            const views = mine.map((e) => viewById.get(e.id)!);
+            const msg = views.length === 1
+              ? singleEventMessage(views[0], projectName, drawingLink(frontendUrl, projectId, views[0].drawingId))
+              : batchSummaryMessage({ events: views, projectName, link: drawingLink(frontendUrl, projectId), actorName: views[0].actorName });
+            deliveryId = await this.queueWhatsApp(companyId, projectId, userId, groupKey, anchors[0].notificationId, wa.phone, views.length, msg);
             if (deliveryId) whatsappQueued++;
           }
           for (const a of anchors) {
-            const skippedForThis = reason ?? (muted.has(`${userId}|${a.event.drawingId}`) ? 'skipped_muted_drawing' : null);
-            await this.recordRecipient(companyId, a.event, projectId, userId, 'created', a.notificationId,
-              skippedForThis ?? (eligibleEvents.length > 1 ? 'aggregated' : 'queued'), skippedForThis ? null : deliveryId);
+            await this.recordRecipient(companyId, a.event, userId, 'created', a.notificationId, reason ?? (bulk ? 'aggregated' : 'queued'), reason ? null : deliveryId);
           }
         }));
       }
@@ -236,21 +237,23 @@ export class DrawingChangeNotificationService {
     return inserted ? deliveryId : null;
   }
 
+  // Records the outcome on the recipient's SNAPSHOT row (created with the event, in the change's transaction).
   private async recordRecipient(
-    companyId: string, e: ClaimedEvent, projectId: string, userId: string,
-    inApp: 'created' | 'skipped_inactive_user', notificationId: string | null,
+    companyId: string, e: ClaimedEvent, userId: string,
+    inApp: 'created', notificationId: string | null,
     whatsappStatus: 'queued' | 'aggregated' | WhatsAppSkipReason, deliveryId: string | null,
   ): Promise<void> {
     await this.db.withTenant(companyId, sql => sql`
-      INSERT INTO drawing_change_event_recipients (company_id, event_id, project_id, user_id, in_app_status, notification_id, whatsapp_status, whatsapp_delivery_id)
-      VALUES (${companyId}, ${e.id}, ${projectId}, ${userId}, ${inApp}, ${notificationId}, ${whatsappStatus}, ${deliveryId})
-      ON CONFLICT (event_id, user_id) DO NOTHING
+      UPDATE drawing_change_event_recipients
+      SET in_app_status = ${inApp}, notification_id = ${notificationId}, whatsapp_status = ${whatsappStatus},
+          whatsapp_delivery_id = COALESCE(${deliveryId}, whatsapp_delivery_id), resolved_at = now()
+      WHERE event_id = ${e.id} AND user_id = ${userId}
     `);
   }
 
   private typeOf(t: DrawingEventView['eventType']): string {
     return t === 'drawing_created' ? 'site_drawing_added'
-      : t === 'revision_changed' ? 'site_drawing_revision_added'
+      : t === 'revision_changed' || t === 'historical_revision_added' ? 'site_drawing_revision_added'
       : t === 'workflow_status_changed' ? 'site_drawing_status_changed' : 'site_drawing_classification_changed';
   }
 

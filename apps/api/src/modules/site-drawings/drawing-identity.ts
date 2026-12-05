@@ -214,12 +214,11 @@ async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<
         const why = `The tracked source file ${inc.sourceFileId} now reports revision "${label}", which already exists on this drawing as a different stored revision. `
           + `Both are preserved; nothing was promoted and no revision number was invented.`;
         const conflictId = await recordConflict(sql, inc, drawing.id, labelOwner.id, label, why);
-        if (conflictId) return result('conflict', { conflictId, storedRevisionNumber: null, reason: why });
+        return result('conflict', { conflictId, storedRevisionNumber: null, reason: why });
       }
       // New version of the file that currently drives the drawing: it hands over its source tag and is superseded.
       await sql`UPDATE site_drawing_revisions SET is_superseded = true, source_provider = NULL, source_file_id = NULL, updated_at = now() WHERE id = ${tracked.id}`;
-      const usedLabels = new Set(revisions.map((r) => r.revisionNumber.toLowerCase()));
-      const stored = usedLabels.has(label.toLowerCase()) ? freeLabel(label, usedLabels) : label;
+      const stored = label; // a label already owned by another stored revision was routed to the conflict queue above
       const revisionId = await insertRevision(sql, inc, drawing.id, stored, { supersedes: tracked.id, extractionStatus: inc.extractionStatus, reviewNote: inc.reviewNote ?? null, isSuperseded: false });
       await promote(sql, drawing.id, revisionId, inc.workflowStatus);
       await fillMetadata(sql, inc, drawing, true);
@@ -252,13 +251,7 @@ async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<
     const why = `A different file arrived for revision "${label}", which already exists on this drawing (${clash.contentHash && inc.contentHash ? 'content hash differs' : 'file size differs'}). `
       + `Both files are preserved and neither is current-by-default: an authorised reviewer must decide. No revision number was invented.`;
     const conflictId = await recordConflict(sql, inc, drawing.id, clash.id, label, why);
-    if (conflictId) return result('conflict', { conflictId, storedRevisionNumber: null, reason: why });
-    // Transitional fallback (migration 110 not applied yet): the previous flagged-row behaviour.
-    const usedLabels = new Set(revisions.map((r) => r.revisionNumber.toLowerCase()));
-    const stored = freeLabel(label, usedLabels);
-    const legacyNote = `${why} (stored as "${stored}" until the conflict review queue is available)`;
-    const revisionId = await insertRevision(sql, inc, drawing.id, stored, { supersedes: null, extractionStatus: 'CONFLICT', reviewNote: legacyNote, isSuperseded: false });
-    return result('conflict', { revisionId, storedRevisionNumber: stored, reason: legacyNote });
+    return result('conflict', { conflictId, storedRevisionNumber: null, reason: why });
   }
 
   // ── 5. A new revision label: where does it sit relative to the current one? ──
@@ -294,10 +287,20 @@ async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-// Preserves a same-revision/different-content file in the conflict review queue. Returns the conflict id,
-// or null when the queue table does not exist yet (migration 110 pending). A repeat of the very same
-// incoming file while a conflict is open returns the existing record instead of piling up duplicates.
-async function recordConflict(sql: TransactionSql, inc: IncomingRevision, drawingId: string, existingRevisionId: string, label: string, why: string): Promise<string | null> {
+// Raised when two different files claim one revision but the conflict review queue (migration 110) is not installed.
+// There is NO fallback: inventing a revision label ("Rev01-v2") is prohibited under every circumstance. The caller's
+// transaction is rolled back, nothing is stored, and the operator is told exactly what to do.
+export class ConflictQueueUnavailableError extends Error {
+  readonly code = 'CONFLICT_QUEUE_UNAVAILABLE';
+  constructor() {
+    super('A different file claims an existing revision, but the revision-conflict review queue is not installed on this database (migration 110 is not applied). '
+      + 'The file was NOT stored and no revision number was invented. Apply migration 110, then import the file again.');
+  }
+}
+
+// Preserves a same-revision/different-content file in the conflict review queue and returns the conflict id.
+// A repeat of the very same incoming file while a conflict is open returns the existing record instead of piling up duplicates.
+async function recordConflict(sql: TransactionSql, inc: IncomingRevision, drawingId: string, existingRevisionId: string, label: string, why: string): Promise<string> {
   try {
     return await sql.savepoint(async (sp) => {
       if (inc.contentHash) {
@@ -323,16 +326,9 @@ async function recordConflict(sql: TransactionSql, inc: IncomingRevision, drawin
       return row.id;
     });
   } catch (err) {
-    if ((err as { code?: string })?.code === '42P01') return null;
+    if ((err as { code?: string })?.code === '42P01') throw new ConflictQueueUnavailableError();
     throw err;
   }
-}
-
-function freeLabel(label: string, used: Set<string>): string {
-  const base = label.slice(0, 44);
-  let n = 2;
-  while (used.has(`${base}-v${n}`.toLowerCase())) n++;
-  return `${base}-v${n}`;
 }
 
 async function createDrawing(sql: TransactionSql, inc: IncomingRevision, label: string): Promise<ResolutionResult> {
