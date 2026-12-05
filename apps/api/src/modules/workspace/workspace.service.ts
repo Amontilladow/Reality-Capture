@@ -24,8 +24,6 @@ export interface WorkspacePreferences {
   timezone: string | null;
   clockFormat: '12h' | '24h' | 'auto';
   perspective: 'management' | 'engineer' | 'auto';
-  /** Minutes before a timed item to remind the person; null = reminders off. */
-  reminderLeadMinutes: number | null;
 }
 
 const MANAGEMENT_ROLES = new Set([
@@ -161,7 +159,6 @@ export class WorkspaceService {
       timezone: isValidTimeZone(p.timezone) ? p.timezone : null,
       clockFormat: p.clockFormat === '12h' || p.clockFormat === '24h' ? p.clockFormat : 'auto',
       perspective: p.dashboardPerspective === 'management' || p.dashboardPerspective === 'engineer' ? p.dashboardPerspective : 'auto',
-      reminderLeadMinutes: typeof p.reminderLeadMinutes === 'number' && p.reminderLeadMinutes > 0 ? p.reminderLeadMinutes : null,
     };
     return { ...prefs, defaultPerspective: MANAGEMENT_ROLES.has(companyRole ?? '') ? 'management' : 'engineer' };
   }
@@ -174,7 +171,6 @@ export class WorkspaceService {
     }
     if (dto.clockFormat !== undefined) patch.clockFormat = dto.clockFormat;
     if (dto.perspective !== undefined) patch.dashboardPerspective = dto.perspective;
-    if (dto.reminderLeadMinutes !== undefined) patch.reminderLeadMinutes = dto.reminderLeadMinutes;
     await this.db.withTenant(companyId, (sql) => sql`
       UPDATE users SET preferences = preferences || ${sql.json(patch as never)}, updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}
@@ -196,14 +192,15 @@ export class WorkspaceService {
     return this.db.withTenant(companyId, (sql) => sql`
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
-             t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at
+             t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
+             t.color, t.pinned, t.remind_minutes
       FROM user_tasks t
       LEFT JOIN projects p ON p.id = t.project_id
       WHERE t.company_id = ${companyId} AND t.user_id = ${userId}
         AND (${q.status ?? null}::text IS NULL OR t.status = ${q.status ?? null})
         AND (${q.kind ?? null}::text IS NULL OR t.kind = ${q.kind ?? null})
         AND (${q.projectId ?? null}::uuid IS NULL OR t.project_id = ${q.projectId ?? null})
-      ORDER BY (t.status = 'done'), t.due_date NULLS LAST, t.due_time NULLS LAST, t.created_at DESC
+      ORDER BY (t.status = 'done'), t.pinned DESC, t.due_date NULLS LAST, t.due_time NULLS LAST, t.created_at DESC
       LIMIT 500
     `);
   }
@@ -214,11 +211,12 @@ export class WorkspaceService {
       const status = dto.status ?? 'todo';
       const [row] = await sql`
         INSERT INTO user_tasks (company_id, user_id, project_id, kind, title, description, notes, due_date, due_time,
-                                priority, status, completed_at, linked_type, linked_id)
+                                priority, status, completed_at, linked_type, linked_id, color, pinned, remind_minutes)
         VALUES (${companyId}, ${userId}, ${dto.projectId ?? null}, ${dto.kind ?? 'task'}, ${dto.title.trim()},
                 ${dto.description ?? null}, ${dto.notes ?? null}, ${dto.dueDate ?? null}, ${dto.dueTime ?? null},
                 ${dto.priority ?? 'medium'}, ${status}, ${status === 'done' ? sql`NOW()` : null},
-                ${dto.linkedType ?? null}, ${dto.linkedId ?? null})
+                ${dto.linkedType ?? null}, ${dto.linkedId ?? null},
+                ${dto.color ?? null}, ${dto.pinned ?? false}, ${dto.remindMinutes ?? null})
         RETURNING id
       `;
       return this.getTask(sql, companyId, userId, row.id);
@@ -241,6 +239,9 @@ export class WorkspaceService {
           due_date    = CASE WHEN ${has('dueDate')} THEN ${dto.dueDate ?? null}::date ELSE due_date END,
           due_time    = CASE WHEN ${has('dueTime')} THEN ${dto.dueTime ?? null}::time ELSE due_time END,
           priority    = CASE WHEN ${has('priority')} THEN ${dto.priority ?? 'medium'} ELSE priority END,
+          color       = CASE WHEN ${has('color')} THEN ${dto.color ?? null} ELSE color END,
+          pinned      = CASE WHEN ${has('pinned')} THEN ${dto.pinned ?? false} ELSE pinned END,
+          remind_minutes = CASE WHEN ${has('remindMinutes')} THEN ${dto.remindMinutes ?? null}::smallint ELSE remind_minutes END,
           project_id  = CASE WHEN ${has('projectId')} THEN ${dto.projectId ?? null}::uuid ELSE project_id END,
           status      = CASE WHEN ${has('status')} THEN ${dto.status ?? 'todo'} ELSE status END,
           completed_at = CASE WHEN ${has('status')} THEN (CASE WHEN ${dto.status ?? null} = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END) ELSE completed_at END,
@@ -264,7 +265,8 @@ export class WorkspaceService {
     const [row] = await sql`
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
-             t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at
+             t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
+             t.color, t.pinned, t.remind_minutes
       FROM user_tasks t LEFT JOIN projects p ON p.id = t.project_id
       WHERE t.id = ${id} AND t.company_id = ${companyId} AND t.user_id = ${userId}
     `;
