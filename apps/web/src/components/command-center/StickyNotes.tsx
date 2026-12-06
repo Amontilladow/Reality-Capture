@@ -1,23 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { usePreferences, useToday } from './hooks';
 import {
   listMyTasks, createMyTask, updateMyTask, deleteMyTask,
   type NoteColor, type UserTask, type UserTaskInput,
 } from '../../lib/workspace.api';
 import { apiErrorMessage } from '../../lib/api';
 import { showToast } from '../../store/toast.store';
-import { addDays, isOverdue, dueLabel } from './note-dates';
-import { disablePush, enablePush, getPushPublicKey, getPushState } from '../../lib/push';
+import { CARD_H, CARD_W, DECK_HEIGHT, DECK_TOP, MAX_IN_DECK, cardPose, fanStep } from './deck-layout';
 
-// Sticky notes: the person's own quick tasks and reminders (the same personal
-// tasks as "My tasks"), shown as paper notes. Each note can be coloured,
-// pinned, edited, postponed, completed or deleted, and can carry an optional
-// reminder. Notes belong to the signed-in user and are stored on the server,
-// so they follow the person across sessions and devices. A reminder arrives
-// in the notification bell and, if browser alerts are switched on, as a
-// browser or phone notification.
+// Sticky notes: quick personal notes kept on the server for the signed-in
+// person, so they follow them across sessions and devices. They are
+// standalone: a note made here has no date, no calendar entry and no
+// reminder. Shown as a pile that fans out like a deck of cards when the
+// pointer comes over it (or on a tap, or with the keyboard); the note under
+// the pointer stands up and tilts towards the cursor, and its neighbours
+// ripple aside.
 
 const PAPER: Record<NoteColor, { fill: string; edge: string; label: string }> = {
   yellow: { fill: '#F7E987', edge: '#E3CF4B', label: 'Yellow' },
@@ -29,158 +27,65 @@ const PAPER: Record<NoteColor, { fill: string; edge: string; label: string }> = 
 };
 const COLORS = Object.keys(PAPER) as NoteColor[];
 const INK = '#2B2A1F';
-const SOFT_SHADOW = '0 2px 4px rgba(20,24,38,0.12), 0 8px 16px rgba(20,24,38,0.10)';
-const VISIBLE = 12;
+const SHADOW = '0 2px 4px rgba(20,24,38,0.12), 0 8px 16px rgba(20,24,38,0.10)';
+const SHADOW_LIFTED = '0 4px 8px rgba(20,24,38,0.14), 0 20px 32px rgba(20,24,38,0.18)';
+const EASE = 'transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms ease';
 
-const REMIND_OPTIONS: Array<{ value: number; label: string }> = [
-  { value: 5, label: '5 minutes before' },
-  { value: 10, label: '10 minutes before' },
-  { value: 15, label: '15 minutes before' },
-  { value: 30, label: '30 minutes before' },
-  { value: 60, label: '1 hour before' },
-  { value: 120, label: '2 hours before' },
-  { value: 1440, label: '1 day before' },
-];
-
-// ── Dates ───────────────────────────────────────────────────────────────────
-
-function addHour(date: string, time: string): { date: string; time: string } {
-  const [h, m] = time.split(':').map(Number);
-  const total = h * 60 + m + 60;
-  const days = Math.floor(total / 1440);
-  const mins = total % 1440;
-  return {
-    date: days ? addDays(date, days) : date,
-    time: `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`,
-  };
-}
-
-function nowTime(timeZone?: string | null): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timeZone ?? undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
-  return parts.replace('.', ':');
-}
-
-function wallMinutes(date: string, time: string): number {
-  const [y, m, d] = date.split('-').map(Number);
-  const [h, mi] = time.split(':').map(Number);
-  return Date.UTC(y, m - 1, d, h, mi) / 60_000;
-}
-
-// ── Browser alerts ──────────────────────────────────────────────────────────
-
-type AlertState = 'unsupported' | 'blocked' | 'off' | 'push' | 'tab';
-
-/**
- * "Notify me in this browser". When the deployment has push set up, the
- * server sends the reminder to the device, even with M4OS closed. Without it,
- * a reminder still shows as a browser notification while M4OS is open in a tab.
- */
-function useBrowserAlerts() {
-  const supported = typeof window !== 'undefined' && 'Notification' in window;
-  const keyQuery = useQuery({ queryKey: ['push-public-key'], queryFn: getPushPublicKey, staleTime: 60 * 60_000, enabled: supported, retry: false });
-  const [state, setState] = useState<AlertState>(supported ? 'off' : 'unsupported');
-
-  useEffect(() => {
-    if (!supported) return;
-    if (Notification.permission === 'denied') { setState('blocked'); return; }
-    if (!keyQuery.isSuccess && !keyQuery.isError) return;
-    const base: AlertState = Notification.permission === 'granted' ? 'tab' : 'off';
-    if (!keyQuery.data) { setState(base); return; }
-    getPushState(keyQuery.data).then((s) => setState(s === 'on' ? 'push' : base)).catch(() => setState(base));
-  }, [supported, keyQuery.isSuccess, keyQuery.isError, keyQuery.data]);
-
-  async function enable() {
-    try {
-      if (keyQuery.data) {
-        const s = await enablePush(keyQuery.data).catch(() => null);
-        if (s === 'on') { setState('push'); return; }
-      }
-      const permission = await Notification.requestPermission();
-      setState(permission === 'granted' ? 'tab' : permission === 'denied' ? 'blocked' : 'off');
-    } catch (e) {
-      showToast(apiErrorMessage(e), 'danger');
-    }
-  }
-  async function disable() {
-    if (state === 'push') await disablePush();
-    setState(Notification.permission === 'granted' ? 'tab' : 'off');
-  }
-  return { state, enable, disable };
-}
-
-/** While M4OS is open, show a browser notification when a note comes within its reminder window. */
-function useTabAlerts(active: boolean, notes: UserTask[], timeZone?: string | null) {
-  useEffect(() => {
-    if (!active) return undefined;
-    const check = () => {
-      const local = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? undefined, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-        .formatToParts(new Date());
-      const p = Object.fromEntries(local.map((x) => [x.type, x.value]));
-      const nowMin = wallMinutes(`${p.year}-${p.month}-${p.day}`, `${p.hour}:${p.minute}`);
-      for (const n of notes) {
-        if (n.status === 'done' || !n.remindMinutes || !n.dueDate || !n.dueTime) continue;
-        const diff = wallMinutes(n.dueDate, n.dueTime) - nowMin;
-        if (diff > n.remindMinutes || diff < -5) continue;
-        const key = `m4os-note-alert:${n.id}:${n.dueDate} ${n.dueTime}`;
-        try {
-          if (localStorage.getItem(key)) continue;
-          localStorage.setItem(key, '1');
-        } catch { /* storage unavailable: show it anyway, once per check */ }
-        new Notification(diff > 0 ? `In ${diff} min: ${n.title}` : `Due now: ${n.title}`, { body: `Sticky note · ${n.dueTime}`, tag: `note-${n.id}` });
-      }
-    };
-    check();
-    const id = window.setInterval(check, 30_000);
-    return () => window.clearInterval(id);
-  }, [active, notes, timeZone]);
-}
-
-// ── Component ───────────────────────────────────────────────────────────────
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 interface Draft {
   id?: string;
   title: string;
   notes: string;
-  dueDate: string;
-  dueTime: string;
   priority: UserTask['priority'];
   color: NoteColor;
   pinned: boolean;
-  remindMinutes: number | null;
+  hasDate: boolean;
+  clearDate: boolean;
 }
 
-const blank = (title = ''): Draft => ({ title, notes: '', dueDate: '', dueTime: '', priority: 'medium', color: 'yellow', pinned: false, remindMinutes: null });
+const blank = (title = ''): Draft => ({ title, notes: '', priority: 'medium', color: 'yellow', pinned: false, hasDate: false, clearDate: false });
 const fromTask = (t: UserTask): Draft => ({
-  id: t.id, title: t.title, notes: t.notes ?? '', dueDate: t.dueDate ?? '', dueTime: t.dueTime ?? '',
-  priority: t.priority, color: t.color ?? 'yellow', pinned: t.pinned, remindMinutes: t.remindMinutes,
+  id: t.id, title: t.title, notes: t.notes ?? '', priority: t.priority, color: t.color ?? 'yellow', pinned: t.pinned,
+  hasDate: Boolean(t.dueDate), clearDate: false,
 });
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(840);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    setWidth(el.clientWidth || 840);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth || 840));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 export function StickyNotes() {
   const qc = useQueryClient();
-  const today = useToday();
-  const { timeZone, prefs, update: updatePrefs } = usePreferences();
   const tasks = useQuery({ queryKey: ['me', 'tasks'], queryFn: () => listMyTasks() });
-  const alerts = useBrowserAlerts();
   const [quick, setQuick] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [view, setView] = useState<'deck' | 'grid'>('deck');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<number | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const [menu, setMenu] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [now, setNow] = useState(() => nowTime(timeZone));
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(nowTime(timeZone)), 30_000);
-    return () => window.clearInterval(id);
-  }, [timeZone]);
+  const [deckRef, width] = useWidth<HTMLDivElement>();
+  const lastPointer = useRef<string>('mouse');
 
   const all = useMemo(() => tasks.data ?? [], [tasks.data]);
-  const open = useMemo(() => all.filter((n) => n.status !== 'done'), [all]);
   const done = useMemo(() => all.filter((n) => n.status === 'done'), [all]);
-  useTabAlerts(alerts.state === 'tab', open, timeZone);
+  const notes = useMemo(() => all.filter((n) => n.status !== 'done').sort((a, b) =>
+    Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt)), [all]);
+  const inDeck = notes.slice(0, MAX_IN_DECK);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['me'] });
   const onError = (e: unknown) => { showToast(apiErrorMessage(e), 'danger'); refresh(); };
-
   const create = useMutation({ mutationFn: (b: UserTaskInput & { title: string }) => createMyTask(b), onSuccess: refresh, onError });
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: string; body: UserTaskInput }) => updateMyTask(id, body),
@@ -194,19 +99,14 @@ export function StickyNotes() {
   });
   const remove = useMutation({ mutationFn: (id: string) => deleteMyTask(id), onSuccess: refresh, onError });
 
-  const sorted = useMemo(() => [...open].sort((a, b) =>
-    Number(b.pinned) - Number(a.pinned)
-    || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
-    || (a.dueTime ?? '99:99').localeCompare(b.dueTime ?? '99:99')
-    || b.createdAt.localeCompare(a.createdAt)), [open]);
-  const shown = showAll ? sorted : sorted.slice(0, VISIBLE);
-
-  // A reminder is read in the person's saved time zone, so make sure one is saved.
-  function ensureZone(d: Draft) {
-    if (d.remindMinutes && !prefs?.timezone) {
-      try { updatePrefs({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }); } catch { /* the server falls back to UTC */ }
-    }
-  }
+  // On touch there is no hover: the first tap fans the deck out, and a tap
+  // elsewhere closes it again.
+  useEffect(() => {
+    if (!open || lastPointer.current === 'mouse') return undefined;
+    const close = (e: globalThis.PointerEvent) => { if (!deckRef.current?.contains(e.target as Node)) { setOpen(false); setActive(null); } };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open, deckRef]);
 
   function submitQuick() {
     const title = quick.trim();
@@ -218,32 +118,10 @@ export function StickyNotes() {
   function save(d: Draft) {
     const title = d.title.trim();
     if (!title) return;
-    const timed = Boolean(d.dueDate && d.dueTime);
-    const body: UserTaskInput = {
-      title,
-      notes: d.notes.trim() || null,
-      dueDate: d.dueDate || null,
-      dueTime: d.dueDate && d.dueTime ? d.dueTime : null,
-      priority: d.priority,
-      color: d.color,
-      pinned: d.pinned,
-      remindMinutes: timed ? d.remindMinutes : null,
-      kind: timed ? 'reminder' : 'task',
-    };
-    ensureZone(d);
-    if (d.id) patch.mutate({ id: d.id, body }); else create.mutate({ ...body, title });
+    const body: UserTaskInput = { title, notes: d.notes.trim() || null, priority: d.priority, color: d.color, pinned: d.pinned };
+    if (d.clearDate) Object.assign(body, { dueDate: null, dueTime: null, remindMinutes: null, kind: 'task' as const });
+    if (d.id) patch.mutate({ id: d.id, body }); else create.mutate({ ...body, title, kind: 'task' });
     setDraft(null);
-  }
-
-  function postpone(n: UserTask, to: 'hour' | 'tomorrow' | 'week') {
-    setMenu(null);
-    if (to === 'hour' && n.dueDate && n.dueTime) {
-      const next = addHour(n.dueDate, n.dueTime);
-      patch.mutate({ id: n.id, body: { dueDate: next.date, dueTime: next.time } });
-    } else {
-      patch.mutate({ id: n.id, body: { dueDate: addDays(today, to === 'week' ? 7 : 1) } });
-    }
-    showToast(to === 'hour' ? 'Moved one hour later' : to === 'week' ? 'Moved to next week' : 'Moved to tomorrow', 'success');
   }
 
   function complete(n: UserTask) {
@@ -251,25 +129,43 @@ export function StickyNotes() {
     showToast(`Done: ${n.title}`, 'success');
   }
 
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (view !== 'deck' || inDeck.length === 0) return;
+    if (e.key === 'Escape') { setOpen(false); setActive(null); return; }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const next = Math.min(Math.max((active ?? 0) + (e.key === 'ArrowRight' ? 1 : -1), 0), inDeck.length - 1);
+    setOpen(true);
+    setActive(next);
+    deckRef.current?.querySelector<HTMLElement>(`[data-note-index="${next}"] [data-note-title]`)?.focus();
+  }
+
+  const step = fanStep(width, inDeck.length);
+  const cardHandlers = {
+    confirmingId: confirmDelete,
+    onConfirm: setConfirmDelete,
+    onComplete: complete,
+    onPin: (x: UserTask) => patch.mutate({ id: x.id, body: { pinned: !x.pinned } }),
+    onEdit: (x: UserTask) => setDraft(fromTask(x)),
+    onDelete: (x: UserTask) => remove.mutate(x.id),
+  };
+
   return (
     <section className="panel p-6 space-y-4" aria-label="Sticky notes">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-ink-100">Sticky notes</h2>
-          <p className="text-xs text-ink-500">{open.length === 0 ? 'Jot something down.' : `${open.length} open ${open.length === 1 ? 'note' : 'notes'}`}</p>
+          <p className="text-xs text-ink-500">{notes.length === 0 ? 'Jot something down.' : `${notes.length} open ${notes.length === 1 ? 'note' : 'notes'}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {alerts.state === 'off' && (
-            <button type="button" onClick={alerts.enable} className="h-8 px-4 rounded-lg border border-ink-100/10 text-xs text-ink-300 hover:text-ink-100">
-              Turn on browser alerts
-            </button>
+          {notes.length > 1 && (
+            <div role="radiogroup" aria-label="Notes layout" className="inline-flex rounded-full border border-ink-100/15">
+              {(['deck', 'grid'] as const).map((v) => (
+                <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => { setView(v); setOpen(false); setActive(null); }}
+                  className={`h-8 px-4 rounded-full text-xs font-medium capitalize ${view === v ? 'bg-ink-100 text-base-950' : 'text-ink-300 hover:text-ink-100'}`}>{v}</button>
+              ))}
+            </div>
           )}
-          {(alerts.state === 'push' || alerts.state === 'tab') && (
-            <button type="button" onClick={alerts.disable} className="h-8 px-4 rounded-lg border border-ink-100/10 text-xs text-ink-300 hover:text-ink-100" aria-label="Browser alerts are on. Turn off">
-              Browser alerts on
-            </button>
-          )}
-          {alerts.state === 'blocked' && <span className="text-xs text-ink-500">Alerts are blocked in this browser</span>}
           <button type="button" onClick={() => setDraft(blank())} className="btn-primary">+ New note</button>
         </div>
       </div>
@@ -278,7 +174,7 @@ export function StickyNotes() {
         <input
           value={quick}
           onChange={(e) => setQuick(e.target.value)}
-          placeholder="Jot a note or reminder, press Enter"
+          placeholder="Jot a note, press Enter"
           aria-label="Quick note"
           maxLength={300}
           className="h-10 flex-1 min-w-0 px-4 rounded-lg border border-ink-100/10 bg-transparent text-sm text-ink-100 placeholder:text-ink-500 focus:outline-none focus:border-ink-100/40"
@@ -290,91 +186,43 @@ export function StickyNotes() {
         <p className="text-sm text-danger">Couldn't load your notes.</p>
       ) : tasks.isLoading ? (
         <p className="text-sm text-ink-500">Loading…</p>
-      ) : shown.length === 0 ? (
+      ) : notes.length === 0 ? (
         <div className="rounded-lg border border-dashed border-ink-100/15 p-6 text-center text-sm text-ink-500">
-          No notes yet. Type above and press Enter, or use New note to set a date, colour and reminder.
+          No notes yet. Type above and press Enter, or use New note to pick a colour and priority.
+        </div>
+      ) : view === 'deck' ? (
+        <div
+          ref={deckRef}
+          role="group"
+          aria-label="Sticky notes deck. Use the left and right arrow keys to move between notes."
+          className="relative select-none"
+          style={{ height: DECK_HEIGHT, perspective: 900 }}
+          onPointerDown={(e) => { lastPointer.current = e.pointerType; }}
+          onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(true); }}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setOpen(false); setActive(null); } }}
+          onClickCapture={(e) => {
+            // First tap on touch fans the deck out instead of pressing a button under the finger.
+            if (!open && lastPointer.current !== 'mouse') { e.preventDefault(); e.stopPropagation(); setOpen(true); }
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) { setOpen(false); setActive(null); } }}
+          onKeyDown={onKeyDown}
+        >
+          <ul>
+            {inDeck.map((n, i) => (
+              <NoteCard key={n.id} note={n} index={i} deck={{ count: inDeck.length, open, active, step, onActive: setActive }} {...cardHandlers} />
+            ))}
+          </ul>
+          {notes.length > MAX_IN_DECK && (
+            <button type="button" onClick={() => setView('grid')} className="absolute right-0 bottom-0 text-xs font-medium text-blueprint hover:text-blueprint-hover">
+              +{notes.length - MAX_IN_DECK} more in Grid
+            </button>
+          )}
         </div>
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {shown.map((n, i) => {
-            const paper = PAPER[n.color ?? 'yellow'];
-            const overdue = isOverdue(n, today, now);
-            const label = dueLabel(n, today);
-            return (
-              <li
-                key={n.id}
-                className="relative rounded-sm p-4 pt-6 flex flex-col gap-2 transition-transform duration-200 motion-reduce:transition-none hover:-translate-y-1"
-                style={{ background: paper.fill, borderBottom: `4px solid ${paper.edge}`, color: INK, boxShadow: SOFT_SHADOW, rotate: `${i % 2 === 0 ? -0.6 : 0.6}deg` }}
-              >
-                <button
-                  type="button"
-                  onClick={() => patch.mutate({ id: n.id, body: { pinned: !n.pinned } })}
-                  aria-label={n.pinned ? `Unpin ${n.title}` : `Pin ${n.title}`}
-                  aria-pressed={n.pinned}
-                  className="absolute top-2 right-2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-black/5"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill={n.pinned ? '#C92A2A' : 'none'} stroke={n.pinned ? '#C92A2A' : INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
-                  </svg>
-                </button>
-                <div className="flex items-start gap-2 pr-6">
-                  <button
-                    type="button"
-                    onClick={() => complete(n)}
-                    aria-label={`Mark ${n.title} done`}
-                    className="mt-2 h-4 w-4 shrink-0 rounded-full border-2 hover:bg-black/10"
-                    style={{ borderColor: INK }}
-                  />
-                  <button type="button" onClick={() => setDraft(fromTask(n))} className="text-left text-base font-semibold leading-snug break-words" aria-label={`Edit ${n.title}`}>
-                    {n.title}
-                  </button>
-                </div>
-                {n.notes && (
-                  <p className="text-sm whitespace-pre-line break-words" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.notes}</p>
-                )}
-                <div className="mt-auto flex flex-wrap items-center gap-2 text-xs">
-                  {label && (
-                    <span className="inline-flex items-center gap-2 font-medium" style={overdue ? { color: '#B42318' } : undefined}>
-                      {overdue ? 'Overdue · ' : ''}{label}
-                    </span>
-                  )}
-                  {n.priority === 'critical' || n.priority === 'high' ? (
-                    <span className="font-semibold uppercase tracking-wide" style={{ color: n.priority === 'critical' ? '#B42318' : '#9A4B07' }}>{n.priority}</span>
-                  ) : n.priority === 'low' ? (
-                    <span className="uppercase tracking-wide opacity-60">low</span>
-                  ) : null}
-                  {n.remindMinutes ? <span title={`Reminder ${n.remindMinutes} min before`} aria-label="Has a reminder">🔔</span> : null}
-                </div>
-                <div className="flex items-center gap-2 text-xs relative">
-                  <button type="button" onClick={() => setMenu(menu === n.id ? null : n.id)} aria-expanded={menu === n.id} aria-label={`Postpone ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Postpone</button>
-                  <button type="button" onClick={() => setDraft(fromTask(n))} aria-label={`Open details for ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Edit</button>
-                  {confirmDelete === n.id ? (
-                    <span className="inline-flex items-center gap-2">
-                      <button type="button" onClick={() => { remove.mutate(n.id); setConfirmDelete(null); }} className="h-8 px-2 rounded font-semibold" style={{ color: '#B42318' }} aria-label={`Confirm delete ${n.title}`}>Delete</button>
-                      <button type="button" onClick={() => setConfirmDelete(null)} className="h-8 px-2 rounded hover:bg-black/5">Keep</button>
-                    </span>
-                  ) : (
-                    <button type="button" onClick={() => setConfirmDelete(n.id)} aria-label={`Delete ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Delete</button>
-                  )}
-                  {menu === n.id && (
-                    <div role="menu" className="absolute left-0 bottom-10 z-10 w-48 rounded-lg p-2 flex flex-col text-sm" style={{ background: '#FFFEF7', color: INK, boxShadow: SOFT_SHADOW }}>
-                      {n.dueDate && n.dueTime && <button role="menuitem" type="button" onClick={() => postpone(n, 'hour')} className="h-8 px-2 text-left rounded hover:bg-black/5">In 1 hour</button>}
-                      <button role="menuitem" type="button" onClick={() => postpone(n, 'tomorrow')} className="h-8 px-2 text-left rounded hover:bg-black/5">Tomorrow</button>
-                      <button role="menuitem" type="button" onClick={() => postpone(n, 'week')} className="h-8 px-2 text-left rounded hover:bg-black/5">Next week</button>
-                      <button role="menuitem" type="button" onClick={() => { setMenu(null); setDraft(fromTask(n)); }} className="h-8 px-2 text-left rounded hover:bg-black/5">Pick a date…</button>
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
+          {notes.map((n) => <NoteCard key={n.id} note={n} index={0} {...cardHandlers} />)}
         </ul>
-      )}
-
-      {sorted.length > VISIBLE && (
-        <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs font-medium text-blueprint hover:text-blueprint-hover">
-          {showAll ? 'Show fewer' : `Show all ${sorted.length} notes`}
-        </button>
       )}
 
       {done.length > 0 && (
@@ -395,26 +243,137 @@ export function StickyNotes() {
         </div>
       )}
 
-      <NoteEditor draft={draft} today={today} onClose={() => setDraft(null)} onSave={save} />
+      <NoteEditor draft={draft} onClose={() => setDraft(null)} onSave={save} />
     </section>
+  );
+}
+
+// ── One note ────────────────────────────────────────────────────────────────
+
+interface DeckState { count: number; open: boolean; active: number | null; step: number; onActive: (i: number | null) => void }
+
+function NoteCard({
+  note: n, index, deck, confirmingId, onConfirm, onComplete, onPin, onEdit, onDelete,
+}: {
+  note: UserTask; index: number; deck?: DeckState; confirmingId: string | null;
+  onConfirm: (id: string | null) => void; onComplete: (n: UserTask) => void; onPin: (n: UserTask) => void;
+  onEdit: (n: UserTask) => void; onDelete: (n: UserTask) => void;
+}) {
+  const paper = PAPER[n.color ?? 'yellow'];
+  const ref = useRef<HTMLLIElement>(null);
+  const still = reducedMotion();
+  const pose = deck ? cardPose(index, deck.count, deck.open, deck.active, deck.step) : null;
+  const lifted = deck ? deck.open && deck.active === index : false;
+  const confirming = confirmingId === n.id;
+
+  // The note under the pointer tilts towards the cursor. Written straight to
+  // CSS variables so moving the mouse does not re-render anything.
+  function tilt(e: PointerEvent<HTMLLIElement>) {
+    if (!deck || still || e.pointerType !== 'mouse' || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    ref.current.style.setProperty('--tilt-x', `${(px * 10).toFixed(2)}deg`);
+    ref.current.style.setProperty('--tilt-y', `${(-py * 8).toFixed(2)}deg`);
+  }
+  function untilt() {
+    ref.current?.style.setProperty('--tilt-x', '0deg');
+    ref.current?.style.setProperty('--tilt-y', '0deg');
+  }
+
+  const style: CSSProperties = {
+    background: paper.fill,
+    borderBottom: `4px solid ${paper.edge}`,
+    color: INK,
+    boxShadow: lifted ? SHADOW_LIFTED : SHADOW,
+  };
+  if (deck && pose) {
+    Object.assign(style, {
+      position: 'absolute',
+      top: DECK_TOP,
+      left: `calc(50% - ${CARD_W / 2}px)`,
+      width: CARD_W,
+      height: CARD_H,
+      zIndex: pose.z,
+      transform: `translate(${pose.x}px, ${pose.y}px) rotate(${pose.rotate}deg) scale(${pose.scale}) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg))`,
+      transition: still ? 'none' : EASE,
+      transformStyle: 'preserve-3d',
+    } satisfies CSSProperties);
+  } else {
+    style.minHeight = 176;
+  }
+
+  return (
+    <li
+      ref={ref}
+      data-note-index={index}
+      className="relative rounded-sm p-4 pt-6 flex flex-col gap-2 overflow-hidden"
+      style={style}
+      onPointerEnter={(e) => { if (deck && e.pointerType === 'mouse') deck.onActive(index); }}
+      onPointerMove={tilt}
+      onPointerLeave={untilt}
+      onFocus={() => deck?.onActive(index)}
+    >
+      <button
+        type="button"
+        onClick={() => onPin(n)}
+        aria-label={n.pinned ? `Unpin ${n.title}` : `Pin ${n.title}`}
+        aria-pressed={n.pinned}
+        className="absolute top-2 right-2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-black/5"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill={n.pinned ? '#C92A2A' : 'none'} stroke={n.pinned ? '#C92A2A' : INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
+        </svg>
+      </button>
+      <div className="flex items-start gap-2 pr-6">
+        <button type="button" onClick={() => onComplete(n)} aria-label={`Mark ${n.title} done`} className="mt-2 h-4 w-4 shrink-0 rounded-full border-2 hover:bg-black/10" style={{ borderColor: INK }} />
+        <button
+          type="button"
+          data-note-title
+          onClick={() => onEdit(n)}
+          aria-label={`Edit ${n.title}`}
+          className="text-left text-base font-semibold leading-snug break-words"
+          style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+        >
+          {n.title}
+        </button>
+      </div>
+      {n.notes && (
+        <p className="text-sm whitespace-pre-line break-words" style={{ display: '-webkit-box', WebkitLineClamp: deck ? 3 : 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.notes}</p>
+      )}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold uppercase tracking-wide" style={{ color: n.priority === 'critical' ? '#B42318' : n.priority === 'high' ? '#9A4B07' : INK, opacity: n.priority === 'low' || n.priority === 'medium' ? 0.55 : 1 }}>
+          {n.priority}
+        </span>
+        <span className="inline-flex items-center gap-2">
+          {confirming ? (
+            <>
+              <button type="button" onClick={() => { onDelete(n); onConfirm(null); }} className="h-8 px-2 rounded font-semibold" style={{ color: '#B42318' }} aria-label={`Confirm delete ${n.title}`}>Delete</button>
+              <button type="button" onClick={() => onConfirm(null)} className="h-8 px-2 rounded hover:bg-black/5">Keep</button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => onEdit(n)} aria-label={`Open details for ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Edit</button>
+              <button type="button" onClick={() => onConfirm(n.id)} aria-label={`Delete ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Delete</button>
+            </>
+          )}
+        </span>
+      </div>
+    </li>
   );
 }
 
 // ── Editor ──────────────────────────────────────────────────────────────────
 
-function NoteEditor({ draft, today, onClose, onSave }: { draft: Draft | null; today: string; onClose: () => void; onSave: (d: Draft) => void }) {
+function NoteEditor({ draft, onClose, onSave }: { draft: Draft | null; onClose: () => void; onSave: (d: Draft) => void }) {
   const [d, setD] = useState<Draft>(blank());
   useEffect(() => { if (draft) setD(draft); }, [draft]);
-  const timed = Boolean(d.dueDate && d.dueTime);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   const field = 'h-10 w-full px-4 rounded-lg border border-ink-100/10 bg-transparent text-sm text-ink-100 focus:outline-none focus:border-ink-100/40';
 
   return (
     <Modal open={Boolean(draft)} onClose={onClose} title={d.id ? 'Edit note' : 'New note'}>
-      <form
-        className="p-6 space-y-4 overflow-y-auto"
-        onSubmit={(e) => { e.preventDefault(); onSave(d); }}
-      >
+      <form className="p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(d); }}>
         <label className="block text-xs text-ink-300">
           Note
           <input autoFocus value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={300} required className={`${field} mt-2`} />
@@ -422,29 +381,6 @@ function NoteEditor({ draft, today, onClose, onSave }: { draft: Draft | null; to
         <label className="block text-xs text-ink-300">
           Details (optional)
           <textarea value={d.notes} onChange={(e) => set('notes', e.target.value)} rows={3} maxLength={5000} className={`${field} mt-2 h-auto py-2`} />
-        </label>
-        <div className="grid grid-cols-2 gap-4">
-          <label className="block text-xs text-ink-300">
-            Date
-            <input type="date" value={d.dueDate} min={d.id ? undefined : today} onChange={(e) => set('dueDate', e.target.value)} className={`${field} mt-2`} />
-          </label>
-          <label className="block text-xs text-ink-300">
-            Time
-            <input type="time" value={d.dueTime} onChange={(e) => set('dueTime', e.target.value)} disabled={!d.dueDate} className={`${field} mt-2 disabled:opacity-50`} />
-          </label>
-        </div>
-        <label className="block text-xs text-ink-300">
-          Reminder
-          <select
-            value={d.remindMinutes ?? 0}
-            onChange={(e) => set('remindMinutes', Number(e.target.value) || null)}
-            disabled={!timed}
-            className={`${field} mt-2 disabled:opacity-50`}
-          >
-            <option value={0}>No reminder</option>
-            {REMIND_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          {!timed && <span className="block mt-2 text-xs text-ink-500">Set a date and time to be reminded.</span>}
         </label>
         <fieldset>
           <legend className="text-xs text-ink-300">Priority</legend>
@@ -460,15 +396,20 @@ function NoteEditor({ draft, today, onClose, onSave }: { draft: Draft | null; to
           <div role="radiogroup" aria-label="Colour" className="mt-2 flex items-center gap-2">
             {COLORS.map((c) => (
               <button key={c} type="button" role="radio" aria-checked={d.color === c} aria-label={PAPER[c].label} onClick={() => set('color', c)}
-                className="h-8 w-8 rounded-full border-2"
-                style={{ background: PAPER[c].fill, borderColor: d.color === c ? INK : PAPER[c].edge }} />
+                className="h-8 w-8 rounded-full border-2" style={{ background: PAPER[c].fill, borderColor: d.color === c ? INK : PAPER[c].edge }} />
             ))}
           </div>
         </fieldset>
         <label className="flex items-center gap-2 text-sm text-ink-100">
           <input type="checkbox" checked={d.pinned} onChange={(e) => set('pinned', e.target.checked)} />
-          Pin to the top
+          Pin to the front
         </label>
+        {d.hasDate && (
+          <label className="flex items-center gap-2 text-sm text-ink-100">
+            <input type="checkbox" checked={d.clearDate} onChange={(e) => set('clearDate', e.target.checked)} />
+            Take this note off my calendar (removes its date and reminder)
+          </label>
+        )}
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg border border-ink-100/10 text-sm text-ink-300 hover:text-ink-100">Cancel</button>
           <button type="submit" className="btn-primary" disabled={!d.title.trim()}>{d.id ? 'Save' : 'Add note'}</button>
