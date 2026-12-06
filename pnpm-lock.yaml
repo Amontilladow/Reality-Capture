@@ -533,8 +533,6 @@ importers:
         specifier: ~5.3.3
         version: 5.3.3
 
-  apps/p2p-share: {}
-
   apps/web:
     dependencies:
       '@engineeringos/types':

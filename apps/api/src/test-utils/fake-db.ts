@@ -11,11 +11,13 @@ export function makeFakeDb(rules: FakeRule[] = []) {
       const out = rule ? (typeof rule.result === 'function' ? (rule.result as any)(values) : rule.result) : [];
       return Promise.resolve(out);
     };
+    sql.json = (v: unknown) => v;
     return fn(sql);
   };
   const db = {
     withTenant: (_c: string, fn: any) => run('tenant')(fn),
     withPlatformOwner: (fn: any) => run('owner')(fn),
+    withSystemBypass: (fn: any) => run('system')(fn),
     paginate: (rows: any[], page: number, perPage: number) => ({ data: rows, total: rows.length, page, perPage, totalPages: 1 }),
   };
   return { db: db as any, calls, rules };

@@ -195,6 +195,19 @@ services:
         sync: false
       - key: S3_PRESIGN_EXPIRES_IN
         value: 3600
+      # M4OS Share (/share): optional TURN relay for users behind strict
+      # firewalls (without it roughly 1 in 10 live transfers can't connect;
+      # stored shares are unaffected). Either SHARE_TURN_SECRET (coturn
+      # use-auth-secret) or SHARE_TURN_USERNAME + SHARE_TURN_CREDENTIAL.
+      # Example SHARE_TURN_URLS: turns:relay.example.com:443
+      - key: SHARE_TURN_URLS
+        sync: false
+      - key: SHARE_TURN_SECRET
+        sync: false
+      - key: SHARE_TURN_USERNAME
+        sync: false
+      - key: SHARE_TURN_CREDENTIAL
+        sync: false
       - key: STRIPE_SECRET_KEY
         value: sk_test_placeholder
       - key: STRIPE_WEBHOOK_SECRET
@@ -446,38 +459,6 @@ services:
         sync: false
       - key: S3_PRESIGN_EXPIRES_IN
         value: 3600
-
-  # ── M4OS Share (peer-to-peer file transfer + embeddable widget) ────────
-  # apps/p2p-share: zero-dependency Node signaling server. File bytes never
-  # pass through it (browser-to-browser WebRTC); it only relays encrypted
-  # handshake messages. Rooms live in memory, so keep this at ONE instance
-  # (no autoscaling) and on a paid plan (a sleeping free instance drops the
-  # open signaling streams). Custom domain: share.m4os.com (set in dashboard).
-  - type: web
-    name: m4os-share
-    runtime: node
-    plan: starter
-    region: oregon
-    rootDir: apps/p2p-share
-    buildCommand: echo "no build step"
-    startCommand: node server.js
-    healthCheckPath: /healthz
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NODE_VERSION
-        value: "22"
-      - key: TRUST_PROXY
-        value: "1"
-      - key: EMBED_ALLOWED_ORIGINS
-        value: "https://m4os.com https://www.m4os.com https://app.m4os.com"
-      # TURN relay for users behind strict NATs/firewalls (corporate site
-      # networks, some mobile carriers). Without it roughly 1 in 10 transfers
-      # cannot connect. Example: turns:turn.example.com:5349
-      - key: TURN_URLS
-        sync: false
-      - key: TURN_SECRET
-        sync: false
 
   # ── Frontend ─────────────────────────────────────────────────────────────
   - type: web
