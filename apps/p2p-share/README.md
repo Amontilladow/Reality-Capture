@@ -59,26 +59,16 @@ that page. Share links then look like `https://m4os.com/share#m4s=<room>.<key>`,
 and the widget on that page opens in receive mode automatically. The origin must
 be listed in `EMBED_ALLOWED_ORIGINS`.
 
-### React (apps/web)
+### Inside the M4OS web app
 
-```tsx
-import { useEffect, useRef } from 'react';
+`apps/web` already embeds it: the public page `/share` (`src/pages/SharePage.tsx`)
+uses `src/components/share/ShareWidget.tsx`, which loads `embed.js`, follows the
+app's light/dark toggle live, and makes share links open on `/share`. Set
+`VITE_SHARE_ORIGIN` to point the app at a different share service (defaults to
+`https://share.m4os.com`).
 
-export function ShareWidget({ theme = 'dark' }: { theme?: 'dark' | 'light' }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    const mount = () => (window as any).M4OSShare.mount(el, { theme, receiveBase: 'https://m4os.com/share' });
-    if ((window as any).M4OSShare) { const h = mount(); return () => h.destroy(); }
-    const s = Object.assign(document.createElement('script'), { src: 'https://share.m4os.com/embed.js', async: true });
-    let h: any;
-    s.onload = () => { h = mount(); };
-    document.head.append(s);
-    return () => h?.destroy();
-  }, [theme]);
-  return <div ref={ref} />;
-}
-```
+`mount()` returns a handle with `setTheme('light' | 'dark')` (no reload, so an
+active share survives) and `destroy()`.
 
 ### Events for platform integration
 

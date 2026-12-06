@@ -30,6 +30,7 @@ const PendingApproval = lazy(() => import('./pages/PendingApproval'));
 const RfiExternalPage = lazy(() => import('./pages/RfiExternalPage'));
 const ProgressReportExternalPage = lazy(() => import('./pages/ProgressReportExternalPage'));
 const DocumentExternalPage = lazy(() => import('./pages/DocumentExternalPage'));
+const SharePage = lazy(() => import('./pages/SharePage'));
 
 const ProjectList = lazy(() => import('./pages/ProjectList'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
@@ -159,6 +160,10 @@ export default function App() {
         <Route path="/rfi/external/:token" element={<RfiExternalPage />} />
         <Route path="/progress-report/:token" element={<ProgressReportExternalPage />} />
         <Route path="/documents/external/:token" element={<DocumentExternalPage />} />
+
+        {/* Peer-to-peer file transfer (apps/p2p-share widget); public so
+            recipients without an account can open share links. */}
+        <Route path="/share" element={<SharePage />} />
 
         {/* The 360 viewer and BIM viewer are full-bleed immersive views; no sidebar chrome */}
         <Route element={<ProtectedRoute />}>

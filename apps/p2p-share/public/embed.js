@@ -20,7 +20,8 @@
  *   m4os-share:transfer-complete { role, name?, size? }
  *   m4os-share:error           { message }
  *
- * Programmatic: window.M4OSShare.mount(element, options)
+ * Programmatic: var h = window.M4OSShare.mount(element, options);
+ *   h.setTheme('light' | 'dark');  h.destroy();
  */
 (function () {
   'use strict';
@@ -59,7 +60,19 @@
     iframe.loading = 'eager';
     iframe.style.cssText = 'width:100%;border:0;display:block;color-scheme:normal;height:' + minHeight + 'px';
     el.appendChild(iframe);
-    var handle = { element: el, iframe: iframe, destroy: function () { iframe.remove(); el.__m4osShare = null; } };
+    var handle = {
+      element: el,
+      iframe: iframe,
+      setTheme: function (t) {
+        if (iframe.contentWindow) iframe.contentWindow.postMessage({ source: 'm4os-share-host', type: 'theme', theme: t }, ORIGIN);
+      },
+      destroy: function () {
+        iframe.remove();
+        el.__m4osShare = null;
+        var i = frames.indexOf(handle);
+        if (i >= 0) frames.splice(i, 1);
+      },
+    };
     el.__m4osShare = handle;
     frames.push(handle);
     return handle;

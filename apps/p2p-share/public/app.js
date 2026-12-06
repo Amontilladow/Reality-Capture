@@ -27,6 +27,14 @@ function notifyParent(type, detail = {}) {
   if (window.parent !== window) window.parent.postMessage({ source: 'm4os-share', type, detail }, '*');
 }
 if (window.parent !== window) {
+  // Host pages can switch theme live (no reload, so an active share survives).
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data || e.data.source !== 'm4os-share-host') return;
+    if (e.data.type === 'theme') {
+      if (e.data.theme === 'light') document.documentElement.dataset.theme = 'light';
+      else delete document.documentElement.dataset.theme;
+    }
+  });
   new ResizeObserver(() => notifyParent('resize', { height: document.documentElement.scrollHeight }))
     .observe(document.body);
 }
