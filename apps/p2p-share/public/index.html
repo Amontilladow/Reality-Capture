@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>M4OS Share — send files directly, end-to-end encrypted</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="card" id="app" aria-live="polite">
+    <header class="head">
+      <div class="brand"><span class="dot" aria-hidden="true"></span>M4OS Share</div>
+      <div class="badge" title="Files go straight from browser to browser. Nothing is uploaded or stored.">Peer-to-peer · E2E encrypted</div>
+    </header>
+
+    <!-- Sender: pick -->
+    <section id="v-pick" hidden>
+      <label class="drop" id="drop" tabindex="0">
+        <input type="file" id="file-input" multiple hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <strong>Drop files here or click to choose</strong>
+        <span class="muted">No size limit. Files never touch a server.</span>
+      </label>
+    </section>
+
+    <!-- Sender: sharing -->
+    <section id="v-share" hidden>
+      <ul class="files" id="send-files"></ul>
+      <div class="link-row">
+        <input id="share-link" readonly aria-label="Share link">
+        <button id="copy-btn" class="btn primary">Copy link</button>
+        <button id="native-share-btn" class="btn" hidden>Share…</button>
+      </div>
+      <p class="note"><span class="pulse" aria-hidden="true"></span><span id="send-status">Waiting for someone to open the link. Keep this tab open: the link stops working when you close it.</span></p>
+      <ul class="peers" id="peers"></ul>
+      <button id="stop-btn" class="btn ghost">Stop sharing</button>
+    </section>
+
+    <!-- Receiver -->
+    <section id="v-receive" hidden>
+      <p class="note" id="recv-status"><span class="pulse" aria-hidden="true"></span><span id="recv-text">Connecting to the sender…</span></p>
+      <ul class="files" id="recv-files"></ul>
+      <div class="actions" id="recv-actions" hidden>
+        <button id="download-all" class="btn primary">Download all</button>
+      </div>
+    </section>
+
+    <!-- Errors -->
+    <section id="v-error" hidden>
+      <p class="error" id="error-text"></p>
+      <a class="btn" href="/" id="error-home">Share files instead</a>
+    </section>
+
+    <footer class="foot muted">Encrypted in your browser. The sender's tab must stay open until the download finishes.</footer>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
