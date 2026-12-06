@@ -58,6 +58,19 @@ describe('StickyNotes deck', () => {
     expect(transformOf('Order rebar')).toBe(closed);
   });
 
+  it('lights the deck and the lifted note while the pointer is over them', async () => {
+    renderIt();
+    await screen.findByRole('button', { name: 'Edit Pinned memo' });
+    const glow = () => deck().querySelector('div[aria-hidden="true"]') as HTMLElement;
+    expect(glow().style.opacity).toBe('0');
+    fireEvent.pointerEnter(deck(), { pointerType: 'mouse' });
+    fireEvent.pointerMove(deck(), { pointerType: 'mouse', clientX: 40, clientY: 30 });
+    expect(glow().style.opacity).toBe('1');
+    const li = screen.getByRole('button', { name: 'Edit Order rebar' }).closest('li') as HTMLElement;
+    fireEvent.pointerEnter(li, { pointerType: 'mouse' });
+    expect((li.querySelector('span[aria-hidden="true"]') as HTMLElement).style.opacity).toBe('1');
+  });
+
   it('walks between notes with the arrow keys', async () => {
     renderIt();
     const first = await screen.findByRole('button', { name: 'Edit Pinned memo' });

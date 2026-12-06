@@ -141,6 +141,8 @@ export function StickyNotes() {
   }
 
   const step = fanStep(width, inDeck.length);
+  // The glow takes the colour of the note under the pointer.
+  const glowColor = `${PAPER[(active !== null ? inDeck[active]?.color : null) ?? 'yellow'].fill}66`;
   const cardHandlers = {
     confirmingId: confirmDelete,
     onConfirm: setConfirmDelete,
@@ -198,6 +200,13 @@ export function StickyNotes() {
           className="relative select-none"
           style={{ height: DECK_HEIGHT, perspective: 900 }}
           onPointerDown={(e) => { lastPointer.current = e.pointerType; }}
+          onPointerMove={(e) => {
+            // The glow follows the cursor. CSS variables only, so no re-render per move.
+            if (e.pointerType !== 'mouse' || reducedMotion() || !deckRef.current) return;
+            const r = deckRef.current.getBoundingClientRect();
+            deckRef.current.style.setProperty('--glow-x', `${e.clientX - r.left}px`);
+            deckRef.current.style.setProperty('--glow-y', `${e.clientY - r.top}px`);
+          }}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(true); }}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setOpen(false); setActive(null); } }}
           onClickCapture={(e) => {
@@ -208,6 +217,15 @@ export function StickyNotes() {
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) { setOpen(false); setActive(null); } }}
           onKeyDown={onKeyDown}
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-2xl"
+            style={{
+              background: `radial-gradient(260px circle at var(--glow-x, 50%) var(--glow-y, 50%), ${glowColor}, transparent 70%)`,
+              opacity: open && !reducedMotion() ? 1 : 0,
+              transition: 'opacity 300ms ease',
+            }}
+          />
           <ul>
             {inDeck.map((n, i) => (
               <NoteCard key={n.id} note={n} index={i} deck={{ count: inDeck.length, open, active, step, onActive: setActive }} {...cardHandlers} />
@@ -275,6 +293,8 @@ function NoteCard({
     const py = (e.clientY - r.top) / r.height - 0.5;
     ref.current.style.setProperty('--tilt-x', `${(px * 10).toFixed(2)}deg`);
     ref.current.style.setProperty('--tilt-y', `${(-py * 8).toFixed(2)}deg`);
+    ref.current.style.setProperty('--sheen-x', `${((px + 0.5) * 100).toFixed(1)}%`);
+    ref.current.style.setProperty('--sheen-y', `${((py + 0.5) * 100).toFixed(1)}%`);
   }
   function untilt() {
     ref.current?.style.setProperty('--tilt-x', '0deg');
@@ -314,12 +334,23 @@ function NoteCard({
       onPointerLeave={untilt}
       onFocus={() => deck?.onActive(index)}
     >
+      {deck && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: 'radial-gradient(180px circle at var(--sheen-x, 50%) var(--sheen-y, 30%), rgba(255,255,255,0.45), transparent 65%)',
+            opacity: lifted && !still ? 1 : 0,
+            transition: 'opacity 200ms ease',
+          }}
+        />
+      )}
       <button
         type="button"
         onClick={() => onPin(n)}
         aria-label={n.pinned ? `Unpin ${n.title}` : `Pin ${n.title}`}
         aria-pressed={n.pinned}
-        className="absolute top-2 right-2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-black/5"
+        className="absolute top-2 right-2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-black/5 transition-transform duration-200 motion-reduce:transition-none hover:scale-110 hover:-rotate-12"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill={n.pinned ? '#C92A2A' : 'none'} stroke={n.pinned ? '#C92A2A' : INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
