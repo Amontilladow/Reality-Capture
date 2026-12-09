@@ -44,9 +44,9 @@ export class DatabaseService {
   // For the small, fixed set of queries that cannot be scoped to one
   // company_id because no company is known yet (login by email, password
   // reset/invitation-accept by token, company self-registration, the RFI
-  // external-access token lookup) or because the operation is a deliberate
+  // external-access token lookup, the stored-share link lookup) or because the operation is a deliberate
   // cross-tenant system scan by design (the overdue-issues cron, the
-  // screenshot-retention cron). Every one of these used to run as a plain
+  // screenshot-retention cron, the stored-share expiry cron). Every one of these used to run as a plain
   // this.db.query()/withTransaction() call, which only worked because the
   // app's runtime DB role was (accidentally) the table owner and so bypassed
   // RLS entirely; see migration 052's comment for the full history. Now

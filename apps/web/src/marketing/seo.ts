@@ -59,6 +59,7 @@ export const PRIVATE_PREFIXES = [
   '/rfi',
   '/progress-report',
   '/documents',
+  '/share',
   '/projects',
 ];
 
