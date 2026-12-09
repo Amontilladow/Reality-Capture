@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'crypto';
+import type { TransactionSql } from 'postgres';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
+import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
@@ -261,35 +263,40 @@ export class SiteDrawingsService {
     const offset = (page - 1) * perPage;
 
     return this.db.withTenant(companyId, async (sql) => {
-      const rows = await sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
-        SELECT d.*, r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
-               r.source_status_raw, r.issue_date, r.source_modified_at, r.last_verified_at, r.content_hash,
-               r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
-               r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
-               r.uploaded_by, r.document_classification, r.suitability_code, r.extraction_status,
-               r.extracted_fields_raw, r.import_batch_id, r.review_notes,
-               r.created_at AS revision_created_at, r.updated_at AS revision_updated_at, r.source_provider AS revision_source_provider,
-               count(*) OVER() AS full_count
-        FROM site_drawings d
-        LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
-        WHERE d.project_id = ${projectId}
-          AND (${filters.search ?? null}::text IS NULL OR d.search_vector @@ plainto_tsquery('english', ${filters.search ?? ''}))
-          AND (${filters.discipline ?? null}::text IS NULL OR d.discipline = ${filters.discipline ?? null})
-          AND (${filters.buildingOrZone ?? null}::text IS NULL OR d.building_or_zone = ${filters.buildingOrZone ?? null})
-          AND (${filters.floorOrLevel ?? null}::text IS NULL OR d.floor_or_level = ${filters.floorOrLevel ?? null})
-          AND (${filters.responsibleSubcontractor ?? null}::text IS NULL OR d.responsible_subcontractor = ${filters.responsibleSubcontractor ?? null})
-          AND (${filters.workflowStatus ?? null}::text IS NULL OR d.current_workflow_status = ${filters.workflowStatus ?? null})
-        ORDER BY d.drawing_number ASC
-        LIMIT ${perPage} OFFSET ${offset}
-      `;
-
-      const data = rows.map((row) => ({
-        ...toSiteDrawing(row),
-        currentRevision: row.revisionId ? toSiteDrawingRevisionFromJoin(row) : null,
-      }));
-      const total = rows.length > 0 ? Number(rows[0].fullCount) : 0;
+      // One row per LOGICAL drawing (project + normalised number): legacy registers can still hold several
+      // site_drawings rows for one number; they are grouped here (see logical-register.ts), never merged.
+      const groups = filterLogicalDrawings(
+        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null)), filters);
+      const total = groups.length;
+      const pageGroups = groups.slice(offset, offset + perPage);
+      if (pageGroups.length === 0) return { data: [], total };
+      const rows = await this.loadDrawingRows(sql, projectId, pageGroups.map((g) => g.representative.id));
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const data = pageGroups.map((g) => {
+        const row = byId.get(g.representative.id)!;
+        return {
+          ...toSiteDrawing(row),
+          currentRevision: row.revisionId ? toSiteDrawingRevisionFromJoin(row) : null,
+          ...(g.members.length > 1 ? { consolidatedRecordCount: g.members.length } : {}),
+        };
+      });
       return { data, total };
     });
+  }
+
+  private loadDrawingRows(sql: TransactionSql, projectId: string, ids: string[]) {
+    return sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
+      SELECT d.*, r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
+             r.source_status_raw, r.issue_date, r.source_modified_at, r.last_verified_at, r.content_hash,
+             r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
+             r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
+             r.uploaded_by, r.document_classification, r.suitability_code, r.extraction_status,
+             r.extracted_fields_raw, r.import_batch_id, r.review_notes,
+             r.created_at AS revision_created_at, r.updated_at AS revision_updated_at, r.source_provider AS revision_source_provider
+      FROM site_drawings d
+      LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
+      WHERE d.project_id = ${projectId} AND d.id = ANY(${ids}::uuid[])
+    `;
   }
 
   // Distinct discipline/building/floor values actually present, for filter
@@ -321,25 +328,11 @@ export class SiteDrawingsService {
       const [projectRow] = await sql<{ name: string; code: string | null }[]>`
         SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
       `;
-      const drawingRows = await sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
-        SELECT d.*, r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
-               r.source_status_raw, r.issue_date, r.source_modified_at, r.last_verified_at, r.content_hash,
-               r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
-               r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
-               r.uploaded_by, r.document_classification, r.suitability_code, r.extraction_status,
-               r.extracted_fields_raw, r.import_batch_id, r.review_notes,
-               r.created_at AS revision_created_at, r.updated_at AS revision_updated_at, r.source_provider AS revision_source_provider
-        FROM site_drawings d
-        LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
-        WHERE d.project_id = ${projectId}
-          AND (${filters.search ?? null}::text IS NULL OR d.search_vector @@ plainto_tsquery('english', ${filters.search ?? ''}))
-          AND (${filters.discipline ?? null}::text IS NULL OR d.discipline = ${filters.discipline ?? null})
-          AND (${filters.buildingOrZone ?? null}::text IS NULL OR d.building_or_zone = ${filters.buildingOrZone ?? null})
-          AND (${filters.floorOrLevel ?? null}::text IS NULL OR d.floor_or_level = ${filters.floorOrLevel ?? null})
-          AND (${filters.responsibleSubcontractor ?? null}::text IS NULL OR d.responsible_subcontractor = ${filters.responsibleSubcontractor ?? null})
-          AND (${filters.workflowStatus ?? null}::text IS NULL OR d.current_workflow_status = ${filters.workflowStatus ?? null})
-        ORDER BY d.drawing_number ASC
-      `;
+      const groups = filterLogicalDrawings(
+        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null)), filters);
+      const fetched = groups.length ? await this.loadDrawingRows(sql, projectId, groups.map((g) => g.representative.id)) : [];
+      const byId = new Map(fetched.map((r) => [r.id, r]));
+      const drawingRows = groups.map((g) => byId.get(g.representative.id)!);
       return [projectRow, drawingRows] as const;
     });
 
@@ -464,10 +457,20 @@ export class SiteDrawingsService {
 
   async listRevisions(companyId: string, projectId: string, drawingId: string): Promise<SiteDrawingRevision[]> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
-    const rows = await this.db.withTenant(companyId, sql => sql<SiteDrawingRevisionRow[]>`
-      SELECT * FROM site_drawing_revisions WHERE drawing_id = ${drawingId} AND project_id = ${projectId} ORDER BY created_at DESC
-    `);
-    return rows.map(r => toSiteDrawingRevision(r));
+    return this.db.withTenant(companyId, async (sql) => {
+      // History of the LOGICAL drawing: the revisions of every legacy row that shares this number are one history.
+      const group = await resolveLogicalGroup(sql, projectId, drawingId);
+      const ids = group?.memberDrawingIds ?? [drawingId];
+      const rows = await sql<SiteDrawingRevisionRow[]>`
+        SELECT * FROM site_drawing_revisions WHERE drawing_id = ANY(${ids}::uuid[]) AND project_id = ${projectId} ORDER BY created_at DESC
+      `;
+      const consolidated = (group?.memberDrawingIds.length ?? 1) > 1;
+      return rows.map((r) => {
+        const dto = toSiteDrawingRevision(r);
+        // Only the logical current revision may present as current; a legacy row's own "current" revision is history.
+        return consolidated && r.id !== group!.logicalCurrentRevisionId ? { ...dto, isSuperseded: true } : dto;
+      });
+    });
   }
 
   // Short-lived, scoped download link for an authenticated, authorized
@@ -501,6 +504,13 @@ export class SiteDrawingsService {
       SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}
     `);
     if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
+
+    // A revision kept as "current" by a legacy duplicate row, while another row of the same drawing number holds a
+    // newer current revision, is superseded for access purposes (view-only, watermarked) like any other history.
+    if (!revision.isSuperseded) {
+      const group = await this.db.withTenant(companyId, sql => resolveLogicalGroup(sql, projectId, revision.drawingId));
+      if (group && group.memberDrawingIds.length > 1 && group.logicalCurrentRevisionId !== revision.id) revision.isSuperseded = true;
+    }
 
     if (purpose === 'download' && revision.isSuperseded) {
       throw new ForbiddenException('This revision has been superseded and can no longer be downloaded through Reality Capture. View it in the browser, or open the current revision to download.');
@@ -794,27 +804,22 @@ export class SiteDrawingsService {
   }> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
-      const [counts] = await sql<{
-        total: string; currentAuthorized: string; superseded: string; underReview: string;
-        newlyReceived: string; requiringAttention: string;
-      }[]>`
-        SELECT
-          count(*) AS total,
-          count(*) FILTER (WHERE current_workflow_status IN ('APPROVED', 'APPROVED_FOR_CONSTRUCTION') AND NOT current_is_superseded) AS "currentAuthorized",
-          count(*) FILTER (WHERE current_is_superseded) AS superseded,
-          count(*) FILTER (WHERE current_workflow_status = 'UNDER_REVIEW') AS "underReview",
-          count(*) FILTER (WHERE created_at > now() - interval '7 days') AS "newlyReceived",
-          count(*) FILTER (WHERE current_workflow_status IN ('UNKNOWN', 'REJECTED', 'WITHDRAWN')) AS "requiringAttention"
-        FROM site_drawings WHERE project_id = ${projectId}
-      `;
+      const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null));
+      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      const counts = {
+        total: groups.length,
+        currentAuthorized: groups.filter((g) => ['APPROVED', 'APPROVED_FOR_CONSTRUCTION'].includes(g.representative.currentWorkflowStatus) && !g.representative.currentIsSuperseded).length,
+        superseded: groups.filter((g) => g.representative.currentIsSuperseded).length,
+        underReview: groups.filter((g) => g.representative.currentWorkflowStatus === 'UNDER_REVIEW').length,
+        newlyReceived: groups.filter((g) => g.firstCreatedAt.getTime() > weekAgo).length,
+        requiringAttention: groups.filter((g) => ['UNKNOWN', 'REJECTED', 'WITHDRAWN'].includes(g.representative.currentWorkflowStatus)).length,
+      };
       const [{ recentRevisionActivity }] = await sql<{ recentRevisionActivity: string }[]>`
         SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions
         WHERE project_id = ${projectId} AND created_at > now() - interval '7 days'
       `;
       return {
-        total: Number(counts.total), currentAuthorized: Number(counts.currentAuthorized), superseded: Number(counts.superseded),
-        underReview: Number(counts.underReview), newlyReceived: Number(counts.newlyReceived),
-        requiringAttention: Number(counts.requiringAttention), recentRevisionActivity: Number(recentRevisionActivity),
+        ...counts, recentRevisionActivity: Number(recentRevisionActivity),
       };
     });
   }

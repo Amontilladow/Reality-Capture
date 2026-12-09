@@ -41,6 +41,23 @@ function multi(results: unknown[]) {
   };
 }
 
+// A light register member (loadRegisterMembers projection) and its full joined row (loadDrawingRows).
+const member = (id: string, key: string, o: Record<string, unknown> = {}) => ({
+  id, numberKey: key, drawingNumber: key.toUpperCase(), createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
+  discipline: null, buildingOrZone: null, floorOrLevel: null, responsibleSubcontractor: null, currentWorkflowStatus: 'UNKNOWN',
+  currentIsSuperseded: false, currentRevisionId: `rev-${id}`, currentRevisionLabel: '00', currentRevisionCreatedAt: new Date('2026-01-01'), searchMatch: true, ...o,
+});
+const fullRow = (id: string, number: string, o: Record<string, unknown> = {}) => ({
+  id, companyId: 'company-1', projectId: 'project-1', drawingNumber: number, drawingTitle: 'T', discipline: null, buildingOrZone: null, floorOrLevel: null,
+  sourceProvider: 'internal', sourceFileId: `f-${id}`, sourceWebUrl: null, currentRevisionId: `rev-${id}`, currentWorkflowStatus: 'UNKNOWN',
+  currentIsSuperseded: false, createdBy: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+  revisionId: `rev-${id}`, revisionNumber: '00', revisionWorkflowStatus: 'UNKNOWN', sourceStatusRaw: null, issueDate: null, sourceModifiedAt: null,
+  lastVerifiedAt: null, contentHash: null, storageKey: 'k', sourceRevisionId: null, revisionSourceWebUrl: null, fileSizeBytes: 1, supersedesRevisionId: null,
+  isSuperseded: false, offlineEligibility: true, synchronizationStatus: 'NOT_APPLICABLE', uploadedBy: null, documentClassification: 'CONSTRUCTION',
+  suitabilityCode: null, extractionStatus: 'MANUAL', extractedFieldsRaw: null, importBatchId: null, reviewNotes: null,
+  revisionCreatedAt: '2026-01-01T00:00:00Z', revisionUpdatedAt: '2026-01-01T00:00:00Z', ...o,
+});
+
 describe('SiteDrawingsService', () => {
   const companyId = 'company-1';
   const projectId = 'project-1';
@@ -295,7 +312,8 @@ describe('SiteDrawingsService', () => {
     it('returns a short-lived (5 min) presigned URL and the revision\'s workflow status, and writes an access-audit row', async () => {
       const { svc, storage, withTenant } = makeService([
         single([{ id: projectId }]),
-        single([{ id: 'revision-1', storageKey: 'key.pdf', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', isSuperseded: false }]),
+        single([{ id: 'revision-1', drawingId: 'drawing-1', storageKey: 'key.pdf', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', isSuperseded: false }]),
+        single([]), // logical-group lookup (no legacy duplicates)
         single([]), // writeAccessAudit's own withTenant call
       ]);
 
@@ -304,7 +322,7 @@ describe('SiteDrawingsService', () => {
       expect(result.expiresInSeconds).toBe(300);
       expect(result.workflowStatus).toBe('APPROVED_FOR_CONSTRUCTION');
       expect(storage.getReadUrl).toHaveBeenCalledWith('key.pdf', 300);
-      expect(withTenant).toHaveBeenCalledTimes(3);
+      expect(withTenant).toHaveBeenCalledTimes(4);
     });
 
     describe('superseded revisions: view-only, watermarked, original never exposed', () => {
@@ -353,7 +371,7 @@ describe('SiteDrawingsService', () => {
       });
 
       it('a CURRENT revision still gets its original, un-watermarked file', async () => {
-        const { svc, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([])]);
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([]), single([])]);
         const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
         expect(result).toMatchObject({ isSuperseded: false, watermarked: false, expiresInSeconds: 300 });
         expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
@@ -515,56 +533,39 @@ describe('SiteDrawingsService', () => {
     // stripping kept the Excel export working. normalizeFilters() fixes
     // this at the one place both callers go through.
     it('treats every empty-string filter as "no filter", not a literal empty match', async () => {
-      let capturedArgs: unknown[] = [];
-      const captureMainQuery = (callback: WithTenantCallback) => {
-        const sql = Object.assign(
-          (...args: unknown[]) => { capturedArgs = args; return Promise.resolve([]); },
-          { json: (v: unknown) => v },
-        );
-        return callback(sql);
-      };
       const { svc } = makeService([
-        single([{ id: projectId }]), // assertProjectBelongsToCompany
-        captureMainQuery,
+        single([{ id: projectId }]),
+        multi([[member('d1', 'a-1'), member('d2', 'a-2')], [fullRow('d1', 'A-1'), fullRow('d2', 'A-2')]]),
       ]);
-
-      await svc.listDrawings(companyId, projectId, {
+      const out = await svc.listDrawings(companyId, projectId, {
         search: '', discipline: '  ', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined,
       });
-
-      // Tagged-template call shape: [strings, projectId, search(IS NULL check),
-      // search(tsquery fallback, unused once IS NULL is true), discipline(IS NULL),
-      // discipline(compare), buildingOrZone(IS NULL), buildingOrZone(compare),
-      // floorOrLevel(IS NULL), floorOrLevel(compare), responsibleSubcontractor(IS NULL),
-      // responsibleSubcontractor(compare), workflowStatus(IS NULL), workflowStatus(compare),
-      // perPage, offset]
-      expect(capturedArgs[2]).toBeNull(); // search IS NULL check
-      expect(capturedArgs[4]).toBeNull(); // discipline IS NULL check (whitespace-only also normalized)
-      expect(capturedArgs[5]).toBeNull(); // discipline compare
-      expect(capturedArgs[6]).toBeNull(); // buildingOrZone IS NULL check
-      expect(capturedArgs[8]).toBeNull(); // floorOrLevel IS NULL check
-      expect(capturedArgs[10]).toBeNull(); // responsibleSubcontractor IS NULL check
-      expect(capturedArgs[12]).toBeNull(); // workflowStatus IS NULL check
+      expect(out.total).toBe(2);
+      expect(out.data).toHaveLength(2);
     });
 
     it('still applies a real, non-empty filter value', async () => {
-      let capturedArgs: unknown[] = [];
-      const captureMainQuery = (callback: WithTenantCallback) => {
-        const sql = Object.assign(
-          (...args: unknown[]) => { capturedArgs = args; return Promise.resolve([]); },
-          { json: (v: unknown) => v },
-        );
-        return callback(sql);
-      };
       const { svc } = makeService([
         single([{ id: projectId }]),
-        captureMainQuery,
+        multi([[member('d1', 'a-1', { discipline: 'Structural' }), member('d2', 'a-2', { discipline: 'Architectural' })], [fullRow('d1', 'A-1', { discipline: 'Structural' })]]),
       ]);
+      const out = await svc.listDrawings(companyId, projectId, { discipline: 'Structural' });
+      expect(out.total).toBe(1);
+      expect(out.data.map((d) => d.drawingNumber)).toEqual(['A-1']);
+    });
 
-      await svc.listDrawings(companyId, projectId, { discipline: 'Structural' });
-
-      expect(capturedArgs[4]).toBe('Structural'); // discipline IS NULL check -- not null, so the real comparison runs
-      expect(capturedArgs[5]).toBe('Structural'); // discipline compare value
+    it('lists one row per logical drawing when a legacy register holds several rows for one number', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        multi([
+          [member('old', 'sd-5729', { currentRevisionLabel: '00' }), member('new', 'sd-5729', { currentRevisionLabel: '01' })],
+          [fullRow('new', 'SD-5729', { revisionNumber: '01' })],
+        ]),
+      ]);
+      const out = await svc.listDrawings(companyId, projectId, {});
+      expect(out.total).toBe(1);
+      expect(out.data[0].id).toBe('new');
+      expect(out.data[0].consolidatedRecordCount).toBe(2);
     });
   });
 
@@ -591,7 +592,8 @@ describe('SiteDrawingsService', () => {
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
           [{ name: 'M4 Tower', code: 'M4T' }], // project lookup
-          [drawingRow], // the register query (every matching row, no LIMIT/OFFSET)
+          [member(drawingId, 'a-101')], // light register members, grouped per logical drawing
+          [drawingRow], // the representatives' full rows (every matching drawing, no LIMIT/OFFSET)
         ]),
       ]);
 
@@ -741,11 +743,18 @@ describe('SiteDrawingsService', () => {
   });
 
   describe('getDashboardStats', () => {
-    it('returns register summary counts for the Hub landing dashboard', async () => {
+    it('counts LOGICAL drawings (not records) for the Hub landing dashboard', async () => {
+      const now = new Date();
       const { svc } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
-          [{ total: '10', currentAuthorized: '4', superseded: '3', underReview: '2', newlyReceived: '1', requiringAttention: '1' }],
+          [
+            member('a', 'k1', { currentWorkflowStatus: 'APPROVED', createdAt: now }),
+            member('b', 'k2', { currentWorkflowStatus: 'UNDER_REVIEW' }),
+            member('c', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentIsSuperseded: true, currentRevisionLabel: '01' }),
+            // a legacy duplicate of k3: still ONE logical drawing
+            member('c-old', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentRevisionLabel: '00' }),
+          ],
           [{ recentRevisionActivity: '5' }],
         ]),
       ]);
@@ -753,7 +762,7 @@ describe('SiteDrawingsService', () => {
       const stats = await svc.getDashboardStats(companyId, projectId);
 
       expect(stats).toEqual({
-        total: 10, currentAuthorized: 4, superseded: 3, underReview: 2, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
+        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
       });
     });
   });
