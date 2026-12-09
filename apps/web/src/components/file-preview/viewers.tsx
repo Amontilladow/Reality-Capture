@@ -91,14 +91,14 @@ export function SheetViewer({ url }: { url: string }) {
   return (
     <div className="space-y-2">
       {result.sheets.length > 1 && (
-        <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Sheets">
+        <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="Sheets">
           {result.sheets.map((s, i) => (
             <button
               key={s.name + i}
               role="tab"
               aria-selected={i === active}
               onClick={() => setActive(i)}
-              className={`px-3 py-1.5 text-xs rounded-md whitespace-nowrap ${i === active ? 'bg-blueprint text-white' : 'bg-base-700 text-ink-300 hover:text-ink-100'}`}
+              className={`px-4 py-2 text-xs rounded-md whitespace-nowrap ${i === active ? 'bg-blueprint text-white' : 'bg-base-700 text-ink-300 hover:text-ink-100'}`}
             >
               {s.name}
             </button>

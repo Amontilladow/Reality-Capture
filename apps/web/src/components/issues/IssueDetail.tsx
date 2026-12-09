@@ -1,4 +1,5 @@
 import { confirmDialog } from '../../store/confirm.store';
+import { FilePreviewLink } from '../file-preview/FilePreviewLink';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -505,7 +506,7 @@ export function IssueDetail({
                   {a.content && <p className="text-ink-100">{a.content}</p>}
                   {a.attachmentName && (
                     a.attachmentReadUrl ? (
-                      <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
+                      <FilePreviewLink url={a.attachmentReadUrl} name={a.attachmentName} className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
                         <PaperclipIcon />
                         <span className="underline">{a.attachmentName}</span>
                         {a.attachmentSizeBytes != null && (
@@ -514,7 +515,7 @@ export function IssueDetail({
                           // coerce rather than trust the declared `number` type.
                           <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
                         )}
-                      </a>
+                      </FilePreviewLink>
                     ) : (
                       // Defensive fallback: attachmentReadUrl absent: render name+size as plain,
                       // non-clickable text instead of a dead link.

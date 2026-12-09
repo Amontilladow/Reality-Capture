@@ -30,11 +30,11 @@ export function FilePreviewModal({ file, onClose }: { file: PreviewFile | null; 
   return (
     <Modal open={Boolean(file)} onClose={onClose} title={file?.title ?? ''} size="full">
       {file && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
             <span className="badge bg-base-700 text-ink-300">{FILE_KIND_LABELS[kind]}</span>
             {file.subtitle && <span>{file.subtitle}</span>}
-            <a href={file.url} target="_blank" rel="noopener noreferrer" download className="ml-auto btn-ghost !px-3 !py-1.5">
+            <a href={file.url} target="_blank" rel="noopener noreferrer" download className="ml-auto btn-ghost !px-4 !py-2">
               Download
             </a>
           </div>

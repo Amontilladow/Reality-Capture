@@ -1,4 +1,5 @@
 import { confirmDialog } from '../store/confirm.store';
+import { FilePreviewLink } from '../components/file-preview/FilePreviewLink';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1423,9 +1424,9 @@ function AttachmentSection({
                 <tr key={a.id} className="border-b border-base-700/60 last:border-0">
                   <td className="py-2 pr-4">
                     {a.attachmentReadUrl ? (
-                      <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="text-blueprint hover:text-blueprint-hover underline">
+                      <FilePreviewLink url={a.attachmentReadUrl} name={a.filename} className="text-blueprint hover:text-blueprint-hover underline">
                         {a.filename}
-                      </a>
+                      </FilePreviewLink>
                     ) : (
                       <span className="text-ink-300">{a.filename}</span>
                     )}

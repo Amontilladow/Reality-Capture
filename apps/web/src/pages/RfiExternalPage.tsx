@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FilePreviewLink } from '../components/file-preview/FilePreviewLink';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PROJECT_ORGANIZATION_SLOT_LABELS, RFI_DISCIPLINE_LABELS } from '@engineeringos/types';
@@ -99,9 +100,9 @@ export default function RfiExternalPage() {
                     {detailQuery.data.attachments.map((a) => (
                       <li key={a.id} className="text-sm">
                         {a.attachmentReadUrl ? (
-                          <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="text-blueprint hover:text-blueprint-hover underline">
+                          <FilePreviewLink url={a.attachmentReadUrl} name={a.filename} className="text-blueprint hover:text-blueprint-hover underline">
                             {a.filename}
-                          </a>
+                          </FilePreviewLink>
                         ) : (
                           <span className="text-ink-300">{a.filename}</span>
                         )}
