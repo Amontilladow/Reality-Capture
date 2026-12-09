@@ -1,3 +1,4 @@
+import { chunkRows } from './bulk-insert.util';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import type { TransactionSql } from 'postgres';
@@ -172,8 +173,10 @@ export class IfcRepositoryService {
       properties: JSON.stringify(el.properties ?? {}),
     }));
 
+    const insertedAll: { id: string; ifcGuid: string }[] = [];
+    for (const chunk of chunkRows(rows, 19)) {
     const inserted = await sql`
-      INSERT INTO bim_elements ${sql(rows, 'companyId', 'modelId', 'projectId', 'spatialNodeId', 'ifcGuid', 'ifcType', 'ifcName', 'ifcDescription', 'omniclassCode', 'uniclassCode', 'uniformatCode', 'csiMasterformat', 'bboxMinX', 'bboxMinY', 'bboxMinZ', 'bboxMaxX', 'bboxMaxY', 'bboxMaxZ', 'properties')}
+      INSERT INTO bim_elements ${sql(chunk, 'companyId', 'modelId', 'projectId', 'spatialNodeId', 'ifcGuid', 'ifcType', 'ifcName', 'ifcDescription', 'omniclassCode', 'uniclassCode', 'uniformatCode', 'csiMasterformat', 'bboxMinX', 'bboxMinY', 'bboxMinZ', 'bboxMaxX', 'bboxMaxY', 'bboxMaxZ', 'properties')}
       ON CONFLICT (model_id, ifc_guid) DO UPDATE SET
         ifc_name = EXCLUDED.ifc_name, ifc_description = EXCLUDED.ifc_description,
         spatial_node_id = EXCLUDED.spatial_node_id, properties = EXCLUDED.properties,
@@ -181,7 +184,9 @@ export class IfcRepositoryService {
         bbox_max_x = EXCLUDED.bbox_max_x, bbox_max_y = EXCLUDED.bbox_max_y, bbox_max_z = EXCLUDED.bbox_max_z
       RETURNING id, ifc_guid
     `;
-    for (const row of inserted) idByGuid.set(row.ifcGuid as string, row.id as string);
+    for (const row of inserted) insertedAll.push({ id: row.id as string, ifcGuid: row.ifcGuid as string });
+    }
+    for (const row of insertedAll) idByGuid.set(row.ifcGuid, row.id);
     return idByGuid;
   }
 
@@ -191,9 +196,11 @@ export class IfcRepositoryService {
       .filter((r): r is { elementId: string; quantitySet: string | null; name: string; quantityType: string | null; value: number | null } => !!r.elementId);
     if (rows.length === 0) return 0;
     const withCompany = rows.map((r) => ({ ...r, companyId }));
-    await sql`
-      INSERT INTO bim_element_quantities ${sql(withCompany, 'elementId', 'companyId', 'quantitySet', 'name', 'quantityType', 'value')}
-    `;
+    for (const chunk of chunkRows(withCompany, 6)) {
+      await sql`
+        INSERT INTO bim_element_quantities ${sql(chunk, 'elementId', 'companyId', 'quantitySet', 'name', 'quantityType', 'value')}
+      `;
+    }
     return rows.length;
   }
 
@@ -216,9 +223,9 @@ export class IfcRepositoryService {
       .map((em) => ({ elementId: elementIdByGuid.get(em.elementGuid), materialId: materialIdByName.get(em.materialName), companyId }))
       .filter((r): r is { elementId: string; materialId: string; companyId: string } => !!r.elementId && !!r.materialId);
 
-    if (linkRows.length > 0) {
+    for (const chunk of chunkRows(linkRows, 3)) {
       await sql`
-        INSERT INTO bim_element_materials ${sql(linkRows, 'elementId', 'materialId', 'companyId')}
+        INSERT INTO bim_element_materials ${sql(chunk, 'elementId', 'materialId', 'companyId')}
         ON CONFLICT DO NOTHING
       `;
     }
@@ -230,18 +237,22 @@ export class IfcRepositoryService {
       .map((c) => ({ elementId: elementIdByGuid.get(c.elementGuid), companyId, system: c.system, code: c.code ?? null, name: c.name ?? null }))
       .filter((r): r is { elementId: string; companyId: string; system: string; code: string | null; name: string | null } => !!r.elementId);
     if (rows.length === 0) return 0;
-    await sql`
-      INSERT INTO bim_element_classifications ${sql(rows, 'elementId', 'companyId', 'system', 'code', 'name')}
-    `;
+    for (const chunk of chunkRows(rows, 5)) {
+      await sql`
+        INSERT INTO bim_element_classifications ${sql(chunk, 'elementId', 'companyId', 'system', 'code', 'name')}
+      `;
+    }
     return rows.length;
   }
 
   async insertRelationships(sql: TransactionSql, companyId: string, modelId: string, relationships: IfcRelationshipInput[]): Promise<number> {
     if (relationships.length === 0) return 0;
     const rows = relationships.map((r) => ({ companyId, modelId, relationshipType: r.relationshipType, relatingGuid: r.relatingGuid, relatedGuid: r.relatedGuid }));
-    await sql`
-      INSERT INTO bim_element_relationships ${sql(rows, 'companyId', 'modelId', 'relationshipType', 'relatingGuid', 'relatedGuid')}
-    `;
+    for (const chunk of chunkRows(rows, 5)) {
+      await sql`
+        INSERT INTO bim_element_relationships ${sql(chunk, 'companyId', 'modelId', 'relationshipType', 'relatingGuid', 'relatedGuid')}
+      `;
+    }
     return rows.length;
   }
 
