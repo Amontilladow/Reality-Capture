@@ -6,7 +6,9 @@ import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { DocumentUploadModal } from '../components/DocumentUploadModal';
 import { DocumentShareModal } from '../components/DocumentShareModal';
-import { listDocuments } from '../lib/documents.api';
+import { listDocuments, getDocument } from '../lib/documents.api';
+import { FilePreviewModal, type PreviewFile } from '../components/file-preview/FilePreviewModal';
+import { showToast } from '../store/toast.store';
 import { getProject } from '../lib/projects.api';
 import { DOC_TYPES, DOC_TYPE_LABELS, DOC_SOURCE_LABELS } from '../lib/document-constants';
 import { Listbox } from '../components/ui/Listbox';
@@ -16,6 +18,30 @@ export default function DocumentsPage() {
   const [docType, setDocType] = useState('');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
+  const [preview, setPreview] = useState<PreviewFile | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+
+  // The list never carries a file URL (signing one per row would be wasted
+  // work); opening a document fetches its detail, which signs a fresh,
+  // short-lived read URL for exactly that file.
+  async function openDocument(d: { id: string; title: string; storageKey?: string; revision?: string; docType: string }) {
+    if (!projectId || opening) return;
+    setOpening(d.id);
+    try {
+      const doc = await getDocument(projectId, d.id);
+      if (!doc.downloadUrl) throw new Error('This document has no stored file.');
+      setPreview({
+        title: d.title,
+        url: doc.downloadUrl,
+        name: (doc.storageKey as string | undefined) ?? d.storageKey ?? '',
+        subtitle: [d.revision ? `Rev ${d.revision}` : null, DOC_TYPE_LABELS[d.docType as keyof typeof DOC_TYPE_LABELS]].filter(Boolean).join(' · '),
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'The document could not be opened.', 'danger');
+    } finally {
+      setOpening(null);
+    }
+  }
 
   const projectQuery = useQuery({
     queryKey: ['project', projectId],
@@ -89,6 +115,16 @@ export default function DocumentsPage() {
                         <a href={d.externalUrl} target="_blank" rel="noreferrer" className="text-blueprint hover:text-blueprint-hover">
                           {d.title}
                         </a>
+                      ) : d.source === 'internal' && d.storageKey ? (
+                        <button
+                          type="button"
+                          onClick={() => openDocument(d)}
+                          disabled={opening === d.id}
+                          className="text-left text-blueprint hover:text-blueprint-hover disabled:opacity-60"
+                        >
+                          {d.title}
+                          {opening === d.id && <span className="ml-2 text-xs text-ink-500">Opening…</span>}
+                        </button>
                       ) : (
                         d.title
                       )}
@@ -123,6 +159,7 @@ export default function DocumentsPage() {
         )}
       </div>
 
+      <FilePreviewModal file={preview} onClose={() => setPreview(null)} />
       <DocumentUploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} projectId={projectId} />
       {shareTarget && (
         <DocumentShareModal

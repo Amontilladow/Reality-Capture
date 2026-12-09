@@ -672,3 +672,27 @@
     @apply text-ink-500;
   }
 }
+
+/* ── File preview (components/file-preview) ─────────────────────────────── */
+.eos-sheet table { border-collapse: collapse; min-width: 100%; }
+.eos-sheet td, .eos-sheet th {
+  border: 1px solid rgb(var(--rc-ink-100) / 0.1);
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.eos-sheet tr:first-child td { position: sticky; top: 0; font-weight: 600; background: rgb(var(--rc-base-700)); }
+.eos-prose { font-size: 0.875rem; line-height: 1.65; }
+.eos-prose h1 { font-size: 1.5rem; font-weight: 600; margin: 1.25rem 0 0.75rem; }
+.eos-prose h2 { font-size: 1.25rem; font-weight: 600; margin: 1.25rem 0 0.5rem; }
+.eos-prose h3 { font-size: 1.05rem; font-weight: 600; margin: 1rem 0 0.5rem; }
+.eos-prose p, .eos-prose ul, .eos-prose ol, .eos-prose pre, .eos-prose table, .eos-prose blockquote { margin: 0 0 0.85rem; }
+.eos-prose ul { list-style: disc; padding-left: 1.25rem; }
+.eos-prose ol { list-style: decimal; padding-left: 1.25rem; }
+.eos-prose a { text-decoration: underline; }
+.eos-prose code { font-family: ui-monospace, monospace; font-size: 0.8em; }
+.eos-prose pre { padding: 0.75rem; border-radius: 0.5rem; overflow: auto; background: rgb(0 0 0 / 0.25); }
+.eos-prose blockquote { border-left: 3px solid currentColor; opacity: 0.8; padding-left: 0.75rem; }
+.eos-prose table { border-collapse: collapse; }
+.eos-prose td, .eos-prose th { border: 1px solid rgb(127 127 127 / 0.3); padding: 0.25rem 0.5rem; }
+.eos-prose img { max-width: 100%; }
