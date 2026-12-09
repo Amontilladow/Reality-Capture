@@ -10,6 +10,8 @@ import { AddMemberDto } from './dto/add-member.dto';
 import { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import { AddOrganizationMemberDto } from './dto/add-organization-member.dto';
+import { InviteToProjectDto } from './dto/invite-to-project.dto';
+import { UsersService } from '../users/users.service';
 import { OrganizationLogoUploadUrlDto } from './dto/organization-logo-upload-url.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -20,7 +22,7 @@ import type { AuthenticatedUser, PaginationQuery, ProjectPermission } from '@eng
 @ApiBearerAuth()
 @Controller('projects')
 export class ProjectsController {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(private readonly projects: ProjectsService, private readonly users: UsersService) {}
 
   @Get()
   @ApiOperation({ summary: 'List all projects for the company' })
@@ -154,6 +156,26 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Add a member to the project' })
   async addMember(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: AddMemberDto) {
     return { data: await this.projects.addMember(u.companyId, id, u.id, dto), error: null };
+  }
+
+  // Invite a person and record, in the same action, which party they represent on this project. Gated like
+  // POST /users/invite (company_admin, engineering_manager, project_manager, with the same cap on the inviter's own
+  // authority inside UsersService.invite()) AND by this project's 'manage_team'. The invitee joins the project as a
+  // plain 'viewer' and cannot use it until an admin approves their company role (pending-approval gate); the
+  // organization slot is only the project designation and never maps to a company role.
+  @Post(':id/invitations')
+  @Roles('company_admin', 'engineering_manager', 'project_manager')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: 'Invite a person to the company and this project, recording their organization on the project' })
+  async inviteToProject(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: InviteToProjectDto) {
+    await this.projects.findOne(u.companyId, id);
+    const invited = await this.users.invite(u.companyId, u.id, u.companyRole, { email: dto.email });
+    const userId = ('id' in invited && invited.id ? invited.id : await this.projects.findUserIdByEmail(u.companyId, dto.email)) as string | null;
+    if (userId) {
+      await this.projects.addMember(u.companyId, id, u.id, { userId, role: 'viewer' } as never);
+      if (dto.organizationSlot) await this.projects.addOrganizationMember(u.companyId, id, dto.organizationSlot, userId, u.id);
+    }
+    return { data: { ...invited, userId, projectId: id, organizationSlot: dto.organizationSlot ?? null }, error: null };
   }
 
   @Delete(':id/members/:userId')

@@ -407,10 +407,12 @@ function ProjectProfileLines({ projectId, name, fallbackRole }: { projectId: str
   const { roleLabel, orgSlotLabel } = useProjectContext(projectId);
   return (
     <>
-      <ProfileName name={name} role={fallbackRole ?? roleLabel} />
+      {/* On a project, the badge is the person's organization on THIS project when one is recorded; their company
+          title (which decides what they may do) stays visible as its own line, so neither hides the other. */}
+      <ProfileName name={name} role={orgSlotLabel ?? fallbackRole ?? roleLabel} />
+      {orgSlotLabel && fallbackRole && <div className="text-xs text-ink-500 truncate">Company title: {fallbackRole}</div>}
       {roleLabel && <div className="text-xs text-ink-500 truncate">{roleLabel} on this project</div>}
       <ProjectSwitcher projectId={projectId} />
-      {orgSlotLabel && <div className="text-xs text-ink-500 truncate">{orgSlotLabel}</div>}
     </>
   );
 }

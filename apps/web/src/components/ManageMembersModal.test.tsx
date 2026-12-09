@@ -1,0 +1,70 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+// Directive 9: the project designation an admin sets on the team screen must be what the screen shows afterwards,
+// next to (never in place of) the person's company title, and an invitation must carry the intended organization.
+let slots: { userId: string; slot: string }[] = [];
+const addOrganizationMember = vi.fn(async (_p: string, slot: string, userId: string) => { slots = [{ userId, slot }]; return { slot, userId }; });
+const inviteToProject = vi.fn(async () => ({ id: 'u2', email: 'new@x.co', invitationToken: 'tok', userId: 'u2', organizationSlot: 'main_contractor' as const }));
+
+vi.mock('../lib/projects.api', () => ({
+  getMembers: async () => [{ id: 'm1', userId: 'u1', role: 'viewer', firstName: 'Ali', lastName: 'Rateb', email: 'ali@x.co' }],
+  addMember: vi.fn(), removeMember: vi.fn(),
+  getPermissionGrants: async () => [], grantPermission: vi.fn(), revokePermission: vi.fn(),
+  getOrganizations: async () => [], upsertOrganization: vi.fn(), uploadOrganizationLogo: vi.fn(),
+  getOrganizationMembers: async () => slots,
+  addOrganizationMember: (p: string, s: string, u: string) => addOrganizationMember(p, s, u),
+  removeOrganizationMember: vi.fn(),
+  inviteToProject: (...a: unknown[]) => (inviteToProject as unknown as (...x: unknown[]) => unknown)(...a),
+}));
+vi.mock('../lib/users.api', () => ({
+  listUsers: async () => ({ data: [{ id: 'u1', email: 'ali@x.co', firstName: 'Ali', lastName: 'Rateb', companyRole: 'client_representative' }] }),
+  approveUserRole: vi.fn(), deactivateUser: vi.fn(), adminResetPassword: vi.fn(),
+}));
+vi.mock('../lib/api', () => ({ apiErrorMessage: () => 'error' }));
+vi.mock('./SignupLinkSection', () => ({ SignupLinkSection: () => null }));
+
+import { ManageMembersModal } from './ManageMembersModal';
+import { useAuthStore } from '../store/auth.store';
+
+const renderModal = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ManageMembersModal open onClose={() => undefined} projectId="p1" />
+  </QueryClientProvider>,
+);
+
+beforeEach(() => {
+  slots = []; addOrganizationMember.mockClear(); inviteToProject.mockClear();
+  useAuthStore.setState({ user: { id: 'admin', email: 'a@x.co', companyId: 'c', companyRole: 'super_admin', firstName: 'A', lastName: 'B', pendingApproval: false, onboardingCompleted: true } as never, accessToken: 't', isHydrated: true });
+});
+
+describe('Project team: organization designation', () => {
+  it('after the organization is saved, the member row shows it as a designation on this project and keeps the company title', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const row = (await screen.findAllByText('Ali Rateb'))[0].closest('[class*="border-b"]') as HTMLElement; // the Current members row
+    expect(within(row).getByText('Client Representative')).toBeTruthy();
+    expect(within(row).queryByTestId('org-designation-u1')).toBeNull();
+
+    await user.click(await within(row).findByRole('combobox', { name: 'Organization slot' }));
+    await user.click(await screen.findByRole('option', { name: 'Main Contractor' }));
+
+    await waitFor(() => expect(addOrganizationMember).toHaveBeenCalledWith('p1', 'main_contractor', 'u1'));
+    await waitFor(() => expect(screen.getByTestId('org-designation-u1').textContent).toContain('Main Contractor on this project'));
+    expect(within(row).getByText('Client Representative')).toBeTruthy(); // company title untouched
+  });
+
+  it('an invitation sends the intended organization, and says it does not change the company role', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(await screen.findByText('+ Or invite one person by email'));
+    await user.type(screen.getByPlaceholderText('their.email@company.com'), 'new@x.co');
+    expect(screen.getByText(/does not change their company role/i)).toBeTruthy();
+    await user.click(screen.getByRole('combobox', { name: 'Invitee organization' }));
+    await user.click(await screen.findByRole('option', { name: 'Main Contractor' }));
+    await user.click(screen.getByRole('button', { name: /create invite link/i }));
+    await waitFor(() => expect(inviteToProject).toHaveBeenCalledWith('p1', { email: 'new@x.co', organizationSlot: 'main_contractor' }));
+  });
+});
