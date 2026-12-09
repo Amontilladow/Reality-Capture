@@ -1,9 +1,44 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+
+// `import code from './x.ts?inline-bundle'` gives x.ts bundled with all its
+// dependencies into one classic (IIFE) script, as a string. Used to run code
+// inside a sandboxed srcdoc iframe (file-preview/PptxViewer): an
+// opaque-origin frame can't load our scripts by URL in dev (the dev server
+// rightly refuses cross-origin module requests), so the code is embedded
+// instead. Same output in dev and production. esbuild comes from Vite's own
+// dependency rather than a second copy.
+function inlineBundle(): Plugin {
+  const SUFFIX = '?inline-bundle';
+  return {
+    name: 'eos-inline-bundle',
+    async load(id) {
+      if (!id.endsWith(SUFFIX)) return null;
+      const file = id.slice(0, -SUFFIX.length);
+      const esbuild = createRequire(createRequire(__filename).resolve('vite'))('esbuild') as typeof import('esbuild');
+      const result = await esbuild.build({
+        entryPoints: [file],
+        bundle: true,
+        format: 'iife',
+        platform: 'browser',
+        target: 'es2020',
+        minify: true,
+        write: false,
+        metafile: true,
+        logLevel: 'silent',
+      });
+      Object.keys(result.metafile.inputs).forEach((input) => this.addWatchFile(path.resolve(input)));
+      // Safe to drop into an inline <script>: "</script" can't end it early.
+      const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+      return `export default ${JSON.stringify(code)};`;
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), inlineBundle()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

@@ -5,6 +5,7 @@
 export type FileKind =
   | 'pdf'
   | 'word'
+  | 'slides'
   | 'sheet'
   | 'markdown'
   | 'text'
@@ -17,6 +18,7 @@ export type FileKind =
 const BY_EXTENSION: Record<string, FileKind> = {
   pdf: 'pdf',
   docx: 'word',
+  pptx: 'slides',
   xlsx: 'sheet', xlsm: 'sheet', xls: 'sheet', csv: 'sheet', ods: 'sheet',
   md: 'markdown', markdown: 'markdown',
   txt: 'text', log: 'text', json: 'text', xml: 'text', yml: 'text', yaml: 'text',
@@ -41,6 +43,7 @@ export function fileKindOf(name: string | undefined | null): FileKind {
 export const FILE_KIND_LABELS: Record<FileKind, string> = {
   pdf: 'PDF',
   word: 'Word document',
+  slides: 'Presentation',
   sheet: 'Spreadsheet',
   markdown: 'Markdown',
   text: 'Text',

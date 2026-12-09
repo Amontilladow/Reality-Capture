@@ -1,17 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { marked } from 'marked';
 import { renderAsync } from 'docx-preview';
 import { useFileBytes } from './useFileBytes';
 import { hardenLinks, sanitizeHtml } from './sanitize';
 import type { SheetResult } from './spreadsheet.worker';
+import { PreviewMessage } from './PreviewMessage';
 
-export function PreviewMessage({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'error' }) {
-  return (
-    <div className={`py-16 text-center text-sm ${tone === 'error' ? 'text-red-400' : 'text-ink-500'}`} role={tone === 'error' ? 'alert' : 'status'}>
-      {children}
-    </div>
-  );
-}
 
 function useBytesOrMessage(url: string) {
   const state = useFileBytes(url);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { useFileBytes } from './useFileBytes';
-import { PreviewMessage } from './viewers';
+import { PreviewMessage } from './PreviewMessage';
 
 // A small orbit viewer for STL models (3D-printed mock-ups, fabricated
 // parts, scanned components). Full BIM/IFC models keep their own viewer.

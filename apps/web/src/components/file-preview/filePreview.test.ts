@@ -8,6 +8,7 @@ describe('fileKindOf', () => {
     expect(fileKindOf('co/documents/proj/0b9e.DOCX')).toBe('word');
     expect(fileKindOf('co/documents/proj/0b9e.csv')).toBe('sheet');
     expect(fileKindOf('part.stl')).toBe('model3d');
+    expect(fileKindOf('handover.pptx')).toBe('slides');
     expect(fileKindOf('notes.md')).toBe('markdown');
   });
 

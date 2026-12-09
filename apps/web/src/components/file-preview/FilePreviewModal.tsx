@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Modal } from '../ui/Modal';
 import { fileKindOf, FILE_KIND_LABELS } from './fileKind';
-import { PreviewMessage } from './viewers';
+import { PreviewMessage } from './PreviewMessage';
 
 // Viewers are split out so the libraries behind them (pdf.js, docx-preview,
 // SheetJS, three.js) only download when someone actually opens such a file.
@@ -11,6 +11,7 @@ const SheetViewer = lazy(() => import('./viewers').then((m) => ({ default: m.She
 const MarkdownViewer = lazy(() => import('./viewers').then((m) => ({ default: m.MarkdownViewer })));
 const TextViewer = lazy(() => import('./viewers').then((m) => ({ default: m.TextViewer })));
 const StlViewer = lazy(() => import('./StlViewer'));
+const PptxViewer = lazy(() => import('./PptxViewer'));
 
 export interface PreviewFile {
   title: string;
@@ -23,7 +24,7 @@ export interface PreviewFile {
 }
 
 // One "open any file" window for the whole app, in the spirit of an offline
-// universal viewer: PDF, Word, spreadsheets, Markdown, text, images, video,
+// universal viewer: PDF, Word, PowerPoint, spreadsheets, Markdown, text, images, video,
 // audio and STL models render in place; anything else offers a download.
 export function FilePreviewModal({ file, onClose }: { file: PreviewFile | null; onClose: () => void }) {
   const kind = fileKindOf(file?.name);
@@ -41,6 +42,7 @@ export function FilePreviewModal({ file, onClose }: { file: PreviewFile | null; 
           <Suspense fallback={<PreviewMessage>Loading viewer…</PreviewMessage>}>
             {kind === 'pdf' && <PdfViewer fileUrl={file.url} />}
             {kind === 'word' && <WordViewer url={file.url} />}
+            {kind === 'slides' && <PptxViewer url={file.url} />}
             {kind === 'sheet' && <SheetViewer url={file.url} />}
             {kind === 'markdown' && <MarkdownViewer url={file.url} />}
             {kind === 'text' && <TextViewer url={file.url} />}
