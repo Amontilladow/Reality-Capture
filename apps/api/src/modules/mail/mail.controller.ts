@@ -1,0 +1,214 @@
+import {
+  BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpStatus, NotFoundException, Param, Patch, Post,
+  Query, Redirect, Res, UploadedFiles, UseGuards, UseInterceptors, CanActivate, Injectable,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import type { Response } from 'express';
+import type { AuthenticatedUser } from '@engineeringos/types';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { MailAccountsService } from './mail-accounts.service';
+import { MailMicrosoftClient } from './mail-microsoft.client';
+import { MailService } from './mail.service';
+import { signMailState, verifyMailState } from './mail-oauth-state.util';
+import { ImapMailProvider } from './providers/imap-mail.provider';
+import { AddImapAccountDto, ComposeDto, ListMessagesQueryDto, UpdateMessageDto } from './dto/mail.dto';
+import type { ComposeInput } from './mail.types';
+
+/** Every /mail route is 404 until MAIL_CENTRE_ENABLED=true. */
+@Injectable()
+export class MailEnabledGuard implements CanActivate {
+  constructor(private readonly config: ConfigService) {}
+  canActivate(): boolean {
+    if (!this.config.get<boolean>('mail.enabled')) throw new NotFoundException();
+    return true;
+  }
+}
+
+interface UploadedAttachment { originalname: string; mimetype: string; buffer: Buffer; size: number }
+const MAX_FILE = 10 * 1024 * 1024;
+const MAX_TOTAL = 20 * 1024 * 1024;
+
+// Ownership model: the caller's company and user id come ONLY from the verified
+// JWT. No route takes a user id, and no route lets an administrator read
+// another person's mailbox: there is deliberately no role check that widens access.
+@ApiTags('mail')
+@ApiBearerAuth()
+@UseGuards(MailEnabledGuard)
+@Controller('mail')
+export class MailController {
+  constructor(
+    private readonly accounts: MailAccountsService,
+    private readonly mail: MailService,
+    private readonly ms: MailMicrosoftClient,
+    private readonly config: ConfigService,
+  ) {}
+
+  private actor(u: AuthenticatedUser) {
+    if (u.pendingApproval) throw new ForbiddenException('Your account is awaiting approval.');
+    return { c: u.companyId, u: u.id };
+  }
+
+  // Cheap probe for the web app's navigation: 404 (from MailEnabledGuard) while the feature flag is off.
+  @Get('status')
+  status() {
+    return { data: { enabled: true }, error: null };
+  }
+
+  @Get('accounts')
+  async list(@CurrentUser() user: AuthenticatedUser) {
+    const { c, u } = this.actor(user);
+    return { data: await this.accounts.listForUser(c, u), error: null };
+  }
+
+  @Get('microsoft/authorize-url')
+  authorizeUrl(@CurrentUser() user: AuthenticatedUser) {
+    const { c, u } = this.actor(user);
+    const state = signMailState(this.config.get<string>('jwt.accessSecret')!, c, u);
+    return { data: { url: this.ms.buildAuthorizeUrl(state) }, error: null };
+  }
+
+  // Microsoft redirects the browser here; the signed state is the authorization.
+  @Public()
+  @Get('microsoft/callback')
+  @Redirect()
+  async callback(@Query('code') code?: string, @Query('state') state?: string, @Query('error') error?: string) {
+    const front = this.config.get<string>('app.frontendUrl');
+    const to = (o: string) => ({ url: `${front}/mail?microsoft=${o}`, statusCode: HttpStatus.FOUND });
+    if (error || !code || !state) return to(error === 'access_denied' ? 'declined' : 'failed');
+    try {
+      const { companyId, userId } = verifyMailState(this.config.get<string>('jwt.accessSecret')!, state);
+      const t = await this.ms.exchangeCode(code);
+      await this.accounts.create(companyId, userId, {
+        provider: 'microsoft', email: t.email!, secret: t.accessToken, refreshToken: t.refreshToken, tokenExpiresAt: t.expiresAt, scopes: t.scopes,
+      });
+      return to('connected');
+    } catch {
+      return to('failed');
+    }
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('accounts/imap')
+  async addImap(@CurrentUser() user: AuthenticatedUser, @Body() dto: AddImapAccountDto) {
+    const { c, u } = this.actor(user);
+    const cfg = { imapHost: dto.imapHost.trim().toLowerCase(), imapPort: dto.imapPort, smtpHost: dto.smtpHost.trim().toLowerCase(), smtpPort: dto.smtpPort, username: (dto.username ?? dto.email).trim() };
+    try {
+      await new ImapMailProvider(cfg, dto.email, dto.password).verifyAll();
+    } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      throw new BadRequestException('Could not sign in with these settings. Check the server names, port and password (use an app password if your provider requires one).');
+    }
+    const id = await this.accounts.create(c, u, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: dto.password });
+    return { data: { id }, error: null };
+  }
+
+  @Delete('accounts/:accountId')
+  async remove(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string) {
+    const { c, u } = this.actor(user);
+    if (!(await this.accounts.remove(c, u, accountId))) throw new NotFoundException('Mail account not found.');
+    return { data: { disconnected: true }, error: null };
+  }
+
+  @Get('accounts/:accountId/folders')
+  async folders(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string) {
+    const { c, u } = this.actor(user);
+    return { data: await this.mail.run(c, u, id, (p) => p.listFolders()), error: null };
+  }
+
+  @Get('accounts/:accountId/messages')
+  async messages(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Query() q: ListMessagesQueryDto) {
+    const { c, u } = this.actor(user);
+    const page = await this.mail.run(c, u, id, (p) => p.listMessages({
+      folderId: q.folderId, search: q.search, unreadOnly: q.unread, starredOnly: q.starred, cursor: q.cursor, limit: q.limit ?? 25,
+    }));
+    return { data: page.messages, meta: { nextCursor: page.nextCursor }, error: null };
+  }
+
+  @Get('accounts/:accountId/messages/:messageId')
+  async message(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string) {
+    const { c, u } = this.actor(user);
+    return { data: await this.mail.run(c, u, id, (p) => p.getMessage(mid)), error: null };
+  }
+
+  @Get('accounts/:accountId/messages/:messageId/attachments/:attachmentId')
+  async attachment(
+    @CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string,
+    @Param('attachmentId') aid: string, @Res() res: Response,
+  ) {
+    const { c, u } = this.actor(user);
+    const a = await this.mail.run(c, u, id, (p) => p.getAttachment(mid, aid));
+    res.set({
+      'Content-Type': a.contentType || 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.name).replace(/['()]/g, escape)}`,
+      'Content-Length': String(a.content.length),
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': 'sandbox',
+      'Cache-Control': 'private, no-store',
+    });
+    res.send(a.content);
+  }
+
+  @Patch('accounts/:accountId/messages/:messageId')
+  async update(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string, @Body() dto: UpdateMessageDto) {
+    const { c, u } = this.actor(user);
+    await this.mail.run(c, u, id, async (p) => {
+      if (dto.isRead !== undefined) await p.setRead(mid, dto.isRead);
+      if (dto.isStarred !== undefined) await p.setStarred(mid, dto.isStarred);
+    });
+    return { data: { updated: true }, error: null };
+  }
+
+  @Post('accounts/:accountId/messages/:messageId/archive')
+  async archive(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string) {
+    const { c, u } = this.actor(user);
+    await this.mail.run(c, u, id, (p) => p.archive(mid));
+    return { data: { archived: true }, error: null };
+  }
+
+  @Delete('accounts/:accountId/messages/:messageId')
+  async trash(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string) {
+    const { c, u } = this.actor(user);
+    await this.mail.run(c, u, id, (p) => p.trash(mid));
+    return { data: { trashed: true }, error: null };
+  }
+
+  // Multipart: `payload` (JSON string, see ComposeDto) plus up to 10 `attachments` files.
+  private async parseCompose(payload: string | undefined, files: UploadedAttachment[] = []): Promise<ComposeInput> {
+    let raw: unknown;
+    try { raw = JSON.parse(payload ?? ''); } catch { throw new BadRequestException('Invalid message payload.'); }
+    const dto = plainToInstance(ComposeDto, raw);
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: false });
+    if (errors.length) throw new BadRequestException('Invalid message: check recipients and subject.');
+    if (!dto.to?.length && !dto.cc?.length && !dto.bcc?.length) throw new BadRequestException('Add at least one recipient.');
+    if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) throw new BadRequestException('Attachments are larger than 20 MB in total.');
+    return {
+      to: dto.to ?? [], cc: dto.cc ?? [], bcc: dto.bcc ?? [], subject: dto.subject, bodyText: dto.bodyText, bodyHtml: dto.bodyHtml,
+      inReplyTo: dto.inReplyTo,
+      attachments: files.map((f) => ({ filename: f.originalname.replace(/[\r\n"]/g, '_').slice(0, 200), contentType: f.mimetype, content: f.buffer })),
+    };
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('accounts/:accountId/send')
+  @UseInterceptors(FilesInterceptor('attachments', 10, { limits: { fileSize: MAX_FILE, files: 10 } }))
+  async send(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
+    const { c, u } = this.actor(user);
+    const input = await this.parseCompose(payload, files);
+    await this.mail.run(c, u, id, (p) => p.send(input));
+    return { data: { sent: true }, error: null };
+  }
+
+  @Post('accounts/:accountId/drafts')
+  @UseInterceptors(FilesInterceptor('attachments', 10, { limits: { fileSize: MAX_FILE, files: 10 } }))
+  async draft(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
+    const { c, u } = this.actor(user);
+    const input = await this.parseCompose(payload, files);
+    return { data: await this.mail.run(c, u, id, (p) => p.saveDraft(input)), error: null };
+  }
+}

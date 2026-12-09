@@ -59,6 +59,7 @@ const DeveloperSettingsPage = lazy(() => import('./pages/DeveloperSettingsPage')
 const AiSettingsPage = lazy(() => import('./pages/AiSettingsPage'));
 const SharePointIntegrationPage = lazy(() => import('./pages/SharePointIntegrationPage'));
 const EmailSettingsPage = lazy(() => import('./pages/EmailSettingsPage'));
+const MailPage = lazy(() => import('./pages/MailPage'));
 const BuildLensPage = lazy(() => import('./pages/BuildLensPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const EngineeringLibraryPage = lazy(() => import('./pages/EngineeringLibraryPage'));
@@ -195,6 +196,7 @@ export default function App() {
             <Route path="/projects/sharepoint-integration" element={<SharePointIntegrationPage />} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
+            <Route path="/mail" element={<MailPage />} />
             <Route path="/projects/help" element={<HelpPage />} />
             <Route path="/projects/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
