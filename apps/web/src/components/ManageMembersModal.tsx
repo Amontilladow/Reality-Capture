@@ -9,9 +9,9 @@ import { EmailLink } from './ui/EmailLink';
 import {
   getMembers, addMember, removeMember, getPermissionGrants, grantPermission, revokePermission,
   getOrganizations, upsertOrganization, uploadOrganizationLogo, type ProjectOrganization,
-  getOrganizationMembers, addOrganizationMember, removeOrganizationMember, type ProjectOrganizationMember,
+  getOrganizationMembers, addOrganizationMember, removeOrganizationMember, inviteToProject, type ProjectOrganizationMember,
 } from '../lib/projects.api';
-import { listUsers, inviteUser, approveUserRole, deactivateUser, adminResetPassword, type AdminResetPasswordResult } from '../lib/users.api';
+import { listUsers, approveUserRole, deactivateUser, adminResetPassword, type AdminResetPasswordResult } from '../lib/users.api';
 import { apiErrorMessage } from '../lib/api';
 import { COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../lib/issue-constants';
 import { useAuthStore } from '../store/auth.store';
@@ -36,6 +36,7 @@ export function ManageMembersModal({
   const [makeLead, setMakeLead] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteSlot, setInviteSlot] = useState<ProjectOrganizationSlot | ''>('');
   const [overrideRole, setOverrideRole] = useState<Record<string, CompanyRole>>({});
 
   const membersQuery = useQuery({
@@ -77,8 +78,12 @@ export function ManageMembersModal({
   });
 
   const inviteMutation = useMutation({
-    mutationFn: (vars: { email: string }) => inviteUser(vars),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companyUsers'] }),
+    mutationFn: (vars: { email: string; organizationSlot?: ProjectOrganizationSlot }) => inviteToProject(projectId, vars),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+    },
   });
 
   const inviteLink = inviteMutation.data
@@ -202,7 +207,12 @@ export function ManageMembersModal({
               <div className="min-w-0">
                 <div className="text-ink-100 break-words">{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</div>
                 <div className="text-ink-500 text-xs">
-                  {companyTitleOf(m.userId)}
+                  {companyTitleOf(m.userId) && <span title="Company title: set under Company members below">{companyTitleOf(m.userId)}</span>}
+                  {orgSlotByUserId.get(m.userId) && (
+                    <span className="ml-2 text-ink-100" data-testid={`org-designation-${m.userId}`}>
+                      · {PROJECT_ORGANIZATION_SLOT_LABELS[orgSlotByUserId.get(m.userId) as ProjectOrganizationSlot]} on this project
+                    </span>
+                  )}
                   {m.role === 'project_lead' && <span className="ml-2 text-ink-100 font-medium">· Project Lead</span>}
                   {m.role === 'subcontractor' && <span className="ml-2">· Subcontractor</span>}
                 </div>
@@ -326,6 +336,24 @@ export function ManageMembersModal({
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
               />
+              {canManageOrganizations && (
+                <div>
+                  <div className="text-xs text-ink-500 mb-2">Organization on this project (optional)</div>
+                  <Listbox aria-label="Invitee organization"
+                    className="field-input"
+                    value={inviteSlot}
+                    onChange={(e) => setInviteSlot(e.target.value as ProjectOrganizationSlot | '')}
+                  >
+                    <option value="">No organization yet</option>
+                    {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
+                      <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
+                    ))}
+                  </Listbox>
+                  <p className="text-xs text-ink-500 mt-2">
+                    Recorded for this project only. It does not change their company role or what they are allowed to do.
+                  </p>
+                </div>
+              )}
 
               {inviteMutation.isError && <p className="field-error">{apiErrorMessage(inviteMutation.error)}</p>}
 
@@ -346,7 +374,7 @@ export function ManageMembersModal({
                 </div>
               ) : (
                 <button
-                  onClick={() => inviteMutation.mutate({ email: inviteEmail })}
+                  onClick={() => inviteMutation.mutate({ email: inviteEmail, ...(inviteSlot ? { organizationSlot: inviteSlot } : {}) })}
                   className="btn-primary w-full"
                   disabled={!inviteEmail || inviteMutation.isPending}
                 >

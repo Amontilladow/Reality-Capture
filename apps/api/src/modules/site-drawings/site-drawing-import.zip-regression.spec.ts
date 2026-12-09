@@ -5,8 +5,15 @@ import type { StorageService } from '../storage/storage.service';
 import type { AiClientService, DrawingExtractionResult } from '../ai-client/ai-client.service';
 import type { SiteDrawingsService } from './site-drawings.service';
 import * as zipExtraction from './extraction/zip-extraction.util';
+import { resolveIncomingRevision } from './drawing-identity';
 
 jest.mock('./extraction/zip-extraction.util');
+// The central resolver is stubbed (its decisions are proven against a real database in drawing-identity.db.spec.ts);
+// this file proves what the processor HANDS it for each file of the ZIP.
+jest.mock('./drawing-identity', () => ({
+  UNVERIFIED_REVISION_NUMBER: 'UNVERIFIED',
+  resolveIncomingRevision: jest.fn(async () => ({ outcome: 'created', drawingId: 'd', revisionId: 'r', uploadedFileUnused: false, reason: 'ok' })),
+}));
 
 /**
  * Hybrid Drawing Intelligence Engine replacement -- the acceptance
@@ -72,7 +79,7 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
     } as unknown as StorageService;
     const extractDrawingStructure = jest.fn();
     const aiClient = { extractDrawingStructure } as unknown as AiClientService;
-    const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
+    const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
     return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings), db, storage, aiClient, extractDrawingStructure };
   }
 
@@ -91,27 +98,15 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
       skippedNonPdf: [], rejectedUnsafe: [],
     });
 
-    // Each file is a brand-new drawing: SELECT existing (none), INSERT
-    // drawing, INSERT revision (captured below, per file), UPDATE
-    // current_revision_id. insertCallsByFile[i] collects every bound-args
-    // array for file i's own reconcile() call, in order.
-    const insertCallsByFile: unknown[][][] = [[], [], [], []];
-    const perFileCapture = (fileIndex: number, idResults: unknown[]) => (callback: WithTenantCallback) => {
-      let i = 0;
-      const sql = withJson((...args: unknown[]) => {
-        insertCallsByFile[fileIndex].push(args);
-        return Promise.resolve(idResults[i++] ?? []);
-      });
-      return callback(sql);
-    };
+    (resolveIncomingRevision as jest.Mock).mockClear();
 
     const { processor, db, extractDrawingStructure } = makeProcessor([
       single(undefined), // markStarted
       single([zipBatchRow]), // getBatch
-      perFileCapture(0, [[], [], [{ id: 'drawing-A-101' }], [{ id: 'revision-A-101' }], []]),
-      perFileCapture(1, [[], [], [{ id: 'drawing-S-201' }], [{ id: 'revision-S-201' }], []]),
-      perFileCapture(2, [[], [], [{ id: 'drawing-M-301' }], [{ id: 'revision-M-301' }], []]),
-      perFileCapture(3, [[], [], [{ id: 'drawing-E-401' }], [{ id: 'revision-E-401' }], []]),
+      single([]),
+      single([]),
+      single([]),
+      single([]),
       single(undefined), // finish
     ]);
 
@@ -195,16 +190,10 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
       'https://signed.example/company-1/documents/project-1/E-401.pdf',
     ]);
 
-    // For a brand-new drawing, reconcile()'s own INSERT INTO
-    // site_drawing_revisions column order places revision_number at
-    // args[4] and extracted_fields_raw (the full ExtractedDrawingFields,
-    // bound via sql.json()) at args[10] -- the same layout already
-    // established and exercised by the UNVERIFIED-fallback tests in
-    // site-drawing-import.processor.spec.ts.
+    // The resolver was handed exactly one input per file, in order, each carrying that file's OWN extraction.
+    expect((resolveIncomingRevision as jest.Mock).mock.calls).toHaveLength(4);
     function rawFieldsFor(fileIndex: number): ExtractedDrawingFields {
-      const insertCall = insertCallsByFile[fileIndex].find((args) => (args[0] as string[]).join('?').includes('INSERT INTO site_drawing_revisions'));
-      expect(insertCall).toBeDefined();
-      return insertCall![10] as ExtractedDrawingFields;
+      return (resolveIncomingRevision as jest.Mock).mock.calls[fileIndex][1].extractedFieldsRaw as ExtractedDrawingFields;
     }
 
     const aFields = rawFieldsFor(0);

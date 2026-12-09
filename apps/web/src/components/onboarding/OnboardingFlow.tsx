@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Modal } from '../ui/Modal';
 import { useAuthStore } from '../../store/auth.store';
 import { setOnboardingCompleted } from '../../lib/users.api';
@@ -21,7 +20,6 @@ import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 export function OnboardingFlow() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
-  const navigate = useNavigate();
   const [step, setStep] = useState(0);
 
   const active = Boolean(user) && !user?.pendingApproval && user?.onboardingCompleted !== true;
@@ -39,7 +37,7 @@ export function OnboardingFlow() {
       // Best-effort: the dismissal already took effect locally for this
       // session; a failed write just means it may show again next login.
     });
-    if (goToHelp) navigate('/projects/help');
+    if (goToHelp) window.open('/projects/help', '_blank', 'noopener,noreferrer');
   }
 
   const steps: { title: string; body: React.ReactNode }[] = [

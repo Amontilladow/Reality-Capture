@@ -221,6 +221,12 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                 A newer revision supersedes this one. Open the Revision History tab to find the current revision.
               </div>
             )}
+            {viewingRevision?.isSuperseded && (
+              <div role="alert" data-testid="superseded-view-banner" className="panel p-4 border border-danger/60 bg-danger/10 text-xs text-danger font-semibold">
+                SUPERSEDED — NOT FOR CONSTRUCTION. Revision {viewingRevision.revisionNumber} is view-only history: it is watermarked on every page and cannot be downloaded.
+                Use the current revision for site work.
+              </div>
+            )}
 
             {revision && (
               <div className="flex items-center gap-2 flex-wrap">
@@ -277,8 +283,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                           A newer revision exists. Remove and re-download.
                         </span>
                       )}
-                      {!offlinePackage && !revision.offlineEligibility && 'Not eligible for offline download.'}
-                      {!offlinePackage && revision.offlineEligibility && 'Not downloaded for offline use.'}
+                      {!offlinePackage && revision.isSuperseded && 'Superseded revisions are view-only and cannot be downloaded.'}
+                      {!offlinePackage && !revision.isSuperseded && !revision.offlineEligibility && 'Not eligible for offline download.'}
+                      {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
                       {offlinePackage && offlinePackage.status !== 'REMOVED' ? (
@@ -300,21 +307,28 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             {tab === 'history' && (
               <div className="panel tick-frame divide-y divide-base-700/60">
                 {(revisionsQuery.data ?? []).map((r) => (
-                  <div key={r.id} className="px-4 py-4 flex items-center justify-between gap-4 flex-wrap">
+                  <div key={r.id} className="px-4 py-4 flex items-center justify-between gap-4 flex-wrap" data-testid={`revision-row-${r.revisionNumber}`}>
                     <div>
-                      <div className="text-sm text-ink-100 flex items-center gap-2">
+                      <div className="text-sm text-ink-100 flex items-center gap-2 flex-wrap">
                         Rev {r.revisionNumber}
-                        {isConfirmedCurrent(r.workflowStatus, r.isSuperseded, r.documentClassification) && <StatusBadge tone="info" label="Current" />}
+                        {/* Three separate dimensions: lifecycle (this badge), consultant workflow status (right), classification (below) */}
+                        {r.isSuperseded
+                          ? <StatusBadge tone="neutral" label="Superseded" />
+                          : r.id === drawing?.currentRevisionId && <StatusBadge tone="info" label="Current revision" />}
+                        {isConfirmedCurrent(r.workflowStatus, r.isSuperseded, r.documentClassification) && <StatusBadge tone="success" label="Valid for site use" />}
                         {r.documentClassification !== 'CONSTRUCTION' && <StatusBadge tone="neutral" label={DOCUMENT_CLASSIFICATION_LABELS[r.documentClassification]} />}
-                        {r.isSuperseded && <StatusBadge tone="neutral" label="Superseded" />}
+                        {r.extractionStatus === 'CONFLICT' && <StatusBadge tone="warning" label="Needs review" />}
                       </div>
                       <div className="text-xs text-ink-500 mt-0">
                         Issued {formatDate(r.issueDate)} · {formatFileSize(r.fileSizeBytes)} · {formatVerifiedAt(r.lastVerifiedAt)}
+                        {' · '}Received {formatDate(r.createdAt)}
+                        {r.sourceProvider ? ` · via ${sourceProviderLabel(r.sourceProvider)}` : ''}
                       </div>
+                      {r.reviewNotes && <div className="text-xs text-warn mt-2">{r.reviewNotes}</div>}
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge tone={WORKFLOW_STATUS_TONE[r.workflowStatus]} label={WORKFLOW_STATUS_LABELS[r.workflowStatus]} dot />
-                      <button onClick={() => { setTab('viewer'); openViewer(r); }} className="btn-ghost !px-2 !py-2 ">View</button>
+                      <button onClick={() => { setTab('viewer'); openViewer(r); }} className="btn-ghost !px-2 !py-2 ">{r.isSuperseded ? 'View (watermarked)' : 'View'}</button>
                     </div>
                   </div>
                 ))}

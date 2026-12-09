@@ -1,18 +1,14 @@
+import { randomUUID } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
+import { resolveIncomingRevision } from './drawing-identity';
 import { Cron } from '@nestjs/schedule';
 import type { SiteDrawingSourceProvider, SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import type { DiscoveredDrawing } from './adapters/drawing-source-adapter.interface';
 import { fallbackMapSourceStatus } from './site-drawing-workflow';
-import { titlesCompatible } from './extraction/identity-match';
-import { compareRevisionOrder } from './extraction/revision-order';
 import { SiteDrawingsService } from './site-drawings.service';
-
-// How each source reads in a notification title.
-const SOURCE_LABELS: Partial<Record<SiteDrawingSourceProvider, string>> = {
-  sharepoint: 'SharePoint', procore: 'Procore', aconex: 'Aconex', bim360: 'BIM 360',
-};
 
 export interface SiteDrawingSyncOutcome {
   status: 'SUCCESS' | 'FAILED';
@@ -24,16 +20,6 @@ export interface SiteDrawingSyncOutcome {
   // 087's own cross-source identity fix.
   conflictsCreated: number;
   errorMessage?: string;
-}
-
-interface SiteDrawingRow {
-  id: string;
-  currentRevisionId: string | null;
-}
-
-interface SiteDrawingRevisionRow {
-  id: string;
-  revisionNumber: string;
 }
 
 // The server-side sync job (brief section 6: "server-side sync jobs that
@@ -129,6 +115,8 @@ export class SiteDrawingSyncService {
     let drawingsCreated = 0;
     let revisionsCreated = 0;
     let conflictsCreated = 0;
+    // The events of this sync run form one aggregation group: members get one summary, not one message per drawing.
+    const batchId = randomUUID();
 
     try {
       const discovered = await adapter.listDrawings(companyId, projectId);
@@ -137,7 +125,7 @@ export class SiteDrawingSyncService {
 
       for (const d of discovered) {
         seenSourceFileIds.push(d.sourceFileId);
-        const reconciled = await this.reconcileDrawing(companyId, projectId, provider, d);
+        const reconciled = await this.reconcileDrawing(companyId, projectId, provider, d, batchId);
         if (reconciled === 'created') drawingsCreated++;
         if (reconciled === 'revision_added') revisionsCreated++;
         if (reconciled === 'conflict') conflictsCreated++;
@@ -148,11 +136,12 @@ export class SiteDrawingSyncService {
       // an empty discovered[] from a empty library still runs
       // this (correctly withdraws everything), but a thrown error above
       // skips straight to the catch block below and never reaches here.
-      await this.markMissingAsWithdrawn(companyId, projectId, provider, seenSourceFileIds);
+      await this.markMissingAsWithdrawn(companyId, projectId, provider, seenSourceFileIds, batchId);
 
       await this.writeSyncLog(companyId, projectId, provider, startedAt, 'SUCCESS', drawingsSeen, drawingsCreated, revisionsCreated, conflictsCreated, null);
       await this.touchConnectionSyncFacts(companyId, provider, true, null);
-      await this.notifySyncResult(companyId, projectId, provider, drawingsCreated, revisionsCreated, conflictsCreated);
+      // Committed: hand the run's change events to the worker (the outbox is the only notification path).
+      await this.siteDrawings.afterDrawingChanges(companyId, batchId);
       return { status: 'SUCCESS', drawingsSeen, drawingsCreated, revisionsCreated, conflictsCreated };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown sync error';
@@ -163,34 +152,6 @@ export class SiteDrawingSyncService {
       // is the only caller that deliberately swallows it, to keep sweeping
       // the rest of the connections after one project's failure.
       throw err;
-    }
-  }
-
-  // One summary notification per sync that brought something new -- never
-  // one per drawing: a single sync can pull in dozens of files, and a
-  // notification each would flood every project member. A sync that found
-  // nothing new stays silent (it runs every 15 minutes). Best-effort: a
-  // failed notification must never mark a successful sync as failed.
-  private async notifySyncResult(
-    companyId: string, projectId: string, provider: SiteDrawingSourceProvider,
-    drawingsCreated: number, revisionsCreated: number, conflictsCreated: number,
-  ): Promise<void> {
-    if (drawingsCreated + revisionsCreated + conflictsCreated === 0) return;
-    const parts = [
-      drawingsCreated > 0 ? `${drawingsCreated} new drawing${drawingsCreated === 1 ? '' : 's'}` : null,
-      revisionsCreated > 0 ? `${revisionsCreated} new revision${revisionsCreated === 1 ? '' : 's'}` : null,
-      conflictsCreated > 0 ? `${conflictsCreated} need${conflictsCreated === 1 ? 's' : ''} review` : null,
-    ].filter(Boolean);
-    try {
-      await this.siteDrawings.notifyProjectMembers(companyId, projectId, undefined, {
-        type: 'site_drawing_sync_completed',
-        title: `Drawing sync from ${SOURCE_LABELS[provider] ?? provider}: ${parts.join(', ')}.`,
-        resourceType: 'site_drawing_sync',
-        resourceId: projectId,
-        priority: conflictsCreated > 0 ? 'high' : 'normal',
-      });
-    } catch (err) {
-      this.logger.warn(`Sync notification failed for project ${projectId}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -212,158 +173,24 @@ export class SiteDrawingSyncService {
   // by revisionId, regardless of which pipeline created the pending
   // revision).
   private async reconcileDrawing(
-    companyId: string, projectId: string, provider: SiteDrawingSourceProvider, d: DiscoveredDrawing,
+    companyId: string, projectId: string, provider: SiteDrawingSourceProvider, d: DiscoveredDrawing, batchId: string,
   ): Promise<'created' | 'revision_added' | 'unchanged' | 'conflict'> {
     const adapter = this.adapters.resolve(provider);
     const workflowStatus: SiteDrawingWorkflowStatus = adapter?.mapStatus ? adapter.mapStatus(d.sourceStatusRaw) : fallbackMapSourceStatus(d.sourceStatusRaw);
 
-    return this.db.withTenant(companyId, async (sql) => {
-      // Has THIS exact source file already been reconciled before, on
-      // whichever drawing it ended up attached to? Scoped by the
-      // REVISION's own source columns (migration 087), not site_drawings'
-      // -- a file that was folded into another provider's existing drawing
-      // (the cross-source branch below) still needs to be found here on
-      // every later sync tick, or it would look "never seen" and create a
-      // duplicate CONFLICT revision every 15 minutes.
-      const [existingRevision] = await sql<{ id: string; drawingId: string; revisionNumber: string }[]>`
-        SELECT id, drawing_id, revision_number FROM site_drawing_revisions
-        WHERE project_id = ${projectId} AND source_provider = ${provider} AND source_file_id = ${d.sourceFileId}
-      `;
-
-      if (existingRevision) {
-        const [drawing] = await sql<SiteDrawingRow[]>`SELECT id, current_revision_id FROM site_drawings WHERE id = ${existingRevision.drawingId}`;
-        const isCurrent = drawing.currentRevisionId === existingRevision.id;
-
-        if (!isCurrent) {
-          // This provider's own file is no longer what drives the
-          // drawing's current state (it was cross-source-merged and a
-          // later revision from another provider took over). Keep its
-          // own tracked state fresh in place -- never create a new row or
-          // touch current_revision_id; that decision belongs to whichever
-          // provider's revision IS current.
-          await sql`
-            UPDATE site_drawing_revisions SET
-              revision_number = ${d.revisionNumber}, workflow_status = ${workflowStatus}, source_status_raw = ${d.sourceStatusRaw ?? null},
-              source_modified_at = ${d.sourceModifiedAt ?? null}, source_web_url = ${d.sourceWebUrl ?? null},
-              file_size_bytes = ${d.fileSizeBytes ?? null}, synchronization_status = 'SYNCED', last_verified_at = now()
-            WHERE id = ${existingRevision.id}
-          `;
-          return 'unchanged' as const;
-        }
-
-        // Refresh metadata either way: a drawing's title/discipline/
-        // location/web URL at the source can change without a new revision.
-        await sql`
-          UPDATE site_drawings SET
-            drawing_title = ${d.drawingTitle}, discipline = ${d.discipline ?? null}, building_or_zone = ${d.buildingOrZone ?? null},
-            floor_or_level = ${d.floorOrLevel ?? null}, source_web_url = ${d.sourceWebUrl ?? null}
-          WHERE id = ${drawing.id}
-        `;
-
-        if (existingRevision.revisionNumber === d.revisionNumber) {
-          // Same revision: re-verify it, don't create a duplicate.
-          await sql`
-            UPDATE site_drawing_revisions SET
-              workflow_status = ${workflowStatus}, source_status_raw = ${d.sourceStatusRaw ?? null},
-              source_modified_at = ${d.sourceModifiedAt ?? null}, source_web_url = ${d.sourceWebUrl ?? null},
-              file_size_bytes = ${d.fileSizeBytes ?? null}, synchronization_status = 'SYNCED', last_verified_at = now()
-            WHERE id = ${existingRevision.id}
-          `;
-          await sql`UPDATE site_drawings SET current_workflow_status = ${workflowStatus} WHERE id = ${drawing.id}`;
-          return 'unchanged' as const;
-        }
-
-        // A new revision from the SAME source that has always owned this
-        // drawing's identity: the previous current revision is superseded,
-        // never deleted (brief section 5). No identity ambiguity here --
-        // it's the same tracked file, just a later version of it.
-        const [newRevision] = await sql<{ id: string }[]>`
-          INSERT INTO site_drawing_revisions (
-            company_id, project_id, drawing_id, revision_number, workflow_status, source_status_raw, issue_date,
-            source_modified_at, source_web_url, file_size_bytes, supersedes_revision_id, synchronization_status, last_verified_at,
-            source_provider, source_file_id
-          ) VALUES (
-            ${companyId}, ${projectId}, ${drawing.id}, ${d.revisionNumber}, ${workflowStatus}, ${d.sourceStatusRaw ?? null},
-            ${d.issueDate ?? null}, ${d.sourceModifiedAt ?? null}, ${d.sourceWebUrl ?? null}, ${d.fileSizeBytes ?? null},
-            ${existingRevision.id}, 'SYNCED', now(), ${provider}, ${d.sourceFileId}
-          ) RETURNING id
-        `;
-        await sql`UPDATE site_drawing_revisions SET is_superseded = true WHERE id = ${existingRevision.id}`;
-        await sql`
-          UPDATE site_drawings SET current_revision_id = ${newRevision.id}, current_workflow_status = ${workflowStatus}, current_is_superseded = false
-          WHERE id = ${drawing.id}
-        `;
-        return 'revision_added' as const;
-      }
-
-      // Never seen this exact source file before. Does a drawing with the
-      // same number already exist in this project, from ANY provider?
-      const [sameNumberDrawing] = await sql<{ id: string; drawingTitle: string; currentRevisionId: string | null }[]>`
-        SELECT id, drawing_title, current_revision_id FROM site_drawings
-        WHERE project_id = ${projectId} AND drawing_number = ${d.drawingNumber}
-      `;
-
-      if (!sameNumberDrawing) {
-        const [drawing] = await sql<{ id: string }[]>`
-          INSERT INTO site_drawings (
-            company_id, project_id, drawing_number, drawing_title, discipline, building_or_zone, floor_or_level,
-            source_provider, source_file_id, source_web_url, current_workflow_status
-          ) VALUES (
-            ${companyId}, ${projectId}, ${d.drawingNumber}, ${d.drawingTitle}, ${d.discipline ?? null},
-            ${d.buildingOrZone ?? null}, ${d.floorOrLevel ?? null}, ${provider}, ${d.sourceFileId}, ${d.sourceWebUrl ?? null}, ${workflowStatus}
-          ) RETURNING id
-        `;
-        const [revision] = await sql<{ id: string }[]>`
-          INSERT INTO site_drawing_revisions (
-            company_id, project_id, drawing_id, revision_number, workflow_status, source_status_raw, issue_date,
-            source_modified_at, source_web_url, file_size_bytes, synchronization_status, last_verified_at,
-            source_provider, source_file_id
-          ) VALUES (
-            ${companyId}, ${projectId}, ${drawing.id}, ${d.revisionNumber}, ${workflowStatus}, ${d.sourceStatusRaw ?? null},
-            ${d.issueDate ?? null}, ${d.sourceModifiedAt ?? null}, ${d.sourceWebUrl ?? null}, ${d.fileSizeBytes ?? null}, 'SYNCED', now(),
-            ${provider}, ${d.sourceFileId}
-          ) RETURNING id
-        `;
-        await sql`UPDATE site_drawings SET current_revision_id = ${revision.id} WHERE id = ${drawing.id}`;
-        return 'created' as const;
-      }
-
-      // Cross-source match: this drawing_number is already registered, but
-      // from a DIFFERENT provider (if it were this same provider, the
-      // lookup above would already have found it by source_file_id --
-      // every drawing/revision this service itself creates always tags its
-      // own provider/file). Never silently creates a second site_drawings
-      // row for it; the incoming file's revision is attached to the
-      // EXISTING drawing instead.
-      const [currentRevision] = sameNumberDrawing.currentRevisionId
-        ? await sql<SiteDrawingRevisionRow[]>`SELECT id, revision_number FROM site_drawing_revisions WHERE id = ${sameNumberDrawing.currentRevisionId}`
-        : [];
-      const titleMatch = titlesCompatible(sameNumberDrawing.drawingTitle, d.drawingTitle);
-      const chronology = currentRevision ? compareRevisionOrder(currentRevision.revisionNumber, d.revisionNumber) : 'incoming_newer';
-      const canAutoPromote = titleMatch && chronology === 'incoming_newer';
-
-      const [newRevision] = await sql<{ id: string }[]>`
-        INSERT INTO site_drawing_revisions (
-          company_id, project_id, drawing_id, revision_number, workflow_status, source_status_raw, issue_date,
-          source_modified_at, source_web_url, file_size_bytes, supersedes_revision_id, synchronization_status, last_verified_at,
-          source_provider, source_file_id, extraction_status
-        ) VALUES (
-          ${companyId}, ${projectId}, ${sameNumberDrawing.id}, ${d.revisionNumber}, ${workflowStatus}, ${d.sourceStatusRaw ?? null},
-          ${d.issueDate ?? null}, ${d.sourceModifiedAt ?? null}, ${d.sourceWebUrl ?? null}, ${d.fileSizeBytes ?? null},
-          ${canAutoPromote ? (currentRevision?.id ?? null) : null}, 'SYNCED', now(),
-          ${provider}, ${d.sourceFileId}, ${canAutoPromote ? 'CONFIRMED' : 'CONFLICT'}
-        ) RETURNING id
-      `;
-
-      if (!canAutoPromote) return 'conflict' as const;
-
-      if (currentRevision) await sql`UPDATE site_drawing_revisions SET is_superseded = true WHERE id = ${currentRevision.id}`;
-      await sql`
-        UPDATE site_drawings SET current_revision_id = ${newRevision.id}, current_workflow_status = ${workflowStatus}, current_is_superseded = false
-        WHERE id = ${sameNumberDrawing.id}
-      `;
-      return 'revision_added' as const;
-    });
+    // Identity is project + normalised drawing number, never the provider or
+    // the provider's file id: the central resolver decides create / new
+    // revision / no-op / history / conflict for every source alike.
+    const res = await this.db.withTenant(companyId, (sql) => resolveIncomingRevision(sql, {
+      companyId, projectId, origin: 'sync', drawingNumber: d.drawingNumber, drawingTitle: d.drawingTitle,
+      discipline: d.discipline ?? null, buildingOrZone: d.buildingOrZone ?? null, floorOrLevel: d.floorOrLevel ?? null,
+      revisionNumber: d.revisionNumber, workflowStatus, sourceStatusRaw: d.sourceStatusRaw ?? null, issueDate: d.issueDate ?? null,
+      sourceModifiedAt: d.sourceModifiedAt ?? null, sourceWebUrl: d.sourceWebUrl ?? null, fileSizeBytes: d.fileSizeBytes ?? null, contentHash: d.contentHash ?? null,
+      sourceProvider: provider, sourceFileId: d.sourceFileId, extractionStatus: 'CONFIRMED',
+      compareTitle: true, batchId,
+    }));
+    // Older history rows are kept but are not a "new revision" for the sync summary.
+    return res.outcome === 'historical_added' ? 'unchanged' : res.outcome;
   }
 
   // "Deletion detection" (brief section 6): a drawing whose CURRENT
@@ -376,7 +203,7 @@ export class SiteDrawingSyncService {
   // that provider no longer gets a say in what's current. Never deleted
   // from the register either way (section 5: historical revisions stay
   // accessible).
-  private async markMissingAsWithdrawn(companyId: string, projectId: string, provider: SiteDrawingSourceProvider, seenSourceFileIds: string[]): Promise<void> {
+  private async markMissingAsWithdrawn(companyId: string, projectId: string, provider: SiteDrawingSourceProvider, seenSourceFileIds: string[], batchId?: string): Promise<void> {
     await this.db.withTenant(companyId, async (sql) => {
       const stale = await sql<{ id: string; currentRevisionId: string | null }[]>`
         SELECT d.id, d.current_revision_id FROM site_drawings d
@@ -386,10 +213,12 @@ export class SiteDrawingSyncService {
           AND NOT (r.source_file_id = ANY(${seenSourceFileIds}))
       `;
       for (const row of stale) {
+        const before = await snapshotDrawing(sql, row.id);
         if (row.currentRevisionId) {
           await sql`UPDATE site_drawing_revisions SET workflow_status = 'WITHDRAWN' WHERE id = ${row.currentRevisionId}`;
         }
         await sql`UPDATE site_drawings SET current_workflow_status = 'WITHDRAWN' WHERE id = ${row.id}`;
+        await recordDrawingChange(sql, before, await snapshotDrawing(sql, row.id), { companyId, batchId: batchId ?? null, actorLabel: `${provider} sync` });
       }
     });
   }

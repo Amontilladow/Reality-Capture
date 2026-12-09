@@ -149,6 +149,16 @@ class FakeDb {
       return Promise.resolve([row]);
     }
 
+    if (text.includes("SET status = 'sending'")) {
+      // The sender's at-most-once claim: pending/failed -> sending, returning what to send.
+      const id = this.findId(values, (v) => this.whatsappDeliveries.some((d) => d.id === v));
+      const delivery = this.whatsappDeliveries.find((d) => d.id === id);
+      if (!delivery || !['pending', 'failed'].includes(delivery.status as string)) return Promise.resolve([]);
+      delivery.status = 'sending';
+      const n = this.notifications.find((x) => x.id === delivery.notificationId);
+      return Promise.resolve([{ id: delivery.id, toPhone: delivery.toPhone, userId: null, kind: 'notification', attempts: (delivery.attempts as number) + 1, title: n?.title, body: n?.body }]);
+    }
+
     if (text.includes('FROM notification_whatsapp_deliveries d')) {
       const id = this.findId(values, (v) => this.whatsappDeliveries.some((d) => d.id === v));
       const delivery = this.whatsappDeliveries.find((d) => d.id === id);
@@ -184,7 +194,7 @@ function makeHarness() {
   const whatsapp = { isConfigured: jest.fn().mockReturnValue(true), sendTemplateMessage: jest.fn().mockResolvedValue({ messageId: 'wamid.e2e-1' }) };
 
   const emailProcessor = new NotificationEmailProcessor(db as unknown as DatabaseService, emailService as unknown as EmailService);
-  const whatsappProcessor = new NotificationWhatsAppProcessor(db as unknown as DatabaseService, whatsapp as unknown as WhatsAppService);
+  const whatsappProcessor = new NotificationWhatsAppProcessor(db as unknown as DatabaseService, whatsapp as unknown as WhatsAppService, { get: () => undefined } as never);
 
   // Stand-in for Bull: runs the real processor synchronously instead of
   // scheduling a worker job, so the whole create() -> enqueue -> deliver
@@ -234,7 +244,7 @@ describe('Notification engine (Phase 5 integration)', () => {
 
     expect(emailService.send).toHaveBeenCalledTimes(1);
     expect(db.emailDeliveries[0].status).toBe('delivered');
-    expect(whatsapp.sendTemplateMessage).toHaveBeenCalledWith('15559876543', 'Critical safety issue', 'Scaffold failure reported.', expect.any(String));
+    expect(whatsapp.sendTemplateMessage).toHaveBeenCalledWith('15559876543', 'Critical safety issue', 'Scaffold failure reported.', expect.any(String), undefined);
     expect(db.whatsappDeliveries[0].status).toBe('sent');
     expect(db.whatsappDeliveries[0].providerMessageId).toBe('wamid.e2e-1');
   });

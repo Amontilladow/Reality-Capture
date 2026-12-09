@@ -23,19 +23,26 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
   const onDrop = useCallback((accepted: File[]) => { if (accepted[0]) setFile(accepted[0]); }, []);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, maxFiles: 1 });
 
+  const [resolutionNote, setResolutionNote] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: () => uploadAndAddSiteDrawingRevision(projectId, drawingId, file!, { revisionNumber, workflowStatus, issueDate: issueDate || undefined }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawingId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-revisions', projectId, drawingId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
-      setFile(null); setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate('');
-      onClose();
+      const o = result.resolution?.outcome;
+      if (!o || o === 'created' || o === 'revision_added') {
+        setFile(null); setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate('');
+        onClose();
+      } else {
+        // Nothing new became current: say exactly what happened to the file instead of closing as if it had.
+        setResolutionNote(result.resolution!.message);
+      }
     },
   });
 
-  const canSubmit = Boolean(file && revisionNumber.trim());
+  const canSubmit = Boolean(file && revisionNumber.trim() && !resolutionNote);
 
   return (
     <Modal open={open} onClose={onClose} title={`Add revision: ${drawingTitle}`}>
@@ -65,6 +72,7 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
             </Listbox>
           </div>
         </div>
+        {resolutionNote && <p className="text-xs text-warn" data-testid="resolution-note">{resolutionNote}</p>}
         {mutation.isError && <p className="field-error">{apiErrorMessage(mutation.error)}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="btn-ghost">Cancel</button>

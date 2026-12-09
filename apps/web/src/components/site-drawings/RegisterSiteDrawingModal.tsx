@@ -127,9 +127,10 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
     setFile(null); setStorageKey(null); setUploadPhase('idle'); setExtractPhase('idle');
     setDrawingNumber(''); setDrawingTitle(''); setDiscipline(''); setBuildingOrZone('');
     setFloorOrLevel(''); setOriginator(''); setResponsibleSubcontractor('');
-    setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate(''); setRejectedFileName(null);
+    setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate(''); setRejectedFileName(null); setResolutionNote(null);
   }
 
+  const [resolutionNote, setResolutionNote] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: () =>
       registerSiteDrawing(projectId, {
@@ -142,12 +143,14 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
         revisionNumber, workflowStatus, issueDate: issueDate || undefined,
         storageKey: storageKey!,
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-filter-options', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
-      reset();
-      onClose();
+      // Created / new revision: done. Anything else (nothing new, older revision kept as history, needs review)
+      // stays on screen so the user reads exactly what happened to their file.
+      const o = result.resolution?.outcome;
+      if (!o || o === 'created' || o === 'revision_added') { reset(); onClose(); } else setResolutionNote(result.resolution!.message);
     },
   });
 
@@ -158,7 +161,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
   // beyond the required fields themselves.
   const canSubmit = Boolean(
     file && uploadPhase === 'uploaded' && extractPhase !== 'working' && drawingNumber.trim() && drawingTitle.trim() && revisionNumber.trim()
-    && !isDuplicateNumber,
+    && !resolutionNote,
   );
 
   return (
@@ -210,9 +213,9 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
               value={drawingNumber} onChange={(e) => setDrawingNumber(e.target.value)}
             />
             {isDuplicateNumber && (
-              <p className="field-error">
-                Drawing number "{drawingNumber.trim()}" is already in this register ("{duplicateCheck.data?.existingTitle}"). A drawing number must be unique --
-                use "Add Revision" on that existing drawing instead of registering a new one.
+              <p className="text-xs text-warn mt-2" data-testid="existing-number-note">
+                Drawing number "{drawingNumber.trim()}" is already in this register ("{duplicateCheck.data?.existingTitle}"). This file will be added to
+                that drawing as a revision, not registered as a second drawing.
               </p>
             )}
           </div>
@@ -257,6 +260,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
           </div>
         </div>
 
+        {resolutionNote && <Alert tone="info"><span data-testid="resolution-note">{resolutionNote}</span></Alert>}
         {mutation.isError && <p className="field-error">{apiErrorMessage(mutation.error)}</p>}
 
         <div className="flex justify-end gap-2">

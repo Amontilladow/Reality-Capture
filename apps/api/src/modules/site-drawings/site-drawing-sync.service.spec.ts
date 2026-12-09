@@ -1,4 +1,7 @@
 import { SiteDrawingSyncService } from './site-drawing-sync.service';
+import { resolveIncomingRevision } from './drawing-identity';
+
+jest.mock('./drawing-identity', () => ({ resolveIncomingRevision: jest.fn() }));
 import type { DatabaseService } from '../../database/database.service';
 import type { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import type { SiteDrawingsService } from './site-drawings.service';
@@ -31,7 +34,7 @@ function makeService(withTenantSteps: ((callback: WithTenantCallback) => unknown
   const withSystemBypass = jest.fn();
   const db = { withTenant, withSystemBypass } as unknown as DatabaseService;
   const registry = { resolve: () => adapter as DrawingSourceAdapter } as unknown as SiteDrawingAdapterRegistry;
-  const siteDrawings = { notifyProjectMembers: jest.fn().mockResolvedValue(undefined) };
+  const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) };
   return { svc: new SiteDrawingSyncService(db, registry, siteDrawings as unknown as SiteDrawingsService), withTenant, withSystemBypass, siteDrawings };
 }
 
@@ -44,141 +47,53 @@ function discovered(overrides: Partial<DiscoveredDrawing> = {}): DiscoveredDrawi
 
 describe('SiteDrawingSyncService', () => {
   describe('syncProject', () => {
-    it('creates a new drawing and revision for a source file not already in the register, under a drawing number never seen before', async () => {
-      const { svc, withTenant, siteDrawings } = makeService([
-        // reconcileDrawing: SELECT existingRevision (none), SELECT sameNumberDrawing (none),
-        // INSERT drawing, INSERT revision, UPDATE current_revision_id
-        multi([[], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]),
-        multi([[]]), // markMissingAsWithdrawn: SELECT stale (none)
-        single([]), // writeSyncLog
-        single([]), // touchConnectionSyncFacts
-      ], { listDrawings: jest.fn().mockResolvedValue([discovered()]) });
+    // Identity decisions (create / new revision / no-op / history / conflict, across providers) live in the
+    // central resolver and are proven against a real database in drawing-identity.db.spec.ts and
+    // site-drawing-sync.db.spec.ts. Here the resolver is stubbed: this service only maps its outcomes
+    // onto the sync summary, notification and withdrawal flow.
+    const outcome = (o: string) => (resolveIncomingRevision as jest.Mock).mockResolvedValueOnce({ outcome: o, drawingId: 'd1', revisionId: 'r1', reason: '' });
+    const steps = () => [single([]), multi([[]]), single([]), single([])]; // reconcile tx, markMissingAsWithdrawn, writeSyncLog, touchConnectionSyncFacts
 
+    it('counts a created drawing and hands the run outbox events to the worker once (no direct summary message)', async () => {
+      outcome('created');
+      const { svc, withTenant, siteDrawings } = makeService(steps(), { listDrawings: jest.fn().mockResolvedValue([discovered()]) });
       const result = await svc.syncProject(companyId, projectId, 'sharepoint');
-
       expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 1, revisionsCreated: 0, conflictsCreated: 0 });
-      expect(withTenant).toHaveBeenCalledTimes(4);      // One summary notification to the project team, not one per drawing.
-      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledTimes(1);
-      expect(siteDrawings.notifyProjectMembers).toHaveBeenCalledWith(companyId, projectId, undefined, expect.objectContaining({
-        type: 'site_drawing_sync_completed',
-        title: 'Drawing sync from SharePoint: 1 new drawing.',
-        priority: 'normal',
+      expect(withTenant).toHaveBeenCalledTimes(4);
+      expect(siteDrawings.afterDrawingChanges).toHaveBeenCalledTimes(1);
+      expect(siteDrawings.afterDrawingChanges).toHaveBeenCalledWith(companyId, expect.any(String));
+      expect((siteDrawings as unknown as Record<string, unknown>).notifyProjectMembers).toBeUndefined();
+    });
+
+    it('counts a new revision of an existing drawing, whichever provider delivered either revision', async () => {
+      outcome('revision_added');
+      const { svc } = makeService(steps(), { listDrawings: jest.fn().mockResolvedValue([discovered({ revisionNumber: 'C' })]) });
+      expect(await svc.syncProject(companyId, projectId, 'procore')).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 1, conflictsCreated: 0 });
+    });
+
+    it('idempotency: an unchanged file creates nothing and the 15-minute sync stays silent', async () => {
+      outcome('unchanged');
+      const { svc, siteDrawings } = makeService(steps(), { listDrawings: jest.fn().mockResolvedValue([discovered()]) });
+      expect(await svc.syncProject(companyId, projectId, 'sharepoint')).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 0 });
+      expect(siteDrawings.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('history-only (older revision) is not reported as a new revision; a conflict is reported for review', async () => {
+      outcome('historical_added'); outcome('conflict');
+      const { svc } = makeService([single([]), single([]), multi([[]]), single([]), single([])],
+        { listDrawings: jest.fn().mockResolvedValue([discovered(), discovered({ sourceFileId: 'item-2', drawingNumber: 'A-102' })]) });
+      expect(await svc.syncProject(companyId, projectId, 'aconex')).toEqual({ status: 'SUCCESS', drawingsSeen: 2, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 1 });
+    });
+
+    it('hands the resolver identity inputs only: project, number, revision and provenance (the provider never decides identity)', async () => {
+      outcome('unchanged');
+      const { svc } = makeService(steps(), { listDrawings: jest.fn().mockResolvedValue([discovered({ drawingNumber: ' a-101 ' })]) });
+      await svc.syncProject(companyId, projectId, 'bim360');
+      expect(resolveIncomingRevision).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+        companyId, projectId, drawingNumber: ' a-101 ', revisionNumber: 'B', sourceProvider: 'bim360', sourceFileId: 'item-1', origin: 'sync', compareTitle: true,
       }));
     });
 
-    it('adds a new, superseding revision from the SAME provider when the discovered revision number differs from the current one', async () => {
-      const { svc } = makeService([
-        multi([
-          [{ id: 'revision-old', drawingId: 'drawing-1', revisionNumber: 'B' }], // SELECT existingRevision
-          [{ id: 'drawing-1', currentRevisionId: 'revision-old' }],              // SELECT drawing (isCurrent: true)
-          [],                                                                     // UPDATE site_drawings metadata
-          [{ id: 'revision-new' }],                                              // INSERT new revision
-          [],                                                                     // UPDATE old revision -> superseded
-          [],                                                                     // UPDATE site_drawings -> current_revision_id
-        ]),
-        multi([[]]),
-        single([]), single([]),
-      ], { listDrawings: jest.fn().mockResolvedValue([discovered({ revisionNumber: 'C' })]) });
-
-      const result = await svc.syncProject(companyId, projectId, 'sharepoint');
-      expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 1, conflictsCreated: 0 });
-    });
-
-    it('acceptance test 6 (idempotency): re-verifies without creating a duplicate when the revision number has not changed', async () => {
-      const { svc, siteDrawings } = makeService([
-        multi([
-          [{ id: 'revision-1', drawingId: 'drawing-1', revisionNumber: 'B' }],
-          [{ id: 'drawing-1', currentRevisionId: 'revision-1' }],
-          [], // UPDATE metadata
-          [], // UPDATE revision re-verify
-          [], // UPDATE current_workflow_status
-        ]),
-        multi([[]]),
-        single([]), single([]),
-      ], { listDrawings: jest.fn().mockResolvedValue([discovered({ revisionNumber: 'B' })]) });
-
-      const result = await svc.syncProject(companyId, projectId, 'sharepoint');
-      expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 0 });
-      // Nothing new: the 15-minute sync stays silent.
-      expect(siteDrawings.notifyProjectMembers).not.toHaveBeenCalled();
-    });
-
-    // Site Drawing Hub: cross-source identity fix (migration 087). Found in
-    // production: the same physical drawing (M19-...-SD-05729), synced from
-    // both Procore and SharePoint, was registering as two separate drawings
-    // -- reconcileDrawing()'s old lookup only ever checked
-    // (source_provider, source_file_id), so a Procore sync pass could never
-    // see a drawing SharePoint had already registered under the same
-    // drawing_number, and vice versa.
-    describe('cross-source identity (a drawing_number already registered from a DIFFERENT provider)', () => {
-      it('auto-promotes a cross-source match as the SAME drawing\'s new current revision when the title matches and the revision is confidently newer', async () => {
-        const { svc } = makeService([
-          multi([
-            [], // SELECT existingRevision (provider='procore', this file never synced before) -- none
-            [{ id: 'drawing-1', drawingTitle: 'BS 60 & 90 Min Fire Rated', currentRevisionId: 'revision-sp-1' }], // SELECT sameNumberDrawing (registered earlier from SharePoint)
-            [{ id: 'revision-sp-1', revisionNumber: '1' }], // SELECT currentRevision
-            [{ id: 'revision-procore-1' }], // INSERT new revision (CONFIRMED, supersedes revision-sp-1)
-            [], // UPDATE old revision -> superseded
-            [], // UPDATE site_drawings -> current_revision_id
-          ]),
-          multi([[]]),
-          single([]), single([]),
-        ], {
-          listDrawings: jest.fn().mockResolvedValue([discovered({
-            sourceFileId: 'procore-item-9', drawingNumber: 'SD-05729', drawingTitle: 'BS 60 & 90 Min Fire Rated', revisionNumber: '2',
-          })]),
-        });
-
-        const result = await svc.syncProject(companyId, projectId, 'procore');
-        expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 1, conflictsCreated: 0 });
-      });
-
-      it('leaves a cross-source match un-promoted as a CONFLICT for the Review Queue when the titles disagree, never guessing which is right', async () => {
-        const { svc } = makeService([
-          multi([
-            [], // SELECT existingRevision -- none
-            [{ id: 'drawing-2', drawingTitle: 'Single Leaf Steel Door', currentRevisionId: 'revision-sp-2' }], // SELECT sameNumberDrawing
-            [{ id: 'revision-sp-2', revisionNumber: '1' }], // SELECT currentRevision
-            [{ id: 'revision-procore-2' }], // INSERT new revision (CONFLICT, supersedes_revision_id NULL) -- no promotion follows
-          ]),
-          multi([[]]),
-          single([]), single([]),
-        ], {
-          listDrawings: jest.fn().mockResolvedValue([discovered({
-            sourceFileId: 'procore-item-10', drawingNumber: 'SD-05731', drawingTitle: '03.330.01', revisionNumber: '1',
-          })]),
-        });
-
-        const result = await svc.syncProject(companyId, projectId, 'procore');
-        expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 1 });
-      });
-
-      it('never re-creates a duplicate conflict on a later tick for a file already folded into another provider\'s drawing', async () => {
-        // This file was already cross-source-matched onto drawing-1 on an
-        // earlier tick, but a THIRD, newer revision from the other provider
-        // has since become current -- this provider's own tracked revision
-        // is no longer the one driving the register. Its own state is
-        // refreshed in place; nothing new is created, and current_revision_id
-        // is left completely untouched.
-        const { svc, withTenant } = makeService([
-          multi([
-            [{ id: 'revision-procore-1', drawingId: 'drawing-1', revisionNumber: '2' }], // SELECT existingRevision -- found this time
-            [{ id: 'drawing-1', currentRevisionId: 'revision-sp-3' }],                    // SELECT drawing -- NOT current
-            [], // UPDATE existingRevision in place
-          ]),
-          multi([[]]),
-          single([]), single([]),
-        ], {
-          listDrawings: jest.fn().mockResolvedValue([discovered({
-            sourceFileId: 'procore-item-9', drawingNumber: 'SD-05729', drawingTitle: 'BS 60 & 90 Min Fire Rated', revisionNumber: '2',
-          })]),
-        });
-
-        const result = await svc.syncProject(companyId, projectId, 'procore');
-        expect(result).toEqual({ status: 'SUCCESS', drawingsSeen: 1, drawingsCreated: 0, revisionsCreated: 0, conflictsCreated: 0 });
-        expect(withTenant).toHaveBeenCalledTimes(4); // reconcileDrawing + markMissingAsWithdrawn + writeSyncLog + touchConnectionSyncFacts -- no extra INSERT
-      });
-    });
 
     it('marks a drawing WITHDRAWN once it is no longer present in a successful full listing from the provider currently driving its current revision', async () => {
       const { svc, withTenant } = makeService([

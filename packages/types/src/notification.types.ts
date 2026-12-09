@@ -10,7 +10,9 @@ export function notificationRoute(resourceType: string, projectId: string, resou
     case 'snag_item': return `/projects/${projectId}/snagging`;
     case 'qaqc_record': return `/projects/${projectId}/qaqc`;
     case 'submittal': return `/projects/${projectId}/submittals`;
-    case 'site_drawing':
+    // A drawing change opens that drawing (the register's detail drawer, which shows its revision history);
+    // access is still enforced by the API for the signed-in user. No storage URL is ever part of this link.
+    case 'site_drawing': return `/projects/${projectId}/site-drawings?drawing=${resourceId}`;
     case 'site_drawing_import_batch':
     case 'site_drawing_sync':
       return `/projects/${projectId}/site-drawings`;

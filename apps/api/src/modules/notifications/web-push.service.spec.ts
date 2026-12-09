@@ -25,7 +25,7 @@ const sub = { id: 's1', endpoint: 'https://push.example/1', p256dh: 'k', auth: '
 describe('buildPushPayload', () => {
   it('opens the same page as the bell for the record the notification is about', () => {
     expect(buildPushPayload({ id: 'n1', title: 'New drawing A-101', resourceType: 'site_drawing', resourceId: 'd1', projectId: 'p1' }))
-      .toEqual({ title: 'M4OS', body: 'New drawing A-101', url: '/projects/p1/site-drawings', tag: 'n1', priority: 'normal' });
+      .toEqual({ title: 'M4OS', body: 'New drawing A-101', url: '/projects/p1/site-drawings?drawing=d1', tag: 'n1', priority: 'normal' });
   });
 
   it('falls back to the Notifications page when there is no record to open', () => {

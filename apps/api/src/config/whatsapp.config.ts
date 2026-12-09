@@ -21,6 +21,9 @@ export default registerAs('whatsapp', () => ({
   // created and approved in Meta Business Manager with exactly two body
   // placeholders (notification title, then body) before this is usable.
   templateName: process.env.WHATSAPP_TEMPLATE_NAME ?? '',
+  // Optional dedicated template for drawing-change messages (same two body placeholders: title, body). Falls
+  // back to templateName. Must be approved in Meta Business Manager before it can be used.
+  drawingTemplateName: process.env.WHATSAPP_DRAWING_TEMPLATE_NAME ?? '',
   templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? 'en_US',
   // Verifies Meta's webhook subscription handshake (hub.verify_token) and,
   // separately, WHATSAPP_APP_SECRET signs inbound delivery-status payloads

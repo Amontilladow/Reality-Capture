@@ -17,7 +17,7 @@ import {
   type SiteDrawingFilters, type SiteDrawingWorkflowStatus,
 } from '../lib/site-drawings.api';
 import {
-  WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning,
+  WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, DOCUMENT_CLASSIFICATION_LABELS, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning,
 } from '../components/site-drawings/siteDrawingDisplay';
 import { RegisterSiteDrawingModal } from '../components/site-drawings/RegisterSiteDrawingModal';
 import { ImportDrawingsModal } from '../components/site-drawings/ImportDrawingsModal';
@@ -44,7 +44,7 @@ export default function SiteDrawingHubPage() {
   const [orgMappingsOpen, setOrgMappingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [activityInitialTab, setActivityInitialTab] = useState<'batches' | 'review'>('batches');
-  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
+  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(newParams.get('drawing'));
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -335,11 +335,12 @@ export default function SiteDrawingHubPage() {
                         <td className="px-4 py-2">
                           <div className="flex items-center gap-2">
                             <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
+                            {d.currentRevision && d.currentRevision.documentClassification !== 'CONSTRUCTION' && <StatusBadge tone="neutral" label={DOCUMENT_CLASSIFICATION_LABELS[d.currentRevision.documentClassification]} />}
                             {needsApprovalWarning(d.currentWorkflowStatus) && <span title="Approval status needs attention" className="inline-flex text-warn"><svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3 2 21h20L12 3Z" strokeLinejoin="round" /><path d="M12 10v5M12 18h.01" strokeLinecap="round" /></svg><span className="sr-only">Approval status needs attention</span></span>}
                           </div>
                         </td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.sourceProvider)}</td>
-                        <td className="px-4 py-2 text-ink-500 whitespace-nowrap">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt)}</td>
+                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider)}</td>
+                        <td className="px-4 py-2 text-ink-500 whitespace-nowrap">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt ?? d.currentRevision?.updatedAt)}</td>
                         <td className="px-4 py-2 whitespace-nowrap">{offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}</td>
                       </tr>
                     ))}

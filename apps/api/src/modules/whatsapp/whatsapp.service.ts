@@ -5,6 +5,12 @@ export interface WhatsAppSendResult {
   messageId: string;
 }
 
+// `permanent` separates a request that can never succeed as sent (bad number, unapproved template,
+// revoked token: HTTP 4xx other than 429) from one worth retrying (429, 5xx, network failure).
+export class WhatsAppSendError extends Error {
+  constructor(message: string, readonly permanent: boolean, readonly status?: number) { super(message); }
+}
+
 // WhatsApp Business Cloud API client (Meta Graph API). Scaffolding only
 // until real Meta Business credentials are configured -- see
 // whatsapp.config.ts's own comment and the master spec's section 10
@@ -35,7 +41,7 @@ export class WhatsAppService {
   // verbatim on every delivery-status webhook for this message
   // (WhatsAppWebhookController reads it to find the right delivery row
   // without needing any other correlation).
-  async sendTemplateMessage(to: string, titleText: string, bodyText: string, opaqueCallbackData: string): Promise<WhatsAppSendResult> {
+  async sendTemplateMessage(to: string, titleText: string, bodyText: string, opaqueCallbackData: string, templateOverride?: string): Promise<WhatsAppSendResult> {
     if (!this.isConfigured()) {
       throw new Error('WhatsApp Business API is not configured (WHATSAPP_BUSINESS_ACCOUNT_ID/WHATSAPP_PHONE_NUMBER_ID/WHATSAPP_ACCESS_TOKEN/WHATSAPP_TEMPLATE_NAME) -- cannot send WhatsApp message.');
     }
@@ -43,10 +49,12 @@ export class WhatsAppService {
     const phoneNumberId = this.config.get<string>('whatsapp.phoneNumberId');
     const apiVersion = this.config.get<string>('whatsapp.apiVersion');
     const accessToken = this.config.get<string>('whatsapp.accessToken');
-    const templateName = this.config.get<string>('whatsapp.templateName');
+    const templateName = templateOverride || this.config.get<string>('whatsapp.templateName');
     const templateLanguage = this.config.get<string>('whatsapp.templateLanguage');
 
-    const response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+    let response: Response;
+    try {
+      response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -69,18 +77,23 @@ export class WhatsAppService {
         },
         biz_opaque_callback_data: opaqueCallbackData,
       }),
-    });
+      });
+    } catch (err) {
+      // Network failure: nothing reached Meta, safe and sensible to retry.
+      throw new WhatsAppSendError(`WhatsApp API unreachable: ${err instanceof Error ? err.message : String(err)}`, false);
+    }
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(`WhatsApp API responded ${response.status}: ${errorBody}`);
+      const errorBody = (await response.text()).slice(0, 500); // the access token is never part of a response body
+      throw new WhatsAppSendError(`WhatsApp API responded ${response.status}: ${errorBody}`,
+        response.status >= 400 && response.status < 500 && response.status !== 429, response.status);
     }
 
     const data = await response.json() as { messages?: Array<{ id: string }> };
     const messageId = data.messages?.[0]?.id;
     if (!messageId) throw new Error('WhatsApp API response did not include a message id.');
 
-    this.logger.log(`WhatsApp template message sent to ${to} (id ${messageId})`);
+    this.logger.log(`WhatsApp template message sent to ***${to.slice(-4)} (id ${messageId})`);
     return { messageId };
   }
 }

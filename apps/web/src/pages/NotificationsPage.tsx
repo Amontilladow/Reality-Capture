@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { WhatsAppConsentCard } from '../components/notifications/WhatsAppConsentCard';
+import { groupNotifications, groupTitle } from '../lib/notification-groups';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Listbox } from '../components/ui/Listbox';
@@ -7,7 +9,7 @@ import { useAuthStore } from '../store/auth.store';
 import {
   listNotifications, markNotificationRead, markAllNotificationsRead, acknowledgeNotification,
   lookupIssueProject, getNotificationPreferences, updateNotificationPreferences,
-  listEmailDeliveries, listWhatsAppDeliveries,
+  listEmailDeliveries, listWhatsAppDeliveries, markNotificationGroupRead,
   NOTIFICATION_CATEGORIES, type Notification, type NotificationCategory,
 } from '../lib/notifications.api';
 import { notificationRoute } from '@engineeringos/types';
@@ -82,6 +84,15 @@ export default function NotificationsPage() {
     },
   });
 
+  const markGroupReadMutation = useMutation({
+    mutationFn: (key: string) => markNotificationGroupRead(key),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications-history'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+    },
+  });
+
   const markAllReadMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => {
@@ -142,6 +153,8 @@ export default function NotificationsPage() {
   }
 
   const notifications = listQuery.data?.data ?? [];
+  const items = groupNotifications(notifications);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const total = listQuery.data?.meta?.total ?? 0;
   const totalPages = listQuery.data?.meta?.totalPages ?? 1;
 
@@ -169,6 +182,7 @@ export default function NotificationsPage() {
       />
       <div className="p-6 space-y-4">
         <PushNotificationsCard />
+        <WhatsAppConsentCard />
         {showPreferences && (
           <div className="panel p-4 space-y-4">
             <h3 className="text-sm font-medium text-ink-100">Notification preferences</h3>
@@ -287,7 +301,31 @@ export default function NotificationsPage() {
           <>
             <div className="panel tick-frame divide-y divide-base-700/60">
               {notifications.length === 0 && <div className="px-4 py-10 text-center text-sm text-ink-500">No notifications match the current filters.</div>}
-              {notifications.map((n) => (
+              {items.map((it) => it.kind === 'group' ? (
+                <div key={it.groupKey} className={`px-4 py-4 ${it.unread > 0 ? 'bg-blueprint/5' : ''}`} data-testid="notification-group">
+                  <div className="flex items-start justify-between gap-4 flex-wrap">
+                    <button
+                      onClick={() => setOpenGroups((s) => { const x = new Set(s); if (x.has(it.groupKey)) x.delete(it.groupKey); else x.add(it.groupKey); return x; })}
+                      aria-expanded={openGroups.has(it.groupKey)} className="min-w-0 flex-1 text-left"
+                    >
+                      <span className={`text-sm ${it.unread > 0 ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{groupTitle(it)}</span>
+                      <div className="text-xs text-ink-500 mt-0">{it.unread > 0 ? `${it.unread} unread · ` : ''}{timeAgo(it.latest.createdAt)} · {openGroups.has(it.groupKey) ? 'Hide' : 'Show'} each drawing</div>
+                    </button>
+                    {it.unread > 0 && (
+                      <button onClick={() => markGroupReadMutation.mutate(it.groupKey)} disabled={markGroupReadMutation.isPending} className="btn-secondary !px-2 !py-2 text-xs shrink-0">Mark group read</button>
+                    )}
+                  </div>
+                  {openGroups.has(it.groupKey) && (
+                    <div className="mt-2 divide-y divide-base-700/60 border-t border-base-700/60">
+                      {it.items.map((n) => (
+                        <button key={n.id} onClick={() => openNotification(n)} className="block w-full text-left py-2">
+                          <div className={`text-xs ${!n.readAt ? 'text-ink-100' : 'text-ink-300'}`}>{n.body ?? n.title}</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : ((n) => (
                 <div key={n.id} className={`px-4 py-4 flex items-start justify-between gap-4 flex-wrap ${!n.readAt ? 'bg-blueprint/5' : ''}`}>
                   <button onClick={() => openNotification(n)} className="min-w-0 flex-1 text-left">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -309,7 +347,7 @@ export default function NotificationsPage() {
                     </button>
                   )}
                 </div>
-              ))}
+              ))(it.notification))}
             </div>
 
             {totalPages > 1 && (
