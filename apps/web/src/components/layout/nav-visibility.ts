@@ -1,7 +1,7 @@
 import type { Animation } from 'react-useanimations';
 
 type NavIcon = (props: { className?: string }) => JSX.Element;
-export interface NavItem { anim?: Animation; to: string; label: string; icon: NavIcon; end?: boolean }
+export interface NavItem { anim?: Animation; to: string; /** Absolute path outside the base path (e.g. /mail). */ href?: string; label: string; icon: NavIcon; end?: boolean }
 export interface NavGroup { anim?: Animation; id: string; heading?: string; icon?: NavIcon; items: NavItem[] }
 
 // Navigation visibility for owner-only areas. This is presentation only: the API re-authorises every request
