@@ -12,7 +12,7 @@ import { WhatsAppSendError } from '../whatsapp/whatsapp.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
 // Real-database acceptance tests for project drawing-change notifications.
-// Opt-in against a DISPOSABLE database that has migrations <= 108 + 109 + 110 applied:
+// Opt-in against a DISPOSABLE database that has migrations <= 108 + 114 + 115 applied:
 //   DRAWING_DB_TEST_URL=postgres://postgres@127.0.0.1:55432/eos
 //
 // WHAT IS REAL: Postgres (recipient resolution, outbox, in-app rows, consent, delivery rows, idempotency, the

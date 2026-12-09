@@ -267,21 +267,21 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
 
   private lastSchemaAlertAt = 0;
 
-  // Startup diagnostic only: log (never crash, never migrate) when migration 110 is not in place.
+  // Startup diagnostic only: log (never crash, never migrate) when migration 115 is not in place.
   async onApplicationBootstrap(): Promise<void> {
     try { await this.outboxSchemaReady(); } catch (err) {
       this.logger.warn(`Could not inspect the drawing notification schema at startup: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  // The outbox is only usable with migration 110 fully applied. If it is not, say so loudly (at most every ten
+  // The outbox is only usable with migration 115 fully applied. If it is not, say so loudly (at most every ten
   // minutes) instead of failing every minute with a bare SQL error. Nothing is delivered and nothing is lost:
   // there can be no events without the schema, and the application never applies migrations itself.
   async outboxSchemaReady(): Promise<boolean> {
     const report = await this.db.withSystemBypass((sql) => inspectDrawingOutboxSchema(sql));
     if (!report.ok && Date.now() - this.lastSchemaAlertAt > 10 * 60 * 1000) {
       this.lastSchemaAlertAt = Date.now();
-      this.logger.error(`Drawing notification schema is missing or incomplete (migration 110): ${report.missing.join('; ')}. Drawing changes are refused until an operator applies migrations 109 and 110.`);
+      this.logger.error(`Drawing notification schema is missing or incomplete (migration 115): ${report.missing.join('; ')}. Drawing changes are refused until an operator applies migrations 114 and 115.`);
     }
     return report.ok;
   }

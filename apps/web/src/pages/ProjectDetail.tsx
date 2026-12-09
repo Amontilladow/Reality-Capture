@@ -15,6 +15,7 @@ import { EmailComposerModal } from '../components/EmailComposerModal';
 import { RecentActivityList, BimProcessing } from '../components/ProjectDashboard';
 import { BriefingBanner, RiskIndexCard } from '../components/ExecutiveBriefing';
 import { WelcomePanel } from '../components/command-center/WelcomePanel';
+import { StickyNotes } from '../components/command-center/StickyNotes';
 import { TodaysPriorities } from '../components/command-center/TodaysPriorities';
 import { KpiSnapshot } from '../components/command-center/KpiSnapshot';
 import { AttentionCenter, type AttentionFilter } from '../components/command-center/AttentionCenter';
@@ -179,6 +180,8 @@ export default function ProjectDetail() {
           subtitle={perspective === 'management' ? `Here's where ${project?.name ?? 'the project'} stands today.` : "Here's your engineering overview for today."}
           onAddTask={() => setTaskModal({ kind: 'task' })}
         />
+
+        <StickyNotes />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <QuickActions

@@ -43,7 +43,7 @@ import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 // A same-revision-different-content file is preserved in its own conflict
 // record (site_drawing_revision_conflicts) with full provenance for both
 // files; no revision number is invented and neither file is promoted until an
-// authorised person resolves it. (Before migration 110 exists the previous
+// authorised person resolves it. (Before migration 115 exists the previous
 // behaviour, a flagged "<label>-vN" row, is used as a transitional fallback.)
 // ══════════════════════════════════════════════════════════════════════════
 
@@ -287,14 +287,14 @@ async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-// Raised when two different files claim one revision but the conflict review queue (migration 110) is not installed.
+// Raised when two different files claim one revision but the conflict review queue (migration 115) is not installed.
 // There is NO fallback: inventing a revision label ("Rev01-v2") is prohibited under every circumstance. The caller's
 // transaction is rolled back, nothing is stored, and the operator is told exactly what to do.
 export class ConflictQueueUnavailableError extends Error {
   readonly code = 'CONFLICT_QUEUE_UNAVAILABLE';
   constructor() {
-    super('A different file claims an existing revision, but the revision-conflict review queue is not installed on this database (migration 110 is not applied). '
-      + 'The file was NOT stored and no revision number was invented. Apply migration 110, then import the file again.');
+    super('A different file claims an existing revision, but the revision-conflict review queue is not installed on this database (migration 115 is not applied). '
+      + 'The file was NOT stored and no revision number was invented. Apply migration 115, then import the file again.');
   }
 }
 

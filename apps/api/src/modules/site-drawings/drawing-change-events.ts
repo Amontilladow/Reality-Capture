@@ -15,7 +15,7 @@ import type { TransactionSql } from 'postgres';
 //   - one transition is one logical event, however many internal helpers ran.
 // Delivery (in-app rows, WhatsApp) happens later in a worker, after commit.
 //
-// Tolerant of a database that has not received migration 110 yet: the insert
+// Tolerant of a database that has not received migration 115 yet: the insert
 // runs in a SAVEPOINT, "undefined_table" is swallowed (the drawing write must
 // never fail because the notification schema is missing) and the module
 // remembers that the outbox is unavailable, so callers keep the previous
@@ -108,7 +108,7 @@ export function planEvents(before: DrawingSnapshot | null, after: DrawingSnapsho
 export async function recordDrawingChange(
   sql: TransactionSql, before: DrawingSnapshot | null, after: DrawingSnapshot | null, ctx: DrawingChangeContext,
 ): Promise<number> {
-  // The outbox is the only notification path. If a change has to be announced and the migration 110 schema is
+  // The outbox is the only notification path. If a change has to be announced and the migration 115 schema is
   // missing or incomplete this throws DrawingOutboxSchemaMissingError, the caller's transaction rolls back and
   // the change is NOT saved: a drawing change is never committed without its durable event.
   const events = planEvents(before, after);

@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
+import {
+  S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, HeadBucketCommand,
+  CreateMultipartUploadCommand, UploadPartCommand, ListPartsCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
+  ListObjectsV2Command, DeleteObjectsCommand,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 import type { Readable } from 'stream';
@@ -162,6 +166,57 @@ export class StorageService {
 
   async upload(key: string, body: Buffer, contentType = 'application/octet-stream'): Promise<void> {
     await this.s3.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }));
+  }
+
+  // ── Multipart upload (objects over the 5 GB single-PUT ceiling, or any upload
+  // the browser sends in parts so it can retry one part instead of the whole
+  // file). The browser PUTs each part to a presigned URL; completion lists the
+  // parts server-side, so the bucket's CORS rules never need to expose ETag.
+  async createMultipartUpload(key: string): Promise<string> {
+    const r = await this.s3.send(new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: key, ContentType: 'application/octet-stream' }));
+    if (!r.UploadId) throw new Error('Storage did not return an upload id');
+    return r.UploadId;
+  }
+
+  async getUploadPartUrl(key: string, uploadId: string, partNumber: number, expiresIn = 3600): Promise<string> {
+    return getSignedUrl(this.s3, new UploadPartCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber }), { expiresIn });
+  }
+
+  async completeMultipartUpload(key: string, uploadId: string): Promise<void> {
+    const parts: { PartNumber: number; ETag: string }[] = [];
+    let marker: string | undefined;
+    do {
+      const r = await this.s3.send(new ListPartsCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumberMarker: marker }));
+      for (const p of r.Parts ?? []) if (p.PartNumber && p.ETag) parts.push({ PartNumber: p.PartNumber, ETag: p.ETag });
+      marker = r.IsTruncated ? r.NextPartNumberMarker : undefined;
+    } while (marker);
+    if (parts.length === 0) throw new Error('No parts were uploaded');
+    parts.sort((a, b) => a.PartNumber - b.PartNumber);
+    await this.s3.send(new CompleteMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, MultipartUpload: { Parts: parts } }));
+  }
+
+  async abortMultipartUpload(key: string, uploadId: string): Promise<void> {
+    try {
+      await this.s3.send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }));
+    } catch (err) {
+      this.logger.warn(`Could not abort multipart upload for ${key}`, err);
+    }
+  }
+
+  // Deletes every object under a prefix (e.g. one expired share's folder).
+  async deletePrefix(prefix: string): Promise<number> {
+    let deleted = 0;
+    let token: string | undefined;
+    do {
+      const r = await this.s3.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }));
+      const keys = (r.Contents ?? []).map((o) => o.Key).filter((k): k is string => Boolean(k));
+      if (keys.length) {
+        await this.s3.send(new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true } }));
+        deleted += keys.length;
+      }
+      token = r.IsTruncated ? r.NextContinuationToken : undefined;
+    } while (token);
+    return deleted;
   }
 
   // Cheap reachability probe for the readiness check; confirms the bucket

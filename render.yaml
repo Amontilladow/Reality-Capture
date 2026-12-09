@@ -81,6 +81,19 @@ services:
       # 'all' (default, owner decision 3 Dec 2026: every role), 'privileged' (the all-projects roles only) or 'off'.
       - key: SESSION_FRESHNESS_DB_CHECK
         value: all
+      # Mail Centre (/mail). Off by default: every /mail API route answers 404 until 'true'.
+      # Separate Entra app registration from MICROSOFT_OAUTH_* (needs delegated Mail.ReadWrite, Mail.Send,
+      # offline_access, openid, email, profile). See docs/mail-centre.md.
+      - key: MAIL_CENTRE_ENABLED
+        value: "false"
+      - key: MAIL_MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MAIL_MICROSOFT_CLIENT_SECRET
+        sync: false
+      - key: MAIL_MICROSOFT_TENANT
+        value: organizations
+      - key: MAIL_MICROSOFT_REDIRECT_URI
+        value: https://api.m4os.com/api/v1/mail/microsoft/callback
       - key: API_URL
         value: https://api.m4os.com
       - key: FRONTEND_URL
@@ -195,6 +208,19 @@ services:
         sync: false
       - key: S3_PRESIGN_EXPIRES_IN
         value: 3600
+      # M4OS Share (/share): optional TURN relay for users behind strict
+      # firewalls (without it roughly 1 in 10 live transfers can't connect;
+      # stored shares are unaffected). Either SHARE_TURN_SECRET (coturn
+      # use-auth-secret) or SHARE_TURN_USERNAME + SHARE_TURN_CREDENTIAL.
+      # Example SHARE_TURN_URLS: turns:relay.example.com:443
+      - key: SHARE_TURN_URLS
+        sync: false
+      - key: SHARE_TURN_SECRET
+        sync: false
+      - key: SHARE_TURN_USERNAME
+        sync: false
+      - key: SHARE_TURN_CREDENTIAL
+        sync: false
       - key: STRIPE_SECRET_KEY
         value: sk_test_placeholder
       - key: STRIPE_WEBHOOK_SECRET
@@ -524,6 +550,9 @@ services:
         source: /rfi/*
         destination: /app-shell.html
       - type: rewrite
+        source: /share
+        destination: /app-shell.html
+      - type: rewrite
         source: /progress-report
         destination: /app-shell.html
       - type: rewrite
@@ -540,6 +569,13 @@ services:
         destination: /app-shell.html
       - type: rewrite
         source: /projects/*
+        destination: /app-shell.html
+      # Mail Centre (feature-flagged off in the API until MAIL_CENTRE_ENABLED=true); the OAuth return lands on /mail.
+      - type: rewrite
+        source: /mail
+        destination: /app-shell.html
+      - type: rewrite
+        source: /mail/*
         destination: /app-shell.html
     # Browser security headers for the SPA (the API sets its own via helmet()).
     # CSP is deliberately limited to the directives that can't break the app
@@ -606,6 +642,9 @@ services:
       - path: /rfi/*
         name: X-Robots-Tag
         value: noindex, nofollow
+      - path: /share
+        name: X-Robots-Tag
+        value: noindex, nofollow
       - path: /progress-report
         name: X-Robots-Tag
         value: noindex, nofollow
@@ -622,6 +661,12 @@ services:
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /projects/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /mail
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /mail/*
         name: X-Robots-Tag
         value: noindex, nofollow
       # Vite writes every JS/CSS/asset bundle to /assets/ with a content hash

@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
 
-// The schema that migration 110 must have put in place before drawing changes can be recorded and announced.
+// The schema that migration 115 must have put in place before drawing changes can be recorded and announced.
 // The transactional outbox is the ONLY supported notification path: there is no direct-notification fallback.
 // When something here is missing the operation is refused with an actionable error (the whole transaction rolls
 // back, nothing is stored) and the readiness endpoint reports the notification feature as not ready.
@@ -83,21 +83,21 @@ export class DrawingOutboxSchemaMissingError extends ServiceUnavailableException
     super({
       code: 'DRAWING_OUTBOX_SCHEMA_MISSING',
       message:
-        'The drawing change notification schema (migration 110) is missing or incomplete on this database, so this drawing change was NOT saved. ' +
-        `Missing: ${missing.join('; ')}. An operator must apply migrations 109 and 110 (the application never runs migrations itself) and then repeat the operation.`,
+        'The drawing change notification schema (migration 115) is missing or incomplete on this database, so this drawing change was NOT saved. ' +
+        `Missing: ${missing.join('; ')}. An operator must apply migrations 114 and 115 (the application never runs migrations itself) and then repeat the operation.`,
       missing,
     });
   }
 }
 
-// SQLSTATEs a missing or half-applied migration 110 produces on the outbox statements.
+// SQLSTATEs a missing or half-applied migration 115 produces on the outbox statements.
 const SCHEMA_ERROR_CODES = new Set(['42P01', '42703', '42704', '42P10', '23514']);
 export function isSchemaErrorCode(err: unknown): boolean {
   return SCHEMA_ERROR_CODES.has((err as { code?: string } | null)?.code ?? '');
 }
 
 // Verified-OK cache (positive results only, 60 s): a drawing change inspects the schema before writing, so a
-// half-applied migration 110 is refused even when the INSERT itself would happen to succeed. A failure is never
+// half-applied migration 115 is refused even when the INSERT itself would happen to succeed. A failure is never
 // cached. The cache is per process and is dropped by resetDrawingOutboxSchemaCacheForTests().
 let verifiedAt = 0;
 const VERIFIED_TTL_MS = 60_000;

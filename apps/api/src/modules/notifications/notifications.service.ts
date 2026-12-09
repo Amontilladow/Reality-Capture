@@ -303,7 +303,7 @@ export class NotificationsService {
     return { id: row.id as string, created: true };
   }
 
-  // Grouping columns exist only once migration 110 is applied; until then the original queries run unchanged.
+  // Grouping columns exist only once migration 115 is applied; until then the original queries run unchanged.
   private groupingKnown: { value: boolean; checkedAt: number } | null = null;
   private async groupingAvailable(companyId: string): Promise<boolean> {
     const now = Date.now();

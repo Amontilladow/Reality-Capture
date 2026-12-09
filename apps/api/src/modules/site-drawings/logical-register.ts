@@ -11,7 +11,7 @@ import { compareRevisionOrder } from './extraction/revision-order';
 // Since Directive 5 every WRITE path enforces that identity, so a drawing number
 // has one site_drawings row. Registers that were populated BEFORE that (migration
 // 087's header records SD-05729/05730/05731 registered once per source) still hold
-// several rows for one number, and migration 109 deliberately merges nothing. The
+// several rows for one number, and migration 114 deliberately merges nothing. The
 // register must nevertheless show ONE row per logical drawing, so the READ side
 // groups rows by the same normalised key (no migration needed, no data changed):
 //

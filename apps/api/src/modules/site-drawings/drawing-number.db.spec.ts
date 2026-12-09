@@ -5,7 +5,7 @@ import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
 import { claimDrawingNumber } from './drawing-number';
 
 // Real-database regression tests for the Drawing Number business rule
-// (migration 109 + drawing-number.ts). Opt-in: set DRAWING_DB_TEST_URL to a
+// (migration 114 + drawing-number.ts). Opt-in: set DRAWING_DB_TEST_URL to a
 // DISPOSABLE Postgres with every migration applied, e.g.
 //   DRAWING_DB_TEST_URL='postgres://postgres@localhost:5432/eos_test' pnpm --filter api test drawing-number.db
 // Never point this at production: it creates and deletes its own rows only
@@ -157,7 +157,7 @@ d('Drawing number uniqueness against a real database', () => {
       expect(revs.map((r) => r.revisionNumber)).toEqual(expect.arrayContaining(['00', '01', '04']));
       expect(revs.find((r) => r.revisionNumber === '00')!.isSuperseded).toBe(true);
     });
-    it('legacy duplicates (created before the rule) stay readable and editable, and migration 109 does not fail on them', async () => {
+    it('legacy duplicates (created before the rule) stay readable and editable, and migration 114 does not fail on them', async () => {
       await sql`ALTER TABLE site_drawings DISABLE TRIGGER trg_site_drawings_unique_number`;
       await sql`DROP INDEX IF EXISTS site_drawings_project_number_unique`;
       const mk = () => sql`INSERT INTO site_drawings (company_id, project_id, drawing_number, drawing_title, source_provider, source_file_id, created_by)
@@ -171,7 +171,7 @@ d('Drawing number uniqueness against a real database', () => {
       expect(await sql`SELECT 1 FROM site_drawings WHERE project_id = ${projectB} AND drawing_number = 'LEG-1'`).toHaveLength(2);
       // re-running the migration is safe with duplicates present: warns, skips the index, changes no data
       const fs = await import('fs'); const path = await import('path');
-      const ddl = fs.readFileSync(path.join(__dirname, '../../database/pending-migrations/109_site_drawing_number_uniqueness.sql'), 'utf8');
+      const ddl = fs.readFileSync(path.join(__dirname, '../../database/pending-migrations/114_site_drawing_number_uniqueness.sql'), 'utf8');
       await expect(sql.unsafe(ddl)).resolves.toBeDefined();
       expect(await sql`SELECT 1 FROM pg_indexes WHERE indexname = 'site_drawings_project_number_unique'`).toHaveLength(0);
       expect(await count(projectB)).toBeGreaterThanOrEqual(3);
@@ -197,9 +197,9 @@ d('Drawing number uniqueness against a real database', () => {
       const b = await reg(projectA, 'MV-2', '00');
       await expect(sql`UPDATE site_drawings SET project_id = ${projectB} WHERE id = ${(b as { id: string }).id}`).resolves.toBeDefined();
     });
-    it('migration 109 is idempotent: applying it again on a clean register changes no data and keeps exactly one index and one trigger', async () => {
+    it('migration 114 is idempotent: applying it again on a clean register changes no data and keeps exactly one index and one trigger', async () => {
       const fs = await import('fs'); const path = await import('path');
-      const ddl = fs.readFileSync(path.join(__dirname, '../../database/pending-migrations/109_site_drawing_number_uniqueness.sql'), 'utf8');
+      const ddl = fs.readFileSync(path.join(__dirname, '../../database/pending-migrations/114_site_drawing_number_uniqueness.sql'), 'utf8');
       const before = Number((await sql`SELECT count(*) FROM site_drawings WHERE company_id = ${companyId}`)[0].count);
       await sql.unsafe(ddl); await sql.unsafe(ddl);
       expect(Number((await sql`SELECT count(*) FROM site_drawings WHERE company_id = ${companyId}`)[0].count)).toBe(before);

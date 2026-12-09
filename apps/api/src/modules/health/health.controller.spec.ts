@@ -98,8 +98,8 @@ describe('HealthController', () => {
     });
   });
 
-  describe('ready() -- migration 110 (drawing notification outbox)', () => {
-    it('is NOT reported healthy when migration 110 is missing, and names what is missing', async () => {
+  describe('ready() -- migration 115 (drawing notification outbox)', () => {
+    it('is NOT reported healthy when migration 115 is missing, and names what is missing', async () => {
       const controller = makeController({ dbOk: true, redisOk: true, storageOk: true, outbox: { ok: false, missing: ['table drawing_change_events'] } });
       const result = await controller.ready();
       expect(result.status).toBe('degraded');

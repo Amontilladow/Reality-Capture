@@ -4,14 +4,14 @@ import { APPROVED_MIGRATION_CEILING, selectMigrations } from './migration-select
 
 // Static audit of the two held migrations. No database needed; the real-DB proofs (clean install, re-apply,
 // reverse order, RLS, tenant isolation, grants) are in the *.db.spec.ts files.
-describe('held migrations 109 and 110', () => {
+describe('held migrations 114 and 115', () => {
   const pending = join(__dirname, 'pending-migrations');
   const live = join(__dirname, 'migrations');
-  const files = ['109_site_drawing_number_uniqueness.sql', '110_drawing_change_notifications.sql'];
+  const files = ['114_site_drawing_number_uniqueness.sql', '115_drawing_change_notifications.sql'];
   const code = (f: string) => readFileSync(join(pending, f), 'utf8').replace(/^\s*--.*$/gm, '');
 
-  it('the approved migration ceiling is still 108 (raising it is a separate, human-approved change)', () => {
-    expect(APPROVED_MIGRATION_CEILING).toBe(108);
+  it('the approved migration ceiling is still 113 (raising it is a separate, human-approved change)', () => {
+    expect(APPROVED_MIGRATION_CEILING).toBe(113);
   });
 
   it('both files sit in pending-migrations, which the runner never reads, and not in migrations/', () => {
@@ -19,7 +19,7 @@ describe('held migrations 109 and 110', () => {
       expect(existsSync(join(pending, f))).toBe(true);
       expect(existsSync(join(live, f))).toBe(false);
     }
-    expect(readdirSync(live).filter((f) => /^1(09|1\d)_/.test(f))).toEqual([]);
+    expect(readdirSync(live).filter((f) => /^11[4-9]_/.test(f))).toEqual([]);
   });
 
   it('even if they were copied into migrations/, the ceiling would hold them', () => {
@@ -47,7 +47,7 @@ describe('held migrations 109 and 110', () => {
     }
   });
 
-  it('forces row-level security and creates tenant plus system policies for every new tenant table in 110', () => {
+  it('forces row-level security and creates tenant plus system policies for every new tenant table in 115', () => {
     const sql = code(files[1]);
     for (const t of ['drawing_change_events', 'drawing_change_event_recipients', 'user_whatsapp_consent', 'user_whatsapp_consent_log', 'site_drawing_revision_conflicts']) {
       expect(sql).toContain(t);

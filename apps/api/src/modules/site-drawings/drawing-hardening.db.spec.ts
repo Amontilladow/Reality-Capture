@@ -10,11 +10,11 @@ import { DuplicateDrawingNumberException } from './drawing-number';
 import { PDFDocument } from 'pdf-lib';
 
 // Real-database proofs for the remaining identity / protection / migration rules.
-// Opt-in against a DISPOSABLE database (migrations <= 108 + 109 + 110): DRAWING_DB_TEST_URL=postgres://...
+// Opt-in against a DISPOSABLE database (migrations <= 108 + 114 + 115): DRAWING_DB_TEST_URL=postgres://...
 const URL = process.env.DRAWING_DB_TEST_URL;
 const d = URL ? describe : describe.skip;
 
-d('Identity paths without the resolver, fail-closed behaviour and migration 110 (real database)', () => {
+d('Identity paths without the resolver, fail-closed behaviour and migration 115 (real database)', () => {
   let sql: postgres.Sql;
   const companyId = randomUUID(); const otherCompany = randomUUID(); const userId = randomUUID(); let projectId: string;
   const dbImpl = { withTenant: <T>(c: string, fn: (s: postgres.TransactionSql) => Promise<T>) =>
@@ -102,7 +102,7 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 110 
         await tx`ALTER TABLE site_drawing_revision_conflicts RENAME TO site_drawing_revision_conflicts_hidden`;
         const attempt = (hash: string) => tx.savepoint((sp) => resolveIncomingRevision(sp as unknown as postgres.TransactionSql, incoming('NOQ-1', '02', { contentHash: hash, fileSizeBytes: 11 }) as never));
         await expect(attempt('h2')).rejects.toBeInstanceOf(ConflictQueueUnavailableError);
-        await expect(attempt('h3')).rejects.toThrow(/migration 110/);
+        await expect(attempt('h3')).rejects.toThrow(/migration 115/);
         throw new Rollback();
       }).catch((e) => { if (!(e instanceof Rollback)) throw e; });
       const revisionsAfter = (await sql`SELECT revision_number FROM site_drawing_revisions WHERE drawing_id = ${first.drawingId}`).map((r) => r.revisionNumber);
@@ -138,7 +138,7 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 110 
     });
   });
 
-  describe('migration 110 (applied to the disposable database)', () => {
+  describe('migration 115 (applied to the disposable database)', () => {
     const NEW_TABLES = ['drawing_change_events', 'drawing_change_event_recipients', 'user_whatsapp_consent', 'user_whatsapp_consent_log', 'site_drawing_revision_conflicts'];
 
     it('every new tenant table has forced row-level security with tenant and system policies', async () => {
@@ -176,17 +176,17 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 110 
     });
 
     it('applying the file again changes nothing (idempotent) and records itself once', async () => {
-      const file = readFileSync(join(__dirname, '../../database/pending-migrations/110_drawing_change_notifications.sql'), 'utf8');
+      const file = readFileSync(join(__dirname, '../../database/pending-migrations/115_drawing_change_notifications.sql'), 'utf8');
       const cols = async () => (await sql`SELECT table_name, column_name FROM information_schema.columns WHERE table_name = ANY(${NEW_TABLES}) ORDER BY 1, 2`).length;
       const before = await cols();
       await sql.unsafe(file);
       await sql.unsafe(file);
       expect(await cols()).toBe(before);
-      expect((await sql`SELECT count(*)::int AS n FROM _migrations WHERE filename = '110_drawing_change_notifications.sql'`)[0].n).toBe(1);
+      expect((await sql`SELECT count(*)::int AS n FROM _migrations WHERE filename = '115_drawing_change_notifications.sql'`)[0].n).toBe(1);
     });
 
     it('is purely additive: it contains no destructive statement against existing business tables', () => {
-      const file = readFileSync(join(__dirname, '../../database/pending-migrations/110_drawing_change_notifications.sql'), 'utf8').replace(/^--.*$/gm, '');
+      const file = readFileSync(join(__dirname, '../../database/pending-migrations/115_drawing_change_notifications.sql'), 'utf8').replace(/^--.*$/gm, '');
       expect(file).not.toMatch(/\bDROP\s+TABLE\b|\bTRUNCATE\b|\bDELETE\s+FROM\b/i);
     });
   });

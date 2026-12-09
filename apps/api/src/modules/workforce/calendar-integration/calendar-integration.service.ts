@@ -4,12 +4,14 @@ import { DatabaseService } from '../../../database/database.service';
 import { CredentialEncryptionService, type EncryptedCredential } from '../../../common/crypto/credential-encryption.service';
 import { GoogleCalendarClient, type CalendarEventSummary, type ExternalCalendarEvent, type GoogleTokens } from './google-calendar-client';
 import { OutlookCalendarClient } from './outlook-calendar-client';
+import { CalDavClient, CalDavError, type CalDavConfig } from './caldav-client';
+import { SsrfBlockedError, validateUrlShape } from '../../../common/net/ssrf-guard';
 import { signOAuthState, verifyOAuthState, type OAuthReturnTo } from './oauth-state.util';
 
 // One row per (user, provider) in workforce_calendar_integrations, tokens
 // encrypted. Workforce reads today's Google events; the personal calendar
 // (Command Center) reads either provider's events for a date range.
-export const CALENDAR_PROVIDERS = ['google_calendar', 'outlook_calendar'] as const;
+export const CALENDAR_PROVIDERS = ['google_calendar', 'outlook_calendar', 'caldav'] as const;
 export type CalendarProvider = typeof CALENDAR_PROVIDERS[number];
 
 interface ProviderClient {
@@ -53,9 +55,13 @@ export class CalendarIntegrationService {
     private readonly googleClient: GoogleCalendarClient,
     private readonly encryption: CredentialEncryptionService,
     @Optional() private readonly outlookClient?: OutlookCalendarClient,
+    @Optional() private readonly caldavClient?: CalDavClient,
   ) {}
 
   private client(provider: CalendarProvider): ProviderClient {
+    if (provider === 'caldav') {
+      throw new BadRequestException('CalDAV connects with an address and an app password, not a consent screen.');
+    }
     if (provider === 'outlook_calendar') {
       if (!this.outlookClient) throw new BadRequestException('Outlook calendar is not available');
       return this.outlookClient;
@@ -68,7 +74,17 @@ export class CalendarIntegrationService {
     return {
       google_calendar: this.googleClient.isConfigured?.() ?? false,
       outlook_calendar: this.outlookClient?.isConfigured() ?? false,
+      caldav: this.caldavEnabled(),
     };
+  }
+
+  /**
+   * CalDAV needs migration 109 (released). It stays off until the operator sets
+   * CALDAV_ENABLED=true; until then CalDAV is shown as not set up and cannot
+   * be connected.
+   */
+  private caldavEnabled(): boolean {
+    return Boolean(this.caldavClient) && process.env.CALDAV_ENABLED === 'true';
   }
 
   private get stateSecret(): string {
@@ -171,6 +187,15 @@ export class CalendarIntegrationService {
 
   /** The user's own events between two instants, from one provider. Read live, never stored. */
   async listEvents(companyId: string, userId: string, provider: CalendarProvider, timeMin: string, timeMax: string): Promise<ExternalCalendarEvent[]> {
+    if (provider === 'caldav') {
+      if (!this.caldavEnabled()) throw new NotFoundException({ code: 'CALENDAR_NOT_CONNECTED', message: 'This calendar is not connected.' });
+      const cfg = await this.getCaldavConfig(companyId, userId);
+      if (!cfg) throw new NotFoundException({ code: 'CALENDAR_NOT_CONNECTED', message: 'This calendar is not connected.' });
+      const events = await this.caldavClient!.listEventsInRange(cfg, timeMin, timeMax);
+      await this.db.withTenant(companyId, sql => sql`
+        UPDATE workforce_calendar_integrations SET last_used_at = NOW() WHERE user_id = ${userId} AND provider = 'caldav'`);
+      return events;
+    }
     const integration = await this.getIntegrationRow(companyId, userId, provider);
     if (!integration) throw new NotFoundException({ code: 'CALENDAR_NOT_CONNECTED', message: 'This calendar is not connected.' });
     const accessToken = await this.ensureFreshAccessToken(companyId, integration, provider);
@@ -178,6 +203,72 @@ export class CalendarIntegrationService {
     await this.db.withTenant(companyId, sql => sql`
       UPDATE workforce_calendar_integrations SET last_used_at = NOW() WHERE user_id = ${userId} AND provider = ${provider}`);
     return events;
+  }
+
+  // ── CalDAV (read-only; address + app password, no OAuth) ───────────────
+
+  /**
+   * Checks the address and credentials against the server (through the SSRF
+   * guard), then stores the app password encrypted in the access-token
+   * columns and the non-secret settings in provider_config. The password is
+   * never returned or logged.
+   */
+  async connectCaldav(companyId: string, userId: string, input: { calendarUrl: string; username: string; password: string }): Promise<void> {
+    if (!this.caldavEnabled()) throw new BadRequestException({ code: 'CALENDAR_PROVIDER_NOT_CONFIGURED', message: 'CalDAV has not been set up for your organisation yet.' });
+    const cfg: CalDavConfig = { calendarUrl: input.calendarUrl.trim(), username: input.username.trim(), password: input.password };
+    try {
+      validateUrlShape(cfg.calendarUrl);
+      await this.caldavClient!.validateConnection(cfg);
+    } catch (err) {
+      const message = err instanceof SsrfBlockedError || err instanceof CalDavError
+        ? err.message
+        : 'Could not reach the calendar server. Check the address and that it is reachable over https.';
+      throw new BadRequestException({ code: 'CALDAV_CONNECTION_FAILED', message });
+    }
+    const pw = this.encryption.encrypt(cfg.password);
+    await this.db.withTenant(companyId, sql => sql`
+      INSERT INTO workforce_calendar_integrations (
+        company_id, user_id, provider,
+        access_token_ciphertext, access_token_iv, access_token_auth_tag,
+        provider_config, token_expires_at, connected_by
+      )
+      VALUES (
+        ${companyId}, ${userId}, 'caldav',
+        ${pw.ciphertext}, ${pw.iv}, ${pw.authTag},
+        ${sql.json({ calendarUrl: cfg.calendarUrl, username: cfg.username })}, NULL, ${userId}
+      )
+      ON CONFLICT (user_id, provider) DO UPDATE SET
+        access_token = NULL, refresh_token = NULL,
+        refresh_token_ciphertext = NULL, refresh_token_iv = NULL, refresh_token_auth_tag = NULL,
+        access_token_ciphertext = EXCLUDED.access_token_ciphertext,
+        access_token_iv = EXCLUDED.access_token_iv,
+        access_token_auth_tag = EXCLUDED.access_token_auth_tag,
+        provider_config = EXCLUDED.provider_config,
+        token_expires_at = NULL,
+        connected_at = NOW(),
+        connected_by = EXCLUDED.connected_by,
+        updated_at = NOW()`);
+  }
+
+  private async getCaldavConfig(companyId: string, userId: string): Promise<CalDavConfig | undefined> {
+    if (!this.caldavClient) return undefined;
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      SELECT provider_config, access_token_ciphertext, access_token_iv, access_token_auth_tag
+      FROM workforce_calendar_integrations
+      WHERE user_id = ${userId} AND provider = 'caldav'`);
+    if (!row) return undefined;
+    const r = row as unknown as {
+      providerConfig: { calendarUrl?: string; username?: string } | null;
+      accessTokenCiphertext: string | null; accessTokenIv: string | null; accessTokenAuthTag: string | null;
+    };
+    if (!r.providerConfig?.calendarUrl || !r.accessTokenCiphertext || !r.accessTokenIv || !r.accessTokenAuthTag) {
+      throw new Error('CalDAV integration row is incomplete.');
+    }
+    return {
+      calendarUrl: r.providerConfig.calendarUrl,
+      username: r.providerConfig.username ?? '',
+      password: this.encryption.decrypt({ ciphertext: r.accessTokenCiphertext, iv: r.accessTokenIv, authTag: r.accessTokenAuthTag }),
+    };
   }
 
   async getTodayEvents(companyId: string, userId: string): Promise<CalendarEventSummary[]> {

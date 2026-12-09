@@ -62,6 +62,11 @@ jobs:
       # customer IFC file at BIM_DEBUG_SOURCE_IFC; see the file's own
       # header comment). apps/web and apps/mobile have no test script yet;
       #; see CURRENT_STATUS.md's browser-verification-gap note.
+      # The CalDAV contract test (apps/api) talks to a real Radicale server
+      # and skips itself when python3 cannot import it.
+      - name: Install Radicale (CalDAV contract test)
+        run: pip install --quiet radicale
+
       - name: Test
         run: pnpm test
 

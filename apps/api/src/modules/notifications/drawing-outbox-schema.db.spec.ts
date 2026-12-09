@@ -8,8 +8,8 @@ import { DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, resetDrawi
 import { recordDrawingChange, snapshotDrawing } from '../site-drawings/drawing-change-events';
 import { HealthController } from '../health/health.controller';
 
-// Migration 110 present / absent / partial, and the guarantee that the old direct-notification path is gone.
-// Opt-in against a DISPOSABLE database (migrations <= 108 + 109 + 110): DRAWING_DB_TEST_URL=postgres://...
+// Migration 115 present / absent / partial, and the guarantee that the old direct-notification path is gone.
+// Opt-in against a DISPOSABLE database (migrations <= 108 + 114 + 115): DRAWING_DB_TEST_URL=postgres://...
 //
 // Breaking the schema is done INSIDE a transaction that is always rolled back, so no other test sharing the
 // database ever sees a missing table, column or index (DDL is transactional in PostgreSQL).
@@ -19,7 +19,7 @@ const d = URL ? describe : describe.skip;
 
 class Rollback extends Error {}
 
-d('Drawing notification outbox: migration 110 present, absent and partial (real database)', () => {
+d('Drawing notification outbox: migration 115 present, absent and partial (real database)', () => {
   let sql: postgres.Sql;
   const companyId = randomUUID();
   const u = { actor: randomUUID(), a: randomUUID(), b: randomUUID(), gone: randomUUID(), mgmt: randomUUID(), late: randomUUID() };
@@ -87,7 +87,7 @@ d('Drawing notification outbox: migration 110 present, absent and partial (real 
     } finally { await sql.end({ timeout: 2 }); }
   });
 
-  describe('migration 110 present', () => {
+  describe('migration 115 present', () => {
     it('the schema check passes and the readiness report says the outbox is healthy', async () => {
       expect(await inspectDrawingOutboxSchema(sql)).toEqual({ ok: true, missing: [] });
       const db = { ping: async () => true, withSystemBypass: (fn: (s: postgres.Sql) => Promise<unknown>) => fn(sql) };
@@ -116,7 +116,7 @@ d('Drawing notification outbox: migration 110 present, absent and partial (real 
     });
   });
 
-  describe('migration 110 absent', () => {
+  describe('migration 115 absent', () => {
     const REMOVE_OUTBOX = ['ALTER TABLE drawing_change_event_recipients RENAME TO drawing_change_event_recipients_x', 'ALTER TABLE drawing_change_events RENAME TO drawing_change_events_x'];
 
     it('the schema check names exactly what is missing', async () => {
@@ -134,7 +134,7 @@ d('Drawing notification outbox: migration 110 present, absent and partial (real 
         try { await c.register('OUT-ABSENT'); } catch (e) { error = e; }
         expect(error).toBeInstanceOf(DrawingOutboxSchemaMissingError);
         expect((error as DrawingOutboxSchemaMissingError).getResponse()).toMatchObject({ code: 'DRAWING_OUTBOX_SCHEMA_MISSING' });
-        expect(String((error as Error & { getResponse(): { message: string } }).getResponse().message)).toMatch(/migration 110.*apply migrations 109 and 110/s);
+        expect(String((error as Error & { getResponse(): { message: string } }).getResponse().message)).toMatch(/migration 115.*apply migrations 114 and 115/s);
         // the savepoint inside registerDrawing rolled back: no drawing, no revision, no notification, no trigger
         expect((await c.tx`SELECT count(*)::int AS n FROM site_drawings WHERE project_id = ${c.projectId}`)[0].n).toBe(before);
         expect((await c.tx`SELECT count(*)::int AS n FROM site_drawing_revisions WHERE project_id = ${c.projectId}`)[0].n).toBe(0);
@@ -165,7 +165,7 @@ d('Drawing notification outbox: migration 110 present, absent and partial (real 
     });
   });
 
-  describe('migration 110 partial / incomplete', () => {
+  describe('migration 115 partial / incomplete', () => {
     it('a missing column is detected, named, and refuses the change', async () => {
       await inTx(['ALTER TABLE drawing_change_event_recipients RENAME COLUMN snapshot_at TO snapshot_at_x'], async (c) => {
         expect((await inspectDrawingOutboxSchema(c.tx)).missing).toContain('column drawing_change_event_recipients.snapshot_at');

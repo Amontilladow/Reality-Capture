@@ -13,7 +13,7 @@ import type { TransactionSql } from 'postgres';
 //
 // Normalisation: collapse whitespace runs, trim, case-insensitive. The SQL
 // form (DRAWING_NUMBER_NORMALIZED_SQL) must stay identical to this function
-// and to migration 109's index expression:
+// and to migration 114's index expression:
 //   lower(btrim(regexp_replace(drawing_number, DRAWING_NUMBER_WS_PATTERN, ' ', 'g')))
 //
 // PostgreSQL's \s does not match NBSP, U+2003, U+FEFF and the other Unicode
@@ -53,7 +53,7 @@ export class DuplicateDrawingNumberException extends ConflictException {
 // and "a-001 " therefore queue on the lock; the second sees the first's
 // committed row and is rejected instead of inserting a duplicate. Must run
 // inside the same transaction as the INSERT/UPDATE it protects. Works before
-// migration 109 is applied; the migration adds the database-level backstop.
+// migration 114 is applied; the migration adds the database-level backstop.
 // Lock only. Paths that LOOK UP the holder of a number and then decide what
 // to do (the sync service attaches a revision to the existing drawing rather
 // than rejecting) take this lock BEFORE the lookup, so two racing writers
@@ -79,7 +79,7 @@ export async function claimDrawingNumber(
   if (existing) throw new DuplicateDrawingNumberException(drawingNumber, existing);
 }
 
-// The DB backstop (unique index / trigger from migration 109) raises 23505
+// The DB backstop (unique index / trigger from migration 114) raises 23505
 // naming DUPLICATE_DRAWING_NUMBER_CONSTRAINT if a path ever bypasses
 // claimDrawingNumber(); translate it into the same actionable 409.
 export function rethrowAsDuplicateDrawingNumber(err: unknown, attempted: string): never {

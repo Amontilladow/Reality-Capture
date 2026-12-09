@@ -6,7 +6,7 @@ import { RevisionConflictsService } from './revision-conflicts.service';
 import { RevisionConflictsController } from './revision-conflicts.controller';
 
 // Real-database tests for the revision-conflict review queue (same number + same revision + different content).
-// Opt-in against a DISPOSABLE database with migrations 109 + 110: DRAWING_DB_TEST_URL=postgres://...
+// Opt-in against a DISPOSABLE database with migrations 114 + 115: DRAWING_DB_TEST_URL=postgres://...
 const URL = process.env.DRAWING_DB_TEST_URL;
 const d = URL ? describe : describe.skip;
 

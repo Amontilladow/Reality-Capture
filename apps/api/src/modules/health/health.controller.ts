@@ -64,7 +64,7 @@ export class HealthController {
       database: dbOk ? 'ok' : 'error',
       redis: redisOk ? 'ok' : 'error',
       objectStorage: storageOk ? 'ok' : 'error',
-      // Migration 110 (drawing change outbox, consent, conflict queue). 'error' means drawing changes are
+      // Migration 115 (drawing change outbox, consent, conflict queue). 'error' means drawing changes are
       // refused until an operator applies the migration; Redis being down is reported separately and does NOT
       // lose events (they stay in the outbox and the sweeper delivers them when the queue is back).
       notificationOutbox: outbox.ok ? 'ok' : 'error',

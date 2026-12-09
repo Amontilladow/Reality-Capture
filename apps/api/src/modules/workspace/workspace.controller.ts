@@ -1,6 +1,9 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, BadRequestException, HttpStatus, Redirect } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Public } from '../../common/decorators/public.decorator';
+import { CreateTodayDeferralDto } from './dto/today-deferral.dto';
+import { TodayDeferralsService } from './today-deferrals.service';
+import { ConnectCaldavDto } from '../workforce/calendar-integration/dto/connect-caldav.dto';
 import { CalendarIntegrationService, type CalendarProvider } from '../workforce/calendar-integration/calendar-integration.service';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -17,7 +20,11 @@ import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto
 @ApiBearerAuth()
 @Controller('me')
 export class WorkspaceController {
-  constructor(private readonly svc: WorkspaceService, private readonly access: ProjectAccessService) {}
+  constructor(
+    private readonly svc: WorkspaceService,
+    private readonly access: ProjectAccessService,
+    private readonly deferrals: TodayDeferralsService,
+  ) {}
 
   @Get('preferences')
   async getPreferences(@CurrentUser() u: AuthenticatedUser) {
@@ -75,6 +82,23 @@ export class WorkspaceController {
     return { data: await this.svc.agenda(u.companyId, u.id, { from, to, projectId: projectId || undefined, tz }), error: null };
   }
 
+  // Today board: the caller's own "can't make it" decisions. Never changes an
+  // external calendar; there is no user id parameter, so only the caller's own.
+  @Get('today-deferrals')
+  async todayDeferrals(@CurrentUser() u: AuthenticatedUser, @Query('date') date: string) {
+    return { data: await this.deferrals.list(u.companyId, u.id, date), error: null };
+  }
+
+  @Post('today-deferrals')
+  async deferToday(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateTodayDeferralDto) {
+    return { data: await this.deferrals.create(u.companyId, u.id, dto), error: null };
+  }
+
+  @Delete('today-deferrals/:id')
+  async undoDeferral(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.deferrals.undo(u.companyId, u.id, id), error: null };
+  }
+
   @Get('priorities')
   @ApiOperation({ summary: "Today's priorities, ranked by documented rules" })
   async priorities(@CurrentUser() u: AuthenticatedUser, @Query('projectId') projectId?: string, @Query('tz') tz?: string, @Query('limit') limit?: string) {
@@ -98,7 +122,7 @@ export class WorkspaceController {
 // Connect the user's own Google or Outlook calendar (read-only), so their
 // meetings show on My calendar. Tokens are stored encrypted, per user, in
 // the same table the Workforce Google connection uses.
-const PROVIDER_BY_SLUG: Record<string, CalendarProvider> = { google: 'google_calendar', outlook: 'outlook_calendar' };
+const PROVIDER_BY_SLUG: Record<string, CalendarProvider> = { google: 'google_calendar', outlook: 'outlook_calendar', caldav: 'caldav' };
 function providerOf(slug: string): CalendarProvider {
   const p = PROVIDER_BY_SLUG[slug];
   if (!p) throw new BadRequestException('Unknown calendar provider');
@@ -124,6 +148,15 @@ export class CalendarConnectionsController {
   @Get(':provider/authorize-url')
   async authorizeUrl(@CurrentUser() u: AuthenticatedUser, @Param('provider') slug: string) {
     return { data: { url: this.calendars.getAuthorizeUrl(u.companyId, u.id, providerOf(slug), 'calendar') }, error: null };
+  }
+
+  // CalDAV has no consent screen: the user supplies the calendar's address
+  // and an app password. Validated against the server (SSRF-guarded) first.
+  @Post('caldav')
+  @ApiOperation({ summary: 'Connect a CalDAV calendar (read-only) with its address and an app password' })
+  async connectCaldav(@CurrentUser() u: AuthenticatedUser, @Body() dto: ConnectCaldavDto) {
+    await this.calendars.connectCaldav(u.companyId, u.id, dto);
+    return { data: { connected: true }, error: null };
   }
 
   @Delete(':provider')

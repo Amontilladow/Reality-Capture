@@ -1,7 +1,9 @@
-import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString, IsBoolean, ValidateIf } from 'class-validator';
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'];
 const STATUSES = ['todo', 'in_progress', 'done'];
+export const NOTE_COLORS = ['yellow', 'green', 'pink', 'blue', 'purple', 'orange'];
+export const REMIND_CHOICES = [5, 10, 15, 30, 60, 120, 1440];
 const LINK_TYPES = ['issue', 'rfi', 'snag', 'qaqc', 'submittal', 'inspection', 'drawing'];
 export const SAVE_TYPES = [...LINK_TYPES, 'task'];
 
@@ -15,6 +17,10 @@ export class CreateUserTaskDto {
   @IsOptional() @IsIn(PRIORITIES) priority?: string;
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsUUID() projectId?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(NOTE_COLORS) color?: string | null;
+  @IsOptional() @IsBoolean() pinned?: boolean;
+  /** Minutes before the due time to send a reminder; null = no reminder. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(REMIND_CHOICES) remindMinutes?: number | null;
   @IsOptional() @IsIn(LINK_TYPES) linkedType?: string | null;
   @IsOptional() @IsUUID() linkedId?: string | null;
 }
@@ -29,6 +35,10 @@ export class UpdateUserTaskDto {
   @IsOptional() @IsIn(PRIORITIES) priority?: string;
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsUUID() projectId?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(NOTE_COLORS) color?: string | null;
+  @IsOptional() @IsBoolean() pinned?: boolean;
+  /** Minutes before the due time to send a reminder; null = no reminder. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(REMIND_CHOICES) remindMinutes?: number | null;
 }
 
 export class SaveItemDto {

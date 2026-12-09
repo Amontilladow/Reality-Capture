@@ -45,7 +45,7 @@ function make(sqlMock: jest.Mock, opts: { googleConfigured?: boolean; outlookCon
 describe('calendar connections', () => {
   it('reports which providers are configured', () => {
     const { svc } = make(jest.fn(), { googleConfigured: true, outlookConfigured: false });
-    expect(svc.configuredProviders()).toEqual({ google_calendar: true, outlook_calendar: false });
+    expect(svc.configuredProviders()).toEqual({ google_calendar: true, outlook_calendar: false, caldav: false });
   });
 
   it('refuses a calendar connect for a provider with no credentials set up', () => {

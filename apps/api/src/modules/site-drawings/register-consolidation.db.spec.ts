@@ -6,7 +6,7 @@ import { resolveIncomingRevision } from './drawing-identity';
 // Directive 8: the Site Drawing Hub must show ONE row per logical drawing
 // (project + normalised number); Aconex and BIM 360 revisions of the same number
 // are revisions of one drawing. Real-database proofs, opt-in against a DISPOSABLE
-// database (migrations <= 108 + 109 + 110): DRAWING_DB_TEST_URL=postgres://...
+// database (migrations <= 108 + 114 + 115): DRAWING_DB_TEST_URL=postgres://...
 const URL = process.env.DRAWING_DB_TEST_URL;
 const d = URL ? describe : describe.skip;
 

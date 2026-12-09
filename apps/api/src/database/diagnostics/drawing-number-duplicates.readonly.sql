@@ -12,9 +12,9 @@
 -- security (tenant_isolation / system_bypass policies). Without it a
 -- non-superuser role would see zero rows and report a false "no duplicates".
 --
--- Works BEFORE migration 109 is applied (it does not call
+-- Works BEFORE migration 114 is applied (it does not call
 -- site_drawing_number_key()); the normalisation expression is identical to
--- migration 109 and to apps/api/.../drawing-number.ts.
+-- migration 114 and to apps/api/.../drawing-number.ts.
 --
 -- Reads:   site_drawings (id, company_id, project_id, drawing_number,
 --          drawing_title, current_workflow_status, created_at),

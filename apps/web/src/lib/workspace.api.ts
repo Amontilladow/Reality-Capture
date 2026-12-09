@@ -43,8 +43,13 @@ export interface UserTask {
   linkedId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Sticky-note look and reminder (migration 112). */
+  color: NoteColor | null;
+  pinned: boolean;
+  remindMinutes: number | null;
 }
-export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId'>> & {
+export type NoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orange';
+export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes'>> & {
   linkedType?: RecordType | null;
   linkedId?: string | null;
 };
@@ -113,7 +118,7 @@ export const getWorkspace = (projectId?: string) =>
   apiGet<WorkspaceResponse>('/me/workspace', { params: { projectId, tz: browserTimeZone() } });
 
 export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';
-export type CalendarProvider = 'google_calendar' | 'outlook_calendar';
+export type CalendarProvider = 'google_calendar' | 'outlook_calendar' | 'caldav';
 export interface AgendaItem {
   key: string;
   source: WorkSource | 'event';
@@ -150,10 +155,12 @@ export interface CalendarConnection {
   connectedAt: string | null;
   lastUsedAt: string | null;
 }
-const SLUG: Record<CalendarProvider, string> = { google_calendar: 'google', outlook_calendar: 'outlook' };
-export const CALENDAR_PROVIDER_LABEL: Record<CalendarProvider, string> = { google_calendar: 'Google Calendar', outlook_calendar: 'Outlook Calendar' };
+const SLUG: Record<CalendarProvider, string> = { google_calendar: 'google', outlook_calendar: 'outlook', caldav: 'caldav' };
+export const CALENDAR_PROVIDER_LABEL: Record<CalendarProvider, string> = { google_calendar: 'Google Calendar', outlook_calendar: 'Outlook Calendar', caldav: 'CalDAV (self-hosted)' };
 export const listCalendarConnections = () => apiGet<CalendarConnection[]>('/me/calendar-connections');
 export const getCalendarAuthorizeUrl = (p: CalendarProvider) => apiGet<{ url: string }>(`/me/calendar-connections/${SLUG[p]}/authorize-url`);
+export const connectCaldav = (body: { calendarUrl: string; username: string; password: string }) =>
+  apiPost<{ connected: boolean }>('/me/calendar-connections/caldav', body);
 export const disconnectCalendar = (p: CalendarProvider) => apiDelete(`/me/calendar-connections/${SLUG[p]}`);
 export const getAgenda = (from: string, to: string, projectId?: string) =>
   apiGet<AgendaResponse>('/me/agenda', { params: { from, to, projectId, tz: browserTimeZone() } });
@@ -202,3 +209,14 @@ export interface CommandCenterSummary {
 }
 export const getCommandCenter = (projectId: string) =>
   apiGet<CommandCenterSummary>(`/projects/${projectId}/command-center`, { params: { tz: browserTimeZone() } });
+
+// Today board: "can't make it" decisions. Never changes an external calendar;
+// a personal task given a new date also has its due date moved (undo restores it).
+export interface TodayDeferral {
+  id: string; itemKey: string; source: string; itemId: string; localDate: string;
+  reason: string | null; newDate: string | null; createdAt: string;
+}
+export const listTodayDeferrals = (date: string) => apiGet<TodayDeferral[]>('/me/today-deferrals', { params: { date } });
+export const deferTodayItem = (body: { itemKey: string; source: string; itemId: string; date: string; reason?: string; newDate?: string }) =>
+  apiPost<TodayDeferral>('/me/today-deferrals', body);
+export const undoTodayDeferral = (id: string) => apiDelete<{ id: string }>(`/me/today-deferrals/${id}`);

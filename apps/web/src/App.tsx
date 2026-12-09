@@ -31,6 +31,7 @@ const PendingApproval = lazy(() => import('./pages/PendingApproval'));
 const RfiExternalPage = lazy(() => import('./pages/RfiExternalPage'));
 const ProgressReportExternalPage = lazy(() => import('./pages/ProgressReportExternalPage'));
 const DocumentExternalPage = lazy(() => import('./pages/DocumentExternalPage'));
+const SharePage = lazy(() => import('./pages/SharePage'));
 
 const ProjectList = lazy(() => import('./pages/ProjectList'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
@@ -59,6 +60,7 @@ const DeveloperSettingsPage = lazy(() => import('./pages/DeveloperSettingsPage')
 const AiSettingsPage = lazy(() => import('./pages/AiSettingsPage'));
 const SharePointIntegrationPage = lazy(() => import('./pages/SharePointIntegrationPage'));
 const EmailSettingsPage = lazy(() => import('./pages/EmailSettingsPage'));
+const MailPage = lazy(() => import('./pages/MailPage'));
 const BuildLensPage = lazy(() => import('./pages/BuildLensPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const EngineeringLibraryPage = lazy(() => import('./pages/EngineeringLibraryPage'));
@@ -161,6 +163,10 @@ export default function App() {
         <Route path="/progress-report/:token" element={<ProgressReportExternalPage />} />
         <Route path="/documents/external/:token" element={<DocumentExternalPage />} />
 
+        {/* Peer-to-peer file transfer (apps/p2p-share widget); public so
+            recipients without an account can open share links. */}
+        <Route path="/share" element={<SharePage />} />
+
         {/* The 360 viewer and BIM viewer are full-bleed immersive views; no sidebar chrome */}
         <Route element={<ProtectedRoute />}>
           <Route path="/projects/:projectId/viewer/:locationId" element={<Viewer360 />} />
@@ -199,6 +205,7 @@ export default function App() {
             <Route path="/projects/sharepoint-integration" element={<SharePointIntegrationPage />} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
+            <Route path="/mail" element={<MailPage />} />
             <Route path="/projects/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
             <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />

@@ -1,5 +1,5 @@
 -- ══════════════════════════════════════════════════════════════════════════
--- Migration 110 (PENDING, above the approved ceiling of 108: never run by the
+-- Migration 115 (PENDING, above the approved ceiling of 113: never run by the
 -- production runner until explicitly released): drawing change notifications
 -- and the revision conflict review queue.
 --
@@ -177,7 +177,7 @@ BEGIN
 END $$;
 
 INSERT INTO _migrations (filename)
-VALUES ('110_drawing_change_notifications.sql')
+VALUES ('115_drawing_change_notifications.sql')
 ON CONFLICT (filename) DO NOTHING;
 
 COMMIT;
