@@ -12,6 +12,7 @@ const NAV = [
   { href: '/product/construction-project-management', label: 'Project management', route: true },
   { href: '/product/reality-capture', label: 'Reality Capture', route: true },
   { href: '/#how-it-works', label: 'How it works' },
+  { href: '/#contact', label: 'Contact' },
 ];
 
 const PILL_LINK = 'px-4 h-9 inline-flex items-center whitespace-nowrap rounded-full text-sm text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors';

@@ -104,6 +104,7 @@ const MAIL_NAV_ITEM: NavItem = { to: 'mail', href: '/mail', label: 'Mail', icon:
 const SETTINGS_ITEMS: NavItem[] = [
   { to: 'ai-settings', label: 'AI provider', icon: IconSpark },
   { to: 'email-settings', label: 'Email integration', icon: IconMail },
+  { to: 'contact', label: 'Contact & support', icon: IconMail },
 ];
 // Company-admin-only: API keys and webhooks are per-tenant (company_id),
 // not per-project. Same role check WorkforcePage.tsx uses for its own

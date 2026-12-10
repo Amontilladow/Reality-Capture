@@ -5,6 +5,7 @@ import { DashCard, Glyph, NoirList, RadialGauge } from '../components/dash/Dash'
 import { MarketingLayout } from '../marketing/MarketingLayout';
 import { usePageMeta } from '../marketing/usePageMeta';
 import { MARKETING_PAGES } from '../marketing/pages';
+import { ContactSection } from '../components/contact/ContactForm';
 
 const PAGE = MARKETING_PAGES.find((p) => p.path === '/')!;
 
@@ -20,6 +21,7 @@ export default function PublicLandingPage() {
       <Capabilities />
       <WorkflowSequence />
       <Faq />
+      <ContactSection />
       <ClosingCta />
     </MarketingLayout>
   );
