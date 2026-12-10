@@ -91,7 +91,7 @@ export default function AcceptInvitation() {
         </div>
 
         {assigned ? (
-          <div className="space-y-1" data-testid="assigned-position">
+          <div className="space-y-2" data-testid="assigned-position">
             <div className="text-xs text-ink-500">Team</div>
             <div className="field-input !cursor-default opacity-80">{ORG_CATEGORY_LABELS[getOrgCategory(assigned)]}</div>
             <div className="text-xs text-ink-500 pt-2">Your position</div>
