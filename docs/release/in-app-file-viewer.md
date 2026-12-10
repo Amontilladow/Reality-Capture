@@ -41,3 +41,19 @@ On 2026-12-10 the owner chose to merge without the GPL-licensed DWG converter. D
 1. Unit and component tests: file-type detection (including SVG/HTML/executables never previewed), CSV parsing, the viewer's download fallback, size limit, text shown as text never as markup, Escape to close. Full web suite 450/450, typecheck and lint clean, production build and SEO build verifier 188/188.
 2. In Chrome (headless, software WebGL), in both `vite dev` and a production build: a DXF with Latin and Arabic text, a .docx with a table and Arabic text, a two-sheet .xlsx with formulas, a semicolon CSV, a PDF and a JPEG all rendered.
 3. Not yet verified: Safari and Firefox, real R2 signed URLs and large real-world DXFs from projects.
+
+
+## Update 2026-12-11: DWG preview restored without GPL
+DWG files open again. They are converted to DXF in the user's browser by
+`dwg-to-dxf` 0.1.2 (MPL-2.0), which is acadrust (MPL-2.0, with MIT code from
+ACadSharp) compiled to WebAssembly, running in its own worker. No GPL component.
+1. Package audit: the WebAssembly module imports only a clock, string
+   conversion and error reporting; it has no network or DOM access. The Rust
+   source (wasm/src/lib.rs) ships in the package and only calls DwgReader then
+   DxfWriter.
+2. Tested in Node on acadrust's own fixtures: R13, R14, 2004, 2010, 2013 and
+   2018 DWGs all convert; R10 (1988) files are unsupported and one deliberately
+   truncated fixture fails. Failures show a message and the Download button.
+3. Browser check (Chrome): four DWGs (2004, 2013, 2018 with dynamic blocks and
+   annotative objects) rendered with layers; the truncated file fell back cleanly.
+4. Limit 80 MB. Notices in /licenses/.

@@ -14,6 +14,7 @@ export type FileKind =
   | 'sheet'
   | 'csv'
   | 'dxf'
+  | 'dwg'
   | 'text'
   | 'unsupported';
 
@@ -26,11 +27,12 @@ const BY_EXTENSION: Record<string, FileKind> = {
   xlsx: 'sheet', xlsm: 'sheet',
   csv: 'csv',
   dxf: 'dxf',
+  dwg: 'dwg',
   txt: 'text', md: 'text', json: 'text', xml: 'text', log: 'text',
 };
 
-// DWG is not previewed: the only mature open-source DWG reader (LibreDWG) is
-// GPL-licensed, which the owner chose not to ship. DWG files download.
+// DWG is converted to DXF in the browser by dwg-to-dxf (acadrust, MPL-2.0),
+// then shown like DXF. No GPL component (owner decision, 2026-12-10).
 //
 // SVG is deliberately not an image here: it can carry script, and these files
 // come from other users. It downloads instead.
@@ -44,6 +46,7 @@ const BY_MIME: Array<[RegExp, FileKind]> = [
   [/^application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet$/, 'sheet'],
   [/^text\/csv$/, 'csv'],
   [/^(image\/vnd\.dxf|application\/dxf)$/, 'dxf'],
+  [/^(image\/vnd\.dwg|application\/acad|application\/x-dwg)$/, 'dwg'],
   [/^text\/plain$/, 'text'],
 ];
 
@@ -82,13 +85,14 @@ export const MAX_PREVIEW_BYTES: Record<FileKind, number> = {
   sheet: 40 * 1024 * 1024,
   csv: 20 * 1024 * 1024,
   dxf: 150 * 1024 * 1024,
+  dwg: 80 * 1024 * 1024,
   text: 5 * 1024 * 1024,
   unsupported: 0,
 };
 
 export const KIND_LABEL: Record<FileKind, string> = {
   pdf: 'PDF', image: 'Image', video: 'Video', audio: 'Audio', docx: 'Word document',
-  sheet: 'Spreadsheet', csv: 'CSV', dxf: 'DXF drawing', text: 'Text', unsupported: 'File',
+  sheet: 'Spreadsheet', csv: 'CSV', dxf: 'DXF drawing', dwg: 'DWG drawing', text: 'Text', unsupported: 'File',
 };
 
 /**

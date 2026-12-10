@@ -44,9 +44,9 @@ describe('detectFileKind', () => {
     expect(detectFileKind({ filename: 'setup.exe' })).toBe('unsupported');
   });
 
-  it('does not preview DWG (download only; no GPL converter shipped)', () => {
-    expect(detectFileKind({ filename: 'plan.dwg' })).toBe('unsupported');
-    expect(detectFileKind({ filename: 'plan', mimeType: 'image/vnd.dwg' })).toBe('unsupported');
+  it('previews DWG through the in-browser DWG to DXF converter', () => {
+    expect(detectFileKind({ filename: 'plan.dwg' })).toBe('dwg');
+    expect(detectFileKind({ filename: 'plan', mimeType: 'image/vnd.dwg' })).toBe('dwg');
   });
 
   it('leaves legacy Office formats for a later phase', () => {

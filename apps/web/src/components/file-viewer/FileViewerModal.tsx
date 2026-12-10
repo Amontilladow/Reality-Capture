@@ -25,7 +25,7 @@ export interface FileViewerSource {
   onDownload?: () => void;
 }
 
-const NEEDS_BYTES: FileKind[] = ['docx', 'sheet', 'csv', 'dxf', 'text'];
+const NEEDS_BYTES: FileKind[] = ['docx', 'sheet', 'csv', 'dxf', 'dwg', 'text'];
 
 export function FileViewerModal({ source, onClose }: { source: FileViewerSource | null; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -120,7 +120,7 @@ function FileViewerBody({ source, titleId, onClose }: { source: FileViewerSource
       {kind === 'docx' && <DocxPreview bytes={bytes} />}
       {kind === 'sheet' && <SheetPreview bytes={bytes} format="xlsx" />}
       {kind === 'csv' && <SheetPreview bytes={bytes} format="csv" />}
-      {kind === 'dxf' && <CadPreview bytes={bytes} />}
+      {(kind === 'dxf' || kind === 'dwg') && <CadPreview bytes={bytes} format={kind} />}
       {kind === 'text' && <TextPreview bytes={bytes} />}
     </Suspense>
   );
