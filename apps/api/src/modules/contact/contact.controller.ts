@@ -12,6 +12,16 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
+// wa.me needs the full international number as digits only: no +, no 00
+// prefix. A local number starting with a single 0 (e.g. 050 123 4567) is
+// treated as UAE (+971), the platform's home market.
+export function toWhatsAppDigits(raw: string): string {
+  const d = raw.replace(/\D/g, '');
+  if (d.startsWith('00')) return d.slice(2);
+  if (d.startsWith('0')) return `971${d.slice(1)}`;
+  return d;
+}
+
 // Strips CR/LF so a submitted value can never add a mail header via the subject.
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ');
 
@@ -47,7 +57,7 @@ export class ContactController {
     ];
     const subject = oneLine(`M4OS contact: ${dto.name} (${dto.company})`).slice(0, 200);
     const text = `${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nQuestion:\n${dto.question}\n`;
-    const waDigits = whatsapp.replace(/\D/g, '');
+    const waDigits = toWhatsAppDigits(whatsapp);
     const html = `
       <table cellpadding="4">${rows.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>
       <p><b>Question</b></p><p style="white-space:pre-wrap">${escapeHtml(dto.question)}</p>
