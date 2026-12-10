@@ -9,9 +9,11 @@ import { useDialog } from '../../lib/use-dialog';
 // screen, and it follows the light/dark theme tokens. Escape, focus and
 // scroll handling come from useDialog.
 export function Modal({
-  open, onClose, title, children, wide,
+  open, onClose, title, children, wide, size,
 }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean;
+  /** 'full' is for file previews: nearly the whole screen. */
+  size?: 'full';
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -26,7 +28,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`dialog-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[calc(100dvh-2rem)] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
+        className={`dialog-in relative w-full ${size === 'full' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-md'} max-h-[calc(100dvh-2rem)] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
       >
         <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10">
           <h3 id={titleId} className="text-base font-semibold min-w-0 truncate">{title}</h3>

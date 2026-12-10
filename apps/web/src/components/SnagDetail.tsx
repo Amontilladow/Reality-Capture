@@ -1,4 +1,5 @@
 import aForce from 'react-useanimations/lib/alertTriangle';
+import { FilePreviewLink } from './file-preview/FilePreviewLink';
 import aPaperclip from 'react-useanimations/lib/paperclip';
 import aBack from 'react-useanimations/lib/arrowLeft';
 import aEdit from 'react-useanimations/lib/edit';
@@ -303,18 +304,13 @@ export function SnagDetail({
               {a.content && <p className="text-ink-100">{a.content}</p>}
               {a.attachmentName && (
                 a.attachmentReadUrl ? (
-                  <a
-                    href={a.attachmentReadUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit"
-                  >
+                  <FilePreviewLink url={a.attachmentReadUrl} name={a.attachmentName} className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
                     <PaperclipIcon />
                     <span className="underline">{a.attachmentName}</span>
                     {a.attachmentSizeBytes != null && (
                       <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
                     )}
-                  </a>
+                  </FilePreviewLink>
                 ) : (
                   <div className="mt-2 flex items-center gap-2 text-xs text-ink-300 bg-base-700/40 rounded px-2 py-2 w-fit">
                     <PaperclipIcon />
