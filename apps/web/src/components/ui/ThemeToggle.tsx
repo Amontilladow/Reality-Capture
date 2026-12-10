@@ -7,13 +7,12 @@ import { Tooltip } from './Tooltip';
 // NotificationBell/MessagesBell's own header icon buttons (w-9 h-9, rounded,
 // ink-300 -> ink-100 on hover) so it reads as one more item in that same
 // row, not a bolted-on control.
-export function ThemeToggle({ className = '' }: { className?: string }) {
+export function ThemeToggle({ className = '', tooltip = true }: { className?: string; tooltip?: boolean }) {
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
   const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 
-  return (
-    <Tooltip label={label}>
+  const button = (
       <button
         type="button"
         onClick={toggleTheme}
@@ -35,8 +34,9 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
           }`}
         />
       </button>
-    </Tooltip>
   );
+  // The aria-label stays either way; only the hover bubble is optional (it is clipped inside the brand panel).
+  return tooltip ? <Tooltip label={label}>{button}</Tooltip> : button;
 }
 
 function IconSun({ className }: { className?: string }) {
