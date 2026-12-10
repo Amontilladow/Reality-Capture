@@ -98,6 +98,13 @@ BEGIN
   -- roll the whole migration back. Released automatically at commit.
   LOCK TABLE site_drawings IN SHARE ROW EXCLUSIVE MODE;
 
+  -- site_drawings FORCES row-level security, so even the migrator (table owner)
+  -- sees zero rows without a tenant context, while CREATE UNIQUE INDEX sees
+  -- every row. Without this the count below was 0 on production, the index
+  -- build hit real legacy duplicates and the whole file rolled back
+  -- (10 Dec 2026). Transaction-local: ends with this migration's transaction.
+  PERFORM set_config('app.system_bypass', 'true', true);
+
   SELECT count(*) INTO dup_groups FROM (
     SELECT 1 FROM site_drawings GROUP BY project_id, site_drawing_number_key(drawing_number) HAVING count(*) > 1
   ) t;
