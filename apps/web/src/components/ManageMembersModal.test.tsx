@@ -70,7 +70,7 @@ describe('Project team: organization designation', () => {
     await user.click(screen.getByRole('combobox', { name: 'Invitee organization' }));
     await user.click(await screen.findByRole('option', { name: 'Main Contractor' }));
     await user.click(screen.getByRole('button', { name: /create invite link/i }));
-    await waitFor(() => expect(inviteToProject).toHaveBeenCalledWith('p1', { email: 'new@x.co', organizationSlot: 'main_contractor' }));
+    await waitFor(() => expect(inviteToProject).toHaveBeenCalledWith('p1', expect.objectContaining({ email: 'new@x.co', organizationSlot: 'main_contractor', companyRole: expect.any(String) })));
   });
 
   it('an invitee who never accepted can be cancelled from the Company members list; an active account keeps Deactivate', async () => {

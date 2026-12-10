@@ -130,6 +130,17 @@ export class AuthService {
     `);
   }
 
+  // What the accept screen needs to know before it asks for anything: whose invitation this is and whether the inviter
+  // already assigned a position (then the screen shows it locked). The token is the secret; nothing else is returned.
+  async getInvitation(token: string): Promise<{ email: string; position: CompanyRole | null }> {
+    const [inv] = await this.db.withSystemBypass(sql => sql`
+      SELECT email, requested_company_role, company_role FROM users
+      WHERE invitation_token = ${token} AND email_verified = false AND invitation_expires_at > NOW() AND is_active = true
+    `);
+    if (!inv) throw new BadRequestException('This invitation is invalid, expired or already used. Ask your administrator to invite you again.');
+    return { email: inv.email as string, position: (inv.requestedCompanyRole as CompanyRole | null) ?? null };
+  }
+
   // ── Accept invitation ─────────────────────────────────────────────────────
   async acceptInvitation(dto: AcceptInvitationDto): Promise<{ tokens: AuthTokens; user: AuthenticatedUser }> {
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
@@ -165,11 +176,18 @@ export class AuthService {
         password_hash = ${passwordHash},
         email_verified = true,
         invitation_expires_at = NULL,
-        requested_company_role = ${dto.requestedRole},
+        -- A position the inviter assigned is locked: the invitee's own choice is ignored. A super admin's assignment
+        -- (company_role already equals it) is final; anyone else's stays pending for approval. Invitations with no
+        -- assigned position (older ones) still take the invitee's choice, pending approval.
+        requested_company_role = CASE
+          WHEN requested_company_role IS NOT NULL AND requested_company_role::text = company_role::text THEN NULL
+          ELSE COALESCE(requested_company_role, ${dto.requestedRole ?? null}::company_role_enum)
+        END,
         updated_at = NOW()
       WHERE invitation_token = ${dto.token}
         AND invitation_expires_at > NOW()
         AND email_verified = false
+        AND (requested_company_role IS NOT NULL OR ${dto.requestedRole ?? null}::company_role_enum IS NOT NULL)
       RETURNING *
     `);
 
@@ -186,7 +204,7 @@ export class AuthService {
           lastName: dto.lastName,
           // Always true right after accepting: every self-registration is
           // pending until a company_admin/super_admin approves it.
-          pendingApproval: true,
+          pendingApproval: Boolean(user.requestedCompanyRole),
           onboardingCompleted: false,
         },
       };
@@ -203,6 +221,7 @@ export class AuthService {
     if (existing && new Date(existing.invitationExpiresAt as string) <= new Date()) {
       throw new BadRequestException('This invitation has expired.');
     }
+    if (existing) throw new BadRequestException('Choose your position to accept this invitation.');
     throw new BadRequestException('Invitation token is invalid.');
   }
 

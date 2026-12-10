@@ -1,5 +1,5 @@
 import {
-  Controller, Post, Body, Get, HttpCode, HttpStatus, Req, Res, UnauthorizedException,
+  Controller, Post, Body, Get, Query, HttpCode, HttpStatus, Req, Res, UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -94,6 +94,14 @@ export class AuthController {
     const refreshToken = dto.refreshToken ?? (req.cookies as Record<string, string> | undefined)?.[REFRESH_COOKIE_NAME];
     if (refreshToken) await this.auth.logout(refreshToken, user.companyId);
     this.clearRefreshCookie(res);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('invitation')
+  @ApiOperation({ summary: 'Look up an invitation by its token: the invited email and any position the inviter assigned' })
+  async getInvitation(@Query('token') token: string) {
+    return { data: await this.auth.getInvitation(token ?? ''), error: null };
   }
 
   @Public()

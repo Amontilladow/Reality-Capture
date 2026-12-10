@@ -57,11 +57,11 @@ export const CategoryRolePicker = forwardRef<HTMLButtonElement, Props>(function 
   if (variant === 'compact') {
     return (
       <>
-        <Listbox ref={ref} aria-label="Team" className="field-input !w-auto text-xs" value={group}
+        <Listbox ref={ref} aria-label="Team" className="field-input !w-auto min-w-0 max-w-full text-xs" value={group}
           onChange={(e) => pickGroup(String(e.target.value))}>
           {categoryOptions}
         </Listbox>
-        <Listbox aria-label={roleLabel} className="field-input !w-auto text-xs" value={value}
+        <Listbox aria-label={roleLabel} className="field-input !w-auto min-w-0 max-w-full text-xs" value={value}
           onChange={(e) => onChange(e.target.value as CompanyRole)}>
           {roleOptions}
         </Listbox>
