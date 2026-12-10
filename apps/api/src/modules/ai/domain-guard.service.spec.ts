@@ -85,7 +85,10 @@ describe('DomainGuardService', () => {
     });
 
     it('is "weak" for a real construction term that is also common in everyday English', () => {
-      expect(guard.evaluate('What building is this drawing for?')).toMatchObject({ inDomain: true, strength: 'weak' });
+      expect(guard.evaluate('What building is this drawing for?')).toMatchObject({ inDomain: true, strength: 'strong' });
+      for (const q of ['any drawings under review ?', 'how many uploaded drawings ?']) {
+        expect(guard.evaluate(q)).toMatchObject({ inDomain: true, strength: 'strong' });
+      }
       expect(guard.evaluate('What zone is this in?')).toMatchObject({ inDomain: true, strength: 'weak' });
     });
 

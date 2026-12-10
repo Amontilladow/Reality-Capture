@@ -70,13 +70,17 @@ const STRONG_IN_DOMAIN_PATTERNS: RegExp[] = [
   /\b(qa|quality assurance)\b/i, /\binspection(s)?\b/i, /\bncr(s)?\b/i,
   /\bsor(s)?\b/i, /\bwir(s)?\b/i, /\bmir(s)?\b/i,
   /\boverdue\b/i, /\bconstruction\b/i, /\bworksite\b/i,
+  // Drawings are first-class platform data (listing, revision history, assistant tools). As a WEAK match they
+  // needed the borderline classifier, which runs on the platform provider and fails closed, so "how many
+  // uploaded drawings?" was refused whenever that provider was unavailable.
+  /\bdrawing(s)?\b/i,
 ];
 
 // A real construction term, but common enough in everyday English that
 // presence alone isn't trusted; AiService runs classifyRequest() before
 // treating a match here as in-domain.
 const WEAK_IN_DOMAIN_PATTERNS: RegExp[] = [
-  /\bdocument(s)?\b/i, /\bcapture(s)?\b/i, /\bdrawing(s)?\b/i,
+  /\bdocument(s)?\b/i, /\bcapture(s)?\b/i,
   /\bdeadline(s)?\b/i, /\bdiscipline\b/i,
   /\bzone\b/i, /\bbuilding\b/i, /\blevel\b/i, /\blocation\b/i, /\belement\b/i,
   /\bcontractor\b/i, /\bconsultant\b/i, /\bdesigner\b/i,

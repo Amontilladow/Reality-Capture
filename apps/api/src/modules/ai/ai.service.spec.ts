@@ -268,9 +268,9 @@ describe('AiService — weak domain-guard matches get a second opinion', () => {
     const { svc, provider } = makeService();
     provider.classifyRequest.mockResolvedValue({ inDomain: true });
 
-    const result = await svc.ask(user, 'project-1', { question: 'What building is this drawing for?' });
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
 
-    expect(provider.classifyRequest).toHaveBeenCalledWith('What building is this drawing for?');
+    expect(provider.classifyRequest).toHaveBeenCalledWith('What building is this for?');
     expect(result.blocked).toBeUndefined();
     expect(provider.generateResponse).toHaveBeenCalledTimes(1);
   });
@@ -279,7 +279,7 @@ describe('AiService — weak domain-guard matches get a second opinion', () => {
     const { svc, provider, usage } = makeService();
     provider.classifyRequest.mockResolvedValue({ inDomain: false, reason: 'classification_unavailable' });
 
-    const result = await svc.ask(user, 'project-1', { question: 'What building is this drawing for?' });
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
 
     expect(result.blocked).toBe(true);
     expect(provider.generateResponse).not.toHaveBeenCalled();
