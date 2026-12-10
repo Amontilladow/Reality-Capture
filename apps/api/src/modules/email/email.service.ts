@@ -45,7 +45,7 @@ export class EmailService {
   // Generic entry point, added for the notification engine's email channel
   // (NotificationEmailProcessor) so it isn't locked to password-reset
   // copy; sendPasswordResetEmail below is now just a canned call into this.
-  async send(to: string, subject: string, text: string, html: string): Promise<void> {
+  async send(to: string, subject: string, text: string, html: string, replyTo?: string): Promise<void> {
     if (!this.isConfigured()) {
       throw new Error('SMTP is not configured (SMTP_HOST/SMTP_USER/SMTP_PASSWORD/SMTP_FROM) -- cannot send email.');
     }
@@ -55,6 +55,7 @@ export class EmailService {
       subject,
       text,
       html,
+      ...(replyTo ? { replyTo } : {}),
     });
     this.logger.log(`Email "${subject}" sent to ${to}`);
   }

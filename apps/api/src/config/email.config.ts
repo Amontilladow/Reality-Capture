@@ -13,4 +13,6 @@ export default registerAs('email', () => ({
   smtpUser: process.env.SMTP_USER ?? '',
   smtpPassword: process.env.SMTP_PASSWORD ?? '',
   smtpFrom: process.env.SMTP_FROM ?? '',
+  // Inbox for the public "Contact us" form (landing page and in-app page).
+  contactTo: process.env.CONTACT_TO ?? 'mail@m4os.com',
 }));

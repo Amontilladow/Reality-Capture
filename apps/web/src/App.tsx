@@ -63,6 +63,7 @@ const EmailSettingsPage = lazy(() => import('./pages/EmailSettingsPage'));
 const MailPage = lazy(() => import('./pages/MailPage'));
 const BuildLensPage = lazy(() => import('./pages/BuildLensPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
+const ContactSupportPage = lazy(() => import('./pages/ContactSupportPage'));
 const EngineeringLibraryPage = lazy(() => import('./pages/EngineeringLibraryPage'));
 const PrivateVaultPage = lazy(() => import('./pages/PrivateVaultPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
@@ -178,6 +179,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<HelpWindowLayout />}>
             <Route path="/projects/help" element={<HelpPage />} />
+            <Route path="/projects/contact" element={<ContactSupportPage />} />
           </Route>
         </Route>
 

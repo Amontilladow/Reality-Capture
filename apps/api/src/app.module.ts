@@ -47,6 +47,7 @@ import { WorkforceModule } from './modules/workforce/workforce.module';
 import { RiskModule } from './modules/risk/risk.module';
 import { HealthModule } from './modules/health/health.module';
 import { TelemetryModule } from './modules/telemetry/telemetry.module';
+import { ContactModule } from './modules/contact/contact.module';
 import { ApiKeysModule } from './modules/api-keys/api-keys.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PublicApiModule } from './modules/public-api/public-api.module';
@@ -127,6 +128,7 @@ import gmailConfig from './config/google-gmail.config';
     WorkspaceModule,
     HealthModule,
     TelemetryModule,
+    ContactModule,
     TenancyModule,
     AuthModule,
     UsersModule,
