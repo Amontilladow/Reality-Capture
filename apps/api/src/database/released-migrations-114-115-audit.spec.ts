@@ -2,30 +2,31 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { APPROVED_MIGRATION_CEILING, selectMigrations } from './migration-selection';
 
-// Static audit of the two held migrations. No database needed; the real-DB proofs (clean install, re-apply,
-// reverse order, RLS, tenant isolation, grants) are in the *.db.spec.ts files.
-describe('held migrations 114 and 115', () => {
+// Static audit of migrations 114 and 115, released 10 Dec 2026 (ceiling raised to 115 on the owner's approval).
+// No database needed; the real-DB proofs (clean install, re-apply, reverse order, RLS, tenant isolation, grants)
+// are in the *.db.spec.ts files.
+describe('released migrations 114 and 115', () => {
   const pending = join(__dirname, 'pending-migrations');
   const live = join(__dirname, 'migrations');
   const files = ['114_site_drawing_number_uniqueness.sql', '115_drawing_change_notifications.sql'];
-  const code = (f: string) => readFileSync(join(pending, f), 'utf8').replace(/^\s*--.*$/gm, '');
+  const code = (f: string) => readFileSync(join(live, f), 'utf8').replace(/^\s*--.*$/gm, '');
 
-  it('the approved migration ceiling is still 113 (raising it is a separate, human-approved change)', () => {
-    expect(APPROVED_MIGRATION_CEILING).toBe(113);
+  it('the approved migration ceiling is 115', () => {
+    expect(APPROVED_MIGRATION_CEILING).toBe(115);
   });
 
-  it('both files sit in pending-migrations, which the runner never reads, and not in migrations/', () => {
+  it('both files live in migrations/ and nowhere in pending-migrations/', () => {
     for (const f of files) {
-      expect(existsSync(join(pending, f))).toBe(true);
-      expect(existsSync(join(live, f))).toBe(false);
+      expect(existsSync(join(live, f))).toBe(true);
+      expect(existsSync(join(pending, f))).toBe(false);
     }
-    expect(readdirSync(live).filter((f) => /^11[4-9]_/.test(f))).toEqual([]);
+    expect(readdirSync(live).filter((f) => /^11[6-9]_/.test(f))).toEqual([]);
   });
 
-  it('even if they were copied into migrations/, the ceiling would hold them', () => {
-    const plan = selectMigrations([...files, '108_engineering_library_and_private_vault.sql'], new Set(['108_engineering_library_and_private_vault.sql']));
-    expect(plan.run).toEqual([]);
-    expect(plan.held).toEqual(files);
+  it('the runner selects both when unapplied and skips both once applied', () => {
+    expect(selectMigrations(files, new Set<string>()).run).toEqual(files);
+    expect(selectMigrations(files, new Set(files)).run).toEqual([]);
+    expect(selectMigrations(['116_mail_centre_accounts.sql'], new Set<string>()).held).toEqual(['116_mail_centre_accounts.sql']);
   });
 
   it('are additive: no table, column or data is dropped, truncated, deleted or rewritten', () => {

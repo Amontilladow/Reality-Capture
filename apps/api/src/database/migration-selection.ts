@@ -7,14 +7,18 @@
  * ceiling is a code change that goes through review, so a migration can only run in the release that
  * explicitly raises it. Files at or below the ceiling behave exactly as before.
  *
+ * 115 = drawing_change_notifications (additive: five new RLS tables, nullable columns on notifications and
+ * notification_whatsapp_deliveries, a widened status check) and 114 = site_drawing_number_uniqueness (additive: function,
+ * trigger, unique index only when no legacy duplicates exist; no data changed). Both released 10 Dec 2026 on the owner's
+ * explicit approval, because the PR #250 code already live refuses drawing changes without them.
  * 113 = share_transfers (additive: one new table for M4OS Share stored transfers, RLS like every tenant table; no existing data touched).
  * 112 = sticky_notes (additive: four nullable or defaulted columns on user_tasks). 111 = today_reminders_sent (additive, one new table). 110 = today_board_deferrals and 109 = caldav_calendar_provider (both additive; released 5 Dec 2026 on the owner's
  * explicit approval). 108 = engineering_library_and_private_vault (additive: six new tables, no existing data touched; released 3 Dec 2026).
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
- * separately, after 107, under its own approval). 114 and above stay HELD until a reviewed change raises
- * the ceiling.
+ * separately, after 107, under its own approval). 116 and above (116 = Mail Centre, staged under modules/mail)
+ * stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 113;
+export const APPROVED_MIGRATION_CEILING = 115;
 
 /** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 109 and above stay above the ceiling. */
 export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);

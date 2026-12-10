@@ -4,11 +4,11 @@ Per-user email workspace inside M4OS: Microsoft 365 (Microsoft Graph), Gmail and
 
 ## Status
 
-Feature-flagged **off**. Nothing is visible and every `/mail` API route answers 404 until `MAIL_CENTRE_ENABLED=true`. Migration 114 is **staged** at `apps/api/src/modules/mail/pending-migration/114_mail_centre_accounts.sql` (the repository guards forbid files above the ceiling in `migrations/` and any staged folder under `database/`), so it does not run on any deploy. To release it, in one reviewed commit: move it to `migrations/` and raise `APPROVED_MIGRATION_CEILING` to 114.
+Feature-flagged **off**. Nothing is visible and every `/mail` API route answers 404 until `MAIL_CENTRE_ENABLED=true`. Migration 116 is **staged** at `apps/api/src/modules/mail/pending-migration/116_mail_centre_accounts.sql` (the repository guards forbid files above the ceiling in `migrations/` and any staged folder under `database/`), so it does not run on any deploy. To release it, in one reviewed commit: move it to `migrations/` and raise `APPROVED_MIGRATION_CEILING` to 116.
 
 ## How it works
 
-1. `mail_accounts` (migration 114): one row per connected mailbox, owned by `(company_id, user_id)`, several per user. RLS on `company_id`. Secrets (OAuth tokens or an IMAP password) are AES-256-GCM encrypted with `CredentialEncryptionService`. No mail content is stored; mail is read live from the provider.
+1. `mail_accounts` (migration 116): one row per connected mailbox, owned by `(company_id, user_id)`, several per user. RLS on `company_id`. Secrets (OAuth tokens or an IMAP password) are AES-256-GCM encrypted with `CredentialEncryptionService`. No mail content is stored; mail is read live from the provider.
 2. Every account lookup is `WHERE id = :id AND user_id = :caller` inside the caller's tenant. An id that is not the caller's is a **404**, so other users' accounts are not revealed. The caller's ids come only from the verified JWT. There is no administrator route and no role check that widens access: a company admin cannot read an employee's mailbox.
 3. Microsoft 365: OAuth code flow to Microsoft Graph (delegated `Mail.ReadWrite`, `Mail.Send`, `offline_access`, `openid`, `email`, `profile`). Refresh tokens rotate and are re-stored. A revoked grant returns **409** `MAIL_AUTHORIZATION_REQUIRED` (never 401, which the web client treats as "sign in again").
 4. Gmail and other mailboxes: IMAP (993 TLS or 143 STARTTLS) and SMTP (465 TLS or 587 STARTTLS) with an app password. Host names go through an SSRF guard: public addresses only, mail ports only, the validated address is the one connected to, TLS 1.2+ with certificate verification.
@@ -35,7 +35,7 @@ Existing: `CREDENTIAL_ENCRYPTION_KEY` (already required) encrypts the stored sec
 
 ## Migration
 
-`114_mail_centre_accounts.sql`: creates `mail_accounts`, indexes, RLS policy. Additive. Manual rollback: `DROP TABLE mail_accounts;` (untested on production data). Release = move the file to `migrations/` and raise the ceiling to 114 (the deploy that contains that commit runs it).
+`116_mail_centre_accounts.sql`: creates `mail_accounts`, indexes, RLS policy. Additive. Manual rollback: `DROP TABLE mail_accounts;` (untested on production data). Release = move the file to `migrations/` and raise the ceiling to 116 (the deploy that contains that commit runs it).
 
 ## Dependencies added (API)
 

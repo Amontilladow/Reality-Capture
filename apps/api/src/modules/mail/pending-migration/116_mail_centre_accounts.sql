@@ -44,7 +44,7 @@ CREATE POLICY tenant_isolation ON mail_accounts
 
 -- Rollback (manual, untested): DROP TABLE IF EXISTS mail_accounts;
 
-INSERT INTO _migrations (filename) VALUES ('114_mail_centre_accounts.sql')
+INSERT INTO _migrations (filename) VALUES ('116_mail_centre_accounts.sql')
 ON CONFLICT (filename) DO NOTHING;
 
 COMMIT;
