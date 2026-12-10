@@ -10,4 +10,6 @@ export default registerAs('database', () => ({
   // this is optional; Render's managed Postgres cert is already covered
   // by Node's default trust store.
   caCert: process.env.DB_CA_CERT,
+  // See apps/ifc-service/src/database/pg-ssl.ts.
+  sslMode: process.env.DB_SSL_MODE,
 }));
