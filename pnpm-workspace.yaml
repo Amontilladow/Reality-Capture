@@ -67,5 +67,11 @@ overrides:
   # Phase 1B: critical shell-quote command-injection (GHSA-pqg4-j6r4-53mv), same major, mobile build tooling only
   'shell-quote@1': '>=1.11.0 <2'
   'react-router-dom@6': '>=6.30.6 <7'
+  # Build fix (2026-12-10): dxf-viewer ships @types/three 0.186 as a regular dependency.
+  # pnpm publicly hoists @types/*, so which copy reaches the root was install-order
+  # dependent; on Render the 0.186 copy won, and the BIM viewer (three 0.182, typed
+  # with 0.169) failed tsc against @thatopen's types. Pin one copy for the workspace.
+  # dxf-viewer only receives strings from our code, never three objects.
+  '@types/three': 0.169.0
 patchedDependencies:
   pdf-parse@2.4.5: patches/pdf-parse@2.4.5.patch
