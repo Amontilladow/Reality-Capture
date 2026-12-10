@@ -85,6 +85,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: 'messages', label: 'Messages', icon: IconMail, anim: aMessage },
       { to: 'workforce', label: 'Workforce', icon: IconGauge, anim: aUsers },
       { to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook },
+      // M4OS Share: public page outside the app shell (live and stored file links).
+      { to: 'share', href: '/share', label: 'Share files', icon: IconShare },
     ],
   },
   MY_WORKSPACE_GROUP,
@@ -832,6 +834,16 @@ function IconMail({ className }: { className?: string }) {
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3 7l9 6 9-6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function IconShare({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
+      <circle cx="18" cy="5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="19" r="2.5" />
+      <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" strokeLinecap="round" />
     </svg>
   );
 }
