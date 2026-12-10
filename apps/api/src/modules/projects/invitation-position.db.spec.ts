@@ -96,6 +96,26 @@ d('Invitation, registration and project organization designation (real database)
       expect(await slotOf(invited.id)).toBe(slot);                        // ...and approval does not touch the designation
     });
 
+  it('removing a member also removes their organization designation, and a leftover one is not listed', async () => {
+    const email = `rm-${randomUUID().slice(0, 6)}@m4.co`;
+    const res = await controller.inviteToProject(adminUser(), projectA, { email, organizationSlot: 'main_contractor' } as never) as { data: { userId: string } };
+    const uid = res.data.userId;
+    expect(await slotOf(uid)).toBe('main_contractor');
+    expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(true);
+
+    await controller.removeMember(adminUser(), projectA, uid);
+    expect(await slotOf(uid)).toBeUndefined();                                           // designation went with the membership
+    expect((await sql`SELECT 1 FROM project_members WHERE project_id = ${projectA} AND user_id = ${uid}`).length).toBe(0);
+    expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(false);
+    await expect(controller.removeMember(adminUser(), projectA, uid)).rejects.toBeInstanceOf(NotFoundException); // nothing left: honest 404
+
+    // A designation left behind by the old behaviour (membership already gone) is hidden from the list and can still be cleared.
+    await sql`INSERT INTO project_organization_members (project_id, user_id, company_id, slot, added_by) VALUES (${projectA}, ${uid}, ${companyA}, 'client', ${adminId})`;
+    expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(false);
+    await controller.removeMember(adminUser(), projectA, uid);
+    expect(await slotOf(uid)).toBeUndefined();
+  });
+
   it('an existing member\'s organization can be changed: it persists, a person holds one slot, and the company role is untouched', async () => {
     const before = (await row(`${bystanderId}@t.co`)).companyRole;
     await controller.addOrganizationMember(adminUser(), projectA, 'client', { userId: bystanderId } as never);

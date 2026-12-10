@@ -289,6 +289,9 @@ export class ProjectsService {
       FROM project_organization_members m
       JOIN users u ON u.id = m.user_id
       WHERE m.project_id = ${projectId} AND m.company_id = ${companyId}
+        -- A designation describes an existing project member; a leftover row for someone already removed from the
+        -- project (written before removal also cleared it) must not keep showing them.
+        AND EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = m.project_id AND pm.user_id = m.user_id)
       ORDER BY m.slot, u.first_name, u.last_name
     `);
   }
@@ -383,11 +386,21 @@ export class ProjectsService {
     // against a NULL current_company_id), so it silently deletes 0 rows instead
     // of erroring. Checking result.count turns that into a real 404 instead of
     // a false "success" that leaves the member still sitting in the list.
-    const result = await this.db.withTenant(companyId, sql => sql`
-      DELETE FROM project_members
-      WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
-    `);
-    if (result.count === 0) {
+    // The organization designation (client/PMC/main contractor...) belongs to the membership, so it goes with it, in
+    // the same transaction: otherwise a removed invitee keeps appearing under that organization.
+    const { removedMember, removedSlot } = await this.db.withTenant(companyId, async (sql) => {
+      const member = await sql`
+        DELETE FROM project_members
+        WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
+      `;
+      const slot = await sql`
+        DELETE FROM project_organization_members
+        WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
+      `;
+      return { removedMember: member.count, removedSlot: slot.count };
+    });
+    // Nothing removed at all is a real 404; a leftover designation with no membership is cleaned up and succeeds.
+    if (removedMember === 0 && removedSlot === 0) {
       throw new NotFoundException('That person is not a member of this project.');
     }
     // REST access ends immediately (membership is read per request); also end live chat delivery.
