@@ -111,7 +111,7 @@ export class GeminiProvider implements AIProvider {
     try {
       const model = this.client.getGenerativeModel({ model: this.model }, { timeout: AI_REQUEST_TIMEOUT_MS });
       const result = await model.generateContent(
-        `Answer with exactly one word, ALLOW or BLOCK: is this question about a construction/engineering project management platform's own data (projects, RFIs, issues, snagging, risk, progress, documents)? Question: "${question}"`,
+        `Answer with exactly one word, ALLOW or BLOCK: is this question about a construction/engineering project management platform's own data (projects, RFIs, NCRs, issues, snagging, drawings, submittals, transmittals, inspections, risk, progress, documents, reports)? Question: "${question}"`,
       );
       const answer = result.response.text().trim().toUpperCase();
       return { inDomain: answer.startsWith('ALLOW') };

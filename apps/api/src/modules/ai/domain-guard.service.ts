@@ -55,7 +55,7 @@ const OFF_TOPIC_PATTERNS: RegExp[] = [
   /\bcelebrit(y|ies)\b/i, /\bmovie\b/i, /\btv show\b/i, /\bcelebrity\b/i,
   /\bwrite (a |an )?(python|javascript|java|c\+\+|code|program|script|function)\b/i,
   /\btranslate\b/i, /\bhow (do|does) .* work\b/i,
-  /\bwho is\b/i, /\bwho (built|made) (the|this famous|that famous)\b/i,
+  /\bwho is (?!assigned|responsible|on\b|working|doing|the (owner|assignee|author|reviewer|originator|engineer|contractor|consultant)\b)/i, /\bwho (built|made) (the|this famous|that famous)\b/i,
   /\bwhat is the capital\b/i, /\bcapital of\b/i,
   /\bsports? (score|game|team)\b/i, /\bfootball\b/i, /\bbasketball\b/i,
   /\bvideo ?game\b/i, /\balgorithm\b/i,
@@ -74,6 +74,8 @@ const STRONG_IN_DOMAIN_PATTERNS: RegExp[] = [
   // needed the borderline classifier, which runs on the platform provider and fails closed, so "how many
   // uploaded drawings?" was refused whenever that provider was unavailable.
   /\bdrawing(s)?\b/i,
+  // Discipline and workflow jargon used on every project.
+  /\b(mep|hvac|plumbing|fire ?fighting)\b/i, /\bhandover\b/i, /\bpending (approval|review)\b/i, /\bunder review\b/i,
 ];
 
 // A real construction term, but common enough in everyday English that

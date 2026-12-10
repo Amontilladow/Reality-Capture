@@ -93,7 +93,7 @@ export class OpenAICompatibleProvider implements AIProvider {
         max_tokens: 10,
         messages: [{
           role: 'user',
-          content: `Answer with exactly one word, ALLOW or BLOCK: is this question about a construction/engineering project management platform's own data (projects, RFIs, issues, snagging, risk, progress, documents)? Question: "${question}"`,
+          content: `Answer with exactly one word, ALLOW or BLOCK: is this question about a construction/engineering project management platform's own data (projects, RFIs, NCRs, issues, snagging, drawings, submittals, transmittals, inspections, risk, progress, documents, reports)? Question: "${question}"`,
         }],
       });
       const answer = (response.choices[0]?.message?.content ?? '').trim().toUpperCase();

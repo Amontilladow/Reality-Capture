@@ -96,4 +96,15 @@ describe('DomainGuardService', () => {
       expect(guard.evaluate("The designer's contact is needed for this project.")).toMatchObject({ inDomain: true, strength: 'strong' });
     });
   });
+
+  it('lets platform questions through that used to be blocked', () => {
+    for (const q of ['who is assigned to the stair wall snag', 'status of the MEP works', 'what is pending approval', 'is there anything blocking handover']) {
+      expect(guard.evaluate(q).inDomain).toBe(true);
+    }
+  });
+  it('still blocks general who-is questions', () => {
+    for (const q of ['Who is the president of the USA?', 'who is Elon Musk', 'who is the best footballer']) {
+      expect(guard.evaluate(q).inDomain).toBe(false);
+    }
+  });
 });

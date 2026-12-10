@@ -210,11 +210,21 @@ export class AiService {
   // for "weak" domain-guard matches, always on RealityCapture's own
   // provider. Fails closed; any error getting or calling the provider is
   // treated as "not in domain" rather than risking a false allow.
-  private async classifyBorderline(question: string): Promise<boolean> {
+  private async classifyBorderline(question: string, user: AuthenticatedUser): Promise<boolean> {
+    // Platform provider first. If it is unavailable (not configured, or the call errored), fall back to the
+    // user's own connected provider for this one-word scope check, so a missing platform key can no longer
+    // block every weak-match question for users who connected their own AI. Still fails closed when neither
+    // can classify.
     try {
-      const provider = this.providerFactory.getProvider();
-      const result = await provider.classifyRequest(question);
-      return result.inDomain;
+      const result = await this.providerFactory.getProvider().classifyRequest(question);
+      if (result.inDomain || result.reason !== 'classification_unavailable') return result.inDomain;
+    } catch (err) {
+      this.logger.warn(`classifyBorderline: platform provider unavailable: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id);
+      if (!byo) return false;
+      return (await byo.classifyRequest(question)).inDomain;
     } catch (err) {
       this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
       return false;
@@ -265,14 +275,14 @@ export class AiService {
     // above matched only a word that's real construction vocabulary but
     // also common in everyday English (see domain-guard.service.ts's
     // header comment), so before spending quota or answering, confirm with
-    // one cheap classifyRequest() call. Always runs on RealityCapture's own
-    // provider (never a user's BYO one): this is the platform enforcing
+    // one cheap classifyRequest() call. Runs on RealityCapture's own provider and,
+    // only if that is unavailable, on the user's connected one; it is the platform enforcing
     // its own scope commitment, not a billable part of the answer. Fails
     // closed: if classification itself can't be attempted (no provider
     // configured) or the call errors, the question is blocked rather than
     // silently let through; same "ambiguous defaults to blocked"
     // philosophy as the regex guard itself.
-    if (guard.strength === 'weak' && !(await this.classifyBorderline(dto.question))) {
+    if (guard.strength === 'weak' && !(await this.classifyBorderline(dto.question, user))) {
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'blocked', blockReason: 'weak_match_failed_classification',
