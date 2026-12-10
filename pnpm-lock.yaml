@@ -553,9 +553,6 @@ importers:
       '@fontsource/noto-sans-arabic':
         specifier: 5.2.8
         version: 5.2.8
-      '@mlightcad/libredwg-web':
-        specifier: 0.9.10
-        version: 0.9.10
       '@tanstack/react-query':
         specifier: ^5.59.0
         version: 5.101.2(react@18.3.1)
@@ -2460,10 +2457,6 @@ packages:
 
   '@microsoft/tsdoc@0.15.1':
     resolution: {integrity: sha512-4aErSrCR/On/e5G2hDP0wjooqDdauzEbIq8hIkIe5pXV0rtWJZvdCEKL0ykZxex+IxIwBp0eGeV48hQN07dXtw==}
-
-  '@mlightcad/libredwg-web@0.9.10':
-    resolution: {integrity: sha512-XS4f534X39mg6mRc4UGCxElO9AvT9sPb3SCvyRWznFLkMlP3o4rbejVm2SUBKX1Zqb+vpQWvWvng43h8MAfZMw==}
-    engines: {node: '>=20'}
 
   '@mole-inc/bin-wrapper@8.0.1':
     resolution: {integrity: sha512-sTGoeZnjI8N4KS+sW2AN95gDBErhAguvkw/tWdCjeM8bvxpz5lqrnd0vOJABA1A+Ic3zED7PYoLP/RANLgVotA==}
@@ -12864,8 +12857,6 @@ snapshots:
     optional: true
 
   '@microsoft/tsdoc@0.15.1': {}
-
-  '@mlightcad/libredwg-web@0.9.10': {}
 
   '@mole-inc/bin-wrapper@8.0.1':
     dependencies:

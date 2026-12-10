@@ -7,7 +7,7 @@ import { fetchFileBytes, FileTooLargeError, formatBytes } from './fetchFile';
 
 // One viewer for every stored file in the app: Documents, the Engineering
 // Library, the Private Vault and external share links all open files here.
-// Heavy renderers (Word, Excel, CAD) are separate chunks loaded only when a
+// Heavy renderers (Word, Excel, DXF) are separate chunks loaded only when a
 // file of that kind is opened.
 
 const DocxPreview = lazy(() => import('./DocxPreview'));
@@ -25,7 +25,7 @@ export interface FileViewerSource {
   onDownload?: () => void;
 }
 
-const NEEDS_BYTES: FileKind[] = ['docx', 'sheet', 'csv', 'dxf', 'dwg', 'text'];
+const NEEDS_BYTES: FileKind[] = ['docx', 'sheet', 'csv', 'dxf', 'text'];
 
 export function FileViewerModal({ source, onClose }: { source: FileViewerSource | null; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -120,8 +120,7 @@ function FileViewerBody({ source, titleId, onClose }: { source: FileViewerSource
       {kind === 'docx' && <DocxPreview bytes={bytes} />}
       {kind === 'sheet' && <SheetPreview bytes={bytes} format="xlsx" />}
       {kind === 'csv' && <SheetPreview bytes={bytes} format="csv" />}
-      {kind === 'dxf' && <CadPreview bytes={bytes} format="dxf" />}
-      {kind === 'dwg' && <CadPreview bytes={bytes} format="dwg" />}
+      {kind === 'dxf' && <CadPreview bytes={bytes} />}
       {kind === 'text' && <TextPreview bytes={bytes} />}
     </Suspense>
   );

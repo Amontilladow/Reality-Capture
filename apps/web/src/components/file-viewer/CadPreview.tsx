@@ -2,44 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import notoLatin from '@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url';
 import notoArabic from '@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff?url';
 
-// 2D CAD preview. DXF renders directly with dxf-viewer (WebGL via three.js,
-// MPL-2.0); DWG is first converted to DXF in a separate worker (LibreDWG).
-// Everything happens in the user's browser; no file leaves it and no server
+// 2D CAD preview of DXF drawings with dxf-viewer (WebGL via three.js,
+// MPL-2.0). Everything happens in the user's browser; no file leaves it and no server
 // is involved. dxf-viewer brings its own copy of three.js, so the BIM viewer's
 // pinned version is unaffected.
 //
 // Fonts are self-hosted OFL Noto Sans (Latin + Arabic) so drawing text renders
 // without any third-party request.
 
-type Phase = 'convert' | 'font' | 'fetch' | 'parse' | 'prepare' | 'ready' | 'error';
+type Phase = 'font' | 'fetch' | 'parse' | 'prepare' | 'ready' | 'error';
 
 const PHASE_TEXT: Record<Exclude<Phase, 'ready' | 'error'>, string> = {
-  convert: 'Converting DWG…',
   font: 'Loading fonts…',
   fetch: 'Reading drawing…',
   parse: 'Parsing drawing…',
   prepare: 'Preparing view…',
 };
 
-function convertDwg(bytes: ArrayBuffer): { promise: Promise<ArrayBuffer>; cancel: () => void } {
-  const worker = new Worker(new URL('./dwg.worker.ts', import.meta.url), { type: 'module' });
-  const promise = new Promise<ArrayBuffer>((resolve, reject) => {
-    worker.onmessage = (e: MessageEvent<{ ok: boolean; dxf?: ArrayBuffer; error?: string }>) => {
-      worker.terminate();
-      if (e.data.ok && e.data.dxf) resolve(e.data.dxf);
-      else reject(new Error(e.data.error ?? 'Conversion failed'));
-    };
-    worker.onerror = () => { worker.terminate(); reject(new Error('This DWG file could not be opened in the browser.')); };
-    const copy = bytes.slice(0);
-    worker.postMessage({ bytes: copy }, [copy]);
-  });
-  return { promise, cancel: () => worker.terminate() };
-}
-
-export default function CadPreview({ bytes, format }: { bytes: ArrayBuffer; format: 'dxf' | 'dwg' }) {
+export default function CadPreview({ bytes }: { bytes: ArrayBuffer }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<import('dxf-viewer').DxfViewer | null>(null);
-  const [phase, setPhase] = useState<Phase>(format === 'dwg' ? 'convert' : 'fetch');
+  const [phase, setPhase] = useState<Phase>('fetch');
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState<Array<{ name: string; displayName: string; color: number; visible: boolean }>>([]);
   const [showLayers, setShowLayers] = useState(false);
@@ -50,17 +33,8 @@ export default function CadPreview({ bytes, format }: { bytes: ArrayBuffer; form
     if (!host) return;
     let cancelled = false;
     let objectUrl: string | null = null;
-    let cancelConvert: (() => void) | null = null;
 
     (async () => {
-      let dxfBytes = bytes;
-      if (format === 'dwg') {
-        setPhase('convert');
-        const job = convertDwg(bytes);
-        cancelConvert = job.cancel;
-        dxfBytes = await job.promise;
-        if (cancelled) return;
-      }
       const { DxfViewer } = await import('dxf-viewer');
       if (cancelled) return;
       const viewer = new DxfViewer(host, {
@@ -74,7 +48,7 @@ export default function CadPreview({ bytes, format }: { bytes: ArrayBuffer; form
       // Color from the app's copy must not be passed in.
       viewer.SetClearColor(dark ? '#0b0f14' : '#ffffff');
       viewerRef.current = viewer;
-      objectUrl = URL.createObjectURL(new Blob([dxfBytes], { type: 'application/dxf' }));
+      objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/dxf' }));
       await viewer.Load({
         url: objectUrl,
         fonts: [new URL(notoLatin, window.location.href).href, new URL(notoArabic, window.location.href).href],
@@ -92,14 +66,13 @@ export default function CadPreview({ bytes, format }: { bytes: ArrayBuffer; form
 
     return () => {
       cancelled = true;
-      cancelConvert?.();
       viewerRef.current?.Destroy();
       viewerRef.current = null;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
     // `dark` is applied live below; reloading on theme change is not needed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bytes, format]);
+  }, [bytes]);
 
   useEffect(() => {
     viewerRef.current?.SetClearColor(dark ? '#0b0f14' : '#ffffff');
