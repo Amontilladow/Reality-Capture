@@ -10,6 +10,15 @@ import { createRequire } from 'node:module';
 // rightly refuses cross-origin module requests), so the code is embedded
 // instead. Same output in dev and production. esbuild comes from Vite's own
 // dependency rather than a second copy.
+// The slice of esbuild's API used below. esbuild is reached through Vite's
+// own dependency, so its types aren't resolvable from this package.
+interface EsbuildLike {
+  build(options: Record<string, unknown>): Promise<{
+    outputFiles: { text: string }[];
+    metafile: { inputs: Record<string, unknown> };
+  }>;
+}
+
 function inlineBundle(): Plugin {
   const SUFFIX = '?inline-bundle';
   return {
@@ -17,7 +26,7 @@ function inlineBundle(): Plugin {
     async load(id) {
       if (!id.endsWith(SUFFIX)) return null;
       const file = id.slice(0, -SUFFIX.length);
-      const esbuild = createRequire(createRequire(__filename).resolve('vite'))('esbuild') as typeof import('esbuild');
+      const esbuild = createRequire(createRequire(__filename).resolve('vite'))('esbuild') as EsbuildLike;
       const result = await esbuild.build({
         entryPoints: [file],
         bundle: true,
