@@ -75,6 +75,10 @@ const MY_WORKSPACE_GROUP: NavGroup = {
   ],
 };
 
+// M4OS Share: public page outside the app shell (live and stored file links).
+// Shown in both the company and the project sidebar.
+const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/share', label: 'Share files', icon: IconShare };
+
 // Company-level destinations, outside any project. Every item here is a
 // route that already exists; nothing added for show.
 const NAV_GROUPS: NavGroup[] = [
@@ -85,8 +89,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: 'messages', label: 'Messages', icon: IconMail, anim: aMessage },
       { to: 'workforce', label: 'Workforce', icon: IconGauge, anim: aUsers },
       { to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook },
-      // M4OS Share: public page outside the app shell (live and stored file links).
-      { to: 'share', href: '/share', label: 'Share files', icon: IconShare },
+      SHARE_NAV_ITEM,
     ],
   },
   MY_WORKSPACE_GROUP,
@@ -163,7 +166,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'buildlens', label: 'BuildLens timeline', icon: IconTimeline },
     ],
   },
-  { id: 'engineering-library', items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook }] },
+  { id: 'engineering-library', items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook }, SHARE_NAV_ITEM] },
   {
     id: 'engineering-tools',
     heading: 'Engineering tools',
