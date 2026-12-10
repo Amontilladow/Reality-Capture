@@ -179,6 +179,7 @@ export class ProjectsController {
   }
 
   @Delete(':id/members/:userId')
+  @Roles('super_admin') // removing someone from a project is a super-admin decision (manage_team alone is not enough)
   @RequireProjectPermission('manage_team')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Remove a member from the project' })

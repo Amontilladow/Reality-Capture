@@ -46,6 +46,14 @@ export class UsersController {
     return { data: await this.users.update(user.companyId, user.id, user.companyRole, id, dto), error: null };
   }
 
+  @Delete(':id/invitation')
+  @Roles('super_admin')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel an invitation that has not been accepted (frees the seat and removes the placeholder from projects)' })
+  async cancelInvitation(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return { data: await this.users.cancelInvitation(user.companyId, id), error: null };
+  }
+
   @Delete(':id')
   @Roles('super_admin')
   @HttpCode(HttpStatus.OK)

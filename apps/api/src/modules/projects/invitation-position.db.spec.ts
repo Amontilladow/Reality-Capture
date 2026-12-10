@@ -4,6 +4,7 @@ import { NotFoundException, ForbiddenException, BadRequestException } from '@nes
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 import { UsersService } from '../users/users.service';
+import { UsersController } from '../users/users.controller';
 import { AuthService } from '../auth/auth.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 
@@ -114,6 +115,35 @@ d('Invitation, registration and project organization designation (real database)
     expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(false);
     await controller.removeMember(adminUser(), projectA, uid);
     expect(await slotOf(uid)).toBeUndefined();
+  });
+
+  it('an unaccepted invitation can be cancelled; an accepted account cannot be', async () => {
+    const email = `cx-${randomUUID().slice(0, 6)}@m4.co`;
+    const res = await controller.inviteToProject(adminUser(), projectA, { email, organizationSlot: 'pmc' } as never) as { data: { userId: string; invitationToken: string } };
+    const uid = res.data.userId;
+    await expect(users.cancelInvitation(companyB, uid)).rejects.toBeInstanceOf(NotFoundException);   // another company cannot reach it
+    expect((await row(email)).isActive).toBe(true);
+
+    await users.cancelInvitation(companyA, uid);                                                       // the super-admin gate is on the route (see the metadata test below)
+    const after = await row(email);
+    expect(after.isActive).toBe(false);
+    expect(after.invitationToken).toBeNull();                                                          // the link no longer works
+    expect(await slotOf(uid)).toBeUndefined();
+    expect((await sql`SELECT 1 FROM project_members WHERE user_id = ${uid}`).length).toBe(0);
+    await expect(accept(res.data.invitationToken)).rejects.toBeDefined();                              // cannot be registered after cancelling
+
+    const email2 = `ok-${randomUUID().slice(0, 6)}@m4.co`;
+    const r2 = await controller.inviteToProject(adminUser(), projectA, { email: email2 } as never) as { data: { userId: string; invitationToken: string } };
+    await accept(r2.data.invitationToken);
+    await expect(users.cancelInvitation(companyA, r2.data.userId)).rejects.toThrow(/already accepted/);
+    expect((await row(email2)).isActive).toBe(true);
+  });
+
+  it('removing a project member and cancelling an invitation are super-admin only (route metadata)', () => {
+    const roles = (target: object, key: string) => Reflect.getMetadata('roles', (target as Record<string, object>)[key]) as string[];
+    expect(roles(ProjectsController.prototype, 'removeMember')).toEqual(['super_admin']);
+    expect(roles(UsersController.prototype, 'cancelInvitation')).toEqual(['super_admin']);
+    expect(roles(UsersController.prototype, 'deactivate')).toEqual(['super_admin']);
   });
 
   it('an existing member\'s organization can be changed: it persists, a person holds one slot, and the company role is untouched', async () => {
