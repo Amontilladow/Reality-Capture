@@ -25,6 +25,10 @@ export default defineConfig({
     // instead; the two are separate pipelines and neither covers the
     // other.)
     include: ['@engineeringos/types'],
+    // dwg-to-dxf locates its .wasm with new URL(..., import.meta.url); the
+    // dev pre-bundler moves the JS and breaks that path, so serve it as-is.
+    // (vite build resolves the URL correctly without this.)
+    exclude: ['dwg-to-dxf'],
   },
   // The file viewer's DXF worker (components/file-viewer/dxf.worker.ts) is
   // an ES module.

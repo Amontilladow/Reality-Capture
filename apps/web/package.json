@@ -30,6 +30,7 @@
     "d3-selection": "^3.0.0",
     "d3-zoom": "^3.0.0",
     "docx-preview": "0.4.1",
+    "dwg-to-dxf": "0.1.2",
     "dxf-viewer": "1.0.51",
     "exceljs": "^4.4.0",
     "pdfjs-dist": "^4.6.82",
