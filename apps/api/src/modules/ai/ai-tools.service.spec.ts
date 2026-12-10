@@ -29,6 +29,7 @@ function makeTools() {
   const submittals = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
   const transmittals = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
   const qa = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
+  const siteDrawings = { listDrawings: jest.fn().mockResolvedValue({ total: 0, data: [] }) };
 
   const tools = new AiToolsService(
     rfis as unknown as RfisService,
@@ -44,9 +45,10 @@ function makeTools() {
     submittals as unknown as SubmittalsService,
     transmittals as unknown as TransmittalsService,
     qa as unknown as QaService,
+    siteDrawings as never,
   );
 
-  return { tools, rfis, issues, qaqc, submittals, transmittals, qa, drawings };
+  return { tools, rfis, issues, qaqc, submittals, transmittals, qa, drawings, siteDrawings };
 }
 
 describe('AiToolsService.getDrawingChanges', () => {
@@ -139,6 +141,23 @@ describe('AiToolsService — new QAQC/Transmittals/QA Inspections tools', () => 
     });
     const result = await tools.getOpenInspections(ctx);
     expect((result.data as Array<{ inspectionNumber: string }>).map((r) => r.inspectionNumber)).toEqual(['QAQC-0001', 'QAQC-0003']);
+  });
+
+  it('getSiteDrawings reports the register total and a per-status count, not just the floor-plan listing', async () => {
+    const { tools, siteDrawings } = makeTools();
+    siteDrawings.listDrawings.mockResolvedValue({
+      total: 4,
+      data: [
+        { drawingNumber: 'A-101', drawingTitle: 'Plan', currentWorkflowStatus: 'under_review', currentRevision: { revisionNumber: 'B' } },
+        { drawingNumber: 'A-102', drawingTitle: 'Plan 2', currentWorkflowStatus: 'under_review', currentRevision: { revisionNumber: 'A' } },
+        { drawingNumber: 'S-201', drawingTitle: 'Slab', currentWorkflowStatus: 'approved', currentRevision: null },
+        { drawingNumber: 'S-202', drawingTitle: 'Wall', currentWorkflowStatus: 'approved', currentRevision: null },
+      ],
+    });
+    const result = await tools.getSiteDrawings({ companyId: 'c1', projectId: 'p1', userId: 'u1' } as never);
+    expect(siteDrawings.listDrawings).toHaveBeenCalledWith('c1', 'p1', { page: 1, perPage: 50 });
+    expect((result.data as { totalDrawings: number }).totalDrawings).toBe(4);
+    expect((result.data as { countsByWorkflowStatus: Record<string, number> }).countsByWorkflowStatus).toEqual({ under_review: 2, approved: 2 });
   });
 
   it('getOpenSubmittals filters to submitted/under_review submittals only', async () => {

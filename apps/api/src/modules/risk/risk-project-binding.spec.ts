@@ -65,7 +65,7 @@ describe('AI assistant tool: getRiskForCurrentResource', () => {
   function makeTools(riskResult: unknown) {
     const risk = { getRiskByEntity: jest.fn().mockResolvedValue(riskResult) };
     const tools = new AiToolsService({} as never, {} as never, {} as never, risk as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     return { tools, risk };
   }
   const ctx: AssistantContext = { companyId: COMPANY, projectId: P_A, userId: 'u1', currentResourceType: 'issue', currentResourceId: 'issue-from-B' };

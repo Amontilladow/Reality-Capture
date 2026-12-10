@@ -7,6 +7,7 @@ import { ProgressReportsService } from '../progress-reports/progress-reports.ser
 import { DocumentsService } from '../documents/documents.service';
 import { ProjectsService } from '../projects/projects.service';
 import { DrawingsService } from '../drawings/drawings.service';
+import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { QaqcService } from '../qaqc/qaqc.service';
 import { SubmittalsService } from '../submittals/submittals.service';
@@ -65,6 +66,7 @@ export class AiToolsService {
     private readonly submittals: SubmittalsService,
     private readonly transmittals: TransmittalsService,
     private readonly qa: QaService,
+    private readonly siteDrawings: SiteDrawingsService,
   ) {}
 
   async getProjectSummary(ctx: AssistantContext): Promise<ToolResult> {
@@ -268,6 +270,28 @@ export class AiToolsService {
         title: d.title, levelName: d.levelName, revision: d.revision,
         isCurrent: d.isCurrent, linkedCaptureCount: d.linkedCaptureCount,
       })),
+    };
+  }
+
+  // The Site Drawing Hub register (what the Drawings page lists): one row per logical drawing number with its
+  // current revision and review/workflow status. Separate from the per-level floor-plan listing above, which is a
+  // different table; answering "how many drawings" from only one of them gave wrong counts.
+  async getSiteDrawings(ctx: AssistantContext): Promise<ToolResult> {
+    const { data, total } = await this.siteDrawings.listDrawings(ctx.companyId, ctx.projectId, { page: 1, perPage: 50 });
+    const byStatus: Record<string, number> = {};
+    for (const d of data) byStatus[d.currentWorkflowStatus] = (byStatus[d.currentWorkflowStatus] ?? 0) + 1;
+    return {
+      tool: 'getSiteDrawings', category: 'drawing',
+      data: {
+        totalDrawings: total,
+        shown: data.length,
+        countsByWorkflowStatus: byStatus,
+        drawings: data.map((d) => ({
+          drawingNumber: d.drawingNumber, title: d.drawingTitle, discipline: d.discipline, level: d.floorOrLevel,
+          buildingOrZone: d.buildingOrZone, revision: d.currentRevision?.revisionNumber, workflowStatus: d.currentWorkflowStatus,
+          issueDate: d.currentRevision?.issueDate, responsibleSubcontractor: d.responsibleSubcontractor,
+        })),
+      },
     };
   }
 
