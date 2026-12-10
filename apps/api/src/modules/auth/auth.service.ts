@@ -39,6 +39,9 @@ export class AuthService {
     `);
 
     if (!user) throw new UnauthorizedException('Invalid email or password.');
+    if (!user.isActive && !user.emailVerified && !user.passwordHash) {
+      throw new UnauthorizedException('Your invitation was cancelled. Ask your administrator to invite you again.');
+    }
     if (!user.isActive) throw new UnauthorizedException('Your account has been deactivated. Contact your administrator.');
     if (!user.companyActive) throw new UnauthorizedException('Your company account is inactive. Contact support.');
     if (!user.passwordHash) throw new UnauthorizedException('This account uses social login. Use the SSO option.');
@@ -230,8 +233,11 @@ export class AuthService {
     // acceptInvitation() elsewhere in this file.
     const [user] = await this.db.withTenant(companyId, async (sql) => {
       const [existing] = await sql`
-        SELECT id FROM users WHERE LOWER(email) = LOWER(${dto.email}) AND company_id = ${companyId}
+        SELECT id, is_active FROM users WHERE LOWER(email) = LOWER(${dto.email}) AND company_id = ${companyId}
       `;
+      if (existing && !existing.isActive) {
+        throw new ConflictException('This email belongs to an account that was removed. Ask your administrator to invite you again.');
+      }
       if (existing) {
         throw new ConflictException('An account with this email already exists for this company.');
       }

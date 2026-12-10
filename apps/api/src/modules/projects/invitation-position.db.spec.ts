@@ -139,6 +139,39 @@ d('Invitation, registration and project organization designation (real database)
     expect((await row(email2)).isActive).toBe(true);
   });
 
+  it('a removed person can be invited again by a super admin, gets a working new link, and can sign in; sign-up and sign-in explain the state', async () => {
+    const email = `re-${randomUUID().slice(0, 6)}@m4.co`;
+    const first = await controller.inviteToProject(adminUser(), projectA, { email } as never) as { data: { userId: string; invitationToken: string } };
+    await users.cancelInvitation(companyA, first.data.userId);
+
+    const code = `SC${randomUUID().slice(0, 6)}`;
+    await sql`UPDATE companies SET signup_code = ${code} WHERE id = ${companyA}`;
+    const signup = { signupCode: code, email, password: 'password-123', firstName: 'Ali', lastName: 'Rateb', organizationName: 'M4', requestedRole: 'bim_coordinator' } as never;
+    await expect(auth.selfSignup(signup)).rejects.toThrow(/removed.*invite you again/i);                 // no duplicate, clear message
+    await expect(auth.login({ email, password: 'password-123' } as never)).rejects.toThrow(/invitation was cancelled/i);
+
+    // anyone below super admin cannot undo the removal
+    await expect(users.invite(companyA, bystanderId, 'project_manager', { email } as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await row(email)).isActive).toBe(false);
+
+    const again = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { id: string; invitationToken: string };
+    expect(again.invitationToken).toBeTruthy();                                                           // a link is returned this time
+    expect(await row(email)).toMatchObject({ isActive: true, emailVerified: false });
+    await accept(again.invitationToken);
+    expect(await row(email)).toMatchObject({ isActive: true, emailVerified: true, firstName: 'Ali' });
+    await expect(auth.login({ email, password: 'password-123' } as never)).resolves.toBeDefined();
+    await expect(users.invite(companyA, adminId, 'super_admin', { email } as never)).rejects.toThrow(/already exists/);  // active again: normal rule
+
+    // a previously accepted, then deactivated account: old password is discarded, new link works
+    await users.update(companyA, adminId, 'super_admin', again.id, { isActive: false } as never);
+    await expect(auth.login({ email, password: 'password-123' } as never)).rejects.toThrow(/deactivated/i);
+    await expect(auth.selfSignup(signup)).rejects.toThrow(/removed/i);
+    const third = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { invitationToken: string };
+    await expect(auth.login({ email, password: 'password-123' } as never)).rejects.toBeDefined();         // old credentials gone until the new password is set
+    await auth.acceptInvitation({ token: third.invitationToken, firstName: 'Ali', lastName: 'Rateb', password: 'new-password-9', requestedRole: 'bim_coordinator' } as never);
+    await expect(auth.login({ email, password: 'new-password-9' } as never)).resolves.toBeDefined();
+  });
+
   it('removing a project member and cancelling an invitation are super-admin only (route metadata)', () => {
     const roles = (target: object, key: string) => Reflect.getMetadata('roles', (target as Record<string, object>)[key]) as string[];
     expect(roles(ProjectsController.prototype, 'removeMember')).toEqual(['super_admin']);
