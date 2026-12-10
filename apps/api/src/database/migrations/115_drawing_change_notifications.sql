@@ -1,6 +1,6 @@
 -- ══════════════════════════════════════════════════════════════════════════
--- Migration 115 (PENDING, above the approved ceiling of 113: never run by the
--- production runner until explicitly released): drawing change notifications
+-- Migration 115 (released 10 Dec 2026 with ceiling 115 on the owner's explicit
+-- approval): drawing change notifications
 -- and the revision conflict review queue.
 --
 -- 1. drawing_change_events: the transactional OUTBOX. A row is written inside
