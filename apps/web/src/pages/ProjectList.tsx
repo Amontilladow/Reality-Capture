@@ -8,9 +8,12 @@ import { CompanyExecutiveBriefing } from '../components/CompanyExecutiveBriefing
 import { StatTile } from '../components/ui/StatTile';
 import { listProjects } from '../lib/projects.api';
 import { getSubscription } from '../lib/subscription.api';
+import { useAuthStore } from '../store/auth.store';
 
 export default function ProjectList() {
   const [createOpen, setCreateOpen] = useState(false);
+  // Only a super admin creates projects (the API enforces the same rule).
+  const canCreateProject = useAuthStore((s) => s.user?.companyRole === 'super_admin');
 
   const projectsQuery = useQuery({
     queryKey: ['projects'],
@@ -44,9 +47,11 @@ export default function ProjectList() {
         eyebrow="Workspace"
         title="Projects"
         actions={
-          <button onClick={() => setCreateOpen(true)} className="btn-primary">
-            <PlusIcon /> New project
-          </button>
+          canCreateProject ? (
+            <button onClick={() => setCreateOpen(true)} className="btn-primary">
+              <PlusIcon /> New project
+            </button>
+          ) : undefined
         }
       />
 
@@ -79,12 +84,15 @@ export default function ProjectList() {
             <div className="tick-frame panel p-12 text-center">
               <div className="text-sm font-medium mb-2">No projects yet</div>
               <p className="text-sm text-ink-500 mb-6">
-                Create your first project to start registering reality captures against a building
-                hierarchy.
+                {canCreateProject
+                  ? 'Create your first project to start registering reality captures against a building hierarchy.'
+                  : 'You have not been added to a project yet. Ask a super admin to add you.'}
               </p>
-              <button onClick={() => setCreateOpen(true)} className="btn-primary mx-auto">
-                <PlusIcon /> New project
-              </button>
+              {canCreateProject && (
+                <button onClick={() => setCreateOpen(true)} className="btn-primary mx-auto">
+                  <PlusIcon /> New project
+                </button>
+              )}
             </div>
           )}
 

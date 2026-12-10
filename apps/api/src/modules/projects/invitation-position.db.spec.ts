@@ -36,7 +36,8 @@ d('Invitation, registration and project organization designation (real database)
   const auth = new AuthService(db, { sign: () => 'jwt', signAsync: async () => 'jwt' } as never, { get: () => '15m', getOrThrow: () => '15m' } as never, {} as never);
   jest.spyOn(auth as never, 'issueTokens' as never).mockResolvedValue({ accessToken: 'a', refreshToken: 'r' } as never);
   const sessions = { invalidateUserSessions: async () => undefined } as never;
-  const users = new UsersService(db, subscription, auth, { denyFutureAccess: async () => undefined } as never, sessions);
+  const allowFutureAccess = jest.fn(async () => undefined);
+  const users = new UsersService(db, subscription, auth, { denyFutureAccess: async () => undefined, allowFutureAccess } as never, sessions);
   const projects = new ProjectsService(db, subscription, { resolveUrls: async () => new Map() } as never);
   const controller = new ProjectsController(projects, users);
   const projectAuth = new ProjectAuthorizationService(db);
@@ -186,6 +187,7 @@ d('Invitation, registration and project organization designation (real database)
 
     const again = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { id: string; invitationToken: string };
     expect(again.invitationToken).toBeTruthy();                                                           // a link is returned this time
+    expect(allowFutureAccess).toHaveBeenCalledWith(again.id);                                              // the deactivation block is lifted
     expect(await row(email)).toMatchObject({ isActive: true, emailVerified: false });
     await accept(again.invitationToken);
     expect(await row(email)).toMatchObject({ isActive: true, emailVerified: true, firstName: 'Ali' });
@@ -205,6 +207,7 @@ d('Invitation, registration and project organization designation (real database)
   it('removing a project member and cancelling an invitation are super-admin only (route metadata)', () => {
     const roles = (target: object, key: string) => Reflect.getMetadata('roles', (target as Record<string, object>)[key]) as string[];
     expect(roles(ProjectsController.prototype, 'removeMember')).toEqual(['super_admin']);
+    expect(roles(ProjectsController.prototype, 'create')).toEqual(['super_admin']);                      // only a super admin creates projects
     expect(roles(UsersController.prototype, 'cancelInvitation')).toEqual(['super_admin']);
     expect(roles(UsersController.prototype, 'deactivate')).toEqual(['super_admin']);
   });
