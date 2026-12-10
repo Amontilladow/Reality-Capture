@@ -29,8 +29,14 @@ export const eraseLibraryDocument = (id: string) => apiDelete<{ id: string }>(`/
 // Opens the short-lived (2 minute) signed URL in the browser's download flow. The URL is fetched fresh per click and
 // never stored; the server serves it as an attachment, so nothing is rendered or executed from our origin.
 export async function downloadLibraryDocument(id: string, version?: number): Promise<void> {
-  const { url } = await apiGet<{ url: string; filename: string }>(`/library/documents/${id}/download-url`, { params: version ? { version } : undefined });
+  const { url } = await getLibraryDocumentUrl(id, version);
   window.location.assign(url);
+}
+
+// Same short-lived signed URL, for the in-app viewer: the bytes are fetched and handed to a parser/renderer
+// (pdf.js, docx-preview, exceljs, dxf-viewer), never navigated to, so the attachment disposition still holds.
+export function getLibraryDocumentUrl(id: string, version?: number) {
+  return apiGet<{ url: string; filename: string }>(`/library/documents/${id}/download-url`, { params: version ? { version } : undefined });
 }
 
 interface UploadUrl { uploadUrl: string; storageKey: string; contentType: string; maxSizeBytes: number }

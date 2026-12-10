@@ -6,7 +6,10 @@ import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { DocumentUploadModal } from '../components/DocumentUploadModal';
 import { DocumentShareModal } from '../components/DocumentShareModal';
-import { listDocuments } from '../lib/documents.api';
+import { getDocument, listDocuments } from '../lib/documents.api';
+import { apiErrorMessage } from '../lib/api';
+import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
+import { nameWithExtension } from '../components/file-viewer/fileKind';
 import { getProject } from '../lib/projects.api';
 import { DOC_TYPES, DOC_TYPE_LABELS, DOC_SOURCE_LABELS } from '../lib/document-constants';
 import { Listbox } from '../components/ui/Listbox';
@@ -16,6 +19,27 @@ export default function DocumentsPage() {
   const [docType, setDocType] = useState('');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
+  const [viewing, setViewing] = useState<FileViewerSource | null>(null);
+  const [viewError, setViewError] = useState('');
+
+  // Fetches the record for its fresh signed URL and stored object name (the
+  // title is free text and often has no extension), then opens the viewer.
+  async function openDocument(documentId: string, title: string) {
+    setViewError('');
+    try {
+      const doc = await getDocument(projectId!, documentId);
+      if (!doc.downloadUrl) { setViewError('This document has no stored file to open.'); return; }
+      const url = doc.downloadUrl;
+      const filename = nameWithExtension(title, doc.storageKey ?? url);
+      setViewing({
+        filename,
+        getUrl: async () => url,
+        onDownload: () => window.open(url, '_blank', 'noopener'),
+      });
+    } catch (e) {
+      setViewError(apiErrorMessage(e));
+    }
+  }
 
   const projectQuery = useQuery({
     queryKey: ['project', projectId],
@@ -59,6 +83,7 @@ export default function DocumentsPage() {
           )}
         </div>
 
+        {viewError && <div className="text-sm text-danger" role="alert">{viewError}</div>}
         {documentsQuery.isLoading && <div className="text-sm text-ink-500">Loading…</div>}
 
         {documentsQuery.data?.data.length === 0 && (
@@ -89,6 +114,10 @@ export default function DocumentsPage() {
                         <a href={d.externalUrl} target="_blank" rel="noreferrer" className="text-blueprint hover:text-blueprint-hover">
                           {d.title}
                         </a>
+                      ) : d.source === 'internal' && d.storageKey ? (
+                        <button type="button" onClick={() => void openDocument(d.id, d.title)} className="text-left text-blueprint hover:text-blueprint-hover">
+                          {d.title}
+                        </button>
                       ) : (
                         d.title
                       )}
@@ -123,6 +152,7 @@ export default function DocumentsPage() {
         )}
       </div>
 
+      <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
       <DocumentUploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} projectId={projectId} />
       {shareTarget && (
         <DocumentShareModal

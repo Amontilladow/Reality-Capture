@@ -19,8 +19,13 @@ export const updateVaultFile = (id: string, body: { name?: string; notes?: strin
 export const deleteVaultFile = (id: string) => apiDelete<{ id: string }>(`/vault/files/${id}`);
 
 export async function downloadVaultFile(id: string): Promise<void> {
-  const { url } = await apiGet<{ url: string; filename: string }>(`/vault/files/${id}/download-url`);
+  const { url } = await getVaultFileUrl(id);
   window.location.assign(url);
+}
+
+// Same short-lived signed URL, for the owner's in-app viewer (bytes go to a renderer, never navigated to).
+export function getVaultFileUrl(id: string) {
+  return apiGet<{ url: string; filename: string }>(`/vault/files/${id}/download-url`);
 }
 
 export async function uploadVaultFile(file: File, folderId: string | undefined, onProgress?: (pct: number) => void) {

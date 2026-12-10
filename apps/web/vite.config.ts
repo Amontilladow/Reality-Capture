@@ -26,6 +26,9 @@ export default defineConfig({
     // other.)
     include: ['@engineeringos/types'],
   },
+  // The file viewer's DXF worker (components/file-viewer/dxf.worker.ts) is
+  // an ES module.
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       // Explicit entry point so dev-only HTML (dev-harness/) can never be
