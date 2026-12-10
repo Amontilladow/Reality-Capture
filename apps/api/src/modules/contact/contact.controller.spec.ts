@@ -1,6 +1,6 @@
 import { Logger, ServiceUnavailableException, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ContactController, escapeHtml } from './contact.controller';
+import { ContactController, escapeHtml, toWhatsAppDigits } from './contact.controller';
 import { ContactRequestDto } from './dto/contact-request.dto';
 
 const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
@@ -55,5 +55,14 @@ describe('ContactController', () => {
   it('returns 503 with a fallback address when email delivery fails', async () => {
     const { ctrl } = make(jest.fn().mockRejectedValue(new Error('SMTP down')));
     await expect(ctrl.submit(await validate(good))).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});
+
+describe('toWhatsAppDigits', () => {
+  it('normalizes 00, + and local UAE formats to wa.me digits', () => {
+    expect(toWhatsAppDigits('00971561434321')).toBe('971561434321');
+    expect(toWhatsAppDigits('+971 56 143 4321')).toBe('971561434321');
+    expect(toWhatsAppDigits('056 143 4321')).toBe('971561434321');
+    expect(toWhatsAppDigits('+962 7 8103 3139')).toBe('962781033139');
   });
 });
