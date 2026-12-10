@@ -74,7 +74,11 @@ export function ManageMembersModal({
 
   const removeMutation = useMutation({
     mutationFn: (userId: string) => removeMember(projectId, userId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['members', projectId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+      // The organization designation is removed with the membership on the server; refresh it too.
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+    },
   });
 
   const inviteMutation = useMutation({
