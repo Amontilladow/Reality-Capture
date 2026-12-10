@@ -257,13 +257,15 @@ export function ManageMembersModal({
                     {m.role === 'project_lead' ? 'Remove as Project Lead' : 'Make Project Lead'}
                   </button>
                 )}
-                <button
-                  onClick={() => removeMutation.mutate(m.userId)}
-                  className="text-xs text-danger hover:text-danger/80"
-                  disabled={removeMutation.isPending}
-                >
-                  Remove
-                </button>
+                {isSuperAdmin && (
+                  <button
+                    onClick={() => removeMutation.mutate(m.userId)}
+                    className="text-xs text-danger hover:text-danger/80"
+                    disabled={removeMutation.isPending}
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -443,7 +445,7 @@ export function ManageMembersModal({
           <div className="field-label">Company members</div>
           <p className="text-xs text-ink-500">
             Deactivating someone revokes their access company-wide (not just this project) and frees their seat.
-            People who were invited but never accepted show “Cancel invitation”, which removes them from this company and from every project.
+            Only a super admin can deactivate people, remove them from a project, or cancel an invitation that was never accepted.
           </p>
           {deactivateMutation.isError && <p className="field-error">{apiErrorMessage(deactivateMutation.error)}</p>}
           {cancelInvitationMutation.isError && <p className="field-error">{apiErrorMessage(cancelInvitationMutation.error)}</p>}
@@ -498,8 +500,8 @@ export function ManageMembersModal({
                         Reset password
                       </button>
                     )}
-                    {!u.firstName && !u.lastName ? (
-                      // Never accepted: anyone who can invite can take the invitation back.
+                    {!isSuperAdmin ? null : !u.firstName && !u.lastName ? (
+                      // Never accepted: the super admin can cancel the invitation (removes them from the company and every project).
                       <button
                         data-testid={`cancel-invitation-${u.id}`}
                         onClick={() => cancelInvitationMutation.mutate(u.id)}

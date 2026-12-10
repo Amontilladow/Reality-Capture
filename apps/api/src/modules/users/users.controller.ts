@@ -47,7 +47,7 @@ export class UsersController {
   }
 
   @Delete(':id/invitation')
-  @Roles('company_admin', 'engineering_manager', 'project_manager')
+  @Roles('super_admin')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cancel an invitation that has not been accepted (frees the seat and removes the placeholder from projects)' })
   async cancelInvitation(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {

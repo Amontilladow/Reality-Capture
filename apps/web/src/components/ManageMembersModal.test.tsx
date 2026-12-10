@@ -82,4 +82,13 @@ describe('Project team: organization designation', () => {
     await user.click(cancel);
     await waitFor(() => expect(cancelInvitation).toHaveBeenCalledWith('u9'));
   });
+
+  it('only a super admin sees Remove, Cancel invitation and Deactivate', async () => {
+    useAuthStore.setState({ user: { ...useAuthStore.getState().user!, companyRole: 'engineering_manager' } });
+    renderModal();
+    await screen.findAllByText('Ali Rateb');
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(screen.queryByTestId('cancel-invitation-u9')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
+  });
 });
