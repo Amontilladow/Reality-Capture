@@ -127,6 +127,14 @@ services:
           property: password
       - key: DB_SSL
         value: "true"
+      # Encrypt without certificate verification (see apps/api/src/database/
+      # pg-ssl.ts). Render issues a new self-signed certificate on every
+      # Postgres restart, so a pinned DB_CA_CERT broke the API on 9 Dec 2026
+      # (about 14 hours of outage). With "require", DB_CA_CERT below is
+      # ignored; set this to "verify-ca" to return to pinning.
+      - key: DB_SSL_MODE
+        value: require
+      # Only used when DB_SSL_MODE is "verify-ca".
       # Render's managed Postgres presents a self-signed certificate on its
       # internal/private network connection (confirmed live: a
       # rejectUnauthorized: true connection with this unset fails pre-deploy
@@ -449,6 +457,10 @@ services:
         value: app_user
       - key: DB_SSL
         value: "true"
+      # Same as engineeringos-api: encrypt without certificate verification.
+      - key: DB_SSL_MODE
+        value: require
+      # Only used when DB_SSL_MODE is "verify-ca".
       # Same self-signed-certificate requirement as engineeringos-api's
       # identical var above; set it to the same PEM value (see that
       # entry's comment for how to obtain it).

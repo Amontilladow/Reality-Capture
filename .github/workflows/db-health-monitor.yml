@@ -1,0 +1,37 @@
+name: Production database health monitor
+
+# Alerts when the production API cannot reach its database.
+# On 9 Dec 2026 the API logged "Database ping failed" for about 14 hours and
+# nothing alerted. This runs every 10 minutes, independent of the app, and
+# fails (GitHub emails the repository owner) when /api/v1/health reports the
+# database as anything other than "ok" on three checks a minute apart.
+# Read-only, no cost.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: db-health-monitor
+  cancel-in-progress: false
+
+jobs:
+  database:
+    name: API can reach the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check /api/v1/health database status
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -m 20 -o /tmp/health.json -w '%{http_code}' https://engineeringos-api.onrender.com/api/v1/health || echo "000")
+            echo "Attempt $attempt: HTTP $code"
+            cat /tmp/health.json 2>/dev/null || true
+            echo ""
+            if [ "$code" = "200" ] && grep -q '"database":"ok"' /tmp/health.json; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 60; fi
+          done
+          echo "::error::Production API cannot reach the database (3 failed checks). Check Render logs for 'Database ping failed'."
+          exit 1
