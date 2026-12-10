@@ -169,7 +169,7 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Invite a person to the company and this project, recording their organization on the project' })
   async inviteToProject(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: InviteToProjectDto) {
     await this.projects.findOne(u.companyId, id);
-    const invited = await this.users.invite(u.companyId, u.id, u.companyRole, { email: dto.email });
+    const invited = await this.users.invite(u.companyId, u.id, u.companyRole, { email: dto.email, ...(dto.companyRole ? { companyRole: dto.companyRole } : {}) });
     const userId = ('id' in invited && invited.id ? invited.id : await this.projects.findUserIdByEmail(u.companyId, dto.email)) as string | null;
     if (userId) {
       await this.projects.addMember(u.companyId, id, u.id, { userId, role: 'viewer' } as never);

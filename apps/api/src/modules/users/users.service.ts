@@ -108,13 +108,18 @@ export class UsersService {
       const reExpires = new Date(Date.now() + 7 * 24 * 3600 * 1000);
       await this.db.withTenant(companyId, sql => sql`
         UPDATE users SET is_active = true, email_verified = false, password_hash = NULL,
-          invitation_token = ${reToken}, invitation_expires_at = ${reExpires.toISOString()}, updated_at = NOW()
+          invitation_token = ${reToken}, invitation_expires_at = ${reExpires.toISOString()},
+          company_role = COALESCE(${dto.companyRole ?? null}::company_role_enum, company_role),
+          requested_company_role = ${dto.companyRole ?? null}::company_role_enum, updated_at = NOW()
         WHERE id = ${existing.id} AND company_id = ${companyId}
       `);
       this.logger.log(`Invitation re-issued for ${dto.email}`);
       return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: true, invitationToken: reToken };
     }
 
+    // The position the inviter assigned. It is stored as the invitation's requested role, which locks it: the person
+    // accepting cannot change it. A super admin's choice is final; anyone else's still waits for an admin's approval.
+    const assignedRole = dto.companyRole ?? null;
     const limitCheck = await this.subscription.checkLimit(companyId, 'users');
     if (!limitCheck.allowed) {
       throw new PaymentRequiredException('users', limitCheck.reason);
@@ -128,12 +133,12 @@ export class UsersService {
         company_id, email, company_role,
         first_name, last_name,
         invitation_token, invitation_expires_at,
-        email_verified
+        email_verified, requested_company_role
       ) VALUES (
-        ${companyId}, ${dto.email.toLowerCase()}, ${dto.companyRole ?? 'client_representative'},
+        ${companyId}, ${dto.email.toLowerCase()}, ${assignedRole && invitedByRole === 'super_admin' ? assignedRole : 'client_representative'},
         '', '',
         ${token}, ${expiresAt.toISOString()},
-        false
+        false, ${assignedRole}::company_role_enum
       )
       RETURNING id, email
     `);

@@ -41,7 +41,7 @@ export function Modal({
             </svg>
           </button>
         </div>
-        <div className="px-4 sm:px-6 py-4 sm:pb-6 overflow-y-auto overscroll-contain">
+        <div className="px-4 sm:px-6 py-4 sm:pb-6 overflow-y-auto overflow-x-hidden overscroll-contain">
           {children}
         </div>
       </div>

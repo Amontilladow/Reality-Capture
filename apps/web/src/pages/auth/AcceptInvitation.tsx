@@ -1,9 +1,10 @@
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
-import { SELF_REQUESTABLE_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { SELF_REQUESTABLE_COMPANY_ROLES, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { AuthLayout } from './AuthLayout';
-import { acceptInvitation } from '../../lib/auth.api';
+import { acceptInvitation, getInvitation } from '../../lib/auth.api';
+import { COMPANY_ROLE_LABELS, ORG_CATEGORY_LABELS } from '../../lib/issue-constants';
 import { apiErrorMessage } from '../../lib/api';
 import { useAuthStore } from '../../store/auth.store';
 import { Input } from '../../components/ui/Field';
@@ -33,6 +34,10 @@ export default function AcceptInvitation() {
     formState: { errors },
   } = useForm<FormValues>({ defaultValues: { requestedRole: 'client_representative' } });
 
+  // Does this invitation already carry a position from the inviter? Then it is shown, not chosen.
+  const invitation = useQuery({ queryKey: ['invitation', token], queryFn: () => getInvitation(token), enabled: Boolean(token), retry: false });
+  const assigned = invitation.data?.position ?? null;
+
   const mutation = useMutation({
     mutationFn: (values: FormValues) =>
       acceptInvitation({
@@ -40,14 +45,13 @@ export default function AcceptInvitation() {
         firstName: values.firstName,
         lastName: values.lastName,
         password: values.password,
-        requestedRole: values.requestedRole,
+        ...(assigned ? {} : { requestedRole: values.requestedRole }),
       }),
     onSuccess: (result) => {
       setSession(result.tokens, result.user);
-      // Every self-registration lands pending: ProtectedRoute would send
-      // them here anyway once it checks pendingApproval, but routing there
-      // directly avoids a pointless bounce through /projects first.
-      navigate('/pending-approval', { replace: true });
+      // A position that still needs an admin's approval lands on the pending screen; one a super admin assigned
+      // goes straight in.
+      navigate(result.user.pendingApproval ? '/pending-approval' : '/projects', { replace: true });
     },
   });
 
@@ -60,6 +64,15 @@ export default function AcceptInvitation() {
       </AuthLayout>
     );
   }
+
+  if (invitation.isError) {
+    return (
+      <AuthLayout title="Invitation not available" subtitle="This invitation cannot be used.">
+        <Alert tone="danger">{apiErrorMessage(invitation.error)}</Alert>
+      </AuthLayout>
+    );
+  }
+  if (invitation.isLoading) return <AuthLayout title="Accept your invitation" subtitle="Checking your invitation…"><span /></AuthLayout>;
 
   return (
     <AuthLayout title="Accept your invitation" subtitle="Set up your account to join your company's workspace.">
@@ -77,22 +90,32 @@ export default function AcceptInvitation() {
           />
         </div>
 
-        <Controller
-          control={control}
-          name="requestedRole"
-          rules={{ required: true }}
-          render={({ field }) => (
-            <CategoryRolePicker
-                roleLabel="Your position"
-                hint="An administrator will review and approve this before you get access"
-                roles={SELF_REQUESTABLE_COMPANY_ROLES}
-                ref={field.ref}
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-              />
-          )}
-        />
+        {assigned ? (
+          <div className="space-y-1" data-testid="assigned-position">
+            <div className="text-xs text-ink-500">Team</div>
+            <div className="field-input !cursor-default opacity-80">{ORG_CATEGORY_LABELS[getOrgCategory(assigned)]}</div>
+            <div className="text-xs text-ink-500 pt-2">Your position</div>
+            <div className="field-input !cursor-default opacity-80">{COMPANY_ROLE_LABELS[assigned as CompanyRole]}</div>
+            <p className="text-xs text-ink-500">Set by the person who invited you. It cannot be changed here.</p>
+          </div>
+        ) : (
+          <Controller
+            control={control}
+            name="requestedRole"
+            rules={{ required: true }}
+            render={({ field }) => (
+              <CategoryRolePicker
+                  roleLabel="Your position"
+                  hint="An administrator will review and approve this before you get access"
+                  roles={SELF_REQUESTABLE_COMPANY_ROLES}
+                  ref={field.ref}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+            )}
+          />
+        )}
 
         <Input
           label="Password"

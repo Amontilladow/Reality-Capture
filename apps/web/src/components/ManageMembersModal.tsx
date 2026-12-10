@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ASSIGNABLE_COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
+  ASSIGNABLE_COMPANY_ROLES, SELF_REQUESTABLE_COMPANY_ROLES, COMPANY_ROLE_WEIGHT, PROJECT_PERMISSIONS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type ProjectRole, type CompanyRole, type ProjectPermission, type ProjectOrganizationSlot, getOrgCategory,
 } from '@engineeringos/types';
 import { Modal } from './ui/Modal';
@@ -37,6 +37,7 @@ export function ManageMembersModal({
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteSlot, setInviteSlot] = useState<ProjectOrganizationSlot | ''>('');
+  const [invitePosition, setInvitePosition] = useState<CompanyRole | ''>('');
   const [overrideRole, setOverrideRole] = useState<Record<string, CompanyRole>>({});
 
   const membersQuery = useQuery({
@@ -82,7 +83,7 @@ export function ManageMembersModal({
   });
 
   const inviteMutation = useMutation({
-    mutationFn: (vars: { email: string; organizationSlot?: ProjectOrganizationSlot }) => inviteToProject(projectId, vars),
+    mutationFn: (vars: { email: string; organizationSlot?: ProjectOrganizationSlot; companyRole?: CompanyRole }) => inviteToProject(projectId, vars),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
       queryClient.invalidateQueries({ queryKey: ['members', projectId] });
@@ -93,6 +94,9 @@ export function ManageMembersModal({
   const inviteLink = inviteMutation.data
     ? `${window.location.origin}/accept-invitation?token=${inviteMutation.data.invitationToken}`
     : null;
+
+  // Positions this person may assign: never more senior than their own role (the server enforces the same cap).
+  const invitableRoles = SELF_REQUESTABLE_COMPANY_ROLES.filter((r) => COMPANY_ROLE_WEIGHT[r] <= COMPANY_ROLE_WEIGHT[currentUser?.companyRole ?? 'client_representative']);
 
   const pendingUsers = (usersQuery.data?.data ?? []).filter((u) => u.requestedCompanyRole);
 
@@ -230,7 +234,7 @@ export function ManageMembersModal({
                   {m.role === 'subcontractor' && <span className="ml-2">· Subcontractor</span>}
                 </div>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
                 {canManageOrganizations && (
                   <Listbox aria-label="Organization slot"
                     className="field-input !py-0 !w-auto text-xs"
@@ -341,7 +345,7 @@ export function ManageMembersModal({
             <>
               <div className="field-label">Invite a new person</div>
               <p className="text-xs text-ink-500">
-                They'll pick their own position when they accept, and it stays pending until you approve it below.
+                You choose their position here. They see it when they accept and cannot change it.
                 Email delivery isn’t set up yet. Inviting someone gives you a link to copy and send them yourself (WhatsApp, email, however). It won't land in their inbox automatically.
               </p>
               <input
@@ -350,6 +354,13 @@ export function ManageMembersModal({
                 placeholder="their.email@company.com"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
+              />
+              <CategoryRolePicker
+                roleLabel="Position"
+                hint={isSuperAdmin ? 'Final: it takes effect when they accept.' : 'An administrator approves this before they get access.'}
+                roles={invitableRoles}
+                value={invitePosition || invitableRoles[0]}
+                onChange={setInvitePosition}
               />
               {canManageOrganizations && (
                 <div>
@@ -389,7 +400,7 @@ export function ManageMembersModal({
                 </div>
               ) : (
                 <button
-                  onClick={() => inviteMutation.mutate({ email: inviteEmail, ...(inviteSlot ? { organizationSlot: inviteSlot } : {}) })}
+                  onClick={() => inviteMutation.mutate({ email: inviteEmail, companyRole: invitePosition || invitableRoles[0], ...(inviteSlot ? { organizationSlot: inviteSlot } : {}) })}
                   className="btn-primary w-full"
                   disabled={!inviteEmail || inviteMutation.isPending}
                 >
@@ -421,7 +432,7 @@ export function ManageMembersModal({
                     requested: {COMPANY_ROLE_LABELS[u.requestedCompanyRole as CompanyRole] ?? u.requestedCompanyRole}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+                <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
                   <CategoryRolePicker
                     variant="compact"
                     roles={SELF_REQUESTABLE_COMPANY_ROLES}
@@ -458,8 +469,8 @@ export function ManageMembersModal({
             const resetResult = resetLinks[u.id];
             return (
               <div key={u.id} className="py-2 border-b border-base-700/60 last:border-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-sm">
-                  <div>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-4 text-sm">
+                  <div className="min-w-0">
                     <div className="text-ink-100">
                       {[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}
                       {u.organizationName && <span className="text-ink-500 font-normal"> ({u.organizationName})</span>}
@@ -469,7 +480,7 @@ export function ManageMembersModal({
                       {!u.firstName && !u.lastName && ' (invited, hasn’t accepted yet)'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
                     {/* Unlike the self-requested-role picker above, super_admin IS a
                           valid option here; this is an admin deliberately setting someone
                           else's role, and excluding it would make an existing super_admin's

@@ -30,7 +30,12 @@ export interface AcceptInvitationPayload {
   firstName: string;
   lastName: string;
   password: string;
-  requestedRole: CompanyRole;
+  // Omitted when the inviter assigned the position: the server ignores it then.
+  requestedRole?: CompanyRole;
+}
+
+export function getInvitation(token: string) {
+  return apiGet<{ email: string; position: CompanyRole | null }>(`/auth/invitation?token=${encodeURIComponent(token)}`);
 }
 
 export function acceptInvitation(payload: AcceptInvitationPayload) {

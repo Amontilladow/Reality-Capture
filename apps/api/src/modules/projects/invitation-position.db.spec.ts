@@ -139,6 +139,36 @@ d('Invitation, registration and project organization designation (real database)
     expect((await row(email2)).isActive).toBe(true);
   });
 
+  it('the position is chosen by the inviter and locked: the invitee cannot change it', async () => {
+    // super admin assigns it: final, no approval step, and whatever the invitee sends is ignored
+    const e1 = `lk-${randomUUID().slice(0, 6)}@m4.co`;
+    const r1 = await controller.inviteToProject(adminUser(), projectA, { email: e1, companyRole: 'bim_manager', organizationSlot: 'main_contractor' } as never) as { data: { invitationToken: string } };
+    expect(await auth.getInvitation(r1.data.invitationToken)).toEqual({ email: e1, position: 'bim_manager' });
+    const a1 = await accept(r1.data.invitationToken, 'client_representative') as { user: { pendingApproval: boolean; companyRole: string } };
+    expect(a1.user.pendingApproval).toBe(false);
+    expect(await row(e1)).toMatchObject({ companyRole: 'bim_manager', requestedCompanyRole: null });
+
+    // anyone else assigns it: still locked, but it waits for an admin's approval and grants nothing until then
+    const e2 = `lk-${randomUUID().slice(0, 6)}@m4.co`;
+    const r2 = await users.invite(companyA, bystanderId, 'project_manager', { email: e2, companyRole: 'bim_coordinator' } as never) as { invitationToken: string };
+    expect(await row(e2)).toMatchObject({ companyRole: 'client_representative', requestedCompanyRole: 'bim_coordinator' });
+    const a2 = await accept(r2.invitationToken, 'bim_manager') as { user: { pendingApproval: boolean } };
+    expect(a2.user.pendingApproval).toBe(true);
+    expect(await row(e2)).toMatchObject({ companyRole: 'client_representative', requestedCompanyRole: 'bim_coordinator' }); // the invitee's bim_manager was ignored
+
+    // an inviter cannot assign a position above their own
+    await expect(users.invite(companyA, bystanderId, 'project_manager', { email: `lk-${randomUUID().slice(0, 6)}@m4.co`, companyRole: 'company_admin' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+
+    // older-style invitation (no position assigned): the invitee must choose, still pending approval
+    const e3 = `lk-${randomUUID().slice(0, 6)}@m4.co`;
+    const r3 = await users.invite(companyA, adminId, 'super_admin', { email: e3 } as never) as { invitationToken: string };
+    expect(await auth.getInvitation(r3.invitationToken)).toEqual({ email: e3, position: null });
+    await expect(auth.acceptInvitation({ token: r3.invitationToken, firstName: 'Al', lastName: 'Ri', password: 'password-123' } as never)).rejects.toThrow(/choose your position/i);
+    const a3 = await accept(r3.invitationToken, 'bim_coordinator') as { user: { pendingApproval: boolean } };
+    expect(a3.user.pendingApproval).toBe(true);
+    await expect(auth.getInvitation(r3.invitationToken)).rejects.toBeInstanceOf(BadRequestException);       // used links stop resolving
+  });
+
   it('a removed person can be invited again by a super admin, gets a working new link, and can sign in; sign-up and sign-in explain the state', async () => {
     const email = `re-${randomUUID().slice(0, 6)}@m4.co`;
     const first = await controller.inviteToProject(adminUser(), projectA, { email } as never) as { data: { userId: string; invitationToken: string } };
