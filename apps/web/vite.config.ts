@@ -25,7 +25,14 @@ export default defineConfig({
     // instead; the two are separate pipelines and neither covers the
     // other.)
     include: ['@engineeringos/types'],
+    // The in-app file viewer's DWG converter locates its .wasm with
+    // `new URL('libredwg-web.wasm', import.meta.url)`; esbuild's pre-bundling
+    // would move the JS away from the .wasm and break that in `vite dev`.
+    exclude: ['@mlightcad/libredwg-web'],
   },
+  // The file viewer's workers (components/file-viewer/*.worker.ts) are ES
+  // modules: the DWG worker's WebAssembly glue uses import.meta.url.
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       // Explicit entry point so dev-only HTML (dev-harness/) can never be

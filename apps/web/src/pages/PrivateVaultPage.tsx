@@ -7,16 +7,20 @@ import { NamePrompt } from '../components/ui/NamePrompt';
 import { apiErrorMessage } from '../lib/api';
 import { confirmDialog } from '../store/confirm.store';
 import {
-  browseVault, createVaultFolder, deleteVaultFile, deleteVaultFolder, downloadVaultFile, formatBytes, getVaultAudit, getVaultUsage,
+  browseVault, createVaultFolder, deleteVaultFile, deleteVaultFolder, downloadVaultFile, formatBytes, getVaultAudit, getVaultFileUrl, getVaultUsage,
   listVaultFolders, updateVaultFile, updateVaultFolder, uploadVaultFile, type VaultFile, type VaultFolder,
 } from '../lib/vault.api';
+import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
+import { detectFileKind } from '../components/file-viewer/fileKind';
 
 // Private Storage Vault: the Platform Owner's personal cloud storage. Files are stored and handed back as opaque
-// downloads; nothing here (or on the server) opens or runs them. The page is only reachable for the verified owner;
+// downloads; nothing here (or on the server) runs them. "View" hands the bytes of supported formats to the shared
+// in-browser viewer (pdf.js, docx-preview, exceljs, dxf-viewer), which renders without executing anything. The page is only reachable for the verified owner;
 // every API call it makes is re-authorised server-side and answers 404 to anyone else.
 export default function PrivateVaultPage() {
   const qc = useQueryClient();
   const [folderId, setFolderId] = useState<string | undefined>();
+  const [viewing, setViewing] = useState<FileViewerSource | null>(null);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [moving, setMoving] = useState<VaultFile | null>(null);
@@ -120,6 +124,14 @@ export default function PrivateVaultPage() {
                     <td className="px-4 py-2 text-ink-300">{formatBytes(f.sizeBytes)}</td>
                     <td className="px-4 py-2 text-ink-500">{new Date(f.createdAt).toLocaleDateString()}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">
+                      {detectFileKind({ filename: f.originalFilename, mimeType: f.mimeType }) !== 'unsupported' && (
+                        <button className="btn-ghost !px-2 !py-2" onClick={() => setViewing({
+                          filename: f.originalFilename,
+                          mimeType: f.mimeType,
+                          getUrl: async () => (await getVaultFileUrl(f.id)).url,
+                          onDownload: () => act.mutate(() => downloadVaultFile(f.id)),
+                        })}>View</button>
+                      )}
                       <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate(() => downloadVaultFile(f.id))}>Download</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => renameFile(f)}>Rename</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => setMoving(f)}>Move</button>
@@ -144,6 +156,7 @@ export default function PrivateVaultPage() {
       </div>
       {prompt && <NamePrompt title={prompt.title} label={prompt.label} initial={prompt.initial} confirmLabel={prompt.confirmLabel} onSubmit={prompt.run} onClose={() => setPrompt(null)} />}
       {moving && <MoveModal file={moving} onClose={() => setMoving(null)} onMove={(to) => { act.mutate(() => updateVaultFile(moving.id, { folderId: to })); setMoving(null); }} />}
+      <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
     </>
   );
 }

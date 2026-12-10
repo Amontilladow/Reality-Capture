@@ -11,10 +11,12 @@ import { confirmDialog } from '../store/confirm.store';
 import { getPlatformOwnerStatus } from '../lib/platform-owner.api';
 import { formatBytes } from '../lib/vault.api';
 import {
-  createLibraryCategory, deleteLibraryDocument, downloadLibraryDocument, eraseLibraryDocument, getLibraryDocument, getLibraryHistory,
+  createLibraryCategory, deleteLibraryDocument, downloadLibraryDocument, eraseLibraryDocument, getLibraryDocument, getLibraryDocumentUrl, getLibraryHistory,
   getLibraryUsage, listLibraryCategories, listLibraryDocuments, restoreLibraryDocument, updateLibraryDocument, uploadLibraryDocument,
   uploadLibraryVersion, type LibraryDocument,
 } from '../lib/library.api';
+import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
+import { detectFileKind } from '../components/file-viewer/fileKind';
 
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.rtf,.odt,.ods,.odp,.epub,.png,.jpg,.jpeg,.webp,.gif,.dwg,.dxf,.ifc,.zip';
 const parseTags = (s: string) => s.split(',').map((t) => t.trim()).filter(Boolean);
@@ -32,6 +34,13 @@ export default function EngineeringLibraryPage() {
   const [detail, setDetail] = useState<LibraryDocument | null>(null);
   const [error, setError] = useState('');
   const [newCategory, setNewCategory] = useState(false);
+  const [viewing, setViewing] = useState<FileViewerSource | null>(null);
+  const openViewer = (d: LibraryDocument) => setViewing({
+    filename: d.originalFilename,
+    mimeType: d.mimeType,
+    getUrl: async () => (await getLibraryDocumentUrl(d.id)).url,
+    onDownload: () => act.mutate(() => downloadLibraryDocument(d.id)),
+  });
 
   const owner = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000 });
   const isOwner = owner.data?.isOwner === true;
@@ -121,6 +130,9 @@ export default function EngineeringLibraryPage() {
                     <td className="px-4 py-2 text-ink-500">{d.uploadedByName ?? '—'}</td>
                     <td className="px-4 py-2 text-ink-500">{fmtDate(d.createdAt)}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">
+                      {!d.deletedAt && detectFileKind({ filename: d.originalFilename, mimeType: d.mimeType }) !== 'unsupported' && (
+                        <button className="btn-ghost !px-2 !py-2" onClick={() => openViewer(d)}>View</button>
+                      )}
                       {!d.deletedAt && <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate(() => downloadLibraryDocument(d.id))}>Download</button>}
                       {!d.deletedAt && <button className="btn-ghost !px-2 !py-2" onClick={() => setEditing(d)}>Rename</button>}
                       {/* Owner-only controls are drawn only for the Platform Owner; the API enforces the same rule regardless. */}
@@ -141,6 +153,7 @@ export default function EngineeringLibraryPage() {
       <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} onDone={refresh} />
       {editing && <RenameModal doc={editing} onClose={() => setEditing(null)} onDone={refresh} />}
       {detail && <DetailModal doc={detail} isOwner={isOwner} onClose={() => setDetail(null)} onDone={refresh} />}
+      <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
     </>
   );
 }

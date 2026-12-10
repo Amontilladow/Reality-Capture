@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getDocumentByToken } from '../lib/documents.api';
@@ -6,6 +7,8 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { DOC_TYPE_LABELS } from '../lib/document-constants';
 import { LogoMark, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
+import { detectFileKind, nameWithExtension } from '../components/file-viewer/fileKind';
 
 // No M4OS account, no session; the opaque token in the URL is the
 // only credential. Deliberately outside ProtectedRoute/AppShell, same as
@@ -22,6 +25,9 @@ export default function DocumentExternalPage() {
   });
 
   const doc = docQuery.data;
+  const [viewing, setViewing] = useState<FileViewerSource | null>(null);
+  const filename = doc ? nameWithExtension(doc.title, doc.downloadUrl) : '';
+  const canView = Boolean(doc) && detectFileKind({ filename }) !== 'unsupported';
 
   useDocumentTitle(doc ? doc.title : undefined);
 
@@ -53,12 +59,24 @@ export default function DocumentExternalPage() {
                 {doc.documentNumber ?? ''}{doc.documentNumber && doc.revision ? ' · Rev ' : doc.revision ? 'Rev ' : ''}{doc.revision ?? ''}
               </div>
             )}
-            <a href={doc.downloadUrl} className="btn-primary mt-6 inline-block">
-              Download
-            </a>
+            <div className="mt-6 flex justify-center gap-4">
+              {canView && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setViewing({ filename, getUrl: async () => doc.downloadUrl, onDownload: () => window.location.assign(doc.downloadUrl) })}
+                >
+                  View
+                </button>
+              )}
+              <a href={doc.downloadUrl} className={canView ? 'btn-ghost' : 'btn-primary'}>
+                Download
+              </a>
+            </div>
           </div>
         )}
       </div>
+      <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }
