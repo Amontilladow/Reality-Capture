@@ -63,7 +63,18 @@ export async function refreshAccessToken(): Promise<string | null> {
 // at all (a logged-out visitor): it just resolves with null and
 // ProtectedRoute sends them to /login as before.
 export async function bootstrapSession(): Promise<void> {
-  await refreshAccessToken();
+  const token = await refreshAccessToken();
+  // The stored user carries a pendingApproval flag written at sign-up. If it still says pending, ask the server: an
+  // admin may have approved this person since, and the flag would otherwise keep them on the waiting screen forever.
+  const stored = useAuthStore.getState().user;
+  if (token && stored?.pendingApproval) {
+    try {
+      const me = await apiGet<{ pendingApproval: boolean; companyRole: typeof stored.companyRole }>('/auth/me');
+      if (!me.pendingApproval) useAuthStore.getState().setUser({ ...stored, companyRole: me.companyRole, pendingApproval: false });
+    } catch {
+      /* stay on the waiting screen; it keeps checking */
+    }
+  }
   useAuthStore.getState().setHydrated();
 }
 
