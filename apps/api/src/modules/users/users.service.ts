@@ -199,6 +199,28 @@ export class UsersService {
     return { ...updated, onboardingCompleted: Boolean((updated.preferences as Record<string, unknown> | null)?.onboardingCompleted) };
   }
 
+  // Cancels an invitation that was never accepted. Deliberately narrower than deactivate(): it applies only to a
+  // placeholder account (email not verified, invitation still outstanding), so the people who are allowed to invite
+  // can also take an invitation back without super-admin rights, but nobody can use it against a real, accepted
+  // account. The placeholder is deactivated (seat freed), its invitation link stops working, and its project
+  // membership and organization designation are removed with it.
+  async cancelInvitation(companyId: string, userId: string) {
+    return this.db.withTenant(companyId, async (sql) => {
+      const [u] = await sql`SELECT id, email_verified, invitation_token FROM users WHERE id = ${userId} AND company_id = ${companyId}`;
+      if (!u) throw new NotFoundException(`User ${userId} not found.`);
+      if (u.emailVerified || !u.invitationToken) {
+        throw new ConflictException('This person has already accepted their invitation, so it cannot be cancelled. Deactivating an active account needs a super admin.');
+      }
+      await sql`
+        UPDATE users SET is_active = false, invitation_token = NULL, invitation_expires_at = NULL, updated_at = NOW()
+        WHERE id = ${userId} AND company_id = ${companyId} AND email_verified = false
+      `;
+      await sql`DELETE FROM project_organization_members WHERE user_id = ${userId} AND company_id = ${companyId}`;
+      await sql`DELETE FROM project_members WHERE user_id = ${userId} AND company_id = ${companyId}`;
+      return { message: 'Invitation cancelled.' };
+    });
+  }
+
   async deactivate(companyId: string, userId: string) {
     // withTenant required: same tenant_isolation RLS policy as everywhere
     // else in this file. Without it this UPDATE silently touches 0 rows under

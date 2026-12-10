@@ -116,6 +116,28 @@ d('Invitation, registration and project organization designation (real database)
     expect(await slotOf(uid)).toBeUndefined();
   });
 
+  it('an unaccepted invitation can be cancelled by an inviter (not only a super admin); an accepted account cannot be', async () => {
+    const email = `cx-${randomUUID().slice(0, 6)}@m4.co`;
+    const res = await controller.inviteToProject(adminUser(), projectA, { email, organizationSlot: 'pmc' } as never) as { data: { userId: string; invitationToken: string } };
+    const uid = res.data.userId;
+    await expect(users.cancelInvitation(companyB, uid)).rejects.toBeInstanceOf(NotFoundException);   // another company cannot reach it
+    expect((await row(email)).isActive).toBe(true);
+
+    await users.cancelInvitation(companyA, uid);                                                       // service has no super-admin check by design
+    const after = await row(email);
+    expect(after.isActive).toBe(false);
+    expect(after.invitationToken).toBeNull();                                                          // the link no longer works
+    expect(await slotOf(uid)).toBeUndefined();
+    expect((await sql`SELECT 1 FROM project_members WHERE user_id = ${uid}`).length).toBe(0);
+    await expect(accept(res.data.invitationToken)).rejects.toBeDefined();                              // cannot be registered after cancelling
+
+    const email2 = `ok-${randomUUID().slice(0, 6)}@m4.co`;
+    const r2 = await controller.inviteToProject(adminUser(), projectA, { email: email2 } as never) as { data: { userId: string; invitationToken: string } };
+    await accept(r2.data.invitationToken);
+    await expect(users.cancelInvitation(companyA, r2.data.userId)).rejects.toThrow(/already accepted/);
+    expect((await row(email2)).isActive).toBe(true);
+  });
+
   it('an existing member\'s organization can be changed: it persists, a person holds one slot, and the company role is untouched', async () => {
     const before = (await row(`${bystanderId}@t.co`)).companyRole;
     await controller.addOrganizationMember(adminUser(), projectA, 'client', { userId: bystanderId } as never);

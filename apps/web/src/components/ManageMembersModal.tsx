@@ -11,7 +11,7 @@ import {
   getOrganizations, upsertOrganization, uploadOrganizationLogo, type ProjectOrganization,
   getOrganizationMembers, addOrganizationMember, removeOrganizationMember, inviteToProject, type ProjectOrganizationMember,
 } from '../lib/projects.api';
-import { listUsers, approveUserRole, deactivateUser, adminResetPassword, type AdminResetPasswordResult } from '../lib/users.api';
+import { listUsers, approveUserRole, deactivateUser, cancelInvitation, adminResetPassword, type AdminResetPasswordResult } from '../lib/users.api';
 import { apiErrorMessage } from '../lib/api';
 import { COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../lib/issue-constants';
 import { useAuthStore } from '../store/auth.store';
@@ -99,6 +99,15 @@ export function ManageMembersModal({
   const approveMutation = useMutation({
     mutationFn: (vars: { userId: string; companyRole: CompanyRole }) => approveUserRole(vars.userId, vars.companyRole),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companyUsers'] }),
+  });
+
+  const cancelInvitationMutation = useMutation({
+    mutationFn: (userId: string) => cancelInvitation(userId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+    },
   });
 
   const deactivateMutation = useMutation({
@@ -434,9 +443,10 @@ export function ManageMembersModal({
           <div className="field-label">Company members</div>
           <p className="text-xs text-ink-500">
             Deactivating someone revokes their access company-wide (not just this project) and frees their seat.
-            This includes people who were invited but never accepted. Deactivate them to cancel a stale invite.
+            People who were invited but never accepted show “Cancel invitation”, which removes them from this company and from every project.
           </p>
           {deactivateMutation.isError && <p className="field-error">{apiErrorMessage(deactivateMutation.error)}</p>}
+          {cancelInvitationMutation.isError && <p className="field-error">{apiErrorMessage(cancelInvitationMutation.error)}</p>}
           {changeRoleMutation.isError && <p className="field-error">{apiErrorMessage(changeRoleMutation.error)}</p>}
           {resetPasswordMutation.isError && <p className="field-error">{apiErrorMessage(resetPasswordMutation.error)}</p>}
           {(usersQuery.data?.data ?? []).map((u) => {
@@ -488,14 +498,26 @@ export function ManageMembersModal({
                         Reset password
                       </button>
                     )}
-                    <button
-                      onClick={() => deactivateMutation.mutate(u.id)}
-                      className="text-xs text-danger hover:text-danger/80 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                      disabled={deactivateMutation.isPending || isSelf}
-                      title={isSelf ? "You can't deactivate your own account." : undefined}
-                    >
-                      Deactivate
-                    </button>
+                    {!u.firstName && !u.lastName ? (
+                      // Never accepted: anyone who can invite can take the invitation back.
+                      <button
+                        data-testid={`cancel-invitation-${u.id}`}
+                        onClick={() => cancelInvitationMutation.mutate(u.id)}
+                        className="text-xs text-danger hover:text-danger/80 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                        disabled={cancelInvitationMutation.isPending}
+                      >
+                        Cancel invitation
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => deactivateMutation.mutate(u.id)}
+                        className="text-xs text-danger hover:text-danger/80 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                        disabled={deactivateMutation.isPending || isSelf}
+                        title={isSelf ? "You can't deactivate your own account." : undefined}
+                      >
+                        Deactivate
+                      </button>
+                    )}
                   </div>
                 </div>
                 {resetResult && (

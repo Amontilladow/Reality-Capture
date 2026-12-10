@@ -44,6 +44,10 @@ export function deactivateUser(userId: string) {
   return apiDelete<void>(`/users/${userId}`);
 }
 
+export function cancelInvitation(userId: string) {
+  return apiDelete<void>(`/users/${userId}/invitation`);
+}
+
 export interface AdminResetPasswordResult {
   // Same token mechanism as the self-service "Forgot password" email;
   // delivery is just manual here (copy and send however actually reaches

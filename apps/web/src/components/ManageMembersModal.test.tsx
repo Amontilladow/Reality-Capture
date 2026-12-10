@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // next to (never in place of) the person's company title, and an invitation must carry the intended organization.
 let slots: { userId: string; slot: string }[] = [];
 const addOrganizationMember = vi.fn(async (_p: string, slot: string, userId: string) => { slots = [{ userId, slot }]; return { slot, userId }; });
+const cancelInvitation = vi.fn(async () => undefined);
 const inviteToProject = vi.fn(async () => ({ id: 'u2', email: 'new@x.co', invitationToken: 'tok', userId: 'u2', organizationSlot: 'main_contractor' as const }));
 
 vi.mock('../lib/projects.api', () => ({
@@ -20,8 +21,12 @@ vi.mock('../lib/projects.api', () => ({
   inviteToProject: (...a: unknown[]) => (inviteToProject as unknown as (...x: unknown[]) => unknown)(...a),
 }));
 vi.mock('../lib/users.api', () => ({
-  listUsers: async () => ({ data: [{ id: 'u1', email: 'ali@x.co', firstName: 'Ali', lastName: 'Rateb', companyRole: 'client_representative' }] }),
+  listUsers: async () => ({ data: [
+    { id: 'u1', email: 'ali@x.co', firstName: 'Ali', lastName: 'Rateb', companyRole: 'client_representative' },
+    { id: 'u9', email: 'pending@x.co', firstName: '', lastName: '', companyRole: 'client_representative' }, // invited, never accepted
+  ] }),
   approveUserRole: vi.fn(), deactivateUser: vi.fn(), adminResetPassword: vi.fn(),
+  cancelInvitation: (id: string) => (cancelInvitation as unknown as (x: string) => unknown)(id),
 }));
 vi.mock('../lib/api', () => ({ apiErrorMessage: () => 'error' }));
 vi.mock('./SignupLinkSection', () => ({ SignupLinkSection: () => null }));
@@ -36,7 +41,7 @@ const renderModal = () => render(
 );
 
 beforeEach(() => {
-  slots = []; addOrganizationMember.mockClear(); inviteToProject.mockClear();
+  slots = []; cancelInvitation.mockClear(); addOrganizationMember.mockClear(); inviteToProject.mockClear();
   useAuthStore.setState({ user: { id: 'admin', email: 'a@x.co', companyId: 'c', companyRole: 'super_admin', firstName: 'A', lastName: 'B', pendingApproval: false, onboardingCompleted: true } as never, accessToken: 't', isHydrated: true });
 });
 
@@ -66,5 +71,15 @@ describe('Project team: organization designation', () => {
     await user.click(await screen.findByRole('option', { name: 'Main Contractor' }));
     await user.click(screen.getByRole('button', { name: /create invite link/i }));
     await waitFor(() => expect(inviteToProject).toHaveBeenCalledWith('p1', { email: 'new@x.co', organizationSlot: 'main_contractor' }));
+  });
+
+  it('an invitee who never accepted can be cancelled from the Company members list; an active account keeps Deactivate', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const cancel = await screen.findByTestId('cancel-invitation-u9');
+    expect(screen.queryByTestId('cancel-invitation-u1')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Deactivate' }).length).toBe(1);   // Ali (accepted) only
+    await user.click(cancel);
+    await waitFor(() => expect(cancelInvitation).toHaveBeenCalledWith('u9'));
   });
 });
