@@ -32,7 +32,7 @@ export class ProjectsController {
   }
 
   @Post()
-  @Roles('super_admin', 'company_admin')
+  @Roles('super_admin') // creating a project is a super-admin decision
   @ApiOperation({ summary: 'Create a new project' })
   async create(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateProjectDto) {
     return { data: await this.projects.create(u.companyId, u.id, dto), error: null };

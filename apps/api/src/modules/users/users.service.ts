@@ -113,6 +113,7 @@ export class UsersService {
           requested_company_role = ${dto.companyRole ?? null}::company_role_enum, updated_at = NOW()
         WHERE id = ${existing.id} AND company_id = ${companyId}
       `);
+      await this.sessionRevocation.allowFutureAccess(existing.id as string);
       this.logger.log(`Invitation re-issued for ${dto.email}`);
       return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: true, invitationToken: reToken };
     }
@@ -207,6 +208,7 @@ export class UsersService {
     // already-issued access tokens; the next request gets 401 TOKEN_STALE, the client refreshes,
     // and the new token carries the current role. Done after the database change so a refresh that
     // races with it can only ever read the new role.
+    if (dto.isActive === true) await this.sessionRevocation.allowFutureAccess(targetUserId);
     if (dto.isActive === false) {
       await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${targetUserId} AND company_id = ${companyId} AND revoked_at IS NULL`);
       // Invalidate first: it never throws and also drops live chat sockets in-process, so it must run

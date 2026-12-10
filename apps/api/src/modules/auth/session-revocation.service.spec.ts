@@ -6,9 +6,10 @@ import type { ConfigService } from '@nestjs/config';
 // for the full rationale.
 const setMock = jest.fn();
 const existsMock = jest.fn();
+const delMock = jest.fn();
 
 jest.mock('ioredis', () => jest.fn().mockImplementation(() => ({
-  set: setMock, exists: existsMock, on: jest.fn(), disconnect: jest.fn(),
+  set: setMock, exists: existsMock, del: delMock, on: jest.fn(), disconnect: jest.fn(),
 })));
 
 import { SessionRevocationService, REDIS_INVALIDATION_ALERT } from './session-revocation.service';
@@ -29,6 +30,14 @@ describe('SessionRevocationService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('allowFutureAccess removes the deny-list entry so a returning user is not rejected; a Redis failure is swallowed', async () => {
+    const { svc } = makeService();
+    await svc.allowFutureAccess('user-1');
+    expect(delMock).toHaveBeenCalledWith('auth:deactivated:user-1');
+    delMock.mockRejectedValueOnce(new Error('redis down'));
+    await expect(svc.allowFutureAccess('user-1')).resolves.toBeUndefined();
   });
 
   // Initial authorization / denial write.

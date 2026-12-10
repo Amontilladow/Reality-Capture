@@ -81,6 +81,17 @@ export class SessionRevocationService implements OnModuleDestroy {
     return false;
   }
 
+  // Called when a deactivated account is brought back (re-invited or set active again). Without this, the deny-list
+  // entry written at deactivation keeps rejecting every token for this user, even ones issued after they returned,
+  // until its TTL runs out. Best-effort like denyFutureAccess: the database state is authoritative.
+  async allowFutureAccess(userId: string): Promise<void> {
+    try {
+      await this.redis.del(this.key(userId));
+    } catch (err) {
+      this.logger.warn(`Could not clear the deactivation deny-list entry for user ${userId}: ${(err as Error).message}. It expires on its own.`);
+    }
+  }
+
   // Fails OPEN on a Redis outage: an auth-path dependency that fails
   // closed here would lock every user in the company out of the entire
   // app on a Redis blip, which is a strictly worse outcome than the
