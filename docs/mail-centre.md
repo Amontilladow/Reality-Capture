@@ -4,7 +4,7 @@ Per-user email workspace inside M4OS: Microsoft 365 (Microsoft Graph), Gmail and
 
 ## Status
 
-Feature-flagged **off**. Nothing is visible and every `/mail` API route answers 404 until `MAIL_CENTRE_ENABLED=true`. Migration 116 is **staged** at `apps/api/src/modules/mail/pending-migration/116_mail_centre_accounts.sql` (the repository guards forbid files above the ceiling in `migrations/` and any staged folder under `database/`), so it does not run on any deploy. To release it, in one reviewed commit: move it to `migrations/` and raise `APPROVED_MIGRATION_CEILING` to 116.
+Feature-flagged **off**. Nothing is visible and every `/mail` API route answers 404 until `MAIL_CENTRE_ENABLED=true`. Migration 116 is **released** (`database/migrations/116_mail_centre_accounts.sql`, ceiling 116, 11 Dec 2026). It only creates the table; the feature stays off until `MAIL_CENTRE_ENABLED=true`.
 
 ## How it works
 
@@ -35,7 +35,7 @@ Existing: `CREDENTIAL_ENCRYPTION_KEY` (already required) encrypts the stored sec
 
 ## Migration
 
-`116_mail_centre_accounts.sql`: creates `mail_accounts`, indexes, RLS policy. Additive. Manual rollback: `DROP TABLE mail_accounts;` (untested on production data). Release = move the file to `migrations/` and raise the ceiling to 116 (the deploy that contains that commit runs it).
+`116_mail_centre_accounts.sql`: creates `mail_accounts`, indexes, RLS policy. Additive. Manual rollback: `DROP TABLE mail_accounts;` (untested on production data). Released 11 Dec 2026 with the ceiling raised to 116.
 
 ## Dependencies added (API)
 
