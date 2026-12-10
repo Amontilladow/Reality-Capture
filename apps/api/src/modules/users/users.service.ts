@@ -95,9 +95,24 @@ export class UsersService {
 
     if (existing) {
       if (existing.isActive) throw new ConflictException('A user with this email already exists in your company.');
-      // Reactivate deactivated user
-      await this.db.withTenant(companyId, sql => sql`UPDATE users SET is_active = true, updated_at = NOW() WHERE id = ${existing.id}`);
-      return { message: 'User reactivated.' };
+      // Someone who was removed (deactivated, or whose invitation was cancelled) can only be brought back by a
+      // super admin, the same authority that removed them.
+      if (invitedByRole !== 'super_admin') {
+        throw new ForbiddenException('This person was removed. Only a super admin can invite them again.');
+      }
+      const limit = await this.subscription.checkLimit(companyId, 'users');
+      if (!limit.allowed) throw new PaymentRequiredException('users', limit.reason);
+      // Bring them back through a fresh invitation: a new 7-day link, and the old password is discarded so they
+      // choose a new one (a cancelled placeholder never had one). Name and company role are kept.
+      const reToken = randomBytes(32).toString('hex');
+      const reExpires = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+      await this.db.withTenant(companyId, sql => sql`
+        UPDATE users SET is_active = true, email_verified = false, password_hash = NULL,
+          invitation_token = ${reToken}, invitation_expires_at = ${reExpires.toISOString()}, updated_at = NOW()
+        WHERE id = ${existing.id} AND company_id = ${companyId}
+      `);
+      this.logger.log(`Invitation re-issued for ${dto.email}`);
+      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: true, invitationToken: reToken };
     }
 
     const limitCheck = await this.subscription.checkLimit(companyId, 'users');
