@@ -9,6 +9,9 @@ import { apiErrorMessage } from '../../lib/api';
 import { showToast } from '../../store/toast.store';
 import { CARD_H, CARD_W, DECK_HEIGHT, DECK_TOP, MAX_IN_DECK, cardPose, fanStep } from './deck-layout';
 
+// The pointer light is sized to the cursor: a 32 px cursor x 1.2 = 38.4 px across, i.e. a radius of 19.2 px.
+const LIGHT_RADIUS_PX = (32 * 1.2) / 2;
+
 // Sticky notes: quick personal notes kept on the server for the signed-in
 // person, so they follow them across sessions and devices. They are
 // standalone: a note made here has no date, no calendar entry and no
@@ -221,7 +224,7 @@ export function StickyNotes() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 rounded-2xl"
             style={{
-              background: `radial-gradient(260px circle at var(--glow-x, 50%) var(--glow-y, 50%), ${glowColor}, transparent 70%)`,
+              background: `radial-gradient(${LIGHT_RADIUS_PX}px circle at var(--glow-x, 50%) var(--glow-y, 50%), ${glowColor}, transparent 100%)`,
               opacity: open && !reducedMotion() ? 1 : 0,
               transition: 'opacity 300ms ease',
             }}
@@ -339,7 +342,7 @@ function NoteCard({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
-            background: 'radial-gradient(180px circle at var(--sheen-x, 50%) var(--sheen-y, 30%), rgba(255,255,255,0.45), transparent 65%)',
+            background: `radial-gradient(${LIGHT_RADIUS_PX}px circle at var(--sheen-x, 50%) var(--sheen-y, 30%), rgba(255,255,255,0.45), transparent 100%)`,
             opacity: lifted && !still ? 1 : 0,
             transition: 'opacity 200ms ease',
           }}
