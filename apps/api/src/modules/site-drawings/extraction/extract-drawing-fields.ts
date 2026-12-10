@@ -1,3 +1,4 @@
+import { SIGNED_URL_TTL_SECONDS } from '../../storage/signed-url-ttl';
 import { Logger } from '@nestjs/common';
 import type { ExtractedDrawingFields } from '@engineeringos/types';
 import { StorageService } from '../../storage/storage.service';
@@ -194,7 +195,7 @@ export async function extractDrawingFields(
   label: string,
 ): Promise<DrawingFieldsExtractionResult> {
   try {
-    const readUrl = await storage.getReadUrl(storageKey, 300);
+    const readUrl = await storage.getReadUrl(storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingAiExtraction);
     return await extractDrawingFieldsFromUrl(aiClient, companyId, projectId, readUrl, label);
   } catch (err) {
     logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);

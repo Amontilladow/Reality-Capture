@@ -105,7 +105,7 @@ export default function HelpPage() {
     <>
       <PageHeader eyebrow="Workspace" title="Help & training" subtitle="Learning Center: tutorials, the product walkthrough video and troubleshooting." />
 
-      <div className="p-6 space-y-4 max-w-6xl">
+      <div className="p-4 sm:p-6 space-y-4 max-w-[96rem] mx-auto w-full">
         <div className="relative max-w-md">
           <input
             type="search"

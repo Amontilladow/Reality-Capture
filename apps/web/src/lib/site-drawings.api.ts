@@ -241,7 +241,7 @@ export const bulkSetSiteDrawingWorkflowStatus = (projectId: string, drawingIds: 
 // superseded (master spec section 8: enforced on the backend, not by
 // hiding the button).
 export const getSiteDrawingDownloadUrl = (projectId: string, revisionId: string, purpose: 'view' | 'download' = 'view') =>
-  apiGet<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean }>(`${base(projectId)}/revisions/${revisionId}/download`, { params: { purpose } });
+  apiGet<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }>(`${base(projectId)}/revisions/${revisionId}/download`, { params: { purpose } });
 
 export const listOfflinePackages = (projectId: string) =>
   apiGet<SiteDrawingOfflinePackage[]>(`${base(projectId)}/offline-packages`);
@@ -328,3 +328,18 @@ export interface SplitAsNewDrawingInput {
 }
 export const splitRevisionAsNewDrawing = (projectId: string, revisionId: string, input: SplitAsNewDrawingInput) =>
   apiPatch<SiteDrawingRevision>(`${importBase(projectId)}/review-queue/${revisionId}/split-as-new-drawing`, input);
+
+// ── Revision conflicts: same drawing number + same revision label, different file content ──
+export interface RevisionConflict {
+  id: string; projectId: string; drawingId: string; drawingNumber: string; drawingTitle: string; revisionNumber: string;
+  status: 'OPEN' | 'KEPT_EXISTING' | 'ACCEPTED_AS_REVISION'; reason: string; createdAt: string;
+  existing: { revisionId: string; sourceProvider: string | null; contentHash: string | null; fileSizeBytes: number | null; uploadedAt: string };
+  incoming: { sourceProvider: string | null; sourceFileId: string | null; contentHash: string | null; fileSizeBytes: number | null; uploadedBy: string | null; importBatchId: string | null; hasStoredFile: boolean };
+  resolvedBy: string | null; resolvedAt: string | null; resolutionNote: string | null; resolvedRevisionId: string | null;
+}
+
+export const listRevisionConflicts = (projectId: string, status?: RevisionConflict['status']) =>
+  apiGet<RevisionConflict[]>(`${base(projectId)}/revision-conflicts`, { params: status ? { status } : undefined });
+
+export const resolveRevisionConflict = (projectId: string, conflictId: string, input: { action: 'KEEP_EXISTING' | 'ACCEPT_AS_REVISION'; note: string; revisionNumber?: string }) =>
+  apiPatch<RevisionConflict>(`${base(projectId)}/revision-conflicts/${conflictId}`, input);

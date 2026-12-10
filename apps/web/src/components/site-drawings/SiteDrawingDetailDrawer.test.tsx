@@ -1,0 +1,83 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SiteDrawingDetailDrawer } from './SiteDrawingDetailDrawer';
+
+// Revision lifecycle (Current / Superseded), consultant workflow status and construction classification are three
+// separate things on screen; a superseded revision is view-only and unmistakably marked.
+const api = vi.hoisted(() => ({
+  getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingDownloadUrl: vi.fn(), listOfflinePackages: vi.fn(),
+  getSiteDrawingNotifyMe: vi.fn(), setSiteDrawingNotifyMe: vi.fn(), startOfflinePackage: vi.fn(),
+}));
+vi.mock('../../lib/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/site-drawings.api')>()), ...api }));
+vi.mock('./SiteDrawingPdfViewer', () => ({ SiteDrawingPdfViewer: ({ fileUrl }: { fileUrl: string }) => <div data-testid="pdf-viewer">{fileUrl}</div> }));
+
+const rev = (o: Record<string, unknown>) => ({
+  id: 'r', companyId: 'c', projectId: 'p', drawingId: 'd1', revisionNumber: '00', workflowStatus: 'APPROVED', isSuperseded: false, offlineEligibility: true,
+  synchronizationStatus: 'NOT_APPLICABLE', documentClassification: 'CONSTRUCTION', extractionStatus: 'CONFIRMED', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...o,
+});
+const rev00 = rev({ id: 'r0', revisionNumber: '00', isSuperseded: true, workflowStatus: 'APPROVED', sourceProvider: 'aconex', fileSizeBytes: 2048 });
+const rev01 = rev({ id: 'r1', revisionNumber: '01', workflowStatus: 'UNDER_REVIEW', sourceProvider: 'bim360', reviewNotes: 'Title differs from Rev 00; verify.' });
+
+function renderIt() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}><SiteDrawingDetailDrawer projectId="p" drawingId="d1" onClose={() => {}} /></QueryClientProvider>);
+}
+
+describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.getSiteDrawing.mockResolvedValue({
+      id: 'd1', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', sourceProvider: 'aconex', currentRevisionId: 'r1', currentRevision: rev01,
+    });
+    api.listSiteDrawingRevisions.mockResolvedValue([rev01, rev00]);
+    api.listOfflinePackages.mockResolvedValue([]);
+    api.getSiteDrawingNotifyMe.mockResolvedValue({ notifying: true });
+    api.getSiteDrawingDownloadUrl.mockResolvedValue({ url: 'https://signed.test/derived/copy.pdf', expiresInSeconds: 300, workflowStatus: 'SUPERSEDED', isSuperseded: true, watermarked: true });
+  });
+
+  async function openHistory() {
+    renderIt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Revision history' }));
+  }
+
+  it('history keeps lifecycle, workflow status and provenance as separate, visible facts', async () => {
+    await openHistory();
+    const r1 = within(await screen.findByTestId('revision-row-01'));
+    expect(r1.getByText('Current revision')).toBeInTheDocument();
+    expect(r1.getByText(/via BIM 360/i)).toBeInTheDocument();
+    expect(r1.getByText(/Title differs from Rev 00/)).toBeInTheDocument(); // review comment
+    const r0 = within(screen.getByTestId('revision-row-00'));
+    expect(r0.getByText('Superseded')).toBeInTheDocument();
+    expect(r0.getByText(/via Aconex/i)).toBeInTheDocument();
+    expect(r0.queryByText('Current revision')).not.toBeInTheDocument();
+    // the superseded revision keeps ITS own consultant status; it is not rewritten to "Superseded"
+    expect(r0.getByText(/Approved/)).toBeInTheDocument();
+    // an Under Review revision is current but NOT valid for site use
+    expect(r1.queryByText('Valid for site use')).not.toBeInTheDocument();
+  });
+
+  it('opening a superseded revision shows the SUPERSEDED / NOT FOR CONSTRUCTION warning and the server-watermarked copy', async () => {
+    await openHistory();
+    await userEvent.click(within(await screen.findByTestId('revision-row-00')).getByRole('button', { name: /view \(watermarked\)/i }));
+    expect(await screen.findByTestId('superseded-view-banner')).toHaveTextContent(/SUPERSEDED — NOT FOR CONSTRUCTION/);
+    expect(await screen.findByTestId('pdf-viewer')).toHaveTextContent('/derived/copy.pdf');
+    expect(api.getSiteDrawingDownloadUrl).toHaveBeenCalledWith('p', 'r0'); // 'view' purpose only
+  });
+
+  it('never offers a download for a superseded revision', async () => {
+    await openHistory();
+    await userEvent.click(within(await screen.findByTestId('revision-row-00')).getByRole('button', { name: /view/i }));
+    await screen.findByTestId('pdf-viewer');
+    expect(screen.queryByRole('button', { name: /download/i })).not.toBeInTheDocument();
+    expect(api.getSiteDrawingDownloadUrl).not.toHaveBeenCalledWith('p', 'r0', 'download');
+  });
+
+  it('the current revision has no superseded banner', async () => {
+    await openHistory();
+    await userEvent.click(within(await screen.findByTestId('revision-row-01')).getByRole('button', { name: 'View' }));
+    await screen.findByTestId('pdf-viewer');
+    expect(screen.queryByTestId('superseded-view-banner')).not.toBeInTheDocument();
+  });
+});

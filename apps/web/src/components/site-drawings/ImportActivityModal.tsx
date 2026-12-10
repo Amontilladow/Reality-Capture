@@ -1,3 +1,4 @@
+import { RevisionConflictsSection } from './RevisionConflictsSection';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../../store/confirm.store';
@@ -184,10 +185,10 @@ function BatchRow({ projectId, batch: b }: { projectId: string; batch: SiteDrawi
 
 function ReviewQueueTab({ projectId, items, isLoading }: { projectId: string; items: SiteDrawingReviewQueueItem[]; isLoading: boolean }) {
   if (isLoading) return <p className="text-sm text-ink-500">Loading…</p>;
-  if (items.length === 0) return <p className="text-sm text-ink-500">Nothing needs review right now.</p>;
-
   return (
     <div className="space-y-4">
+      <RevisionConflictsSection projectId={projectId} />
+      {items.length === 0 && <p className="text-sm text-ink-500">Nothing else needs review right now.</p>}
       {items.map((item) => <ReviewQueueRow key={item.id} projectId={projectId} item={item} />)}
     </div>
   );

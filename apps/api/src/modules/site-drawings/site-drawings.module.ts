@@ -13,6 +13,8 @@ import { SiteDrawingLocalAdapter } from './adapters/local-adapter';
 import { SiteDrawingSharePointAdapter } from './adapters/sharepoint-adapter';
 import { SharePointGraphClient } from './adapters/sharepoint-graph-client';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
+import { RevisionConflictsService } from './revision-conflicts.service';
+import { RevisionConflictsController } from './revision-conflicts.controller';
 import { AiClientModule } from '../ai-client/ai-client.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
@@ -41,11 +43,11 @@ import { NotificationsModule } from '../notifications/notifications.module';
   // 500ing with `invalid input syntax for type uuid: "import-batches"`,
   // which is exactly SiteDrawingsController's :id handler choking on a
   // non-UUID "id".
-  controllers: [SiteDrawingImportController, SharePointIntegrationController, SiteDrawingsController],
+  controllers: [SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController],
   providers: [
     SiteDrawingsService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
     SharePointIntegrationService, SiteDrawingLocalAdapter, SiteDrawingSharePointAdapter,
-    SharePointGraphClient, SiteDrawingAdapterRegistry,
+    SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService,
   ],
   exports: [SiteDrawingsService],
 })

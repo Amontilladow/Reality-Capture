@@ -9,7 +9,11 @@ import { NotificationEmailProcessor } from './processors/notification-email.proc
 import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
 import { NotificationEscalationService } from './notification-escalation.service';
 import { NOTIFICATION_EMAIL_QUEUE } from './notification-email.constants';
-import { NOTIFICATION_WHATSAPP_QUEUE } from './notification-whatsapp.constants';
+import { NOTIFICATION_WHATSAPP_QUEUE, DRAWING_EVENTS_QUEUE } from './notification-whatsapp.constants';
+import { DrawingChangeNotificationService } from './drawing-change-notification.service';
+import { DrawingChangeEventsProcessor } from './processors/drawing-change-events.processor';
+import { DrawingEventDispatchTrigger } from './drawing-event-dispatch-trigger.service';
+import { WhatsAppConsentService } from './whatsapp-consent.service';
 
 const DELIVERY_QUEUE_JOB_OPTIONS = {
   attempts: 5,
@@ -33,10 +37,14 @@ const DELIVERY_QUEUE_JOB_OPTIONS = {
     BullModule.registerQueue(
       { name: NOTIFICATION_EMAIL_QUEUE, defaultJobOptions: DELIVERY_QUEUE_JOB_OPTIONS },
       { name: NOTIFICATION_WHATSAPP_QUEUE, defaultJobOptions: DELIVERY_QUEUE_JOB_OPTIONS },
+      { name: DRAWING_EVENTS_QUEUE },
     ),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway, WebPushService, NotificationEmailProcessor, NotificationWhatsAppProcessor, NotificationEscalationService],
-  exports: [NotificationsService],
+  providers: [
+    NotificationsService, NotificationsGateway, WebPushService, NotificationEmailProcessor, NotificationWhatsAppProcessor, NotificationEscalationService,
+    DrawingChangeNotificationService, DrawingChangeEventsProcessor, DrawingEventDispatchTrigger, WhatsAppConsentService,
+  ],
+  exports: [NotificationsService, DrawingEventDispatchTrigger],
 })
 export class NotificationsModule {}

@@ -46,6 +46,8 @@ describe('extractDrawingFields', () => {
     expect(result.fields?.fieldStates?.drawingNumber).toBe('VERIFIED');
     expect(result.pageCount).toBe(1);
     expect(aiClient.extractDrawingStructure).toHaveBeenCalledWith('company-1', 'project-1', 'https://signed.example/abc.pdf', 1);
+    // The URL handed to the AI service lives 300 seconds.
+    expect(storage.getReadUrl).toHaveBeenCalledWith('key.pdf', 300);
   });
 
   it('prefers the highest-confidence region over the first non-null one -- the real "OCR\'d hardware schedule" case', async () => {

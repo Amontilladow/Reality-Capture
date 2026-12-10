@@ -240,6 +240,22 @@ export interface SiteDrawing {
 // the "requires attention" style warning banner) needs both at once.
 export interface SiteDrawingWithCurrentRevision extends SiteDrawing {
   currentRevision: SiteDrawingRevision | null;
+  // Set (>= 2) only when a legacy register holds several records for this one Drawing Number and the read side
+  // shows them as this single drawing. Informational; nothing has been merged.
+  consolidatedRecordCount?: number;
+  // Present on write responses (register / add revision): what the central
+  // drawing-identity resolver did with the incoming file.
+  resolution?: SiteDrawingResolution;
+}
+
+// A drawing is identified by project + normalised Drawing Number, never by
+// source or upload method; every incoming file is resolved against that.
+export type SiteDrawingResolutionOutcome = 'created' | 'revision_added' | 'unchanged' | 'historical_added' | 'conflict';
+export interface SiteDrawingResolution {
+  outcome: SiteDrawingResolutionOutcome;
+  message: string;
+  affectedRevisionId?: string;
+  storedRevisionNumber?: string;
 }
 
 export interface SiteDrawingSyncLogEntry {

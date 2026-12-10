@@ -6,6 +6,7 @@ import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { Public } from '../../common/decorators/public.decorator';
+import { inspectDrawingOutboxSchema } from '../site-drawings/drawing-outbox-schema';
 
 @ApiTags('health')
 @Controller('health')
@@ -52,23 +53,37 @@ export class HealthController {
   @Get('ready')
   @ApiOperation({ summary: 'Readiness check — database, Redis, and object storage reachability' })
   async ready() {
-    const [dbOk, redisOk, storageOk] = await Promise.all([
+    const [dbOk, redisOk, storageOk, outbox] = await Promise.all([
       this.checkDatabase(),
       this.checkRedis(),
       this.checkStorage(),
+      this.checkNotificationOutbox(),
     ]);
 
     const services = {
       database: dbOk ? 'ok' : 'error',
       redis: redisOk ? 'ok' : 'error',
       objectStorage: storageOk ? 'ok' : 'error',
+      // Migration 115 (drawing change outbox, consent, conflict queue). 'error' means drawing changes are
+      // refused until an operator applies the migration; Redis being down is reported separately and does NOT
+      // lose events (they stay in the outbox and the sweeper delivers them when the queue is back).
+      notificationOutbox: outbox.ok ? 'ok' : 'error',
     } as const;
 
     return {
-      status: dbOk && redisOk && storageOk ? 'ok' : 'degraded',
+      status: dbOk && redisOk && storageOk && outbox.ok ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
       services,
+      ...(outbox.ok ? {} : { notificationOutboxMissing: outbox.missing }),
     };
+  }
+
+  private async checkNotificationOutbox(): Promise<{ ok: boolean; missing: string[] }> {
+    try {
+      return await this.db.withSystemBypass((sql) => inspectDrawingOutboxSchema(sql));
+    } catch {
+      return { ok: false, missing: ['the database could not be inspected'] };
+    }
   }
 
   private async checkDatabase(): Promise<boolean> {

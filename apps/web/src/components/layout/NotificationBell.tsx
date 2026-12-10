@@ -4,13 +4,14 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listNotifications, getUnreadCount, markNotificationRead, markAllNotificationsRead,
-  lookupIssueProject, type Notification,
+  lookupIssueProject, markNotificationGroupRead, type Notification,
 } from '../../lib/notifications.api';
 import { subscribeToNotificationSocket, getNotificationSocketSnapshot } from '../../lib/notification-socket';
 import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
 import { notificationRoute } from '@engineeringos/types';
+import { groupNotifications, groupTitle } from '../../lib/notification-groups';
 import { playNotificationChime } from '../../lib/notification-sound';
 
 const PRIORITY_DOT: Record<Notification['priority'], string> = {
@@ -66,6 +67,14 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => markNotificationRead(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+    },
+  });
+
+  const markGroupReadMutation = useMutation({
+    mutationFn: (key: string) => markNotificationGroupRead(key),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
       queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
@@ -142,7 +151,22 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
               {listQuery.data && listQuery.data.data.length === 0 && (
                 <p className="p-4 text-sm text-ink-500">No notifications yet.</p>
               )}
-              {listQuery.data?.data.map((n) => (
+              {listQuery.data && groupNotifications(listQuery.data.data).map((it) => it.kind === 'group' ? (
+                <button
+                  key={it.groupKey}
+                  onClick={() => {
+                    if (it.unread > 0) markGroupReadMutation.mutate(it.groupKey);
+                    setOpen(false);
+                    // A bulk update spans many drawings: open the project's drawing register rather than one drawing.
+                    if (it.projectId) navigate(`/projects/${it.projectId}/site-drawings`);
+                  }}
+                  className={`block w-full text-left px-4 py-4 border-b border-base-600 last:border-b-0 hover:bg-base-700 transition-colors ${it.unread > 0 ? 'bg-blueprint/5' : ''}`}
+                  data-testid="notification-group"
+                >
+                  <div className={`text-sm ${it.unread > 0 ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{groupTitle(it)}</div>
+                  <div className="text-xs text-ink-500 mt-0">{timeAgo(it.latest.createdAt)}</div>
+                </button>
+              ) : ((n) => (
                 <button
                   key={n.id}
                   onClick={() => handleClick(n)}
@@ -162,7 +186,7 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
                     </div>
                   </div>
                 </button>
-              ))}
+              ))(it.notification))}
             </div>
             <Link
               to="/notifications"

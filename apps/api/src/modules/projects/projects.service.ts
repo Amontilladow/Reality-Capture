@@ -370,6 +370,13 @@ export class ProjectsService {
     return member;
   }
 
+  async findUserIdByEmail(companyId: string, email: string): Promise<string | null> {
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      SELECT id FROM users WHERE LOWER(email) = LOWER(${email}) AND company_id = ${companyId}
+    `);
+    return row ? (row.id as string) : null;
+  }
+
   async removeMember(companyId: string, projectId: string, userId: string) {
     // Same withTenant requirement as addMember() above; without it, the
     // DELETE's WHERE-matched rows are invisible under RLS (company_id compared

@@ -19,6 +19,14 @@ function readInitialTheme(): Theme {
   } catch {
     // localStorage unavailable (private browsing, disabled): fall through
   }
+  // No usable stored value: trust what is already on the page. index.html's
+  // bootstrap script set it from the same storage, and the prerendered
+  // toggle may have changed it since (with storage unavailable it could not
+  // persist). Without this, loading the bundle would silently revert it.
+  if (typeof document !== 'undefined') {
+    const onPage = document.documentElement.getAttribute('data-theme');
+    if (onPage === 'light' || onPage === 'dark') return onPage;
+  }
   // Dark is the default look (Jet Black / Smoke Grey / Cherry Red); light
   // is an explicit opt-in from the theme toggle.
   return 'dark';
@@ -55,8 +63,26 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     }
     set({ theme });
   },
-  toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
+  // The page is the source of truth, not the in-memory value: the prerendered
+  // toggle (index.html) can change <html data-theme> before this store knows.
+  toggleTheme: () => get().setTheme(currentTheme(get().theme) === 'dark' ? 'light' : 'dark'),
 }));
+
+function currentTheme(fallback: Theme): Theme {
+  if (typeof document === 'undefined') return fallback;
+  const onPage = document.documentElement.getAttribute('data-theme');
+  return onPage === 'light' || onPage === 'dark' ? onPage : fallback;
+}
+
+// The prerendered toggle (index.html inline script) announces its changes so
+// a store that has already loaded stays in step: otherwise React's own toggle
+// would mount showing the old theme's icon and need two clicks to respond.
+if (typeof document !== 'undefined') {
+  document.addEventListener('rc-theme-change', (e) => {
+    const next = (e as CustomEvent<string>).detail;
+    if ((next === 'light' || next === 'dark') && next !== useThemeStore.getState().theme) useThemeStore.setState({ theme: next });
+  });
+}
 
 // Keep <html data-theme> in sync with the store's initial value in case
 // index.html's inline bootstrap script didn't run (a stale cached HTML

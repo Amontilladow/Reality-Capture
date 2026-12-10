@@ -198,9 +198,12 @@ describe('SiteDrawingImportService', () => {
       const { svc, withTenant } = makeService([
         multi([
           [revision], // SELECT revision
+          [], // snapshot before
           [{ currentRevisionId: null }], // drawing has no current revision at all
           [], // UPDATE site_drawings SET current_revision_id = rev-1
           [updated], // final UPDATE ... RETURNING *
+          [], // snapshot after
+          [{ ok: false }], // outbox probe
         ]),
       ]);
       await svc.confirmRevisionAsNew(companyId, projectId, 'rev-1', 'first revision for this drawing');
@@ -223,6 +226,7 @@ describe('SiteDrawingImportService', () => {
         multi([
           [revision], // SELECT revision
           [{ sourceProvider: 'internal', discipline: null }], // SELECT original drawing's own provider/discipline
+          [], [], // claimDrawingNumber: advisory lock, then SELECT of any other drawing holding the number (none)
           [{ id: 'drawing-2' }], // INSERT new site_drawings row
           [movedRevision], // UPDATE site_drawing_revisions SET drawing_id = drawing-2, ... RETURNING *
           [], // UPDATE site_drawings SET current_revision_id = rev-2 WHERE id = drawing-2
@@ -233,6 +237,38 @@ describe('SiteDrawingImportService', () => {
       });
       expect(result.drawingId).toBe('drawing-2');
       expect(result.supersedesRevisionId).toBeUndefined();
+    });
+  });
+
+  describe('splitRevisionAsNewDrawing: duplicate drawing number', () => {
+    it('rejects splitting into a number another drawing already holds (409), without inserting', async () => {
+      const revision = { id: 'rev-2', drawingId: 'drawing-1', revisionNumber: '1-v2' };
+      const { svc } = makeService([
+        multi([
+          [revision], [{ sourceProvider: 'internal', discipline: null }],
+          [], // advisory lock
+          [{ id: 'drawing-9', drawingNumber: 'B-201', drawingTitle: 'Existing B-201' }], // another drawing holds the number
+        ]),
+      ]);
+      await expect(svc.splitRevisionAsNewDrawing(companyId, projectId, 'rev-2', {
+        drawingNumber: ' b-201 ', drawingTitle: 'x', reviewNotes: 'n',
+      })).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  describe('resolveReview: duplicate drawing number', () => {
+    it('rejects correcting a drawing number into one another drawing already holds (409)', async () => {
+      const revision = { id: 'rev-1', drawingId: 'drawing-1', workflowStatus: 'UNKNOWN' };
+      const { svc } = makeService([
+        multi([
+          [revision], [{ ...revision, extractionStatus: 'CONFIRMED' }],
+          [], // advisory lock
+          [{ id: 'drawing-9', drawingNumber: 'A-101', drawingTitle: 'Existing A-101' }],
+        ]),
+      ]);
+      await expect(svc.resolveReview(companyId, projectId, 'rev-1', {
+        drawingNumber: 'a-101', reviewNotes: 'n', extractionStatus: 'CONFIRMED',
+      })).rejects.toMatchObject({ status: 409 });
     });
   });
 

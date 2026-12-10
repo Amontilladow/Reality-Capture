@@ -4,6 +4,10 @@ import { NotificationsService, type NotificationCategory } from './notifications
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 import { PushSubscriptionDto, PushUnsubscribeDto } from './dto/push-subscription.dto';
 import { WebPushService } from './web-push.service';
+import { WhatsAppConsentService } from './whatsapp-consent.service';
+import { DrawingChangeNotificationService } from './drawing-change-notification.service';
+import { SetWhatsAppConsentDto } from './dto/whatsapp-consent.dto';
+import { NotFoundException } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
@@ -12,7 +16,10 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly svc: NotificationsService, private readonly webPush: WebPushService) {}
+  constructor(
+    private readonly svc: NotificationsService, private readonly webPush: WebPushService,
+    private readonly consent: WhatsAppConsentService, private readonly drawingEvents: DrawingChangeNotificationService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List the current user\u2019s notifications (poll this endpoint)' })
@@ -44,6 +51,36 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark all of the current user\u2019s notifications as read' })
   async markAllRead(@CurrentUser() u: AuthenticatedUser) {
     return { data: await this.svc.markAllRead(u.companyId, u.id), error: null };
+  }
+
+  // A bulk operation's per-drawing notifications are grouped in the UI; reading the group reads each of them.
+  @Patch('group/:groupKey/read')
+  @ApiOperation({ summary: 'Mark every notification of one grouped bulk update as read' })
+  async markGroupRead(@CurrentUser() u: AuthenticatedUser, @Param('groupKey') groupKey: string) {
+    return { data: await this.svc.markGroupRead(u.companyId, u.id, groupKey), error: null };
+  }
+
+  // WhatsApp is a SEPARATE, explicit opt-in. It never affects the mandatory in-app project notifications.
+  @Get('whatsapp-consent')
+  @ApiOperation({ summary: 'The current user\u2019s WhatsApp consent and the number they confirmed' })
+  async getWhatsAppConsent(@CurrentUser() u: AuthenticatedUser) {
+    return { data: await this.consent.get(u.companyId, u.id), error: null };
+  }
+
+  @Patch('whatsapp-consent')
+  @ApiOperation({ summary: 'Opt in to (with a country-coded number) or out of WhatsApp drawing updates; opt-out is immediate' })
+  async setWhatsAppConsent(@CurrentUser() u: AuthenticatedUser, @Body() dto: SetWhatsAppConsentDto) {
+    return { data: await this.consent.set(u.companyId, u.id, { optIn: dto.optIn, phone: dto.phone, source: 'web_settings' }), error: null };
+  }
+
+  // Admin diagnosis: why did / didn't each project member get a given drawing change?
+  @Get('admin/drawing-events/:eventId')
+  @Roles('company_admin')
+  @ApiOperation({ summary: 'Admin: one drawing change event with every project member\u2019s in-app and WhatsApp outcome' })
+  async explainDrawingEvent(@CurrentUser() u: AuthenticatedUser, @Param('eventId') eventId: string) {
+    const result = await this.drawingEvents.explainEvent(u.companyId, eventId);
+    if (!result) throw new NotFoundException(`Drawing change event ${eventId} not found.`);
+    return { data: result, error: null };
   }
 
   @Patch(':id/acknowledge')

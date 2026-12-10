@@ -109,9 +109,19 @@ export class WhatsAppWebhookController {
       ? (status.errors?.[0]?.message ?? status.errors?.[0]?.title ?? 'WhatsApp delivery failed') : null;
 
     try {
+      // Provider callbacks can arrive out of order: sent -> delivered -> read only ever moves forward, and a
+      // provider-reported failure is final. A failure the provider reports is permanent (no re-send).
       await this.db.withTenant(companyId, sql => sql`
         UPDATE notification_whatsapp_deliveries
-        SET status = ${dbStatus}, provider_message_id = ${status.id}, last_error = ${lastError}
+        SET status = CASE
+              WHEN ${dbStatus} = 'failed' THEN 'failed'
+              WHEN status IN ('failed', 'skipped_not_configured', 'skipped_no_consent') THEN status
+              WHEN array_position(ARRAY['pending','sending','unknown','sent','delivered','read'], ${dbStatus}) >
+                   COALESCE(array_position(ARRAY['pending','sending','unknown','sent','delivered','read'], status), 0) THEN ${dbStatus}
+              ELSE status END,
+            provider_message_id = ${status.id},
+            last_error = CASE WHEN ${dbStatus} = 'failed' THEN ${lastError} ELSE last_error END,
+            permanent_failure = permanent_failure OR ${dbStatus === 'failed'}
         WHERE id = ${deliveryId} AND company_id = ${companyId}
       `);
     } catch (err) {

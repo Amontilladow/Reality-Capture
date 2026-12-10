@@ -31,6 +31,7 @@ import { SiteDrawingsModule } from './modules/site-drawings/site-drawings.module
 import { GisPrepModule } from './modules/gis-prep/gis-prep.module';
 import { EngineeringLibraryModule } from './modules/engineering-library/engineering-library.module';
 import { PrivateVaultModule } from './modules/private-vault/private-vault.module';
+import { ShareModule } from './modules/share/share.module';
 import { PlatformOwnerModule } from './common/platform-owner/platform-owner.module';
 import { TimelineModule } from './modules/timeline/timeline.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -80,13 +81,15 @@ import aiConfig from './config/ai.config';
 import emailConfig from './config/email.config';
 import whatsappConfig from './config/whatsapp.config';
 import microsoftGraphConfig from './config/microsoft-graph.config';
+import mailConfig from './config/mail.config';
+import { MailModule } from './modules/mail/mail.module';
 import gmailConfig from './config/google-gmail.config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, jwtConfig, storageConfig, redisConfig, googleCalendarConfig, aiConfig, emailConfig, whatsappConfig, microsoftGraphConfig, gmailConfig],
+      load: [appConfig, databaseConfig, jwtConfig, storageConfig, redisConfig, googleCalendarConfig, aiConfig, emailConfig, whatsappConfig, microsoftGraphConfig, gmailConfig, mailConfig],
       envFilePath: ['.env.local', '.env'],
     }),
     // A single named throttler on purpose. @nestjs/throttler v5 enforces
@@ -150,6 +153,7 @@ import gmailConfig from './config/google-gmail.config';
     PlatformOwnerModule,
     EngineeringLibraryModule,
     PrivateVaultModule,
+    ShareModule,
     TimelineModule,
     NotificationsModule,
     MessagingModule,
@@ -157,6 +161,7 @@ import gmailConfig from './config/google-gmail.config';
     SubscriptionModule,
     WorkforceModule,
     OutlookModule,
+    MailModule,
     GmailModule,
     EmailComposerModule,
     RiskModule,

@@ -1,4 +1,4 @@
-import { NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
@@ -7,6 +7,18 @@ import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-regi
 import type { SiteDrawingSharePointAdapter } from './adapters/sharepoint-adapter';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
+import { resolveIncomingRevision } from './drawing-identity';
+
+// Identity decisions are made by the central resolver (drawing-identity.ts) and are proven against a real
+// database in drawing-identity.db.spec.ts / drawing-number.db.spec.ts. These unit tests stub it and check
+// what the SERVICE does around it: size guard, hashing, mapping, notifications, orphan cleanup.
+jest.mock('./drawing-identity', () => ({ resolveIncomingRevision: jest.fn() }));
+const resolved = (o: Record<string, unknown>) => (resolveIncomingRevision as jest.Mock).mockResolvedValueOnce({
+  outcome: 'created', drawingId: 'drawing-1', revisionId: 'revision-1', currentRevisionId: 'revision-1', currentRevisionNumber: 'A',
+  storedRevisionNumber: 'A', supersededRevisionId: null, uploadedFileUnused: false, reason: 'ok', ...o,
+});
+const drawingRow = (o: Record<string, unknown> = {}) => ({ id: 'drawing-1', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW', currentIsSuperseded: false, ...o });
+const revisionRow = (o: Record<string, unknown> = {}) => ({ id: 'revision-1', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', isSuperseded: false, ...o });
 
 type WithTenantCallback = (sql: unknown) => unknown;
 
@@ -28,6 +40,23 @@ function multi(results: unknown[]) {
     return callback(sql);
   };
 }
+
+// A light register member (loadRegisterMembers projection) and its full joined row (loadDrawingRows).
+const member = (id: string, key: string, o: Record<string, unknown> = {}) => ({
+  id, numberKey: key, drawingNumber: key.toUpperCase(), createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
+  discipline: null, buildingOrZone: null, floorOrLevel: null, responsibleSubcontractor: null, currentWorkflowStatus: 'UNKNOWN',
+  currentIsSuperseded: false, currentRevisionId: `rev-${id}`, currentRevisionLabel: '00', currentRevisionCreatedAt: new Date('2026-01-01'), searchMatch: true, ...o,
+});
+const fullRow = (id: string, number: string, o: Record<string, unknown> = {}) => ({
+  id, companyId: 'company-1', projectId: 'project-1', drawingNumber: number, drawingTitle: 'T', discipline: null, buildingOrZone: null, floorOrLevel: null,
+  sourceProvider: 'internal', sourceFileId: `f-${id}`, sourceWebUrl: null, currentRevisionId: `rev-${id}`, currentWorkflowStatus: 'UNKNOWN',
+  currentIsSuperseded: false, createdBy: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+  revisionId: `rev-${id}`, revisionNumber: '00', revisionWorkflowStatus: 'UNKNOWN', sourceStatusRaw: null, issueDate: null, sourceModifiedAt: null,
+  lastVerifiedAt: null, contentHash: null, storageKey: 'k', sourceRevisionId: null, revisionSourceWebUrl: null, fileSizeBytes: 1, supersedesRevisionId: null,
+  isSuperseded: false, offlineEligibility: true, synchronizationStatus: 'NOT_APPLICABLE', uploadedBy: null, documentClassification: 'CONSTRUCTION',
+  suitabilityCode: null, extractionStatus: 'MANUAL', extractedFieldsRaw: null, importBatchId: null, reviewNotes: null,
+  revisionCreatedAt: '2026-01-01T00:00:00Z', revisionUpdatedAt: '2026-01-01T00:00:00Z', ...o,
+});
 
 describe('SiteDrawingsService', () => {
   const companyId = 'company-1';
@@ -62,39 +91,33 @@ describe('SiteDrawingsService', () => {
       regions: [], wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null,
     });
     const aiClient = { extractDrawingStructure } as unknown as AiClientService;
+    const afterCommit = jest.fn().mockResolvedValue(undefined);
     return {
-      svc: new SiteDrawingsService(db, storage, adapters, notifications, aiClient),
-      withTenant, storage, notificationsCreate: create, extractDrawingStructure,
+      svc: new SiteDrawingsService(db, storage, adapters, notifications, aiClient, { afterCommit } as never),
+      withTenant, storage, notificationsCreate: create, extractDrawingStructure, afterCommit,
     };
   }
 
   describe('addRevision', () => {
-    it('acceptance test 5: supersedes the previous current revision and updates the drawing pointer', async () => {
-      const previousRevisionId = 'revision-old';
-      const newRevisionId = 'revision-new';
-
-      const { svc, withTenant, notificationsCreate } = makeService([
+    it('acceptance test 5: a newer revision goes through the resolver, becomes current, and hands its outbox events to the worker (no direct notification)', async () => {
+      resolved({ outcome: 'revision_added', revisionId: 'revision-new', currentRevisionId: 'revision-new', supersededRevisionId: 'revision-old', storedRevisionNumber: 'C' });
+      const { svc, notificationsCreate, afterCommit } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        multi([
-          [{ id: drawingId, currentRevisionId: previousRevisionId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // SELECT drawing
-          [{ revisionNumber: 'B' }], // SELECT previous revision's number (duplicate check)
-          [{ id: newRevisionId, workflowStatus: 'APPROVED_FOR_CONSTRUCTION', isSuperseded: false }], // INSERT revision
-          [], // UPDATE previous revision -> superseded
-          [{ id: drawingId, currentRevisionId: newRevisionId, currentWorkflowStatus: 'APPROVED_FOR_CONSTRUCTION', currentIsSuperseded: false, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // UPDATE drawing
-        ]),
-        single([{ userId: 'member-1' }, { userId: userId }]), // notifyProjectMembers: SELECT project_members
+        single([drawingRow({ id: drawingId })]), // SELECT existing drawing (identity = its number)
+        multi([[drawingRow({ id: drawingId, currentRevisionId: 'revision-new', currentWorkflowStatus: 'APPROVED_FOR_CONSTRUCTION' })], [revisionRow({ id: 'revision-new', revisionNumber: 'C', workflowStatus: 'APPROVED_FOR_CONSTRUCTION' })]]),
       ]);
 
       const result = await svc.addRevision(companyId, projectId, drawingId, userId, {
         revisionNumber: 'C', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', storageKey: 'company-1/documents/project-1/key.pdf',
       });
 
-      expect(result.currentRevision?.id).toBe(newRevisionId);
-      expect(result.currentIsSuperseded).toBe(false);
-      expect(withTenant).toHaveBeenCalledTimes(3);
-      // Notified the other member, but never the actor (userId) who made the change.
-      expect(notificationsCreate).toHaveBeenCalledTimes(1);
-      expect(notificationsCreate).toHaveBeenCalledWith(companyId, expect.objectContaining({ userId: 'member-1', type: 'site_drawing_revision_added' }));
+      expect(resolveIncomingRevision).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+        projectId, drawingNumber: 'A-101', revisionNumber: 'C', origin: 'manual', sourceProvider: 'internal',
+      }));
+      expect(result.currentRevision?.id).toBe('revision-new');
+      expect(result.resolution).toMatchObject({ outcome: 'revision_added' });
+      expect(notificationsCreate).not.toHaveBeenCalled(); // the legacy direct path no longer exists
+      expect(afterCommit).toHaveBeenCalledTimes(1);
     });
 
     it('rejects a file that exceeds the size limit and deletes the orphaned upload', async () => {
@@ -107,18 +130,21 @@ describe('SiteDrawingsService', () => {
       expect(storage.deleteIfExists).toHaveBeenCalledWith('company-1/documents/project-1/key.pdf');
     });
 
-    it('rejects a revision number that matches the drawing\'s current revision, instead of silently superseding it with its own duplicate', async () => {
-      const { svc } = makeService([
-        single([{ id: projectId }]), // assertProjectBelongsToCompany
-        multi([
-          [{ id: drawingId, currentRevisionId: 'revision-old', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // SELECT drawing
-          [{ revisionNumber: 'C' }], // SELECT previous revision's number (duplicate check)
-        ]),
+    it('re-adding the same revision is a reported no-op (no error, no notification, no new revision) and the orphaned upload is removed', async () => {
+      resolved({ outcome: 'unchanged', revisionId: 'revision-1', uploadedFileUnused: true, reason: 'Identical file already stored as revision C; no duplicate revision created.' });
+      const { svc, storage, notificationsCreate } = makeService([
+        single([{ id: projectId }]), single([drawingRow({ id: drawingId })]),
+        multi([[drawingRow({ id: drawingId })], [revisionRow()]]),
       ]);
+      const out = await svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'c', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf' });
+      expect(out.resolution).toMatchObject({ outcome: 'unchanged' });
+      expect(storage.deleteIfExists).toHaveBeenCalledWith('company-1/documents/project-1/key.pdf');
+      expect(notificationsCreate).not.toHaveBeenCalled();
+    });
 
-      await expect(
-        svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'c', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf' }),
-      ).rejects.toThrow(BadRequestException);
+    it('404s for a drawing outside this project', async () => {
+      const { svc } = makeService([single([{ id: projectId }]), single([])]);
+      await expect(svc.addRevision(companyId, projectId, 'nope', userId, { revisionNumber: 'C', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf' })).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -128,31 +154,29 @@ describe('SiteDrawingsService', () => {
     it('404s when the revision does not exist on this drawing/project', async () => {
       const { svc } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        multi([[]]), // UPDATE ... RETURNING * -- nothing matched
+        multi([[], []]), // snapshot before; UPDATE ... RETURNING * -- nothing matched
       ]);
       await expect(svc.setWorkflowStatus(companyId, projectId, drawingId, revisionId, 'APPROVED', userId)).rejects.toThrow(NotFoundException);
     });
 
-    it('updates the drawing\'s own current status when this is its current revision, and notifies every other project member', async () => {
-      const { svc, withTenant, notificationsCreate } = makeService([
+    it('updates the drawing\'s own current status when this is its current revision, and hands the outbox event to the worker (no direct notification)', async () => {
+      const { svc, withTenant, notificationsCreate, afterCommit } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionId, revisionNumber: 'B', workflowStatus: 'APPROVED' }], // UPDATE revision RETURNING *
           [{ currentRevisionId: revisionId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // SELECT drawing
           [], // UPDATE site_drawings.current_workflow_status
+          [], // snapshot after (unchanged result: no event to write)
         ]),
-        single([{ userId: 'member-1' }, { userId: 'member-2' }, { userId }]), // notifyProjectMembers
       ]);
 
       const result = await svc.setWorkflowStatus(companyId, projectId, drawingId, revisionId, 'APPROVED', userId);
 
       expect(result.workflowStatus).toBe('APPROVED');
-      expect(withTenant).toHaveBeenCalledTimes(3);
-      expect(notificationsCreate).toHaveBeenCalledTimes(2); // every member except the actor
-      expect(notificationsCreate).not.toHaveBeenCalledWith(companyId, expect.objectContaining({ userId }));
-      expect(notificationsCreate).toHaveBeenCalledWith(companyId, expect.objectContaining({
-        userId: 'member-1', type: 'site_drawing_status_changed', resourceType: 'site_drawing', resourceId: drawingId,
-      }));
+      expect(withTenant).toHaveBeenCalledTimes(2);
+      expect(notificationsCreate).not.toHaveBeenCalled();
+      expect(afterCommit).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -173,26 +197,28 @@ describe('SiteDrawingsService', () => {
         // setWorkflowStatus(drawingA, revisionA)
         single([{ id: projectId }]),
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionA, revisionNumber: 'A', workflowStatus: 'APPROVED' }],
           [{ currentRevisionId: revisionA, drawingNumber: 'A-101', drawingTitle: 'Plan A' }],
           [],
+          [],
         ]),
-        single([]), // notifyProjectMembers: no other members
 
         // setWorkflowStatus(drawingB, revisionB)
         single([{ id: projectId }]),
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionB, revisionNumber: 'B', workflowStatus: 'APPROVED' }],
           [{ currentRevisionId: revisionB, drawingNumber: 'B-101', drawingTitle: 'Plan B' }],
           [],
+          [],
         ]),
-        single([]), // notifyProjectMembers: no other members
       ]);
 
       const result = await svc.bulkSetWorkflowStatus(companyId, projectId, [drawingA, drawingB], 'APPROVED', userId);
 
       expect(result).toEqual({ updated: 2, failed: 0 });
-      expect(withTenant).toHaveBeenCalledTimes(8);
+      expect(withTenant).toHaveBeenCalledTimes(6);
     });
 
     it('counts a drawing with no current revision as failed, without blocking the rest of the batch', async () => {
@@ -206,9 +232,11 @@ describe('SiteDrawingsService', () => {
 
         single([{ id: projectId }]),
         multi([
+          [], // snapshot before (drawing not yet in the outbox world)
           [{ id: revisionA, revisionNumber: 'A', workflowStatus: 'REJECTED' }],
           [{ currentRevisionId: revisionA, drawingNumber: 'A-101', drawingTitle: 'Plan A' }],
           [],
+          [], [{ ok: false }],
         ]),
         single([]),
       ]);
@@ -281,32 +309,73 @@ describe('SiteDrawingsService', () => {
       await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-x')).rejects.toThrow(NotFoundException);
     });
 
-    it('returns a short-lived (15 min) presigned URL and the revision\'s workflow status, and writes an access-audit row', async () => {
+    it('returns a short-lived (5 min) presigned URL and the revision\'s workflow status, and writes an access-audit row', async () => {
       const { svc, storage, withTenant } = makeService([
         single([{ id: projectId }]),
-        single([{ id: 'revision-1', storageKey: 'key.pdf', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', isSuperseded: false }]),
+        single([{ id: 'revision-1', drawingId: 'drawing-1', storageKey: 'key.pdf', workflowStatus: 'APPROVED_FOR_CONSTRUCTION', isSuperseded: false }]),
+        single([]), // logical-group lookup (no legacy duplicates)
         single([]), // writeAccessAudit's own withTenant call
       ]);
 
       const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1');
 
-      expect(result.expiresInSeconds).toBe(900);
+      expect(result.expiresInSeconds).toBe(300);
       expect(result.workflowStatus).toBe('APPROVED_FOR_CONSTRUCTION');
-      expect(storage.getReadUrl).toHaveBeenCalledWith('key.pdf', 900);
-      expect(withTenant).toHaveBeenCalledTimes(3);
+      expect(storage.getReadUrl).toHaveBeenCalledWith('key.pdf', 300);
+      expect(withTenant).toHaveBeenCalledTimes(4);
     });
 
-    it('allows "view" on a superseded revision (the viewer must still open it, watermarked)', async () => {
-      const { svc, storage } = makeService([
-        single([{ id: projectId }]),
-        single([{ id: 'revision-1', storageKey: 'key.pdf', workflowStatus: 'SUPERSEDED', isSuperseded: true }]),
-        single([]), // writeAccessAudit
-      ]);
+    describe('superseded revisions: view-only, watermarked, original never exposed', () => {
+      const supersededRow = { id: 'revision-1', drawingId: 'drawing-1', storageKey: 'orig/key.pdf', revisionNumber: '00', contentHash: 'abcdef0123456789ff', workflowStatus: 'SUPERSEDED', isSuperseded: true };
+      const COPY_KEY = 'company-1/derived/project-1/superseded-view-revision-1-abcdef0123456789.pdf';
+      async function realPdf(): Promise<Buffer> {
+        const { PDFDocument } = await import('pdf-lib');
+        const doc = await PDFDocument.create(); doc.addPage([600, 400]);
+        return Buffer.from(await doc.save());
+      }
 
-      const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+      it('"view" returns the URL of a separate watermarked copy, never the original file', async () => {
+        const { svc, storage } = makeService([
+          single([{ id: projectId }]), single([supersededRow]),
+          single([{ id: 'drawing-1', drawingNumber: 'A-101' }]), // drawing lookup for the watermark text
+          single([]), // writeAccessAudit
+        ]);
+        (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null); // no cached copy yet
+        (storage.download as jest.Mock).mockResolvedValue(await realPdf());
+        (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
 
-      expect(result.isSuperseded).toBe(true);
-      expect(storage.getReadUrl).toHaveBeenCalledWith('key.pdf', 900);
+        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+
+        expect(result).toMatchObject({ isSuperseded: true, watermarked: true, expiresInSeconds: 300 });
+        expect(storage.download).toHaveBeenCalledWith('orig/key.pdf');
+        expect((storage as unknown as { upload: jest.Mock }).upload).toHaveBeenCalledWith(COPY_KEY, expect.any(Buffer), 'application/pdf');
+        expect(storage.getReadUrl).toHaveBeenCalledTimes(1);
+        expect(storage.getReadUrl).toHaveBeenCalledWith(COPY_KEY, 300);
+        expect(storage.getReadUrl).not.toHaveBeenCalledWith('orig/key.pdf', expect.anything()); // the original is never signed
+      });
+
+      it('reuses an already generated watermarked copy', async () => {
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([supersededRow]), single([])]);
+        (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(1234);
+        await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+        expect(storage.download).not.toHaveBeenCalled();
+        expect(storage.getReadUrl).toHaveBeenCalledWith(COPY_KEY, 300);
+      });
+
+      it('fails closed (503) when the watermarked copy cannot be produced: the original is NOT served instead', async () => {
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([supersededRow]), single([{ id: 'drawing-1', drawingNumber: 'A-101' }])]);
+        (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+        (storage.download as jest.Mock).mockResolvedValue(Buffer.from('this is not a pdf'));
+        await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view')).rejects.toThrow(ServiceUnavailableException);
+        expect(storage.getReadUrl).not.toHaveBeenCalled();
+      });
+
+      it('a CURRENT revision still gets its original, un-watermarked file', async () => {
+        const { svc, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([]), single([])]);
+        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+        expect(result).toMatchObject({ isSuperseded: false, watermarked: false, expiresInSeconds: 300 });
+        expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
+      });
     });
 
     it('blocks "download" on a superseded revision -- master spec section 8, enforced server-side', async () => {
@@ -464,56 +533,39 @@ describe('SiteDrawingsService', () => {
     // stripping kept the Excel export working. normalizeFilters() fixes
     // this at the one place both callers go through.
     it('treats every empty-string filter as "no filter", not a literal empty match', async () => {
-      let capturedArgs: unknown[] = [];
-      const captureMainQuery = (callback: WithTenantCallback) => {
-        const sql = Object.assign(
-          (...args: unknown[]) => { capturedArgs = args; return Promise.resolve([]); },
-          { json: (v: unknown) => v },
-        );
-        return callback(sql);
-      };
       const { svc } = makeService([
-        single([{ id: projectId }]), // assertProjectBelongsToCompany
-        captureMainQuery,
+        single([{ id: projectId }]),
+        multi([[member('d1', 'a-1'), member('d2', 'a-2')], [fullRow('d1', 'A-1'), fullRow('d2', 'A-2')]]),
       ]);
-
-      await svc.listDrawings(companyId, projectId, {
+      const out = await svc.listDrawings(companyId, projectId, {
         search: '', discipline: '  ', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined,
       });
-
-      // Tagged-template call shape: [strings, projectId, search(IS NULL check),
-      // search(tsquery fallback, unused once IS NULL is true), discipline(IS NULL),
-      // discipline(compare), buildingOrZone(IS NULL), buildingOrZone(compare),
-      // floorOrLevel(IS NULL), floorOrLevel(compare), responsibleSubcontractor(IS NULL),
-      // responsibleSubcontractor(compare), workflowStatus(IS NULL), workflowStatus(compare),
-      // perPage, offset]
-      expect(capturedArgs[2]).toBeNull(); // search IS NULL check
-      expect(capturedArgs[4]).toBeNull(); // discipline IS NULL check (whitespace-only also normalized)
-      expect(capturedArgs[5]).toBeNull(); // discipline compare
-      expect(capturedArgs[6]).toBeNull(); // buildingOrZone IS NULL check
-      expect(capturedArgs[8]).toBeNull(); // floorOrLevel IS NULL check
-      expect(capturedArgs[10]).toBeNull(); // responsibleSubcontractor IS NULL check
-      expect(capturedArgs[12]).toBeNull(); // workflowStatus IS NULL check
+      expect(out.total).toBe(2);
+      expect(out.data).toHaveLength(2);
     });
 
     it('still applies a real, non-empty filter value', async () => {
-      let capturedArgs: unknown[] = [];
-      const captureMainQuery = (callback: WithTenantCallback) => {
-        const sql = Object.assign(
-          (...args: unknown[]) => { capturedArgs = args; return Promise.resolve([]); },
-          { json: (v: unknown) => v },
-        );
-        return callback(sql);
-      };
       const { svc } = makeService([
         single([{ id: projectId }]),
-        captureMainQuery,
+        multi([[member('d1', 'a-1', { discipline: 'Structural' }), member('d2', 'a-2', { discipline: 'Architectural' })], [fullRow('d1', 'A-1', { discipline: 'Structural' })]]),
       ]);
+      const out = await svc.listDrawings(companyId, projectId, { discipline: 'Structural' });
+      expect(out.total).toBe(1);
+      expect(out.data.map((d) => d.drawingNumber)).toEqual(['A-1']);
+    });
 
-      await svc.listDrawings(companyId, projectId, { discipline: 'Structural' });
-
-      expect(capturedArgs[4]).toBe('Structural'); // discipline IS NULL check -- not null, so the real comparison runs
-      expect(capturedArgs[5]).toBe('Structural'); // discipline compare value
+    it('lists one row per logical drawing when a legacy register holds several rows for one number', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        multi([
+          [member('old', 'sd-5729', { currentRevisionLabel: '00' }), member('new', 'sd-5729', { currentRevisionLabel: '01' })],
+          [fullRow('new', 'SD-5729', { revisionNumber: '01' })],
+        ]),
+      ]);
+      const out = await svc.listDrawings(companyId, projectId, {});
+      expect(out.total).toBe(1);
+      expect(out.data[0].id).toBe('new');
+      expect(out.data[0].consolidatedRecordCount).toBe(2);
     });
   });
 
@@ -540,7 +592,8 @@ describe('SiteDrawingsService', () => {
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
           [{ name: 'M4 Tower', code: 'M4T' }], // project lookup
-          [drawingRow], // the register query (every matching row, no LIMIT/OFFSET)
+          [member(drawingId, 'a-101')], // light register members, grouped per logical drawing
+          [drawingRow], // the representatives' full rows (every matching drawing, no LIMIT/OFFSET)
         ]),
       ]);
 
@@ -552,65 +605,43 @@ describe('SiteDrawingsService', () => {
   });
 
   describe('registerDrawing', () => {
-    it('resolves originator/subcontractor from the project\'s org mapping when the caller left them blank', async () => {
-      const { svc, withTenant, notificationsCreate } = makeService([
-        single([{ id: projectId }]), // assertUploadedSizeWithinLimit -> getObjectSize doesn't call withTenant; this is assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
-        multi([
-          [{ pattern: 'A-', organizationName: 'Acme Consultants', role: 'originator' }], // resolveOrgMapping SELECT
-          [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing
-          [{ id: 'revision-1', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW' }], // INSERT revision
-          [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW' }], // UPDATE drawing (RETURNING *)
-        ]),
-        single([{ userId }, { userId: 'member-2' }]), // notifyProjectMembers: SELECT project members
+    const dto = { drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW' as const, storageKey: 'company-1/documents/project-1/key.pdf' };
+
+    it('a new drawing is created through the resolver; announcing it is the outbox worker job, never a direct call', async () => {
+      resolved({ outcome: 'created' });
+      const { svc, notificationsCreate, afterCommit } = makeService([
+        single([{ id: projectId }]), multi([[drawingRow({ id: drawingId })], [revisionRow()]]),
       ]);
-
-      await svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
-      });
-
-      expect(withTenant).toHaveBeenCalledTimes(5);
-      // The project team hears about the new drawing; the uploader doesn't.
-      expect(notificationsCreate).toHaveBeenCalledTimes(1);
-      expect(notificationsCreate).toHaveBeenCalledWith(companyId, expect.objectContaining({
-        userId: 'member-2', type: 'site_drawing_added', category: 'drawing',
-        title: 'New drawing A-101: Ground Floor Plan (revision A)', resourceType: 'site_drawing', resourceId: drawingId,
-      }));
+      const out = await svc.registerDrawing(companyId, projectId, userId, dto);
+      expect(out.resolution).toMatchObject({ outcome: 'created' });
+      expect(notificationsCreate).not.toHaveBeenCalled();
+      expect(afterCommit).toHaveBeenCalledWith(companyId, null);
     });
 
-    it('lets an explicit originator/subcontractor on the DTO win over any org mapping', async () => {
-      const { svc, withTenant } = makeService([
-        single([{ id: projectId }]),
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([]), // checkDrawingNumberExists's own SELECT -- no existing drawing with this number
-        multi([
-          [{ id: drawingId, drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' }], // INSERT drawing (no mapping lookup -- both fields were explicit)
-          [{ id: 'revision-1', workflowStatus: 'UNDER_REVIEW' }],
-          [{ id: drawingId, currentRevisionId: 'revision-1', currentWorkflowStatus: 'UNDER_REVIEW' }],
-        ]),
-        single([]), // notifyProjectMembers: SELECT project members (none)
-      ]);
-
-      await svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
-        originator: 'Hand-typed Consultant', responsibleSubcontractor: 'Hand-typed Sub',
-      });
-
-      // No resolveOrgMapping SELECT issued -- confirmed by the exact 3-statement multi() above being consumed without a 4th step.
-      expect(withTenant).toHaveBeenCalledTimes(5);
+    it('passes explicit originator/subcontractor to the resolver (they win over any org mapping)', async () => {
+      resolved({ outcome: 'created' });
+      const { svc } = makeService([single([{ id: projectId }]), multi([[drawingRow({ id: drawingId })], [revisionRow()]])]);
+      await svc.registerDrawing(companyId, projectId, userId, { ...dto, originator: 'Hand-typed Consultant', responsibleSubcontractor: 'Hand-typed Sub' });
+      expect(resolveIncomingRevision).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ originator: 'Hand-typed Consultant', responsibleSubcontractor: 'Hand-typed Sub' }));
     });
 
-    it('rejects a drawing number already used by another drawing in this project', async () => {
-      const { svc } = makeService([
-        single([{ id: projectId }]), // assertUploadedSizeWithinLimit's own assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([{ id: 'other-drawing', drawingTitle: 'Some Other Title' }]), // an existing drawing already has this number
+    it('a number that already exists is NOT a 409: the file is resolved against the existing drawing as a revision', async () => {
+      resolved({ outcome: 'revision_added', drawingId, revisionId: 'revision-2', currentRevisionId: 'revision-2' });
+      const { svc, notificationsCreate } = makeService([
+        single([{ id: projectId }]), multi([[drawingRow({ id: drawingId, currentRevisionId: 'revision-2' })], [revisionRow({ id: 'revision-2', revisionNumber: 'B' })]]),
       ]);
+      const out = await svc.registerDrawing(companyId, projectId, userId, { ...dto, revisionNumber: 'B' });
+      expect(out.id).toBe(drawingId);
+      expect(out.resolution).toMatchObject({ outcome: 'revision_added' });
+      expect(notificationsCreate).not.toHaveBeenCalled();
+    });
 
-      await expect(svc.registerDrawing(companyId, projectId, userId, {
-        drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', revisionNumber: 'A', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/key.pdf',
-      })).rejects.toThrow(ConflictException);
+    it('a conflict is reported to the caller and stays quiet for the team', async () => {
+      resolved({ outcome: 'conflict', storedRevisionNumber: 'A-v2', reason: 'needs review' });
+      const { svc, notificationsCreate } = makeService([single([{ id: projectId }]), multi([[drawingRow()], [revisionRow()]])]);
+      const out = await svc.registerDrawing(companyId, projectId, userId, dto);
+      expect(out.resolution).toMatchObject({ outcome: 'conflict', storedRevisionNumber: 'A-v2' });
+      expect(notificationsCreate).not.toHaveBeenCalled();
     });
   });
 
@@ -632,10 +663,9 @@ describe('SiteDrawingsService', () => {
     it('corrects drawingNumber/drawingTitle and the current revision\'s own revisionNumber in one call', async () => {
       const { svc, withTenant } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([]), // checkDrawingNumberExists's own SELECT -- no OTHER drawing has this number
         multi([
           [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'PR-169', drawingTitle: 'SE45_01' }], // SELECT drawing
+          [], [], // claimDrawingNumber: advisory lock + SELECT (no OTHER drawing has this number)
           [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731', drawingTitle: 'Drainage Layout' }], // UPDATE drawing RETURNING *
           [{ id: 'revision-1', revisionNumber: '02' }], // UPDATE revision RETURNING *
         ]),
@@ -647,17 +677,20 @@ describe('SiteDrawingsService', () => {
 
       expect(result.drawingNumber).toBe('M19-M4C-C0-PW-AX-SD-05731');
       expect(result.currentRevision?.revisionNumber).toBe('02');
-      expect(withTenant).toHaveBeenCalledTimes(4);
+      expect(withTenant).toHaveBeenCalledTimes(2);
     });
 
     it('rejects changing drawingNumber to one already used by ANOTHER drawing in this project', async () => {
       const { svc } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
-        single([{ id: projectId }]), // assertDrawingNumberAvailable -> checkDrawingNumberExists's own assertProjectBelongsToCompany
-        single([{ id: 'other-drawing', drawingTitle: 'Some Other Title' }]), // another drawing already has this number
+        multi([
+          [{ id: drawingId, currentRevisionId: 'revision-1', drawingNumber: 'PR-169', drawingTitle: 'SE45_01' }], // SELECT drawing
+          [], // claimDrawingNumber: advisory lock
+          [{ id: 'other-drawing', drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731', drawingTitle: 'Some Other Title' }], // another drawing holds it
+        ]),
       ]);
 
-      await expect(svc.updateDrawing(companyId, projectId, drawingId, { drawingNumber: 'M19-M4C-C0-PW-AX-SD-05731' }))
+      await expect(svc.updateDrawing(companyId, projectId, drawingId, { drawingNumber: ' m19-m4c-c0-pw-ax-sd-05731 ' }))
         .rejects.toThrow(ConflictException);
     });
 
@@ -710,11 +743,18 @@ describe('SiteDrawingsService', () => {
   });
 
   describe('getDashboardStats', () => {
-    it('returns register summary counts for the Hub landing dashboard', async () => {
+    it('counts LOGICAL drawings (not records) for the Hub landing dashboard', async () => {
+      const now = new Date();
       const { svc } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
-          [{ total: '10', currentAuthorized: '4', superseded: '3', underReview: '2', newlyReceived: '1', requiringAttention: '1' }],
+          [
+            member('a', 'k1', { currentWorkflowStatus: 'APPROVED', createdAt: now }),
+            member('b', 'k2', { currentWorkflowStatus: 'UNDER_REVIEW' }),
+            member('c', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentIsSuperseded: true, currentRevisionLabel: '01' }),
+            // a legacy duplicate of k3: still ONE logical drawing
+            member('c-old', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentRevisionLabel: '00' }),
+          ],
           [{ recentRevisionActivity: '5' }],
         ]),
       ]);
@@ -722,7 +762,7 @@ describe('SiteDrawingsService', () => {
       const stats = await svc.getDashboardStats(companyId, projectId);
 
       expect(stats).toEqual({
-        total: 10, currentAuthorized: 4, superseded: 3, underReview: 2, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
+        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
       });
     });
   });

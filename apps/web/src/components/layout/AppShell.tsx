@@ -23,6 +23,7 @@ import { logout as apiLogout } from '../../lib/auth.api';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
+import { getMailStatus } from '../../lib/mail.api';
 import { applyOwnerNav } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 import { NotificationBell } from './NotificationBell';
@@ -41,6 +42,8 @@ interface NavItem {
   /** Animated version of the icon, played when the row is hovered or focused. */
   anim?: Animation;
   to: string;
+  /** Absolute path outside the base path (e.g. /mail). */
+  href?: string;
   label: string;
   icon: (props: { className?: string }) => JSX.Element;
   end?: boolean;
@@ -86,6 +89,8 @@ const NAV_GROUPS: NavGroup[] = [
   },
   MY_WORKSPACE_GROUP,
 ];
+
+const MAIL_NAV_ITEM: NavItem = { to: 'mail', href: '/mail', label: 'Mail', icon: IconMail };
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
 // they're reachable from inside a project too. Every user connects their
@@ -251,7 +256,12 @@ export function AppShell() {
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const ownerStatus = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
   const effectiveProjectNavGroups = isSubcontractor ? SUBCONTRACTOR_NAV_GROUPS : applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP);
-  const companyNavGroups = applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP);
+  // Mail Centre: the link appears only while the API reports the feature as enabled (it answers 404 otherwise).
+  const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
+  const baseGroups = mailStatus.data?.enabled
+    ? NAV_GROUPS.map((g) => (g.id === 'workspace' ? { ...g, items: [...g.items, MAIL_NAV_ITEM] } : g))
+    : NAV_GROUPS;
+  const companyNavGroups = applyOwnerNav(baseGroups, ownerStatus.data, OWNER_GROUP);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
@@ -407,10 +417,12 @@ function ProjectProfileLines({ projectId, name, fallbackRole }: { projectId: str
   const { roleLabel, orgSlotLabel } = useProjectContext(projectId);
   return (
     <>
-      <ProfileName name={name} role={fallbackRole ?? roleLabel} />
+      {/* On a project, the badge is the person's organization on THIS project when one is recorded; their company
+          title (which decides what they may do) stays visible as its own line, so neither hides the other. */}
+      <ProfileName name={name} role={orgSlotLabel ?? fallbackRole ?? roleLabel} />
+      {orgSlotLabel && fallbackRole && <div className="text-xs text-ink-500 truncate">Company title: {fallbackRole}</div>}
       {roleLabel && <div className="text-xs text-ink-500 truncate">{roleLabel} on this project</div>}
       <ProjectSwitcher projectId={projectId} />
-      {orgSlotLabel && <div className="text-xs text-ink-500 truncate">{orgSlotLabel}</div>}
     </>
   );
 }
@@ -435,18 +447,17 @@ function ProfileName({ name, role }: { name: string; role?: string }) {
 // one-line hint, so it reads as a link to the help pages. (It replaces an
 // image-and-panel "notice" card that read like a rendering glitch, and the
 // plain Help row it duplicated.)
-function HelpCard() {
+export function HelpCard() {
   return (
     <WithAnimatedIcon animation={aBook} size={20} interaction="hover-replay">
       {(ev, icon) => (
-        <NavLink
-          to="/projects/help"
+        <a
+          href="/projects/help"
+          target="_blank"
+          rel="noopener noreferrer"
           {...ev}
-          className={({ isActive }) =>
-            `group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors ${
-              isActive ? 'border-signal/60 bg-signal/10' : 'border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10'
-            }`
-          }
+          title="Opens Help & training in a new tab"
+          className="group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10"
         >
           <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-signal text-on-signal">{icon}</span>
           <span className="min-w-0 flex-1">
@@ -454,7 +465,7 @@ function HelpCard() {
             <span className="block text-xs text-ink-500 truncate">Guides and videos</span>
           </span>
           <IconChevron className="w-4 h-4 -rotate-90 text-ink-500 group-hover:text-ink-100 group-hover:translate-x-1 transition motion-reduce:transition-none" />
-        </NavLink>
+        </a>
       )}
     </WithAnimatedIcon>
   );
@@ -530,7 +541,7 @@ const useNavOpenStore = create<{ open: Set<string>; set: (id: string, isOpen: bo
 }));
 
 function isItemActive(pathname: string, basePath: string, item: NavItem): boolean {
-  const target = item.to ? `${basePath}/${item.to}` : basePath;
+  const target = item.href ?? (item.to ? `${basePath}/${item.to}` : basePath);
   const path = pathname.replace(/\/+$/, '');
   return item.end ? path === target : path === target || path.startsWith(`${target}/`);
 }
@@ -551,7 +562,7 @@ function NavTree({ groups, basePath }: { groups: NavGroup[]; basePath: string })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, basePath]);
 
-  const href = (item: NavItem) => (item.to ? `${basePath}/${item.to}` : basePath);
+  const href = (item: NavItem) => item.href ?? (item.to ? `${basePath}/${item.to}` : basePath);
 
   return (
     <div className="space-y-0">
