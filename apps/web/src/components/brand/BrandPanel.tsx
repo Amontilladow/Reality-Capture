@@ -42,7 +42,7 @@ export function BrandPanel({ className = '', showThemeToggle = true }: { classNa
 
       {/* Theme toggle in the panel's top-right corner, on a light disc. */}
       {showThemeToggle && (
-        <div className="absolute top-5 right-5 w-14 h-14 rounded-full bg-base-950 flex items-center justify-center">
+        <div className="absolute z-10 top-5 right-5 w-14 h-14 rounded-full bg-base-950 flex items-center justify-center">
           <ThemeToggle />
         </div>
       )}
