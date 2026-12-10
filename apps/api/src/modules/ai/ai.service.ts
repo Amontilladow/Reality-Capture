@@ -105,6 +105,7 @@ const TOOL_CATALOG: ToolDefinition[] = [
   { name: 'getOpenSnags', description: 'List of open snag/punch-list items on this project.' },
   { name: 'getSnagDetails', description: 'Full details of the specific snag item the user is currently viewing in the app.' },
   { name: 'getFloorPlanDetails', description: 'Listing of the current drawings/floor plans for this project, per level. Not for counting changes.' },
+  { name: 'getSiteDrawings', description: 'The project drawing register (Drawings page / Site Drawing Hub): total number of drawings, count per workflow/review status, and each drawing with number, title, discipline, level, revision and status. Use for "how many drawings", "which drawings are under review / approved", "list drawings".' },
   { name: 'getDrawingChanges', description: 'How many drawings were revised or newly added (today, last 7 days, last 30 days, all time), per level, plus the most recent revisions with revision from/to. Use for "how many drawings changed / were revised / were updated / are new" questions.' },
   { name: 'getRiskSummary', description: "Executive summary of this project's risk posture." },
   { name: 'getHighRiskIssues', description: 'The highest-scoring risk items on this project.' },
@@ -163,7 +164,7 @@ function routeIntent(question: string, ctx: AssistantContext): Intent {
     // Counting / "what changed" questions need the revision history; plain
     // "which drawings cover level 3?" keeps the current-drawings listing.
     const asksAboutChange = /\b(chang\w*|revis\w*|updat\w*|modif\w*|amend\w*|new|upload\w*|how many|count|number of|latest|recent\w*)\b/.test(q);
-    tools.push(asksAboutChange ? 'getDrawingChanges' : 'getFloorPlanDetails');
+    tools.push('getSiteDrawings', asksAboutChange ? 'getDrawingChanges' : 'getFloorPlanDetails');
   }
   if (/\boverdue\b/.test(q)) tools.push('getOverdueItems');
   if (/\bprogress\b/.test(q)) tools.push('getProgressSummary');
@@ -434,6 +435,7 @@ export class AiService {
         case 'getOpenInspections': return await this.tools.getOpenInspections(ctx);
         case 'getOpenSnags': return await this.tools.getOpenSnags(ctx);
         case 'getSnagDetails': return ctx.currentResourceId ? await this.tools.getSnagDetails(ctx, ctx.currentResourceId) : await this.tools.getOpenSnags(ctx);
+        case 'getSiteDrawings': return await this.tools.getSiteDrawings(ctx);
         case 'getFloorPlanDetails': return await this.tools.getFloorPlanDetails(ctx);
         case 'getDrawingChanges': return await this.tools.getDrawingChanges(ctx);
         case 'getRiskSummary': return await this.tools.getRiskSummary(ctx);

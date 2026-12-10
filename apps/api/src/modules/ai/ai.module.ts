@@ -7,6 +7,7 @@ import { ProgressReportsModule } from '../progress-reports/progress-reports.modu
 import { DocumentsModule } from '../documents/documents.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { DrawingsModule } from '../drawings/drawings.module';
+import { SiteDrawingsModule } from '../site-drawings/site-drawings.module';
 import { AiClientModule } from '../ai-client/ai-client.module';
 import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
@@ -29,7 +30,7 @@ import { QaModule } from '../qa/qa.module';
 @Module({
   imports: [
     RfisModule, IssuesModule, SnaggingModule, RiskModule,
-    ProgressReportsModule, DocumentsModule, ProjectsModule, DrawingsModule, AiClientModule,
+    ProgressReportsModule, DocumentsModule, ProjectsModule, DrawingsModule, SiteDrawingsModule, AiClientModule,
     ProvidersModule, AiConnectionsModule, QaqcModule, SubmittalsModule, TransmittalsModule, QaModule,
     AiUsageModule,
   ],
