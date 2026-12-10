@@ -70,7 +70,7 @@ export class AnthropicProvider implements AIProvider {
         max_tokens: 10,
         messages: [{
           role: 'user',
-          content: `Answer with exactly one word, ALLOW or BLOCK: is this question about a construction/engineering project management platform's own data (projects, RFIs, issues, snagging, risk, progress, documents)? Question: "${question}"`,
+          content: `Answer with exactly one word, ALLOW or BLOCK: is this question about a construction/engineering project management platform's own data (projects, RFIs, NCRs, issues, snagging, drawings, submittals, transmittals, inspections, risk, progress, documents, reports)? Question: "${question}"`,
         }],
       });
       const block = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text');

@@ -84,7 +84,7 @@ function makeService(opts: {
     siteRole as unknown as SiteRoleService,
     config as unknown as ConfigService,
   );
-  return { svc, usage, tools, provider, aiConnections, siteRole };
+  return { svc, usage, tools, provider, aiConnections, siteRole, providerFactory };
 }
 
 describe('AiService.ask', () => {
@@ -285,6 +285,27 @@ describe('AiService — weak domain-guard matches get a second opinion', () => {
     expect(provider.generateResponse).not.toHaveBeenCalled();
     expect(usage.checkAndReserve).not.toHaveBeenCalled(); // never reaches quota: blocked before it
     expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'blocked', blockReason: 'weak_match_failed_classification' }));
+  });
+
+  it('falls back to the user\'s own connected provider when the platform provider is not configured', async () => {
+    const { svc, aiConnections, providerFactory, provider } = makeService();
+    providerFactory.getProvider.mockImplementation(() => { throw new Error('CUSTOM_OPENAI_API_KEY is not set.'); });
+    const byo = { ...provider, classifyRequest: jest.fn().mockResolvedValue({ inDomain: true }) };
+    aiConnections.getProviderForUser.mockResolvedValue(byo);
+
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
+
+    expect(byo.classifyRequest).toHaveBeenCalledWith('What building is this for?');
+    expect(result.blocked).toBeUndefined();
+  });
+
+  it('still blocks when the platform provider is unavailable and the user has no connected provider', async () => {
+    const { svc, providerFactory } = makeService();
+    providerFactory.getProvider.mockImplementation(() => { throw new Error('CUSTOM_OPENAI_API_KEY is not set.'); });
+
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
+
+    expect(result.blocked).toBe(true);
   });
 
   it('fails closed (blocks) when classifyRequest() itself errors, rather than letting the question through', async () => {
