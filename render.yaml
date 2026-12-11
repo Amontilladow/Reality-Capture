@@ -85,7 +85,7 @@ services:
       # Separate Entra app registration from MICROSOFT_OAUTH_* (needs delegated Mail.ReadWrite, Mail.Send,
       # offline_access, openid, email, profile). See docs/mail-centre.md.
       - key: MAIL_CENTRE_ENABLED
-        value: "false"
+        value: "true"
       - key: MAIL_MICROSOFT_CLIENT_ID
         sync: false
       - key: MAIL_MICROSOFT_CLIENT_SECRET
