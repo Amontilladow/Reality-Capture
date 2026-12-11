@@ -11,3 +11,10 @@ describe('notificationRoute for drawings', () => {
     expect(notificationRoute('site_drawing_import_batch', 'p1', 'b1')).toBe('/projects/p1/site-drawings');
   });
 });
+
+describe('notificationRoute for personal tasks', () => {
+  it('opens My tasks with the item highlighted, with or without a project', () => {
+    expect(notificationRoute('user_task', '', 't1')).toBe('/projects/my-tasks?task=t1');
+    expect(notificationRoute('user_task', 'p1', 't1')).toBe('/projects/my-tasks?task=t1');
+  });
+});
