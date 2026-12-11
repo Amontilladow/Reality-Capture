@@ -272,24 +272,24 @@ export function IssueDetail({
 
   // Progress, as a vertical list: used in the side rail on desktop.
   const stepperVertical = ISSUE_STATUS_FLOW.includes(issue.status) ? (
-    <section className="panel p-5" aria-label="Lifecycle progress">
-      <div className="flex items-center justify-between mb-3">
+    <section className="panel p-6" aria-label="Lifecycle progress">
+      <div className="flex items-center justify-between mb-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Progress</h2>
         <span className="text-xs text-ink-500">Automatic</span>
       </div>
-      <ol className="space-y-3">
+      <ol className="space-y-4">
         {ISSUE_STATUS_FLOW.filter((x) => x !== 'closed').map((st) => {
           const idx = ISSUE_STATUS_FLOW.indexOf(st);
           const state = idx < currentStepIdx ? 'done' : idx === currentStepIdx ? 'now' : 'next';
           return (
-            <li key={st} className="flex items-center gap-3" aria-current={state === 'now' ? 'step' : undefined}>
+            <li key={st} className="flex items-center gap-4" aria-current={state === 'now' ? 'step' : undefined}>
               <span className={`h-3 w-3 rounded-full shrink-0 ${state === 'done' ? 'bg-ok' : state === 'now' ? (issue.status === 'pending_verification' ? 'bg-warn' : 'bg-signal') : 'bg-ink-100/15'}`} />
               <span className={`text-sm ${state === 'now' ? 'text-ink-100 font-semibold' : state === 'done' ? 'text-ink-300' : 'text-ink-500'}`}>{STATUS_LABELS[st]}</span>
             </li>
           );
         })}
       </ol>
-      {issue.status === 'reopened' && <p className="mt-3 text-xs text-danger">Reopened: it goes back to the assignee.</p>}
+      {issue.status === 'reopened' && <p className="mt-4 text-xs text-danger">Reopened: it goes back to the assignee.</p>}
     </section>
   ) : null;
 
@@ -302,16 +302,16 @@ export function IssueDetail({
   // C. Assignment and accountability. Forward is a visible button here and in the header.
   const assignmentHistory = (activitiesQuery.data ?? []).filter((a) => ['assigned', 'forward', 'first_opened'].includes(a.activityType));
   const assignmentCard = (
-    <section className="panel p-5 space-y-4" aria-label="Assignment and accountability">
-      <div className="flex items-center justify-between gap-3">
+    <section className="panel p-6 space-y-4" aria-label="Assignment and accountability">
+      <div className="flex items-center justify-between gap-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Who is responsible</h2>
         {canForward && <button onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
       </div>
-      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-3">
+      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
         <div className="text-eyebrow text-ink-500">Current responsible person</div>
         <div className="text-sm font-semibold text-ink-100">{issue.assignedToName ?? 'Not assigned'}</div>
       </div>
-      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-3">
+      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
         <div className="text-eyebrow text-ink-500">Creator (sole verifier, cannot be transferred)</div>
         <div className="text-sm font-semibold text-ink-100">{creatorName}</div>
       </div>
@@ -423,11 +423,11 @@ export function IssueDetail({
       </header>
 
       {banner && (
-        <section className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${bannerClass}`} aria-live="polite">
+        <section className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${bannerClass}`} aria-live="polite">
           <div className="min-w-0">
             <div className="text-eyebrow font-semibold uppercase tracking-wider text-ink-300">{banner.eyebrow}</div>
-            <div className="text-sm sm:text-base font-semibold text-ink-100 mt-0.5">{banner.text}</div>
-            {showCreatorOnly && !va?.canVerify && issue.status !== 'reopened' && <div className="text-xs text-ink-300 mt-1">Only {creatorName} can mark this resolved.</div>}
+            <div className="text-sm sm:text-base font-semibold text-ink-100 mt-2">{banner.text}</div>
+            {showCreatorOnly && !va?.canVerify && issue.status !== 'reopened' && <div className="text-xs text-ink-300 mt-2">Only {creatorName} can mark this resolved.</div>}
           </div>
           {banner.action && banner.run && <AnimatedButton animation={aNext} onClick={banner.run} className="btn-primary shrink-0">{banner.action}</AnimatedButton>}
         </section>
@@ -437,28 +437,28 @@ export function IssueDetail({
       {canForward && forwardOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
           <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="px-5 py-4 border-b border-ink-100/10 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-ink-100/10 flex items-center justify-between">
               <h2 id="forward-title" className="text-base font-semibold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
               <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>
             </div>
-            <div className="p-5 space-y-4 overflow-y-auto">
-              <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-3 text-xs space-y-1.5">
-                <div className="flex justify-between gap-3"><dt className="text-ink-500">Current assignee</dt><dd className="text-ink-100 font-semibold">{issue.assignedToName ?? 'Not assigned'}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-ink-500">Creator (unchanged)</dt><dd className="text-ink-100">{creatorName}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-ink-500">Status (kept)</dt><dd className="text-ink-100">{STATUS_LABELS[issue.status]}</dd></div>
+            <div className="p-6 space-y-4 overflow-y-auto">
+              <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-xs space-y-2">
+                <div className="flex justify-between gap-4"><dt className="text-ink-500">Current assignee</dt><dd className="text-ink-100 font-semibold">{issue.assignedToName ?? 'Not assigned'}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-ink-500">Creator (unchanged)</dt><dd className="text-ink-100">{creatorName}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-ink-500">Status (kept)</dt><dd className="text-ink-100">{STATUS_LABELS[issue.status]}</dd></div>
               </dl>
               <div>
-                <label htmlFor="fwd-filter" className="block text-xs font-semibold text-ink-300 mb-1.5">New assignee</label>
+                <label htmlFor="fwd-filter" className="block text-xs font-semibold text-ink-300 mb-2">New assignee</label>
                 <input id="fwd-filter" className="field-input" placeholder="Filter by name or email…" value={memberFilter} onChange={(e) => setMemberFilter(e.target.value)} />
               </div>
-              <ul className="space-y-1.5 max-h-52 overflow-y-auto" role="radiogroup" aria-label="New assignee">
+              <ul className="space-y-2 max-h-52 overflow-y-auto" role="radiogroup" aria-label="New assignee">
                 {members
                   .filter((m) => m.userId !== issue.assignedTo)
                   .filter((m) => `${memberLabel(m)} ${m.email ?? ''}`.toLowerCase().includes(memberFilter.trim().toLowerCase()))
                   .map((m) => (
                     <li key={m.userId}>
                       <button type="button" role="radio" aria-checked={forwardTo === m.userId} onClick={() => setForwardTo(m.userId)}
-                        className={`w-full min-h-[44px] px-3 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-signal bg-signal/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
+                        className={`w-full min-h-[44px] px-4 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-signal bg-signal/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
                         <span className="truncate">{memberLabel(m)}</span>
                         <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-signal bg-signal' : 'border-ink-500'}`} />
                       </button>
@@ -466,12 +466,12 @@ export function IssueDetail({
                   ))}
               </ul>
               <div>
-                <label htmlFor="fwd-note" className="block text-xs font-semibold text-ink-300 mb-1.5">Why are you forwarding it? (kept in the history)</label>
+                <label htmlFor="fwd-note" className="block text-xs font-semibold text-ink-300 mb-2">Why are you forwarding it? (kept in the history)</label>
                 <textarea id="fwd-note" rows={2} className="field-input" placeholder="Optional note…" value={forwardComment} onChange={(e) => setForwardComment(e.target.value)} />
               </div>
               {forwardMutation.isError && <p className="field-error">{apiErrorMessage(forwardMutation.error)}</p>}
             </div>
-            <div className="px-5 py-4 border-t border-ink-100/10 flex justify-end gap-2">
+            <div className="px-6 py-4 border-t border-ink-100/10 flex justify-end gap-2">
               <button onClick={() => setForwardOpen(false)} className="btn-secondary">Cancel</button>
               <AnimatedButton animation={aSend} onClick={() => forwardMutation.mutate()} disabled={!forwardTo || forwardMutation.isPending} className="btn-primary">
                 {forwardMutation.isPending ? 'Forwarding…' : 'Confirm forward'}
@@ -518,7 +518,7 @@ export function IssueDetail({
                 <span>Rejected by {latestRejection.performedByName ?? creatorName}</span>
                 <span className="font-normal normal-case text-ink-300">{formatDateTime(latestRejection.createdAt)}</span>
               </div>
-              <p className="mt-1.5 text-sm font-medium text-ink-100 whitespace-pre-line">{latestRejection.content}</p>
+              <p className="mt-2 text-sm font-medium text-ink-100 whitespace-pre-line">{latestRejection.content}</p>
             </div>
           )}
           <p className="text-sm text-ink-300">Describe what was done to fix this. Attach completion photos under Evidence below, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
@@ -533,14 +533,14 @@ export function IssueDetail({
 
       {/* Read-only record of the closure loop, for everyone who has nothing to do. */}
       {!canSubmit && !canVerify && latestCorrective && (
-        <section className="panel p-6 space-y-3" aria-label="Corrective action record">
-          <div className="flex items-center justify-between gap-3">
+        <section className="panel p-6 space-y-4" aria-label="Corrective action record">
+          <div className="flex items-center justify-between gap-4">
             <h2 className="text-base font-semibold text-ink-100">Corrective action record</h2>
             <span className="text-xs text-ink-500">{issue.status === 'resolved' ? 'Verified' : issue.status === 'pending_verification' ? 'Awaiting verification' : 'Latest submission'}</span>
           </div>
           <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
             <div className="text-xs text-ink-500">{latestCorrective.performedByName ?? 'The assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
-            <p className="mt-1.5 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
+            <p className="mt-2 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
           </div>
           {issue.status === 'resolved' && latestVerified && (
             <p className="text-sm text-ok">Verified and resolved by {latestVerified.performedByName ?? creatorName} on {formatDateTime(latestVerified.createdAt)}.</p>
@@ -555,7 +555,7 @@ export function IssueDetail({
           {latestCorrective && (
             <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
               <div className="text-eyebrow font-semibold uppercase tracking-wider text-teal">Submitted by {latestCorrective.performedByName ?? issue.assignedToName ?? 'the assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
-              <p className="mt-1.5 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
+              <p className="mt-2 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
               <p className="mt-2 text-xs text-ink-500">Completion photos and documents are in Evidence below ({evidenceQuery.data?.length ?? 0}).</p>
             </div>
           )}
@@ -583,12 +583,12 @@ export function IssueDetail({
       )}
 
           {va?.canClose && !finished && (
-            <section className="panel p-4 space-y-3">
+            <section className="panel p-4 space-y-4">
               <button type="button" onClick={() => setClosureOpen((v) => !v)} aria-expanded={closureOpen} className="min-h-[44px] text-sm font-medium text-ink-300 hover:text-ink-100 flex items-center gap-2">
                 Secondary action: operational closure <ChevronIcon className={`w-4 h-4 transition-transform ${closureOpen ? 'rotate-180' : ''}`} />
               </button>
               {closureOpen && (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <p className="text-xs text-ink-300">For engineering roles when site conditions need the issue closed administratively. It needs at least one evidence photo, and it is recorded in the history. It does not replace {creatorName}'s verification.</p>
                   <AnimatedButton animation={aCheckCircle} onClick={() => closeMutation.mutate()} disabled={!hasEvidence || closeMutation.isPending} className="btn-secondary">
                     {closeMutation.isPending ? 'Closing…' : hasEvidence ? 'Close issue' : 'Attach an evidence photo first'}
