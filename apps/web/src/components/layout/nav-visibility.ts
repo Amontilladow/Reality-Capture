@@ -18,3 +18,11 @@ export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; en
     : visible;
 }
 
+
+// Tabs only a super admin sees: Workforce, Company settings and SharePoint integration. Presentation only; the
+// routes redirect everyone else and the API re-authorises every request.
+export const SUPER_ADMIN_ONLY_NAV = new Set(['workforce', 'developer', 'sharepoint-integration']);
+export function withoutSuperAdminOnlyItems(groups: NavGroup[], isSuperAdmin: boolean): NavGroup[] {
+  if (isSuperAdmin) return groups;
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => !SUPER_ADMIN_ONLY_NAV.has(i.to)) }));
+}

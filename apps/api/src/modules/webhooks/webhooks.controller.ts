@@ -10,7 +10,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 @ApiTags('webhooks')
 @ApiBearerAuth()
 @Controller('webhooks')
-@Roles('company_admin')
+@Roles('super_admin')
 export class WebhooksController {
   constructor(private readonly svc: WebhooksService) {}
 
