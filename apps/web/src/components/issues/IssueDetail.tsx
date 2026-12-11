@@ -69,6 +69,8 @@ export function IssueDetail({
   const [actionNote, setActionNote] = useState('');
   const [verifyComment, setVerifyComment] = useState('');
   const [rejecting, setRejecting] = useState(false);
+  const [memberFilter, setMemberFilter] = useState('');
+  const [closureOpen, setClosureOpen] = useState(false);
   const [attachComment, setAttachComment] = useState('');
   const [downloading, setDownloading] = useState<'pdf' | 'xls' | null>(null);
   const [downloadError, setDownloadError] = useState('');
@@ -245,17 +247,95 @@ export function IssueDetail({
     }
   }
 
-  // The one obvious next step, worded for who is looking.
+  // The one obvious next step, worded for who is looking. Shown as a full-width banner under the header.
   const where = [issue.buildingName, issue.levelName, issue.locationName].filter(Boolean).join(' · ');
-  const nextStep = canVerify
-    ? { text: 'The corrective action was submitted. Check the work, then mark it RESOLVED or reopen it with a reason.', action: 'Review below', run: () => document.getElementById('verification-card')?.scrollIntoView({ behavior: 'smooth' }) }
-    : canSubmit && issue.assignedTo === currentUser?.id
-      ? { text: 'This is yours. When the work is done, describe the corrective action and submit it for verification.', action: 'Submit corrective action', run: () => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' }) }
-      : issue.status === 'pending_verification'
-        ? { text: `Waiting for ${issue.createdByName ?? 'the creator'} to verify the corrective action.`, action: '', run: () => undefined }
-        : !issue.assignedTo && !['resolved', 'closed', 'void'].includes(issue.status)
-          ? { text: 'Nobody is assigned yet. Forward it to someone so the work has an owner.', action: 'Forward', run: () => setForwardOpen(true) }
-          : null;
+  const finished = ['resolved', 'closed', 'void'].includes(issue.status);
+  const creatorName = issue.createdByName ?? 'the creator';
+  const memberLabel = (m: { firstName?: string | null; lastName?: string | null; email?: string }) =>
+    [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email || 'Someone';
+  const nameById = (id?: string) => {
+    if (!id) return '—';
+    const m = members.find((x) => x.userId === id);
+    return m ? memberLabel(m) : id === issue.assignedTo ? (issue.assignedToName ?? 'Someone') : id === issue.createdBy ? creatorName : 'Someone';
+  };
+  const banner: { tone: 'teal' | 'amber' | 'red' | 'green' | 'slate'; eyebrow: string; text: string; action?: string; run?: () => void } | null =
+    canVerify
+      ? { tone: 'amber', eyebrow: 'Verification required: you opened this issue', text: `Review ${issue.assignedToName ?? 'the assignee'}'s work, then mark it RESOLVED or reopen it with a reason.`, action: 'Review below', run: () => document.getElementById('verification-card')?.scrollIntoView({ behavior: 'smooth' }) }
+      : issue.status === 'reopened' && va?.isAssignee
+        ? { tone: 'red', eyebrow: `Reopened by ${creatorName}`, text: 'The work was not accepted. Read the reason in the history, fix it and submit the corrective action again.', action: 'Submit corrective action', run: () => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' }) }
+        : canSubmit && va?.isAssignee
+          ? { tone: 'teal', eyebrow: 'Next action: assigned to you', text: 'This is yours. Fix it, then submit the corrective action.', action: 'Submit corrective action', run: () => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' }) }
+          : issue.status === 'pending_verification'
+            ? { tone: 'slate', eyebrow: 'Waiting', text: `Waiting for ${creatorName} to verify the corrective action. No action required from you.` }
+            : issue.status === 'resolved' || issue.status === 'closed'
+              ? { tone: 'green', eyebrow: 'Completed', text: issue.status === 'resolved' ? `Verified and resolved by ${creatorName}. This record is read-only.` : 'This issue is closed.' }
+              : !issue.assignedTo && !finished
+                ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setForwardOpen(true) }
+                : { tone: 'slate', eyebrow: 'In progress', text: `With ${issue.assignedToName ?? 'the assignee'}. No action required from you.` };
+  const bannerClass = {
+    teal: 'bg-signal/10 border-signal/50', amber: 'bg-warn/10 border-warn/50', red: 'bg-danger/10 border-danger/50',
+    green: 'bg-ok/10 border-ok/50', slate: 'bg-ink-100/[0.04] border-ink-100/15',
+  }[banner?.tone ?? 'slate'];
+  const showCreatorOnly = !va?.isCreator && !finished && issue.status !== 'void';
+
+  // Progress, as a vertical list: used in the side rail on desktop.
+  const stepperVertical = ISSUE_STATUS_FLOW.includes(issue.status) ? (
+    <section className="panel p-5" aria-label="Lifecycle progress">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Progress</h2>
+        <span className="text-xs text-ink-500">Automatic</span>
+      </div>
+      <ol className="space-y-3">
+        {ISSUE_STATUS_FLOW.filter((x) => x !== 'closed').map((st) => {
+          const idx = ISSUE_STATUS_FLOW.indexOf(st);
+          const state = idx < currentStepIdx ? 'done' : idx === currentStepIdx ? 'now' : 'next';
+          return (
+            <li key={st} className="flex items-center gap-3" aria-current={state === 'now' ? 'step' : undefined}>
+              <span className={`h-3 w-3 rounded-full shrink-0 ${state === 'done' ? 'bg-ok' : state === 'now' ? (issue.status === 'pending_verification' ? 'bg-warn' : 'bg-signal') : 'bg-ink-100/15'}`} />
+              <span className={`text-sm ${state === 'now' ? 'text-ink-100 font-semibold' : state === 'done' ? 'text-ink-300' : 'text-ink-500'}`}>{STATUS_LABELS[st]}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {issue.status === 'reopened' && <p className="mt-3 text-xs text-danger">Reopened: it goes back to the assignee.</p>}
+    </section>
+  ) : null;
+
+  // C. Assignment and accountability. Forward is a visible button here and in the header.
+  const assignmentHistory = (activitiesQuery.data ?? []).filter((a) => ['assigned', 'forward', 'first_opened'].includes(a.activityType));
+  const assignmentCard = (
+    <section className="panel p-5 space-y-4" aria-label="Assignment and accountability">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Who is responsible</h2>
+        {canForward && <button onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
+      </div>
+      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-3">
+        <div className="text-eyebrow text-ink-500">Current responsible person</div>
+        <div className="text-sm font-semibold text-ink-100">{issue.assignedToName ?? 'Not assigned'}</div>
+      </div>
+      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-3">
+        <div className="text-eyebrow text-ink-500">Creator (sole verifier, cannot be transferred)</div>
+        <div className="text-sm font-semibold text-ink-100">{creatorName}</div>
+      </div>
+      {assignmentHistory.length > 0 && (
+        <div>
+          <div className="text-eyebrow text-ink-500 mb-2">Assignment history</div>
+          <ul className="space-y-2 text-xs text-ink-300">
+            {assignmentHistory.map((a) => (
+              <li key={a.id}>
+                <span className="text-ink-500">{formatDateTime(a.createdAt)}</span>{' '}
+                {a.activityType === 'forward'
+                  ? <>{a.performedByName ?? 'Someone'} forwarded it from {nameById(a.fromValue)} to <b className="text-ink-100">{nameById(a.toValue)}</b>{a.content ? `: ${a.content}` : ''}</>
+                  : a.activityType === 'assigned'
+                    ? <>{a.performedByName ?? 'Someone'} assigned it to <b className="text-ink-100">{nameById(a.toValue)}</b></>
+                    : <>{a.performedByName ?? 'The assignee'} opened it for the first time</>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
 
   const moreSections: MenuSection[] = [
     {
@@ -308,11 +388,6 @@ export function IssueDetail({
             {canSubmit && (
               <AnimatedButton animation={aCheckCircle} onClick={() => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' })} className="btn-secondary">Submit corrective action</AnimatedButton>
             )}
-            {canClose && !['resolved', 'closed', 'void'].includes(issue.status) && (
-              <AnimatedButton animation={aCheckCircle} onClick={() => closeMutation.mutate()} disabled={closeMutation.isPending} className="btn-secondary">
-                {closeMutation.isPending ? 'Closing…' : 'Close issue'}
-              </AnimatedButton>
-            )}
             <SaveButton itemType="issue" itemId={issue.id} />
             <AnimatedButton
               animation={aTrash}
@@ -335,7 +410,7 @@ export function IssueDetail({
 
         {/* Where the issue is in its workflow. */}
         {ISSUE_STATUS_FLOW.includes(issue.status) && (
-          <ol aria-label="Workflow progress" className="flex items-start gap-2">
+          <ol aria-label="Workflow progress" className="flex items-start gap-2 lg:hidden">
             {ISSUE_STATUS_FLOW.map((s, i) => (
               <li key={s} className="flex-1 min-w-0" aria-current={i === currentStepIdx ? 'step' : undefined}>
                 <span className={`block h-1.5 rounded-full ${i < currentStepIdx ? 'bg-ok' : i === currentStepIdx ? 'bg-signal' : 'bg-ink-100/10'}`} />
@@ -349,24 +424,63 @@ export function IssueDetail({
         {downloadError && <p className="field-error">{downloadError}</p>}
       </header>
 
-      {/* Forward / reminder / force-status forms open here, from the menus. */}
-      {canForward && forwardOpen && (
-        <section className="panel p-6 space-y-4">
-          <div className="flex items-center justify-between"><h2 className="text-base font-semibold">Forward to someone</h2><button onClick={() => setForwardOpen(false)} className="btn-ghost">Cancel</button></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Listbox aria-label="Forward to" className="field-input" value={forwardTo} onChange={(e) => setForwardTo(e.target.value)}>
-              <option value="">Forward to…</option>
-              {members.map((m) => (
-                <option key={m.userId} value={m.userId}>{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</option>
-              ))}
-            </Listbox>
-            <input className="field-input" placeholder="Optional note…" value={forwardComment} onChange={(e) => setForwardComment(e.target.value)} />
+      {banner && (
+        <section className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${bannerClass}`} aria-live="polite">
+          <div className="min-w-0">
+            <div className="text-eyebrow font-semibold uppercase tracking-wider text-ink-300">{banner.eyebrow}</div>
+            <div className="text-sm sm:text-base font-semibold text-ink-100 mt-0.5">{banner.text}</div>
+            {showCreatorOnly && !va?.canVerify && issue.status !== 'reopened' && <div className="text-xs text-ink-300 mt-1">Only {creatorName} can mark this resolved.</div>}
           </div>
-          <AnimatedButton animation={aSend} onClick={() => forwardMutation.mutate()} disabled={!forwardTo || forwardMutation.isPending} className="btn-primary">
-            {forwardMutation.isPending ? 'Forwarding…' : 'Send forward'}
-          </AnimatedButton>
-          {forwardMutation.isError && <p className="field-error">{apiErrorMessage(forwardMutation.error)}</p>}
+          {banner.action && banner.run && <AnimatedButton animation={aNext} onClick={banner.run} className="btn-primary shrink-0">{banner.action}</AnimatedButton>}
         </section>
+      )}
+
+      {/* Forward / reminder forms open here, from the menus. */}
+      {canForward && forwardOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
+          <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="px-5 py-4 border-b border-ink-100/10 flex items-center justify-between">
+              <h2 id="forward-title" className="text-base font-semibold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
+              <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>
+            </div>
+            <div className="p-5 space-y-4 overflow-y-auto">
+              <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-3 text-xs space-y-1.5">
+                <div className="flex justify-between gap-3"><dt className="text-ink-500">Current assignee</dt><dd className="text-ink-100 font-semibold">{issue.assignedToName ?? 'Not assigned'}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-ink-500">Creator (unchanged)</dt><dd className="text-ink-100">{creatorName}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-ink-500">Status (kept)</dt><dd className="text-ink-100">{STATUS_LABELS[issue.status]}</dd></div>
+              </dl>
+              <div>
+                <label htmlFor="fwd-filter" className="block text-xs font-semibold text-ink-300 mb-1.5">New assignee</label>
+                <input id="fwd-filter" className="field-input" placeholder="Filter by name or email…" value={memberFilter} onChange={(e) => setMemberFilter(e.target.value)} />
+              </div>
+              <ul className="space-y-1.5 max-h-52 overflow-y-auto" role="radiogroup" aria-label="New assignee">
+                {members
+                  .filter((m) => m.userId !== issue.assignedTo)
+                  .filter((m) => `${memberLabel(m)} ${m.email ?? ''}`.toLowerCase().includes(memberFilter.trim().toLowerCase()))
+                  .map((m) => (
+                    <li key={m.userId}>
+                      <button type="button" role="radio" aria-checked={forwardTo === m.userId} onClick={() => setForwardTo(m.userId)}
+                        className={`w-full min-h-[44px] px-3 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-signal bg-signal/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
+                        <span className="truncate">{memberLabel(m)}</span>
+                        <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-signal bg-signal' : 'border-ink-500'}`} />
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+              <div>
+                <label htmlFor="fwd-note" className="block text-xs font-semibold text-ink-300 mb-1.5">Why are you forwarding it? (kept in the history)</label>
+                <textarea id="fwd-note" rows={2} className="field-input" placeholder="Optional note…" value={forwardComment} onChange={(e) => setForwardComment(e.target.value)} />
+              </div>
+              {forwardMutation.isError && <p className="field-error">{apiErrorMessage(forwardMutation.error)}</p>}
+            </div>
+            <div className="px-5 py-4 border-t border-ink-100/10 flex justify-end gap-2">
+              <button onClick={() => setForwardOpen(false)} className="btn-secondary">Cancel</button>
+              <AnimatedButton animation={aSend} onClick={() => forwardMutation.mutate()} disabled={!forwardTo || forwardMutation.isPending} className="btn-primary">
+                {forwardMutation.isPending ? 'Forwarding…' : 'Confirm forward'}
+              </AnimatedButton>
+            </div>
+          </div>
+        </div>
       )}
 
       {reminderOpen && (
@@ -396,11 +510,6 @@ export function IssueDetail({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6 min-w-0">
-          <section className="panel p-6">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">What's wrong</h2>
-            <p className="text-sm text-ink-300 whitespace-pre-line max-w-none">{issue.description || 'No description was given.'}</p>
-          </section>
-
       {/* D. Corrective action and closure. Only the person it is assigned to (or an authorised engineer) sees the form. */}
       {canSubmit && (
         <section id="corrective-card" className="panel p-6 space-y-4">
@@ -441,6 +550,29 @@ export function IssueDetail({
           {verifyMutation.isError && <p className="field-error">{apiErrorMessage(verifyMutation.error)}</p>}
         </section>
       )}
+
+          {va?.canClose && !finished && (
+            <section className="panel p-4 space-y-3">
+              <button type="button" onClick={() => setClosureOpen((v) => !v)} aria-expanded={closureOpen} className="min-h-[44px] text-sm font-medium text-ink-300 hover:text-ink-100 flex items-center gap-2">
+                Secondary action: operational closure <ChevronIcon className={`w-4 h-4 transition-transform ${closureOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {closureOpen && (
+                <div className="space-y-3">
+                  <p className="text-xs text-ink-300">For engineering roles when site conditions need the issue closed administratively. It needs at least one evidence photo, and it is recorded in the history. It does not replace {creatorName}'s verification.</p>
+                  <AnimatedButton animation={aCheckCircle} onClick={() => closeMutation.mutate()} disabled={!hasEvidence || closeMutation.isPending} className="btn-secondary">
+                    {closeMutation.isPending ? 'Closing…' : hasEvidence ? 'Close issue' : 'Attach an evidence photo first'}
+                  </AnimatedButton>
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="lg:hidden">{assignmentCard}</div>
+
+          <section className="panel p-6">
+            <h2 className="text-base font-semibold text-ink-100 mb-2">What's wrong</h2>
+            <p className="text-sm text-ink-300 whitespace-pre-line max-w-none">{issue.description || 'No description was given.'}</p>
+          </section>
 
       {/* Evidence: F5: at least one evidence capture is required before
               this issue can be closed (enforced server-side; hasEvidence
@@ -612,13 +744,10 @@ export function IssueDetail({
             </dl>
           </section>
 
-          {nextStep && (
-            <section className="panel p-6 space-y-4" style={{ background: 'linear-gradient(180deg, rgb(var(--rc-signal) / 0.12), rgb(var(--rc-base-800) / 0.78))' }}>
-              <h2 className="text-base font-semibold text-ink-100">Next step</h2>
-              <p className="text-sm text-ink-300">{nextStep.text}</p>
-              {nextStep.action && <AnimatedButton animation={aNext} onClick={nextStep.run} className="btn-primary w-full">{nextStep.action}</AnimatedButton>}
-            </section>
-          )}
+          <div className="hidden lg:block space-y-6">
+            {stepperVertical}
+            {assignmentCard}
+          </div>
 
           {(pendingRemindersQuery.data?.length ?? 0) > 0 && (
             <section className="panel p-6 space-y-2">
