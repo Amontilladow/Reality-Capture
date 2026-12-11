@@ -137,6 +137,12 @@ export default function NotificationsPage() {
   async function openNotification(n: Notification) {
     if (!n.readAt) markReadMutation.mutate(n.id);
     if (!n.resourceType || !n.resourceId) return;
+    // A personal task needs no project: open My tasks directly.
+    if (n.resourceType === 'user_task') {
+      const route = notificationRoute(n.resourceType, n.projectId ?? '', n.resourceId);
+      if (route) navigate(route);
+      return;
+    }
     if (n.projectId) {
       const route = notificationRoute(n.resourceType, n.projectId, n.resourceId);
       if (route) navigate(route);
