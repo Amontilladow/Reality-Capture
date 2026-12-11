@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getIssue, updateIssue, closeIssue, deleteIssue, getActivities, addComment, addEvidenceCapture,
+  getIssue, closeIssue, deleteIssue, getActivities, addComment, addEvidenceCapture,
   forwardIssue, submitCorrectiveAction, verifyIssue, uploadIssueAttachment, downloadIssuePdf, downloadIssueXls,
   scheduleIssueReminder, listPendingIssueReminders, cancelIssueReminder, getIssueEvidence,
   type IssueDetailItem,
@@ -14,17 +14,14 @@ import { EmailComposerModal } from '../EmailComposerModal';
 import { EmailHistoryList } from '../EmailHistoryList';
 import { InlineRiskAssessment } from '../RiskIntelligenceSection';
 import { getMembers } from '../../lib/projects.api';
-import { useAuthStore } from '../../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
-  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, isIssueManager,
+  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
 } from '../../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
 import { apiErrorMessage } from '../../lib/api';
-import type { IssueStatus } from '@engineeringos/types';
-import { Listbox } from '../ui/Listbox';
 import { Collapsible } from '../ui/Collapsible';
 import { AnimatedButton, WithAnimatedIcon } from '../ui/AnimatedIcon';
 import aEdit from 'react-useanimations/lib/edit';
@@ -56,8 +53,6 @@ export function IssueDetail({
   onEdit: (issue: IssueDetailItem) => void;
 }) {
   const queryClient = useQueryClient();
-  const currentUser = useAuthStore((s) => s.user);
-  const isManager = isIssueManager(currentUser?.companyRole);
 
   const [comment, setComment] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -209,8 +204,6 @@ export function IssueDetail({
   // "creator can always close their own issue" bypass is gone) AND at
   // least one evidence capture attached; isManager alone decided this
   // before; now hasEvidence gates it too.
-  const isCreator = currentUser?.id === issue.createdBy;
-  const isCurrentAssignee = Boolean(currentUser?.id && currentUser.id === issue.assignedTo);
   const hasEvidence = (evidenceQuery.data?.length ?? 0) > 0;
   // The server decides what this viewer may do (the same rules it enforces on each endpoint); the screen only
   // shows what will actually work.
@@ -218,7 +211,6 @@ export function IssueDetail({
   const canForward = Boolean(va?.canForward);
   const canSubmit = Boolean(va?.canSubmit);
   const canVerify = Boolean(va?.canVerify);
-  const canClose = Boolean(va?.canClose) && hasEvidence;
   const members = membersQuery.data ?? [];
 
   async function handleDownloadPdf() {
