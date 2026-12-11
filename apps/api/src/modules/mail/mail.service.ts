@@ -51,7 +51,9 @@ export class MailService {
         throw new HttpException({ code: 'MAIL_AUTHORIZATION_REQUIRED', message: 'This mail account needs to be reconnected.' }, 409);
       }
       const status = (e as { response?: { status?: number } })?.response?.status;
-      this.log.warn(`mail provider error account=${accountId} provider=${a.provider} status=${status ?? 'n/a'}`);
+      // Codes and server status only: never the message text (it can echo mailbox names) or any secret.
+      const x = e as { code?: string; command?: string; responseStatus?: string; name?: string };
+      this.log.warn(`mail provider error account=${accountId} provider=${a.provider} status=${status ?? 'n/a'} name=${x.name ?? 'n/a'} code=${x.code ?? 'n/a'} command=${x.command ?? 'n/a'} imapStatus=${x.responseStatus ?? 'n/a'}`);
       await this.accounts.recordError(companyId, userId, accountId, 'provider_error').catch(() => undefined);
       throw new HttpException({ code: 'MAIL_PROVIDER_ERROR', message: 'The mail provider could not complete this request.' }, 502);
     }
