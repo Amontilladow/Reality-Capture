@@ -12,7 +12,7 @@ describe('released migrations 114 and 115', () => {
   const code = (f: string) => readFileSync(join(live, f), 'utf8').replace(/^\s*--.*$/gm, '');
 
   it('the approved migration ceiling is 115', () => {
-    expect(APPROVED_MIGRATION_CEILING).toBe(116);
+    expect(APPROVED_MIGRATION_CEILING).toBe(117);
   });
 
   it('both files live in migrations/ and nowhere in pending-migrations/', () => {
@@ -20,13 +20,13 @@ describe('released migrations 114 and 115', () => {
       expect(existsSync(join(live, f))).toBe(true);
       expect(existsSync(join(pending, f))).toBe(false);
     }
-    expect(readdirSync(live).filter((f) => /^11[7-9]_/.test(f))).toEqual([]);
+    expect(readdirSync(live).filter((f) => /^11[8-9]_/.test(f))).toEqual([]);
   });
 
   it('the runner selects both when unapplied and skips both once applied', () => {
     expect(selectMigrations(files, new Set<string>()).run).toEqual(files);
     expect(selectMigrations(files, new Set(files)).run).toEqual([]);
-    expect(selectMigrations(['117_x.sql'], new Set<string>()).held).toEqual(['117_x.sql']);
+    expect(selectMigrations(['118_x.sql'], new Set<string>()).held).toEqual(['118_x.sql']);
   });
 
   it('are additive: no table, column or data is dropped, truncated, deleted or rewritten', () => {

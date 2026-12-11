@@ -47,9 +47,15 @@ export interface UserTask {
   color: NoteColor | null;
   pinned: boolean;
   remindMinutes: number | null;
+  /** Migration 117. */
+  repeatRule: RepeatRule | null;
+  steps: TaskStep[];
+  sourceUrl: string | null;
 }
+export type RepeatRule = 'daily' | 'weekdays' | 'weekly' | 'monthly';
+export interface TaskStep { text: string; done: boolean }
 export type NoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orange';
-export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes'>> & {
+export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes' | 'repeatRule' | 'steps' | 'sourceUrl'>> & {
   linkedType?: RecordType | null;
   linkedId?: string | null;
 };

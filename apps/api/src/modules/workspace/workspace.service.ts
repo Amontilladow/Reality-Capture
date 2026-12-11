@@ -4,6 +4,7 @@ import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { rankItems, localNow, isValidTimeZone, dayDiff, zonedMidnightUtc, type WorkItem, type Priority } from './priority-rules';
 import { CalendarIntegrationService, CALENDAR_PROVIDERS, type CalendarProvider } from '../workforce/calendar-integration/calendar-integration.service';
+import { nextDueDate, resetSteps, type RepeatRule, type TaskStep } from './task-repeat-rules';
 import type { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto } from './dto/workspace.dto';
 
 // The user's own workspace: personal tasks and reminders, saved items, a
@@ -193,7 +194,7 @@ export class WorkspaceService {
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
              t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
-             t.color, t.pinned, t.remind_minutes
+             t.color, t.pinned, t.remind_minutes, t.repeat_rule, t.steps, t.source_url
       FROM user_tasks t
       LEFT JOIN projects p ON p.id = t.project_id
       WHERE t.company_id = ${companyId} AND t.user_id = ${userId}
@@ -211,12 +212,13 @@ export class WorkspaceService {
       const status = dto.status ?? 'todo';
       const [row] = await sql`
         INSERT INTO user_tasks (company_id, user_id, project_id, kind, title, description, notes, due_date, due_time,
-                                priority, status, completed_at, linked_type, linked_id, color, pinned, remind_minutes)
+                                priority, status, completed_at, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url)
         VALUES (${companyId}, ${userId}, ${dto.projectId ?? null}, ${dto.kind ?? 'task'}, ${dto.title.trim()},
                 ${dto.description ?? null}, ${dto.notes ?? null}, ${dto.dueDate ?? null}, ${dto.dueTime ?? null},
                 ${dto.priority ?? 'medium'}, ${status}, ${status === 'done' ? sql`NOW()` : null},
                 ${dto.linkedType ?? null}, ${dto.linkedId ?? null},
-                ${dto.color ?? null}, ${dto.pinned ?? false}, ${dto.remindMinutes ?? null})
+                ${dto.color ?? null}, ${dto.pinned ?? false}, ${dto.remindMinutes ?? null},
+                ${dto.repeatRule ?? null}, ${sql.json((dto.steps ?? []) as never)}, ${dto.sourceUrl ?? null})
         RETURNING id
       `;
       return this.getTask(sql, companyId, userId, row.id);
@@ -224,8 +226,10 @@ export class WorkspaceService {
   }
 
   async updateTask(companyId: string, userId: string, id: string, dto: UpdateUserTaskDto) {
+    // Resolved before the transaction opens (it reads preferences on its own connection); only needed when ticking done.
+    const tz = dto.status === 'done' ? await this.resolveTimeZone(companyId, userId) : 'UTC';
     return this.db.withTenant(companyId, async (sql) => {
-      await this.getTask(sql, companyId, userId, id); // 404 unless it is the caller's own
+      const before = await this.getTask(sql, companyId, userId, id); // 404 unless it is the caller's own
       if (dto.projectId) await this.assertProjectInCompany(sql, companyId, dto.projectId);
       // Sent fields only: the validated DTO declares every property, so an
       // omitted one is undefined (keep it), while null clears it.
@@ -242,14 +246,34 @@ export class WorkspaceService {
           color       = CASE WHEN ${has('color')} THEN ${dto.color ?? null} ELSE color END,
           pinned      = CASE WHEN ${has('pinned')} THEN ${dto.pinned ?? false} ELSE pinned END,
           remind_minutes = CASE WHEN ${has('remindMinutes')} THEN ${dto.remindMinutes ?? null}::smallint ELSE remind_minutes END,
+          repeat_rule = CASE WHEN ${has('repeatRule')} THEN ${dto.repeatRule ?? null} ELSE repeat_rule END,
+          steps       = CASE WHEN ${has('steps')} THEN ${sql.json((dto.steps ?? []) as never)}::jsonb ELSE steps END,
+          source_url  = CASE WHEN ${has('sourceUrl')} THEN ${dto.sourceUrl ?? null} ELSE source_url END,
           project_id  = CASE WHEN ${has('projectId')} THEN ${dto.projectId ?? null}::uuid ELSE project_id END,
           status      = CASE WHEN ${has('status')} THEN ${dto.status ?? 'todo'} ELSE status END,
           completed_at = CASE WHEN ${has('status')} THEN (CASE WHEN ${dto.status ?? null} = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END) ELSE completed_at END,
           updated_at  = NOW()
         WHERE id = ${id} AND company_id = ${companyId} AND user_id = ${userId}
       `;
-      return this.getTask(sql, companyId, userId, id);
+      const after = await this.getTask(sql, companyId, userId, id);
+      // Ticking a repeating task done creates the next one (once: only on the change to done).
+      if (before.status !== 'done' && after.status === 'done' && after.repeatRule && after.dueDate) {
+        await this.createNextOccurrence(sql, companyId, userId, after, localNow(tz).today);
+      }
+      return after;
     });
+  }
+
+  /** The follow-up copy of a repeating task: same details, next due date, back to "to do", steps unticked, reminder re-armed. */
+  private async createNextOccurrence(sql: TransactionSql, companyId: string, userId: string, t: Record<string, unknown>, today: string) {
+    const due = nextDueDate(t.dueDate as string, t.repeatRule as RepeatRule, today);
+    await sql`
+      INSERT INTO user_tasks (company_id, user_id, project_id, kind, title, description, notes, due_date, due_time,
+                              priority, status, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url)
+      VALUES (${companyId}, ${userId}, ${(t.projectId as string | null) ?? null}, ${t.kind as string}, ${t.title as string}, ${(t.description as string | null) ?? null}, ${(t.notes as string | null) ?? null},
+              ${due}::date, ${(t.dueTime as string | null) ?? null}::time, ${t.priority as string}, 'todo', ${(t.linkedType as string | null) ?? null}, ${(t.linkedId as string | null) ?? null},
+              ${(t.color as string | null) ?? null}, ${(t.pinned as boolean | null) ?? false}, ${(t.remindMinutes as number | null) ?? null}, ${t.repeatRule as string}, ${sql.json(resetSteps((t.steps ?? []) as TaskStep[]) as never)}, ${(t.sourceUrl as string | null) ?? null})
+    `;
   }
 
   async deleteTask(companyId: string, userId: string, id: string) {
@@ -266,7 +290,7 @@ export class WorkspaceService {
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
              t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
-             t.color, t.pinned, t.remind_minutes
+             t.color, t.pinned, t.remind_minutes, t.repeat_rule, t.steps, t.source_url
       FROM user_tasks t LEFT JOIN projects p ON p.id = t.project_id
       WHERE t.id = ${id} AND t.company_id = ${companyId} AND t.user_id = ${userId}
     `;

@@ -6,7 +6,7 @@ import { Modal } from '../ui/Modal';
 import { Input, Textarea } from '../ui/Field';
 import { Listbox } from '../ui/Listbox';
 import { TimeOfDayField } from '../ui/TimeOfDayField';
-import { createMyTask, updateMyTask, deleteMyTask, type UserTask, type UserTaskInput } from '../../lib/workspace.api';
+import { createMyTask, updateMyTask, deleteMyTask, type UserTask, type UserTaskInput, type TaskStep } from '../../lib/workspace.api';
 import { listProjects } from '../../lib/projects.api';
 import { apiErrorMessage } from '../../lib/api';
 import { showToast } from '../../store/toast.store';
@@ -30,6 +30,7 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
     setForm(task ? {
       kind: task.kind, title: task.title, description: task.description ?? '', notes: task.notes ?? '',
       dueDate: task.dueDate ?? '', dueTime: task.dueTime ?? '', priority: task.priority, status: task.status, projectId: task.projectId ?? '',
+      repeatRule: task.repeatRule, steps: task.steps ?? [], sourceUrl: task.sourceUrl ?? '', remindMinutes: task.remindMinutes,
     } : blank(defaults));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, task]);
@@ -46,6 +47,10 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
         dueDate: form.dueDate || null,
         dueTime: form.dueDate && form.dueTime ? form.dueTime : null,
         projectId: form.projectId || null,
+        repeatRule: form.dueDate ? form.repeatRule ?? null : null,
+        steps: (form.steps ?? []).map((x) => ({ text: x.text.trim(), done: x.done })).filter((x) => x.text),
+        sourceUrl: form.sourceUrl?.trim() || null,
+        remindMinutes: form.dueDate ? form.remindMinutes ?? null : null,
       };
       return task ? updateMyTask(task.id, body) : createMyTask(body);
     },
@@ -63,10 +68,12 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
   });
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const setStep = (i: number, patch: Partial<TaskStep>) => set('steps', (form.steps ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) return setError('Give it a title.');
     if (form.kind === 'reminder' && !form.dueDate) return setError('A reminder needs a date.');
+    if (form.sourceUrl?.trim() && !/^https?:\/\//i.test(form.sourceUrl.trim())) return setError('The link must start with http:// or https://.');
     save.mutate();
   };
   const isReminder = form.kind === 'reminder';
@@ -110,6 +117,36 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
             {(projects.data?.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Listbox>
         </label>
+        <div className="grid grid-cols-2 gap-4">
+          <label className="block">
+            <span className="field-label">Repeat</span>
+            <Listbox value={form.repeatRule ?? ''} onChange={(e) => set('repeatRule', (e.target.value || null) as UserTask['repeatRule'])} aria-label="Repeat" className="field-input" disabled={!form.dueDate}>
+              <option value="">Does not repeat</option><option value="daily">Every day</option><option value="weekdays">Every weekday</option><option value="weekly">Every week</option><option value="monthly">Every month</option>
+            </Listbox>
+          </label>
+          <label className="block">
+            <span className="field-label">Remind me</span>
+            <Listbox value={String(form.remindMinutes ?? '')} onChange={(e) => set('remindMinutes', e.target.value ? Number(e.target.value) : null)} aria-label="Remind me" className="field-input" disabled={!form.dueDate}>
+              <option value="">No reminder</option><option value="5">5 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option><option value="1440">1 day before</option>
+            </Listbox>
+          </label>
+        </div>
+        <fieldset>
+          <legend className="field-label">Steps <span className="text-ink-500 font-normal">(optional)</span></legend>
+          <ul className="space-y-2">
+            {(form.steps ?? []).map((st, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <input type="checkbox" checked={st.done} aria-label={`Step ${i + 1} done`} onChange={(e) => setStep(i, { done: e.target.checked })} />
+                <input className="field-input flex-1" value={st.text} maxLength={300} aria-label={`Step ${i + 1}`} onChange={(e) => setStep(i, { text: e.target.value })} />
+                <button type="button" className="btn-ghost" aria-label={`Remove step ${i + 1}`} onClick={() => set('steps', (form.steps ?? []).filter((_, j) => j !== i))}>Remove</button>
+              </li>
+            ))}
+          </ul>
+          {(form.steps ?? []).length < 50 && (
+            <button type="button" className="btn-ghost mt-2" onClick={() => set('steps', [...(form.steps ?? []), { text: '', done: false }])}>Add a step</button>
+          )}
+        </fieldset>
+        <Input label="Link" requirement="optional" type="url" value={form.sourceUrl ?? ''} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://…" hint="Paste a link to the email, document or page this came from. Works with any mail system." />
         <Textarea label="Description" requirement="optional" rows={3} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} />
         <Textarea label="Notes" requirement="optional" rows={2} value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} hint="Only you can see this." />
         {error && <p role="alert" className="field-error">{error}</p>}
@@ -126,5 +163,5 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
 }
 
 function blank(d?: Partial<UserTaskInput>): UserTaskInput & { title: string } {
-  return { kind: 'task', title: '', description: '', notes: '', dueDate: '', dueTime: '', priority: 'medium', status: 'todo', projectId: '', ...d } as UserTaskInput & { title: string };
+  return { kind: 'task', title: '', description: '', notes: '', dueDate: '', dueTime: '', priority: 'medium', status: 'todo', projectId: '', repeatRule: null, steps: [], sourceUrl: '', remindMinutes: null, ...d } as UserTaskInput & { title: string };
 }
