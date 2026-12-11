@@ -25,6 +25,16 @@ export interface NewAccount {
 // account is scoped by (id AND user_id) inside the caller's tenant: the
 // account id from a request is never trusted on its own. There is no
 // admin or cross-user accessor by design.
+/**
+ * Rows written before 11 Dec 2026 stored the IMAP settings as a JSON *string* inside the jsonb column
+ * (the value was stringified and then serialised again), so postgres.js hands back a string. Accept both.
+ */
+export function normalizeConfig(v: unknown): ImapAccountConfig | null {
+  if (v == null) return null;
+  if (typeof v === 'string') { try { return JSON.parse(v) as ImapAccountConfig; } catch { return null; } }
+  return v as ImapAccountConfig;
+}
+
 @Injectable()
 export class MailAccountsService {
   constructor(private readonly db: DatabaseService, private readonly enc: CredentialEncryptionService) {}
@@ -39,7 +49,7 @@ export class MailAccountsService {
         refresh_ciphertext, refresh_iv, refresh_auth_tag, token_expires_at)
       VALUES (
         ${companyId}, ${userId}, ${a.provider}, ${a.email.toLowerCase()}, ${a.label ?? null},
-        ${a.config ? JSON.stringify(a.config) : null}::jsonb, ${a.scopes ?? null},
+        ${a.config ? sql.json(a.config as never) : null}::jsonb, ${a.scopes ?? null},
         ${s.ciphertext}, ${s.iv}, ${s.authTag},
         ${r?.ciphertext ?? null}, ${r?.iv ?? null}, ${r?.authTag ?? null}, ${a.tokenExpiresAt ?? null})
       ON CONFLICT (user_id, email) DO UPDATE SET
@@ -72,7 +82,7 @@ export class MailAccountsService {
     if (!row) throw new NotFoundException('Mail account not found.');
     const r = row as unknown as Row;
     return {
-      id: r.id, provider: r.provider, email: r.email, label: r.label, config: r.config,
+      id: r.id, provider: r.provider, email: r.email, label: r.label, config: normalizeConfig(r.config),
       secret: this.enc.decrypt(this.cred(r.secretCiphertext, r.secretIv, r.secretAuthTag)),
       refreshToken: r.refreshCiphertext ? this.enc.decrypt(this.cred(r.refreshCiphertext, r.refreshIv!, r.refreshAuthTag!)) : null,
       tokenExpiresAt: r.tokenExpiresAt,
