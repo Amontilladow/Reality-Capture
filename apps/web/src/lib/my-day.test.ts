@@ -5,7 +5,7 @@ import type { RankedItem, UserTask } from './workspace.api';
 const task = (o: Partial<UserTask>): UserTask => ({
   id: 't', kind: 'task', title: 'T', description: null, notes: null, dueDate: null, dueTime: null, priority: 'medium', status: 'todo',
   completedAt: null, projectId: null, projectName: null, linkedType: null, linkedId: null, createdAt: '', updatedAt: '',
-  color: null, pinned: false, remindMinutes: null, ...o,
+  color: null, pinned: false, remindMinutes: null, repeatRule: null, steps: [], sourceUrl: null, ...o,
 });
 const item = (o: Partial<RankedItem>): RankedItem => ({
   source: 'rfi', id: 'r', projectId: 'p', projectName: 'P', reference: 'RFI-1', title: 'Clarify', status: 'open', priority: 'high',
