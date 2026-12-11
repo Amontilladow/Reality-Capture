@@ -279,7 +279,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
 };
 
 export const ISSUE_STATUSES: IssueStatus[] = [
-  'open', 'assigned', 'in_progress', 'under_review', 'waiting_for_information',
+  'open', 'assigned', 'in_progress', 'under_review', 'pending_verification', 'waiting_for_information',
   'resolved', 'closed', 'reopened', 'void',
 ];
 export const ISSUE_PRIORITIES: IssuePriority[] = ['critical', 'high', 'medium', 'low'];
@@ -293,6 +293,7 @@ export const STATUS_LABELS: Record<IssueStatus, string> = {
   assigned: 'Assigned',
   in_progress: 'In progress',
   under_review: 'Under review',
+  pending_verification: 'Pending verification',
   waiting_for_information: 'Waiting for information',
   resolved: 'Resolved',
   closed: 'Closed',
@@ -371,7 +372,7 @@ export const CATEGORY_LABELS: Record<IssueCategory, string> = {
 // deliberately excluded (it's a distinct terminal-ish state shown as its
 // own badge, not a stepper stage; see IssueDetail.tsx).
 export const ISSUE_STATUS_FLOW: IssueStatus[] = [
-  'open', 'under_review', 'assigned', 'in_progress', 'waiting_for_information', 'resolved', 'closed',
+  'open', 'under_review', 'pending_verification', 'resolved', 'closed',
 ];
 
 // Roles allowed to use the manager-only issue-tracker actions (dashboard,

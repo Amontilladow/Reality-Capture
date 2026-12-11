@@ -24,7 +24,10 @@ import type { ScheduleIssueReminderDto } from './dto/schedule-issue-reminder.dto
 import type { IssueAttachmentUploadUrlDto } from './dto/issue-attachment-upload-url.dto';
 import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
-import { COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, type PaginationQuery, type CompanyRole } from '@engineeringos/types';
+import {
+  COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
+  type PaginationQuery, type CompanyRole, type IssueViewerActions,
+} from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
@@ -467,6 +470,15 @@ export class IssuesService {
   async update(companyId: string, projectId: string, issueId: string, userId: string, dto: UpdateIssueDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
 
+    // The workflow statuses are driven by what people actually do (opening, submitting, verifying), never picked
+    // by hand. Only the two parking statuses below may still be set directly.
+    if (dto.status && dto.status !== existing.status && !['waiting_for_information', 'void'].includes(dto.status)) {
+      throw new BadRequestException({
+        code: 'STATUS_IS_AUTOMATIC',
+        message: 'Issue status changes automatically: it moves when the assignee opens the issue, submits the corrective action, or the creator verifies it.',
+      });
+    }
+
     if (dto.assignedTo) await this.assertAssigneeIsProjectMember(companyId, projectId, dto.assignedTo);
 
     await this.assertLinkedResourcesInProject(companyId, projectId, {
@@ -505,6 +517,15 @@ export class IssuesService {
       });
       void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
+      });
+    }
+
+    // Every assignment change is part of the permanent history (who handed it to whom, and when).
+    if (dto.assignedTo && dto.assignedTo !== existing.assignedTo) {
+      await this.addActivity(companyId, projectId, issueId, userId, {
+        activityType: 'assigned',
+        fromValue: (existing.assignedTo as string | null) ?? undefined,
+        toValue: dto.assignedTo,
       });
     }
 
@@ -722,6 +743,7 @@ export class IssuesService {
   private async isPermittedApprover(companyId: string, userRole: string, projectId: string, userId: string): Promise<boolean> {
     const weight = COMPANY_ROLE_WEIGHT[userRole as CompanyRole] ?? 0;
     if (weight >= COMPANY_ROLE_WEIGHT.engineering_manager) return true;
+    if (ISSUE_OPERATIONAL_CLOSE_ROLES.includes(userRole)) return true;
     if (categoryCan(getOrgCategory(userRole as CompanyRole), 'issues_snags', 'close')) return true;
     if (!this.projectAuth) return false;
     return this.projectAuth.hasProjectPermission(companyId, userRole, userId, projectId, 'manage_issues');
@@ -897,12 +919,23 @@ export class IssuesService {
   async forward(companyId: string, projectId: string, issueId: string, userId: string, userRole: string, dto: ForwardIssueDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
     const isCurrentAssignee = existing.assignedTo === userId;
-    const isCreatorOfUnassigned = !existing.assignedTo && existing.createdBy === userId;
-    if (!isCurrentAssignee && !isCreatorOfUnassigned && !['company_admin', 'engineering_manager'].includes(userRole)) {
+    const isCreator = existing.createdBy === userId;
+    if (!isCurrentAssignee && !isCreator && !(await this.isPermittedApprover(companyId, userRole, projectId, userId))) {
       throw new ForbiddenException({
         code: 'NOT_ISSUE_ASSIGNEE',
-        message: 'Only the current assignee can forward this issue to someone else.',
+        message: 'Only the current assignee, the issue creator or an authorised engineer can forward this issue.',
       });
+    }
+    if (ISSUE_FINAL_STATUSES.includes(existing.status as never) || existing.status === 'pending_verification') {
+      throw new BadRequestException({
+        code: 'ISSUE_NOT_FORWARDABLE',
+        message: existing.status === 'pending_verification'
+          ? 'This issue is waiting for the creator to verify it. It can be forwarded again if it is reopened.'
+          : 'A finished issue cannot be forwarded.',
+      });
+    }
+    if (existing.assignedTo === dto.toUserId) {
+      throw new BadRequestException({ code: 'ALREADY_ASSIGNED', message: 'The issue is already assigned to that person.' });
     }
 
     await this.assertAssigneeIsProjectMember(companyId, projectId, dto.toUserId);
@@ -939,6 +972,140 @@ export class IssuesService {
     return updated;
   }
 
+  // ── Automatic UNDER REVIEW ───────────────────────────────────────────────
+  // Called when someone opens the issue DETAIL (never from a list). Only the current assignee triggers it, and the
+  // single conditional UPDATE means a refresh, a second tab or a re-open can never log the transition twice.
+  async markOpenedByAssignee(companyId: string, projectId: string, issueId: string, viewerId: string): Promise<boolean> {
+    const moved = await this.db.withTenant(companyId, async (sql) => {
+      const [row] = await sql`
+        UPDATE issues SET status = 'under_review', updated_at = NOW()
+        WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
+          AND assigned_to = ${viewerId}::uuid
+          AND status IN ('open', 'assigned', 'reopened')
+        RETURNING status
+      `;
+      return row ? true : false;
+    });
+    if (!moved) return false;
+    await this.addActivity(companyId, projectId, issueId, viewerId, { activityType: 'first_opened' });
+    await this.addActivity(companyId, projectId, issueId, viewerId, {
+      activityType: 'status_change', fromValue: 'open', toValue: 'under_review',
+      content: 'Moved to Under Review automatically when the assignee opened the issue.',
+    });
+    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    return true;
+  }
+
+  // What the viewer may do right now. The same rules the endpoints below enforce, so the screen can hide
+  // every button the API would refuse.
+  async getViewerActions(companyId: string, projectId: string, issue: { status: string; assignedTo?: unknown; createdBy?: unknown }, userId: string, userRole: string): Promise<IssueViewerActions> {
+    const isAssignee = issue.assignedTo === userId;
+    const isCreator = issue.createdBy === userId;
+    const finished = ISSUE_FINAL_STATUSES.includes(issue.status as never);
+    const approver = await this.isPermittedApprover(companyId, userRole, projectId, userId);
+    const workable = !finished && issue.status !== 'pending_verification' && issue.status !== 'void';
+    return {
+      isAssignee, isCreator,
+      canSubmit: workable && (isAssignee || approver),
+      canVerify: isCreator && issue.status === 'pending_verification',
+      canForward: workable && (isAssignee || isCreator || approver),
+      canClose: !finished && approver,
+    };
+  }
+
+  // ── Submit corrective action ─────────────────────────────────────────────
+  // The responsible engineer describes what was done; the issue then waits for its creator to verify.
+  async submitCorrectiveAction(companyId: string, projectId: string, issueId: string, userId: string, userRole: string, dto: { action: string; comment?: string }) {
+    const existing = await this.findOne(companyId, projectId, issueId, userId);
+    const actions = await this.getViewerActions(companyId, projectId, existing as never, userId, userRole);
+    if (!actions.canSubmit) {
+      throw new ForbiddenException({
+        code: 'NOT_ALLOWED_TO_SUBMIT',
+        message: 'Only the person this issue is assigned to (or an authorised engineer) can submit the corrective action.',
+      });
+    }
+    const text = (dto.action ?? '').trim();
+    if (text.length < 5) {
+      throw new BadRequestException({ code: 'CORRECTIVE_ACTION_REQUIRED', message: 'Describe the corrective action that was taken.' });
+    }
+    const [updated] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE issues SET status = 'pending_verification', updated_at = NOW()
+      WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
+      RETURNING *
+    `);
+    await this.addActivity(companyId, projectId, issueId, userId, {
+      activityType: 'corrective_action', content: dto.comment?.trim() ? `${text}\n\n${dto.comment.trim()}` : text,
+    });
+    await this.addActivity(companyId, projectId, issueId, userId, {
+      activityType: 'status_change', fromValue: existing.status as string, toValue: 'pending_verification',
+    });
+    if (existing.createdBy && existing.createdBy !== userId) {
+      await this.notifications.create(companyId, {
+        userId: existing.createdBy as string,
+        type: 'issue_pending_verification',
+        title: `Corrective action submitted on ${existing.issueNumber as string}: please verify`,
+        body: text,
+        resourceType: 'issue', resourceId: issueId, projectId, createdBy: userId,
+        category: 'issue', priority: toNotificationPriority(existing.priority as string | null), actionRequired: true,
+      });
+    }
+    void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
+    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    return updated;
+  }
+
+  // ── Verify: RESOLVED or REOPEN ───────────────────────────────────────────
+  // Strictly the original creator. No role, however senior, can resolve someone else's issue.
+  async verify(companyId: string, projectId: string, issueId: string, userId: string, dto: { decision: 'resolve' | 'reopen'; comment?: string }) {
+    const existing = await this.findOne(companyId, projectId, issueId, userId);
+    if (existing.createdBy !== userId) {
+      throw new ForbiddenException({
+        code: 'ONLY_CREATOR_CAN_RESOLVE',
+        message: 'Only the person who opened this issue can verify it and mark it RESOLVED or reopen it.',
+      });
+    }
+    if (existing.status !== 'pending_verification') {
+      throw new BadRequestException({ code: 'NOT_PENDING_VERIFICATION', message: 'This issue is not waiting for verification.' });
+    }
+    const comment = (dto.comment ?? '').trim();
+    const resolving = dto.decision === 'resolve';
+    if (!resolving && comment.length < 5) {
+      throw new BadRequestException({ code: 'REJECTION_COMMENT_REQUIRED', message: 'Say why the corrective action was not accepted.' });
+    }
+    const next = resolving ? 'resolved' : 'reopened';
+    const [updated] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE issues SET
+        status     = ${next},
+        closed_at  = CASE WHEN ${resolving} THEN NOW() ELSE NULL END,
+        closed_by  = CASE WHEN ${resolving} THEN ${userId}::uuid ELSE NULL END,
+        updated_at = NOW()
+      WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId} AND status = 'pending_verification'
+      RETURNING *
+    `);
+    if (!updated) throw new BadRequestException({ code: 'NOT_PENDING_VERIFICATION', message: 'This issue is no longer waiting for verification.' });
+    await this.addActivity(companyId, projectId, issueId, userId, {
+      activityType: resolving ? 'verified_resolved' : 'verification_rejected', content: comment || undefined,
+    });
+    await this.addActivity(companyId, projectId, issueId, userId, {
+      activityType: resolving ? 'status_change' : 'reopened', fromValue: 'pending_verification', toValue: next,
+    });
+    if (existing.assignedTo && existing.assignedTo !== userId) {
+      await this.notifications.create(companyId, {
+        userId: existing.assignedTo as string,
+        type: resolving ? 'issue_resolved' : 'issue_reopened',
+        title: resolving
+          ? `Issue ${existing.issueNumber as string} was verified and RESOLVED`
+          : `Issue ${existing.issueNumber as string} was reopened: corrective action not accepted`,
+        body: comment || undefined,
+        resourceType: 'issue', resourceId: issueId, projectId, createdBy: userId,
+        category: 'issue', priority: resolving ? 'normal' : toNotificationPriority(existing.priority as string | null), actionRequired: !resolving,
+      });
+    }
+    void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
+    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    return updated;
+  }
+
   // ── Admin force-status ─────────────────────────────────────────────────
   // Bypasses the normal update() path entirely; there is no transition
   // validation to bypass today (update() unconditionally COALESCEs status),
@@ -947,6 +1114,12 @@ export class IssuesService {
   // tracker's audit trail.
   async forceStatus(companyId: string, projectId: string, issueId: string, userId: string, dto: ForceStatusDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
+    if (dto.status === 'resolved' && existing.createdBy !== userId) {
+      throw new ForbiddenException({
+        code: 'ONLY_CREATOR_CAN_RESOLVE',
+        message: 'Only the person who opened this issue can mark it RESOLVED, even as an administrator.',
+      });
+    }
     const isClosing = dto.status === 'closed' && existing.status !== 'closed';
 
     // F5: the force-status path is already @Roles-gated to the same

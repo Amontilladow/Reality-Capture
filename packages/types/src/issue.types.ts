@@ -2,7 +2,7 @@ import type { ProjectPhase } from './project.types';
 
 export type IssueType = 'defect' | 'punch_item' | 'rfi' | 'coordination_clash' | 'safety_observation' | 'quality_hold' | 'inspection_point' | 'general';
 export type IssuePriority = 'critical' | 'high' | 'medium' | 'low';
-export type IssueStatus = 'open' | 'assigned' | 'in_progress' | 'resolved' | 'under_review' | 'closed' | 'void' | 'waiting_for_information' | 'reopened';
+export type IssueStatus = 'open' | 'assigned' | 'in_progress' | 'resolved' | 'under_review' | 'closed' | 'void' | 'waiting_for_information' | 'reopened' | 'pending_verification';
 
 // Distinct from IssueType above (defect/rfi/coordination_clash/etc, which
 // existed already): this is a separate classification axis added by the
@@ -61,7 +61,8 @@ export interface IssueActivity {
   issueId: string;
   companyId: string;
   activityType: 'comment' | 'status_change' | 'capture_added' | 'assigned' | 'closed'
-    | 'forward' | 'reopened' | 'auto_warning' | 'manual_warning' | 'status_force' | 'reminder';
+    | 'forward' | 'reopened' | 'auto_warning' | 'manual_warning' | 'status_force' | 'reminder'
+    | 'first_opened' | 'corrective_action' | 'verified_resolved' | 'verification_rejected';
   content?: string;
   fromValue?: string;
   toValue?: string;
@@ -94,4 +95,35 @@ export interface IssueReminder {
   sentTo?: string;
   message: string;
   createdAt: string;
+}
+
+// Who may close an issue operationally (the Close action, which needs evidence). Distinct from RESOLVED,
+// which only the issue's original creator may confirm. Mapped by role, never by name. Roles that already
+// closed via weight (super_admin, company_admin, technical_director, engineering_manager) or the QA/QC
+// category keep doing so in IssuesService.isPermittedApprover(); this list adds the engineering roles the
+// owner named (head of engineering, technical manager, BIM manager/coordinators, civil, architectural,
+// MEP and materials engineers).
+export const ISSUE_OPERATIONAL_CLOSE_ROLES: readonly string[] = [
+  'engineering_manager', 'technical_director', 'technical_manager',
+  'bim_manager', 'bim_lead', 'bim_coordinator', 'civil_bim_coordinator', 'mep_coordinator',
+  'architect', 'senior_architect',
+  'civil_engineer', 'senior_civil_engineer', 'structural_engineer', 'senior_structural_engineer',
+  'geotechnical_engineer', 'senior_geotechnical_engineer',
+  'mechanical_engineer', 'senior_mechanical_engineer', 'electrical_engineer', 'senior_electrical_engineer',
+  'plumbing_engineer', 'senior_plumbing_engineer', 'fire_fighting_engineer', 'senior_fire_fighting_engineer',
+  'materials_engineer', 'senior_materials_engineer',
+];
+
+// Statuses in which the work is finished or voided: no forwarding, submitting or verifying any more.
+export const ISSUE_FINAL_STATUSES: readonly IssueStatus[] = ['resolved', 'closed', 'void'];
+
+// What the signed-in viewer may do with one issue right now, computed server-side and returned with the issue
+// so the screen never shows a button the API would refuse.
+export interface IssueViewerActions {
+  canSubmit: boolean;     // assignee (or a closure role) may submit the corrective action for verification
+  canVerify: boolean;     // original creator only, while pending verification: Resolve or Reopen
+  canForward: boolean;
+  canClose: boolean;      // operational close (needs evidence)
+  isAssignee: boolean;
+  isCreator: boolean;
 }

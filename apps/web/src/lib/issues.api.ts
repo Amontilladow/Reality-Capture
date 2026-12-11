@@ -1,6 +1,6 @@
 import axios from 'axios';
 import type {
-  Issue, IssueActivity, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
+  Issue, IssueActivity, IssueViewerActions, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, apiDownload, apiDownloadPost } from './api';
 
@@ -14,6 +14,7 @@ export interface IssueListItem extends Issue {
 }
 
 export interface IssueDetailItem extends IssueListItem {
+  viewerActions?: IssueViewerActions;
   elementType?: string;
   elementName?: string;
   elementGuid?: string;
@@ -314,4 +315,13 @@ export interface IssueEvidence {
 // requirement server-side regardless of what this shows.
 export function getIssueEvidence(projectId: string, issueId: string) {
   return apiGet<IssueEvidence[]>(`/projects/${projectId}/issues/${issueId}/evidence`);
+}
+
+// ── Closure loop: assignee submits, creator verifies ────────────────────
+export function submitCorrectiveAction(projectId: string, issueId: string, payload: { action: string; comment?: string }) {
+  return apiPost<Issue>(`/projects/${projectId}/issues/${issueId}/submit-corrective-action`, payload);
+}
+
+export function verifyIssue(projectId: string, issueId: string, payload: { decision: 'resolve' | 'reopen'; comment?: string }) {
+  return apiPost<Issue>(`/projects/${projectId}/issues/${issueId}/verify`, payload);
 }

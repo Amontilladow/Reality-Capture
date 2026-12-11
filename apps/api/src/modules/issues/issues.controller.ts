@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Res, StreamableFile,
+  Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Res, StreamableFile, BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -9,6 +9,8 @@ import { UpdateIssueDto } from './dto/update-issue.dto';
 import { AddActivityDto } from './dto/add-activity.dto';
 import { AddCaptureToIssueDto } from './dto/add-capture-to-issue.dto';
 import { ForwardIssueDto } from './dto/forward-issue.dto';
+import { SubmitCorrectiveActionDto } from './dto/submit-corrective-action.dto';
+import { VerifyIssueDto } from './dto/verify-issue.dto';
 import { ForceStatusDto } from './dto/force-status.dto';
 import { BulkCloseIssuesDto } from './dto/bulk-close-issues.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
@@ -134,7 +136,11 @@ export class IssuesController {
 
   @Get(':id')
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id, u.id), error: null };
+    // Opening the detail as the current assignee moves the issue to UNDER REVIEW (once). Lists never reach this route.
+    await this.svc.markOpenedByAssignee(u.companyId, pid, id, u.id).catch(() => false);
+    const issue = await this.svc.findOne(u.companyId, pid, id, u.id);
+    const actions = await this.svc.getViewerActions(u.companyId, pid, issue as never, u.id, u.companyRole);
+    return { data: { ...issue, viewerActions: actions }, error: null };
   }
 
   // The one binary-response pair in this controller; same StreamableFile +
@@ -207,6 +213,11 @@ export class IssuesController {
   @Post(':id/activities')
   @ApiOperation({ summary: 'Add a comment or activity to an issue' })
   async addActivity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: AddActivityDto) {
+    // The history is an audit trail: clients may only add comments and evidence notes. Status, forward, assignment,
+    // verification and close entries are written by the workflow endpoints themselves.
+    if (!['comment', 'capture_added'].includes(dto.activityType)) {
+      throw new BadRequestException({ code: 'ACTIVITY_TYPE_NOT_ALLOWED', message: 'Only comments can be added by hand; workflow entries are recorded automatically.' });
+    }
     return { data: await this.svc.addActivity(u.companyId, pid, id, u.id, dto), error: null };
   }
 
@@ -237,6 +248,19 @@ export class IssuesController {
     @Body() dto: ForwardIssueDto,
   ) {
     return { data: await this.svc.forward(u.companyId, pid, id, u.id, u.companyRole, dto), error: null };
+  }
+
+  // ── Corrective action + verification (the closure loop) ─────────────────
+  @Post(':id/submit-corrective-action')
+  @ApiOperation({ summary: 'The assignee submits the corrective action; the issue becomes PENDING VERIFICATION' })
+  async submitCorrectiveAction(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: SubmitCorrectiveActionDto) {
+    return { data: await this.svc.submitCorrectiveAction(u.companyId, pid, id, u.id, u.companyRole, dto), error: null };
+  }
+
+  @Post(':id/verify')
+  @ApiOperation({ summary: 'Original creator only: RESOLVE (accept) or REOPEN (reject, comment required)' })
+  async verify(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: VerifyIssueDto) {
+    return { data: await this.svc.verify(u.companyId, pid, id, u.id, dto), error: null };
   }
 
   // ── Scheduled reminders ──────────────────────────────────────────────────

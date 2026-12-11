@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getIssue, updateIssue, closeIssue, deleteIssue, getActivities, addComment, addEvidenceCapture,
-  forwardIssue, forceIssueStatus, uploadIssueAttachment, downloadIssuePdf, downloadIssueXls,
+  forwardIssue, submitCorrectiveAction, verifyIssue, uploadIssueAttachment, downloadIssuePdf, downloadIssueXls,
   scheduleIssueReminder, listPendingIssueReminders, cancelIssueReminder, getIssueEvidence,
   type IssueDetailItem,
 } from '../../lib/issues.api';
@@ -17,7 +17,7 @@ import { getMembers } from '../../lib/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
-  ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, ISSUE_STATUSES, DISCIPLINE_LABELS, CATEGORY_LABELS,
+  ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
   getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, isIssueManager,
 } from '../../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
@@ -37,7 +37,6 @@ import aNext from 'react-useanimations/lib/arrowRightCircle';
 import aReopen from 'react-useanimations/lib/rotateCcw';
 import aCheckCircle from 'react-useanimations/lib/checkCircle';
 import aTrash from 'react-useanimations/lib/trash2';
-import aAlert from 'react-useanimations/lib/alertTriangle';
 import aCamera from 'react-useanimations/lib/camera';
 import aClock from 'react-useanimations/lib/clock';
 import aPaperclip from 'react-useanimations/lib/paperclip';
@@ -66,14 +65,16 @@ export function IssueDetail({
   const [forwardOpen, setForwardOpen] = useState(false);
   const [forwardTo, setForwardTo] = useState('');
   const [forwardComment, setForwardComment] = useState('');
-  const [forceStatusValue, setForceStatusValue] = useState<IssueStatus | ''>('');
+  const [actionText, setActionText] = useState('');
+  const [actionNote, setActionNote] = useState('');
+  const [verifyComment, setVerifyComment] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [attachComment, setAttachComment] = useState('');
   const [downloading, setDownloading] = useState<'pdf' | 'xls' | null>(null);
   const [downloadError, setDownloadError] = useState('');
   const [reminderOpen, setReminderOpen] = useState(false);
   const [reminderWhen, setReminderWhen] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
-  const [forceOpen, setForceOpen] = useState(false);
   const navigate = useNavigate();
 
   const issueQuery = useQuery({
@@ -123,9 +124,15 @@ export function IssueDetail({
     queryClient.invalidateQueries({ queryKey: ['issue-evidence', projectId, issueId] });
   }
 
-  const statusMutation = useMutation({
-    mutationFn: (status: string) => updateIssue(projectId, issueId, { status: status as never }),
-    onSuccess: invalidateAll,
+  // Statuses are automatic; these two are the only status-moving actions a person takes.
+  const submitMutation = useMutation({
+    mutationFn: () => submitCorrectiveAction(projectId, issueId, { action: actionText.trim(), comment: actionNote.trim() || undefined }),
+    onSuccess: () => { setActionText(''); setActionNote(''); invalidateAll(); },
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (decision: 'resolve' | 'reopen') => verifyIssue(projectId, issueId, { decision, comment: verifyComment.trim() || undefined }),
+    onSuccess: () => { setVerifyComment(''); setRejecting(false); invalidateAll(); },
   });
 
   // F5: closing an issue now requires (a) at least one evidence capture
@@ -160,14 +167,6 @@ export function IssueDetail({
       setForwardOpen(false);
       setForwardTo('');
       setForwardComment('');
-      invalidateAll();
-    },
-  });
-
-  const forceStatusMutation = useMutation({
-    mutationFn: () => forceIssueStatus(projectId, issueId, forceStatusValue as IssueStatus),
-    onSuccess: () => {
-      setForceStatusValue('');
       invalidateAll();
     },
   });
@@ -211,8 +210,13 @@ export function IssueDetail({
   const isCreator = currentUser?.id === issue.createdBy;
   const isCurrentAssignee = Boolean(currentUser?.id && currentUser.id === issue.assignedTo);
   const hasEvidence = (evidenceQuery.data?.length ?? 0) > 0;
-  const canClose = isManager && hasEvidence;
-  const canForward = isCurrentAssignee || (!issue.assignedTo && isCreator) || isManager;
+  // The server decides what this viewer may do (the same rules it enforces on each endpoint); the screen only
+  // shows what will actually work.
+  const va = issue.viewerActions;
+  const canForward = Boolean(va?.canForward);
+  const canSubmit = Boolean(va?.canSubmit);
+  const canVerify = Boolean(va?.canVerify);
+  const canClose = Boolean(va?.canClose) && hasEvidence;
   const members = membersQuery.data ?? [];
 
   async function handleDownloadPdf() {
@@ -241,19 +245,17 @@ export function IssueDetail({
     }
   }
 
-  // The one obvious next step: the next stage of the workflow, or Close /
-  // Reopen at the end of it. Every other transition sits in the Status menu.
-  const nextStatus = ISSUE_STATUS_FLOW[currentStepIdx + 1];
+  // The one obvious next step, worded for who is looking.
   const where = [issue.buildingName, issue.levelName, issue.locationName].filter(Boolean).join(' · ');
-  const nextStep = issue.status === 'closed'
-    ? null
-    : !issue.assignedTo
-    ? { text: 'Nobody is assigned yet. Assign someone so the work has an owner.', action: 'Assign someone', run: () => onEdit(issue) }
-    : !hasEvidence
-      ? { text: 'Add an evidence photo of the issue or the fix. Closing needs at least one.', action: 'Attach a capture', run: () => setPickerOpen(true) }
-      : nextStatus && nextStatus !== 'closed'
-        ? { text: `${issue.assignedToName ?? 'The assignee'} owns this. When the work is ready, move it to ${STATUS_LABELS[nextStatus]}.`, action: `Move to ${STATUS_LABELS[nextStatus]}`, run: () => statusMutation.mutate(nextStatus) }
-        : null;
+  const nextStep = canVerify
+    ? { text: 'The corrective action was submitted. Check the work, then mark it RESOLVED or reopen it with a reason.', action: 'Review below', run: () => document.getElementById('verification-card')?.scrollIntoView({ behavior: 'smooth' }) }
+    : canSubmit && issue.assignedTo === currentUser?.id
+      ? { text: 'This is yours. When the work is done, describe the corrective action and submit it for verification.', action: 'Submit corrective action', run: () => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' }) }
+      : issue.status === 'pending_verification'
+        ? { text: `Waiting for ${issue.createdByName ?? 'the creator'} to verify the corrective action.`, action: '', run: () => undefined }
+        : !issue.assignedTo && !['resolved', 'closed', 'void'].includes(issue.status)
+          ? { text: 'Nobody is assigned yet. Forward it to someone so the work has an owner.', action: 'Forward', run: () => setForwardOpen(true) }
+          : null;
 
   const moreSections: MenuSection[] = [
     {
@@ -273,26 +275,6 @@ export function IssueDetail({
         { label: downloading === 'xls' ? 'Preparing Excel…' : 'Excel (XLS)', anim: aDownload, onSelect: handleDownloadXls, disabled: downloading === 'xls' },
       ],
     },
-  ];
-
-  const statusSections: MenuSection[] = [
-    {
-      heading: 'Move to',
-      items: [
-        ...ISSUE_STATUS_FLOW.filter((s) => s !== issue.status && s !== 'closed').map((s) => ({
-          label: STATUS_LABELS[s],
-          onSelect: () => statusMutation.mutate(s),
-          disabled: statusMutation.isPending,
-        })),
-        ...(issue.status !== 'closed' ? [{
-          label: canClose ? STATUS_LABELS.closed : `${STATUS_LABELS.closed} (${!isManager ? 'needs a manager' : 'needs evidence'})`,
-          onSelect: () => closeMutation.mutate(),
-          disabled: !canClose || closeMutation.isPending,
-        }] : []),
-        ...((issue.status === 'closed' || issue.status === 'resolved') ? [{ label: 'Reopen', onSelect: () => statusMutation.mutate('reopened') }] : []),
-      ],
-    },
-    ...(isManager ? [{ heading: 'Admin', items: [{ label: 'Force status…', onSelect: () => setForceOpen(true) }] }] : []),
   ];
 
   return (
@@ -320,24 +302,17 @@ export function IssueDetail({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Menu label="Change status" buttonContent={<>Status <ChevronIcon /></>} sections={statusSections} />
-            {nextStatus && nextStatus !== 'closed' ? (
-              <AnimatedButton animation={aNext} onClick={() => statusMutation.mutate(nextStatus)} disabled={statusMutation.isPending} className="btn-primary">
-                Move to {STATUS_LABELS[nextStatus]}
-              </AnimatedButton>
-            ) : issue.status === 'closed' || issue.status === 'resolved' ? (
-              <AnimatedButton animation={aReopen} onClick={() => statusMutation.mutate('reopened')} disabled={statusMutation.isPending} className="btn-secondary">Reopen</AnimatedButton>
-            ) : nextStatus === 'closed' ? (
-              <AnimatedButton
-                animation={aCheckCircle}
-                onClick={() => closeMutation.mutate()}
-                disabled={!canClose || closeMutation.isPending}
-                title={canClose ? undefined : !isManager ? 'Closing requires sign-off from a permitted role (an engineering manager or company admin).' : 'Attach at least one evidence photo before closing.'}
-                className="btn-primary"
-              >
+            {canForward && (
+              <AnimatedButton animation={aSend} onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-primary">Forward / Reassign</AnimatedButton>
+            )}
+            {canSubmit && (
+              <AnimatedButton animation={aCheckCircle} onClick={() => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' })} className="btn-secondary">Submit corrective action</AnimatedButton>
+            )}
+            {canClose && !['resolved', 'closed', 'void'].includes(issue.status) && (
+              <AnimatedButton animation={aCheckCircle} onClick={() => closeMutation.mutate()} disabled={closeMutation.isPending} className="btn-secondary">
                 {closeMutation.isPending ? 'Closing…' : 'Close issue'}
               </AnimatedButton>
-            ) : null}
+            )}
             <SaveButton itemType="issue" itemId={issue.id} />
             <AnimatedButton
               animation={aTrash}
@@ -370,7 +345,6 @@ export function IssueDetail({
           </ol>
         )}
 
-        {statusMutation.isError && <p className="field-error">{apiErrorMessage(statusMutation.error)}</p>}
         {closeMutation.isError && <p className="field-error">{apiErrorMessage(closeMutation.error)}</p>}
         {downloadError && <p className="field-error">{downloadError}</p>}
       </header>
@@ -420,24 +394,6 @@ export function IssueDetail({
         </section>
       )}
 
-      {isManager && forceOpen && (
-        <section className="panel p-6 space-y-4 border-danger/30">
-          <div className="flex items-center justify-between"><h2 className="text-base font-semibold">Admin override: force status</h2><button onClick={() => setForceOpen(false)} className="btn-ghost">Cancel</button></div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Listbox aria-label="Force status" className="field-input w-auto" value={forceStatusValue} onChange={(e) => setForceStatusValue(e.target.value as IssueStatus)}>
-              <option value="">Force status to…</option>
-              {ISSUE_STATUSES.map((s) => (
-                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-              ))}
-            </Listbox>
-            <AnimatedButton animation={aAlert} onClick={() => forceStatusMutation.mutate()} disabled={!forceStatusValue || forceStatusMutation.isPending} className="btn-danger">
-              {forceStatusMutation.isPending ? 'Forcing…' : 'Force'}
-            </AnimatedButton>
-          </div>
-          {forceStatusMutation.isError && <p className="field-error">{apiErrorMessage(forceStatusMutation.error)}</p>}
-        </section>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6 min-w-0">
           <section className="panel p-6">
@@ -445,7 +401,48 @@ export function IssueDetail({
             <p className="text-sm text-ink-300 whitespace-pre-line max-w-none">{issue.description || 'No description was given.'}</p>
           </section>
 
-          {/* Evidence: F5: at least one evidence capture is required before
+      {/* D. Corrective action and closure. Only the person it is assigned to (or an authorised engineer) sees the form. */}
+      {canSubmit && (
+        <section id="corrective-card" className="panel p-6 space-y-4">
+          <h2 className="text-base font-semibold text-ink-100">Corrective action</h2>
+          <p className="text-sm text-ink-300">Describe what was done to fix this. Attach completion photos under Evidence below, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
+          <textarea className="field-input min-h-[96px]" aria-label="Corrective action taken" placeholder="What was done to fix this issue?" value={actionText} onChange={(e) => setActionText(e.target.value)} />
+          <input className="field-input" aria-label="Additional comment" placeholder="Optional comment…" value={actionNote} onChange={(e) => setActionNote(e.target.value)} />
+          <AnimatedButton animation={aCheckCircle} onClick={() => submitMutation.mutate()} disabled={actionText.trim().length < 5 || submitMutation.isPending} className="btn-primary w-full sm:w-auto">
+            {submitMutation.isPending ? 'Submitting…' : 'Submit for verification'}
+          </AnimatedButton>
+          {submitMutation.isError && <p className="field-error">{apiErrorMessage(submitMutation.error)}</p>}
+        </section>
+      )}
+
+      {/* Verification: strictly the person who opened the issue. */}
+      {canVerify && (
+        <section id="verification-card" className="panel p-6 space-y-4 border-ok/30">
+          <h2 className="text-base font-semibold text-ink-100">Verify the corrective action</h2>
+          <p className="text-sm text-ink-300">You opened this issue, so you decide. Accept the work to mark it RESOLVED, or reopen it and say what is still wrong.</p>
+          {rejecting && (
+            <textarea className="field-input min-h-[80px]" aria-label="Reason for reopening" placeholder="Why is the corrective action not accepted? (required)" value={verifyComment} onChange={(e) => setVerifyComment(e.target.value)} />
+          )}
+          <div className="flex flex-col sm:flex-row gap-2">
+            {!rejecting && (
+              <AnimatedButton animation={aCheckCircle} onClick={() => verifyMutation.mutate('resolve')} disabled={verifyMutation.isPending} className="btn-primary w-full sm:w-auto">
+                {verifyMutation.isPending ? 'Saving…' : 'RESOLVED'}
+              </AnimatedButton>
+            )}
+            {rejecting ? (
+              <>
+                <AnimatedButton animation={aReopen} onClick={() => verifyMutation.mutate('reopen')} disabled={verifyComment.trim().length < 5 || verifyMutation.isPending} className="btn-danger w-full sm:w-auto">Reopen with this reason</AnimatedButton>
+                <button onClick={() => { setRejecting(false); setVerifyComment(''); }} className="btn-ghost">Cancel</button>
+              </>
+            ) : (
+              <AnimatedButton animation={aReopen} onClick={() => setRejecting(true)} className="btn-secondary w-full sm:w-auto">Reopen</AnimatedButton>
+            )}
+          </div>
+          {verifyMutation.isError && <p className="field-error">{apiErrorMessage(verifyMutation.error)}</p>}
+        </section>
+      )}
+
+      {/* Evidence: F5: at least one evidence capture is required before
               this issue can be closed (enforced server-side; hasEvidence
               above just mirrors it for the Close action's state). */}
           <section className="panel p-6 space-y-4">
@@ -619,7 +616,7 @@ export function IssueDetail({
             <section className="panel p-6 space-y-4" style={{ background: 'linear-gradient(180deg, rgb(var(--rc-signal) / 0.12), rgb(var(--rc-base-800) / 0.78))' }}>
               <h2 className="text-base font-semibold text-ink-100">Next step</h2>
               <p className="text-sm text-ink-300">{nextStep.text}</p>
-              <AnimatedButton animation={aNext} onClick={nextStep.run} className="btn-primary w-full">{nextStep.action}</AnimatedButton>
+              {nextStep.action && <AnimatedButton animation={aNext} onClick={nextStep.run} className="btn-primary w-full">{nextStep.action}</AnimatedButton>}
             </section>
           )}
 
@@ -692,10 +689,14 @@ function activityLabel(type: string, from?: string, to?: string): string {
   if (type === 'status_change') return `changed status: ${from ?? '?'} → ${to ?? '?'}`;
   if (type === 'status_force') return `force-changed status: ${from ?? '?'} → ${to ?? '?'}`;
   if (type === 'capture_added') return 'attached a photo';
-  if (type === 'assigned') return 'reassigned the issue';
+  if (type === 'assigned') return 'assigned the issue';
   if (type === 'closed') return 'closed the issue';
   if (type === 'forward') return 'forwarded the issue';
   if (type === 'reopened') return 'reopened the issue';
+  if (type === 'first_opened') return 'opened the issue for the first time';
+  if (type === 'corrective_action') return 'submitted the corrective action';
+  if (type === 'verified_resolved') return 'verified the work and marked it RESOLVED';
+  if (type === 'verification_rejected') return 'rejected the corrective action and reopened the issue';
   if (type === 'auto_warning') return 'sent an automatic deadline warning';
   if (type === 'manual_warning') return 'sent a manual warning';
   if (type === 'reminder') return 'sent a reminder';

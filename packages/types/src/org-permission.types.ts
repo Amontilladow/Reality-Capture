@@ -95,7 +95,7 @@ export const CATEGORY_PERMISSION_MATRIX: ModuleCategoryMatrix = {
     management: ['view'],
     engineering_manager: ['create', 'view', 'edit', 'approve', 'close'],
     construction_team: ['create', 'view', 'edit'],
-    engineering_team: ['view', 'edit'],
+    engineering_team: ['create', 'view', 'edit'],
     qaqc_team: ['create', 'view', 'edit', 'approve', 'close'],
     document_control: ['view'],
     view_only: ['view'],
