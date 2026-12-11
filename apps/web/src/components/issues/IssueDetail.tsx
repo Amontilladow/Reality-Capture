@@ -301,6 +301,12 @@ export function IssueDetail({
     </section>
   ) : null;
 
+  // The latest submission and the latest rejection, shown where the people who need them will look.
+  const byNewest = [...(activitiesQuery.data ?? [])].sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+  const latestCorrective = byNewest.find((a) => a.activityType === 'corrective_action');
+  const latestRejection = byNewest.find((a) => a.activityType === 'verification_rejected');
+  const latestVerified = byNewest.find((a) => a.activityType === 'verified_resolved');
+
   // C. Assignment and accountability. Forward is a visible button here and in the header.
   const assignmentHistory = (activitiesQuery.data ?? []).filter((a) => ['assigned', 'forward', 'first_opened'].includes(a.activityType));
   const assignmentCard = (
@@ -514,6 +520,15 @@ export function IssueDetail({
       {canSubmit && (
         <section id="corrective-card" className="panel p-6 space-y-4">
           <h2 className="text-base font-semibold text-ink-100">Corrective action</h2>
+          {issue.status === 'reopened' && latestRejection && (
+            <div className="rounded-xl border border-danger/50 bg-danger/10 p-4">
+              <div className="flex items-center justify-between gap-2 text-eyebrow font-semibold uppercase tracking-wider text-danger">
+                <span>Rejected by {latestRejection.performedByName ?? creatorName}</span>
+                <span className="font-normal normal-case text-ink-300">{formatDateTime(latestRejection.createdAt)}</span>
+              </div>
+              <p className="mt-1.5 text-sm font-medium text-ink-100 whitespace-pre-line">{latestRejection.content}</p>
+            </div>
+          )}
           <p className="text-sm text-ink-300">Describe what was done to fix this. Attach completion photos under Evidence below, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
           <textarea className="field-input min-h-[96px]" aria-label="Corrective action taken" placeholder="What was done to fix this issue?" value={actionText} onChange={(e) => setActionText(e.target.value)} />
           <input className="field-input" aria-label="Additional comment" placeholder="Optional comment…" value={actionNote} onChange={(e) => setActionNote(e.target.value)} />
@@ -524,10 +539,34 @@ export function IssueDetail({
         </section>
       )}
 
+      {/* Read-only record of the closure loop, for everyone who has nothing to do. */}
+      {!canSubmit && !canVerify && latestCorrective && (
+        <section className="panel p-6 space-y-3" aria-label="Corrective action record">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-ink-100">Corrective action record</h2>
+            <span className="text-xs text-ink-500">{issue.status === 'resolved' ? 'Verified' : issue.status === 'pending_verification' ? 'Awaiting verification' : 'Latest submission'}</span>
+          </div>
+          <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
+            <div className="text-xs text-ink-500">{latestCorrective.performedByName ?? 'The assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
+            <p className="mt-1.5 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
+          </div>
+          {issue.status === 'resolved' && latestVerified && (
+            <p className="text-sm text-ok">Verified and resolved by {latestVerified.performedByName ?? creatorName} on {formatDateTime(latestVerified.createdAt)}.</p>
+          )}
+        </section>
+      )}
+
       {/* Verification: strictly the person who opened the issue. */}
       {canVerify && (
         <section id="verification-card" className="panel p-6 space-y-4 border-ok/30">
           <h2 className="text-base font-semibold text-ink-100">Verify the corrective action</h2>
+          {latestCorrective && (
+            <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
+              <div className="text-eyebrow font-semibold uppercase tracking-wider text-teal">Submitted by {latestCorrective.performedByName ?? issue.assignedToName ?? 'the assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
+              <p className="mt-1.5 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
+              <p className="mt-2 text-xs text-ink-500">Completion photos and documents are in Evidence below ({evidenceQuery.data?.length ?? 0}).</p>
+            </div>
+          )}
           <p className="text-sm text-ink-300">You opened this issue, so you decide. Accept the work to mark it RESOLVED, or reopen it and say what is still wrong.</p>
           {rejecting && (
             <textarea className="field-input min-h-[80px]" aria-label="Reason for reopening" placeholder="Why is the corrective action not accepted? (required)" value={verifyComment} onChange={(e) => setVerifyComment(e.target.value)} />
