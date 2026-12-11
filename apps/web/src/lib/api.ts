@@ -33,21 +33,37 @@ let refreshPromise: Promise<string | null> | null = null;
 // bootstrapSession() (called once on app start) can reuse the identical
 // single-flight logic to re-establish a session after a page reload, since
 // the access token itself was never persisted.
+// Cross-tab safety: the refresh cookie is rotated on every refresh, so two tabs refreshing at the same
+// moment would both send the same cookie and the second would be refused ("Invalid or expired refresh
+// token"), which used to sign the user out of that tab. A Web Lock makes tabs refresh one at a time;
+// the tab that waits sends the cookie the first tab just received. Falls back to no lock where the
+// Web Locks API is unavailable.
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  if (!locks?.request) return fn();
+  return locks.request('eos-auth-refresh', fn) as Promise<T>;
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
-    refreshPromise = axios
-      .post<ApiResponse<{ tokens: { accessToken: string; expiresIn: number } }>>(
+    refreshPromise = withRefreshLock(() =>
+      axios.post<ApiResponse<{ tokens: { accessToken: string; expiresIn: number } }>>(
         `${API_BASE}/auth/refresh`,
         {},
         { withCredentials: true },
-      )
+      ),
+    )
       .then((res) => {
         const { accessToken } = res.data.data.tokens;
         useAuthStore.getState().setAccessToken(accessToken);
         return accessToken;
       })
-      .catch(() => {
-        useAuthStore.getState().clear();
+      .catch((err: unknown) => {
+        // Sign out only when the server actually refused the session (401/403). A network drop
+        // (laptop sleep, Wi-Fi change) or a 5xx during a deploy no longer signs the user out; the
+        // next request simply tries the refresh again.
+        const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+        if (status === 401 || status === 403) useAuthStore.getState().clear();
         return null;
       })
       .finally(() => {

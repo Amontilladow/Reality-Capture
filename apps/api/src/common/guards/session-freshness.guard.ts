@@ -45,6 +45,7 @@ export class SessionFreshnessGuard implements CanActivate {
     if (!user) return true; // JwtAuthGuard has already rejected unauthenticated requests
 
     if (await this.invalidation.isStale(user.id, user.issuedAt)) {
+      this.logger.log(`Stale token for user ${user.id}; client will refresh`);
       throw new UnauthorizedException({ code: 'TOKEN_STALE', message: 'Your session changed and needs to be refreshed.' });
     }
 
@@ -75,6 +76,7 @@ export class SessionFreshnessGuard implements CanActivate {
       throw new ServiceUnavailableException({ code: 'SESSION_CHECK_UNAVAILABLE', message: 'Your session could not be verified. Please retry.' });
     }
     if (!row || !row.isActive) {
+      this.logger.warn(`Session refused (ACCOUNT_INACTIVE) for user ${user.id}: ${row ? 'account inactive' : 'no row returned by the freshness lookup'}`);
       throw new UnauthorizedException({ code: 'ACCOUNT_INACTIVE', message: 'This account is no longer active.' });
     }
     if (row.companyRole !== user.companyRole) user.companyRole = row.companyRole as string;

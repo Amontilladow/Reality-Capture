@@ -114,7 +114,10 @@ export class SnaggingService {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId,
     });
     const snagNumber = await this.generateSnagNumber(companyId, projectId);
-    const [snag] = await this.db.query`
+    // withTenant required: snag_items carries the FORCED tenant_isolation RLS policy (migration 053);
+    // a plain this.db.query() sets no app.current_company_id, so the insert was rejected with
+    // "new row violates row-level security policy" (create and convert-pin-to-snag both failed).
+    const [snag] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO snag_items (
         company_id, project_id, snag_number, title, description, location, location_id,
         building_id, level_id, trade, priority, assigned_to, due_date, status, created_by
@@ -124,7 +127,7 @@ export class SnaggingService {
         ${dto.trade ?? null}, ${dto.priority ?? 'medium'},
         ${dto.assignedTo ?? null}, ${dto.dueDate ?? null}, 'open', ${userId}
       )
-      RETURNING *`;
+      RETURNING *`);
 
     if (dto.assignedTo && dto.assignedTo !== userId) {
       await this.notifications.create(companyId, {
@@ -205,7 +208,8 @@ export class SnaggingService {
     const isBeingFixed = Boolean(dto.status === 'fixed' && existing.status !== 'fixed');
     const isBeingVerified = Boolean(dto.status === 'verified' && existing.status !== 'verified');
 
-    const [updated] = await this.db.query`
+    // withTenant required: same FORCED tenant_isolation policy as the insert above.
+    const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE snag_items SET
         title       = COALESCE(${dto.title ?? null}, title),
         description = COALESCE(${dto.description ?? null}, description),
@@ -225,7 +229,7 @@ export class SnaggingService {
         updated_at  = NOW()
       WHERE id = ${snagId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
-    `;
+    `);
 
     // Log status change activity automatically: mirrors IssuesService.update()'s
     // existing behavior for issues, added here now for snag items too.

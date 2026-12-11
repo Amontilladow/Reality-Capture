@@ -38,7 +38,11 @@ export class AuthService {
       LIMIT 1
     `);
 
-    if (!user) throw new UnauthorizedException('Invalid email or password.');
+    // Sign-in failures are logged (reason only, never the password) so a refused sign-in can be traced.
+    if (!user) {
+      this.logger.warn(`Sign-in refused: no account for this email (${maskEmail(dto.email)})`);
+      throw new UnauthorizedException('Invalid email or password.');
+    }
     if (!user.isActive && !user.emailVerified && !user.passwordHash) {
       throw new UnauthorizedException('Your invitation was cancelled. Ask your administrator to invite you again.');
     }
@@ -47,7 +51,10 @@ export class AuthService {
     if (!user.passwordHash) throw new UnauthorizedException('This account uses social login. Use the SSO option.');
 
     const passwordValid = await argon2.verify(user.passwordHash as string, dto.password);
-    if (!passwordValid) throw new UnauthorizedException('Invalid email or password.');
+    if (!passwordValid) {
+      this.logger.warn(`Sign-in refused: wrong password for user ${user.id as string}`);
+      throw new UnauthorizedException('Invalid email or password.');
+    }
 
     // Update last login timestamp (fire-and-forget; don't block the response).
     // withTenant required; users carries the tenant_isolation RLS policy; company_id is
@@ -106,7 +113,10 @@ export class AuthService {
         AND rt.expires_at > NOW()
     `);
 
-    if (!stored) throw new UnauthorizedException('Invalid or expired refresh token.');
+    if (!stored) {
+      this.logger.warn('Session refresh refused: refresh token unknown, expired or already rotated');
+      throw new UnauthorizedException('Invalid or expired refresh token.');
+    }
     if (!stored.isActive || !stored.companyActive) throw new UnauthorizedException('Account deactivated.');
 
     // Rotate the token: revoke old, issue new (prevents token reuse).
@@ -459,4 +469,10 @@ export class AuthService {
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }
+}
+
+// Keeps sign-in logs useful without writing full email addresses: "mo***@proton.me".
+function maskEmail(email: string): string {
+  const [local = '', domain = ''] = String(email ?? '').toLowerCase().split('@');
+  return `${local.slice(0, 2)}***@${domain}`;
 }
