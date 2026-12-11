@@ -81,6 +81,10 @@ services:
       # 'all' (default, owner decision 3 Dec 2026: every role), 'privileged' (the all-projects roles only) or 'off'.
       - key: SESSION_FRESHNESS_DB_CHECK
         value: all
+      # CalDAV calendar provider (read-only, address + app password). Migration 109 is released. Off by default:
+      # the Connect calendar menu shows 'CalDAV: not set up yet' and connecting is refused until 'true'.
+      - key: CALDAV_ENABLED
+        value: "true"
       # Mail Centre (/mail). Off by default: every /mail API route answers 404 until 'true'.
       # Separate Entra app registration from MICROSOFT_OAUTH_* (needs delegated Mail.ReadWrite, Mail.Send,
       # offline_access, openid, email, profile). See docs/mail-centre.md.
