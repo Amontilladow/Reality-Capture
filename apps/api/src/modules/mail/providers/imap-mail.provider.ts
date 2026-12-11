@@ -63,10 +63,18 @@ export class ImapMailProvider implements MailProvider {
 
   async listFolders(): Promise<MailFolder[]> {
     return this.withClient(async (c) => {
-      const list = await c.list({ statusQuery: { messages: true, unseen: true } });
-      return list.filter((f) => !f.flags?.has('\\Noselect')).map((f) => ({
-        id: enc(f.path), name: f.name, role: this.roleOf(f), unread: f.status?.unseen ?? 0, total: f.status?.messages ?? 0,
-      }));
+      // STATUS is asked per folder and tolerated individually: one odd folder (Gmail has several) must not fail the whole list.
+      const list = (await c.list()).filter((f) => !f.flags?.has('\\Noselect') && !f.flags?.has('\\NonExistent'));
+      const out: MailFolder[] = [];
+      for (const f of list) {
+        let unread = 0; let total = 0;
+        try {
+          const st = await c.status(f.path, { messages: true, unseen: true });
+          if (st) { unread = st.unseen ?? 0; total = st.messages ?? 0; }
+        } catch { /* counts stay 0 */ }
+        out.push({ id: enc(f.path), name: f.name, role: this.roleOf(f), unread, total });
+      }
+      return out;
     });
   }
 
