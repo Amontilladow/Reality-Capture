@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { HelpLink } from '../components/help/HelpLink';
@@ -11,6 +11,8 @@ import {
   getGmailStatus, getGmailAuthorizeUrl, testGmailConnection, disconnectGmail,
 } from '../lib/email-integration.api';
 import { apiErrorMessage } from '../lib/api';
+import { AddAccountModal } from '../components/mail/AddAccountModal';
+import { getMailStatus, listMailAccounts, removeMailAccount } from '../lib/mail.api';
 import type { EmailIntegrationStatus, EmailIntegrationStatusValue } from '@engineeringos/types';
 
 // Phase 3C/3D: both providers are now fully wired (connect/status/test/
@@ -97,6 +99,58 @@ function ProviderCard({
         </p>
       )}
       {testError !== undefined && <p className="field-error">{apiErrorMessage(testError)}</p>}
+    </div>
+  );
+}
+
+const MAILBOX_STATUS: Record<'connected' | 'authorization_required' | 'error', { label: string; tone: StatusTone }> = {
+  connected: { label: 'Connected', tone: 'success' },
+  authorization_required: { label: 'Reconnect needed', tone: 'warning' },
+  error: { label: 'Error', tone: 'danger' },
+};
+
+/** The one place to connect, review and disconnect mailboxes (Microsoft 365, Gmail, Outlook.com or any IMAP). Reading and sending happens in Mail. */
+function MailboxesSection() {
+  const qc = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const status = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
+  const accounts = useQuery({ queryKey: ['mail-accounts'], queryFn: listMailAccounts, enabled: status.data?.enabled === true });
+  const remove = useMutation({
+    mutationFn: removeMailAccount,
+    onSuccess: () => { setNotice('Mailbox disconnected and its saved credentials deleted.'); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); },
+  });
+  if (status.isLoading || status.data?.enabled !== true) return null;
+  const list = accounts.data ?? [];
+
+  return (
+    <div className="panel tick-frame p-6 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-ink-100">Your mailboxes</h2>
+        <div className="flex gap-2">
+          {list.length > 0 && <Link to="/mail" className="btn-secondary">Open Mail</Link>}
+          <button type="button" className="btn-primary" onClick={() => setAdding(true)}>Add mailbox</button>
+        </div>
+      </div>
+      <p className="text-xs text-ink-500">
+        Connect Microsoft 365, Gmail, Outlook.com or any IMAP mailbox, as many as you need. Only you can see your mailboxes, including administrators. Gmail uses a Google app password.
+      </p>
+      {notice && <Alert tone="success" title="Done">{notice}</Alert>}
+      {remove.isError && <p className="field-error">{apiErrorMessage(remove.error)}</p>}
+      {accounts.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
+      {!accounts.isLoading && list.length === 0 && <p className="text-sm text-ink-300">No mailbox connected yet.</p>}
+      <ul className="space-y-2">
+        {list.map((a) => (
+          <li key={a.id} className="flex items-center justify-between gap-2">
+            <span className="text-sm font-mono text-ink-100 break-all">{a.email}</span>
+            <span className="flex items-center gap-2 shrink-0">
+              <StatusBadge tone={MAILBOX_STATUS[a.status].tone} label={MAILBOX_STATUS[a.status].label} />
+              <button type="button" className="btn-ghost text-danger" disabled={remove.isPending} onClick={() => remove.mutate(a.id)}>Disconnect</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <AddAccountModal open={adding} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setNotice('Mailbox connected.'); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); }} />
     </div>
   );
 }
@@ -188,6 +242,10 @@ export default function EmailSettingsPage() {
           </Alert>
         )}
 
+        <MailboxesSection />
+
+        <details className="space-y-4">
+          <summary className="cursor-pointer text-xs text-ink-500">Older send-only connections (project emails)</summary>
         <ProviderCard
           name="Microsoft Outlook"
           status={outlookStatusQuery.data}
@@ -215,6 +273,7 @@ export default function EmailSettingsPage() {
           testResult={testGmailMutation.data}
           testError={testGmailMutation.isError ? testGmailMutation.error : undefined}
         />
+        </details>
       </div>
     </>
   );
