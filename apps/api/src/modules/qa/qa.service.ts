@@ -52,7 +52,7 @@ export class QaService {
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateQaInspectionDto) {
     const inspectionNumber = await this.generateInspectionNumber(companyId, projectId);
-    const [inspection] = await this.db.query`
+    const [inspection] = await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO qa_inspections (
         company_id, project_id, inspection_number, title, inspection_type, location,
         checklist, assigned_to, inspection_date, status, created_by
@@ -61,7 +61,7 @@ export class QaService {
         ${dto.location ?? null}, ${dto.checklist}, ${dto.assignedTo ?? null},
         ${dto.inspectionDate ?? null}, 'scheduled', ${userId}
       )
-      RETURNING *`;
+      RETURNING *`);
     return inspection;
   }
 
@@ -120,7 +120,7 @@ export class QaService {
     }
     const isCompleting = Boolean(dto.status && OUTCOMES.has(dto.status) && existing.status !== dto.status);
 
-    const [updated] = await this.db.query`
+    const [updated] = await this.db.withTenant(companyId, (sql) => sql`
       UPDATE qa_inspections SET
         title            = COALESCE(${dto.title ?? null}, title),
         inspection_type  = COALESCE(${dto.inspectionType ?? null}, inspection_type),
@@ -135,7 +135,7 @@ export class QaService {
         updated_at       = NOW()
       WHERE id = ${inspectionId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
-    `;
+    `);
     return updated;
   }
 

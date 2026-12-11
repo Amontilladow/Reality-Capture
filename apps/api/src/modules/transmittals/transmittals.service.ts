@@ -24,7 +24,7 @@ export class TransmittalsService {
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateTransmittalDto) {
     const transmittalNumber = await this.generateTransmittalNumber(companyId, projectId);
-    const [transmittal] = await this.db.query`
+    const [transmittal] = await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO transmittals (
         company_id, project_id, transmittal_number, subject, recipient_name, recipient_company,
         purpose, items, notes, due_date, status, created_by
@@ -33,7 +33,7 @@ export class TransmittalsService {
         ${dto.recipientCompany ?? null}, ${dto.purpose ?? 'for_review'}, ${dto.items},
         ${dto.notes ?? null}, ${dto.dueDate ?? null}, 'draft', ${userId}
       )
-      RETURNING *`;
+      RETURNING *`);
     return transmittal;
   }
 
@@ -77,7 +77,7 @@ export class TransmittalsService {
     // 'acknowledged'/'void' from 'draft' shouldn't overwrite or backfill it.
     const justSent = Boolean(dto.status === 'sent' && existing.status !== 'sent' && !existing.sentDate);
 
-    const [updated] = await this.db.query`
+    const [updated] = await this.db.withTenant(companyId, (sql) => sql`
       UPDATE transmittals SET
         subject           = COALESCE(${dto.subject ?? null}, subject),
         recipient_name    = COALESCE(${dto.recipientName ?? null}, recipient_name),
@@ -91,7 +91,7 @@ export class TransmittalsService {
         updated_at        = NOW()
       WHERE id = ${transmittalId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
-    `;
+    `);
     return updated;
   }
 

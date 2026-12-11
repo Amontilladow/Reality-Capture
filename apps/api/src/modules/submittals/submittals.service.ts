@@ -67,7 +67,7 @@ export class SubmittalsService {
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateSubmittalDto) {
     const submittalNumber = await this.generateSubmittalNumber(companyId, projectId);
-    const [submittal] = await this.db.query`
+    const [submittal] = await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO submittals (
         company_id, project_id, submittal_number, title, spec_section, description,
         priority, discipline, revision, assigned_to, due_date, status, created_by
@@ -77,7 +77,7 @@ export class SubmittalsService {
         ${dto.revision ?? null}, ${dto.assignedTo ?? null}, ${dto.dueDate ?? null},
         'submitted', ${userId}
       )
-      RETURNING *`;
+      RETURNING *`);
 
     if (dto.assignedTo && dto.assignedTo !== userId) {
       await this.notifications.create(companyId, {
@@ -157,7 +157,7 @@ export class SubmittalsService {
     const existing = await this.findOne(companyId, projectId, submittalId);
     const isReviewing = Boolean(dto.status && REVIEW_OUTCOMES.has(dto.status) && existing.status !== dto.status);
 
-    const [updated] = await this.db.query`
+    const [updated] = await this.db.withTenant(companyId, (sql) => sql`
       UPDATE submittals SET
         title           = COALESCE(${dto.title ?? null}, title),
         spec_section    = COALESCE(${dto.specSection ?? null}, spec_section),
@@ -174,7 +174,7 @@ export class SubmittalsService {
         updated_at      = NOW()
       WHERE id = ${submittalId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
-    `;
+    `);
     await this.triggerRiskRecalc(companyId, projectId, submittalId);
     return updated;
   }
