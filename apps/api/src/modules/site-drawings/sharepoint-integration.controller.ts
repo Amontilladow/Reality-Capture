@@ -15,7 +15,7 @@ import { MapSharePointProjectSiteDto } from './dto/map-sharepoint-project-site.d
 @ApiTags('site-drawings')
 @ApiBearerAuth()
 @Controller('site-drawings/sharepoint-integration')
-@Roles('company_admin')
+@Roles('super_admin')
 export class SharePointIntegrationController {
   constructor(private readonly svc: SharePointIntegrationService) {}
 

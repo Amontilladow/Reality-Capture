@@ -43,19 +43,19 @@ beforeEach(() => {
 
 describe('Google Calendar OAuth return through the real App routes', () => {
   it.each(['connected', 'declined', 'failed'])('signed in: legacy /workforce?calendar=%s reaches the Workforce page with the outcome', async (outcome) => {
-    useAuthStore.setState({ accessToken: 't', user: { id: 'u1' } as never, isHydrated: true });
+    useAuthStore.setState({ accessToken: 't', user: { id: 'u1', companyRole: 'super_admin' } as never, isHydrated: true });
     open(`/workforce?calendar=${outcome}`);
     expect((await screen.findByTestId('workforce')).textContent).toBe(`/projects/workforce|${outcome}|`);
   });
 
   it('signed in: the redirect the API now emits (/projects/workforce) works directly', async () => {
-    useAuthStore.setState({ accessToken: 't', user: { id: 'u1' } as never, isHydrated: true });
+    useAuthStore.setState({ accessToken: 't', user: { id: 'u1', companyRole: 'super_admin' } as never, isHydrated: true });
     open('/projects/workforce?calendar=connected');
     expect((await screen.findByTestId('workforce')).textContent).toBe('/projects/workforce|connected|');
   });
 
   it('keeps every query parameter and the hash through the legacy redirect', async () => {
-    useAuthStore.setState({ accessToken: 't', user: { id: 'u1' } as never, isHydrated: true });
+    useAuthStore.setState({ accessToken: 't', user: { id: 'u1', companyRole: 'super_admin' } as never, isHydrated: true });
     open('/workforce?calendar=connected&provider=google_calendar#panel');
     expect((await screen.findByTestId('workforce')).textContent).toBe('/projects/workforce|connected|google_calendar');
   });

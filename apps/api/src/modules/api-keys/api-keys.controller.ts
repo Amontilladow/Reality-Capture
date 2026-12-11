@@ -14,7 +14,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 @ApiTags('public-api')
 @ApiBearerAuth()
 @Controller('api-keys')
-@Roles('company_admin')
+@Roles('super_admin')
 export class ApiKeysController {
   constructor(private readonly svc: ApiKeysService) {}
 

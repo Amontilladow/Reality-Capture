@@ -8,6 +8,7 @@ import { useSessionBootstrap } from './lib/useSessionBootstrap';
 import { useAppFonts } from './lib/useAppFonts';
 import { useWebVitalsGate } from './lib/useWebVitalsGate';
 import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
+import { RequireSuperAdmin } from './components/RequireSuperAdmin';
 import { useAuthStore } from './store/auth.store';
 
 // The public landing page and login are the first screen for signed-out
@@ -202,9 +203,9 @@ export default function App() {
             <Route path="/projects/:projectId/my-tasks" element={<MyTasksPage />} />
             <Route path="/projects/:projectId/my-calendar" element={<MyCalendarPage />} />
             <Route path="/projects/:projectId/saved" element={<SavedItemsPage />} />
-            <Route path="/projects/workforce" element={<WorkforcePage />} />
-            <Route path="/projects/developer" element={<DeveloperSettingsPage />} />
-            <Route path="/projects/sharepoint-integration" element={<SharePointIntegrationPage />} />
+            <Route path="/projects/workforce" element={<RequireSuperAdmin><WorkforcePage /></RequireSuperAdmin>} />
+            <Route path="/projects/developer" element={<RequireSuperAdmin><DeveloperSettingsPage /></RequireSuperAdmin>} />
+            <Route path="/projects/sharepoint-integration" element={<RequireSuperAdmin><SharePointIntegrationPage /></RequireSuperAdmin>} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
             <Route path="/mail" element={<MailPage />} />

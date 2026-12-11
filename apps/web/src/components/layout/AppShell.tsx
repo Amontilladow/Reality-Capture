@@ -24,7 +24,7 @@ import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
 import { getMailStatus } from '../../lib/mail.api';
-import { applyOwnerNav } from './nav-visibility';
+import { applyOwnerNav, withoutSuperAdminOnlyItems } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
@@ -106,7 +106,7 @@ const SETTINGS_ITEMS: NavItem[] = [
   { to: 'email-settings', label: 'Email integration', icon: IconMail },
   { to: 'contact', label: 'Contact & support', icon: IconMail },
 ];
-// Company-admin-only: API keys and webhooks are per-tenant (company_id),
+// Super-admin-only: API keys and webhooks are per-tenant (company_id),
 // not per-project. Same role check WorkforcePage.tsx uses for its own
 // admin-only sections.
 const ADMIN_SETTINGS_ITEMS: NavItem[] = [
@@ -241,13 +241,14 @@ export function AppShell() {
   }
 
   const inProject = Boolean(params.projectId);
-  const isCompanyAdmin = user?.companyRole === 'company_admin' || user?.companyRole === 'super_admin';
+  // Company settings and SharePoint integration are super-admin only (as are Workforce and, separately, the vault).
+  const isSuperAdmin = user?.companyRole === 'super_admin';
   const settingsGroup: NavGroup = {
     id: 'settings',
     heading: 'Settings',
     icon: IconCog,
     anim: aSettings,
-    items: isCompanyAdmin ? [...SETTINGS_ITEMS, ...ADMIN_SETTINGS_ITEMS] : SETTINGS_ITEMS,
+    items: isSuperAdmin ? [...SETTINGS_ITEMS, ...ADMIN_SETTINGS_ITEMS] : SETTINGS_ITEMS,
   };
 
   // Same query useProjectContext already makes (shares its cache entry,
@@ -267,7 +268,7 @@ export function AppShell() {
   const baseGroups = mailStatus.data?.enabled
     ? NAV_GROUPS.map((g) => (g.id === 'workspace' ? { ...g, items: [...g.items, MAIL_NAV_ITEM] } : g))
     : NAV_GROUPS;
-  const companyNavGroups = applyOwnerNav(baseGroups, ownerStatus.data, OWNER_GROUP);
+  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(baseGroups, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
@@ -480,6 +481,7 @@ export function HelpCard() {
 // Phones: the four places a site team goes most, as a bottom tab bar
 // (thumb reach, always visible), plus "More" for the full menu drawer.
 function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string; subcontractor: boolean; onMore: () => void }) {
+  const isSuperAdmin = useAuthStore((s) => s.user?.companyRole === 'super_admin');
   const base = projectId ? `/projects/${projectId}` : '/projects';
   const tabs: NavItem[] = projectId
     ? subcontractor
@@ -493,7 +495,7 @@ function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string;
     : [
         { to: '', label: 'Projects', icon: IconGrid, end: true },
         { to: 'messages', label: 'Messages', icon: IconMail },
-        { to: 'workforce', label: 'Workforce', icon: IconGauge },
+        ...(isSuperAdmin ? [{ to: 'workforce', label: 'Workforce', icon: IconGauge }] : []),
       ];
   const tabClass = (active: boolean) =>
     `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold' : 'text-ink-500 hover:text-ink-100'}`;
