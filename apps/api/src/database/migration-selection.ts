@@ -20,7 +20,7 @@
  * separately, after 107, under its own approval). 117 and above
  * stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 116;
+export const APPROVED_MIGRATION_CEILING = 117;
 
 /** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 109 and above stay above the ceiling. */
 export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);
