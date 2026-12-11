@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpStatus, NotFoundException, Param, Patch, Post,
-  Query, Redirect, Res, UploadedFiles, UseGuards, UseInterceptors, CanActivate, Injectable,
+  Query, Redirect, Res, UploadedFiles, UseGuards, UseInterceptors, CanActivate, Injectable, Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FilesInterceptor } from '@nestjs/platform-express';
@@ -42,6 +42,7 @@ const MAX_TOTAL = 20 * 1024 * 1024;
 @UseGuards(MailEnabledGuard)
 @Controller('mail')
 export class MailController {
+  private readonly logger = new Logger(MailController.name);
   constructor(
     private readonly accounts: MailAccountsService,
     private readonly mail: MailService,
@@ -98,14 +99,34 @@ export class MailController {
   async addImap(@CurrentUser() user: AuthenticatedUser, @Body() dto: AddImapAccountDto) {
     const { c, u } = this.actor(user);
     const cfg = { imapHost: dto.imapHost.trim().toLowerCase(), imapPort: dto.imapPort, smtpHost: dto.smtpHost.trim().toLowerCase(), smtpPort: dto.smtpPort, username: (dto.username ?? dto.email).trim() };
+    // Google shows app passwords in four groups separated by spaces; the real password has none.
+    const password = cfg.imapHost.endsWith('gmail.com') ? dto.password.replace(/\s+/g, '') : dto.password;
+    const provider = new ImapMailProvider(cfg, dto.email, password);
     try {
-      await new ImapMailProvider(cfg, dto.email, dto.password).verifyAll();
+      await provider.verify();
     } catch (e) {
-      if (e instanceof BadRequestException) throw e;
-      throw new BadRequestException('Could not sign in with these settings. Check the server names, port and password (use an app password if your provider requires one).');
+      throw this.signInError('IMAP', e);
     }
-    const id = await this.accounts.create(c, u, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: dto.password });
+    try {
+      await provider.verifySmtp();
+    } catch (e) {
+      throw this.signInError('SMTP', e);
+    }
+    const id = await this.accounts.create(c, u, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: password });
     return { data: { id }, error: null };
+  }
+
+  /** Maps a connection failure to a safe, specific message. Logs only the error code, never a secret. */
+  private signInError(stage: 'IMAP' | 'SMTP', e: unknown): BadRequestException {
+    if (e instanceof BadRequestException) return e;
+    const x = e as { code?: string; authenticationFailed?: boolean; responseText?: string; responseStatus?: string; message?: string };
+    const code = x.code ?? x.responseStatus ?? 'unknown';
+    this.logger.warn(`Mail account sign-in failed at ${stage}: ${code}${x.authenticationFailed ? ' (authentication)' : ''}`);
+    const auth = x.authenticationFailed === true || code === 'EAUTH' || /AUTHENTICATIONFAILED|Invalid credentials|Username and Password not accepted/i.test(`${x.responseText ?? ''} ${x.message ?? ''}`);
+    if (auth) return new BadRequestException(`The ${stage} server rejected the sign-in. Check the email address and use an app password (not your normal password).`);
+    if (/CERT|SELF_SIGNED|ALTNAME/i.test(code)) return new BadRequestException(`The ${stage} server's security certificate could not be verified.`);
+    if (['ECONNREFUSED', 'ETIMEDOUT', 'ESOCKET', 'ECONNECTION', 'ENOTFOUND', 'EDNS', 'ECONNRESET'].includes(code)) return new BadRequestException(`Could not reach the ${stage} server (${code}). Check the server name and port.`);
+    return new BadRequestException(`Could not sign in at the ${stage} step (${code}). Check the server names, port and password.`);
   }
 
   @Delete('accounts/:accountId')

@@ -202,9 +202,11 @@ export class ImapMailProvider implements MailProvider {
   }
 
   /** Checks both the IMAP and the SMTP sign-in, used when an account is first added. */
+  async verifySmtp(): Promise<void> { await (await this.smtpTransport()).verify(); }
+
   async verifyAll(): Promise<void> {
     await this.verify();
-    await (await this.smtpTransport()).verify();
+    await this.verifySmtp();
   }
 
   async send(i: ComposeInput): Promise<void> {

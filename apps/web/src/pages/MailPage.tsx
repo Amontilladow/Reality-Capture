@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Alert } from '../components/ui/Alert';
 import { MailBody } from '../components/mail/MailBody';
 import { ComposeModal, type ComposeSeed } from '../components/mail/ComposeModal';
-import { AddAccountModal } from '../components/mail/AddAccountModal';
 import { apiErrorMessage } from '../lib/api';
 import {
   archiveMailMessage, downloadMailAttachment, getMailMessage, getMailStatus, getMicrosoftAuthorizeUrl, listMailAccounts, listMailFolders,
@@ -38,7 +37,6 @@ export default function MailPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [searchInput, setSearchInput] = useState(''); const [search, setSearch] = useState('');
   const [compose, setCompose] = useState<ComposeSeed | null>(null);
-  const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
 
   // Result of the Microsoft sign-in redirect (?microsoft=connected|declined|failed).
@@ -94,7 +92,7 @@ export default function MailPage() {
         <div className="p-6 max-w-xl space-y-4">
           <h2 className="text-lg font-semibold text-ink-100">Connect your first email account</h2>
           <p className="text-sm text-ink-300">Read and send email from your own Microsoft 365, Gmail or IMAP mailbox without leaving M4OS. Only you can see your mailbox; administrators cannot.</p>
-          <button type="button" className="btn-primary" onClick={() => setAdding(true)}>Add account</button>
+          <Link to="/projects/email-settings" className="btn-primary">Add account</Link>
         </div>
       ) : (
         <div className="flex-1 min-h-0 grid lg:grid-cols-[17rem_22rem_1fr] md:grid-cols-[14rem_1fr]">
@@ -107,7 +105,7 @@ export default function MailPage() {
                   {a.label || a.email}{a.status !== 'connected' && <span className="ml-2 text-warn text-xs">needs attention</span>}
                 </button>
               ))}
-              <button type="button" className="btn-ghost w-full justify-start mt-2" onClick={() => setAdding(true)}>+ Add account</button>
+              <Link to="/projects/email-settings" className="btn-ghost w-full justify-start mt-2">+ Add or manage accounts</Link>
             </div>
             <div>
               <div className="text-xs font-medium text-ink-500 mb-2 px-2">Folders</div>
@@ -203,7 +201,6 @@ export default function MailPage() {
       )}
 
       <ComposeModal accountId={accountId ?? ''} seed={compose} onClose={() => setCompose(null)} onDone={(t) => { setCompose(null); setNotice({ tone: 'success', text: t }); refresh(); }} />
-      <AddAccountModal open={adding} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setNotice({ tone: 'success', text: 'Account connected.' }); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); }} />
     </div>
   );
 }
