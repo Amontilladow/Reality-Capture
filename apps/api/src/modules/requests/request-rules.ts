@@ -32,7 +32,7 @@ export const IT_CHAIN: ChainEntry[] = [
 
 export const LEAVE_TYPES = ['annual', 'sick', 'unpaid', 'emergency', 'other'] as const;
 
-export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: string; legacy?: boolean }> = {
+export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: string; legacy?: boolean; extra?: boolean }> = {
   email_id: { group: 'software', label: 'Request for Email ID' },
   sim_card: { group: 'software', label: 'Request for Sim card' },
   software_install: { group: 'software', label: 'Software installation' },
@@ -51,6 +51,11 @@ export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: s
   license_renewal: { group: 'software', label: 'Software License Renewal' },
   format_computer: { group: 'software', label: 'Formatting Computer or Laptop' },
   replace_sim: { group: 'software', label: 'Request for Replacement Lost Sim card' },
+  // Added after the paper form: the PDF prints these only when they are chosen, so the official grid stays as issued.
+  autodesk_software: { group: 'software', label: 'Autodesk Software / Licence', extra: true },
+  bluebeam: { group: 'software', label: 'Bluebeam Licence', extra: true },
+  acc_access: { group: 'software', label: 'Autodesk Cloud (ACC) Access', extra: true },
+  vpn_access: { group: 'software', label: 'VPN / Remote Access', extra: true },
   other_software: { group: 'software', label: "Other's (Be Specific)" },
   desktop_pc: { group: 'hardware', label: 'Request for Desktop PC' },
   laptop: { group: 'hardware', label: 'Request for Laptop' },
@@ -63,6 +68,14 @@ export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: s
   additional_system: { group: 'hardware', label: 'Request Additional System Hardware' },
   hardware_repair: { group: 'hardware', label: 'System Hardware Repair' },
   attendance_machine: { group: 'hardware', label: 'Request for Attendance Machine' },
+  monitor: { group: 'hardware', label: 'Monitor / Screen', extra: true },
+  screen_extender: { group: 'hardware', label: 'Laptop Screen Extender', extra: true },
+  portable_hdd: { group: 'hardware', label: 'Portable Hard Disk', extra: true },
+  headphones: { group: 'hardware', label: 'Headphones', extra: true },
+  ups: { group: 'hardware', label: 'UPS', extra: true },
+  keyboard_mouse: { group: 'hardware', label: 'Keyboard and Mouse', extra: true },
+  docking_station: { group: 'hardware', label: 'Docking Station / USB Hub', extra: true },
+  webcam: { group: 'hardware', label: 'Webcam', extra: true },
   other_hardware: { group: 'hardware', label: "Other's (Be Specific)" },
 };
 /** Ready-made selections the form offers; the person can untick or add items before submitting. */

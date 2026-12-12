@@ -5,6 +5,7 @@ import { Listbox } from '../ui/Listbox';
 import { listProjects } from '../../lib/projects.api';
 import { apiErrorMessage } from '../../lib/api';
 import { showToast } from '../../store/toast.store';
+import { SignatureCard } from './SignatureUpload';
 import { RequestBrandHeader } from './RequestBrandHeader';
 import { useAuthStore } from '../../store/auth.store';
 import { createRequest, editRequest, getEmployeeProfile, getSignature, type RequestMeta, type RequestType } from '../../lib/requests.api';
@@ -53,7 +54,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
             : <p role="alert" className="text-sm text-warning">Your profile has no name yet. Ask an administrator to add your first and last name before submitting a request.</p>}
         </div>
         {missingProfile && <p className="text-xs text-warning">Your employee details (number, designation, department) are not on file yet. HR fills them in under Requests, Settings. The form will print without them until then.</p>}
-        {noSignature && <p className="text-xs text-warning">You have not saved a signature image yet (Requests, Settings). Without one, the printed form has an empty signature box.</p>}
+        {noSignature && <div className="border border-base-600 rounded-lg p-4"><SignatureCard compact /></div>}
         {!existing && (
           <label className="block"><span className="field-label">Project <span className="text-ink-500 font-normal">(optional, decides who approves)</span></span>
             <Listbox aria-label="Project" className="field-input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>

@@ -7,11 +7,12 @@ import { showToast } from '../../store/toast.store';
 import { confirmDialog } from '../../store/confirm.store';
 import { useAuthStore } from '../../store/auth.store';
 import {
-  cancelRequest, decideRequest, downloadRequestPdf, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail,
+  cancelRequest, decideRequest, downloadRequestPdf, getSignature, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail,
 } from '../../lib/requests.api';
 import type { Loose } from '../../lib/requests.api';
 import { RequestForm } from './RequestForm';
 import { RequestBrandHeader } from './RequestBrandHeader';
+import { SignatureCard } from './SignatureUpload';
 import { RequestPreview } from './RequestPreview';
 import { Tabs } from '../ui/Tabs';
 
@@ -38,6 +39,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
     onSuccess: (r, d) => { refresh(r); setComment(''); setNotes(''); showToast(d === 'approve' ? 'Done' : 'Request rejected', 'success'); },
     onError: fail,
   });
+  const signature = useQuery({ queryKey: ['requests', 'signature'], queryFn: getSignature });
   const pdf = useMutation({ mutationFn: () => downloadRequestPdf(q.data!), onError: fail });
   const cancel = useMutation({ mutationFn: () => cancelRequest(id), onSuccess: (r) => { refresh(r); showToast('Request cancelled', 'success'); }, onError: fail });
 
@@ -85,13 +87,14 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
           {r.canAct && (
             <section className="space-y-2 border border-base-600 rounded-lg p-4">
               <h3 className="field-label">Your decision</h3>
+              {signature.isSuccess && !signature.data && <div className="border border-base-600 rounded-lg p-4"><SignatureCard compact /></div>}
               {r.canAct.action === 'fulfil' && <textarea className="field-input" rows={2} maxLength={2000} placeholder="Action taken (equipment issued, account created…)" value={notes} onChange={(e) => setNotes(e.target.value)} />}
               <textarea className="field-input" rows={2} maxLength={1000} placeholder="Comment (required if you reject)" value={comment} onChange={(e) => setComment(e.target.value)} />
               <div className="flex gap-2 justify-end">
                 <button className="btn-secondary" disabled={decide.isPending} onClick={() => { setError(''); decide.mutate('reject'); }}>Reject</button>
                 <button className="btn-primary" disabled={decide.isPending} onClick={() => { setError(''); decide.mutate('approve'); }}>{r.canAct.action === 'fulfil' ? 'Mark as done' : r.canAct.action === 'hr_review' ? 'Confirm HR review' : 'Approve'}</button>
               </div>
-              <p className="text-xs text-ink-500">Your saved signature image is recorded with your approval.</p>
+              <p className="text-xs text-ink-500">Your saved signature image is recorded with your approval. You can change it under Requests, Settings.</p>
             </section>
           )}
 

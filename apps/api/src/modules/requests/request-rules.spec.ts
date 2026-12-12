@@ -105,3 +105,14 @@ describe('canActOnStep', () => {
     expect(canActOnStep({ role: 'projects_director', userId: null }, actor, new Set(['projects_director']), ['u2'])).toBe(false);
   });
 });
+
+describe('IT items added for engineering teams', () => {
+  const wanted = ['monitor', 'screen_extender', 'portable_hdd', 'headphones', 'ups', 'keyboard_mouse', 'docking_station', 'webcam', 'autodesk_software', 'bluebeam', 'acc_access', 'vpn_access'];
+  it('exist and can be requested', () => {
+    for (const k of wanted) expect(IT_ITEMS[k]).toBeDefined();
+    expect(validateItData({ items: wanted, team: 'mep' }).items).toEqual(wanted);
+  });
+  it('the screen, portable hard disk, laptop screen extender, headphones and UPS are hardware', () => {
+    for (const k of ['monitor', 'portable_hdd', 'screen_extender', 'headphones', 'ups']) expect(IT_ITEMS[k].group).toBe('hardware');
+  });
+});
