@@ -79,14 +79,14 @@ describe('IT request form', () => {
     expect((createRequest.mock.calls[0] as unknown as [{ data: { team: string; items: string[] } }])[0].data).toMatchObject({ team: 'mep', items: ['laptop'] });
   });
 
-  it('puts the platform mark on the left and both company logos together on the right, with their own proportions', () => {
+  it('puts the M4 Contracting logo in the left corner and the MFour logo in the right corner, with their own proportions', () => {
     open();
     const header = screen.getByTestId('request-brand-header');
-    const logos = within(screen.getByTestId('request-brand-logos')).getAllByRole('img');
-    expect(logos.map((i) => i.getAttribute('alt'))).toEqual(['M4 Contracting', 'MFour Building Contracting']);
-    expect(logos.map((i) => i.getAttribute('src'))).toEqual(['/branding/logo-m4.jpg', '/branding/logo-mfour.jpg']);
-    for (const l of logos) { expect(l.className).toContain('object-contain'); expect(l.getAttribute('width')).toBeTruthy(); }
-    expect(header.firstElementChild).toContainElement(within(header).getByAltText('Reality Capture'));
-    expect(header.lastElementChild).toBe(screen.getByTestId('request-brand-logos'));
+    const left = screen.getByTestId('request-logo-left'); const right = screen.getByTestId('request-logo-right');
+    expect(header.firstElementChild).toBe(left);
+    expect(header.lastElementChild).toBe(right);
+    expect(left.getAttribute('alt')).toBe('M4 Contracting'); expect(left.getAttribute('src')).toBe('/branding/logo-m4.jpg');
+    expect(right.getAttribute('alt')).toBe('MFour Building Contracting'); expect(right.getAttribute('src')).toBe('/branding/logo-mfour.jpg');
+    for (const l of [left, right]) { expect(l.className).toContain('object-contain'); expect(l.getAttribute('width')).toBeTruthy(); }
   });
 });
