@@ -1,0 +1,458 @@
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { TransactionSql } from 'postgres';
+import { DatabaseService } from '../../database/database.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import {
+  ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError,
+  validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
+} from './request-rules';
+
+type Actor = { id: string; email: string; companyId: string; companyRole: string; firstName?: string; lastName?: string };
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const isAdmin = (u: Actor) => u.companyRole === 'super_admin' || u.companyRole === 'company_admin';
+
+// Company requests: leave, IT service and any future type. Every query runs under the caller's company
+// (withTenant + RLS). Who may act is decided here from the request's own steps, never from the client.
+@Injectable()
+export class RequestsService {
+  private readonly logger = new Logger(RequestsService.name);
+
+  constructor(private readonly db: DatabaseService, private readonly notifications: NotificationsService) {}
+
+  // ── Catalogue ────────────────────────────────────────────────────────────
+
+  private async ensureDefaults(sql: TransactionSql, companyId: string) {
+    for (const t of DEFAULT_TYPES) {
+      await sql`
+        INSERT INTO request_types (company_id, slug, name, kind, form_code, brand, chain, sort_order)
+        VALUES (${companyId}, ${t.slug}, ${t.name}, ${t.kind}, ${t.formCode}, ${t.brand}, ${sql.json(t.chain as never)}, ${t.sortOrder})
+        ON CONFLICT (company_id, slug) DO NOTHING
+      `;
+    }
+  }
+
+  async listTypes(u: Actor) {
+    return this.db.withTenant(u.companyId, async (sql) => {
+      await this.ensureDefaults(sql, u.companyId);
+      return sql`SELECT id, slug, name, kind, form_code, brand, fields, chain, is_active, sort_order FROM request_types
+                 WHERE company_id = ${u.companyId} AND (is_active OR ${isAdmin(u)}) ORDER BY sort_order, name`;
+    });
+  }
+
+  private validateChain(chain: unknown): ChainEntry[] {
+    if (!Array.isArray(chain) || chain.length === 0 || chain.length > 8) throw new BadRequestException('A chain needs 1 to 8 steps.');
+    return chain.map((c: Row) => {
+      if (!ALL_ROLE_KEYS.includes(c?.role)) throw new BadRequestException('Unknown approval role.');
+      if (!['approve', 'hr_review', 'fulfil'].includes(c?.action)) throw new BadRequestException('Unknown step action.');
+      return { role: c.role, label: String(c.label ?? COMPANY_ROLES[c.role] ?? c.role).slice(0, 120), action: c.action, optional: c.optional === true };
+    });
+  }
+
+  private validateFields(fields: unknown): FieldDef[] {
+    if (!Array.isArray(fields) || fields.length > 30) throw new BadRequestException('A type can have up to 30 fields.');
+    return fields.map((f: Row) => {
+      if (!/^[a-z][a-z0-9_]{0,40}$/.test(f?.key ?? '')) throw new BadRequestException('Field keys are lower-case letters, digits and underscores.');
+      if (!FIELD_TYPES.includes(f.type)) throw new BadRequestException('Unknown field type.');
+      return { key: f.key, label: String(f.label ?? f.key).slice(0, 120), type: f.type, required: f.required === true,
+        options: f.type === 'select' ? (Array.isArray(f.options) ? f.options.map((o: unknown) => String(o).slice(0, 100)).slice(0, 30) : []) : undefined };
+    });
+  }
+
+  async createType(u: Actor, dto: { name: string; fields: unknown; chain: unknown }) {
+    if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can add request types.');
+    const name = dto.name?.trim();
+    if (!name) throw new BadRequestException('Give the type a name.');
+    const fields = this.validateFields(dto.fields ?? []);
+    const chain = this.validateChain(dto.chain);
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'request';
+    return this.db.withTenant(u.companyId, async (sql) => {
+      const [row] = await sql`
+        INSERT INTO request_types (company_id, slug, name, kind, fields, chain, sort_order)
+        VALUES (${u.companyId}, ${slug}, ${name}, 'generic', ${sql.json(fields as never)}, ${sql.json(chain as never)}, 100)
+        ON CONFLICT (company_id, slug) DO NOTHING RETURNING id, slug, name, kind, fields, chain, is_active`;
+      if (!row) throw new BadRequestException('A request type with that name already exists.');
+      return row;
+    });
+  }
+
+  async updateType(u: Actor, id: string, dto: { name?: string; isActive?: boolean; fields?: unknown; chain?: unknown }) {
+    if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can change request types.');
+    return this.db.withTenant(u.companyId, async (sql) => {
+      const [t] = await sql`SELECT id, kind FROM request_types WHERE id = ${id} AND company_id = ${u.companyId}`;
+      if (!t) throw new NotFoundException('Request type not found');
+      // Leave and IT keep their fixed fields (they mirror the official forms); their chain and name stay editable.
+      const fields = dto.fields !== undefined && t.kind === 'generic' ? this.validateFields(dto.fields) : null;
+      const chain = dto.chain !== undefined ? this.validateChain(dto.chain) : null;
+      const [row] = await sql`
+        UPDATE request_types SET
+          name = COALESCE(${dto.name?.trim() || null}, name),
+          is_active = COALESCE(${dto.isActive ?? null}, is_active),
+          fields = COALESCE(${fields ? sql.json(fields as never) : null}::jsonb, fields),
+          chain = COALESCE(${chain ? sql.json(chain as never) : null}::jsonb, chain),
+          updated_at = now()
+        WHERE id = ${id} AND company_id = ${u.companyId}
+        RETURNING id, slug, name, kind, fields, chain, is_active`;
+      return row;
+    });
+  }
+
+  // ── Roles and profiles (admin / HR) ──────────────────────────────────────
+
+  async listRoleHolders(u: Actor) {
+    this.assertAdmin(u);
+    return this.db.withTenant(u.companyId, async (sql) => {
+      const holders = await sql`
+        SELECT h.role_key, h.email, (SELECT usr.id FROM users usr WHERE usr.company_id = h.company_id AND lower(usr.email) = lower(h.email) AND usr.is_active) AS user_id
+        FROM request_role_holders h WHERE h.company_id = ${u.companyId} ORDER BY h.role_key, h.email`;
+      return { roles: COMPANY_ROLES, holders };
+    });
+  }
+
+  async setRoleHolders(u: Actor, roleKey: string, emails: string[]) {
+    this.assertAdmin(u);
+    if (!COMPANY_ROLES[roleKey]) throw new BadRequestException('Unknown role.');
+    const clean = [...new Set((emails ?? []).map((e) => String(e).trim().toLowerCase()))];
+    if (clean.length > 20 || clean.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) || e.length > 255)) throw new BadRequestException('Enter up to 20 valid email addresses.');
+    return this.db.withTenant(u.companyId, async (sql) => {
+      await sql`DELETE FROM request_role_holders WHERE company_id = ${u.companyId} AND role_key = ${roleKey}`;
+      for (const e of clean) {
+        await sql`INSERT INTO request_role_holders (company_id, role_key, email, created_by) VALUES (${u.companyId}, ${roleKey}, ${e}, ${u.id})`;
+      }
+      return { roleKey, emails: clean };
+    });
+  }
+
+  async setProjectDirectors(u: Actor, projectId: string, userIds: string[]) {
+    this.assertAdmin(u);
+    const ids = [...new Set(userIds ?? [])];
+    if (ids.length > 10) throw new BadRequestException('Up to 10 Projects Directors per project.');
+    return this.db.withTenant(u.companyId, async (sql) => {
+      const [p] = await sql`SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${u.companyId}`;
+      if (!p) throw new NotFoundException('Project not found');
+      if (ids.length) {
+        const found = await sql`SELECT id FROM users WHERE company_id = ${u.companyId} AND is_active AND id = ANY(${ids}::uuid[])`;
+        if (found.length !== ids.length) throw new BadRequestException('One of the users was not found.');
+      }
+      await sql`DELETE FROM request_project_roles WHERE project_id = ${projectId} AND role_key = 'projects_director'`;
+      for (const id of ids) {
+        await sql`INSERT INTO request_project_roles (company_id, project_id, role_key, user_id) VALUES (${u.companyId}, ${projectId}, 'projects_director', ${id})`;
+      }
+      return { projectId, userIds: ids };
+    });
+  }
+
+  async getProjectDirectors(u: Actor, projectId: string) {
+    return this.db.withTenant(u.companyId, (sql) => sql`
+      SELECT p.user_id, usr.first_name, usr.last_name FROM request_project_roles p JOIN users usr ON usr.id = p.user_id
+      WHERE p.company_id = ${u.companyId} AND p.project_id = ${projectId} AND p.role_key = 'projects_director'`);
+  }
+
+  private assertAdmin(u: Actor) {
+    if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can do this.');
+  }
+
+  private async heldRoles(sql: TransactionSql, u: Actor): Promise<Set<string>> {
+    const rows = await sql`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${u.email})`;
+    return new Set(rows.map((r) => r.roleKey as string));
+  }
+
+  private async assertHr(sql: TransactionSql, u: Actor) {
+    const roles = await this.heldRoles(sql, u);
+    if (!isAdmin(u) && !roles.has('hr_admin_manager') && !roles.has('hr_manager')) throw new ForbiddenException('Only HR can do this.');
+  }
+
+  async upsertProfile(u: Actor, userId: string, dto: Row) {
+    return this.db.withTenant(u.companyId, async (sql) => {
+      await this.assertHr(sql, u);
+      const [target] = await sql`SELECT id FROM users WHERE id = ${userId} AND company_id = ${u.companyId}`;
+      if (!target) throw new NotFoundException('User not found');
+      if (dto.joinDate && !isIsoDate(dto.joinDate)) throw new BadRequestException('Join date must be a valid date.');
+      const t = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+      const [row] = await sql`
+        INSERT INTO employee_profiles (company_id, user_id, employee_no, designation, department, trade, join_date, mobile, updated_by)
+        VALUES (${u.companyId}, ${userId}, ${t(dto.employeeNo, 40)}, ${t(dto.designation, 120)}, ${t(dto.department, 120)}, ${t(dto.trade, 120)},
+                ${dto.joinDate ?? null}::date, ${t(dto.mobile, 50)}, ${u.id})
+        ON CONFLICT (user_id) DO UPDATE SET employee_no = EXCLUDED.employee_no, designation = EXCLUDED.designation, department = EXCLUDED.department,
+          trade = EXCLUDED.trade, join_date = EXCLUDED.join_date, mobile = EXCLUDED.mobile, updated_by = EXCLUDED.updated_by, updated_at = now()
+        RETURNING user_id, employee_no, designation, department, trade, to_char(join_date, 'YYYY-MM-DD') AS join_date, mobile`;
+      return row;
+    });
+  }
+
+  async getProfile(u: Actor, userId: string) {
+    return this.db.withTenant(u.companyId, async (sql) => {
+      if (userId !== u.id) await this.assertHr(sql, u);
+      const [row] = await sql`SELECT user_id, employee_no, designation, department, trade, to_char(join_date, 'YYYY-MM-DD') AS join_date, mobile
+                              FROM employee_profiles WHERE user_id = ${userId} AND company_id = ${u.companyId}`;
+      return row ?? null;
+    });
+  }
+
+  // ── Submit ───────────────────────────────────────────────────────────────
+
+  async create(u: Actor, dto: { typeSlug: string; projectId?: string | null; data: Row }) {
+    const result = await this.db.withTenant(u.companyId, async (sql) => {
+      await this.ensureDefaults(sql, u.companyId);
+      const [type] = await sql`SELECT id, slug, name, kind, fields, chain FROM request_types WHERE company_id = ${u.companyId} AND slug = ${dto.typeSlug} AND is_active`;
+      if (!type) throw new NotFoundException('Request type not found');
+      const data = this.validateData(type, dto.data ?? {});
+
+      let project: Row | undefined;
+      if (dto.projectId) {
+        [project] = await sql`SELECT id, name FROM projects WHERE id = ${dto.projectId} AND company_id = ${u.companyId}`;
+        if (!project) throw new NotFoundException('Project not found');
+      }
+      const [profile] = await sql`SELECT employee_no, designation, department, trade, to_char(join_date, 'YYYY-MM-DD') AS join_date, mobile
+                                  FROM employee_profiles WHERE user_id = ${u.id}`;
+      const [me] = await sql`SELECT first_name, last_name, email, phone FROM users WHERE id = ${u.id}`;
+      // The details printed on the form are copied now, so a later profile change never rewrites a submitted request.
+      data.employee = {
+        name: `${me.firstName} ${me.lastName}`.trim(), email: me.email, mobile: profile?.mobile ?? me.phone ?? null,
+        employeeNo: profile?.employeeNo ?? null, designation: profile?.designation ?? null, department: profile?.department ?? null,
+        trade: profile?.trade ?? null, joinDate: profile?.joinDate ?? null, project: project?.name ?? null,
+      };
+
+      const [line] = await sql`SELECT wrl.manager_id FROM workforce_reporting_lines wrl JOIN users m ON m.id = wrl.manager_id AND m.is_active
+                               WHERE wrl.user_id = ${u.id}`;
+      const directors = dto.projectId
+        ? await sql`SELECT user_id FROM request_project_roles WHERE project_id = ${dto.projectId} AND role_key = 'projects_director'`
+        : [];
+      const steps = buildSteps(type.chain as ChainEntry[], { direct: (line?.managerId as string) ?? null, projectDirectors: directors.map((d) => d.userId as string) });
+
+      const [req] = await sql`
+        INSERT INTO requests (company_id, type_id, requester_id, project_id, data)
+        VALUES (${u.companyId}, ${type.id}, ${u.id}, ${dto.projectId ?? null}, ${sql.json(data as never)})
+        RETURNING id, number`;
+      for (const s of steps) {
+        await sql`INSERT INTO request_steps (company_id, request_id, seq, role_key, label, action, user_id)
+                  VALUES (${u.companyId}, ${req.id}, ${s.seq}, ${s.role}, ${s.label}, ${s.action}, ${s.userId})`;
+      }
+      await this.event(sql, u, req.id, 'submitted', { type: type.slug });
+      const notify = await this.activateNext(sql, u, req.id, 0, dto.projectId ?? null);
+      return { id: req.id as string, number: req.number as number, typeName: type.name as string, notify };
+    });
+    await this.send(u.companyId, result.notify, { id: result.id, projectId: dto.projectId ?? null, typeName: result.typeName, requester: u });
+    return this.get(u, result.id);
+  }
+
+  private validateData(type: Row, raw: Row): Row {
+    try {
+      if (type.kind === 'leave') return validateLeaveData(raw);
+      if (type.kind === 'it') return validateItData(raw);
+      return validateGenericData(raw, type.fields as FieldDef[]);
+    } catch (e) {
+      if (e instanceof RequestValidationError) throw new BadRequestException(e.message);
+      throw e;
+    }
+  }
+
+  private async event(sql: TransactionSql, u: Actor, requestId: string, action: string, detail: Row = {}) {
+    await sql`INSERT INTO request_events (company_id, request_id, actor_id, action, detail) VALUES (${u.companyId}, ${requestId}, ${u.id}, ${action}, ${sql.json(detail as never)})`;
+  }
+
+  /**
+   * Activates the next waiting step after `fromSeq`. A person never approves their own request: an approval step
+   * that belongs to the requester is skipped (and logged). When no step is left the request is finished.
+   * Returns the user ids to notify (the step's people, or the requester when the request ended).
+   */
+  private async activateNext(sql: TransactionSql, u: Actor, requestId: string, fromSeq: number, projectId: string | null): Promise<{ userIds: string[]; kind: 'action' | 'finished'; emails?: string[] }> {
+    const [req] = await sql`SELECT requester_id FROM requests WHERE id = ${requestId}`;
+    const [requester] = await sql`SELECT email FROM users WHERE id = ${req.requesterId}`;
+    const requesterRoles = await sql`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${requester.email})`;
+    const roles = new Set(requesterRoles.map((r) => r.roleKey as string));
+    const steps = await sql`SELECT id, seq, role_key, action, user_id FROM request_steps WHERE request_id = ${requestId} AND seq > ${fromSeq} AND status = 'waiting' ORDER BY seq`;
+    for (const s of steps) {
+      const own = s.action === 'approve' && (s.userId === req.requesterId || (!s.userId && roles.has(s.roleKey as string)));
+      if (own) {
+        await sql`UPDATE request_steps SET status = 'skipped', comment = 'Skipped: the requester holds this role' WHERE id = ${s.id}`;
+        await this.event(sql, u, requestId, 'step_skipped', { role: s.roleKey });
+        continue;
+      }
+      await sql`UPDATE request_steps SET status = 'active' WHERE id = ${s.id}`;
+      return { userIds: await this.stepRecipients(sql, u.companyId, s, projectId), kind: 'action' };
+    }
+    const last = await sql`SELECT action FROM request_steps WHERE request_id = ${requestId} AND status = 'done' ORDER BY seq DESC LIMIT 1`;
+    const closed = last[0]?.action === 'fulfil';
+    await sql`UPDATE requests SET status = ${closed ? 'closed' : 'approved'}, closed_at = now(), updated_at = now() WHERE id = ${requestId}`;
+    await this.event(sql, u, requestId, closed ? 'closed' : 'approved');
+    return { userIds: [req.requesterId as string], kind: 'finished' };
+  }
+
+  private async stepRecipients(sql: TransactionSql, companyId: string, step: Row, projectId: string | null): Promise<string[]> {
+    if (step.userId) return [step.userId as string];
+    if (step.roleKey === 'projects_director') {
+      const rows = await sql`SELECT user_id FROM request_project_roles WHERE project_id = ${projectId} AND role_key = 'projects_director'`;
+      return rows.map((r) => r.userId as string);
+    }
+    const rows = await sql`SELECT usr.id FROM request_role_holders h JOIN users usr ON usr.company_id = h.company_id AND lower(usr.email) = lower(h.email) AND usr.is_active
+                           WHERE h.company_id = ${companyId} AND h.role_key = ${step.roleKey}`;
+    return rows.map((r) => r.id as string);
+  }
+
+  private async send(companyId: string, n: { userIds: string[]; kind: 'action' | 'finished' }, ctx: { id: string; projectId: string | null; typeName: string; requester: Actor; outcome?: string }) {
+    for (const userId of n.userIds) {
+      try {
+        await this.notifications.create(companyId, {
+          userId, type: n.kind === 'action' ? 'request_action' : 'request_update',
+          title: n.kind === 'action' ? `${ctx.typeName}: your action is needed` : `Your ${ctx.typeName.toLowerCase()} was ${ctx.outcome ?? 'completed'}`,
+          body: n.kind === 'action' ? `From ${ctx.requester.firstName ?? ''} ${ctx.requester.lastName ?? ''}`.trim() : undefined,
+          resourceType: 'request', resourceId: ctx.id, projectId: ctx.projectId ?? undefined, createdBy: ctx.requester.id,
+          category: 'deadline', priority: n.kind === 'action' ? 'high' : 'normal', actionRequired: n.kind === 'action',
+        });
+      } catch (err) {
+        this.logger.warn(`Request notification failed for ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  // ── Read ─────────────────────────────────────────────────────────────────
+
+  async listMine(u: Actor) {
+    return this.db.withTenant(u.companyId, (sql) => sql`
+      SELECT r.id, r.number, r.status, r.project_id, r.submitted_at, r.closed_at, r.data, t.slug AS type_slug, t.name AS type_name, t.kind AS type_kind,
+             (SELECT s.label FROM request_steps s WHERE s.request_id = r.id AND s.status = 'active') AS waiting_for
+      FROM requests r JOIN request_types t ON t.id = r.type_id
+      WHERE r.company_id = ${u.companyId} AND r.requester_id = ${u.id} ORDER BY r.submitted_at DESC LIMIT 200`);
+  }
+
+  async inbox(u: Actor) {
+    return this.db.withTenant(u.companyId, async (sql) => {
+      const roles = [...(await this.heldRoles(sql, u))];
+      return sql`
+        SELECT r.id, r.number, r.status, r.project_id, r.submitted_at, r.data, t.slug AS type_slug, t.name AS type_name, t.kind AS type_kind,
+               usr.first_name AS requester_first_name, usr.last_name AS requester_last_name,
+               s.id AS step_id, s.label AS step_label, s.action AS step_action
+        FROM request_steps s
+        JOIN requests r ON r.id = s.request_id AND r.status = 'pending'
+        JOIN request_types t ON t.id = r.type_id
+        JOIN users usr ON usr.id = r.requester_id
+        WHERE s.company_id = ${u.companyId} AND s.status = 'active'
+          AND ( s.user_id = ${u.id}
+             OR (s.user_id IS NULL AND s.role_key = ANY(${roles}::text[]))
+             OR (s.user_id IS NULL AND s.role_key = 'projects_director' AND EXISTS (
+                   SELECT 1 FROM request_project_roles p WHERE p.project_id = r.project_id AND p.user_id = ${u.id} AND p.role_key = 'projects_director')) )
+        ORDER BY r.submitted_at`;
+    });
+  }
+
+  /** Everything the paper form and the screen need. Visible to the requester, the people in the chain, and administrators. */
+  async get(u: Actor, id: string) {
+    return this.db.withTenant(u.companyId, async (sql) => {
+      const [r] = await sql`
+        SELECT r.id, r.number, r.status, r.project_id, r.requester_id, r.data, r.hr_data, r.fulfil_data, r.submitted_at, r.closed_at,
+               t.slug AS type_slug, t.name AS type_name, t.kind AS type_kind, t.form_code, t.brand, t.fields,
+               usr.first_name AS requester_first_name, usr.last_name AS requester_last_name, p.name AS project_name
+        FROM requests r JOIN request_types t ON t.id = r.type_id JOIN users usr ON usr.id = r.requester_id LEFT JOIN projects p ON p.id = r.project_id
+        WHERE r.id = ${id} AND r.company_id = ${u.companyId}`;
+      if (!r) throw new NotFoundException('Request not found');
+      const steps = await sql`
+        SELECT s.id, s.seq, s.role_key, s.label, s.action, s.user_id, s.status, s.acted_at, s.comment, s.signature_key,
+               a.first_name AS acted_by_first_name, a.last_name AS acted_by_last_name
+        FROM request_steps s LEFT JOIN users a ON a.id = s.acted_by WHERE s.request_id = ${id} ORDER BY s.seq`;
+      const roles = await this.heldRoles(sql, u);
+      const directors = await sql`SELECT user_id FROM request_project_roles WHERE project_id = ${r.projectId} AND role_key = 'projects_director'`;
+      const dirIds = directors.map((d) => d.userId as string);
+      const inChain = steps.some((s) => (s.userId ? s.userId === u.id : s.roleKey === 'projects_director' ? dirIds.includes(u.id) : roles.has(s.roleKey as string)));
+      if (r.requesterId !== u.id && !isAdmin(u) && !inChain) throw new NotFoundException('Request not found');
+      const events = await sql`SELECT e.action, e.detail, e.created_at, usr.first_name, usr.last_name FROM request_events e LEFT JOIN users usr ON usr.id = e.actor_id
+                               WHERE e.request_id = ${id} ORDER BY e.created_at`;
+      const active = steps.find((s) => s.status === 'active');
+      const canAct = !!active && r.status === 'pending' && canActOnStep({ role: active.roleKey, userId: active.userId }, u, roles, dirIds) && r.requesterId !== u.id
+        ? { stepId: active.id as string, action: active.action as string } : null;
+      const hrRoleHolder = isAdmin(u) || roles.has('hr_admin_manager') || roles.has('hr_manager');
+      return { ...r, steps, events, canAct, canEditHr: hrRoleHolder && r.typeKind === 'leave' && r.status !== 'cancelled', canEdit: r.requesterId === u.id && r.status === 'pending' && !steps.some((s) => s.status === 'done') };
+    });
+  }
+
+  // ── Act ──────────────────────────────────────────────────────────────────
+
+  async decide(u: Actor, requestId: string, stepId: string, decision: 'approve' | 'reject', dto: { comment?: string; fulfilNotes?: string }) {
+    const comment = dto.comment?.trim().slice(0, 1000) || null;
+    if (decision === 'reject' && !comment) throw new BadRequestException('Give a reason when rejecting.');
+    const out = await this.db.withTenant(u.companyId, async (sql) => {
+      const [r] = await sql`SELECT r.id, r.status, r.requester_id, r.project_id, t.name AS type_name,
+                                   (SELECT first_name FROM users WHERE id = r.requester_id) AS requester_first_name, (SELECT last_name FROM users WHERE id = r.requester_id) AS requester_last_name
+                            FROM requests r JOIN request_types t ON t.id = r.type_id
+                            WHERE r.id = ${requestId} AND r.company_id = ${u.companyId} FOR UPDATE OF r`;
+      if (!r) throw new NotFoundException('Request not found');
+      const [s] = await sql`SELECT id, seq, role_key, action, user_id, status FROM request_steps WHERE id = ${stepId} AND request_id = ${requestId}`;
+      if (!s) throw new NotFoundException('Step not found');
+      if (r.status !== 'pending' || s.status !== 'active') throw new BadRequestException('This step is no longer waiting for action.');
+      if (r.requesterId === u.id) throw new ForbiddenException('You cannot act on your own request.');
+      const roles = await this.heldRoles(sql, u);
+      const dirs = await sql`SELECT user_id FROM request_project_roles WHERE project_id = ${r.projectId} AND role_key = 'projects_director'`;
+      if (!canActOnStep({ role: s.roleKey, userId: s.userId }, u, roles, dirs.map((d) => d.userId as string))) throw new ForbiddenException('This step is not assigned to you.');
+
+      const [sig] = await sql`SELECT storage_key FROM user_signatures WHERE user_id = ${u.id}`;
+      if (decision === 'reject') {
+        await sql`UPDATE request_steps SET status = 'rejected', acted_by = ${u.id}, acted_at = now(), comment = ${comment} WHERE id = ${stepId}`;
+        await sql`UPDATE request_steps SET status = 'skipped' WHERE request_id = ${requestId} AND status IN ('waiting', 'active') AND id <> ${stepId}`;
+        await sql`UPDATE requests SET status = 'rejected', closed_at = now(), updated_at = now() WHERE id = ${requestId}`;
+        await this.event(sql, u, requestId, 'rejected', { role: s.roleKey, comment });
+        return { notify: { userIds: [r.requesterId as string], kind: 'finished' as const }, outcome: 'rejected', r };
+      }
+      await sql`UPDATE request_steps SET status = 'done', acted_by = ${u.id}, acted_at = now(), comment = ${comment}, signature_key = ${sig?.storageKey ?? null} WHERE id = ${stepId}`;
+      if (s.action === 'fulfil') {
+        const notes = dto.fulfilNotes?.trim().slice(0, 2000) || null;
+        await sql`UPDATE requests SET fulfil_data = ${sql.json({ notes, doneBy: u.id, doneAt: new Date().toISOString() } as never)}, updated_at = now() WHERE id = ${requestId}`;
+      }
+      await this.event(sql, u, requestId, s.action === 'fulfil' ? 'fulfilled' : 'approved', { role: s.roleKey, comment });
+      const notify = await this.activateNext(sql, u, requestId, s.seq as number, r.projectId as string | null);
+      return { notify, outcome: 'approved', r };
+    });
+    const from = { ...u, firstName: out.r.requesterFirstName as string, lastName: out.r.requesterLastName as string };
+    await this.send(u.companyId, out.notify, { id: requestId, projectId: out.r.projectId ?? null, typeName: out.r.typeName, requester: from, outcome: out.outcome });
+    return this.get(u, requestId);
+  }
+
+  async editData(u: Actor, id: string, data: Row) {
+    await this.db.withTenant(u.companyId, async (sql) => {
+      const [r] = await sql`SELECT r.status, r.requester_id, r.data, t.kind, t.fields FROM requests r JOIN request_types t ON t.id = r.type_id
+                            WHERE r.id = ${id} AND r.company_id = ${u.companyId} FOR UPDATE OF r`;
+      if (!r || r.requesterId !== u.id) throw new NotFoundException('Request not found');
+      const [{ done }] = await sql`SELECT count(*)::int AS done FROM request_steps WHERE request_id = ${id} AND status = 'done'`;
+      if (r.status !== 'pending' || done > 0) throw new BadRequestException('A request can only be edited before anyone has approved it.');
+      const next = this.validateData(r, data ?? {});
+      next.employee = (r.data as Row).employee;
+      await sql`UPDATE requests SET data = ${sql.json(next as never)}, updated_at = now() WHERE id = ${id}`;
+      await this.event(sql, u, id, 'edited');
+    });
+    return this.get(u, id);
+  }
+
+  async cancel(u: Actor, id: string) {
+    await this.db.withTenant(u.companyId, async (sql) => {
+      const [r] = await sql`SELECT status, requester_id FROM requests WHERE id = ${id} AND company_id = ${u.companyId} FOR UPDATE`;
+      if (!r || r.requesterId !== u.id) throw new NotFoundException('Request not found');
+      if (r.status !== 'pending') throw new BadRequestException('Only a pending request can be cancelled.');
+      await sql`UPDATE request_steps SET status = 'skipped' WHERE request_id = ${id} AND status IN ('waiting', 'active')`;
+      await sql`UPDATE requests SET status = 'cancelled', closed_at = now(), updated_at = now() WHERE id = ${id}`;
+      await this.event(sql, u, id, 'cancelled');
+    });
+    return this.get(u, id);
+  }
+
+  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
+  async updateHrData(u: Actor, id: string, raw: Row) {
+    await this.db.withTenant(u.companyId, async (sql) => {
+      await this.assertHr(sql, u);
+      const [r] = await sql`SELECT t.kind, r.status FROM requests r JOIN request_types t ON t.id = r.type_id WHERE r.id = ${id} AND r.company_id = ${u.companyId} FOR UPDATE OF r`;
+      if (!r) throw new NotFoundException('Request not found');
+      if (r.kind !== 'leave' || r.status === 'cancelled') throw new BadRequestException('HR details apply to leave requests only.');
+      const date = (k: string) => { const v = raw[k]; if (v == null || v === '') return null; if (!isIsoDate(v)) throw new BadRequestException(`${k} must be a valid date.`); return v; };
+      const num = (k: string) => { const v = raw[k]; if (v == null || v === '') return null; const n = Number(v); if (!Number.isFinite(n) || n < -366 || n > 3660) throw new BadRequestException(`${k} must be a number.`); return n; };
+      const text = (k: string, n: number) => (typeof raw[k] === 'string' && (raw[k] as string).trim() ? (raw[k] as string).trim().slice(0, n) : null);
+      const hr = {
+        lastLeaveFrom: date('lastLeaveFrom'), lastLeaveTo: date('lastLeaveTo'), lastLeaveDays: num('lastLeaveDays'), delayDays: num('delayDays'),
+        entitledDays: num('entitledDays'), newBalance: num('newBalance'),
+        passportExpiry: date('passportExpiry'), visaExpiry: date('visaExpiry'), labourCardExpiry: date('labourCardExpiry'),
+        ticketEligible: typeof raw.ticketEligible === 'boolean' ? raw.ticketEligible : null,
+        remarks: text('remarks', 500), comments: text('comments', 2000),
+      };
+      await sql`UPDATE requests SET hr_data = ${sql.json(hr as never)}, updated_at = now() WHERE id = ${id}`;
+      await this.event(sql, u, id, 'hr_updated');
+    });
+    return this.get(u, id);
+  }
+}

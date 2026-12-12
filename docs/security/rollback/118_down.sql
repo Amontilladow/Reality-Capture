@@ -1,7 +1,12 @@
--- Rollback for migration 118 (issue status 'pending_verification').
--- PostgreSQL cannot drop a single value from an enum type, so the value itself stays; it is harmless when unused.
--- This script returns any issue waiting in that state to 'under_review' so nothing is stuck, then removes the record.
+-- Rollback for migration 118 (Requests). Drops ONLY the tables 118 created; all request data in them is lost.
 BEGIN;
-UPDATE issues SET status = 'under_review' WHERE status = 'pending_verification';
-DELETE FROM _migrations WHERE filename = '118_issue_pending_verification_status.sql';
+DROP TABLE IF EXISTS request_events;
+DROP TABLE IF EXISTS request_steps;
+DROP TABLE IF EXISTS requests;
+DROP TABLE IF EXISTS user_signatures;
+DROP TABLE IF EXISTS employee_profiles;
+DROP TABLE IF EXISTS request_project_roles;
+DROP TABLE IF EXISTS request_role_holders;
+DROP TABLE IF EXISTS request_types;
+DELETE FROM _migrations WHERE filename = '118_requests_engine.sql';
 COMMIT;

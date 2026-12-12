@@ -1,0 +1,90 @@
+import { buildSteps, canActOnStep, countLeaveDays, IT_BUNDLES, IT_CHAIN, IT_ITEMS, LEAVE_CHAIN, RequestValidationError, validateGenericData, validateItData, validateLeaveData } from './request-rules';
+
+describe('countLeaveDays', () => {
+  it('counts both end days, matching the paper form (28 Dec to 10 Jan = 14)', () => {
+    expect(countLeaveDays('2026-12-28', '2027-01-10')).toBe(14);
+    expect(countLeaveDays('2026-12-12', '2026-12-12')).toBe(1);
+  });
+});
+
+describe('validateLeaveData', () => {
+  const ok = { leaveType: 'annual', from: '2026-12-28', to: '2027-01-10', replacementRequired: false };
+  it('computes total days itself and ignores a client-supplied value', () => {
+    expect(validateLeaveData({ ...ok, totalDays: 99 }).totalDays).toBe(14);
+  });
+  it('rejects bad types, bad or reversed dates and over-long leave', () => {
+    expect(() => validateLeaveData({ ...ok, leaveType: 'holiday' })).toThrow(RequestValidationError);
+    expect(() => validateLeaveData({ ...ok, from: '2026-02-30' })).toThrow(RequestValidationError);
+    expect(() => validateLeaveData({ ...ok, to: '2026-12-01' })).toThrow(RequestValidationError);
+    expect(() => validateLeaveData({ ...ok, from: '2026-01-01', to: '2027-12-31' })).toThrow(RequestValidationError);
+  });
+  it('keeps the replacement name only when a replacement is required', () => {
+    expect(validateLeaveData({ ...ok, replacementName: 'A' }).replacementName).toBeNull();
+    expect(validateLeaveData({ ...ok, replacementRequired: true, replacementName: 'A' }).replacementName).toBe('A');
+  });
+});
+
+describe('validateItData', () => {
+  it('accepts the new joiner bundle and de-duplicates', () => {
+    const r = validateItData({ items: [...IT_BUNDLES.new_joiner.items, 'email_id'], reason: 'New Joiner' });
+    expect(r.items).toEqual(IT_BUNDLES.new_joiner.items);
+  });
+  it('rejects empty, unknown and unexplained "other" items', () => {
+    expect(() => validateItData({ items: [] })).toThrow(RequestValidationError);
+    expect(() => validateItData({ items: ['nuclear_reactor'] })).toThrow(RequestValidationError);
+    expect(() => validateItData({ items: ['other_hardware'] })).toThrow(RequestValidationError);
+    expect(() => validateItData({ items: ['other_hardware'], otherHardware: 'Dock' })).not.toThrow();
+  });
+  it('the bundle only names real items', () => {
+    for (const i of IT_BUNDLES.new_joiner.items) expect(IT_ITEMS[i]).toBeDefined();
+  });
+});
+
+describe('validateGenericData', () => {
+  const fields = [
+    { key: 'what', label: 'What', type: 'text' as const, required: true },
+    { key: 'when', label: 'When', type: 'date' as const },
+    { key: 'kind', label: 'Kind', type: 'select' as const, options: ['a', 'b'] },
+  ];
+  it('enforces required fields, types and options, and drops unknown keys', () => {
+    expect(() => validateGenericData({}, fields)).toThrow(RequestValidationError);
+    expect(() => validateGenericData({ what: 'x', kind: 'z' }, fields)).toThrow(RequestValidationError);
+    expect(() => validateGenericData({ what: 'x', when: 'tomorrow' }, fields)).toThrow(RequestValidationError);
+    expect(validateGenericData({ what: 'x', kind: 'a', hack: 1 }, fields)).toEqual({ what: 'x', kind: 'a' });
+  });
+});
+
+describe('buildSteps', () => {
+  it('leave: skips the optional Projects Director unless the project has one', () => {
+    expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: [] }).map((s) => s.role)).toEqual(['department_head', 'operations_manager', 'hr_admin_manager', 'general_manager']);
+    expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: ['d1'] }).map((s) => s.role)).toEqual(['department_head', 'projects_director', 'operations_manager', 'hr_admin_manager', 'general_manager']);
+  });
+  it('numbers steps 1..n without gaps', () => {
+    expect(buildSteps(LEAVE_CHAIN, { direct: null, projectDirectors: [] }).map((s) => s.seq)).toEqual([1, 2, 3, 4]);
+  });
+  it('IT: the direct manager is the named line manager, or the department head role when there is none', () => {
+    const named = buildSteps(IT_CHAIN, { direct: 'm1', projectDirectors: [] })[0];
+    expect(named).toMatchObject({ role: 'direct_manager', userId: 'm1' });
+    expect(buildSteps(IT_CHAIN, { direct: null, projectDirectors: [] })[0]).toMatchObject({ role: 'department_head', userId: null });
+  });
+  it('ends with the IT fulfilment step', () => {
+    const s = buildSteps(IT_CHAIN, { direct: null, projectDirectors: [] });
+    expect(s[s.length - 1]).toMatchObject({ role: 'it_manager', action: 'fulfil' });
+  });
+});
+
+describe('canActOnStep', () => {
+  const actor = { id: 'u1', email: 'a@x.com' };
+  it('a named step belongs only to that person', () => {
+    expect(canActOnStep({ role: 'direct_manager', userId: 'u1' }, actor, new Set(), [])).toBe(true);
+    expect(canActOnStep({ role: 'direct_manager', userId: 'u2' }, actor, new Set(['direct_manager']), [])).toBe(false);
+  });
+  it('a company role belongs to its holders only', () => {
+    expect(canActOnStep({ role: 'general_manager', userId: null }, actor, new Set(['general_manager']), [])).toBe(true);
+    expect(canActOnStep({ role: 'general_manager', userId: null }, actor, new Set(['hr_manager']), [])).toBe(false);
+  });
+  it('the Projects Director step belongs to that project\'s directors only', () => {
+    expect(canActOnStep({ role: 'projects_director', userId: null }, actor, new Set(), ['u1'])).toBe(true);
+    expect(canActOnStep({ role: 'projects_director', userId: null }, actor, new Set(['projects_director']), ['u2'])).toBe(false);
+  });
+});
