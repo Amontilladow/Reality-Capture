@@ -1,7 +1,9 @@
+import { randomUUID } from 'crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { StorageService } from '../storage/storage.service';
 import {
   ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError,
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
@@ -10,6 +12,7 @@ import {
 type Actor = { id: string; email: string; companyId: string; companyRole: string; firstName?: string; lastName?: string };
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+const MAX_SIGNATURE_BYTES = 70 * 1024; // keeps the JSON body under the server's default 100 KB request limit
 const isAdmin = (u: Actor) => u.companyRole === 'super_admin' || u.companyRole === 'company_admin';
 
 // Company requests: leave, IT service and any future type. Every query runs under the caller's company
@@ -18,7 +21,7 @@ const isAdmin = (u: Actor) => u.companyRole === 'super_admin' || u.companyRole =
 export class RequestsService {
   private readonly logger = new Logger(RequestsService.name);
 
-  constructor(private readonly db: DatabaseService, private readonly notifications: NotificationsService) {}
+  constructor(private readonly db: DatabaseService, private readonly notifications: NotificationsService, private readonly storage: StorageService) {}
 
   // ── Catalogue ────────────────────────────────────────────────────────────
 
@@ -152,6 +155,10 @@ export class RequestsService {
     if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can do this.');
   }
 
+  async myRoles(u: Actor): Promise<string[]> {
+    return this.db.withTenant(u.companyId, async (sql) => [...(await this.heldRoles(sql, u))]);
+  }
+
   private async heldRoles(sql: TransactionSql, u: Actor): Promise<Set<string>> {
     const rows = await sql`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${u.email})`;
     return new Set(rows.map((r) => r.roleKey as string));
@@ -187,6 +194,40 @@ export class RequestsService {
                               FROM employee_profiles WHERE user_id = ${userId} AND company_id = ${u.companyId}`;
       return row ?? null;
     });
+  }
+
+
+  // ── Signature image ──────────────────────────────────────────────────────
+  // The image is the user's own, stored under a new key on every upload: a request already signed keeps pointing
+  // at the image that was on file when it was signed, even after the user replaces theirs.
+
+  async setSignature(u: Actor, dataUrl: string) {
+    const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl ?? '');
+    if (!m) throw new BadRequestException('Upload a PNG or JPEG image.');
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length === 0 || buf.length > MAX_SIGNATURE_BYTES) throw new BadRequestException('The signature image must be under 70 KB. Crop it closely and try again.');
+    const png = buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const jpg = buf[0] === 0xff && buf[1] === 0xd8;
+    if (m[1] === 'png' ? !png : !jpg) throw new BadRequestException('The file is not a valid image.');
+    const ext = png ? 'png' : 'jpg';
+    const key = `${u.companyId}/signatures/${u.id}/${randomUUID()}.${ext}`;
+    await this.storage.upload(key, buf, png ? 'image/png' : 'image/jpeg');
+    await this.db.withTenant(u.companyId, (sql) => sql`
+      INSERT INTO user_signatures (user_id, company_id, storage_key, content_type) VALUES (${u.id}, ${u.companyId}, ${key}, ${png ? 'image/png' : 'image/jpeg'})
+      ON CONFLICT (user_id) DO UPDATE SET storage_key = EXCLUDED.storage_key, content_type = EXCLUDED.content_type, updated_at = now()`);
+    return this.getSignature(u);
+  }
+
+  async getSignature(u: Actor): Promise<{ dataUrl: string } | null> {
+    const [row] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT storage_key, content_type FROM user_signatures WHERE user_id = ${u.id}`);
+    if (!row) return null;
+    const buf = await this.storage.download(row.storageKey as string);
+    return { dataUrl: `data:${row.contentType as string};base64,${buf.toString('base64')}` };
+  }
+
+  async removeSignature(u: Actor) {
+    await this.db.withTenant(u.companyId, (sql) => sql`DELETE FROM user_signatures WHERE user_id = ${u.id}`);
+    return { removed: true };
   }
 
   // ── Submit ───────────────────────────────────────────────────────────────

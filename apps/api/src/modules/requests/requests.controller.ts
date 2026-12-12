@@ -1,10 +1,10 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { RequestsService } from './requests.service';
 import { IT_BUNDLES, IT_ITEMS, LEAVE_TYPES } from './request-rules';
-import { CreateRequestDto, CreateTypeDto, DecisionDto, EditRequestDto, HrDataDto, ProfileDto, ProjectDirectorsDto, RoleHoldersDto, UpdateTypeDto } from './dto/requests.dto';
+import { CreateRequestDto, CreateTypeDto, SignatureDto, DecisionDto, EditRequestDto, HrDataDto, ProfileDto, ProjectDirectorsDto, RoleHoldersDto, UpdateTypeDto } from './dto/requests.dto';
 
 // Company requests (leave, IT service, future types). Authorisation is decided in the service from the
 // request's own approval steps; no route takes a user id for "who is acting".
@@ -16,7 +16,7 @@ export class RequestsController {
 
   @Get('meta')
   async meta(@CurrentUser() u: AuthenticatedUser) {
-    return { data: { types: await this.svc.listTypes(u), leaveTypes: LEAVE_TYPES, itItems: IT_ITEMS, itBundles: IT_BUNDLES }, error: null };
+    return { data: { types: await this.svc.listTypes(u), leaveTypes: LEAVE_TYPES, itItems: IT_ITEMS, itBundles: IT_BUNDLES, myRoles: await this.svc.myRoles(u) }, error: null };
   }
 
   @Get('mine') async mine(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.listMine(u), error: null }; }
@@ -46,6 +46,10 @@ export class RequestsController {
   async setProfile(@CurrentUser() u: AuthenticatedUser, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: ProfileDto) {
     return { data: await this.svc.upsertProfile(u, userId, dto as Record<string, unknown>), error: null };
   }
+
+  @Get('signature') async signature(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.getSignature(u), error: null }; }
+  @Put('signature') async setSignature(@CurrentUser() u: AuthenticatedUser, @Body() dto: SignatureDto) { return { data: await this.svc.setSignature(u, dto.dataUrl), error: null }; }
+  @Delete('signature') async removeSignature(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.removeSignature(u), error: null }; }
 
   @Post() async create(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateRequestDto) { return { data: await this.svc.create(u, dto), error: null }; }
   @Get(':id') async get(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.get(u, id), error: null }; }

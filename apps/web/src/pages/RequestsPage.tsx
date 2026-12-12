@@ -1,0 +1,87 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Tabs } from '../components/ui/Tabs';
+import { StatusBadge } from '../components/ui/Badge';
+import { useAuthStore } from '../store/auth.store';
+import { getRequestInbox, getRequestMeta, listMyRequests, requestRef, STATUS_LABEL, STATUS_TONE, type RequestSummary, type RequestType } from '../lib/requests.api';
+import { RequestForm } from '../components/requests/RequestForm';
+import { RequestDetailModal } from '../components/requests/RequestDetailModal';
+import { RequestsSettings } from '../components/requests/RequestsSettings';
+
+type Tab = 'new' | 'mine' | 'inbox' | 'settings';
+const fmt = (s: string) => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+function summaryLine(r: RequestSummary): string {
+  if (r.typeKind === 'leave') return `${r.data.leaveType ?? ''} leave · ${r.data.from ?? ''} to ${r.data.to ?? ''} · ${r.data.totalDays ?? '?'} days`;
+  if (r.typeKind === 'it') return `${(r.data.items ?? []).length} item(s)${r.data.reason ? ` · ${r.data.reason}` : ''}`;
+  return r.data.employee?.name ?? '';
+}
+
+export default function RequestsPage() {
+  const user = useAuthStore((s) => s.user);
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>('new');
+  const [formType, setFormType] = useState<RequestType | null>(null);
+  const openId = params.get('id');
+  const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
+  const mine = useQuery({ queryKey: ['requests', 'mine'], queryFn: listMyRequests });
+  const inbox = useQuery({ queryKey: ['requests', 'inbox'], queryFn: getRequestInbox, refetchInterval: 60_000 });
+
+  useEffect(() => { if (openId) setTab((t) => (t === 'new' ? 'mine' : t)); }, [openId]);
+
+  const tabs = useMemo(() => [
+    { key: 'new', label: 'New request' },
+    { key: 'mine', label: 'My requests' },
+    { key: 'inbox', label: 'Approvals', badge: inbox.data?.length || undefined },
+    { key: 'settings', label: 'Settings' },
+  ], [inbox.data]);
+
+  const list = (rows: RequestSummary[] | undefined, showRequester: boolean) => (
+    <ul className="divide-y divide-base-600 border border-base-600 rounded-lg">
+      {(rows ?? []).length === 0 && <li className="p-4 text-sm text-ink-500">Nothing here yet.</li>}
+      {(rows ?? []).map((r) => (
+        <li key={`${r.id}-${r.stepId ?? ''}`}>
+          <button type="button" onClick={() => setParams({ id: r.id })} className="w-full text-left p-4 flex flex-wrap items-center gap-3 hover:bg-base-700">
+            <span className="font-mono text-xs text-ink-500">{requestRef(r)}</span>
+            <span className="font-medium text-ink-100">{r.typeName}</span>
+            {showRequester && <span className="text-sm text-ink-300">{r.requesterFirstName} {r.requesterLastName}</span>}
+            <span className="text-sm text-ink-500 flex-1 min-w-[12rem]">{summaryLine(r)}</span>
+            {r.stepLabel && <span className="text-xs text-ink-300">Waiting for you: {r.stepLabel}</span>}
+            {!showRequester && r.status === 'pending' && r.waitingFor && <span className="text-xs text-ink-300">Waiting for {r.waitingFor}</span>}
+            <StatusBadge tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
+            <span className="text-xs text-ink-500">{fmt(r.submittedAt)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <>
+      <PageHeader eyebrow="Company" title="Requests" subtitle="Leave, IT equipment and software, and other company requests" />
+      <div className="p-6 space-y-4">
+        <Tabs items={tabs} active={tab} onChange={(k) => setTab(k as Tab)} />
+        {tab === 'new' && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(meta.data?.types ?? []).filter((t) => t.isActive).map((t) => (
+              <button key={t.id} type="button" onClick={() => setFormType(t)} className="text-left border border-base-600 rounded-lg p-4 hover:bg-base-700">
+                <div className="font-medium text-ink-100">{t.name}</div>
+                <div className="text-xs text-ink-500 mt-1">{t.chain.map((c) => c.label).join(' → ')}</div>
+              </button>
+            ))}
+            {meta.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
+          </div>
+        )}
+        {tab === 'mine' && list(mine.data, false)}
+        {tab === 'inbox' && list(inbox.data, true)}
+        {tab === 'settings' && <RequestsSettings isAdmin={user?.companyRole === 'company_admin' || user?.companyRole === 'super_admin'} />}
+      </div>
+      {formType && meta.data && (
+        <RequestForm type={formType} meta={meta.data} onClose={() => setFormType(null)} onCreated={(id) => { setFormType(null); setTab('mine'); setParams({ id }); }} />
+      )}
+      {openId && <RequestDetailModal id={openId} onClose={() => setParams({})} />}
+    </>
+  );
+}

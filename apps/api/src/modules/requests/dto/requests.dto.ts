@@ -32,3 +32,4 @@ export class ProfileDto {
   @IsOptional() @IsString() @MaxLength(10) joinDate?: string;
   @IsOptional() @IsString() @MaxLength(50) mobile?: string;
 }
+export class SignatureDto { @IsString() @MaxLength(100_000) dataUrl: string; }
