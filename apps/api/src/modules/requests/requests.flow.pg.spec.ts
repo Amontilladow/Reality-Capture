@@ -110,7 +110,7 @@ d('Requests flow (real Postgres)', () => {
   });
 
   it('IT: starts with the line manager, ends with the IT fulfilment step that stays unassigned until the account exists', async () => {
-    const r: any = await svc.create(actor('rita'), { typeSlug: 'it-service', data: { items: ['email_id', 'sim_card', 'software_install', 'desktop_laptop'], reason: 'New Joiner' } });
+    const r: any = await svc.create(actor('rita'), { typeSlug: 'it-service', data: { items: ['email_id', 'sim_card', 'software_install', 'laptop'], team: 'mep', reason: 'New Joiner' } });
     expect(r.steps[0]).toMatchObject({ roleKey: 'direct_manager', userId: people.mia.id });
     await svc.decide(actor('mia'), r.id, r.steps[0].id, 'approve', {});
     await svc.decide(actor('hana'), r.id, r.steps[1].id, 'approve', {});
@@ -186,5 +186,30 @@ d('Requests flow (real Postgres)', () => {
     }
     await expect(svc.pdf(actor('pam'), r.id)).rejects.toThrow(/not found/i);
     await expect(svc.pdf(actor('eve', CO_B), r.id)).rejects.toThrow(/not found/i);
+  });
+  it('IT: saves the team and equipment, filters lists by team, and shows who requested', async () => {
+    const civil: any = await svc.create(actor('rita'), { typeSlug: 'it-service', data: { items: ['desktop_pc'], team: 'civil', reason: 'Replacement' } });
+    const mep: any = await svc.create(actor('rita'), { typeSlug: 'it-service', data: { items: ['laptop'], team: 'mep', reason: 'New Joiner' } });
+    const back: any = await svc.get(actor('rita'), civil.id);
+    expect(back.data.items).toEqual(['desktop_pc']);
+    expect(back.data.team).toBe('civil');
+    expect(back.requesterFirstName).toBe('rita');
+    const onlyCivil = (await svc.listMine(actor('rita'), 'civil')) as any[];
+    expect(onlyCivil.map((x) => x.id)).toContain(civil.id);
+    expect(onlyCivil.map((x) => x.id)).not.toContain(mep.id);
+    expect(onlyCivil[0].requesterFirstName).toBe('rita');
+    const all = (await svc.listMine(actor('rita'))) as any[];
+    expect(all.map((x) => x.id)).toEqual(expect.arrayContaining([civil.id, mep.id]));
+    expect(((await svc.inbox(actor('mia'), 'civil')) as any[]).map((x) => x.id)).toContain(civil.id);
+    expect(((await svc.inbox(actor('mia'), 'civil')) as any[]).map((x) => x.id)).not.toContain(mep.id);
+    await expect(svc.create(actor('rita'), { typeSlug: 'it-service', data: { items: ['laptop'], reason: 'x' } })).rejects.toThrow(/responsible team/i);
+  });
+
+  it('the requester on the form is always the signed-in user, and a profile with no name is refused clearly', async () => {
+    const r: any = await svc.create(actor('rita'), { typeSlug: 'leave', projectId: PROJ, data: { ...leave, employee: { name: 'Someone Else' } } });
+    expect(r.data.employee.name).toBe('rita T');
+    await admin`UPDATE users SET first_name = '', last_name = '' WHERE id = ${people.pam.id}`;
+    await expect(svc.create(actor('pam'), { typeSlug: 'leave', projectId: PROJ, data: leave })).rejects.toThrow(/profile has no name/i);
+    await admin`UPDATE users SET first_name = 'pam', last_name = 'T' WHERE id = ${people.pam.id}`;
   });
 });

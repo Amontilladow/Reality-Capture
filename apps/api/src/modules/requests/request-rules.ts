@@ -32,7 +32,7 @@ export const IT_CHAIN: ChainEntry[] = [
 
 export const LEAVE_TYPES = ['annual', 'sick', 'unpaid', 'emergency', 'other'] as const;
 
-export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: string }> = {
+export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: string; legacy?: boolean }> = {
   email_id: { group: 'software', label: 'Request for Email ID' },
   sim_card: { group: 'software', label: 'Request for Sim card' },
   software_install: { group: 'software', label: 'Software installation' },
@@ -52,7 +52,10 @@ export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: s
   format_computer: { group: 'software', label: 'Formatting Computer or Laptop' },
   replace_sim: { group: 'software', label: 'Request for Replacement Lost Sim card' },
   other_software: { group: 'software', label: "Other's (Be Specific)" },
-  desktop_laptop: { group: 'hardware', label: 'Request for Desktop / Laptop' },
+  desktop_pc: { group: 'hardware', label: 'Request for Desktop PC' },
+  laptop: { group: 'hardware', label: 'Request for Laptop' },
+  // The combined option of the first release. Existing requests keep it and still print; the form no longer offers it.
+  desktop_laptop: { group: 'hardware', label: 'Request for Desktop / Laptop', legacy: true },
   cabling: { group: 'hardware', label: 'Cabling work for Internet and telephone' },
   office_shifting: { group: 'hardware', label: 'Office Shifting' },
   fiber_shifting: { group: 'hardware', label: 'Fiber Cable Shifting' },
@@ -64,7 +67,7 @@ export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: s
 };
 /** Ready-made selections the form offers; the person can untick or add items before submitting. */
 export const IT_BUNDLES: Record<string, { label: string; items: string[] }> = {
-  new_joiner: { label: 'New joiner', items: ['email_id', 'sim_card', 'software_install', 'desktop_laptop'] },
+  new_joiner: { label: 'New joiner', items: ['email_id', 'sim_card', 'software_install'] },
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -108,14 +111,21 @@ export function validateLeaveData(raw: Record<string, unknown>): Record<string, 
   };
 }
 
+/** Which discipline the request belongs to (not the site). Used for routing and for filtering lists. */
+export const TEAMS: Record<string, string> = { civil: 'Civil Team', mep: 'MEP Team' };
+
 export function validateItData(raw: Record<string, unknown>): Record<string, unknown> {
   const items = Array.isArray(raw.items) ? [...new Set(raw.items.filter((i): i is string => typeof i === 'string'))] : [];
   if (items.length === 0) fail('Tick at least one item.');
   for (const i of items) if (!IT_ITEMS[i]) fail(`Unknown item: ${i.slice(0, 40)}`);
+  if (items.includes('desktop_laptop') && (items.includes('desktop_pc') || items.includes('laptop'))) fail('Choose Desktop PC or Laptop, not the old combined option as well.');
+  const team = typeof raw.team === 'string' ? raw.team : '';
+  if (!TEAMS[team]) fail('Choose the responsible team: Civil or MEP.');
   if (items.includes('other_software') && !str(raw.otherSoftware, 300)) fail('Describe the other software request.');
   if (items.includes('other_hardware') && !str(raw.otherHardware, 300)) fail('Describe the other hardware request.');
   return {
     items,
+    team,
     reason: str(raw.reason, 200),
     softwarePurpose: str(raw.softwarePurpose, 1000),
     hardwarePurpose: str(raw.hardwarePurpose, 1000),

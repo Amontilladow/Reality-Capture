@@ -13,9 +13,11 @@ import { RequestsSettings } from '../components/requests/RequestsSettings';
 type Tab = 'new' | 'mine' | 'inbox' | 'settings';
 const fmt = (s: string) => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
+const TEAM_LABEL: Record<string, string> = { civil: 'Civil Team', mep: 'MEP Team' };
+
 function summaryLine(r: RequestSummary): string {
   if (r.typeKind === 'leave') return `${r.data.leaveType ?? ''} leave · ${r.data.from ?? ''} to ${r.data.to ?? ''} · ${r.data.totalDays ?? '?'} days`;
-  if (r.typeKind === 'it') return `${(r.data.items ?? []).length} item(s)${r.data.reason ? ` · ${r.data.reason}` : ''}`;
+  if (r.typeKind === 'it') return `${r.data.team ? `${TEAM_LABEL[r.data.team] ?? r.data.team} · ` : ''}${(r.data.items ?? []).length} item(s)${r.data.reason ? ` · ${r.data.reason}` : ''}`;
   return r.data.employee?.name ?? '';
 }
 
@@ -26,8 +28,9 @@ export default function RequestsPage() {
   const [formType, setFormType] = useState<RequestType | null>(null);
   const openId = params.get('id');
   const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
-  const mine = useQuery({ queryKey: ['requests', 'mine'], queryFn: listMyRequests });
-  const inbox = useQuery({ queryKey: ['requests', 'inbox'], queryFn: getRequestInbox, refetchInterval: 60_000 });
+  const [team, setTeam] = useState('');
+  const mine = useQuery({ queryKey: ['requests', 'mine', team], queryFn: () => listMyRequests(team || undefined) });
+  const inbox = useQuery({ queryKey: ['requests', 'inbox', team], queryFn: () => getRequestInbox(team || undefined), refetchInterval: 60_000 });
 
   useEffect(() => { if (openId) setTab((t) => (t === 'new' ? 'mine' : t)); }, [openId]);
 
@@ -46,7 +49,7 @@ export default function RequestsPage() {
           <button type="button" onClick={() => setParams({ id: r.id })} className="w-full text-left p-4 flex flex-wrap items-center gap-4 hover:bg-base-700">
             <span className="font-mono text-xs text-ink-500">{requestRef(r)}</span>
             <span className="font-medium text-ink-100">{r.typeName}</span>
-            {showRequester && <span className="text-sm text-ink-300">{r.requesterFirstName} {r.requesterLastName}</span>}
+            <span className="text-sm text-ink-300" data-testid="requester-name">{r.requesterFirstName} {r.requesterLastName}</span>
             <span className="text-sm text-ink-500 flex-1 min-w-[12rem]">{summaryLine(r)}</span>
             {r.stepLabel && <span className="text-xs text-ink-300">Waiting for you: {r.stepLabel}</span>}
             {!showRequester && r.status === 'pending' && r.waitingFor && <span className="text-xs text-ink-300">Waiting for {r.waitingFor}</span>}
@@ -72,6 +75,14 @@ export default function RequestsPage() {
               </button>
             ))}
             {meta.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
+          </div>
+        )}
+        {(tab === 'mine' || tab === 'inbox') && (
+          <div className="flex items-center gap-2" role="group" aria-label="Filter by team">
+            <span className="text-sm text-ink-500">Team:</span>
+            {[['', 'All'], ['civil', 'Civil'], ['mep', 'MEP']].map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`px-4 py-2 rounded-full border text-sm ${team === k ? 'border-signal bg-signal/10 text-ink-100' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}>{l}</button>
+            ))}
           </div>
         )}
         {tab === 'mine' && list(mine.data, false)}

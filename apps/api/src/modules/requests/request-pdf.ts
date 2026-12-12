@@ -1,5 +1,5 @@
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, degrees, rgb } from 'pdf-lib';
-import { IT_ITEMS } from './request-rules';
+import { IT_ITEMS, TEAMS } from './request-rules';
 import { LOGO_M4_JPG_BASE64, LOGO_MFOUR_JPG_BASE64 } from './request-logos';
 
 /** What the printed form needs. Built by RequestsService from the request, its steps and the stored signature images. */
@@ -199,10 +199,11 @@ async function it(sh: Sheet, req: PdfRequest) {
   sh.text('Department:', 300, 188, { size: 8.5 }); sh.text(s(e.department), 370, 188, { size: 8.5, max: 160 });
   sh.text('Mobile No.:', L + 6, 206, { size: 8.5 }); sh.text(s(e.mobile), 150, 206, { size: 8.5 });
   sh.text('Project Code:', 300, 206, { size: 8.5 }); sh.text(s(req.projectName ?? e.project), 370, 206, { size: 8.5, max: 160 });
-  sh.text(`Reason for the Request: ${s(d.reason)}`, L, 236, { font: sh.bold, size: 8.5, max: R - L });
+  sh.text(`Reason for the Request: ${s(d.reason)}`, L, 236, { font: sh.bold, size: 8.5, max: 300 });
+  if (d.team) sh.text(`Responsible Team: ${TEAMS[d.team] ?? s(d.team)}`, 380, 236, { font: sh.bold, size: 8.5 });
   sh.text('Software issues:', L, 250, { font: sh.bold, size: 8.5 });
   const sw = Object.keys(IT_ITEMS).filter((k) => IT_ITEMS[k].group === 'software');
-  const hw = Object.keys(IT_ITEMS).filter((k) => IT_ITEMS[k].group === 'hardware');
+  const hw = Object.keys(IT_ITEMS).filter((k) => IT_ITEMS[k].group === 'hardware' && (!IT_ITEMS[k].legacy || chosen.has(k)));
   let y = grid(sh, sw, chosen, 262, 20, { other_software: s(d.otherSoftware) });
   sh.text('Purpose:', L, y + 6, { font: sh.ital, size: 8.5 });
   y = sh.para(s(d.softwarePurpose), L + 44, y + 6, R - L - 44, { size: 8, maxLines: 2 });
