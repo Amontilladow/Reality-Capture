@@ -49,7 +49,7 @@ function SignatureCard() {
   });
   const remove = useMutation({ mutationFn: removeSignature, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['requests', 'signature'] }); showToast('Signature removed', 'success'); } });
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <h2 className="text-lg font-medium text-ink-100">My signature</h2>
       <p className="text-sm text-ink-500">Upload a picture of your signature (PNG or JPG, ideally on a plain background). It is placed on a request form only when you submit or approve it, and no one else can use it.</p>
       {sig.data && <img src={sig.data.dataUrl} alt="Your saved signature" className="h-20 bg-white rounded border border-base-600 p-2" />}
@@ -79,7 +79,7 @@ function EmployeeProfiles() {
     <label className="block"><span className="field-label">{label}</span><input type={type} className="field-input" value={(form[k] as string) ?? ''} onChange={(e) => setForm((s) => ({ ...s, [k]: e.target.value }))} /></label>
   );
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <h2 className="text-lg font-medium text-ink-100">Employee details (HR)</h2>
       <p className="text-sm text-ink-500">These are printed on each person's request forms and copied when they submit.</p>
       <Listbox aria-label="Employee" className="field-input" value={userId} onChange={(e) => setUserId(e.target.value)}>
@@ -87,7 +87,7 @@ function EmployeeProfiles() {
         {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.firstName} {u.lastName} ({u.email})</option>)}
       </Listbox>
       {userId && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           {f('employeeNo', 'Employee no.')}{f('designation', 'Designation')}{f('department', 'Department')}{f('trade', 'Trade')}{f('joinDate', 'Join date', 'date')}{f('mobile', 'Mobile')}
           <div className="col-span-2 flex justify-end"><button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>Save</button></div>
         </div>
@@ -115,7 +115,7 @@ function RoleHolders() {
   });
   if (!q.data) return null;
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <h2 className="text-lg font-medium text-ink-100">Who approves what</h2>
       <p className="text-sm text-ink-500">Enter the email of each role holder. A person can be named before their account exists; they see the requests as soon as they sign in with that email.</p>
       {Object.entries(q.data.roles).map(([k, label]) => {
@@ -143,7 +143,7 @@ function ProjectDirectors() {
   useEffect(() => { if (cur.data) setPicked(cur.data.map((d) => d.userId)); }, [cur.data]);
   const save = useMutation({ mutationFn: () => setProjectDirectors(projectId, picked), onSuccess: () => showToast('Saved', 'success'), onError: (e) => showToast(apiErrorMessage(e), 'danger') });
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <h2 className="text-lg font-medium text-ink-100">Projects Director per project</h2>
       <p className="text-sm text-ink-500">Optional. When a project has a Projects Director, leave requests on that project include their approval between the department head and the operations manager.</p>
       <Listbox aria-label="Project" className="field-input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -152,7 +152,7 @@ function ProjectDirectors() {
       </Listbox>
       {projectId && (
         <>
-          <div className="grid gap-1 sm:grid-cols-2 max-h-56 overflow-auto">
+          <div className="grid gap-2 sm:grid-cols-2 max-h-56 overflow-auto">
             {(users.data ?? []).map((u) => (
               <label key={u.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={picked.includes(u.id)} onChange={() => setPicked((p) => (p.includes(u.id) ? p.filter((x) => x !== u.id) : [...p, u.id]))} /> {u.firstName} {u.lastName}</label>
             ))}

@@ -47,8 +47,8 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
       {q.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
       {q.isError && <p className="field-error" role="alert">{apiErrorMessage(q.error)}</p>}
       {r && (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-4">
             <StatusBadge tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
             <span className="text-sm text-ink-300">{r.requesterFirstName} {r.requesterLastName}{r.projectName ? ` · ${r.projectName}` : ''}</span>
             <span className="text-xs text-ink-500">Submitted {when(r.submittedAt)}</span>
@@ -67,7 +67,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
                   <span className="font-medium text-ink-100">{s.label}</span>
                   <span className={s.status === 'rejected' ? 'text-danger' : s.status === 'active' ? 'text-warning' : 'text-ink-500'}>{STEP_LABEL[s.status]}</span>
                   {s.actedAt && <span className="text-xs text-ink-500">{s.actedByFirstName} {s.actedByLastName} · {when(s.actedAt)}</span>}
-                  {s.comment && <span className="text-xs text-ink-300 basis-full pl-7">“{s.comment}”</span>}
+                  {s.comment && <span className="text-xs text-ink-300 basis-full pl-8">“{s.comment}”</span>}
                 </li>
               ))}
             </ol>
@@ -96,7 +96,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
 
           <details className="text-xs text-ink-500">
             <summary className="cursor-pointer">History</summary>
-            <ul className="mt-2 space-y-1">{r.events.map((e, i) => <li key={i}>{when(e.createdAt)} · {e.firstName} {e.lastName} · {e.action.replace('_', ' ')}</li>)}</ul>
+            <ul className="mt-2 space-y-2">{r.events.map((e, i) => <li key={i}>{when(e.createdAt)} · {e.firstName} {e.lastName} · {e.action.replace('_', ' ')}</li>)}</ul>
           </details>
         </div>
       )}
@@ -112,7 +112,7 @@ function Row({ label, value }: { label: string; value: unknown }) {
 function Details({ r, items }: { r: RequestDetail; items: Record<string, { group: string; label: string }> }) {
   const d = r.data; const e = d.employee ?? {};
   return (
-    <dl className="space-y-1">
+    <dl className="space-y-2">
       <Row label="Employee" value={e.name} /><Row label="Employee no." value={e.employeeNo} /><Row label="Designation" value={e.designation ?? e.trade} />
       <Row label="Department" value={e.department} /><Row label="Join date" value={e.joinDate} />
       {r.typeKind === 'leave' && (<>
@@ -141,7 +141,7 @@ function HrSection({ r, onSaved, onError }: { r: RequestDetail; onSaved: (r: Req
   if (!r.canEditHr) {
     return (
       <section><h3 className="field-label">HR department</h3>
-        <dl className="space-y-1">
+        <dl className="space-y-2">
           {HR_DATES.map(([k, l]) => <Row key={k} label={l} value={r.hrData[k]} />)}{HR_NUMBERS.map(([k, l]) => <Row key={k} label={l} value={r.hrData[k]} />)}
           <Row label="Eligible for ticket" value={r.hrData.ticketEligible === null || r.hrData.ticketEligible === undefined ? '' : r.hrData.ticketEligible ? 'Yes' : 'No'} /><Row label="Comments" value={r.hrData.comments} />
         </dl>
@@ -151,7 +151,7 @@ function HrSection({ r, onSaved, onError }: { r: RequestDetail; onSaved: (r: Req
   return (
     <section className="space-y-2 border border-base-600 rounded-lg p-4">
       <h3 className="field-label">HR department use</h3>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         {HR_DATES.map(([k, l]) => <label key={k} className="block"><span className="field-label">{l}</span><input type="date" className="field-input" value={hr[k] ?? ''} onChange={(e) => set(k, e.target.value)} /></label>)}
         {HR_NUMBERS.map(([k, l]) => <label key={k} className="block"><span className="field-label">{l}</span><input type="number" className="field-input" value={hr[k] ?? ''} onChange={(e) => set(k, e.target.value === '' ? '' : Number(e.target.value))} /></label>)}
       </div>

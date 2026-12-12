@@ -43,7 +43,7 @@ export default function RequestsPage() {
       {(rows ?? []).length === 0 && <li className="p-4 text-sm text-ink-500">Nothing here yet.</li>}
       {(rows ?? []).map((r) => (
         <li key={`${r.id}-${r.stepId ?? ''}`}>
-          <button type="button" onClick={() => setParams({ id: r.id })} className="w-full text-left p-4 flex flex-wrap items-center gap-3 hover:bg-base-700">
+          <button type="button" onClick={() => setParams({ id: r.id })} className="w-full text-left p-4 flex flex-wrap items-center gap-4 hover:bg-base-700">
             <span className="font-mono text-xs text-ink-500">{requestRef(r)}</span>
             <span className="font-medium text-ink-100">{r.typeName}</span>
             {showRequester && <span className="text-sm text-ink-300">{r.requesterFirstName} {r.requesterLastName}</span>}
@@ -68,7 +68,7 @@ export default function RequestsPage() {
             {(meta.data?.types ?? []).filter((t) => t.isActive).map((t) => (
               <button key={t.id} type="button" onClick={() => setFormType(t)} className="text-left border border-base-600 rounded-lg p-4 hover:bg-base-700">
                 <div className="font-medium text-ink-100">{t.name}</div>
-                <div className="text-xs text-ink-500 mt-1">{t.chain.map((c) => c.label).join(' → ')}</div>
+                <div className="text-xs text-ink-500 mt-2">{t.chain.map((c) => c.label).join(' → ')}</div>
               </button>
             ))}
             {meta.isLoading && <p className="text-sm text-ink-500">Loading…</p>}

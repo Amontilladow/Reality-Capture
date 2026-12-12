@@ -116,7 +116,7 @@ function ItFields({ data, set, meta }: { data: Loose; set: (k: string, v: unknow
       {(['software', 'hardware'] as const).map((g) => (
         <fieldset key={g}>
           <legend className="field-label">{g === 'software' ? 'Software issues' : 'Hardware and networking issues'}</legend>
-          <div className="grid gap-1 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {group(g).map(([k, v]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={items.includes(k)} onChange={() => toggle(k)} /> {v.label}</label>)}
           </div>
           {items.includes(g === 'software' ? 'other_software' : 'other_hardware') && (
