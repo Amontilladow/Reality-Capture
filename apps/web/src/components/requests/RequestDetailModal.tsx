@@ -11,6 +11,9 @@ import {
 } from '../../lib/requests.api';
 import type { Loose } from '../../lib/requests.api';
 import { RequestForm } from './RequestForm';
+import { RequestBrandHeader } from './RequestBrandHeader';
+import { RequestPreview } from './RequestPreview';
+import { Tabs } from '../ui/Tabs';
 
 const STEP_LABEL = { waiting: 'Waiting', active: 'Needs action', done: 'Done', rejected: 'Rejected', skipped: 'Skipped' } as const;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -24,6 +27,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [view, setView] = useState<'details' | 'form'>('details');
   const q = useQuery({ queryKey: ['requests', 'detail', id], queryFn: () => getRequest(id) });
   const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
   const refresh = (r: RequestDetail) => { qc.setQueryData(['requests', 'detail', id], r); void qc.invalidateQueries({ queryKey: ['requests'] }); };
@@ -44,18 +48,22 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
   }
 
   return (
-    <Modal open onClose={onClose} title={r ? `${r.typeName} ${requestRef(r)}` : 'Request'}>
+    <Modal open wide onClose={onClose} title={r ? `${r.typeName} ${requestRef(r)}` : 'Request'}>
       {q.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
       {q.isError && <p className="field-error" role="alert">{apiErrorMessage(q.error)}</p>}
       {r && (
         <div className="space-y-6">
+          <RequestBrandHeader />
+          <Tabs items={[{ key: 'details', label: 'Details' }, { key: 'form', label: 'Form preview' }]} active={view} onChange={(k) => setView(k as 'details' | 'form')} />
+          {view === 'form' && <RequestPreview id={id} version={`${r.status}-${r.events.length}-${r.steps.filter((x) => x.status === 'done').length}`} />}
+          <div className={view === 'form' ? 'hidden' : 'space-y-6'}>
           <div className="flex flex-wrap items-center gap-4">
             <StatusBadge tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
-            <span className="text-sm text-ink-300">{r.requesterFirstName} {r.requesterLastName}{r.projectName ? ` · ${r.projectName}` : ''}</span>
+            <span className="text-sm text-ink-300" data-testid="requester-name">Requested by {r.requesterFirstName} {r.requesterLastName}{r.projectName ? ` · ${r.projectName}` : ''}</span>
             <span className="text-xs text-ink-500">Submitted {when(r.submittedAt)}</span>
           </div>
 
-          <Details r={r} items={meta.data?.itItems ?? {}} />
+          <Details r={r} items={meta.data?.itItems ?? {}} teams={meta.data?.teams ?? {}} />
           {r.typeKind === 'leave' && <HrSection r={r} onSaved={refresh} onError={fail} />}
           {r.fulfilData?.notes && <p className="text-sm"><span className="field-label">IT action taken</span><br />{r.fulfilData.notes}</p>}
 
@@ -100,6 +108,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
             <summary className="cursor-pointer">History</summary>
             <ul className="mt-2 space-y-2">{r.events.map((e, i) => <li key={i}>{when(e.createdAt)} · {e.firstName} {e.lastName} · {e.action.replace('_', ' ')}</li>)}</ul>
           </details>
+          </div>
         </div>
       )}
     </Modal>
@@ -111,7 +120,7 @@ function Row({ label, value }: { label: string; value: unknown }) {
   return <div className="grid grid-cols-3 gap-2 text-sm"><dt className="text-ink-500">{label}</dt><dd className="col-span-2 text-ink-100">{String(value)}</dd></div>;
 }
 
-function Details({ r, items }: { r: RequestDetail; items: Record<string, { group: string; label: string }> }) {
+function Details({ r, items, teams }: { r: RequestDetail; items: Record<string, { group: string; label: string }>; teams: Record<string, string> }) {
   const d = r.data; const e = d.employee ?? {};
   return (
     <dl className="space-y-2">
@@ -123,7 +132,7 @@ function Details({ r, items }: { r: RequestDetail; items: Record<string, { group
         <Row label="Email" value={d.overseasEmail} /><Row label="Address" value={d.overseasAddress} /><Row label="Remarks" value={d.remarks} />
       </>)}
       {r.typeKind === 'it' && (<>
-        <Row label="Reason" value={d.reason} />
+        <Row label="Responsible team" value={d.team ? (teams[d.team] ?? d.team) : ''} /><Row label="Reason" value={d.reason} />
         <Row label="Items" value={(d.items ?? []).map((k: string) => items[k]?.label ?? k).join(', ')} />
         <Row label="Other software" value={d.otherSoftware} /><Row label="Software purpose" value={d.softwarePurpose} />
         <Row label="Other hardware" value={d.otherHardware} /><Row label="Hardware purpose" value={d.hardwarePurpose} />

@@ -165,6 +165,12 @@ export async function apiDownload(url: string, filename: string): Promise<void> 
   saveBlob(res.data as Blob, filename);
 }
 
+// Fetches a binary response into memory (for in-page preview) without saving it.
+export async function apiFetchBlob(url: string): Promise<ArrayBuffer> {
+  const res = await http.get(url, { responseType: 'arraybuffer' });
+  return res.data as ArrayBuffer;
+}
+
 // Same as apiDownload(), but POSTs a body first; for exports whose input
 // (e.g. a bulk selection of issue ids) doesn't belong in a query string.
 export async function apiDownloadPost(url: string, body: unknown, filename: string): Promise<void> {

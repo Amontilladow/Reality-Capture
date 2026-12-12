@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { RequestsService } from './requests.service';
-import { IT_BUNDLES, IT_ITEMS, LEAVE_TYPES } from './request-rules';
+import { IT_BUNDLES, IT_ITEMS, LEAVE_TYPES, TEAMS } from './request-rules';
 import { CreateRequestDto, CreateTypeDto, SignatureDto, DecisionDto, EditRequestDto, HrDataDto, ProfileDto, ProjectDirectorsDto, RoleHoldersDto, UpdateTypeDto } from './dto/requests.dto';
 
 // Company requests (leave, IT service, future types). Authorisation is decided in the service from the
@@ -17,11 +17,11 @@ export class RequestsController {
 
   @Get('meta')
   async meta(@CurrentUser() u: AuthenticatedUser) {
-    return { data: { types: await this.svc.listTypes(u), leaveTypes: LEAVE_TYPES, itItems: IT_ITEMS, itBundles: IT_BUNDLES, myRoles: await this.svc.myRoles(u) }, error: null };
+    return { data: { types: await this.svc.listTypes(u), leaveTypes: LEAVE_TYPES, itItems: IT_ITEMS, itBundles: IT_BUNDLES, teams: TEAMS, myRoles: await this.svc.myRoles(u) }, error: null };
   }
 
-  @Get('mine') async mine(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.listMine(u), error: null }; }
-  @Get('inbox') async inbox(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.inbox(u), error: null }; }
+  @Get('mine') async mine(@CurrentUser() u: AuthenticatedUser, @Query('team') team?: string) { return { data: await this.svc.listMine(u, team), error: null }; }
+  @Get('inbox') async inbox(@CurrentUser() u: AuthenticatedUser, @Query('team') team?: string) { return { data: await this.svc.inbox(u, team), error: null }; }
 
   @Get('admin/roles') async roles(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.listRoleHolders(u), error: null }; }
   @Put('admin/roles/:roleKey')

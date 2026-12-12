@@ -5,6 +5,7 @@ import { Listbox } from '../ui/Listbox';
 import { listProjects } from '../../lib/projects.api';
 import { apiErrorMessage } from '../../lib/api';
 import { showToast } from '../../store/toast.store';
+import { RequestBrandHeader } from './RequestBrandHeader';
 import { useAuthStore } from '../../store/auth.store';
 import { createRequest, editRequest, getEmployeeProfile, getSignature, type RequestMeta, type RequestType } from '../../lib/requests.api';
 import type { Loose } from '../../lib/requests.api';
@@ -36,6 +37,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
     onError: (e) => setError(apiErrorMessage(e)),
   });
 
+  const requesterName = existing ? undefined : `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim();
   const days = type.kind === 'leave' ? inclusiveDays(data.from ?? '', data.to ?? '') : null;
   const missingProfile = profile.isSuccess && !profile.data?.employeeNo;
   const noSignature = signature.isSuccess && !signature.data;
@@ -43,6 +45,13 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
   return (
     <Modal open onClose={onClose} title={existing ? `Edit ${type.name.toLowerCase()}` : type.name}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <RequestBrandHeader />
+        <div data-testid="requester-block">
+          <span className="field-label">Requested by</span>
+          {(existing || requesterName)
+            ? <input className="field-input" readOnly aria-label="Requested by" value={requesterName ?? `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()} />
+            : <p role="alert" className="text-sm text-warning">Your profile has no name yet. Ask an administrator to add your first and last name before submitting a request.</p>}
+        </div>
         {missingProfile && <p className="text-xs text-warning">Your employee details (number, designation, department) are not on file yet. HR fills them in under Requests, Settings. The form will print without them until then.</p>}
         {noSignature && <p className="text-xs text-warning">You have not saved a signature image yet (Requests, Settings). Without one, the printed form has an empty signature box.</p>}
         {!existing && (
@@ -92,7 +101,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
         {error && <p role="alert" className="field-error">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : existing ? 'Save' : 'Submit request'}</button>
+          <button type="submit" className="btn-primary" disabled={save.isPending || (!existing && !requesterName)}>{save.isPending ? 'Saving…' : existing ? 'Save' : 'Submit request'}</button>
         </div>
       </form>
     </Modal>
@@ -113,11 +122,25 @@ function ItFields({ data, set, meta }: { data: Loose; set: (k: string, v: unknow
         <span className="text-xs text-ink-500">You can still tick or untick anything below.</span>
       </div>
       <label className="block"><span className="field-label">Reason for the request</span><input className="field-input" maxLength={200} value={data.reason ?? ''} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. New joiner" /></label>
+      <fieldset>
+        <legend className="field-label">Responsible team <span className="text-ink-500 font-normal">(the discipline, not the site)</span></legend>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Responsible team">
+          {Object.entries(meta.teams ?? {}).map(([k, label]) => (
+            <ChoiceCard key={k} type="radio" name="team" checked={data.team === k} onChange={() => set('team', k)} label={label} icon={k === 'civil' ? <CivilIcon /> : <MepIcon />} />
+          ))}
+        </div>
+      </fieldset>
       {(['software', 'hardware'] as const).map((g) => (
         <fieldset key={g}>
           <legend className="field-label">{g === 'software' ? 'Software issues' : 'Hardware and networking issues'}</legend>
+          {g === 'hardware' && (
+            <div className="grid grid-cols-2 gap-2 mb-4" aria-label="Computer">
+              <ChoiceCard type="checkbox" checked={items.includes('desktop_pc')} onChange={() => toggle('desktop_pc')} label="Desktop PC" hint="Fixed workstation" icon={<DesktopIcon />} />
+              <ChoiceCard type="checkbox" checked={items.includes('laptop')} onChange={() => toggle('laptop')} label="Laptop" hint="Portable" icon={<LaptopIcon />} />
+            </div>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
-            {group(g).map(([k, v]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={items.includes(k)} onChange={() => toggle(k)} /> {v.label}</label>)}
+            {group(g).filter(([k, v]) => !SEPARATE.includes(k) && (!v.legacy || items.includes(k))).map(([k, v]) => <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={items.includes(k)} onChange={() => toggle(k)} /> {v.label}{v.legacy ? ' (old option, replace with Desktop PC or Laptop)' : ''}</label>)}
           </div>
           {items.includes(g === 'software' ? 'other_software' : 'other_hardware') && (
             <input className="field-input mt-2" maxLength={300} aria-label="Other, be specific" placeholder="Other (be specific)" value={data[g === 'software' ? 'otherSoftware' : 'otherHardware'] ?? ''} onChange={(e) => set(g === 'software' ? 'otherSoftware' : 'otherHardware', e.target.value)} />
@@ -131,6 +154,26 @@ function ItFields({ data, set, meta }: { data: Loose; set: (k: string, v: unknow
 
 function initial(type: RequestType): Loose {
   if (type.kind === 'leave') return { leaveType: 'annual', from: '', to: '', replacementRequired: false };
-  if (type.kind === 'it') return { items: [], reason: '' };
+  if (type.kind === 'it') return { items: [], reason: '', team: '' };
   return {};
 }
+
+const SEPARATE = ['desktop_pc', 'laptop'];
+
+/** A large selectable card: the native input stays in the DOM (keyboard and screen readers), the card shows the state. */
+function ChoiceCard({ type, name, checked, onChange, label, hint, icon }: { type: 'checkbox' | 'radio'; name?: string; checked: boolean; onChange: () => void; label: string; hint?: string; icon: React.ReactNode }) {
+  return (
+    <label className={`relative flex items-center gap-4 rounded-lg border p-4 cursor-pointer min-h-[4.5rem] focus-within:ring-2 focus-within:ring-signal ${checked ? 'border-signal bg-signal/10' : 'border-base-600 hover:bg-base-700'}`}>
+      <input type={type} name={name} checked={checked} onChange={onChange} className="sr-only" />
+      <span className="shrink-0 text-ink-100" aria-hidden="true">{icon}</span>
+      <span className="min-w-0"><span className="block text-sm font-medium text-ink-100">{label}</span>{hint && <span className="block text-xs text-ink-500">{hint}</span>}</span>
+      <span aria-hidden="true" className={`ml-auto h-5 w-5 shrink-0 rounded-full border flex items-center justify-center text-xs ${checked ? 'border-signal bg-signal text-on-signal' : 'border-base-600'}`}>{checked ? '✓' : ''}</span>
+    </label>
+  );
+}
+
+const svg = { width: 32, height: 32, viewBox: '0 0 32 32', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+const DesktopIcon = () => <svg {...svg}><rect x="4" y="5" width="24" height="16" rx="2" /><path d="M12 27h8M16 21v6" /></svg>;
+const LaptopIcon = () => <svg {...svg}><rect x="7" y="7" width="18" height="12" rx="1.5" /><path d="M3 24h26l-2-5H5z" /></svg>;
+const CivilIcon = () => <svg {...svg}><path d="M4 27h24M7 27V14l9-8 9 8v13M13 27v-7h6v7" /></svg>;
+const MepIcon = () => <svg {...svg}><circle cx="16" cy="16" r="4" /><path d="M16 4v5M16 23v5M4 16h5M23 16h5M7.5 7.5l3.5 3.5M21 21l3.5 3.5M24.5 7.5L21 11M11 21l-3.5 3.5" /></svg>;

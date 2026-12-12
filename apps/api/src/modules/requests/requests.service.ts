@@ -6,7 +6,7 @@ import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import {
-  ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError,
+  ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError, TEAMS,
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
 } from './request-rules';
 
@@ -249,9 +249,11 @@ export class RequestsService {
                                   FROM employee_profiles WHERE user_id = ${u.id}`;
       const [me] = await sql`SELECT first_name, last_name, email, phone FROM users WHERE id = ${u.id}`;
       const [mySig] = await sql`SELECT storage_key FROM user_signatures WHERE user_id = ${u.id}`;
+      const requesterName = `${me.firstName ?? ''} ${me.lastName ?? ''}`.trim();
+      if (!requesterName) throw new BadRequestException('Your profile has no name yet. Ask an administrator to add your first and last name, then submit again.');
       // The details printed on the form are copied now, so a later profile change never rewrites a submitted request.
       data.employee = {
-        name: `${me.firstName} ${me.lastName}`.trim(), email: me.email, mobile: profile?.mobile ?? me.phone ?? null,
+        name: requesterName, email: me.email, mobile: profile?.mobile ?? me.phone ?? null,
         employeeNo: profile?.employeeNo ?? null, designation: profile?.designation ?? null, department: profile?.department ?? null,
         trade: profile?.trade ?? null, joinDate: profile?.joinDate ?? null, project: project?.name ?? null,
         signatureKey: mySig?.storageKey ?? null,
@@ -352,15 +354,19 @@ export class RequestsService {
 
   // ── Read ─────────────────────────────────────────────────────────────────
 
-  async listMine(u: Actor) {
+  async listMine(u: Actor, team?: string) {
+    const t = team && TEAMS[team] ? team : null;
     return this.db.withTenant(u.companyId, (sql) => sql`
       SELECT r.id, r.number, r.status, r.project_id, r.submitted_at, r.closed_at, r.data, t.slug AS type_slug, t.name AS type_name, t.kind AS type_kind,
+             usr.first_name AS requester_first_name, usr.last_name AS requester_last_name,
              (SELECT s.label FROM request_steps s WHERE s.request_id = r.id AND s.status = 'active') AS waiting_for
-      FROM requests r JOIN request_types t ON t.id = r.type_id
-      WHERE r.company_id = ${u.companyId} AND r.requester_id = ${u.id} ORDER BY r.submitted_at DESC LIMIT 200`);
+      FROM requests r JOIN request_types t ON t.id = r.type_id JOIN users usr ON usr.id = r.requester_id
+      WHERE r.company_id = ${u.companyId} AND r.requester_id = ${u.id} AND (${t}::text IS NULL OR r.data->>'team' = ${t})
+      ORDER BY r.submitted_at DESC LIMIT 200`);
   }
 
-  async inbox(u: Actor) {
+  async inbox(u: Actor, team?: string) {
+    const t = team && TEAMS[team] ? team : null;
     return this.db.withTenant(u.companyId, async (sql) => {
       const roles = [...(await this.heldRoles(sql, u))];
       return sql`
@@ -371,7 +377,7 @@ export class RequestsService {
         JOIN requests r ON r.id = s.request_id AND r.status = 'pending'
         JOIN request_types t ON t.id = r.type_id
         JOIN users usr ON usr.id = r.requester_id
-        WHERE s.company_id = ${u.companyId} AND s.status = 'active'
+        WHERE s.company_id = ${u.companyId} AND s.status = 'active' AND (${t}::text IS NULL OR r.data->>'team' = ${t})
           AND ( s.user_id = ${u.id}
              OR (s.user_id IS NULL AND s.role_key = ANY(${roles}::text[]))
              OR (s.user_id IS NULL AND s.role_key = 'projects_director' AND EXISTS (

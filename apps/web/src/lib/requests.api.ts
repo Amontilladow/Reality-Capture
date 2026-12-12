@@ -1,4 +1,4 @@
-import { apiDownload, apiGet, apiPost, apiPatch, apiPut, apiDelete } from './api';
+import { apiDownload, apiFetchBlob, apiGet, apiPost, apiPatch, apiPut, apiDelete } from './api';
 
 // Form payloads are shaped by the request type's field catalogue, so their keys are dynamic.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,10 +13,12 @@ export interface RequestType { id: string; slug: string; name: string; kind: Req
 export interface RequestMeta {
   types: RequestType[];
   leaveTypes: string[];
-  itItems: Record<string, { group: 'software' | 'hardware'; label: string }>;
+  itItems: Record<string, { group: 'software' | 'hardware'; label: string; legacy?: boolean }>;
   itBundles: Record<string, { label: string; items: string[] }>;
   /** Company roles the signed-in user holds (e.g. hr_manager), by email. */
   myRoles: string[];
+  /** Responsible teams for IT requests (the discipline, not the site). */
+  teams: Record<string, string>;
 }
 export interface RequestSummary {
   id: string; number: number; status: RequestStatus; projectId: string | null; submittedAt: string; closedAt: string | null;
@@ -38,8 +40,8 @@ export interface EmployeeProfile { userId: string; employeeNo: string | null; de
 export interface RoleHolders { roles: Record<string, string>; holders: { roleKey: string; email: string; userId: string | null }[] }
 
 export const getRequestMeta = () => apiGet<RequestMeta>('/requests/meta');
-export const listMyRequests = () => apiGet<RequestSummary[]>('/requests/mine');
-export const getRequestInbox = () => apiGet<RequestSummary[]>('/requests/inbox');
+export const listMyRequests = (team?: string) => apiGet<RequestSummary[]>(`/requests/mine${team ? `?team=${team}` : ''}`);
+export const getRequestInbox = (team?: string) => apiGet<RequestSummary[]>(`/requests/inbox${team ? `?team=${team}` : ''}`);
 export const getRequest = (id: string) => apiGet<RequestDetail>(`/requests/${id}`);
 export const createRequest = (body: { typeSlug: string; projectId?: string | null; data: Record<string, unknown> }) => apiPost<RequestDetail>('/requests', body);
 export const editRequest = (id: string, data: Record<string, unknown>) => apiPatch<RequestDetail>(`/requests/${id}`, { data });
@@ -66,3 +68,6 @@ export const requestRef = (r: { typeKind: RequestKind; number: number }) => `${r
 /** The official printed form (leave application, IT service request…), with the signatures collected so far. */
 export const downloadRequestPdf = (r: { id: string; number: number; typeKind: RequestKind }) =>
   apiDownload(`/requests/${r.id}/pdf`, `${requestRef(r)}.pdf`);
+
+/** The same PDF the download button saves, fetched for the in-page preview. */
+export const fetchRequestPdf = (id: string) => apiFetchBlob(`/requests/${id}/pdf`);

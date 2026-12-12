@@ -26,14 +26,31 @@ describe('validateLeaveData', () => {
 
 describe('validateItData', () => {
   it('accepts the new joiner bundle and de-duplicates', () => {
-    const r = validateItData({ items: [...IT_BUNDLES.new_joiner.items, 'email_id'], reason: 'New Joiner' });
+    const r = validateItData({ items: [...IT_BUNDLES.new_joiner.items, 'email_id'], reason: 'New Joiner', team: 'civil' });
     expect(r.items).toEqual(IT_BUNDLES.new_joiner.items);
   });
   it('rejects empty, unknown and unexplained "other" items', () => {
-    expect(() => validateItData({ items: [] })).toThrow(RequestValidationError);
-    expect(() => validateItData({ items: ['nuclear_reactor'] })).toThrow(RequestValidationError);
-    expect(() => validateItData({ items: ['other_hardware'] })).toThrow(RequestValidationError);
-    expect(() => validateItData({ items: ['other_hardware'], otherHardware: 'Dock' })).not.toThrow();
+    expect(() => validateItData({ items: [], team: 'mep' })).toThrow(RequestValidationError);
+    expect(() => validateItData({ items: ['nuclear_reactor'], team: 'mep' })).toThrow(RequestValidationError);
+    expect(() => validateItData({ items: ['other_hardware'], team: 'mep' })).toThrow(RequestValidationError);
+    expect(() => validateItData({ items: ['other_hardware'], otherHardware: 'Dock', team: 'mep' })).not.toThrow();
+  });
+  it('keeps Desktop PC and Laptop as two separate, independently selectable items', () => {
+    expect(IT_ITEMS.desktop_pc.label).toMatch(/Desktop PC/);
+    expect(IT_ITEMS.laptop.label).toMatch(/Laptop/);
+    expect(validateItData({ items: ['desktop_pc'], team: 'civil' }).items).toEqual(['desktop_pc']);
+    expect(validateItData({ items: ['laptop'], team: 'civil' }).items).toEqual(['laptop']);
+    expect(validateItData({ items: ['desktop_pc', 'laptop'], team: 'civil' }).items).toEqual(['desktop_pc', 'laptop']);
+  });
+  it('still accepts the old combined option on existing requests, but not alongside the new ones', () => {
+    expect(validateItData({ items: ['desktop_laptop'], team: 'mep' }).items).toEqual(['desktop_laptop']);
+    expect(() => validateItData({ items: ['desktop_laptop', 'laptop'], team: 'mep' })).toThrow(RequestValidationError);
+  });
+  it('requires the responsible team, Civil or MEP, and saves it', () => {
+    expect(() => validateItData({ items: ['email_id'] })).toThrow(/responsible team/i);
+    expect(() => validateItData({ items: ['email_id'], team: 'hvac' })).toThrow(/responsible team/i);
+    expect(validateItData({ items: ['email_id'], team: 'civil' }).team).toBe('civil');
+    expect(validateItData({ items: ['email_id'], team: 'mep' }).team).toBe('mep');
   });
   it('the bundle only names real items', () => {
     for (const i of IT_BUNDLES.new_joiner.items) expect(IT_ITEMS[i]).toBeDefined();
