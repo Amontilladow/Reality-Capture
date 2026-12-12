@@ -7,7 +7,7 @@ import { showToast } from '../../store/toast.store';
 import { confirmDialog } from '../../store/confirm.store';
 import { useAuthStore } from '../../store/auth.store';
 import {
-  cancelRequest, decideRequest, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail,
+  cancelRequest, decideRequest, downloadRequestPdf, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail,
 } from '../../lib/requests.api';
 import type { Loose } from '../../lib/requests.api';
 import { RequestForm } from './RequestForm';
@@ -34,6 +34,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
     onSuccess: (r, d) => { refresh(r); setComment(''); setNotes(''); showToast(d === 'approve' ? 'Done' : 'Request rejected', 'success'); },
     onError: fail,
   });
+  const pdf = useMutation({ mutationFn: () => downloadRequestPdf(q.data!), onError: fail });
   const cancel = useMutation({ mutationFn: () => cancelRequest(id), onSuccess: (r) => { refresh(r); showToast('Request cancelled', 'success'); }, onError: fail });
 
   const r = q.data;
@@ -88,6 +89,7 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
 
           {error && <p role="alert" className="field-error">{error}</p>}
           <div className="flex flex-wrap gap-2 justify-end">
+            <button className="btn-secondary" disabled={pdf.isPending} onClick={() => { setError(''); pdf.mutate(); }}>{pdf.isPending ? 'Preparing…' : 'Download form (PDF)'}</button>
             {r.canEdit && <button className="btn-secondary" onClick={() => setEditing(true)}>Edit</button>}
             {r.requesterId === me?.id && r.status === 'pending' && (
               <button className="btn-ghost text-danger" onClick={async () => { if (await confirmDialog({ title: 'Cancel this request?', message: 'Approvers will no longer see it.' })) cancel.mutate(); }}>Cancel request</button>

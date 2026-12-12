@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
@@ -52,6 +53,12 @@ export class RequestsController {
   @Delete('signature') async removeSignature(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.removeSignature(u), error: null }; }
 
   @Post() async create(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateRequestDto) { return { data: await this.svc.create(u, dto), error: null }; }
+  @Get(':id/pdf')
+  async pdf(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
+    const { buffer, filename } = await this.svc.pdf(u, id);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"` });
+    return new StreamableFile(buffer);
+  }
   @Get(':id') async get(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.get(u, id), error: null }; }
   @Patch(':id') async edit(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: EditRequestDto) { return { data: await this.svc.editData(u, id, dto.data), error: null }; }
   @Post(':id/cancel') async cancel(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.cancel(u, id), error: null }; }
