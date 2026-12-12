@@ -42,6 +42,7 @@ import { EmailModule } from './modules/email/email.module';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
+import { RequestsModule } from './modules/requests/requests.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { WorkforceModule } from './modules/workforce/workforce.module';
 import { RiskModule } from './modules/risk/risk.module';
@@ -126,6 +127,7 @@ import gmailConfig from './config/google-gmail.config';
     WhatsAppModule,
     AuditModule,
     WorkspaceModule,
+    RequestsModule,
     HealthModule,
     TelemetryModule,
     ContactModule,
