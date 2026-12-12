@@ -21,6 +21,16 @@
         "-y",
         "@executeautomation/playwright-mcp-server@1.0.12"
       ]
+    },
+    "smstunnel": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@narcisbodea/smstunnel-mcp@1.1.0"
+      ],
+      "env": {
+        "SMSTUNNEL_API_KEY": "${SMSTUNNEL_API_KEY}"
+      }
     }
   }
 }
