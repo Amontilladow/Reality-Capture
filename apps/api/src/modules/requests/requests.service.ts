@@ -1,3 +1,4 @@
+import { buildRequestPdf } from './request-pdf';
 import { randomUUID } from 'crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
@@ -247,11 +248,13 @@ export class RequestsService {
       const [profile] = await sql`SELECT employee_no, designation, department, trade, to_char(join_date, 'YYYY-MM-DD') AS join_date, mobile
                                   FROM employee_profiles WHERE user_id = ${u.id}`;
       const [me] = await sql`SELECT first_name, last_name, email, phone FROM users WHERE id = ${u.id}`;
+      const [mySig] = await sql`SELECT storage_key FROM user_signatures WHERE user_id = ${u.id}`;
       // The details printed on the form are copied now, so a later profile change never rewrites a submitted request.
       data.employee = {
         name: `${me.firstName} ${me.lastName}`.trim(), email: me.email, mobile: profile?.mobile ?? me.phone ?? null,
         employeeNo: profile?.employeeNo ?? null, designation: profile?.designation ?? null, department: profile?.department ?? null,
         trade: profile?.trade ?? null, joinDate: profile?.joinDate ?? null, project: project?.name ?? null,
+        signatureKey: mySig?.storageKey ?? null,
       };
 
       const [line] = await sql`SELECT wrl.manager_id FROM workforce_reporting_lines wrl JOIN users m ON m.id = wrl.manager_id AND m.is_active
@@ -475,6 +478,34 @@ export class RequestsService {
   }
 
   /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
+  /** The printed form, in the official layout, for whoever may see the request. Safe at any stage: it shows a mark until fully approved. */
+  async pdf(u: Actor, id: string): Promise<{ buffer: Buffer; filename: string }> {
+    const r = (await this.get(u, id)) as unknown as Row;
+    const fetch = async (key: unknown): Promise<Buffer | null> => {
+      if (typeof key !== 'string' || !key) return null;
+      try { return await this.storage.download(key); } catch { return null; }
+    };
+    const emp = (r.data as Row).employee as Row | undefined;
+    let reqSig = await fetch(emp?.signatureKey);
+    if (!reqSig) {
+      const [cur] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT storage_key FROM user_signatures WHERE user_id = ${r.requesterId}`);
+      reqSig = await fetch(cur?.storageKey);
+    }
+    const steps = await Promise.all((r.steps as Row[]).map(async (st) => ({
+      id: st.id as string, roleKey: st.roleKey as string, label: st.label as string, status: st.status as string, actedAt: st.actedAt as string | null,
+      comment: st.comment as string | null, actedByName: `${st.actedByFirstName ?? ''} ${st.actedByLastName ?? ''}`.trim(), signature: await fetch(st.signatureKey),
+    })));
+    const buffer = await buildRequestPdf({
+      number: r.number as number, status: r.status as string, typeName: r.typeName as string, typeKind: r.typeKind as 'leave' | 'it' | 'generic',
+      formCode: (r.formCode as string | null) ?? null, brand: (r.brand as 'm4' | 'mfour') ?? 'm4', data: r.data as Row, hrData: (r.hrData ?? {}) as Row,
+      fulfilData: (r.fulfilData ?? {}) as Row, fields: (r.fields ?? []) as { key: string; label: string; type: string }[],
+      requesterName: `${r.requesterFirstName} ${r.requesterLastName}`, requesterSignature: reqSig, submittedAt: r.submittedAt as string | null,
+      projectName: (r.projectName as string | null) ?? null, steps,
+    });
+    const prefix = r.typeKind === 'leave' ? 'LV' : r.typeKind === 'it' ? 'IT' : 'RQ';
+    return { buffer, filename: `${prefix}-${String(r.number).padStart(4, '0')}.pdf` };
+  }
+
   async updateHrData(u: Actor, id: string, raw: Row) {
     await this.db.withTenant(u.companyId, async (sql) => {
       await this.assertHr(sql, u);

@@ -177,4 +177,14 @@ d('Requests flow (real Postgres)', () => {
     expect((await svc.getSignature(actor('dan')))!.dataUrl).toMatch(/^data:image\/png;base64,/);
     expect(await svc.getSignature(actor('rita'))).toBeNull();
   });
+  it('prints the PDF for people who may see the request, at any stage, and for nobody else', async () => {
+    const r: any = await svc.create(actor('rita'), { typeSlug: 'leave', projectId: PROJ, data: leave });
+    for (const who of ['rita', 'dan', 'admin']) {
+      const out = await svc.pdf(actor(who), r.id);
+      expect(out.buffer.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(out.filename).toMatch(/^LV-\d{4}\.pdf$/);
+    }
+    await expect(svc.pdf(actor('pam'), r.id)).rejects.toThrow(/not found/i);
+    await expect(svc.pdf(actor('eve', CO_B), r.id)).rejects.toThrow(/not found/i);
+  });
 });

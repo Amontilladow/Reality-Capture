@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from './api';
+import { apiDownload, apiGet, apiPost, apiPatch, apiPut, apiDelete } from './api';
 
 // Form payloads are shaped by the request type's field catalogue, so their keys are dynamic.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,3 +62,7 @@ export const saveEmployeeProfile = (userId: string, body: Partial<Omit<EmployeeP
 export const STATUS_LABEL: Record<RequestStatus, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', closed: 'Completed', cancelled: 'Cancelled' };
 export const STATUS_TONE = { pending: 'warning', approved: 'success', rejected: 'danger', closed: 'success', cancelled: 'neutral' } as const;
 export const requestRef = (r: { typeKind: RequestKind; number: number }) => `${r.typeKind === 'leave' ? 'LV' : r.typeKind === 'it' ? 'IT' : 'RQ'}-${String(r.number).padStart(4, '0')}`;
+
+/** The official printed form (leave application, IT service request…), with the signatures collected so far. */
+export const downloadRequestPdf = (r: { id: string; number: number; typeKind: RequestKind }) =>
+  apiDownload(`/requests/${r.id}/pdf`, `${requestRef(r)}.pdf`);
