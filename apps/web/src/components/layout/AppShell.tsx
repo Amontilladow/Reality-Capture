@@ -70,6 +70,7 @@ const MY_WORKSPACE_GROUP: NavGroup = {
   anim: aList,
   items: [
     { to: 'my-tasks', label: 'My tasks', icon: IconCheckList },
+    { to: 'requests', label: 'Requests', icon: IconCheckList },
     { to: 'my-calendar', label: 'My calendar', icon: IconCheckList },
     { to: 'saved', label: 'My saved items', icon: IconCheckList },
   ],

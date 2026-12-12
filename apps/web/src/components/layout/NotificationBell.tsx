@@ -95,7 +95,7 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
     if (!n.resourceType || !n.resourceId) return;
 
     // A personal task needs no project: open My tasks directly.
-    if (n.resourceType === 'user_task') {
+    if (n.resourceType === 'user_task' || n.resourceType === 'request') {
       const route = notificationRoute(n.resourceType, n.projectId ?? '', n.resourceId);
       if (route) navigate(route);
       return;

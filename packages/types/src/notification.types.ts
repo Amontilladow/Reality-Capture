@@ -18,6 +18,8 @@ export function notificationRoute(resourceType: string, projectId: string, resou
       return `/projects/${projectId}/site-drawings`;
     // A task or reminder reminder opens My tasks with that item highlighted; a personal task need not belong to a project.
     case 'user_task': return `/projects/my-tasks?task=${resourceId}`;
+    // A leave or IT request opens the Requests tab on that request (company-wide, no project needed).
+    case 'request': return `/projects/requests?id=${resourceId}`;
     default: return null;
   }
 }

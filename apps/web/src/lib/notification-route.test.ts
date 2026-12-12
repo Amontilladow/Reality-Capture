@@ -15,6 +15,7 @@ describe('notificationRoute for drawings', () => {
 describe('notificationRoute for personal tasks', () => {
   it('opens My tasks with the item highlighted, with or without a project', () => {
     expect(notificationRoute('user_task', '', 't1')).toBe('/projects/my-tasks?task=t1');
+    expect(notificationRoute('request', '', 'r1')).toBe('/projects/requests?id=r1');
     expect(notificationRoute('user_task', 'p1', 't1')).toBe('/projects/my-tasks?task=t1');
   });
 });

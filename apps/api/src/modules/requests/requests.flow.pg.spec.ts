@@ -37,7 +37,9 @@ d('Requests flow (real Postgres)', () => {
     admin = postgres(ADMIN_URL!, { max: 2 });
     sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel });
     notify = jest.fn().mockResolvedValue({});
-    svc = new RequestsService(new DatabaseService(sqlApp as any), { create: notify } as any);
+    const files = new Map<string, Buffer>();
+    const storage = { upload: async (k: string, b: Buffer) => { files.set(k, b); }, download: async (k: string) => files.get(k)! };
+    svc = new RequestsService(new DatabaseService(sqlApp as any), { create: notify } as any, storage as any);
     await admin`DELETE FROM companies WHERE id IN (${CO_A}, ${CO_B})`;
     await admin`INSERT INTO companies (id, name, slug) VALUES (${CO_A}, 'A Co', 'req-a'), (${CO_B}, 'B Co', 'req-b')`;
     for (const [k, p] of Object.entries(people)) {
@@ -157,5 +159,22 @@ d('Requests flow (real Postgres)', () => {
     const r: any = await svc.create(actor('rita'), { typeSlug: 'visa-letter', data: { country: 'UK', junk: 'x' } });
     expect(r.data).toMatchObject({ country: 'UK' });
     expect(r.data.junk).toBeUndefined();
+  });
+
+  it('keeps the signature image a person had when they signed, even after they replace it', async () => {
+    const png = (n: number) => 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(n, 1)]).toString('base64');
+    await expect(svc.setSignature(actor('dan'), 'data:image/png;base64,AAAA')).rejects.toThrow(/valid image/);
+    await expect(svc.setSignature(actor('dan'), png(80 * 1024))).rejects.toThrow(/under 70 KB/);
+    await expect(svc.setSignature(actor('dan'), 'data:text/html;base64,AAAA')).rejects.toThrow(/PNG or JPEG/);
+    await svc.setSignature(actor('dan'), png(100));
+    const r: any = await svc.create(actor('rita'), { typeSlug: 'leave', projectId: PROJ, data: leave });
+    const signed: any = await svc.decide(actor('dan'), r.id, r.steps[0].id, 'approve', {});
+    const first = signed.steps[0].signatureKey;
+    expect(first).toContain(people.dan.id);
+    await svc.setSignature(actor('dan'), png(200));
+    const again: any = await svc.get(actor('admin'), r.id);
+    expect(again.steps[0].signatureKey).toBe(first);
+    expect((await svc.getSignature(actor('dan')))!.dataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(await svc.getSignature(actor('rita'))).toBeNull();
   });
 });
