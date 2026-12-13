@@ -120,7 +120,7 @@ export default function ScanSharePage() {
         const source = await decodeToCanvas(batch[i]);
         // A live capture already has the outline the person saw and locked; use it instead of looking again.
         const detected = live?.corners ? { corners: scaleQuad(live.corners, source.width / live.frameWidth), found: true } : await detectPage(source);
-        const cropped = await cropToCanvas(source, detected.corners, detected.found ? AUTO_INSET : 0);
+        const cropped = await cropToCanvas(source, detected.corners, detected.found && !live?.corners ? AUTO_INSET : 0);
         const sourceBlob = await canvasToBlob(source);
         const croppedBlob = await canvasToBlob(cropped);
         const filter: ScanFilter = 'auto';

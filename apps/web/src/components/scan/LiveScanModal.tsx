@@ -36,6 +36,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   const captureRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
+    shownRef.current = null; // never carry an outline from an earlier session
     if (!open) { setQuad(null); setError(''); setLocked(false); return; }
     let stopped = false;
     let stream: MediaStream | null = null;
@@ -56,9 +57,10 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext('2d')?.drawImage(video, 0, 0);
       lastShot = Date.now(); steadySince = 0;
+      const corners = shownRef.current; // the outline at the moment of the tap, not after encoding
       setFlash(true); window.setTimeout(() => setFlash(false), 150);
       canvas.toBlob((blob) => {
-        if (blob && !stopped) onCaptureRef.current({ file: new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }), corners: shownRef.current, frameWidth: canvas.width });
+        if (blob && !stopped) onCaptureRef.current({ file: new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }), corners, frameWidth: canvas.width });
       }, 'image/jpeg', 0.92);
     };
 
@@ -69,27 +71,29 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
         busy = true;
         try {
           const raw = await findPageInFrame(video, work);
-          if (stopped) return;
+          if (stopped || lockedRef.current) return; // locked while this was running: keep the locked outline
           setSize({ w: video.videoWidth, h: video.videoHeight });
           const now = Date.now();
           // Steadier outline: show it only after two sightings in a row, smooth its movement, and keep the last one
           // for a moment when a frame misses, so it does not flicker or jump.
           let found: CornerPoints | null = null;
+          let fresh = false; // seen in this very frame
           if (raw) {
             sightings += 1;
             lastSeen = now;
             found = smoothed && isSteady(smoothed, raw, Math.max(video.videoWidth, video.videoHeight), 0.12) ? blend(smoothed, raw, 0.5) : raw;
             smoothed = found;
-            if (sightings < 2) found = null;
+            if (sightings < 2) found = null; else fresh = true;
           } else {
+            const confirmed = sightings >= 2; // an outline never shown is not held either
             sightings = 0;
-            if (smoothed && now - lastSeen < HOLD_MS) found = smoothed; else smoothed = null;
+            if (smoothed && confirmed && now - lastSeen < HOLD_MS) found = smoothed; else if (!smoothed || now - lastSeen >= HOLD_MS) smoothed = null;
           }
           shownRef.current = found;
           setQuad(found);
           // Compare with where the page was when stillness began (not with the previous frame), so a slow drift
           // adds up and is not mistaken for holding steady.
-          if (found && anchor && isSteady(anchor, found, Math.max(video.videoWidth, video.videoHeight))) {
+          if (found && fresh && anchor && isSteady(anchor, found, Math.max(video.videoWidth, video.videoHeight))) {
             if (!steadySince) steadySince = now;
             if (autoRef.current && now - steadySince >= STEADY_MS && now - lastShot >= CAPTURE_GAP_MS) { busy = false; captureRef.current(); }
           } else {

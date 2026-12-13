@@ -280,7 +280,7 @@ function blackAndWhite(data: Uint8ClampedArray, width: number, height: number): 
   const ratio = 0.86;
   const out = new Uint8ClampedArray(data.length);
   for (let i = 0, p = 0; p < g.length; i += 4, p++) {
-    const v = g[p] > mean[p] * ratio && g[p] > 130 ? 255 : 0;
+    const v = g[p] > mean[p] * ratio && g[p] > 90 ? 255 : 0;
     out[i] = out[i + 1] = out[i + 2] = v;
     out[i + 3] = 255;
   }
