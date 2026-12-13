@@ -11,7 +11,7 @@ export function parseScript(raw: string): PromptLine[] {
   for (const line of raw.replace(/\r\n?/g, '\n').split('\n')) {
     const t = line.trim();
     if (!t) { if (out.length && out[out.length - 1].kind !== 'gap') out.push({ kind: 'gap', text: '' }); continue; }
-    const cue = /^\[(.+)\]$/.exec(t);
+    const cue = /^\[([^[\]]+)\]$/.exec(t);
     if (cue) { out.push({ kind: 'cue', text: cue[1].trim() }); continue; }
     const head = /^#{1,3}\s+(.+)$/.exec(t);
     if (head) { out.push({ kind: 'heading', text: head[1].trim() }); continue; }
@@ -27,7 +27,9 @@ export function countWords(raw: string): number {
 
 // Reading time at about 150 words a minute (a comfortable speaking pace).
 export function readingSeconds(raw: string, wordsPerMinute = 150): number {
-  return Math.round((countWords(raw) / wordsPerMinute) * 60);
+  // Only what is read aloud: cue notes and heading marks are not counted.
+  const spoken = parseScript(raw).filter((l) => l.kind === 'text' || l.kind === 'heading').map((l) => l.text).join(' ');
+  return Math.round((countWords(spoken) / wordsPerMinute) * 60);
 }
 
 export function formatClock(totalSeconds: number): string {
@@ -43,9 +45,15 @@ export function loadScripts(storage: Pick<Storage, 'getItem'> | null = safeStora
   try {
     const parsed = JSON.parse(storage?.getItem(KEY) ?? '[]') as unknown;
     if (!Array.isArray(parsed)) return [];
+    // Keep every entry that is an object: a missing field is filled in, never dropped, so a later save cannot erase it.
     return parsed
-      .filter((s): s is SavedScript => !!s && typeof s.id === 'string' && typeof s.title === 'string' && typeof s.text === 'string')
-      .map((s) => ({ id: s.id, title: s.title, text: s.text.slice(0, MAX_SCRIPT_CHARS), updatedAt: Number(s.updatedAt) || 0 }));
+      .filter((s): s is Partial<SavedScript> => !!s && typeof s === 'object')
+      .map((s, i) => ({
+        id: typeof s.id === 'string' && s.id ? s.id : `restored-${i}`,
+        title: typeof s.title === 'string' && s.title ? s.title : 'Untitled script',
+        text: typeof s.text === 'string' ? s.text : '',
+        updatedAt: Number(s.updatedAt) || 0,
+      }));
   } catch {
     return [];
   }

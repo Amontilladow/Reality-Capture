@@ -11,6 +11,9 @@ describe('parseScript', () => {
     expect(parseScript('a\r\nb')).toHaveLength(2);
     expect(parseScript('  \n \n')).toEqual([]);
   });
+  it('does not treat a line with several bracket groups as one cue', () => {
+    expect(parseScript('[Intro] welcome [Outro]')[0].kind).toBe('text');
+  });
   it('does not treat brackets inside a sentence as a cue', () => {
     expect(parseScript('See drawing [A-12] for detail')[0].kind).toBe('text');
   });
@@ -19,6 +22,7 @@ describe('parseScript', () => {
 describe('timing', () => {
   it('estimates reading time and formats it', () => {
     expect(readingSeconds(Array(150).fill('word').join(' '))).toBe(60);
+    expect(readingSeconds(`[${Array(300).fill('note').join(' ')}]\n# Title\n${Array(149).fill('word').join(' ')}`)).toBe(60);
     expect(formatClock(125)).toBe('2:05');
     expect(formatClock(-3)).toBe('0:00');
   });
@@ -34,6 +38,15 @@ describe('saved scripts', () => {
     expect(loadScripts(mem)).toEqual([]);
     store['m4os.scripts.v1'] = 'garbage';
     expect(loadScripts(mem)).toEqual([]);
+  });
+  it('keeps entries with missing fields and long text', () => {
+    const long = 'x'.repeat(70000);
+    const mem = { getItem: () => JSON.stringify([{ id: 'a', title: 'T' }, { text: long }, 5]) };
+    const out = loadScripts(mem);
+    expect(out).toHaveLength(2);
+    expect(out[0].text).toBe('');
+    expect(out[1].text).toHaveLength(70000);
+    expect(out[1].title).toBe('Untitled script');
   });
   it('reports a failed save', () => {
     const broken = { setItem: () => { throw new Error('quota'); } };

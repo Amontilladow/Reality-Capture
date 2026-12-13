@@ -38,6 +38,7 @@ export default function ScriptReaderPage() {
   const [pip, setPip] = useState<PipWindow | null>(null);
   const [runKey, setRunKey] = useState(0);
   const position = useRef(0);
+  const opening = useRef(false);
   const supportsFloat = typeof window !== 'undefined' && pipApi() !== null;
 
   const lines = useMemo(() => parseScript(text), [text]);
@@ -49,17 +50,20 @@ export default function ScriptReaderPage() {
 
   const openFloating = async () => {
     const api = pipApi();
-    if (!api) return;
+    if (!api || opening.current) return;
+    opening.current = true;
     try {
       const w = await api.requestWindow({ width: 460, height: 260 });
       w.document.body.style.margin = '0';
       w.document.body.style.background = '#161616';
-      w.addEventListener('pagehide', () => { setPip(null); setPlaying(false); });
+      w.addEventListener('pagehide', () => { setPip((cur) => (cur === w ? null : cur)); setPlaying(false); });
       setPip(w);
       setPrompting(true);
       setNotice('The prompter is floating. Drag it under your camera, then press Play.');
     } catch {
       setNotice('The floating window could not open. Use the prompter on this page instead.');
+    } finally {
+      opening.current = false;
     }
   };
 
@@ -74,33 +78,35 @@ export default function ScriptReaderPage() {
 
   const stopPrompter = () => { pip?.close(); setPip(null); setPrompting(false); setPlaying(false); };
 
-  const persist = (list: SavedScript[]) => {
+  const persist = (list: SavedScript[]): boolean => {
     setScripts(list);
-    if (!saveScripts(list)) setNotice('Could not save in this browser. Copy your script somewhere safe.');
+    const ok = saveScripts(list);
+    if (!ok) setNotice('Could not save in this browser. Copy your script somewhere safe.');
+    return ok;
   };
 
   const save = () => {
     const name = title.trim() || 'Untitled script';
     const now = Date.now();
     if (currentId && scripts.some((s) => s.id === currentId)) {
-      persist(scripts.map((s) => (s.id === currentId ? { ...s, title: name, text, updatedAt: now } : s)));
+      if (persist(scripts.map((s) => (s.id === currentId ? { ...s, title: name, text, updatedAt: now } : s)))) setNotice('Saved in this browser.');
     } else {
       const id = newId();
       setCurrentId(id);
-      persist([{ id, title: name, text, updatedAt: now }, ...scripts]);
+      if (persist([{ id, title: name, text, updatedAt: now }, ...scripts])) setNotice('Saved in this browser.');
     }
-    setNotice('Saved in this browser.');
   };
 
   const open = (s: SavedScript) => { setCurrentId(s.id); setTitle(s.title); setText(s.text); setNotice(''); };
   const remove = () => {
     if (!currentId) return;
-    persist(scripts.filter((s) => s.id !== currentId));
-    setCurrentId(null); setTitle('New script'); setText(''); setNotice('Script deleted from this browser.');
+    const ok = persist(scripts.filter((s) => s.id !== currentId));
+    setCurrentId(null); setTitle('New script'); setText('');
+    if (ok) setNotice('Script deleted from this browser.');
   };
   const newScript = () => { setCurrentId(null); setTitle('New script'); setText(''); setNotice(''); };
 
-  const view = (height: number | string, closable: boolean) => (
+  const view = (height: number | string) => (
     <PrompterView
       key={runKey}
       lines={lines}
@@ -111,7 +117,7 @@ export default function ScriptReaderPage() {
       onPlayingChange={setPlaying}
       onSettingsChange={setSettings}
       onRestart={restart}
-      onClose={closable ? stopPrompter : undefined}
+      onClose={stopPrompter}
     />
   );
 
@@ -184,11 +190,11 @@ export default function ScriptReaderPage() {
 
         {prompting && !pip && (
           <div className="panel p-4 space-y-2">
-            {view(360, true)}
+            {view(360)}
             <p className="text-xs text-ink-500">Space plays and pauses. Up and down arrows change the speed. Scroll by hand at any time.</p>
           </div>
         )}
-        {prompting && pip && createPortal(view('100vh', true), pip.document.body)}
+        {prompting && pip && createPortal(view('100vh'), pip.document.body)}
         {prompting && pip && (
           <div className="panel p-4 text-sm text-ink-300">The prompter is in its own window. Close that window to bring it back here.</div>
         )}
