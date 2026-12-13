@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 import { QrReaderModal } from '../components/qr/QrReaderModal';
+import { LiveScanModal } from '../components/scan/LiveScanModal';
 import { SCAN_FILTERS, type ScanFilter } from '../lib/scanner/enhance';
 import { buildJpegPdf } from '../lib/scanner/pdf';
 import {
@@ -68,6 +69,9 @@ export default function ScanSharePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const addFilesRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -131,6 +135,8 @@ export default function ScanSharePage() {
     if (missed > 0) parts.push(`${missed} page${missed === 1 ? '' : 's'} had no clear edges, so the whole photo is used. Use Adjust corners to crop.`);
     if (parts.length > 0) setNotice(parts.join(' '));
   }, [pages.length]);
+
+  addFilesRef.current = addFiles;
 
   // Live preview of the selected page.
   useEffect(() => {
@@ -271,6 +277,9 @@ export default function ScanSharePage() {
       <div className="p-4 sm:p-6 space-y-4">
         <div className="panel p-4 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-primary !px-4 !py-2" disabled={busy || !!editing} onClick={() => setLiveOpen(true)}>
+              Live scan
+            </button>
             <TakePhotoButton disabled={busy || !!editing} onPhoto={(file) => void addFiles([file])} label="Take photo" />
             <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => uploadRef.current?.click()}>
               Upload photos
@@ -379,6 +388,10 @@ export default function ScanSharePage() {
           </div>
         )}
       </div>
+      <LiveScanModal
+        open={liveOpen} onClose={() => setLiveOpen(false)} pageCount={pages.length}
+        onCapture={(file) => { queue.current = queue.current.then(() => addFilesRef.current([file])).catch(() => undefined); }}
+      />
       <QrReaderModal open={readerOpen} onClose={() => setReaderOpen(false)} />
     </div>
   );
