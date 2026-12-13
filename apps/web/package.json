@@ -33,6 +33,7 @@
     "dwg-to-dxf": "0.1.2",
     "dxf-viewer": "1.0.51",
     "exceljs": "^4.4.0",
+    "jsqr": "1.4.0",
     "pdfjs-dist": "^4.6.82",
     "qrcode": "1.5.4",
     "react": "^18.3.1",
