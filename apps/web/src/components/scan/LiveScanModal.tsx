@@ -71,6 +71,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
 
     const tick = async () => {
       if (stopped) return;
+      if (lockedRef.current) { steadySince = 0; anchor = null; } // after unlocking the page must be held steady again
       const video = videoRef.current;
       if (video && video.readyState >= 2 && !busy && !lockedRef.current) { // locked: the outline is kept exactly as it is
         busy = true;
