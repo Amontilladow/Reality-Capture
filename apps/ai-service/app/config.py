@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     s3_secret_access_key: str = "minioadmin"
     s3_bucket: str = "engineeringos"
 
+    # Optional last-resort OCR engine: Baidu "Unlimited OCR 2" (baidu/Unlimited-OCR),
+    # reached over an OpenAI-compatible /v1/chat/completions endpoint (its SGLang
+    # server). It needs a CUDA GPU, so it can never run inside this container; it is
+    # a separate service the operator hosts. Empty base URL = tier disabled, and
+    # nothing is ever sent anywhere.
+    unlimited_ocr_base_url: str = ""
+    unlimited_ocr_api_key: str = ""
+    unlimited_ocr_model: str = "baidu/Unlimited-OCR-2"
+    unlimited_ocr_timeout_seconds: float = 120.0
+    unlimited_ocr_max_edge_px: int = 2048
+    unlimited_ocr_prompt: str = "Extract all text from this image exactly as written, one line per row, in reading order. Output the text only."
+
     # Shared secret that apps/api must present (via the X-Internal-Service-Secret
     # header) on every request. This service has no auth of its own otherwise and
     # trusts whatever company_id/project_id a caller supplies; network placement

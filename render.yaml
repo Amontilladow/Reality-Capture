@@ -365,6 +365,15 @@ services:
         sync: false
       - key: OLLAMA_URL
         value: "" # not deployed; leave unset in production
+      # Optional last-resort OCR engine (Baidu Unlimited OCR 2): an
+      # OpenAI-compatible endpoint on a GPU host the owner runs. Leave the
+      # base URL unset and the tier is off and nothing is sent anywhere.
+      - key: UNLIMITED_OCR_BASE_URL
+        sync: false
+      - key: UNLIMITED_OCR_API_KEY
+        sync: false
+      - key: UNLIMITED_OCR_MODEL
+        value: baidu/Unlimited-OCR-2
       - key: EMBEDDING_MODEL
         value: all-MiniLM-L6-v2
       - key: S3_ENDPOINT
