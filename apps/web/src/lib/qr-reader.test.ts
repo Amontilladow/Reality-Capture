@@ -23,3 +23,10 @@ describe('classifyQrText', () => {
     expect(classifyQrText('hello', ORIGIN).kind).toBe('text');
   });
 });
+
+describe('classifyQrText edge forms', () => {
+  it('does not treat a share-link lookalike with an empty query or fragment as ours', () => {
+    expect(classifyQrText(`https://m4os.com/q/${TOKEN}?`, ORIGIN).kind).toBe('link');
+    expect(classifyQrText(`https://m4os.com/q/${TOKEN}#`, ORIGIN).kind).toBe('link');
+  });
+});

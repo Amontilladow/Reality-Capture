@@ -17,7 +17,7 @@ export function classifyQrText(raw: string, origin: string): QrReading {
   try {
     const url = new URL(text);
     if (url.protocol === 'http:' || url.protocol === 'https:') {
-      if (url.origin === origin && M4OS_PATH.test(url.pathname) && !url.search && !url.hash) return { kind: 'm4os', path: url.pathname };
+      if (url.origin === origin && M4OS_PATH.test(url.pathname) && !/[?#]/.test(text)) return { kind: 'm4os', path: url.pathname };
       return { kind: 'link', url: url.toString() };
     }
   } catch {
@@ -54,18 +54,25 @@ export async function readQr(source: HTMLCanvasElement | HTMLVideoElement | Imag
   const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
   const h = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
   if (!w || !h) return null;
-  // Large photos are scaled down: QR decoding does not need more, and it keeps the phone responsive.
-  const scale = Math.min(1, 1280 / Math.max(w, h));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  return jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' })?.data ?? null;
+  // Try a large size first (a small code in a big photo needs the detail), then a smaller one (faster, and steadier on
+  // blurry or noisy frames).
+  for (const maxEdge of [2000, 1000]) {
+    const scale = Math.min(1, maxEdge / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const hit = jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' });
+    if (hit?.data) return hit.data;
+    if (scale === 1) break; // already at full size; a smaller pass is not needed
+  }
+  return null;
 }
 
 export async function readQrFromFile(file: File): Promise<string | null> {
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(file); } catch { return null; } // a file the browser cannot decode has no code
   try { return await readQr(bitmap); } finally { bitmap.close(); }
 }
