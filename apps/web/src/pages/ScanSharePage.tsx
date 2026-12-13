@@ -59,8 +59,8 @@ function download(blob: Blob, name: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-function scaleQuad(c: CornerPoints, k: number): CornerPoints {
-  const m = (p: { x: number; y: number }) => ({ x: p.x * k, y: p.y * k });
+function scaleQuad(c: CornerPoints, kx: number, ky: number): CornerPoints {
+  const m = (p: { x: number; y: number }) => ({ x: p.x * kx, y: p.y * ky });
   return { topLeft: m(c.topLeft), topRight: m(c.topRight), bottomRight: m(c.bottomRight), bottomLeft: m(c.bottomLeft) };
 }
 
@@ -119,7 +119,7 @@ export default function ScanSharePage() {
         setWorking(`Straightening page ${i + 1} of ${batch.length}`);
         const source = await decodeToCanvas(batch[i]);
         // A live capture already has the outline the person saw and locked; use it instead of looking again.
-        const detected = live?.corners ? { corners: scaleQuad(live.corners, source.width / live.frameWidth), found: true } : await detectPage(source);
+        const detected = live?.corners ? { corners: scaleQuad(live.corners, source.width / live.frameWidth, source.height / live.frameHeight), found: true } : await detectPage(source);
         const cropped = await cropToCanvas(source, detected.corners, detected.found && !live?.corners ? AUTO_INSET : 0);
         const sourceBlob = await canvasToBlob(source);
         const croppedBlob = await canvasToBlob(cropped);

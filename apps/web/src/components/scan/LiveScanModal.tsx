@@ -14,7 +14,7 @@ function blend(a: CornerPoints, b: CornerPoints, t: number): CornerPoints {
   return { topLeft: m(a.topLeft, b.topLeft), topRight: m(a.topRight, b.topRight), bottomRight: m(a.bottomRight, b.bottomRight), bottomLeft: m(a.bottomLeft, b.bottomLeft) };
 }
 
-export interface LiveCapture { file: File; corners: CornerPoints | null; frameWidth: number }
+export interface LiveCapture { file: File; corners: CornerPoints | null; frameWidth: number; frameHeight: number }
 
 export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   open: boolean; onClose: () => void; onCapture: (shot: LiveCapture) => void; pageCount: number;
@@ -28,6 +28,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   const lockedRef = useRef(false);
   lockedRef.current = locked;
   const shownRef = useRef<CornerPoints | null>(null);
+  const shownAtRef = useRef(0); // when the shown outline was detected
   const freshRef = useRef(false); // the shown outline was detected in the latest frame
   const [flash, setFlash] = useState(false);
   const autoRef = useRef(true);
@@ -49,6 +50,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
     let lastSeen = 0;
     let anchor: CornerPoints | null = null; // where the page was when it last started to be held still
     let steadySince = 0;
+    let rearmed = true; // after a capture the page must move (or leave) before the next automatic one
     let lastShot = 0;
     let busy = false;
 
@@ -58,12 +60,12 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext('2d')?.drawImage(video, 0, 0);
-      lastShot = Date.now(); steadySince = 0;
+      lastShot = Date.now(); steadySince = 0; rearmed = false;
       // Outline at the moment of the tap. A held (not just detected) outline may be stale, so it is used only when locked.
-      const corners = freshRef.current || lockedRef.current ? shownRef.current : null;
+      const corners = lockedRef.current || (freshRef.current && Date.now() - shownAtRef.current < 500) ? shownRef.current : null;
       setFlash(true); window.setTimeout(() => setFlash(false), 150);
       canvas.toBlob((blob) => {
-        if (blob && !stopped) onCaptureRef.current({ file: new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }), corners, frameWidth: canvas.width });
+        if (blob && !stopped) onCaptureRef.current({ file: new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }), corners, frameWidth: canvas.width, frameHeight: canvas.height });
       }, 'image/jpeg', 0.92);
     };
 
@@ -94,16 +96,17 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
             if (smoothed && confirmed && now - lastSeen < HOLD_MS) found = smoothed; else if (!smoothed || now - lastSeen >= HOLD_MS) smoothed = null;
           }
           wasShown = !!found;
-          shownRef.current = found; freshRef.current = fresh;
+          shownRef.current = found; freshRef.current = fresh; if (fresh) shownAtRef.current = now;
           setQuad(found);
           // Compare with where the page was when stillness began (not with the previous frame), so a slow drift
           // adds up and is not mistaken for holding steady.
           if (found && fresh && anchor && isSteady(anchor, found, Math.max(video.videoWidth, video.videoHeight))) {
             if (!steadySince) steadySince = now;
-            if (autoRef.current && now - steadySince >= STEADY_MS && now - lastShot >= CAPTURE_GAP_MS) { busy = false; captureRef.current(); }
+            if (autoRef.current && rearmed && now - steadySince >= STEADY_MS && now - lastShot >= CAPTURE_GAP_MS) { busy = false; captureRef.current(); }
           } else {
             steadySince = 0;
             anchor = found;
+            rearmed = true;
           }
         } catch {
           if (!lockedRef.current) { shownRef.current = null; freshRef.current = false; setQuad(null); }
