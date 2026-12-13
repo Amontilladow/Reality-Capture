@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 import { QrReaderModal } from '../components/qr/QrReaderModal';
+import { LiveScanModal } from '../components/scan/LiveScanModal';
 import { SCAN_FILTERS, type ScanFilter } from '../lib/scanner/enhance';
 import { buildJpegPdf } from '../lib/scanner/pdf';
 import {
@@ -68,6 +69,11 @@ export default function ScanSharePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pagesLenRef = useRef(0);
+  const inFlightRef = useRef(0); // photos still being added, so quick captures respect the page limit
+  const addFilesRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -94,12 +100,13 @@ export default function ScanSharePage() {
       setError('Choose photos (JPG, PNG or WebP).');
       return;
     }
-    const room = MAX_PAGES - pages.length;
+    const room = MAX_PAGES - pagesLenRef.current - inFlightRef.current;
     if (room <= 0) {
       setError(`A scan can hold up to ${MAX_PAGES} pages. Download this PDF, then start a new one.`);
       return;
     }
     const batch = images.slice(0, room);
+    inFlightRef.current += batch.length;
     const added: ScanPage[] = [];
     let missed = 0;
     try {
@@ -121,8 +128,10 @@ export default function ScanSharePage() {
       setError(err instanceof Error ? err.message : 'Could not read that photo.');
     } finally {
       setWorking('');
+      inFlightRef.current -= batch.length;
     }
     if (added.length > 0) {
+      pagesLenRef.current += added.length; // counted now; the next render sets it from the real list
       setPages((list) => [...list, ...added]);
       setSelectedId(added[added.length - 1].id);
     }
@@ -130,7 +139,10 @@ export default function ScanSharePage() {
     if (images.length > batch.length) parts.push(`Only the first ${batch.length} photos were added (limit ${MAX_PAGES} pages).`);
     if (missed > 0) parts.push(`${missed} page${missed === 1 ? '' : 's'} had no clear edges, so the whole photo is used. Use Adjust corners to crop.`);
     if (parts.length > 0) setNotice(parts.join(' '));
-  }, [pages.length]);
+  }, []);
+
+  addFilesRef.current = addFiles;
+  pagesLenRef.current = pages.length;
 
   // Live preview of the selected page.
   useEffect(() => {
@@ -271,6 +283,9 @@ export default function ScanSharePage() {
       <div className="p-4 sm:p-6 space-y-4">
         <div className="panel p-4 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-primary !px-4 !py-2" disabled={busy || !!editing} onClick={() => setLiveOpen(true)}>
+              Live scan
+            </button>
             <TakePhotoButton disabled={busy || !!editing} onPhoto={(file) => void addFiles([file])} label="Take photo" />
             <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => uploadRef.current?.click()}>
               Upload photos
@@ -379,6 +394,10 @@ export default function ScanSharePage() {
           </div>
         )}
       </div>
+      <LiveScanModal
+        open={liveOpen} onClose={() => setLiveOpen(false)} pageCount={pages.length}
+        onCapture={(file) => { queue.current = queue.current.then(() => addFilesRef.current([file])).catch(() => undefined); }}
+      />
       <QrReaderModal open={readerOpen} onClose={() => setReaderOpen(false)} />
     </div>
   );
