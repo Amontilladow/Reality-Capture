@@ -174,7 +174,10 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
     heading: 'Engineering tools',
     icon: IconGlobe,
     anim: aTool,
-    items: [{ to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe }],
+    items: [
+      { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
+      { to: 'scan', label: 'Scan & Share', icon: IconScan },
+    ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
   // Inside a project the calendar lives under Reporting & insights.
@@ -688,6 +691,14 @@ function IconGlobe({ className }: { className?: string }) {
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconScan({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" />
     </svg>
   );
 }
