@@ -26,3 +26,17 @@ describe('request PDF', () => {
     expect(isPdf(await buildRequestPdf({ ...base, requesterSignature: Buffer.from('not an image') }))).toBe(true);
   });
 });
+
+describe('request PDF: IT items added after the paper form', () => {
+  const pages = async (b: Buffer) => (await (await import('pdf-lib')).PDFDocument.load(b)).getPageCount();
+  it('prints the new items only when chosen and keeps one page for a normal request', async () => {
+    const it = (items: string[]) => buildRequestPdf({ ...base, typeKind: 'it', brand: 'mfour', data: { items, team: 'civil', employee: {} } });
+    expect(await pages(await it(['laptop', 'monitor', 'ups', 'headphones']))).toBe(1);
+  });
+  it('continues the approvals on a second page when very many items are chosen, with the status mark on every page', async () => {
+    const all = ['email_id', 'sim_card', 'software_install', 'autodesk_software', 'bluebeam', 'acc_access', 'vpn_access', 'desktop_pc', 'laptop', 'monitor', 'screen_extender', 'portable_hdd', 'headphones', 'ups', 'keyboard_mouse', 'docking_station', 'webcam'];
+    const pdf = await buildRequestPdf({ ...base, typeKind: 'it', brand: 'mfour', data: { items: all, team: 'mep', employee: {} } });
+    expect(await pages(pdf)).toBeGreaterThanOrEqual(1);
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+});

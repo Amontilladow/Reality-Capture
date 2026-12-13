@@ -93,7 +93,8 @@ function statusMark(sh: Sheet, req: PdfRequest) {
   const label = { pending: 'PENDING APPROVAL', rejected: 'REJECTED', cancelled: 'CANCELLED' }[req.status];
   if (!label) return;
   const color = req.status === 'pending' ? rgb(0.85, 0.55, 0.1) : rgb(0.75, 0.1, 0.1);
-  sh.page.drawText(label, { x: 120, y: H / 2 - 130, size: 46, font: sh.bold, color, opacity: 0.22, rotate: degrees(40) });
+  for (const pg of sh.doc.getPages()) pg.drawText(label, { x: 120, y: H / 2 - 130, size: 46, font: sh.bold, color, opacity: 0.22, rotate: degrees(40) });
+  sh.page = sh.doc.getPages()[0];
   const rej = req.steps.find((x) => x.status === 'rejected');
   if (rej) sh.para(`Rejected by ${rej.actedByName}${rej.comment ? `: ${rej.comment}` : ''}`, L, 20, R - L, { size: 8, font: sh.bold, maxLines: 2 });
   else if (req.status === 'pending') sh.text('Pending approval - not valid until all signatures are complete.', L, 20, { size: 8, font: sh.ital, color: RED });
@@ -180,10 +181,10 @@ function grid(sh: Sheet, keys: string[], chosen: Set<string>, y0: number, rowH: 
   keys.forEach((k, i) => {
     const r = Math.floor(i / 3); const c = i % 3; const y = y0 + r * rowH;
     if (c === 0 && r > 0) sh.hline(L, R, y);
-    sh.check(COLS[c] + 1, y + 5, chosen.has(k));
+    sh.check(COLS[c] + 1, y + 4, chosen.has(k));
     const room = R - (COLS[c] + 15) - 4;
-    sh.text(IT_ITEMS[k]?.label ?? k, COLS[c] + 15, y + 6, { size: 8, max: room });
-    if (k in rest && chosen.has(k) && rest[k]) sh.text(rest[k], COLS[c] + 15, y + 14, { size: 6, max: room });
+    sh.text(IT_ITEMS[k]?.label ?? k, COLS[c] + 15, y + 5, { size: 8, max: room });
+    if (k in rest && chosen.has(k) && rest[k]) sh.text(rest[k], COLS[c] + 15, y + 12, { size: 6, max: room });
   });
   return y0 + rows * rowH;
 }
@@ -199,40 +200,43 @@ async function it(sh: Sheet, req: PdfRequest) {
   sh.text('Department:', 300, 188, { size: 8.5 }); sh.text(s(e.department), 370, 188, { size: 8.5, max: 160 });
   sh.text('Mobile No.:', L + 6, 206, { size: 8.5 }); sh.text(s(e.mobile), 150, 206, { size: 8.5 });
   sh.text('Project Code:', 300, 206, { size: 8.5 }); sh.text(s(req.projectName ?? e.project), 370, 206, { size: 8.5, max: 160 });
-  sh.text(`Reason for the Request: ${s(d.reason)}`, L, 236, { font: sh.bold, size: 8.5, max: 300 });
-  if (d.team) sh.text(`Responsible Team: ${TEAMS[d.team] ?? s(d.team)}`, 380, 236, { font: sh.bold, size: 8.5 });
-  sh.text('Software issues:', L, 250, { font: sh.bold, size: 8.5 });
-  const sw = Object.keys(IT_ITEMS).filter((k) => IT_ITEMS[k].group === 'software');
-  const hw = Object.keys(IT_ITEMS).filter((k) => IT_ITEMS[k].group === 'hardware' && (!IT_ITEMS[k].legacy || chosen.has(k)));
-  let y = grid(sh, sw, chosen, 262, 20, { other_software: s(d.otherSoftware) });
+  sh.text('Signature:', L + 6, 226, { size: 8.5 }); await sh.image(req.requesterSignature, 150, 222, 110, 26);
+  sh.text(`Reason for the Request: ${s(d.reason)}`, L, 258, { font: sh.bold, size: 8.5, max: 300 });
+  if (d.team) sh.text(`Responsible Team: ${TEAMS[d.team] ?? s(d.team)}`, 380, 258, { font: sh.bold, size: 8.5 });
+  sh.text('Software issues:', L, 272, { font: sh.bold, size: 8.5 });
+  const shown = (g: string) => Object.keys(IT_ITEMS).filter((k) => IT_ITEMS[k].group === g && (!(IT_ITEMS[k].legacy || IT_ITEMS[k].extra) || chosen.has(k)));
+  const sw = shown('software');
+  const hw = shown('hardware');
+  let y = grid(sh, sw, chosen, 284, 17, { other_software: s(d.otherSoftware) });
   sh.text('Purpose:', L, y + 6, { font: sh.ital, size: 8.5 });
   y = sh.para(s(d.softwarePurpose), L + 44, y + 6, R - L - 44, { size: 8, maxLines: 2 });
-  y = Math.max(y, 262 + Math.ceil(sw.length / 3) * 20 + 36) + 6;
+  y = Math.max(y, 284 + Math.ceil(sw.length / 3) * 17 + 30) + 6;
   sh.text('Hardware and Networking issues:', L, y, { font: sh.bold, size: 8.5 });
-  y = grid(sh, hw, chosen, y + 12, 20, { other_hardware: s(d.otherHardware) });
+  y = grid(sh, hw, chosen, y + 12, 17, { other_hardware: s(d.otherHardware) });
   sh.text('Purpose:', L, y + 6, { font: sh.ital, size: 8.5 });
   y = sh.para(s(d.hardwarePurpose), L + 44, y + 6, R - L - 44, { size: 8, maxLines: 2 });
-  y = Math.max(y, y) + 18;
+  y += 10;
+  if (y > 566) { sh.add(); y = 60; } // many items chosen: the approvals continue on a second page
 
   sh.text('Approved by:', L, y, { font: sh.bold, size: 8.5 }); y += 12;
   sh.rect(L, y, R - L, 22, GREY); sh.center('Dept. / Project', (L + 230) / 2 + 20, y + 7, { font: sh.bold, size: 8.5, color: rgb(0.2, 0.25, 0.5) }); sh.center('Name', 380, y + 7, { font: sh.bold, size: 8.5, color: rgb(0.2, 0.25, 0.5) });
   y += 22;
   const rows: [string, string][] = [['Direct Manager', 'direct_manager'], ['HR Manager', 'hr_manager'], ['Approved By General Manager', 'general_manager']];
   for (const [label, role] of rows) {
-    sh.rect(L, y, R - L, 38); sh.page.drawLine({ start: { x: 232, y: H - y }, end: { x: 232, y: H - y - 38 }, thickness: 0.7, color: LINE });
-    sh.text(label, L + 6, y + 14, { size: 8.5 });
+    sh.rect(L, y, R - L, 32); sh.page.drawLine({ start: { x: 232, y: H - y }, end: { x: 232, y: H - y - 32 }, thickness: 0.7, color: LINE });
+    sh.text(label, L + 6, y + 11, { size: 8.5 });
     const st = step(req, role);
-    if (st?.status === 'done') { await sh.image(st.signature, 240, y + 3, 100, 32); sh.text(st.actedByName, 350, y + 10, { size: 8, max: 175 }); sh.text(fmtDate(st.actedAt), 350, y + 22, { size: 7, max: 175 }); }
-    else if (st?.status === 'rejected') sh.text('REJECTED', 240, y + 14, { size: 9, font: sh.bold, color: RED });
-    y += 38;
+    if (st?.status === 'done') { await sh.image(st.signature, 240, y + 2, 100, 28); sh.text(st.actedByName, 350, y + 7, { size: 8, max: 175 }); sh.text(fmtDate(st.actedAt), 350, y + 19, { size: 7, max: 175 }); }
+    else if (st?.status === 'rejected') sh.text('REJECTED', 240, y + 11, { size: 9, font: sh.bold, color: RED });
+    y += 32;
   }
   sh.rect(L, y, R - L, 18, GREY); sh.center('For IT Department Approval & Action', (L + R) / 2, y + 5, { font: sh.bold, size: 8.5, color: rgb(0.2, 0.25, 0.5) });
-  y += 18; sh.rect(L, y, R - L, 108);
+  y += 18; sh.rect(L, y, R - L, 84);
   const ft = req.fulfilData ?? {}; const itStep = step(req, 'it_manager');
   if (ft.notes) sh.para(s(ft.notes), L + 6, y + 8, R - L - 12, { size: 8.5, maxLines: 5 });
   if (itStep?.status === 'done') {
-    await sh.image(itStep.signature, L + 6, y + 66, 100, 32);
-    sh.text(`${itStep.actedByName}  ${fmtDate(itStep.actedAt)}`, 190, y + 90, { size: 8, max: 330 });
+    await sh.image(itStep.signature, L + 6, y + 46, 100, 28);
+    sh.text(`${itStep.actedByName}  ${fmtDate(itStep.actedAt)}`, 190, y + 66, { size: 8, max: 330 });
   }
   sh.text(req.formCode ?? 'Form #Mfour-HR 001 Rev.00. Jan 2025.', 368, 802, { font: sh.bold, size: 7.5 });
 }
