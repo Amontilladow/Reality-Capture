@@ -28,6 +28,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   const lockedRef = useRef(false);
   lockedRef.current = locked;
   const shownRef = useRef<CornerPoints | null>(null);
+  const freshRef = useRef(false); // the shown outline was detected in the latest frame
   const [flash, setFlash] = useState(false);
   const autoRef = useRef(true);
   autoRef.current = auto;
@@ -36,7 +37,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
   const captureRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    shownRef.current = null; // never carry an outline from an earlier session
+    shownRef.current = null; freshRef.current = false; // never carry an outline from an earlier session
     if (!open) { setQuad(null); setError(''); setLocked(false); return; }
     let stopped = false;
     let stream: MediaStream | null = null;
@@ -44,6 +45,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
     const work = document.createElement('canvas');
     let smoothed: CornerPoints | null = null;
     let sightings = 0;
+    let wasShown = false; // an outline is currently on screen
     let lastSeen = 0;
     let anchor: CornerPoints | null = null; // where the page was when it last started to be held still
     let steadySince = 0;
@@ -57,7 +59,8 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext('2d')?.drawImage(video, 0, 0);
       lastShot = Date.now(); steadySince = 0;
-      const corners = shownRef.current; // the outline at the moment of the tap, not after encoding
+      // Outline at the moment of the tap. A held (not just detected) outline may be stale, so it is used only when locked.
+      const corners = freshRef.current || lockedRef.current ? shownRef.current : null;
       setFlash(true); window.setTimeout(() => setFlash(false), 150);
       canvas.toBlob((blob) => {
         if (blob && !stopped) onCaptureRef.current({ file: new File([blob], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' }), corners, frameWidth: canvas.width });
@@ -71,7 +74,8 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
         busy = true;
         try {
           const raw = await findPageInFrame(video, work);
-          if (stopped || lockedRef.current) return; // locked while this was running: keep the locked outline
+          if (stopped) return;
+          if (lockedRef.current) throw new Error('locked'); // locked while this ran: drop the result, keep the locked outline
           setSize({ w: video.videoWidth, h: video.videoHeight });
           const now = Date.now();
           // Steadier outline: show it only after two sightings in a row, smooth its movement, and keep the last one
@@ -83,13 +87,14 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
             lastSeen = now;
             found = smoothed && isSteady(smoothed, raw, Math.max(video.videoWidth, video.videoHeight), 0.12) ? blend(smoothed, raw, 0.5) : raw;
             smoothed = found;
-            if (sightings < 2) found = null; else fresh = true;
+            if (sightings < 2 && !wasShown) found = null; else fresh = true;
           } else {
-            const confirmed = sightings >= 2; // an outline never shown is not held either
+            const confirmed = wasShown; // an outline never shown is not held either
             sightings = 0;
             if (smoothed && confirmed && now - lastSeen < HOLD_MS) found = smoothed; else if (!smoothed || now - lastSeen >= HOLD_MS) smoothed = null;
           }
-          shownRef.current = found;
+          wasShown = !!found;
+          shownRef.current = found; freshRef.current = fresh;
           setQuad(found);
           // Compare with where the page was when stillness began (not with the previous frame), so a slow drift
           // adds up and is not mistaken for holding steady.
@@ -101,7 +106,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
             anchor = found;
           }
         } catch {
-          setQuad(null);
+          if (!lockedRef.current) { shownRef.current = null; freshRef.current = false; setQuad(null); }
         } finally {
           busy = false;
         }
@@ -123,7 +128,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
         setError('The camera is not available. Allow camera access, or use "Take photo" instead.');
       }
     })();
-    return () => { stopped = true; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+    return () => { stopped = true; shownRef.current = null; freshRef.current = false; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
   }, [open]);
 
   const points = quad
@@ -150,7 +155,7 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
           <label className="flex items-center gap-2 text-xs text-ink-300">
             <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Take automatically
           </label>
-          <button type="button" className="btn-secondary" disabled={Boolean(error) || !quad} aria-pressed={locked} onClick={() => setLocked((v) => !v)}>
+          <button type="button" className="btn-secondary" disabled={Boolean(error) || (!locked && !quad)} aria-pressed={locked} onClick={() => setLocked((v) => !v)}>
             {locked ? 'Unlock outline' : 'Lock outline'}
           </button>
           <span className="text-xs text-ink-500 ml-auto">{pageCount} {pageCount === 1 ? 'page' : 'pages'} so far</span>
