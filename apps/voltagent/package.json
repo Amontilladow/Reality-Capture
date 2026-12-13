@@ -1,0 +1,29 @@
+{
+  "name": "voltagent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VoltAgent agent server (experimental, not deployed)",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "build": "tsc",
+    "start": "node --env-file=.env dist/index.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@voltagent/core": "^2.11.1",
+    "@voltagent/libsql": "^2.1.2",
+    "@voltagent/logger": "2.0.2",
+    "@voltagent/server-hono": "^2.0.14",
+    "ai": "^6.0.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
