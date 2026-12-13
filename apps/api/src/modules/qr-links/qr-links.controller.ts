@@ -14,8 +14,11 @@ class ListQrLinksQuery {
   @IsUUID() entityId!: string;
 }
 
-function send(file: QrLinkFile, res: Response, inline: boolean): StreamableFile | void {
+// A signed-in browser fetches the file with a script (it needs the sign-in header), and a script cannot follow
+// a redirect to the storage host, so for those callers a library document answers with its signed address as JSON.
+function send(file: QrLinkFile, res: Response, inline: boolean, redirectAsJson = false): StreamableFile | { data: { url: string; fileName: string }; error: null } | void {
   if (file.kind === 'redirect') {
+    if (redirectAsJson) return { data: { url: file.url as string, fileName: file.fileName }, error: null };
     res.redirect(302, file.url as string);
     return;
   }
@@ -66,7 +69,7 @@ export class QrLinksController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'The file behind a link (drawings carry the current status stamp)' })
   async file(@CurrentUser() u: AuthenticatedUser, @Param('token') token: string, @Query('inline') inline: string | undefined, @Res({ passthrough: true }) res: Response) {
-    return send(await this.svc.file(token, u), res, inline === '1');
+    return send(await this.svc.file(token, u), res, inline === '1', true);
   }
 }
 

@@ -18,6 +18,7 @@ import {
 } from '../../lib/site-drawings.api';
 import { computeContentHash, saveOfflinePackage, deleteOfflinePackage } from '../../lib/site-drawings-offline';
 import { SiteDrawingPdfViewer } from './SiteDrawingPdfViewer';
+import { ShareQrModal } from '../qr/ShareQrModal';
 import { AddRevisionModal } from './AddRevisionModal';
 import { EditSiteDrawingModal } from './EditSiteDrawingModal';
 import {
@@ -43,6 +44,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const [reExtractPrefill, setReExtractPrefill] = useState<ExtractedDrawingFields | null>(null);
   const [reExtractEmptyMessage, setReExtractEmptyMessage] = useState(false);
   const [tab, setTab] = useState<'viewer' | 'history'>('viewer');
+  const [shareOpen, setShareOpen] = useState(false);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [viewingRevision, setViewingRevision] = useState<SiteDrawingRevision | null>(null);
   const [viewerError, setViewerError] = useState('');
@@ -288,6 +290,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                       {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
+                      {!revision.isSuperseded && (
+                        <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !px-2 !py-2">Share with QR</button>
+                      )}
                       {offlinePackage && offlinePackage.status !== 'REMOVED' ? (
                         <AnimatedButton animation={aTrash} interaction="hover" onClick={removeOffline} disabled={offlineBusy} className="btn-ghost !px-2 !py-2 ">Remove offline copy</AnimatedButton>
                       ) : (
@@ -339,6 +344,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
         )}
       </Modal>
 
+      {shareOpen && drawing && (
+        <ShareQrModal open onClose={() => setShareOpen(false)} entityType="site_drawing" entityId={drawing.id} projectId={projectId} title={`${drawing.drawingNumber} ${drawing.drawingTitle}`} />
+      )}
       {addRevisionOpen && drawing && (
         <AddRevisionModal open onClose={() => setAddRevisionOpen(false)} projectId={projectId} drawingId={drawingId} drawingTitle={drawing.drawingTitle} />
       )}
