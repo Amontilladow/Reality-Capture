@@ -33,14 +33,16 @@ export function isConfirmedCurrent(
 // 'UNDER_REVIEW' is a real, common, non-error state but still not safe to
 // build from, so it also warrants the same visible warning treatment.
 export function needsApprovalWarning(status: SiteDrawingWorkflowStatus): boolean {
-  return status === 'UNKNOWN' || status === 'UNDER_REVIEW';
+  return status === 'UNKNOWN' || status === 'UNDER_REVIEW' || status === 'REVISE_RESUBMIT';
 }
 
 const WORKFLOW_STATUS_LABELS: Record<SiteDrawingWorkflowStatus, string> = {
-  UNDER_REVIEW: 'Under Review',
-  APPROVED: 'Approved',
+  UNDER_REVIEW: 'Code UR – Under Review',
+  APPROVED: 'Code A – Approved',
+  APPROVED_WITH_COMMENTS: 'Code B – Approved with Comments',
+  REVISE_RESUBMIT: 'Code C – Revise & Resubmit',
   APPROVED_FOR_CONSTRUCTION: 'Approved for Construction',
-  REJECTED: 'Rejected',
+  REJECTED: 'Code D – Rejected',
   SUPERSEDED: 'Superseded',
   WITHDRAWN: 'Withdrawn',
   UNKNOWN: 'Status Unknown',
@@ -68,6 +70,8 @@ export function documentClassificationLabel(classification: SiteDrawingDocumentC
 // string is exactly the case that must surface a warning, not a guess.
 const FALLBACK_STATUS_PATTERNS: [RegExp, SiteDrawingWorkflowStatus][] = [
   [/approved.*construction|issued.*construction|\bifc\b/i, 'APPROVED_FOR_CONSTRUCTION'],
+  [/revise.*resubmit|resubmit/i, 'REVISE_RESUBMIT'],
+  [/approved.*with.*comment|approved.*as.*noted/i, 'APPROVED_WITH_COMMENTS'],
   [/^approved$|approved.*no.*comment/i, 'APPROVED'],
   [/under review|pending|in review|awaiting/i, 'UNDER_REVIEW'],
   [/reject|not approved|returned/i, 'REJECTED'],

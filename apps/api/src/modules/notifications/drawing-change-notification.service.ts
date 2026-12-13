@@ -44,7 +44,7 @@ interface ConsentRow { userId: string; optedIn: boolean; phoneE164: string | nul
 export interface ProcessSummary { events: number; notificationsCreated: number; whatsappQueued: number; failedProjects: number }
 export interface FlushScope { batchId?: string | null; sweep?: boolean }
 
-const HIGH_PRIORITY_STATUSES = new Set(['SUPERSEDED', 'REJECTED', 'WITHDRAWN']);
+const HIGH_PRIORITY_STATUSES = new Set(['SUPERSEDED', 'REJECTED', 'WITHDRAWN', 'REVISE_RESUBMIT']);
 
 @Injectable()
 export class DrawingChangeNotificationService implements OnApplicationBootstrap {

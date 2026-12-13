@@ -808,11 +808,11 @@ export class SiteDrawingsService {
       const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
       const counts = {
         total: groups.length,
-        currentAuthorized: groups.filter((g) => ['APPROVED', 'APPROVED_FOR_CONSTRUCTION'].includes(g.representative.currentWorkflowStatus) && !g.representative.currentIsSuperseded).length,
+        currentAuthorized: groups.filter((g) => ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'].includes(g.representative.currentWorkflowStatus) && !g.representative.currentIsSuperseded).length,
         superseded: groups.filter((g) => g.representative.currentIsSuperseded).length,
         underReview: groups.filter((g) => g.representative.currentWorkflowStatus === 'UNDER_REVIEW').length,
         newlyReceived: groups.filter((g) => g.firstCreatedAt.getTime() > weekAgo).length,
-        requiringAttention: groups.filter((g) => ['UNKNOWN', 'REJECTED', 'WITHDRAWN'].includes(g.representative.currentWorkflowStatus)).length,
+        requiringAttention: groups.filter((g) => ['UNKNOWN', 'REJECTED', 'WITHDRAWN', 'REVISE_RESUBMIT'].includes(g.representative.currentWorkflowStatus)).length,
       };
       const [{ recentRevisionActivity }] = await sql<{ recentRevisionActivity: string }[]>`
         SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions

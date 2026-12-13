@@ -6,7 +6,7 @@ import { Alert } from '../ui/Alert';
 import { apiErrorMessage } from '../../lib/api';
 import {
   uploadSiteDrawingFile, extractSiteDrawingFields, registerSiteDrawing, checkSiteDrawingNumberExists,
-  SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus,
+  SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus,
 } from '../../lib/site-drawings.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
@@ -254,7 +254,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="sd-status">Workflow status</label>
             <Listbox id="sd-status" className="field-input" value={workflowStatus} onChange={(e) => setWorkflowStatus(e.target.value as SiteDrawingWorkflowStatus)}>
-              {SITE_DRAWING_WORKFLOW_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
+              {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
             </Listbox>
             <p className="text-xs text-ink-500 mt-2">Set this deliberately. Never inferred from the filename or upload date.</p>
           </div>

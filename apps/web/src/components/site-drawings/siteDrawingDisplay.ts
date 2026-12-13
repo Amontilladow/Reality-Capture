@@ -6,13 +6,17 @@ import { VALID_FOR_SITE_USE_STATUSES } from '../../lib/site-drawings.api';
 import type { StatusTone } from '../../lib/status-tone';
 
 export const WORKFLOW_STATUS_LABELS: Record<SiteDrawingWorkflowStatus, string> = {
-  UNDER_REVIEW: 'Under review',
-  APPROVED: 'Approved',
-  APPROVED_FOR_CONSTRUCTION: 'Approved for construction',
-  REJECTED: 'Rejected',
+  APPROVED: 'Code A – Approved',
+  APPROVED_WITH_COMMENTS: 'Code B – Approved with comments',
+  REVISE_RESUBMIT: 'Code C – Revise & resubmit',
+  UNDER_REVIEW: 'Code UR – Under review',
+  REJECTED: 'Code D – Rejected',
   SUPERSEDED: 'Superseded',
-  WITHDRAWN: 'Withdrawn',
-  UNKNOWN: 'Status unknown',
+  // Legacy values: kept so existing records still load, shown as the code they
+  // map to (so only the five codes and Superseded ever appear); not selectable.
+  APPROVED_FOR_CONSTRUCTION: 'Code A – Approved',
+  WITHDRAWN: 'Code D – Rejected',
+  UNKNOWN: 'Code UR – Under review',
 };
 
 // One shared tone vocabulary (status-tone.ts), same as every other module
@@ -21,11 +25,13 @@ export const WORKFLOW_STATUS_LABELS: Record<SiteDrawingWorkflowStatus, string> =
 export const WORKFLOW_STATUS_TONE: Record<SiteDrawingWorkflowStatus, StatusTone> = {
   UNDER_REVIEW: 'progress',
   APPROVED: 'success',
+  APPROVED_WITH_COMMENTS: 'success',
+  REVISE_RESUBMIT: 'warning',
   APPROVED_FOR_CONSTRUCTION: 'success',
   REJECTED: 'danger',
   SUPERSEDED: 'neutral',
-  WITHDRAWN: 'neutral',
-  UNKNOWN: 'warning',
+  WITHDRAWN: 'danger',
+  UNKNOWN: 'progress',
 };
 
 export function isValidForSiteUse(status: SiteDrawingWorkflowStatus): boolean {
@@ -80,7 +86,7 @@ export function isImportBatchInProgress(status: SiteDrawingImportBatchStatus): b
 }
 
 export function needsApprovalWarning(status: SiteDrawingWorkflowStatus): boolean {
-  return status === 'UNKNOWN' || status === 'UNDER_REVIEW';
+  return status === 'UNKNOWN' || status === 'UNDER_REVIEW' || status === 'REVISE_RESUBMIT';
 }
 
 export interface SiteDrawingOverlay {
@@ -96,8 +102,8 @@ const STAMP_GREEN = '#06693a';
 const STAMP_MAROON = '#780a45';
 const STAMP_BLACK = '#111111';
 const STAMP_TEAL = '#0f766e';
-const STAMP_BLUE = '#1d4ed8';
-const STAMP_YELLOW = '#a16207';
+const STAMP_RED = '#dc2626';
+const STAMP_YELLOW = '#eab308';
 
 // A visual stamp composited on the rendered PDF page, in its top-left
 // corner -- never written back to the uploaded file (SiteDrawingPdfViewer
@@ -112,15 +118,15 @@ export function siteDrawingOverlay(revision: {
 }): SiteDrawingOverlay {
   const { workflowStatus, isSuperseded, documentClassification } = revision;
 
-  if (isSuperseded) return { label: 'SUPERSEDED — DO NOT USE FOR CONSTRUCTION', lines: ['SUPERSEDED'], color: STAMP_MAROON };
-  if (workflowStatus === 'WITHDRAWN') return { label: 'WITHDRAWN — DO NOT USE', lines: ['WITHDRAWN'], color: STAMP_BLACK };
-  if (workflowStatus === 'REJECTED') return { label: 'REJECTED — DO NOT USE', lines: ['REJECTED'], color: STAMP_BLACK };
+  if (isSuperseded) return { label: 'SUPERSEDED', lines: ['SUPERSEDED'], color: STAMP_MAROON };
+  if (workflowStatus === 'REJECTED' || workflowStatus === 'WITHDRAWN') return { label: 'CODE D — REJECTED', lines: ['REJECTED'], color: STAMP_BLACK };
+  if (workflowStatus === 'REVISE_RESUBMIT') return { label: 'CODE C — REVISE & RESUBMIT', lines: ['REVISE &', 'RESUBMIT'], color: STAMP_RED };
   if (documentClassification === 'AS_BUILT') return { label: 'AS-BUILT', lines: ['AS-BUILT'], color: STAMP_TEAL };
   if (documentClassification === 'FINAL') return { label: 'FINAL', lines: ['FINAL'], color: STAMP_TEAL };
-  if (workflowStatus === 'APPROVED_FOR_CONSTRUCTION') return { label: 'APPROVED FOR CONSTRUCTION', lines: ['APPROVED', 'FOR CONSTRUCTION'], color: STAMP_GREEN };
-  if (workflowStatus === 'APPROVED') return { label: 'APPROVED — NOT FOR CONSTRUCTION', lines: ['APPROVED', 'NOT FOR CONSTRUCTION'], color: STAMP_BLUE };
-  if (workflowStatus === 'UNDER_REVIEW') return { label: 'UNDER REVIEW', lines: ['UNDER REVIEW'], color: STAMP_YELLOW };
-  return { label: 'STATUS UNVERIFIED', lines: ['STATUS', 'UNVERIFIED'], color: STAMP_YELLOW }; // UNKNOWN
+  if (workflowStatus === 'APPROVED' || workflowStatus === 'APPROVED_WITH_COMMENTS' || workflowStatus === 'APPROVED_FOR_CONSTRUCTION') {
+    return { label: 'APPROVED FOR CONSTRUCTION', lines: ['APPROVED', 'FOR CONSTRUCTION'], color: STAMP_GREEN };
+  }
+  return { label: 'CODE UR — UNDER REVIEW', lines: ['UNDER REVIEW'], color: STAMP_YELLOW }; // UNDER_REVIEW, and legacy UNKNOWN
 }
 
 export const SOURCE_PROVIDER_LABELS: Record<SiteDrawingSourceProvider, string> = {

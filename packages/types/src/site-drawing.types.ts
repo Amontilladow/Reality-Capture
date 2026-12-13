@@ -15,6 +15,7 @@ export type SiteDrawingSourceProvider = DocSource;
 // current.
 export const SITE_DRAWING_WORKFLOW_STATUSES = [
   'UNDER_REVIEW', 'APPROVED', 'APPROVED_FOR_CONSTRUCTION', 'REJECTED', 'SUPERSEDED', 'WITHDRAWN', 'UNKNOWN',
+  'APPROVED_WITH_COMMENTS', 'REVISE_RESUBMIT',
 ] as const;
 export type SiteDrawingWorkflowStatus = typeof SITE_DRAWING_WORKFLOW_STATUSES[number];
 
@@ -22,7 +23,17 @@ export type SiteDrawingWorkflowStatus = typeof SITE_DRAWING_WORKFLOW_STATUSES[nu
 // needs a yes/no answer goes through isValidForSiteUse() in
 // site-drawing-workflow.ts, never a hand-rolled comparison against this
 // list, so the rule lives in exactly one place.
-export const VALID_FOR_SITE_USE_STATUSES: readonly SiteDrawingWorkflowStatus[] = ['APPROVED', 'APPROVED_FOR_CONSTRUCTION'];
+export const VALID_FOR_SITE_USE_STATUSES: readonly SiteDrawingWorkflowStatus[] = ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'];
+
+// The review codes people can choose, in display order: Code A Approved,
+// Code B Approved with comments, Code C Revise & resubmit, Code UR Under
+// review, Code D Rejected. SUPERSEDED is never chosen: it is set
+// automatically when a newer revision is uploaded. WITHDRAWN, UNKNOWN and
+// APPROVED_FOR_CONSTRUCTION remain only so existing records still load
+// (APPROVED_FOR_CONSTRUCTION displays as Code A).
+export const SITE_DRAWING_SELECTABLE_STATUSES: readonly SiteDrawingWorkflowStatus[] = [
+  'APPROVED', 'APPROVED_WITH_COMMENTS', 'REVISE_RESUBMIT', 'UNDER_REVIEW', 'REJECTED',
+];
 
 export const SITE_DRAWING_SYNC_STATUSES = ['SYNCED', 'PENDING', 'STALE', 'ERROR', 'NOT_APPLICABLE'] as const;
 export type SiteDrawingSyncStatus = typeof SITE_DRAWING_SYNC_STATUSES[number];

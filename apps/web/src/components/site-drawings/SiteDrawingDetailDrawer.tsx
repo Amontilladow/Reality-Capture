@@ -14,7 +14,7 @@ import {
   getSiteDrawing, listSiteDrawingRevisions, getSiteDrawingDownloadUrl, setSiteDrawingWorkflowStatus,
   startOfflinePackage, completeOfflinePackage, removeOfflinePackage, listOfflinePackages, deleteSiteDrawing,
   getSiteDrawingNotifyMe, setSiteDrawingNotifyMe, reExtractSiteDrawingFields,
-  SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus, type SiteDrawingRevision, type ExtractedDrawingFields,
+  SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus, type SiteDrawingRevision, type ExtractedDrawingFields,
 } from '../../lib/site-drawings.api';
 import { computeContentHash, saveOfflinePackage, deleteOfflinePackage } from '../../lib/site-drawings-offline';
 import { SiteDrawingPdfViewer } from './SiteDrawingPdfViewer';
@@ -231,7 +231,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             {revision && (
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs text-ink-500">Set status:</span>
-                {SITE_DRAWING_WORKFLOW_STATUSES.map((s) => (
+                {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => (
                   <button
                     key={s} onClick={() => statusMutation.mutate(s)} disabled={statusMutation.isPending}
                     className={`btn-secondary !px-2 !py-2 ${revision.workflowStatus === s ? '!bg-blueprint/20 !text-blueprint' : ''}`}
