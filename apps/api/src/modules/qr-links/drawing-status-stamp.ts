@@ -30,9 +30,9 @@ function hexToRgb(hex: string) {
 // coordinate space, for a page that carries /Rotate and/or a CropBox that does not start at 0,0.
 export function displayToUserMatrix(angle: number, w: number, h: number, originX: number, originY: number): [number, number, number, number, number, number] {
   switch (((angle % 360) + 360) % 360) {
-    case 90: return [0, 1, -1, 0, originX + w, originY];
+    case 90: return [0, 1, -1, 0, originX + h, originY];
     case 180: return [-1, 0, 0, -1, originX + w, originY + h];
-    case 270: return [0, -1, 1, 0, originX, originY + h];
+    case 270: return [0, -1, 1, 0, originX, originY + w];
     default: return [1, 0, 0, 1, originX, originY];
   }
 }
