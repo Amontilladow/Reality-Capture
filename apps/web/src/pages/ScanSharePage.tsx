@@ -71,6 +71,8 @@ export default function ScanSharePage() {
   const [readerOpen, setReaderOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const pagesLenRef = useRef(0);
+  const inFlightRef = useRef(0); // photos still being added, so quick captures respect the page limit
   const addFilesRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -98,12 +100,13 @@ export default function ScanSharePage() {
       setError('Choose photos (JPG, PNG or WebP).');
       return;
     }
-    const room = MAX_PAGES - pages.length;
+    const room = MAX_PAGES - pagesLenRef.current - inFlightRef.current;
     if (room <= 0) {
       setError(`A scan can hold up to ${MAX_PAGES} pages. Download this PDF, then start a new one.`);
       return;
     }
     const batch = images.slice(0, room);
+    inFlightRef.current += batch.length;
     const added: ScanPage[] = [];
     let missed = 0;
     try {
@@ -125,8 +128,10 @@ export default function ScanSharePage() {
       setError(err instanceof Error ? err.message : 'Could not read that photo.');
     } finally {
       setWorking('');
+      inFlightRef.current -= batch.length;
     }
     if (added.length > 0) {
+      pagesLenRef.current += added.length; // counted now; the next render sets it from the real list
       setPages((list) => [...list, ...added]);
       setSelectedId(added[added.length - 1].id);
     }
@@ -134,9 +139,10 @@ export default function ScanSharePage() {
     if (images.length > batch.length) parts.push(`Only the first ${batch.length} photos were added (limit ${MAX_PAGES} pages).`);
     if (missed > 0) parts.push(`${missed} page${missed === 1 ? '' : 's'} had no clear edges, so the whole photo is used. Use Adjust corners to crop.`);
     if (parts.length > 0) setNotice(parts.join(' '));
-  }, [pages.length]);
+  }, []);
 
   addFilesRef.current = addFiles;
+  pagesLenRef.current = pages.length;
 
   // Live preview of the selected page.
   useEffect(() => {

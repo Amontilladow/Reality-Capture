@@ -13,8 +13,8 @@ export function quadArea(c: CornerPoints): number {
   return Math.abs(a) / 2;
 }
 
-function scaleCorners(c: CornerPoints, k: number): CornerPoints {
-  const s = (p: { x: number; y: number }) => ({ x: p.x * k, y: p.y * k });
+function scaleCorners(c: CornerPoints, kx: number, ky: number): CornerPoints {
+  const s = (p: { x: number; y: number }) => ({ x: p.x * kx, y: p.y * ky });
   return { topLeft: s(c.topLeft), topRight: s(c.topRight), bottomRight: s(c.bottomRight), bottomLeft: s(c.bottomLeft) };
 }
 
@@ -30,7 +30,8 @@ export async function findPageInFrame(video: HTMLVideoElement, work: HTMLCanvasE
   const found = await detectPage(work);
   if (!found.found) return null;
   if (quadArea(found.corners) < MIN_AREA * work.width * work.height) return null;
-  return scaleCorners(found.corners, 1 / k);
+  // Use the real ratio between the two sizes (the small canvas size is rounded), so corners land on the page edge.
+  return scaleCorners(found.corners, w / work.width, h / work.height);
 }
 
 // True when two detections are close enough that the page is being held still.

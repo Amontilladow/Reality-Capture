@@ -29,14 +29,14 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
     let stream: MediaStream | null = null;
     let timer = 0;
     const work = document.createElement('canvas');
-    let last: CornerPoints | null = null;
+    let anchor: CornerPoints | null = null; // where the page was when it last started to be held still
     let steadySince = 0;
     let lastShot = 0;
     let busy = false;
 
     captureRef.current = () => {
       const video = videoRef.current;
-      if (!video || !video.videoWidth || busy) return;
+      if (!video || !video.videoWidth) return; // a tap always takes the picture, even mid-detection
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext('2d')?.drawImage(video, 0, 0);
@@ -58,13 +58,15 @@ export function LiveScanModal({ open, onClose, onCapture, pageCount }: {
           setSize({ w: video.videoWidth, h: video.videoHeight });
           setQuad(found);
           const now = Date.now();
-          if (found && last && isSteady(last, found, Math.max(video.videoWidth, video.videoHeight))) {
+          // Compare with where the page was when stillness began (not with the previous frame), so a slow drift
+          // adds up and is not mistaken for holding steady.
+          if (found && anchor && isSteady(anchor, found, Math.max(video.videoWidth, video.videoHeight))) {
             if (!steadySince) steadySince = now;
             if (autoRef.current && now - steadySince >= STEADY_MS && now - lastShot >= CAPTURE_GAP_MS) { busy = false; captureRef.current(); }
           } else {
             steadySince = 0;
+            anchor = found;
           }
-          last = found;
         } catch {
           setQuad(null);
         } finally {
