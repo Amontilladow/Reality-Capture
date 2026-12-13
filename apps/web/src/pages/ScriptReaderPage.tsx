@@ -155,14 +155,14 @@ export default function ScriptReaderPage() {
 
           <div className="lg:col-span-2 panel p-4 space-y-4">
             <div className="space-y-2">
-              <label className="text-xs text-ink-500" htmlFor="script-title">Title</label>
-              <input id="script-title" className="input w-full" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+              <label className="field-label" htmlFor="script-title">Title</label>
+              <input id="script-title" className="field-input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <label className="text-xs text-ink-500" htmlFor="script-text">Script</label>
+              <label className="field-label" htmlFor="script-text">Script</label>
               <textarea
                 id="script-text"
-                className="input w-full font-mono text-sm"
+                className="field-input font-mono text-sm"
                 rows={12}
                 value={text}
                 maxLength={MAX_SCRIPT_CHARS}
