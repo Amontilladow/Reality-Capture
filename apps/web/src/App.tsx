@@ -30,6 +30,7 @@ const SelfSignup = lazy(() => import('./pages/auth/SelfSignup'));
 const RegisterCompany = lazy(() => import('./pages/auth/RegisterCompany'));
 const PendingApproval = lazy(() => import('./pages/PendingApproval'));
 const RfiExternalPage = lazy(() => import('./pages/RfiExternalPage'));
+const QrLinkPage = lazy(() => import('./pages/QrLinkPage'));
 const ProgressReportExternalPage = lazy(() => import('./pages/ProgressReportExternalPage'));
 const DocumentExternalPage = lazy(() => import('./pages/DocumentExternalPage'));
 const SharePage = lazy(() => import('./pages/SharePage'));
@@ -164,6 +165,8 @@ export default function App() {
             nothing else in the app is reachable from here (see
             RfiExternalPage's own comment). */}
         <Route path="/rfi/external/:token" element={<RfiExternalPage />} />
+        {/* Share-link / QR code landing page; opens without an account for "anyone with the link" links. */}
+        <Route path="/q/:token" element={<QrLinkPage />} />
         <Route path="/progress-report/:token" element={<ProgressReportExternalPage />} />
         <Route path="/documents/external/:token" element={<DocumentExternalPage />} />
 

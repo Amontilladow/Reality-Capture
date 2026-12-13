@@ -17,6 +17,7 @@ import {
 } from '../lib/library.api';
 import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
 import { detectFileKind } from '../components/file-viewer/fileKind';
+import { ShareQrModal } from '../components/qr/ShareQrModal';
 
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.rtf,.odt,.ods,.odp,.epub,.png,.jpg,.jpeg,.webp,.gif,.dwg,.dxf,.ifc,.zip';
 const parseTags = (s: string) => s.split(',').map((t) => t.trim()).filter(Boolean);
@@ -31,6 +32,7 @@ export default function EngineeringLibraryPage() {
   const [showDeleted, setShowDeleted] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<LibraryDocument | null>(null);
+  const [sharing, setSharing] = useState<LibraryDocument | null>(null);
   const [detail, setDetail] = useState<LibraryDocument | null>(null);
   const [error, setError] = useState('');
   const [newCategory, setNewCategory] = useState(false);
@@ -134,6 +136,7 @@ export default function EngineeringLibraryPage() {
                         <button className="btn-ghost !px-2 !py-2" onClick={() => openViewer(d)}>View</button>
                       )}
                       {!d.deletedAt && <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate(() => downloadLibraryDocument(d.id))}>Download</button>}
+                      {!d.deletedAt && <button className="btn-ghost !px-2 !py-2" onClick={() => setSharing(d)}>Share with QR</button>}
                       {!d.deletedAt && <button className="btn-ghost !px-2 !py-2" onClick={() => setEditing(d)}>Rename</button>}
                       {/* Owner-only controls are drawn only for the Platform Owner; the API enforces the same rule regardless. */}
                       {isOwner && !d.deletedAt && <button className="btn-ghost !px-2 !py-2" onClick={() => void removeDoc(d)}>Delete</button>}
@@ -151,6 +154,7 @@ export default function EngineeringLibraryPage() {
 
       {newCategory && <NamePrompt title="New category" label="Category name" confirmLabel="Add" onSubmit={(name) => act.mutate(() => createLibraryCategory(name))} onClose={() => setNewCategory(false)} />}
       <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} onDone={refresh} />
+      {sharing && <ShareQrModal open onClose={() => setSharing(null)} entityType="library_document" entityId={sharing.id} title={sharing.title} />}
       {editing && <RenameModal doc={editing} onClose={() => setEditing(null)} onDone={refresh} />}
       {detail && <DetailModal doc={detail} isOwner={isOwner} onClose={() => setDetail(null)} onDone={refresh} />}
       <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
