@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { siteDrawingOverlay, isValidForSiteUse, needsApprovalWarning } from './siteDrawingDisplay';
+import { siteDrawingOverlay, WORKFLOW_STATUS_LABELS, isValidForSiteUse, needsApprovalWarning } from './siteDrawingDisplay';
 import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/site-drawings.api';
 
 // The PDF viewer's on-canvas status stamp (brief: "system-generated digital
@@ -48,5 +48,13 @@ describe('siteDrawingOverlay (review codes)', () => {
     expect(isValidForSiteUse('APPROVED_WITH_COMMENTS')).toBe(true);
     expect(isValidForSiteUse('REVISE_RESUBMIT')).toBe(false);
     expect(needsApprovalWarning('REVISE_RESUBMIT')).toBe(true);
+  });
+
+  it('legacy values display as the code they map to, so only the five codes and Superseded ever show', () => {
+    expect(WORKFLOW_STATUS_LABELS.UNKNOWN).toBe('Code UR – Under review');
+    expect(WORKFLOW_STATUS_LABELS.WITHDRAWN).toBe('Code D – Rejected');
+    expect(WORKFLOW_STATUS_LABELS.APPROVED_FOR_CONSTRUCTION).toBe('Code A – Approved');
+    expect(o({ workflowStatus: 'UNKNOWN' }).lines).toEqual(['UNDER REVIEW']);
+    expect(o({ workflowStatus: 'WITHDRAWN' }).lines).toEqual(['REJECTED']);
   });
 });
