@@ -7,29 +7,58 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 // Composited onto the already-rendered canvas, never onto the PDF bytes
 // themselves (those are untouched in storage; this redraws on every render,
-// every page, every zoom level). A diagonal translucent banner is the
-// familiar "stamped" look for a construction document's status, readable
-// without obscuring the drawing underneath.
+// every page, every zoom level). Drawn in the format of the company's
+// sample stamps: a bar above and below heavy condensed capitals, in one
+// colour on the page's own background (no fill), so it reads as a rubber
+// stamp. It sits in the top-left corner and is sized relative to the page
+// (about 26% of the width, never more than 360px or less than 120px, and
+// never taller than 22% of the page) so it never covers the drawing.
 function drawOverlayStamp(canvas: HTMLCanvasElement, overlay: SiteDrawingOverlay) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width, height } = canvas;
 
+  const margin = Math.max(8, Math.round(width * 0.015));
+  const stampW = Math.max(120, Math.min(360, Math.round(width * 0.26)));
+  const barH = Math.max(3, Math.round(stampW * 0.04));
+  const gap = Math.round(barH * 2);
+  const [headline, subline] = overlay.lines;
+  const headH = Math.round(stampW * (subline ? 0.3 : 0.34));
+  const subH = subline ? Math.round(stampW * 0.14) : 0;
+  const textGap = subline ? Math.round(barH * 0.8) : 0;
+  const totalH = barH * 2 + gap * 2 + headH + subH + textGap;
+  const scale = Math.min(1, (height * 0.22) / totalH);
+
   ctx.save();
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate(-Math.PI / 8);
-
-  const bandHeight = Math.max(32, Math.min(64, height * 0.07));
-  ctx.globalAlpha = 0.82;
+  ctx.translate(margin, margin);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = 0.92;
   ctx.fillStyle = overlay.color;
-  ctx.fillRect(-width, -bandHeight / 2, width * 2, bandHeight);
+  ctx.textBaseline = 'alphabetic';
 
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold ${Math.max(14, Math.round(bandHeight * 0.5))}px system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(overlay.label, 0, 1);
+  // Heavy condensed face; where the machine has none, the line is squeezed
+  // horizontally so it still fills the stamp width like the samples do.
+  const drawLine = (text: string, size: number, baselineY: number) => {
+    ctx.font = `900 ${size}px Impact, 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif`;
+    const natural = ctx.measureText(text).width || 1;
+    ctx.save();
+    ctx.translate(0, baselineY);
+    ctx.scale(stampW / natural, 1);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  };
+
+  ctx.fillRect(0, 0, stampW, barH);
+  let y = barH + gap;
+  drawLine(headline, headH * 1.05, y + headH);
+  y += headH;
+  if (subline) {
+    y += textGap;
+    drawLine(subline, subH * 1.05, y + subH);
+    y += subH;
+  }
+  y += gap;
+  ctx.fillRect(0, y, stampW, barH);
   ctx.restore();
 }
 

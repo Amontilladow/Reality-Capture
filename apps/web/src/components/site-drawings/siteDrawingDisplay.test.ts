@@ -24,8 +24,8 @@ describe('siteDrawingOverlay', () => {
     expect(siteDrawingOverlay({ ...base, documentClassification: 'FINAL' }).label).toBe('FINAL');
   });
 
-  it('APPROVED_FOR_CONSTRUCTION, not superseded, construction classification -> Good For Construction', () => {
-    expect(siteDrawingOverlay(base).label).toBe('GOOD FOR CONSTRUCTION');
+  it('APPROVED_FOR_CONSTRUCTION, not superseded, construction classification -> Approved For Construction', () => {
+    expect(siteDrawingOverlay(base).label).toBe('APPROVED FOR CONSTRUCTION');
   });
 
   it('a plain APPROVED status is distinct from APPROVED_FOR_CONSTRUCTION -- never implies site-use', () => {
@@ -42,5 +42,20 @@ describe('siteDrawingOverlay', () => {
       const overlay = siteDrawingOverlay({ ...base, workflowStatus: status });
       expect(overlay.color).toMatch(/^#[0-9a-f]{6}$/i);
     }
+  });
+
+  it('uses the owner-approved colours per stamp', () => {
+    expect(siteDrawingOverlay({ ...base, isSuperseded: true }).color).toBe('#780a45');
+    expect(siteDrawingOverlay(base).color).toBe('#06693a');
+    expect(siteDrawingOverlay({ ...base, workflowStatus: 'REJECTED' }).color).toBe('#111111');
+    expect(siteDrawingOverlay({ ...base, workflowStatus: 'WITHDRAWN' }).color).toBe('#111111');
+    expect(siteDrawingOverlay({ ...base, documentClassification: 'FINAL' }).color).toBe('#0f766e');
+    expect(siteDrawingOverlay({ ...base, workflowStatus: 'APPROVED' }).color).toBe('#1d4ed8');
+    expect(siteDrawingOverlay({ ...base, workflowStatus: 'UNDER_REVIEW' }).color).toBe('#a16207');
+  });
+
+  it('prints the headline of the supplied sample stamps', () => {
+    expect(siteDrawingOverlay(base).lines).toEqual(['APPROVED', 'FOR CONSTRUCTION']);
+    expect(siteDrawingOverlay({ ...base, isSuperseded: true }).lines).toEqual(['SUPERSEDED']);
   });
 });
