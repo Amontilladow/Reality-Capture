@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageHeader } from '../components/layout/PageHeader';
+import { useAuthStore } from '../store/auth.store';
 import { PrompterView } from '../components/prompter/PrompterView';
 import {
   DEFAULT_SETTINGS, MAX_SCRIPT_CHARS, countWords, formatClock, loadScripts, parseScript, readingSeconds, saveScripts, type PrompterSettings, type SavedScript,
@@ -27,7 +28,8 @@ Next, the clash at the riser. Point to the sleeve and the main bar.`;
 const newId = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
 export default function ScriptReaderPage() {
-  const [scripts, setScripts] = useState<SavedScript[]>(() => loadScripts());
+  const userId = useAuthStore((s) => s.user?.id);
+  const [scripts, setScripts] = useState<SavedScript[]>(() => loadScripts(userId));
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [title, setTitle] = useState('New script');
   const [text, setText] = useState(SAMPLE);
@@ -80,7 +82,7 @@ export default function ScriptReaderPage() {
 
   const persist = (list: SavedScript[]): boolean => {
     setScripts(list);
-    const ok = saveScripts(list);
+    const ok = saveScripts(userId, list);
     if (!ok) setNotice('Could not save in this browser. Copy your script somewhere safe.');
     return ok;
   };

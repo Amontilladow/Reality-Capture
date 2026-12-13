@@ -39,11 +39,12 @@ export function formatClock(totalSeconds: number): string {
 
 export interface SavedScript { id: string; title: string; text: string; updatedAt: number }
 
-const KEY = 'm4os.scripts.v1';
+// Saved per signed-in user, so the next person on a shared computer does not see them.
+export const scriptsKey = (userId: string | null | undefined) => `m4os.scripts.v1.${userId || 'anonymous'}`;
 
-export function loadScripts(storage: Pick<Storage, 'getItem'> | null = safeStorage()): SavedScript[] {
+export function loadScripts(userId: string | null | undefined, storage: Pick<Storage, 'getItem'> | null = safeStorage()): SavedScript[] {
   try {
-    const parsed = JSON.parse(storage?.getItem(KEY) ?? '[]') as unknown;
+    const parsed = JSON.parse(storage?.getItem(scriptsKey(userId)) ?? '[]') as unknown;
     if (!Array.isArray(parsed)) return [];
     // Keep every entry that is an object: a missing field is filled in, never dropped, so a later save cannot erase it.
     return parsed
@@ -59,9 +60,9 @@ export function loadScripts(storage: Pick<Storage, 'getItem'> | null = safeStora
   }
 }
 
-export function saveScripts(list: SavedScript[], storage: Pick<Storage, 'setItem'> | null = safeStorage()): boolean {
+export function saveScripts(userId: string | null | undefined, list: SavedScript[], storage: Pick<Storage, 'setItem'> | null = safeStorage()): boolean {
   try {
-    storage?.setItem(KEY, JSON.stringify(list));
+    storage?.setItem(scriptsKey(userId), JSON.stringify(list));
     return !!storage;
   } catch {
     return false;

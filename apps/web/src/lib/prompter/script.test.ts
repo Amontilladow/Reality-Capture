@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, loadScripts, parseScript, readingSeconds, saveScripts } from './script';
+import { formatClock, loadScripts, parseScript, readingSeconds, saveScripts, scriptsKey } from './script';
 
 describe('parseScript', () => {
   it('recognises cues, headings, text and single gaps', () => {
@@ -32,17 +32,17 @@ describe('saved scripts', () => {
   it('round-trips and ignores damaged data', () => {
     const store: Record<string, string> = {};
     const mem = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
-    expect(saveScripts([{ id: 'a', title: 'T', text: 'x', updatedAt: 1 }], mem)).toBe(true);
-    expect(loadScripts(mem)).toHaveLength(1);
-    store['m4os.scripts.v1'] = '{"not":"a list"}';
-    expect(loadScripts(mem)).toEqual([]);
-    store['m4os.scripts.v1'] = 'garbage';
-    expect(loadScripts(mem)).toEqual([]);
+    expect(saveScripts('u1', [{ id: 'a', title: 'T', text: 'x', updatedAt: 1 }], mem)).toBe(true);
+    expect(loadScripts('u1', mem)).toHaveLength(1);
+    store[scriptsKey('u1')] = '{"not":"a list"}';
+    expect(loadScripts('u1', mem)).toEqual([]);
+    store[scriptsKey('u1')] = 'garbage';
+    expect(loadScripts('u1', mem)).toEqual([]);
   });
   it('keeps entries with missing fields and long text', () => {
     const long = 'x'.repeat(70000);
     const mem = { getItem: () => JSON.stringify([{ id: 'a', title: 'T' }, { text: long }, 5]) };
-    const out = loadScripts(mem);
+    const out = loadScripts('u1', mem);
     expect(out).toHaveLength(2);
     expect(out[0].text).toBe('');
     expect(out[1].text).toHaveLength(70000);
@@ -50,6 +50,13 @@ describe('saved scripts', () => {
   });
   it('reports a failed save', () => {
     const broken = { setItem: () => { throw new Error('quota'); } };
-    expect(saveScripts([], broken)).toBe(false);
+    expect(saveScripts('u1', [], broken)).toBe(false);
+  });
+  it('keeps each user\'s scripts apart', () => {
+    const store: Record<string, string> = {};
+    const mem = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    saveScripts('alice', [{ id: 'a', title: 'Private', text: 'x', updatedAt: 1 }], mem);
+    expect(loadScripts('bob', mem)).toEqual([]);
+    expect(loadScripts('alice', mem)).toHaveLength(1);
   });
 });
