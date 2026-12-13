@@ -55,6 +55,10 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
   const totalH = barH * 2 + gap * 2 + headH + subH + textGap;
   const scale = Math.min(1, (vh * 0.132) / totalH);
 
+  // Wrap the page's own content in q/Q so a clip path or transform it leaves open cannot shift or clip the stamp.
+  const ctx = page.doc.context;
+  page.node.wrapContentStreams(ctx.register(ctx.stream('q\n')), ctx.register(ctx.stream('\nQ\n')));
+
   const [a, b, c, d, e, f] = displayToUserMatrix(angle, vw, vh, box.x, box.y);
   const color = hexToRgb(spec.color);
   // Stamp coordinates run top-down from the displayed top-left corner; flip into y-up display space.

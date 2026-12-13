@@ -1,4 +1,4 @@
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, degrees } from 'pdf-lib';
 import { buildStatusStampedCopy, displayToUserMatrix, stampForRevision } from './drawing-status-stamp';
 
 const blank = async (w: number, h: number, rotate = 0) => {
@@ -63,5 +63,23 @@ describe('buildStatusStampedCopy', () => {
       expect((await PDFDocument.load(await buildStatusStampedCopy(await blank(595, 842, rotate), spec))).getPageCount()).toBe(2);
     }
     await expect(buildStatusStampedCopy(Buffer.from('not a pdf at all'), spec)).rejects.toBeDefined();
+  });
+});
+
+describe('stamp isolation from the page content', () => {
+  it('wraps the original content in q/Q so an unbalanced clip or transform cannot reach the stamp', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 400]);
+    // Deliberately leaves a transform and a clip open (never closed with Q).
+    page.node.addContentStream(doc.context.register(doc.context.stream('q 0.1 0 0 0.1 0 0 cm 0 0 10 10 re W n')));
+    const stamped = await PDFDocument.load(await buildStatusStampedCopy(Buffer.from(await doc.save()), stampForRevision({ workflowStatus: 'APPROVED' })));
+    const contents = stamped.getPage(0).node.Contents() as PDFArray;
+    const text = (i: number) => Buffer.from(decodePDFRawStream(contents.lookup(i, PDFRawStream) as PDFRawStream).decode()).toString('latin1');
+    const all = [...Array(contents.size()).keys()].map((i) => text(i));
+    const at = all.findIndex((t) => t.includes('re W n'));
+    expect(all[at - 1].trim()).toBe('q');
+    expect(all[at + 1].trim()).toBe('Q');
+    // The stamp is drawn after the closing Q, so the open clip and transform cannot touch it.
+    expect(all.findIndex((t) => t.includes('cm') && t.includes('gs'))).toBeGreaterThan(at + 1);
   });
 });

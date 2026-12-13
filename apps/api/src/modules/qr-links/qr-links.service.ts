@@ -101,11 +101,18 @@ export class QrLinksService {
 
   async list(u: Actor, entityType: QrEntityType, entityId: string) {
     const rows = await this.db.withTenant(u.companyId, (sql) => sql`
-      SELECT l.id, l.access_mode, l.label, l.expires_at, l.revoked_at, l.created_at, l.view_count, l.download_count, l.last_accessed_at,
+      SELECT l.project_id, l.id, l.access_mode, l.label, l.expires_at, l.revoked_at, l.created_at, l.view_count, l.download_count, l.last_accessed_at,
              l.created_by, (u.first_name || ' ' || u.last_name) AS created_by_name
       FROM qr_share_links l LEFT JOIN users u ON u.id = l.created_by
       WHERE l.company_id = ${u.companyId} AND l.entity_type = ${entityType} AND l.entity_id = ${entityId}
       ORDER BY l.created_at DESC LIMIT 50`);
+    // A drawing's links are visible only to people who can open its project (create() applies the same rule).
+    if (entityType === 'site_drawing') {
+      const projectIds = [...new Set(rows.map((r) => r.projectId as string | null).filter((v): v is string => Boolean(v)))];
+      for (const pid of projectIds) {
+        if (!(await this.access.canAccessProject(u.companyId, u.id, u.companyRole, pid))) return [];
+      }
+    }
     const mine = (r: { createdBy: string | null }) => r.createdBy === u.id || this.access.hasAllProjectsAccess(u.companyRole);
     return rows.map((r) => ({
       id: r.id as string, accessMode: r.accessMode as QrAccessMode, label: r.label as string | null,
@@ -175,7 +182,11 @@ export class QrLinksService {
 
   private async currentRevisionOf(link: LinkRow) {
     if (!link.projectId) throw new NotFoundException('This item is no longer available.');
-    const drawing = await this.drawings.getDrawing(link.companyId, link.projectId, link.entityId).catch(() => null);
+    // Only "not found" means the drawing is gone; any other failure (a database error) must surface as an error.
+    const drawing = await this.drawings.getDrawing(link.companyId, link.projectId, link.entityId).catch((err: unknown) => {
+      if (err instanceof NotFoundException) return null;
+      throw err;
+    });
     const rev = drawing?.currentRevision;
     if (!drawing || !rev) throw new NotFoundException('This item is no longer available.');
     return { drawing, rev };

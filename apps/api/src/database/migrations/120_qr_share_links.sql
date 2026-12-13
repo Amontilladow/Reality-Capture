@@ -38,5 +38,6 @@ CREATE POLICY tenant_isolation ON qr_share_links
   WITH CHECK (CASE WHEN current_setting('app.current_company_id', true) = '' THEN false
                    ELSE company_id = current_setting('app.current_company_id', true)::UUID END);
 -- The public link lookup has no company yet (it is found BY the token), so it runs under the explicit system bypass.
+-- Read-only on purpose: the bypass can find a link by its token but can never change or delete any company's links.
 DROP POLICY IF EXISTS system_bypass ON qr_share_links;
-CREATE POLICY system_bypass ON qr_share_links USING (current_setting('app.system_bypass', true) = 'true');
+CREATE POLICY system_bypass ON qr_share_links FOR SELECT USING (current_setting('app.system_bypass', true) = 'true');

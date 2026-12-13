@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
@@ -30,32 +30,53 @@ export function ShareQrModal({ open, onClose, entityType, entityId, projectId, t
   const [mode, setMode] = useState<QrAccessMode>('members');
   const [days, setDays] = useState('30');
   const [understood, setUnderstood] = useState(false);
-  const [created, setCreated] = useState<{ link: QrLinkCreated; url: string; png: string } | null>(null);
+  const [created, setCreated] = useState<{ link: QrLinkCreated; url: string; png: string; started: number } | null>(null);
   const [error, setError] = useState('');
 
+  // Bumped whenever the dialog opens, closes or moves to another item, so a link that finishes creating late is ignored.
+  const session = useRef(0);
   useEffect(() => {
-    if (open) { setCreated(null); setError(''); setMode('members'); setUnderstood(false); }
+    session.current += 1;
+    if (open) { setCreated(null); setError(''); setMode('members'); setDays('30'); setUnderstood(false); }
   }, [open, entityId]);
+
+  const chooseMode = (next: QrAccessMode) => {
+    setMode(next);
+    if (next === 'public' && days === 'none') setDays('30'); // a public link always has an end date
+  };
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); showToast('Link copied', 'success'); } catch { showToast('Could not copy. Select the link and copy it by hand.', 'danger'); }
+  };
+  const download = async (make: () => Promise<Blob>, name: string) => {
+    try { save(await make(), name); } catch { showToast('Could not make the file. Try again.', 'danger'); }
+  };
 
   const links = useQuery({ queryKey: ['qr-links', entityType, entityId], queryFn: () => listQrLinks(entityType, entityId), enabled: open });
 
   const create = useMutation({
     mutationFn: async () => {
+      const started = session.current;
       const link = await createQrLink({
         entityType, entityId, projectId, accessMode: mode,
         expiresInDays: mode === 'public' || days !== 'none' ? Number(days) : undefined,
       });
       const url = qrLinkUrl(link.token);
-      const png = (await qrToCanvas(url, 1024)).toDataURL('image/png');
-      return { link, url, png };
+      // The link already exists on the server, so a picture that cannot be drawn must not hide it.
+      const png = await qrToCanvas(url, 1024).then((c) => c.toDataURL('image/png')).catch(() => '');
+      return { link, url, png, started };
     },
-    onSuccess: (result) => { setCreated(result); setError(''); void qc.invalidateQueries({ queryKey: ['qr-links', entityType, entityId] }); },
+    onSuccess: (result) => {
+      if (result.started !== session.current) return;
+      setCreated(result); setError(''); void qc.invalidateQueries({ queryKey: ['qr-links', entityType, entityId] }); },
     onError: (err) => setError(apiErrorMessage(err)),
   });
 
   const revoke = useMutation({
     mutationFn: (id: string) => revokeQrLink(id),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['qr-links', entityType, entityId] }); showToast('Link turned off', 'success'); },
+    onSuccess: (_r, id) => {
+      if (created?.link.id === id) setCreated(null); // do not leave a working-looking QR on screen for a link that is now off
+      void qc.invalidateQueries({ queryKey: ['qr-links', entityType, entityId] }); showToast('Link turned off', 'success');
+    },
     onError: (err) => showToast(apiErrorMessage(err), 'danger'),
   });
 
@@ -73,17 +94,19 @@ export function ShareQrModal({ open, onClose, entityType, entityId, projectId, t
         {created ? (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-4 items-start">
-              <img src={created.png} alt="QR code for the share link" className="w-48 h-48 bg-white shrink-0" />
+              {created.png
+                ? <img src={created.png} alt="QR code for the share link" className="w-48 h-48 bg-white shrink-0" />
+                : <div className="w-48 h-48 shrink-0 border border-base-600 p-2 text-xs text-ink-500">The picture could not be drawn. The link below works.</div>}
               <div className="space-y-2 min-w-0 flex-1">
                 <div className="text-xs text-ink-500">Link</div>
                 <div className="field-input text-xs !py-2 break-all select-all">{created.url}</div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn-primary !px-4 !py-2" onClick={() => { void navigator.clipboard.writeText(created.url); showToast('Link copied', 'success'); }}>Copy link</button>
+                  <button type="button" className="btn-primary !px-4 !py-2" onClick={() => void copy(created.url)}>Copy link</button>
                   {typeof navigator.share === 'function' && (
                     <button type="button" className="btn-secondary !px-4 !py-2" onClick={() => void navigator.share({ title, url: created.url }).catch(() => undefined)}>Share…</button>
                   )}
-                  <button type="button" className="btn-secondary !px-4 !py-2" onClick={() => { const a = created.png; fetch(a).then((r) => r.blob()).then((b) => save(b, `${fileBase}.png`)); }}>Download PNG</button>
-                  <button type="button" className="btn-secondary !px-4 !py-2" onClick={() => { void qrToSvg(created.url).then((svg) => save(new Blob([svg], { type: 'image/svg+xml' }), `${fileBase}.svg`)); }}>Download SVG</button>
+                  <button type="button" className="btn-secondary !px-4 !py-2" disabled={!created.png} onClick={() => void download(() => fetch(created.png).then((r) => r.blob()), `${fileBase}.png`)}>Download PNG</button>
+                  <button type="button" className="btn-secondary !px-4 !py-2" onClick={() => void download(() => qrToSvg(created.url).then((svg) => new Blob([svg], { type: 'image/svg+xml' })), `${fileBase}.svg`)}>Download SVG</button>
                 </div>
                 <p className="text-xs text-ink-500">
                   {created.link.accessMode === 'public' ? 'Anyone with this link can open it' : 'Only signed-in M4OS users of your company can open it'}
@@ -99,11 +122,11 @@ export function ShareQrModal({ open, onClose, entityType, entityId, projectId, t
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-ink-100">Who can open it</legend>
               <label className="flex items-start gap-2 text-xs text-ink-300">
-                <input type="radio" name="qr-mode" checked={mode === 'members'} onChange={() => setMode('members')} className="mt-2" />
+                <input type="radio" name="qr-mode" checked={mode === 'members'} onChange={() => chooseMode('members')} className="mt-2" />
                 <span><span className="font-medium text-ink-100">M4OS users only</span><br />They must sign in to your company's M4OS. Recommended.</span>
               </label>
               <label className="flex items-start gap-2 text-xs text-ink-300">
-                <input type="radio" name="qr-mode" checked={mode === 'public'} onChange={() => setMode('public')} className="mt-2" />
+                <input type="radio" name="qr-mode" checked={mode === 'public'} onChange={() => chooseMode('public')} className="mt-2" />
                 <span><span className="font-medium text-ink-100">Anyone with the link</span><br />For people without an M4OS account. Managers only, and it always has an end date.</span>
               </label>
             </fieldset>
