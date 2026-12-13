@@ -84,33 +84,43 @@ export function needsApprovalWarning(status: SiteDrawingWorkflowStatus): boolean
 }
 
 export interface SiteDrawingOverlay {
-  label: string;
-  color: string; // a real hex/rgb value, not a Tailwind class -- drawn directly on a canvas 2D context, which can't read CSS classes
+  label: string; // full status wording (accessibility / tests)
+  lines: [string] | [string, string]; // what the stamp prints: big headline, optional smaller second line
+  color: string; // a real hex value, not a Tailwind class -- drawn directly on a canvas 2D context, which can't read CSS classes
 }
 
-// A visual stamp composited on top of the rendered PDF page -- never
-// written back to the uploaded file (SiteDrawingPdfViewer draws it fresh
-// on every render; the original bytes in storage are never touched).
-// Checked in order of severity/certainty, most definitive first: currency
-// (superseded) and withdrawal/rejection outrank everything else, document
-// classification (FINAL/AS_BUILT) is informational but still overrides a
-// plain approval label, and only what's left maps to the brief's own
-// GOOD FOR CONSTRUCTION / APPROVED — NOT FOR CONSTRUCTION / UNDER REVIEW /
-// STATUS UNVERIFIED vocabulary.
+// Stamp colours, owner-approved: green and maroon follow the supplied
+// sample stamps; the rest were chosen by the owner for the stamps that
+// were created in the same format.
+const STAMP_GREEN = '#06693a';
+const STAMP_MAROON = '#780a45';
+const STAMP_BLACK = '#111111';
+const STAMP_TEAL = '#0f766e';
+const STAMP_BLUE = '#1d4ed8';
+const STAMP_YELLOW = '#a16207';
+
+// A visual stamp composited on the rendered PDF page, in its top-left
+// corner -- never written back to the uploaded file (SiteDrawingPdfViewer
+// draws it fresh on every render; the original bytes in storage are never
+// touched). Checked in order of severity/certainty, most definitive first:
+// currency (superseded) and withdrawal/rejection outrank everything else,
+// document classification (FINAL/AS_BUILT) is informational but still
+// overrides a plain approval label, and only what's left maps to the
+// brief's own vocabulary.
 export function siteDrawingOverlay(revision: {
   workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; documentClassification: SiteDrawingDocumentClassification;
 }): SiteDrawingOverlay {
   const { workflowStatus, isSuperseded, documentClassification } = revision;
 
-  if (isSuperseded) return { label: 'SUPERSEDED — DO NOT USE FOR CONSTRUCTION', color: '#dc2626' };
-  if (workflowStatus === 'WITHDRAWN') return { label: 'WITHDRAWN — DO NOT USE', color: '#dc2626' };
-  if (workflowStatus === 'REJECTED') return { label: 'REJECTED — DO NOT USE', color: '#dc2626' };
-  if (documentClassification === 'AS_BUILT') return { label: 'AS-BUILT', color: '#2563eb' };
-  if (documentClassification === 'FINAL') return { label: 'FINAL', color: '#2563eb' };
-  if (workflowStatus === 'APPROVED_FOR_CONSTRUCTION') return { label: 'GOOD FOR CONSTRUCTION', color: '#16a34a' };
-  if (workflowStatus === 'APPROVED') return { label: 'APPROVED — NOT FOR CONSTRUCTION', color: '#d97706' };
-  if (workflowStatus === 'UNDER_REVIEW') return { label: 'UNDER REVIEW', color: '#d97706' };
-  return { label: 'STATUS UNVERIFIED', color: '#d97706' }; // UNKNOWN
+  if (isSuperseded) return { label: 'SUPERSEDED — DO NOT USE FOR CONSTRUCTION', lines: ['SUPERSEDED'], color: STAMP_MAROON };
+  if (workflowStatus === 'WITHDRAWN') return { label: 'WITHDRAWN — DO NOT USE', lines: ['WITHDRAWN'], color: STAMP_BLACK };
+  if (workflowStatus === 'REJECTED') return { label: 'REJECTED — DO NOT USE', lines: ['REJECTED'], color: STAMP_BLACK };
+  if (documentClassification === 'AS_BUILT') return { label: 'AS-BUILT', lines: ['AS-BUILT'], color: STAMP_TEAL };
+  if (documentClassification === 'FINAL') return { label: 'FINAL', lines: ['FINAL'], color: STAMP_TEAL };
+  if (workflowStatus === 'APPROVED_FOR_CONSTRUCTION') return { label: 'APPROVED FOR CONSTRUCTION', lines: ['APPROVED', 'FOR CONSTRUCTION'], color: STAMP_GREEN };
+  if (workflowStatus === 'APPROVED') return { label: 'APPROVED — NOT FOR CONSTRUCTION', lines: ['APPROVED', 'NOT FOR CONSTRUCTION'], color: STAMP_BLUE };
+  if (workflowStatus === 'UNDER_REVIEW') return { label: 'UNDER REVIEW', lines: ['UNDER REVIEW'], color: STAMP_YELLOW };
+  return { label: 'STATUS UNVERIFIED', lines: ['STATUS', 'UNVERIFIED'], color: STAMP_YELLOW }; // UNKNOWN
 }
 
 export const SOURCE_PROVIDER_LABELS: Record<SiteDrawingSourceProvider, string> = {
