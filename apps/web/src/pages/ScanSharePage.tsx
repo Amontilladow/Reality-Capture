@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
+import { QrReaderModal } from '../components/qr/QrReaderModal';
 import { SCAN_FILTERS, type ScanFilter } from '../lib/scanner/enhance';
 import { buildJpegPdf } from '../lib/scanner/pdf';
 import {
@@ -66,6 +67,7 @@ export default function ScanSharePage() {
   const [fileName, setFileName] = useState(defaultName);
   const [editingId, setEditingId] = useState<string | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const [readerOpen, setReaderOpen] = useState(false);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -273,6 +275,9 @@ export default function ScanSharePage() {
             <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => uploadRef.current?.click()}>
               Upload photos
             </button>
+            <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => setReaderOpen(true)}>
+              Read QR code
+            </button>
             <input
               ref={uploadRef} type="file" accept="image/*" multiple className="hidden" aria-label="Upload photos to scan"
               onChange={(e) => {
@@ -374,6 +379,7 @@ export default function ScanSharePage() {
           </div>
         )}
       </div>
+      <QrReaderModal open={readerOpen} onClose={() => setReaderOpen(false)} />
     </div>
   );
 }
