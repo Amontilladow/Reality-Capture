@@ -11,15 +11,15 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 // sample stamps: a bar above and below heavy condensed capitals, in one
 // colour on the page's own background (no fill), so it reads as a rubber
 // stamp. It sits in the top-left corner and is sized relative to the page
-// (about 26% of the width, never more than 360px or less than 120px, and
-// never taller than 22% of the page) so it never covers the drawing.
+// (about 16% of the width, never more than 216px or less than 72px, and
+// never taller than 13% of the page) so it never covers the drawing.
 function drawOverlayStamp(canvas: HTMLCanvasElement, overlay: SiteDrawingOverlay) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width, height } = canvas;
 
   const margin = Math.max(8, Math.round(width * 0.015));
-  const stampW = Math.max(120, Math.min(360, Math.round(width * 0.26)));
+  const stampW = Math.max(72, Math.min(216, Math.round(width * 0.156)));
   const barH = Math.max(3, Math.round(stampW * 0.04));
   const gap = Math.round(barH * 2);
   const [headline, subline] = overlay.lines;
@@ -27,7 +27,7 @@ function drawOverlayStamp(canvas: HTMLCanvasElement, overlay: SiteDrawingOverlay
   const subH = subline ? Math.round(stampW * 0.14) : 0;
   const textGap = subline ? Math.round(barH * 0.8) : 0;
   const totalH = barH * 2 + gap * 2 + headH + subH + textGap;
-  const scale = Math.min(1, (height * 0.22) / totalH);
+  const scale = Math.min(1, (height * 0.132) / totalH);
 
   ctx.save();
   ctx.translate(margin, margin);
