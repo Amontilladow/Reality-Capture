@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 import { QrReaderModal } from '../components/qr/QrReaderModal';
-import { LiveScanModal } from '../components/scan/LiveScanModal';
+import { LiveScanModal, type LiveCapture } from '../components/scan/LiveScanModal';
 import { SCAN_FILTERS, type ScanFilter } from '../lib/scanner/enhance';
 import { buildJpegPdf } from '../lib/scanner/pdf';
 import {
@@ -59,6 +59,11 @@ function download(blob: Blob, name: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+function scaleQuad(c: CornerPoints, k: number): CornerPoints {
+  const m = (p: { x: number; y: number }) => ({ x: p.x * k, y: p.y * k });
+  return { topLeft: m(c.topLeft), topRight: m(c.topRight), bottomRight: m(c.bottomRight), bottomLeft: m(c.bottomLeft) };
+}
+
 export default function ScanSharePage() {
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -73,7 +78,7 @@ export default function ScanSharePage() {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pagesLenRef = useRef(0);
   const inFlightRef = useRef(0); // photos still being added, so quick captures respect the page limit
-  const addFilesRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
+  const addFilesRef = useRef<(files: File[], live?: LiveCapture) => Promise<void>>(async () => undefined);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -92,7 +97,7 @@ export default function ScanSharePage() {
     });
   }, []);
 
-  const addFiles = useCallback(async (files: File[]) => {
+  const addFiles = useCallback(async (files: File[], live?: LiveCapture) => {
     setError('');
     setNotice('');
     const images = files.filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
@@ -113,7 +118,8 @@ export default function ScanSharePage() {
       for (let i = 0; i < batch.length; i++) {
         setWorking(`Straightening page ${i + 1} of ${batch.length}`);
         const source = await decodeToCanvas(batch[i]);
-        const detected = await detectPage(source);
+        // A live capture already has the outline the person saw and locked; use it instead of looking again.
+        const detected = live?.corners ? { corners: scaleQuad(live.corners, source.width / live.frameWidth), found: true } : await detectPage(source);
         const cropped = await cropToCanvas(source, detected.corners, detected.found ? AUTO_INSET : 0);
         const sourceBlob = await canvasToBlob(source);
         const croppedBlob = await canvasToBlob(cropped);
@@ -396,7 +402,7 @@ export default function ScanSharePage() {
       </div>
       <LiveScanModal
         open={liveOpen} onClose={() => setLiveOpen(false)} pageCount={pages.length}
-        onCapture={(file) => { queue.current = queue.current.then(() => addFilesRef.current([file])).catch(() => undefined); }}
+        onCapture={(shot) => { queue.current = queue.current.then(() => addFilesRef.current([shot.file], shot)).catch(() => undefined); }}
       />
       <QrReaderModal open={readerOpen} onClose={() => setReaderOpen(false)} />
     </div>
