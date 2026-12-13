@@ -29,3 +29,6 @@ dump.rdb
 
 # ux-ui-agent-skills gate receipts (local measurement logs)
 .ds-receipts/
+
+# desloppify local scan state
+.desloppify/
