@@ -3,7 +3,7 @@ import { useDropzone } from 'react-dropzone';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { apiErrorMessage } from '../../lib/api';
-import { uploadAndAddSiteDrawingRevision, SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus } from '../../lib/site-drawings.api';
+import { uploadAndAddSiteDrawingRevision, SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus } from '../../lib/site-drawings.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
 
@@ -68,7 +68,7 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="rev-status">Workflow status</label>
             <Listbox id="rev-status" className="field-input" value={workflowStatus} onChange={(e) => setWorkflowStatus(e.target.value as SiteDrawingWorkflowStatus)}>
-              {SITE_DRAWING_WORKFLOW_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
+              {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
             </Listbox>
           </div>
         </div>
