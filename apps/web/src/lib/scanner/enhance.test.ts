@@ -105,3 +105,39 @@ describe('rotateRaster', () => {
     expect(rotateRaster(src, 4)).toBe(src);
   });
 });
+
+// Big dark areas (title blocks, solid fills) are not paper. They must stay dark, not be lifted into pale halos.
+function pageWithSolidBlock(width = 400, height = 300): Raster {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const light = 0.9 - 0.2 * (x / width);
+      const block = x > 230 && x < 380 && y > 40 && y < 150; // solid black rectangle
+      const v = (block ? 30 : 235) * light;
+      const i = (y * width + x) * 4;
+      data[i] = v * 0.9; data[i + 1] = v * 0.97; data[i + 2] = v; data[i + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+describe('scan filters with large dark areas and colour casts', () => {
+  const src = pageWithSolidBlock();
+  const at = (img: Raster, x: number, y: number) => (y * img.width + x) * 4;
+
+  it('keeps a big solid dark block dark, including its middle, in every cleaning filter', () => {
+    for (const f of ['auto', 'color', 'grey'] as const) {
+      const out = applyScanFilter(src, f);
+      expect(out.data[at(out, 305, 95)], f).toBeLessThan(60);
+    }
+  });
+
+  it('turns the paper white and removes the colour cast', () => {
+    const out = applyScanFilter(src, 'auto');
+    const i = at(out, 60, 250);
+    expect(out.data[i]).toBeGreaterThan(240);
+    expect(out.data[i + 1]).toBeGreaterThan(240);
+    expect(out.data[i + 2]).toBeGreaterThan(240);
+    expect(Math.abs(out.data[i] - out.data[i + 2])).toBeLessThan(12);
+  });
+});
