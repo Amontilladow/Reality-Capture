@@ -177,6 +177,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
+      { to: 'script', label: 'Script reader', icon: IconScript },
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
@@ -699,6 +700,14 @@ function IconScan({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" />
+    </svg>
+  );
+}
+
+function IconScript({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 12h8M8 15h5" />
     </svg>
   );
 }

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { formatClock, loadScripts, parseScript, readingSeconds, saveScripts } from './script';
+
+describe('parseScript', () => {
+  it('recognises cues, headings, text and single gaps', () => {
+    const lines = parseScript('# Intro\nHello there.\n\n\n[Pause: show RFI-0142]\nNext line.\n\n');
+    expect(lines.map((l) => l.kind)).toEqual(['heading', 'text', 'gap', 'cue', 'text']);
+    expect(lines[3].text).toBe('Pause: show RFI-0142');
+  });
+  it('handles Windows line endings and empty input', () => {
+    expect(parseScript('a\r\nb')).toHaveLength(2);
+    expect(parseScript('  \n \n')).toEqual([]);
+  });
+  it('does not treat brackets inside a sentence as a cue', () => {
+    expect(parseScript('See drawing [A-12] for detail')[0].kind).toBe('text');
+  });
+});
+
+describe('timing', () => {
+  it('estimates reading time and formats it', () => {
+    expect(readingSeconds(Array(150).fill('word').join(' '))).toBe(60);
+    expect(formatClock(125)).toBe('2:05');
+    expect(formatClock(-3)).toBe('0:00');
+  });
+});
+
+describe('saved scripts', () => {
+  it('round-trips and ignores damaged data', () => {
+    const store: Record<string, string> = {};
+    const mem = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    expect(saveScripts([{ id: 'a', title: 'T', text: 'x', updatedAt: 1 }], mem)).toBe(true);
+    expect(loadScripts(mem)).toHaveLength(1);
+    store['m4os.scripts.v1'] = '{"not":"a list"}';
+    expect(loadScripts(mem)).toEqual([]);
+    store['m4os.scripts.v1'] = 'garbage';
+    expect(loadScripts(mem)).toEqual([]);
+  });
+  it('reports a failed save', () => {
+    const broken = { setItem: () => { throw new Error('quota'); } };
+    expect(saveScripts([], broken)).toBe(false);
+  });
+});

@@ -98,6 +98,7 @@ const CapturesPage = lazy(() => import('./pages/CapturesPage'));
 const SiteDrawingHubPage = lazy(() => import('./pages/SiteDrawingHubPage'));
 const GisPrepPage = lazy(() => import('./pages/GisPrepPage'));
 const ScanSharePage = lazy(() => import('./pages/ScanSharePage'));
+const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
 
 function RouteLoading() {
   return (
@@ -249,6 +250,7 @@ export default function App() {
             <Route path="/projects/:projectId/site-drawings" element={<SiteDrawingHubPage />} />
             <Route path="/projects/:projectId/gis-prep" element={<GisPrepPage />} />
             <Route path="/projects/:projectId/scan" element={<ScanSharePage />} />
+            <Route path="/projects/:projectId/script" element={<ScriptReaderPage />} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
           </Route>
         </Route>
