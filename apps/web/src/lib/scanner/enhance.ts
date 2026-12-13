@@ -130,7 +130,9 @@ function stretchLevels(data: Uint8ClampedArray, low = 0.005, whiteAt = 235): voi
       break;
     }
   }
-  const range = Math.max(1, whiteAt - black);
+  // A nearly blank or very bright page has no real dark range; stretching it would turn paper grain into speckles.
+  if (whiteAt - black < 40) return;
+  const range = whiteAt - black;
   const lut = new Uint8ClampedArray(256);
   for (let v = 0; v < 256; v++) lut[v] = clamp(((v - black) * 255) / range);
   for (let i = 0; i < data.length; i += 4) {

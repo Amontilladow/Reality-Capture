@@ -58,8 +58,8 @@ export interface DetectResult {
 // Automatic page detection (classical edge detector, runs locally; the
 // optional online ML model is never used).
 export async function detectPage(canvas: HTMLCanvasElement): Promise<DetectResult> {
-  const { scanDocument } = await import('scanic');
   try {
+    const { scanDocument } = await import('scanic');
     const result = await scanDocument(canvas, { mode: 'detect', detector: 'classical' });
     if (result.success && result.corners && result.isValid !== false) return { corners: result.corners, found: true };
   } catch {
@@ -97,26 +97,14 @@ export function rasterToCanvas(raster: Raster): HTMLCanvasElement {
   const canvas = makeCanvas(raster.width, raster.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available in this browser');
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(raster.data), raster.width, raster.height), 0, 0);
+  ctx.putImageData(new ImageData(raster.data as Uint8ClampedArray<ArrayBuffer>, raster.width, raster.height), 0, 0);
   return canvas;
 }
 
-function downscale(canvas: HTMLCanvasElement, maxEdge: number): HTMLCanvasElement {
-  const scale = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height));
-  if (scale === 1) return canvas;
-  const out = makeCanvas(canvas.width * scale, canvas.height * scale);
-  const ctx = out.getContext('2d');
-  if (!ctx) throw new Error('Canvas is not available in this browser');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(canvas, 0, 0, out.width, out.height);
-  return out;
-}
-
 // Filter + rotate a straightened page. `maxEdge` keeps live previews fast; the
-// export uses full size.
+// export passes nothing and gets the page at its stored size (at most MAX_SOURCE_EDGE).
 export async function renderPage(croppedBlob: Blob, filter: ScanFilter, quarterTurns: number, maxEdge?: number): Promise<HTMLCanvasElement> {
-  let canvas = await decodeToCanvas(croppedBlob, maxEdge ?? MAX_SOURCE_EDGE);
-  canvas = downscale(canvas, maxEdge ?? MAX_SOURCE_EDGE);
+  const canvas = await decodeToCanvas(croppedBlob, maxEdge ?? MAX_SOURCE_EDGE);
   const filtered = applyScanFilter(canvasToRaster(canvas), filter);
   return rasterToCanvas(rotateRaster(filtered, quarterTurns));
 }

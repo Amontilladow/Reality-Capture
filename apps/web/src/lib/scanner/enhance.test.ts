@@ -71,6 +71,20 @@ describe('scan filters', () => {
   });
 });
 
+describe('near-blank pages', () => {
+  it('keeps paper grain white instead of turning it into speckles', () => {
+    const w = 120, h = 120;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) { const v = 238 + ((i * 7919) % 5); data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255; }
+    for (const f of ['auto', 'grey'] as const) {
+      const out = applyScanFilter({ width: w, height: h, data }, f);
+      let dark = 0;
+      for (let i = 0; i < out.data.length; i += 4) if (out.data[i] < 200) dark++;
+      expect(dark).toBe(0);
+    }
+  });
+});
+
 describe('rotateRaster', () => {
   const px = (r: Raster, x: number, y: number) => r.data[(y * r.width + x) * 4];
   const src: Raster = { width: 3, height: 2, data: new Uint8ClampedArray([

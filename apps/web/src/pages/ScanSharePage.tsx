@@ -76,6 +76,14 @@ export default function ScanSharePage() {
     setPages((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   }, []);
 
+  // Refresh a page's thumbnail, but only if the page still has the look and rotation it was rendered with
+  // (a slower, older render must never overwrite a newer one).
+  const refreshThumb = useCallback((page: ScanPage, filter: ScanFilter, turns: number, croppedBlob: Blob = page.croppedBlob) => {
+    void thumbFor(croppedBlob, filter, turns).then((thumb) => {
+      setPages((list) => list.map((p) => (p.id === page.id && p.filter === filter && p.turns === turns && p.croppedBlob === croppedBlob ? { ...p, thumb } : p)));
+    });
+  }, []);
+
   const addFiles = useCallback(async (files: File[]) => {
     setError('');
     setNotice('');
@@ -138,7 +146,7 @@ export default function ScanSharePage() {
         if (!cancelled) setError('Could not show this page.');
       });
     return () => { cancelled = true; };
-  }, [selected]);
+  }, [selected, editingId]);
 
   // Corner editor: drag the four corners over the original photo.
   useEffect(() => {
@@ -185,14 +193,14 @@ export default function ScanSharePage() {
   const setFilter = (filter: ScanFilter) => {
     if (!selected) return;
     update(selected.id, { filter });
-    void thumbFor(selected.croppedBlob, filter, selected.turns).then((thumb) => update(selected.id, { thumb }));
+    refreshThumb(selected, filter, selected.turns);
   };
 
   const rotate = (delta: number) => {
     if (!selected) return;
     const turns = (selected.turns + delta + 4) % 4;
     update(selected.id, { turns });
-    void thumbFor(selected.croppedBlob, selected.filter, turns).then((thumb) => update(selected.id, { thumb }));
+    refreshThumb(selected, selected.filter, turns);
   };
 
   const move = (delta: number) => {
@@ -219,8 +227,7 @@ export default function ScanSharePage() {
     if (!selected) return;
     const { filter } = selected;
     setPages((list) => list.map((p) => ({ ...p, filter })));
-    void Promise.all(pages.map(async (p) => ({ id: p.id, thumb: await thumbFor(p.croppedBlob, filter, p.turns) })))
-      .then((all) => setPages((list) => list.map((p) => ({ ...p, thumb: all.find((t) => t.id === p.id)?.thumb ?? p.thumb }))));
+    pages.forEach((p) => refreshThumb(p, filter, p.turns));
   };
 
   const exportPdf = async () => {
@@ -262,8 +269,8 @@ export default function ScanSharePage() {
       <div className="p-4 sm:p-6 space-y-4">
         <div className="panel p-4 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <TakePhotoButton disabled={busy} onPhoto={(file) => void addFiles([file])} label="Take photo" />
-            <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy} onClick={() => uploadRef.current?.click()}>
+            <TakePhotoButton disabled={busy || !!editing} onPhoto={(file) => void addFiles([file])} label="Take photo" />
+            <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => uploadRef.current?.click()}>
               Upload photos
             </button>
             <input
