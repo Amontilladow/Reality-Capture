@@ -1,4 +1,4 @@
-import { Injectable, Optional, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { StorageService } from '../storage/storage.service';
@@ -351,9 +351,14 @@ export class ProjectsService {
 
   // Everyone who may be handed work on this project (see ProjectAccessService.listAssignableUsers()).
   // Same shape as getMembers() so the web forms can use either list.
-  async getAssignableMembers(companyId: string, projectId: string) {
+  // The roster carries names, emails and avatars, so unlike most project routes it is closed to people without
+  // access to the project whatever PROJECT_ACCESS_MODE is set to (members, all-projects roles and grant holders pass).
+  async getAssignableMembers(companyId: string, projectId: string, caller?: { userId: string; companyRole: string }) {
     await this.findOne(companyId, projectId);
     if (!this.projectAccess) return this.getMembers(companyId, projectId);
+    if (caller && !(await this.projectAccess.canAccessProject(companyId, caller.userId, caller.companyRole, projectId))) {
+      throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
+    }
     return this.projectAccess.listAssignableUsers(companyId, projectId);
   }
 
