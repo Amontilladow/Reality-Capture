@@ -76,7 +76,7 @@ export default function IssuesPage() {
   const [levelFilter, setLevelFilter] = useState('');
 
   const membersQuery = useQuery({
-    queryKey: ['assignable-members', projectId],
+    queryKey: ['members', projectId, 'assignable'],
     queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId),
   });

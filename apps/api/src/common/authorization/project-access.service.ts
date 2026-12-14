@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type postgres from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 
 // Security remediation (Phase 1, hybrid project-access policy approved by the
@@ -80,31 +81,43 @@ export class ProjectAccessService {
   // and (c) users holding an explicit permission grant on it, all within the caller's own company.
   // Inactive users and invitations nobody has accepted yet are never offered. Used both to fill the
   // Assignee dropdown and to validate an assignment server-side, so the two can never disagree.
+  // The one definition of "eligible", shared by the list and the single-user check below so they cannot drift.
+  private eligibleCondition(sql: postgres.Sql | postgres.TransactionSql, companyId: string, projectId: string) {
+    const roles = [...this.allProjectsRoles];
+    return sql`
+      u.company_id = ${companyId}
+      AND u.is_active = true
+      AND u.invitation_token IS NULL
+      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ${projectId} AND p.company_id = ${companyId})
+      AND (
+        pm.id IS NOT NULL
+        OR u.company_role::text = ANY(${roles}::text[])
+        OR EXISTS (SELECT 1 FROM project_permission_grants g WHERE g.project_id = ${projectId} AND g.user_id = u.id)
+      )`;
+  }
+
   async listAssignableUsers(companyId: string, projectId: string) {
     if (!UUID_PATTERN.test(projectId)) return [];
-    const roles = [...this.allProjectsRoles];
     return this.db.withTenant(companyId, (sql) => sql`
       SELECT u.id AS user_id, u.first_name, u.last_name, u.email, u.avatar_url, u.company_role,
              COALESCE(pm.role::text, u.company_role::text) AS role
       FROM users u
       LEFT JOIN project_members pm ON pm.user_id = u.id AND pm.project_id = ${projectId}
-      WHERE u.company_id = ${companyId}
-        AND u.is_active = true
-        AND u.invitation_token IS NULL
-        AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ${projectId} AND p.company_id = ${companyId})
-        AND (
-          pm.id IS NOT NULL
-          OR u.company_role::text = ANY(${roles}::text[])
-          OR EXISTS (SELECT 1 FROM project_permission_grants g WHERE g.project_id = ${projectId} AND g.user_id = u.id)
-        )
+      WHERE ${this.eligibleCondition(sql, companyId, projectId)}
       ORDER BY u.first_name, u.last_name
     `);
   }
 
   async isAssignableUser(companyId: string, projectId: string, userId: string): Promise<boolean> {
-    if (!UUID_PATTERN.test(userId)) return false;
-    const people = await this.listAssignableUsers(companyId, projectId);
-    return people.some((p) => p.userId === userId);
+    if (!UUID_PATTERN.test(projectId) || !UUID_PATTERN.test(userId)) return false;
+    const rows = await this.db.withTenant(companyId, (sql) => sql`
+      SELECT 1
+      FROM users u
+      LEFT JOIN project_members pm ON pm.user_id = u.id AND pm.project_id = ${projectId}
+      WHERE u.id = ${userId} AND ${this.eligibleCondition(sql, companyId, projectId)}
+      LIMIT 1
+    `);
+    return rows.length > 0;
   }
 
   // For list/aggregate endpoints. Returns null when the caller may see every
