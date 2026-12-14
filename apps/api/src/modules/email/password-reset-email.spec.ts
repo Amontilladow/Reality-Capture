@@ -16,7 +16,7 @@ describe('buildPasswordResetEmail', () => {
   it('states the destination host and the one-hour, single-use validity', () => {
     const { text } = buildPasswordResetEmail('a@b.com', link);
     expect(text).toContain('opens m4os.com');
-    expect(text).toContain('1 hour');
+    expect(text).toContain('valid for 1 hour and can be used once');
   });
 
   it('escapes HTML in the address and link', () => {
@@ -28,7 +28,8 @@ describe('buildPasswordResetEmail', () => {
 
   it('tells the user how to get help if the link cannot be opened', () => {
     const { text, html } = buildPasswordResetEmail('a@b.com', link);
-    expect(text).toContain('administrator');
-    expect(html).toContain('administrator');
+    const help = 'ask an administrator of your company to send you a sign-in link from the Project team screen';
+    expect(text).toContain(help);
+    expect(html).toContain(help);
   });
 });
