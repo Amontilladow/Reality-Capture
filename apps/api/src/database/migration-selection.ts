@@ -16,11 +16,12 @@
  * 113 = share_transfers (additive: one new table for M4OS Share stored transfers, RLS like every tenant table; no existing data touched).
  * 112 = sticky_notes (additive: four nullable or defaulted columns on user_tasks). 111 = today_reminders_sent (additive, one new table). 110 = today_board_deferrals and 109 = caldav_calendar_provider (both additive; released 5 Dec 2026 on the owner's
  * explicit approval). 108 = engineering_library_and_private_vault (additive: six new tables, no existing data touched; released 3 Dec 2026).
+ * 121 = technical_coordinator (additive: one new company_role_enum value; pilot day, 14 Dec 2026).
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
  * separately, after 107, under its own approval). 117 and above
  * stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 120;
+export const APPROVED_MIGRATION_CEILING = 121;
 
 /** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 109 and above stay above the ceiling. */
 export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);

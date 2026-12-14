@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole } from '@engineeringos/types';
+import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole, CompanyRole } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { HelpLink } from '../help/HelpLink';
 import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/issues.api';
@@ -12,7 +12,7 @@ import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/B
 import {
   ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_PRIORITIES, PRIORITY_LABELS,
   ISSUE_DISCIPLINES, DISCIPLINE_LABELS, ISSUE_CATEGORIES, CATEGORY_LABELS,
-  PROJECT_ROLE_LABELS,
+  PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS,
 } from '../../lib/issue-constants';
 import { apiErrorMessage } from '../../lib/api';
 import { Listbox } from '../ui/Listbox';
@@ -228,7 +228,7 @@ export function IssueFormModal({
               <option value="">Unassigned</option>
               {members.map((m) => {
                 const name = [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
-                const roleLabel = PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? m.role;
+                const roleLabel = PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? COMPANY_ROLE_LABELS[m.role as CompanyRole] ?? m.role;
                 return (
                   <option key={m.userId} value={m.userId}>{name} ({roleLabel})</option>
                 );

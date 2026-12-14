@@ -19,7 +19,7 @@ import {
   listReminders, broadcastReminder, sendUserReminder, warnUser,
   type IssueListItem, type IssueDetailItem,
 } from '../lib/issues.api';
-import { getMembers, getHierarchy, type ProjectHierarchy } from '../lib/projects.api';
+import { getAssignableMembers, getHierarchy, type ProjectHierarchy } from '../lib/projects.api';
 import { useAuthStore } from '../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
@@ -76,8 +76,8 @@ export default function IssuesPage() {
   const [levelFilter, setLevelFilter] = useState('');
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
-    queryFn: () => getMembers(projectId!),
+    queryKey: ['members', projectId, 'assignable'],
+    queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId),
   });
 

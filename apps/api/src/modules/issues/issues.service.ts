@@ -29,6 +29,7 @@ import {
   type PaginationQuery, type CompanyRole, type IssueViewerActions,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
 // RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
@@ -73,6 +74,8 @@ export class IssuesService {
     // Every existing spec call site only exercises the company-role-weight
     // path, which this.projectAuth being undefined there doesn't change.
     @Optional() private readonly projectAuth?: ProjectAuthorizationService,
+    // @Optional(): same rationale; when absent (older unit tests) the original project_members check applies.
+    @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
   // Event-driven incremental risk recalculation (brief section 41); see
@@ -136,13 +139,17 @@ export class IssuesService {
   // (project_lead is a role value within it, not a separate table/column;
   // see projects.service.ts's own createProject()).
   private async assertAssigneeIsProjectMember(companyId: string, projectId: string, assigneeId: string): Promise<void> {
-    const [member] = await this.db.withTenant(companyId, sql => sql`
-      SELECT 1 FROM project_members WHERE project_id = ${projectId} AND user_id = ${assigneeId} AND company_id = ${companyId}
-    `);
-    if (!member) {
+    // Eligible = anyone the project-access policy admits to this project (all-projects roles, project
+    // members, explicit grants), active only; see ProjectAccessService.listAssignableUsers().
+    const eligible = this.projectAccess
+      ? await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId)
+      : Boolean((await this.db.withTenant(companyId, sql => sql`
+          SELECT 1 FROM project_members WHERE project_id = ${projectId} AND user_id = ${assigneeId} AND company_id = ${companyId}
+        `))[0]);
+    if (!eligible) {
       throw new BadRequestException({
         code: 'ASSIGNEE_NOT_PROJECT_MEMBER',
-        message: 'This issue can only be assigned to a member of this project.',
+        message: 'This issue can only be assigned to an active person who has access to this project.',
       });
     }
   }

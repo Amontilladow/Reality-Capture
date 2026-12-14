@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { askAssistantStream, getAssistantQuota, type AssistantMessage, type AskAssistantResponse } from '../lib/assistant.api';
-import { getProject, getMembers, getHierarchy } from '../lib/projects.api';
+import { getProject, getAssignableMembers, getHierarchy } from '../lib/projects.api';
 import { apiErrorMessage } from '../lib/api';
 import { RfiFormModal } from '../components/RfiFormModal';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
@@ -47,8 +47,8 @@ export default function AssistantPage() {
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
-    queryFn: () => getMembers(projectId!),
+    queryKey: ['members', projectId, 'assignable'],
+    queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId),
   });
 

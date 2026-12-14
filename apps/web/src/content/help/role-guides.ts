@@ -133,6 +133,9 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   bim_coordinator: [
     'understanding-documents', 'uploading-a-document', 'opening-reports',
   ],
+  technical_coordinator: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
   materials_engineer: [
     'understanding-documents', 'uploading-a-document', 'opening-reports',
   ],
