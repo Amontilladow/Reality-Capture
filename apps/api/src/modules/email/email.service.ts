@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { buildPasswordResetEmail } from './password-reset-email';
 
 // Small, single-purpose: real email delivery for password resets, via
 // nodemailer's SMTP transport (already an installed dependency, never
@@ -61,15 +62,7 @@ export class EmailService {
   }
 
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
-    await this.send(
-      to,
-      'Reset your RealityCapture password',
-      `We received a request to reset your RealityCapture password. Follow this link to choose a new one (it expires in 1 hour):\n\n${resetLink}\n\nIf you didn't request this, you can safely ignore this email.`,
-      `
-        <p>We received a request to reset your RealityCapture password.</p>
-        <p><a href="${resetLink}">Click here to choose a new password</a> (this link expires in 1 hour).</p>
-        <p>If you didn't request this, you can safely ignore this email.</p>
-      `,
-    );
+    const { subject, text, html } = buildPasswordResetEmail(to, resetLink);
+    await this.send(to, subject, text, html);
   }
 }
