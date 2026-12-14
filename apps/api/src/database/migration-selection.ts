@@ -18,12 +18,12 @@
  * explicit approval). 108 = engineering_library_and_private_vault (additive: six new tables, no existing data touched; released 3 Dec 2026).
  * 121 = technical_coordinator (additive: one new company_role_enum value; pilot day, 14 Dec 2026).
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
- * separately, after 107, under its own approval). 117 and above
- * stay HELD until a reviewed change raises the ceiling.
+ * separately, after 107, under its own approval). 117 to 121 were reviewed and
+ * released; 122 and above stay HELD until a reviewed change raises the ceiling.
  */
 export const APPROVED_MIGRATION_CEILING = 121;
 
-/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 109 and above stay above the ceiling. */
+/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 122 and above stay above the ceiling. */
 export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);
 
 export function migrationNumber(filename: string): number {

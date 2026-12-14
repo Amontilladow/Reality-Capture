@@ -154,7 +154,7 @@ export class ProjectsController {
   @Get(':id/assignable-members')
   @ApiOperation({ summary: 'People who can be assigned work on this project: members, all-projects roles and explicit grants (active only)' })
   async getAssignableMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getAssignableMembers(u.companyId, id), error: null };
+    return { data: await this.projects.getAssignableMembers(u.companyId, id, { userId: u.id, companyRole: u.companyRole }), error: null };
   }
 
   @Post(':id/members')
