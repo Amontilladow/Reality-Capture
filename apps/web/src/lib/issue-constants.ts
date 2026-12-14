@@ -82,6 +82,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   mep_bim_modeler: 'MEP BIM Modeler',
   technical_manager: 'Technical Manager',
   bim_coordinator: 'BIM Coordinator',
+  technical_coordinator: 'Technical Coordinator',
   materials_engineer: 'Materials Engineer',
   qaqc_engineer: 'QA/QC Engineer',
   qaqc_inspector: 'QA/QC Inspector',

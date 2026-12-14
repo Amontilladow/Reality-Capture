@@ -13,7 +13,7 @@ import { CaptureGrid } from '../CaptureGrid';
 import { EmailComposerModal } from '../EmailComposerModal';
 import { EmailHistoryList } from '../EmailHistoryList';
 import { InlineRiskAssessment } from '../RiskIntelligenceSection';
-import { getMembers } from '../../lib/projects.api';
+import { getAssignableMembers } from '../../lib/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
@@ -85,8 +85,8 @@ export function IssueDetail({
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
-    queryFn: () => getMembers(projectId),
+    queryKey: ['assignable-members', projectId],
+    queryFn: () => getAssignableMembers(projectId),
   });
 
   const pendingRemindersQuery = useQuery({

@@ -9,7 +9,7 @@ import { ProgressPanel } from '../components/bim-viewer/ProgressPanel';
 import { ElementSearch } from '../components/bim-viewer/ElementSearch';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
 import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getElementStatusMap, CONSTRUCTION_STATUS_COLORS, type BimElementDetail } from '../lib/bim.api';
-import { getMembers, getHierarchy } from '../lib/projects.api';
+import { getAssignableMembers, getHierarchy } from '../lib/projects.api';
 import { uploadIssueScreenshot } from '../lib/issues.api';
 import type { CameraVector } from '../components/bim-viewer/BimViewer';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -90,8 +90,8 @@ export default function BimViewerPage() {
   });
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
-    queryFn: () => getMembers(projectId!),
+    queryKey: ['assignable-members', projectId],
+    queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId) && raiseIssueOpen,
   });
 

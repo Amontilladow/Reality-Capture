@@ -200,6 +200,12 @@ export interface ProjectMember {
   email?: string;
 }
 
+// Everyone who can be assigned work on the project: members, all-projects management roles and
+// explicit grants. `role` is the project role for members, the company role for everyone else.
+export function getAssignableMembers(projectId: string) {
+  return apiGet<ProjectMember[]>(`/projects/${projectId}/assignable-members`);
+}
+
 export function getMembers(projectId: string) {
   return apiGet<ProjectMember[]>(`/projects/${projectId}/members`);
 }

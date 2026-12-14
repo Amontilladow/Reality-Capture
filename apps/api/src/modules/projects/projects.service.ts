@@ -349,6 +349,14 @@ export class ProjectsService {
     `);
   }
 
+  // Everyone who may be handed work on this project (see ProjectAccessService.listAssignableUsers()).
+  // Same shape as getMembers() so the web forms can use either list.
+  async getAssignableMembers(companyId: string, projectId: string) {
+    await this.findOne(companyId, projectId);
+    if (!this.projectAccess) return this.getMembers(companyId, projectId);
+    return this.projectAccess.listAssignableUsers(companyId, projectId);
+  }
+
   async addMember(companyId: string, projectId: string, invitedBy: string, dto: AddMemberDto) {
     await this.findOne(companyId, projectId);
     // Must go through withTenant: project_members has a tenant_isolation RLS

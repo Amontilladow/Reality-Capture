@@ -75,6 +75,38 @@ export class ProjectAccessService {
     });
   }
 
+  // People who can be handed work on a project: exactly the people the project-access policy above
+  // lets in. That is (a) active users with an all-projects company role, (b) members of the project,
+  // and (c) users holding an explicit permission grant on it, all within the caller's own company.
+  // Inactive users and invitations nobody has accepted yet are never offered. Used both to fill the
+  // Assignee dropdown and to validate an assignment server-side, so the two can never disagree.
+  async listAssignableUsers(companyId: string, projectId: string) {
+    if (!UUID_PATTERN.test(projectId)) return [];
+    const roles = [...this.allProjectsRoles];
+    return this.db.withTenant(companyId, (sql) => sql`
+      SELECT u.id AS user_id, u.first_name, u.last_name, u.email, u.avatar_url, u.company_role,
+             COALESCE(pm.role::text, u.company_role::text) AS role
+      FROM users u
+      LEFT JOIN project_members pm ON pm.user_id = u.id AND pm.project_id = ${projectId}
+      WHERE u.company_id = ${companyId}
+        AND u.is_active = true
+        AND u.invitation_token IS NULL
+        AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ${projectId} AND p.company_id = ${companyId})
+        AND (
+          pm.id IS NOT NULL
+          OR u.company_role::text = ANY(${roles}::text[])
+          OR EXISTS (SELECT 1 FROM project_permission_grants g WHERE g.project_id = ${projectId} AND g.user_id = u.id)
+        )
+      ORDER BY u.first_name, u.last_name
+    `);
+  }
+
+  async isAssignableUser(companyId: string, projectId: string, userId: string): Promise<boolean> {
+    if (!UUID_PATTERN.test(userId)) return false;
+    const people = await this.listAssignableUsers(companyId, projectId);
+    return people.some((p) => p.userId === userId);
+  }
+
   // For list/aggregate endpoints. Returns null when the caller may see every
   // project (or when enforcement is not active), otherwise the explicit list.
   async accessibleProjectIds(companyId: string, userId: string, companyRole: string): Promise<string[] | null> {

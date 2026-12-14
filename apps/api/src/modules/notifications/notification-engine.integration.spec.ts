@@ -193,7 +193,7 @@ function makeHarness() {
   const emailService = { send: jest.fn().mockResolvedValue(undefined) };
   const whatsapp = { isConfigured: jest.fn().mockReturnValue(true), sendTemplateMessage: jest.fn().mockResolvedValue({ messageId: 'wamid.e2e-1' }) };
 
-  const emailProcessor = new NotificationEmailProcessor(db as unknown as DatabaseService, emailService as unknown as EmailService);
+  const emailProcessor = new NotificationEmailProcessor(db as unknown as DatabaseService, emailService as unknown as EmailService, { get: () => undefined } as never);
   const whatsappProcessor = new NotificationWhatsAppProcessor(db as unknown as DatabaseService, whatsapp as unknown as WhatsAppService, { get: () => undefined } as never);
 
   // Stand-in for Bull: runs the real processor synchronously instead of
