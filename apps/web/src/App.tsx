@@ -208,6 +208,7 @@ export default function App() {
             <Route path="/projects/my-calendar" element={<MyCalendarPage />} />
             <Route path="/projects/saved" element={<SavedItemsPage />} />
             <Route path="/projects/:projectId/my-tasks" element={<MyTasksPage />} />
+            <Route path="/projects/:projectId/requests" element={<RequestsPage />} />
             <Route path="/projects/:projectId/my-calendar" element={<MyCalendarPage />} />
             <Route path="/projects/:projectId/saved" element={<SavedItemsPage />} />
             <Route path="/projects/workforce" element={<RequireSuperAdmin><WorkforcePage /></RequireSuperAdmin>} />
