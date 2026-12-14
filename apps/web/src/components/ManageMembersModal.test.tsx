@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 let slots: { userId: string; slot: string }[] = [];
 const addOrganizationMember = vi.fn(async (_p: string, slot: string, userId: string) => { slots = [{ userId, slot }]; return { slot, userId }; });
 const cancelInvitation = vi.fn(async () => undefined);
+const adminResetPassword = vi.fn();
 const inviteToProject = vi.fn(async () => ({ id: 'u2', email: 'new@x.co', invitationToken: 'tok', userId: 'u2', organizationSlot: 'main_contractor' as const }));
 
 vi.mock('../lib/projects.api', () => ({
@@ -25,7 +26,8 @@ vi.mock('../lib/users.api', () => ({
     { id: 'u1', email: 'ali@x.co', firstName: 'Ali', lastName: 'Rateb', companyRole: 'client_representative' },
     { id: 'u9', email: 'pending@x.co', firstName: '', lastName: '', companyRole: 'client_representative' }, // invited, never accepted
   ] }),
-  approveUserRole: vi.fn(), deactivateUser: vi.fn(), adminResetPassword: vi.fn(),
+  approveUserRole: vi.fn(), deactivateUser: vi.fn(),
+  adminResetPassword: (id: string) => (adminResetPassword as unknown as (x: string) => unknown)(id),
   cancelInvitation: (id: string) => (cancelInvitation as unknown as (x: string) => unknown)(id),
 }));
 vi.mock('../lib/api', () => ({ apiErrorMessage: () => 'error' }));
@@ -90,5 +92,16 @@ describe('Project team: organization designation', () => {
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(screen.queryByTestId('cancel-invitation-u9')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
+  });
+
+  it('Send sign-in link shows the link and tells the admin whether the email was accepted or could not be sent', async () => {
+    const user = userEvent.setup();
+    adminResetPassword.mockResolvedValueOnce({ resetLink: 'https://m4os.com/reset-password?token=t1', expiresAt: '2026-12-14T07:00:00.000Z', emailStatus: 'failed' });
+    renderModal();
+    const buttons = await screen.findAllByRole('button', { name: 'Send sign-in link' });
+    await user.click(buttons[0]); // company members list order: Ali (u1) first
+    await waitFor(() => expect(adminResetPassword).toHaveBeenCalledWith('u1'));
+    expect((await screen.findByTestId('reset-email-status-u1')).textContent).toMatch(/could not be sent/i);
+    expect((screen.getByDisplayValue('https://m4os.com/reset-password?token=t1') as HTMLInputElement).readOnly).toBe(true);
   });
 });
