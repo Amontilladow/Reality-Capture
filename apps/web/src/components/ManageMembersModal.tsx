@@ -506,9 +506,9 @@ export function ManageMembersModal({
                         onClick={() => resetPasswordMutation.mutate(u.id)}
                         className="text-xs text-blueprint hover:text-blueprint-hover shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                         disabled={resetPasswordMutation.isPending}
-                        title="Generate a password reset link to copy and send this person yourself, for when email isn’t practical (site-based roles, etc.)"
+                        title="Email this person a password reset link and show the link here so you can send it yourself if the email is held back"
                       >
-                        Reset password
+                        Send sign-in link
                       </button>
                     )}
                     {!isSuperAdmin ? null : !u.firstName && !u.lastName ? (
@@ -544,8 +544,10 @@ export function ManageMembersModal({
                         Copy
                       </button>
                     </div>
-                    <p className="text-xs text-ink-500">
-                      No email is sent automatically. Copy this link and send it to them yourself (WhatsApp, email, in person).
+                    <p className="text-xs text-ink-500" data-testid={`reset-email-status-${u.id}`}>
+                      {resetResult.emailStatus === 'sent'
+                        ? 'An email with this link was accepted by the mail server. If they do not receive it, copy the link above and send it to them yourself (WhatsApp, in person).'
+                        : 'The email could not be sent. Copy the link above and send it to them yourself (WhatsApp, email, in person).'}
                     </p>
                   </div>
                 )}

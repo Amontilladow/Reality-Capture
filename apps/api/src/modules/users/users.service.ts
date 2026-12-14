@@ -7,6 +7,7 @@ import { SubscriptionService } from '../subscription/subscription.service';
 import { AuthService } from '../auth/auth.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
+import { EmailService } from '../email/email.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
 import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
@@ -24,6 +25,7 @@ export class UsersService {
     // Phase 2: optional only so older unit tests can construct the service with four arguments;
     // always injected at runtime (AuthModule exports it).
     @Optional() private readonly invalidation?: SessionInvalidationService,
+    @Optional() private readonly email?: EmailService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery) {
@@ -286,9 +288,21 @@ export class UsersService {
     }
 
     const { token, expiresAt } = await this.auth.generatePasswordResetToken(companyId, targetUserId);
-    return {
-      resetLink: this.auth.buildPasswordResetLink(token),
-      expiresAt: expiresAt.toISOString(),
-    };
+    const resetLink = this.auth.buildPasswordResetLink(token);
+
+    // Also email the link to the person, and tell the admin whether the mail
+    // server accepted it. The link is always returned so a message that a mail
+    // filter holds back never leaves the person locked out.
+    let emailStatus: 'sent' | 'failed' | 'unavailable' = 'unavailable';
+    if (this.email) {
+      try {
+        const receipt = await this.email.sendPasswordResetEmail(target.email, resetLink);
+        emailStatus = receipt.accepted.length > 0 ? 'sent' : 'failed';
+      } catch (err) {
+        emailStatus = 'failed';
+        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    return { resetLink, expiresAt: expiresAt.toISOString(), emailStatus };
   }
 }

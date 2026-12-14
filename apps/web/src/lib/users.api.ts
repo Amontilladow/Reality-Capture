@@ -55,6 +55,9 @@ export interface AdminResetPasswordResult {
   // the invite flow above already uses for invitationToken.
   resetLink: string;
   expiresAt: string;
+  // Whether the mail server accepted the email. 'sent' only means accepted, not read;
+  // company mail filters can still hold it, which is why the link is always shown.
+  emailStatus: 'sent' | 'failed' | 'unavailable';
 }
 
 export function adminResetPassword(userId: string) {

@@ -3,6 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { buildPasswordResetEmail } from './password-reset-email';
 
+export interface EmailReceipt {
+  messageId: string;
+  accepted: string[];
+  rejected: string[];
+}
+
 // Small, single-purpose: real email delivery for password resets, via
 // nodemailer's SMTP transport (already an installed dependency, never
 // previously used anywhere in this app). Deliberately throws on any
@@ -46,11 +52,11 @@ export class EmailService {
   // Generic entry point, added for the notification engine's email channel
   // (NotificationEmailProcessor) so it isn't locked to password-reset
   // copy; sendPasswordResetEmail below is now just a canned call into this.
-  async send(to: string, subject: string, text: string, html: string, replyTo?: string): Promise<void> {
+  async send(to: string, subject: string, text: string, html: string, replyTo?: string): Promise<EmailReceipt> {
     if (!this.isConfigured()) {
       throw new Error('SMTP is not configured (SMTP_HOST/SMTP_USER/SMTP_PASSWORD/SMTP_FROM) -- cannot send email.');
     }
-    await this.getTransporter().sendMail({
+    const info = await this.getTransporter().sendMail({
       from: this.config.get<string>('email.smtpFrom'),
       to,
       subject,
@@ -58,11 +64,15 @@ export class EmailService {
       html,
       ...(replyTo ? { replyTo } : {}),
     });
-    this.logger.log(`Email "${subject}" sent to ${to}`);
+    const accepted = (info.accepted ?? []).map(String);
+    const rejected = (info.rejected ?? []).map(String);
+    // The provider message id is what mail-tenant administrators need for a message trace.
+    this.logger.log(`Email "${subject}" sent to ${to} (messageId ${String(info.messageId)}, accepted ${accepted.length}, rejected ${rejected.length})`);
+    return { messageId: String(info.messageId ?? ''), accepted, rejected };
   }
 
-  async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
+  async sendPasswordResetEmail(to: string, resetLink: string): Promise<EmailReceipt> {
     const { subject, text, html } = buildPasswordResetEmail(to, resetLink);
-    await this.send(to, subject, text, html);
+    return this.send(to, subject, text, html);
   }
 }
