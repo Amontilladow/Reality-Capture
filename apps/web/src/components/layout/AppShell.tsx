@@ -33,6 +33,7 @@ import { useProjectContext } from './useProjectContext';
 import { CurvedGlassPanel } from './CurvedGlassPanel';
 import { AppBackdrop } from './AppBackdrop';
 import { ChatWidget } from '../chat/ChatWidget';
+import { M4OSMascot } from '../mascot/M4OSMascot';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow';
 import { LogoMark } from '../ui/LogoMark';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -388,6 +389,7 @@ export function AppShell() {
       />
 
       <GlobalSearch />
+      <M4OSMascot />
       <ChatWidget />
       <OnboardingFlow />
     </div>
