@@ -29,7 +29,7 @@ function BoltArt({ expression, outfit, move }: { expression: Expression; outfit:
   const closed = expression === 'sleepy' || expression === 'cry';
   const eyeY = expression === 'wow' ? 39 : 42;
   return (
-    <svg viewBox="0 0 120 132" role="img" aria-label={`Bolt robot, ${expression} expression`} className={`m4os-bolt-art m4os-move-${move}`}>
+    <svg viewBox="0 0 120 132" role="img" aria-label={`Mujax robot, ${expression} expression`} className={`m4os-bolt-art m4os-move-${move}`}>
       <defs>
         <linearGradient id="boltBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8fbff"/><stop offset="1" stopColor="#9eafc4"/></linearGradient>
         <radialGradient id="boltGlow"><stop stopColor="#fbbf24" stopOpacity=".95"/><stop offset="1" stopColor="#f59e0b" stopOpacity="0"/></radialGradient>
@@ -142,7 +142,7 @@ export function M4OSMascot() {
         <section className="m4os-mascot-panel" aria-label="Mujax assistant">
           <div className="m4os-mascot-panel-head">
             <div><strong>Mujax</strong><span>M4OS guide · English / العربية</span></div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close Bolt panel">×</button>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close Mujax panel">×</button>
           </div>
           <p className="m4os-mascot-message" aria-live="polite">{message}</p>
           <form className="m4os-mujax-ask" onSubmit={(event) => { event.preventDefault(); void askMujax(); }}>
@@ -165,7 +165,7 @@ export function M4OSMascot() {
             <button type="button" onClick={() => { setState('done'); setExpression('success'); setMessage(stateCopy.done); setMove('hop'); }}>Celebrate</button>
             <button type="button" onClick={() => { setState('idle'); setExpression('idle'); setMessage(stateCopy.idle); setMove('idle'); }}>Reset</button>
           </div>
-          <small>App integrations can control Bolt with the <code>m4os:mascot-state</code> browser event.</small>
+          <small>App integrations can control Mujax with the <code>m4os:mascot-state</code> browser event.</small>
         </section>
       )}
       <button type="button" className="m4os-mascot-trigger" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? 'Close Mujax assistant' : 'Open Mujax assistant'}>
