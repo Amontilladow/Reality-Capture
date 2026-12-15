@@ -55,6 +55,7 @@ function BoltArt({ expression, outfit, move }: { expression: Expression; outfit:
       {expression === 'success' ? <path d="M49 78l7 6 15-16" fill="none" stroke="#4ade80" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/> :
         <path d={expression === 'error' || expression === 'cry' ? 'M49 81q11-10 22 0' : expression === 'meh' ? 'M50 79h20' : expression === 'wow' ? 'M60 77a4 5 0 1 0 0 10a4 5 0 1 0 0-10' : 'M50 77q10 9 20 0'} fill="none" stroke="#cbd5e1" strokeWidth="2.5" strokeLinecap="round"/>}
       {expression === 'cry' && <g fill="#38bdf8"><path d="M43 72q-5 8 0 11q5-3 0-11z"/><path d="M78 72q-5 8 0 11q5-3 0-11z"/></g>}
+      <g aria-label="M4OS chest logo"><rect x="42" y="94" width="36" height="12" rx="4" fill="#101827" stroke="#2dd4bf" strokeWidth="1"/><path d="M47 102v-3l2-2 2 2v3m1 0v-5l2-2 2 2v5" fill="none" stroke="#22d3ee" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/><text x="68" y="102.5" textAnchor="middle" fontSize="6.5" fontWeight="800" letterSpacing="-.3" fill="#f8fafc">M4<tspan fill="#22d3ee">OS</tspan></text></g>
       {outfit === 'party' && <path d="M43 27L57 2L71 27Z" fill="#fb923c" stroke="#fed7aa" strokeWidth="2"/>}
       {outfit === 'grad' && <g><path d="M34 25l26-12 26 12-26 12z" fill="#334155"/><path d="M78 26v12" stroke="#fbbf24" strokeWidth="2"/><circle cx="78" cy="40" r="2" fill="#fbbf24"/></g>}
       {outfit === 'crown' && <path d="M37 29l4-17 13 10 6-15 7 15 13-10 4 17Z" fill="#fbbf24" stroke="#fde68a" strokeWidth="2"/>}
