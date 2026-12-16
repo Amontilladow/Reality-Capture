@@ -1215,3 +1215,12 @@ export const PARTY_PICKER_GROUP_IDS = ['construction_team', 'view_only', 'pmc', 
 export const SUBCONTRACTOR_COMPANY_ROLES: readonly CompanyRole[] = COMPANY_ROLES.filter(
   (r) => COMPANY_ROLE_TO_ORG_CATEGORY[r] === 'subcontractor',
 );
+
+/**
+ * Task delegation: Draftsmen and BIM Modelers (every discipline, contractor or subcontractor side) receive tasks but
+ * cannot assign them to other people. Every other position can.
+ */
+export function canDelegateTasks(role: string | null | undefined): boolean {
+  if (!role) return false;
+  return !/(draftsman|modeler)$/.test(role);
+}

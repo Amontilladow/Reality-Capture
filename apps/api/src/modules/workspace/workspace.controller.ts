@@ -45,13 +45,13 @@ export class WorkspaceController {
   @Post('tasks')
   async createTask(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateUserTaskDto) {
     await this.access.assertProjectAccess(u, dto.projectId, 'POST /me/tasks');
-    return { data: await this.svc.createTask(u.companyId, u.id, dto), error: null };
+    return { data: await this.svc.createTask(u.companyId, u.id, dto, u.companyRole), error: null };
   }
 
   @Patch('tasks/:id')
   async updateTask(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserTaskDto) {
     await this.access.assertProjectAccess(u, dto.projectId, 'PATCH /me/tasks/:id');
-    return { data: await this.svc.updateTask(u.companyId, u.id, id, dto), error: null };
+    return { data: await this.svc.updateTask(u.companyId, u.id, id, dto, u.companyRole), error: null };
   }
 
   @Delete('tasks/:id')
