@@ -386,6 +386,60 @@ export class ProjectsService {
     return member;
   }
 
+  // Several people in one action: membership and organization together, in one transaction. A person's role on the
+  // project follows the same rule as addMember() (subcontractor staff always join as 'subcontractor'), but an
+  // existing member's role is left exactly as it is, so this can never demote a Project Lead. Everyone must be an
+  // active person of this company; one bad id rejects the whole request, so a half-applied team is never left behind.
+  async bulkAddMembers(companyId: string, projectId: string, invitedBy: string, dto: { userIds: string[]; role?: 'viewer' | 'project_lead'; organizationSlot?: string }) {
+    if (dto.organizationSlot) this.assertValidSlot(dto.organizationSlot);
+    await this.findOne(companyId, projectId);
+    return this.db.withTenant(companyId, async (sql) => {
+      const people = await sql`SELECT id, company_role FROM users WHERE id = ANY(${dto.userIds}::uuid[]) AND company_id = ${companyId} AND is_active = true`;
+      if (people.length !== dto.userIds.length) {
+        throw new BadRequestException(`${dto.userIds.length - people.length} of the selected people were not found as active members of your company.`);
+      }
+      const existing = new Set((await sql`SELECT user_id FROM project_members WHERE project_id = ${projectId} AND company_id = ${companyId} AND user_id = ANY(${dto.userIds}::uuid[])`).map((r) => r.userId as string));
+      let added = 0;
+      for (const p of people) {
+        const id = p.id as string;
+        if (!existing.has(id)) {
+          const role = getOrgCategory(p.companyRole as CompanyRole) === 'subcontractor' ? 'subcontractor' : (dto.role ?? 'viewer');
+          await sql`INSERT INTO project_members (project_id, user_id, company_id, role, invited_by) VALUES (${projectId}, ${id}, ${companyId}, ${role}, ${invitedBy})
+                    ON CONFLICT (project_id, user_id) DO NOTHING`;
+          added += 1;
+        }
+        if (dto.organizationSlot) {
+          await sql`INSERT INTO project_organization_members (project_id, company_id, slot, user_id, added_by)
+                    VALUES (${projectId}, ${companyId}, ${dto.organizationSlot}, ${id}, ${invitedBy})
+                    ON CONFLICT (project_id, user_id) DO UPDATE SET slot = ${dto.organizationSlot}, added_by = ${invitedBy}, added_at = NOW()`;
+        }
+      }
+      return { added, alreadyMembers: people.length - added, organizationSlot: dto.organizationSlot ?? null };
+    });
+  }
+
+  // Set (or clear, with slot = null) the organization of several existing project members at once.
+  async bulkSetOrganization(companyId: string, projectId: string, addedBy: string, userIds: string[], slot: string | null) {
+    if (slot !== null) this.assertValidSlot(slot);
+    await this.findOne(companyId, projectId);
+    return this.db.withTenant(companyId, async (sql) => {
+      const members = await sql`SELECT user_id FROM project_members WHERE project_id = ${projectId} AND company_id = ${companyId} AND user_id = ANY(${userIds}::uuid[])`;
+      if (members.length !== userIds.length) {
+        throw new BadRequestException('Everyone you select must already be a member of this project.');
+      }
+      if (slot === null) {
+        const r = await sql`DELETE FROM project_organization_members WHERE project_id = ${projectId} AND company_id = ${companyId} AND user_id = ANY(${userIds}::uuid[])`;
+        return { updated: r.count, slot: null };
+      }
+      for (const id of userIds) {
+        await sql`INSERT INTO project_organization_members (project_id, company_id, slot, user_id, added_by)
+                  VALUES (${projectId}, ${companyId}, ${slot}, ${id}, ${addedBy})
+                  ON CONFLICT (project_id, user_id) DO UPDATE SET slot = ${slot}, added_by = ${addedBy}, added_at = NOW()`;
+      }
+      return { updated: userIds.length, slot };
+    });
+  }
+
   async findUserIdByEmail(companyId: string, email: string): Promise<string | null> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT id FROM users WHERE LOWER(email) = LOWER(${email}) AND company_id = ${companyId}

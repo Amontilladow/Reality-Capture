@@ -7,6 +7,7 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { BrandingUploadUrlDto } from './dto/branding-upload-url.dto';
 import { AddMemberDto } from './dto/add-member.dto';
+import { BulkAddMembersDto, BulkSetOrganizationDto } from './dto/bulk-team.dto';
 import { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import { AddOrganizationMemberDto } from './dto/add-organization-member.dto';
@@ -155,6 +156,20 @@ export class ProjectsController {
   @ApiOperation({ summary: 'People who can be assigned work on this project: members, all-projects roles and explicit grants (active only)' })
   async getAssignableMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
     return { data: await this.projects.getAssignableMembers(u.companyId, id, { userId: u.id, companyRole: u.companyRole }), error: null };
+  }
+
+  @Post(':id/members/bulk')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: 'Add several company members to the project at once, with their organization' })
+  async bulkAddMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BulkAddMembersDto) {
+    return { data: await this.projects.bulkAddMembers(u.companyId, id, u.id, dto), error: null };
+  }
+
+  @Post(':id/organizations/members/bulk')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: 'Set (or clear) the organization of several project members at once' })
+  async bulkSetOrganization(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BulkSetOrganizationDto) {
+    return { data: await this.projects.bulkSetOrganization(u.companyId, id, u.id, dto.userIds, dto.slot), error: null };
   }
 
   @Post(':id/members')

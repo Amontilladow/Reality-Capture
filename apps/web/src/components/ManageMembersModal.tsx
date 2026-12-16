@@ -9,7 +9,7 @@ import { EmailLink } from './ui/EmailLink';
 import {
   getMembers, addMember, removeMember, getPermissionGrants, grantPermission, revokePermission,
   getOrganizations, upsertOrganization, uploadOrganizationLogo, type ProjectOrganization,
-  getOrganizationMembers, addOrganizationMember, removeOrganizationMember, inviteToProject, type ProjectOrganizationMember,
+  getOrganizationMembers, addOrganizationMember, removeOrganizationMember, inviteToProject, bulkAddMembers, bulkSetOrganization, type ProjectOrganizationMember,
 } from '../lib/projects.api';
 import { listUsers, approveUserRole, deactivateUser, cancelInvitation, adminResetPassword, type AdminResetPasswordResult } from '../lib/users.api';
 import { apiErrorMessage } from '../lib/api';
@@ -30,7 +30,13 @@ export function ManageMembersModal({
 }) {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
-  const [selectedUserId, setSelectedUserId] = useState('');
+  // People ticked in the add list (several at once), the search box over it, and the organization they all join.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState('');
+  const [addSlot, setAddSlot] = useState<ProjectOrganizationSlot | ''>('');
+  // Current members ticked for a bulk organization change.
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [bulkSlot, setBulkSlot] = useState<ProjectOrganizationSlot | ''>('');
   // Access on a project follows the person's company title; the only
   // per-project choice is whether they lead it (full authority on it).
   const [makeLead, setMakeLead] = useState(false);
@@ -60,16 +66,42 @@ export function ManageMembersModal({
     const role = (usersQuery.data?.data ?? []).find((u) => u.id === userId)?.companyRole as CompanyRole | undefined;
     return role ? COMPANY_ROLE_LABELS[role] : '';
   };
-  const selectedUser = addableUsers.find((u) => u.id === selectedUserId);
+  const shownUsers = addableUsers.filter((u) => {
+    const q = search.trim().toLowerCase();
+    return !q || [u.firstName, u.lastName, u.email, COMPANY_ROLE_LABELS[u.companyRole as CompanyRole]].filter(Boolean).join(' ').toLowerCase().includes(q);
+  });
+  const pickedUsers = addableUsers.filter((u) => picked.has(u.id));
   // Mirrors ProjectsService.addMember(): subcontractor titles always join as 'subcontractor'.
-  const selectedIsSubcontractor = Boolean(selectedUser?.companyRole && getOrgCategory(selectedUser.companyRole as CompanyRole) === 'subcontractor');
+  const pickedHasSubcontractor = pickedUsers.some((u) => getOrgCategory(u.companyRole as CompanyRole) === 'subcontractor');
+  const pickedAllSubcontractors = pickedUsers.length > 0 && pickedUsers.every((u) => getOrgCategory(u.companyRole as CompanyRole) === 'subcontractor');
 
   const addMutation = useMutation({
     mutationFn: (vars: { userId: string; role: ProjectRole }) => addMember(projectId, vars),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['members', projectId] }),
+  });
+
+  // Several people, one action: membership and organization are written together on the server.
+  const bulkAddMutation = useMutation({
+    mutationFn: () => bulkAddMembers(projectId, {
+      userIds: [...picked],
+      ...(makeLead && !pickedAllSubcontractors ? { role: 'project_lead' as const } : {}),
+      ...(addSlot ? { organizationSlot: addSlot } : {}),
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['members', projectId] });
-      setSelectedUserId('');
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      setPicked(new Set());
       setMakeLead(false);
+      setSearch('');
+    },
+  });
+
+  const bulkOrgMutation = useMutation({
+    mutationFn: () => bulkSetOrganization(projectId, { userIds: [...ticked], slot: bulkSlot || null }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      setTicked(new Set());
+      setBulkSlot('');
     },
   });
 
@@ -116,10 +148,10 @@ export function ManageMembersModal({
 
   const deactivateMutation = useMutation({
     mutationFn: (userId: string) => deactivateUser(userId),
-    onSuccess: () => {
+    onSuccess: (_data, userId) => {
       queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
       queryClient.invalidateQueries({ queryKey: ['members', projectId] });
-      setSelectedUserId('');
+      setPicked((prev) => { const next = new Set(prev); next.delete(userId); return next; });
     },
   });
 
@@ -140,7 +172,10 @@ export function ManageMembersModal({
   // button, even though they share the overrideRole picker state below.
   const changeRoleMutation = useMutation({
     mutationFn: (vars: { userId: string; companyRole: CompanyRole }) => approveUserRole(vars.userId, vars.companyRole),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companyUsers'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+    },
   });
 
   // Only company_admin accounts are ever grant targets; super_admin already
@@ -219,12 +254,50 @@ export function ManageMembersModal({
             <div className="text-sm text-ink-500">No one's been added to this project yet.</div>
           )}
           {removeMutation.isError && <p className="field-error">{apiErrorMessage(removeMutation.error)}</p>}
+          {canManageOrganizations && (membersQuery.data ?? []).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  aria-label="Select all members"
+                  checked={(membersQuery.data ?? []).length > 0 && ticked.size === (membersQuery.data ?? []).length}
+                  onChange={(e) => setTicked(e.target.checked ? new Set((membersQuery.data ?? []).map((m) => m.userId)) : new Set())}
+                />
+                Select all
+              </label>
+              {ticked.size > 0 && (
+                <>
+                  <span>{ticked.size} selected</span>
+                  <Listbox aria-label="Organization for selected members" className="field-input !py-0 !w-auto text-xs" value={bulkSlot} onChange={(e) => setBulkSlot(e.target.value as ProjectOrganizationSlot | '')}>
+                    <option value="">No organization</option>
+                    {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
+                      <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
+                    ))}
+                  </Listbox>
+                  <button type="button" className="btn-secondary !py-2 !px-2" onClick={() => bulkOrgMutation.mutate()} disabled={bulkOrgMutation.isPending}>
+                    {bulkOrgMutation.isPending ? 'Applying…' : 'Apply organization'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {bulkOrgMutation.isError && <p className="field-error">{apiErrorMessage(bulkOrgMutation.error)}</p>}
           {(membersQuery.data ?? []).map((m) => (
             <div key={m.userId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm py-2 border-b border-base-700/60 last:border-0">
-              <div className="min-w-0">
+              {canManageOrganizations && (
+                <input
+                  type="checkbox"
+                  className="shrink-0"
+                  aria-label={`Select ${[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}`}
+                  checked={ticked.has(m.userId)}
+                  onChange={(e) => setTicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(m.userId); else next.delete(m.userId); return next; })}
+                />
+              )}
+              <div className="min-w-0 flex-1">
                 <div className="text-ink-100 break-words">{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</div>
                 <div className="text-ink-500 text-xs">
-                  {companyTitleOf(m.userId) && <span title="Company title: set under Company members below">{companyTitleOf(m.userId)}</span>}
+                  {/* Managers edit the position in the picker on this row, so the text is only for people who cannot. */}
+                  {!canManageOrganizations && companyTitleOf(m.userId) && <span title="Company-wide position">{companyTitleOf(m.userId)}</span>}
                   {orgSlotByUserId.get(m.userId) && (
                     <span className="ml-2 text-ink-100" data-testid={`org-designation-${m.userId}`}>
                       · {PROJECT_ORGANIZATION_SLOT_LABELS[orgSlotByUserId.get(m.userId) as ProjectOrganizationSlot]} on this project
@@ -251,6 +324,22 @@ export function ManageMembersModal({
                     ))}
                   </Listbox>
                 )}
+                {/* Position is company-wide: it is the same value as under Company members below, saved the same way
+                    and capped by the same authority rules on the server. */}
+                {canManageOrganizations && (() => {
+                  const current = ((usersQuery.data?.data ?? []).find((u) => u.id === m.userId)?.companyRole ?? m.companyRole) as CompanyRole;
+                  const pos = overrideRole[m.userId] ?? current;
+                  return (
+                    <>
+                      <CategoryRolePicker variant="compact" roles={ASSIGNABLE_COMPANY_ROLES} value={pos} onChange={(r) => setOverrideRole((prev) => ({ ...prev, [m.userId]: r }))} />
+                      {pos !== current && (
+                        <button type="button" className="btn-primary !py-2 !px-2 shrink-0" onClick={() => changeRoleMutation.mutate({ userId: m.userId, companyRole: pos })} disabled={changeRoleMutation.isPending}>
+                          Save position
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
                 {canManageOrganizations && m.role !== 'subcontractor' && (
                   <button
                     type="button"
@@ -277,55 +366,91 @@ export function ManageMembersModal({
         </div>
 
         <div className="pt-2 border-t border-base-600 space-y-4">
-          <div className="field-label">Add someone from your company to this project</div>
+          <div className="field-label">Add people from your company to this project</div>
           {usersQuery.isSuccess && addableUsers.length === 0 ? (
             <p className="text-xs text-ink-500">
               Everyone in your company is already on this project. To bring in someone new, use
               {isSuperAdmin ? ' your company’s sign-up link or ' : ' '}an invite below.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-4">
               <div>
-                <div className="text-xs text-ink-500 mb-2">Person</div>
-                <Listbox aria-label="Person"
-                  className="field-input"
-                  value={selectedUserId}
-                  onChange={(e) => setSelectedUserId(e.target.value)}
-                >
-                  <option value="">Select a person…</option>
-                  {addableUsers.map((u) => (
-                    <option key={u.id} value={u.id}>{[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}</option>
+                <input type="search" className="field-input" aria-label="Search people" placeholder="Search by name, email or position…" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <div className="flex items-center justify-between mt-2 text-xs text-ink-500">
+                  <span>{picked.size} selected</span>
+                  <button
+                    type="button"
+                    className="text-blueprint hover:text-blueprint-hover"
+                    onClick={() => setPicked((prev) => {
+                      const next = new Set(prev);
+                      const allShown = shownUsers.length > 0 && shownUsers.every((u) => next.has(u.id));
+                      shownUsers.forEach((u) => (allShown ? next.delete(u.id) : next.add(u.id)));
+                      return next;
+                    })}
+                  >
+                    {shownUsers.length > 0 && shownUsers.every((u) => picked.has(u.id)) ? 'Clear shown' : 'Select all shown'}
+                  </button>
+                </div>
+                <ul role="group" aria-label="People to add" className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-base-600 divide-y divide-base-700/60">
+                  {shownUsers.length === 0 && <li className="px-4 py-2 text-sm text-ink-500">No one matches your search.</li>}
+                  {shownUsers.map((u) => (
+                    <li key={u.id}>
+                      <label className="flex items-center gap-4 px-4 py-2 text-sm cursor-pointer hover:bg-ink-100/5">
+                        <input
+                          type="checkbox"
+                          checked={picked.has(u.id)}
+                          onChange={(e) => setPicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(u.id); else next.delete(u.id); return next; })}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-ink-100 truncate">{[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}</span>
+                          <span className="block text-xs text-ink-500 truncate">{COMPANY_ROLE_LABELS[u.companyRole as CompanyRole] ?? u.companyRole}</span>
+                        </span>
+                      </label>
+                    </li>
                   ))}
-                </Listbox>
+                </ul>
               </div>
-              {!selectedIsSubcontractor && (
-                <label className="flex items-center gap-2 text-sm text-ink-300 sm:self-end sm:pb-2">
-                  <input type="checkbox" checked={makeLead} onChange={(e) => setMakeLead(e.target.checked)} />
-                  Make Project Lead (full authority on this project)
-                </label>
-              )}
-              {selectedIsSubcontractor && (
-                <p className="sm:col-span-2 text-xs text-ink-300">
-                  Subcontractor staff only see their own company’s RFIs and close the NCRs and SORs addressed to
-                  their company; your QA/QC confirms each closure.
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {canManageOrganizations && (
+                  <label className="block">
+                    <span className="text-xs text-ink-500 mb-2 block">Organization on this project (for everyone selected)</span>
+                    <Listbox aria-label="Organization for everyone added" className="field-input" value={addSlot} onChange={(e) => setAddSlot(e.target.value as ProjectOrganizationSlot | '')}>
+                      <option value="">No organization</option>
+                      {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
+                        <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
+                      ))}
+                    </Listbox>
+                  </label>
+                )}
+                {!pickedAllSubcontractors && (
+                  <label className="flex items-center gap-2 text-sm text-ink-300 sm:self-end sm:pb-2">
+                    <input type="checkbox" checked={makeLead} onChange={(e) => setMakeLead(e.target.checked)} />
+                    Make Project Lead (full authority on this project)
+                  </label>
+                )}
+                {pickedHasSubcontractor && (
+                  <p className="sm:col-span-2 text-xs text-ink-300">
+                    Subcontractor staff only see their own company’s RFIs and close the NCRs and SORs addressed to
+                    their company; your QA/QC confirms each closure. They always join as Subcontractor.
+                  </p>
+                )}
+                <p className="sm:col-span-2 text-xs text-ink-500">
+                  What they can do here follows their position, set once for the whole company. You can change a position
+                  on the person’s own row above.
                 </p>
-              )}
-              <p className="sm:col-span-2 text-xs text-ink-500">
-                What they can do here follows their job title (for example Construction Team · Project Manager),
-                set once for the whole company under Company members below.
-              </p>
+              </div>
             </div>
           )}
 
-          {addMutation.isError && <p className="field-error">{apiErrorMessage(addMutation.error)}</p>}
+          {bulkAddMutation.isError && <p className="field-error">{apiErrorMessage(bulkAddMutation.error)}</p>}
 
           {addableUsers.length > 0 && (
             <button
-              onClick={() => addMutation.mutate({ userId: selectedUserId, role: selectedIsSubcontractor ? 'subcontractor' : makeLead ? 'project_lead' : 'viewer' })}
+              onClick={() => bulkAddMutation.mutate()}
               className="btn-primary w-full"
-              disabled={!selectedUserId || addMutation.isPending}
+              disabled={picked.size === 0 || bulkAddMutation.isPending}
             >
-              {addMutation.isPending ? 'Adding…' : 'Add to project'}
+              {bulkAddMutation.isPending ? 'Adding…' : picked.size > 1 ? `Add ${picked.size} people to project` : 'Add to project'}
             </button>
           )}
         </div>
