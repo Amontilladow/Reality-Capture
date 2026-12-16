@@ -724,7 +724,7 @@ function computeUserKpis(issues: IssueListItem[]): UserKpiRow[] {
     .sort((a, b) => b.raised + b.open + b.inProgress - (a.raised + a.open + a.inProgress));
 }
 
-function IssueDashboard({
+export function IssueDashboard({
   projectId,
   summary,
   dashboardIssues,
@@ -760,6 +760,22 @@ function IssueDashboard({
     return counts;
   }, [dashboardIssues]);
 
+  const renderWarn = (k: { userId: string; overdue: number }) =>
+    warnedUserId === k.userId && warnMutation.isSuccess ? (
+      <span className="text-xs text-ink-500">
+        {warnMutation.data?.warned ? `Warned (${warnMutation.data.warned})` : 'No overdue issues'}
+      </span>
+    ) : (
+      <button
+        onClick={() => warnMutation.mutate(k.userId)}
+        className="btn-secondary !py-2 !px-2 "
+        disabled={k.overdue === 0 || (warnMutation.isPending && warnedUserId === k.userId)}
+        title={k.overdue === 0 ? 'No overdue issues to warn about' : undefined}
+      >
+        {warnMutation.isPending && warnedUserId === k.userId ? 'Warning…' : 'Warn'}
+      </button>
+    );
+
   const maxStatusCount = Math.max(1, ...Object.values(statusCounts));
   const maxPriorityCount = Math.max(1, ...Object.values(priorityCounts));
 
@@ -788,7 +804,7 @@ function IssueDashboard({
       {/* Per-user KPI table */}
       <div>
         <div className="field-label">Per-user workload</div>
-        <div className="panel overflow-x-auto" tabIndex={0}>
+        <div className="panel overflow-x-auto hidden sm:block" tabIndex={0}>
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-ink-500 border-b border-base-600">
@@ -815,20 +831,7 @@ function IssueDashboard({
                   <td className={`p-2 text-right tabular-nums ${k.overdue > 0 ? 'text-danger' : ''}`}>{k.overdue}</td>
                   <td className="p-2 text-right tabular-nums">{k.avgCloseDays != null ? `${k.avgCloseDays.toFixed(1)}d` : '—'}</td>
                   <td className="p-2 text-right">
-                    {warnedUserId === k.userId && warnMutation.isSuccess ? (
-                      <span className="text-xs text-ink-500">
-                        {warnMutation.data?.warned ? `Warned (${warnMutation.data.warned})` : 'No overdue issues'}
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => warnMutation.mutate(k.userId)}
-                        className="btn-secondary !py-2 !px-2 "
-                        disabled={k.overdue === 0 || (warnMutation.isPending && warnedUserId === k.userId)}
-                        title={k.overdue === 0 ? "No overdue issues to warn about" : undefined}
-                      >
-                        {warnMutation.isPending && warnedUserId === k.userId ? 'Warning…' : 'Warn'}
-                      </button>
-                    )}
+                    {renderWarn(k)}
                   </td>
                 </tr>
               ))}
@@ -838,13 +841,39 @@ function IssueDashboard({
             </tbody>
           </table>
         </div>
+        {/* Phones: one card per person; a nine-column table cannot be read at this width. */}
+        <div className="sm:hidden space-y-2">
+          {kpis.map((k) => (
+            <div key={k.userId} className="panel p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-ink-100 min-w-0 break-words">{k.name}</span>
+                <div className="shrink-0">{renderWarn(k)}</div>
+              </div>
+              <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                {[
+                  ['Raised', k.raised], ['Open', k.open], ['In progress', k.inProgress],
+                  ['Resolved', k.resolved], ['Closed', k.closed], ['Overdue', k.overdue],
+                ].map(([label, value]) => (
+                  <div key={label as string} className="min-w-0">
+                    <dt className="text-ink-500">{label}</dt>
+                    <dd className={`tabular-nums text-sm ${label === 'Overdue' && (value as number) > 0 ? 'text-danger' : 'text-ink-100'}`}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-2 text-xs text-ink-500">
+                Avg close time <span className="tabular-nums text-ink-100">{k.avgCloseDays != null ? `${k.avgCloseDays.toFixed(1)}d` : '—'}</span>
+              </div>
+            </div>
+          ))}
+          {kpis.length === 0 && !isLoading && <div className="panel p-4 text-center text-xs text-ink-500">No data yet.</div>}
+        </div>
       </div>
 
       {/* Status / priority breakdown: plain CSS bars (no charting library
           in this repo's dependency tree; see ReportsPage.tsx / package.json,
           confirmed before implementing; a new charting dependency was
           intentionally not added). */}
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <div>
           <div className="field-label">By status</div>
           <div className="panel p-4 space-y-2">
@@ -872,7 +901,7 @@ function BarRow({ label, value, max }: { label: string; value: number; max: numb
   const pct = Math.round((value / max) * 100);
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-32 shrink-0 text-ink-300 truncate">{label}</span>
+      <span className="w-24 sm:w-32 shrink-0 text-ink-300 truncate">{label}</span>
       <div className="flex-1 h-2 rounded-full bg-base-700 overflow-hidden">
         <div className="h-full bg-signal rounded-full" style={{ width: `${pct}%` }} />
       </div>
