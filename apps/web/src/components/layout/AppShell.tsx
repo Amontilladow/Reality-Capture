@@ -312,7 +312,9 @@ export function AppShell() {
         }`}
       >
         <CurvedGlassPanel className="h-full">
-          <div className="h-full flex flex-col px-6 pt-6 pb-4">
+          {/* The whole column scrolls when the window is short, and the menu keeps a usable minimum (min-h-64) instead of
+              being squeezed to nothing by the rows pinned below it; on a tall window the menu takes the spare room. */}
+          <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-4">
             <div className="flex items-center gap-2">
               <LogoMark className="w-8 h-8" />
               <div className="flex-1 min-w-0 text-eyebrow font-medium uppercase tracking-[0.16em] whitespace-nowrap truncate">
@@ -343,7 +345,7 @@ export function AppShell() {
             )}
             <div className="nav-label">Menu</div>
 
-            <nav aria-label="Main" className="nav-scroll flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-4">
+            <nav aria-label="Main" className="nav-scroll flex-1 min-h-64 overflow-y-auto -mx-2 px-2 pb-4">
               {inProject && params.projectId ? (
                 <NavTree groups={effectiveProjectNavGroups} basePath={`/projects/${params.projectId}`} />
               ) : (
@@ -353,7 +355,7 @@ export function AppShell() {
 
             <HelpCard />
 
-            <div className="pt-2">
+            <div className="pt-2 shrink-0">
               <NavTree groups={[settingsGroup]} basePath="/projects" />
               <div className="flex items-center gap-2">
                 <WithAnimatedIcon animation={aLogOut} interaction="hover-replay">
