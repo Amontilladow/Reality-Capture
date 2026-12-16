@@ -179,6 +179,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
       { to: 'meetings', label: 'Communication & Meetings', icon: IconMeetings },
+      { to: 'remote-desktop', label: 'Remote desktop', icon: IconRemote },
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
@@ -719,6 +720,14 @@ function IconScript({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 12h8M8 15h5" />
+    </svg>
+  );
+}
+
+function IconRemote({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" />
     </svg>
   );
 }

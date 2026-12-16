@@ -102,6 +102,7 @@ const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
 const MeetingsPage = lazy(() => import('./pages/MeetingsPage'));
 const MeetingDetailPage = lazy(() => import('./pages/MeetingDetailPage'));
 const GuestMeetingPage = lazy(() => import('./pages/GuestMeetingPage'));
+const RemoteDesktopPage = lazy(() => import('./pages/RemoteDesktopPage'));
 
 function RouteLoading() {
   return (
@@ -258,6 +259,7 @@ export default function App() {
             <Route path="/projects/:projectId/script" element={<ScriptReaderPage />} />
             <Route path="/projects/:projectId/meetings" element={<MeetingsPage />} />
             <Route path="/projects/:projectId/meetings/:meetingId" element={<MeetingDetailPage />} />
+            <Route path="/projects/:projectId/remote-desktop" element={<RemoteDesktopPage />} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
           </Route>
         </Route>
