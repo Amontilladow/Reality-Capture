@@ -154,6 +154,10 @@ export default function ProjectDetail() {
               <SearchIcon /> <span className="hidden sm:inline">Search</span>
               <kbd className="hidden lg:inline text-xs text-ink-500 font-sans">Ctrl K</kbd>
             </button>
+            <button type="button" onClick={() => setMembersOpen(true)} className="btn-secondary" aria-label="Project team and roles">
+              <TeamIcon /> <span>Team</span>
+              {membersQuery.data && <span className="text-xs text-ink-500 tabular-nums" aria-label={`${membersQuery.data.length} members`}>{membersQuery.data.length}</span>}
+            </button>
             <Menu
               label="More project actions"
               buttonContent={<>More <ChevronDownIcon /></>}
@@ -161,7 +165,6 @@ export default function ProjectDetail() {
                 {
                   items: [
                     { label: 'Edit project', icon: <EditIcon />, onSelect: () => setEditOpen(true) },
-                    { label: 'Team & roles', icon: <TeamIcon />, onSelect: () => setMembersOpen(true) },
                     { label: 'Email project team', icon: <MailIcon />, onSelect: () => setComposeEmailOpen(true) },
                   ],
                 },
