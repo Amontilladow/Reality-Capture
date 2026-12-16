@@ -17,13 +17,16 @@
  * 112 = sticky_notes (additive: four nullable or defaulted columns on user_tasks). 111 = today_reminders_sent (additive, one new table). 110 = today_board_deferrals and 109 = caldav_calendar_provider (both additive; released 5 Dec 2026 on the owner's
  * explicit approval). 108 = engineering_library_and_private_vault (additive: six new tables, no existing data touched; released 3 Dec 2026).
  * 121 = technical_coordinator (additive: one new company_role_enum value; pilot day, 14 Dec 2026).
+ * 124 = task_delegation (additive: nullable user_tasks.assigned_by; pilot, 16 Dec 2026).
+ * 123 = arch_bim_coordinator_mech_general (additive: three new company_role_enum values; pilot, 16 Dec 2026).
+ * 122 = supervision_consultant_slot (additive: four CHECK constraints re-created with one more value; pilot, 16 Dec 2026).
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
- * separately, after 107, under its own approval). 117 to 121 were reviewed and
- * released; 122 and above stay HELD until a reviewed change raises the ceiling.
+ * separately, after 107, under its own approval). 117 to 124 were reviewed and
+ * released; 125 and above stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 121;
+export const APPROVED_MIGRATION_CEILING = 124;
 
-/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 122 and above stay above the ceiling. */
+/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 125 and above stay above the ceiling. */
 export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);
 
 export function migrationNumber(filename: string): number {

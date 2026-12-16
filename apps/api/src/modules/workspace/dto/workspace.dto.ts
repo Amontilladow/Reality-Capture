@@ -24,6 +24,8 @@ export class CreateUserTaskDto {
   @IsOptional() @IsIn(PRIORITIES) priority?: string;
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsUUID() projectId?: string | null;
+  /** Give the task to someone else; omit to keep it for yourself. Draftsmen and Modelers cannot assign. */
+  @IsOptional() @IsUUID() assigneeId?: string;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(NOTE_COLORS) color?: string | null;
   @IsOptional() @IsBoolean() pinned?: boolean;
   /** Minutes before the due time to send a reminder; null = no reminder. */
@@ -48,6 +50,8 @@ export class UpdateUserTaskDto {
   @IsOptional() @IsIn(PRIORITIES) priority?: string;
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsUUID() projectId?: string | null;
+  /** Give the task to someone else; omit to keep it for yourself. Draftsmen and Modelers cannot assign. */
+  @IsOptional() @IsUUID() assigneeId?: string;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(NOTE_COLORS) color?: string | null;
   @IsOptional() @IsBoolean() pinned?: boolean;
   /** Minutes before the due time to send a reminder; null = no reminder. */

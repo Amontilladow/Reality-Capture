@@ -11,6 +11,7 @@ import { CreateHotspotDto } from './dto/create-hotspot.dto';
 import { SyncCapturesDto } from './dto/sync-captures.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 
@@ -20,8 +21,10 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 export class CapturesController {
   constructor(private readonly svc: CapturesService) {}
 
+  // Evidence photos: anyone who may raise an issue may upload the photos for it (OR the old grant, so nothing is
+  // narrowed). Editing or deleting captures stays on manage_project_records.
   @Post('upload-url')
-  @RequireProjectPermission('manage_project_records')
+  @RequireCategoryAction('issues_snags', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Get a presigned S3 URL for direct browser/mobile upload' })
   async getUploadUrl(
     @CurrentUser() u: AuthenticatedUser,
@@ -32,7 +35,7 @@ export class CapturesController {
   }
 
   @Post()
-  @RequireProjectPermission('manage_project_records')
+  @RequireCategoryAction('issues_snags', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Register a capture after direct upload to S3 completes' })
   async register(
     @CurrentUser() u: AuthenticatedUser,

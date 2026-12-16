@@ -7,7 +7,9 @@ import { Input, Textarea } from '../ui/Field';
 import { Listbox } from '../ui/Listbox';
 import { TimeOfDayField } from '../ui/TimeOfDayField';
 import { createMyTask, updateMyTask, deleteMyTask, type UserTask, type UserTaskInput, type TaskStep } from '../../lib/workspace.api';
-import { listProjects } from '../../lib/projects.api';
+import { listProjects, getAssignableMembers } from '../../lib/projects.api';
+import { canDelegateTasks } from '@engineeringos/types';
+import { useAuthStore } from '../../store/auth.store';
 import { apiErrorMessage } from '../../lib/api';
 import { showToast } from '../../store/toast.store';
 import { useInvalidateWorkspace } from '../command-center/hooks';
@@ -31,11 +33,22 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
       kind: task.kind, title: task.title, description: task.description ?? '', notes: task.notes ?? '',
       dueDate: task.dueDate ?? '', dueTime: task.dueTime ?? '', priority: task.priority, status: task.status, projectId: task.projectId ?? '',
       repeatRule: task.repeatRule, steps: task.steps ?? [], sourceUrl: task.sourceUrl ?? '', remindMinutes: task.remindMinutes,
+      assigneeId: task.assigneeId,
     } : blank(defaults));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, task]);
 
   const projects = useQuery({ queryKey: ['projects', 'picker'], queryFn: () => listProjects({ perPage: 100 }), enabled: open });
+
+  const me = useAuthStore((s) => s.user);
+  // A task someone else gave me can be worked (status, notes, steps) but only they can rewrite, reassign or delete it.
+  const received = Boolean(task && task.mine && task.assignedById && task.assignedById !== me?.id);
+  const canAssign = canDelegateTasks(me?.companyRole) && !received && form.kind === 'task';
+  const members = useQuery({
+    queryKey: ['projects', form.projectId, 'assignable-members'],
+    queryFn: () => getAssignableMembers(form.projectId as string),
+    enabled: open && canAssign && Boolean(form.projectId),
+  });
 
   const save = useMutation({
     mutationFn: () => {
@@ -51,7 +64,13 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
         steps: (form.steps ?? []).map((x) => ({ text: x.text.trim(), done: x.done })).filter((x) => x.text),
         sourceUrl: form.sourceUrl?.trim() || null,
         remindMinutes: form.dueDate ? form.remindMinutes ?? null : null,
+        // Only people on the chosen project can be given the task; without a project it stays yours.
+        assigneeId: canAssign && form.projectId && form.assigneeId ? form.assigneeId : undefined,
       };
+      if (received) {
+        // The assignee may only work the task.
+        return updateMyTask(task!.id, { status: body.status, notes: body.notes, steps: body.steps });
+      }
       return task ? updateMyTask(task.id, body) : createMyTask(body);
     },
     onSuccess: () => {
@@ -110,6 +129,7 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
             </Listbox>
           </label>
         </div>
+        {received && <p className="text-xs text-ink-300">Assigned to you by {task?.assignedByName ?? 'a colleague'}. You can update its status, notes and steps.</p>}
         <label className="block">
           <span className="field-label">Project <span className="text-ink-500 font-normal">(optional)</span></span>
           <Listbox value={form.projectId ?? ''} onChange={(e) => set('projectId', e.target.value)} aria-label="Project" className="field-input">
@@ -117,6 +137,18 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
             {(projects.data?.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Listbox>
         </label>
+        {canAssign && (
+          <label className="block">
+            <span className="field-label">Assign to <span className="text-ink-500 font-normal">(optional)</span></span>
+            <Listbox value={form.assigneeId ?? me?.id ?? ''} onChange={(e) => set('assigneeId', e.target.value || undefined)} aria-label="Assign to" className="field-input" disabled={!form.projectId}>
+              <option value={me?.id ?? ''}>Myself</option>
+              {(members.data ?? []).filter((m) => m.userId !== me?.id).map((m) => (
+                <option key={m.userId} value={m.userId}>{`${m.firstName ?? ''} ${m.lastName ?? ''}`.trim() || m.email}</option>
+              ))}
+            </Listbox>
+            <span className="block text-xs text-ink-500 mt-2">{form.projectId ? 'Everyone on this project can be given the task. They get a notification and see the same task in their list.' : 'Choose a project first to give this task to someone else.'}</span>
+          </label>
+        )}
         <div className="grid grid-cols-2 gap-4">
           <label className="block">
             <span className="field-label">Repeat</span>
@@ -148,10 +180,10 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
         </fieldset>
         <Input label="Link" requirement="optional" type="url" value={form.sourceUrl ?? ''} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://…" hint="Paste a link to the email, document or page this came from. Works with any mail system." />
         <Textarea label="Description" requirement="optional" rows={3} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} />
-        <Textarea label="Notes" requirement="optional" rows={2} value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} hint="Only you can see this." />
+        <Textarea label="Notes" requirement="optional" rows={2} value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} hint={task && (task.assignedById || !task.mine) ? 'Shared with the other person on this task.' : 'Only you can see this.'} />
         {error && <p role="alert" className="field-error">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 pt-2">
-          {task && (
+          {task && !received && (
             <AnimatedButton animation={aTrash} interaction="hover" type="button" onClick={() => remove.mutate()} disabled={remove.isPending} className="btn-ghost text-danger mr-auto">Delete</AnimatedButton>
           )}
           <button type="button" onClick={onClose} className="btn-secondary ml-auto">Cancel</button>

@@ -41,7 +41,8 @@ describe('CategoryRolePicker', () => {
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
     expect(names).toEqual([
-      'Sr. Mechanical (HVAC) Engineer', 'Mechanical (HVAC) Engineer', 'Sr. Electrical Engineer', 'Electrical Engineer',
+      'Sr. Mechanical (HVAC) Engineer', 'Mechanical (HVAC) Engineer', 'Sr. Mechanical Engineer (General)', 'Mechanical Engineer (General)',
+      'Sr. Electrical Engineer', 'Electrical Engineer',
       'Sr. Plumbing & Drainage Engineer', 'Plumbing & Drainage Engineer', 'Sr. Fire Fighting Engineer', 'Fire Fighting Engineer',
       'MEP Coordinator', 'MEP Draftsman',
     ]);
@@ -132,5 +133,21 @@ describe('BIM and Technical positions sit in one group per party', () => {
     expect((ASSIGNABLE_COMPANY_ROLES as readonly string[]).includes('technical_coordinator')).toBe(true);
     expect(COMPANY_ROLE_WEIGHT.technical_coordinator).toBe(COMPANY_ROLE_WEIGHT.bim_coordinator);
     expect(getOrgCategory('technical_coordinator')).toBe(getOrgCategory('bim_coordinator'));
+  });
+  it('Architectural BIM Coordinator sits once in BIM & Technical with the same access as Civil BIM Coordinator', () => {
+    const listed = COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('architectural_bim_coordinator'));
+    expect(listed.map((g) => g.id)).toEqual(['eng_bim']);
+    expect((ASSIGNABLE_COMPANY_ROLES as readonly string[]).includes('architectural_bim_coordinator')).toBe(true);
+    expect(COMPANY_ROLE_WEIGHT.architectural_bim_coordinator).toBe(COMPANY_ROLE_WEIGHT.civil_bim_coordinator);
+    expect(getOrgCategory('architectural_bim_coordinator')).toBe(getOrgCategory('civil_bim_coordinator'));
+  });
+
+  it('Mechanical Engineer (General) sits once in MEP beside the HVAC engineer, with the same access, and plumbing is not duplicated', () => {
+    const listed = COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('mechanical_engineer_general'));
+    expect(listed.map((g) => g.id)).toEqual(['eng_mep']);
+    expect(COMPANY_ROLE_WEIGHT.mechanical_engineer_general).toBe(COMPANY_ROLE_WEIGHT.mechanical_engineer);
+    expect(getOrgCategory('mechanical_engineer_general')).toBe(getOrgCategory('mechanical_engineer'));
+    // plumbing already exists as its own position; no second plumbing role was added
+    expect(COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('plumbing_engineer'))).toHaveLength(1);
   });
 });

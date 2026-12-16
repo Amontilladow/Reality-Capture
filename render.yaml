@@ -95,7 +95,7 @@ services:
       - key: MAIL_MICROSOFT_CLIENT_SECRET
         sync: false
       - key: MAIL_MICROSOFT_TENANT
-        value: organizations
+        value: 1d8dc94a-fda0-4a35-b72a-97d048d288ee
       - key: MAIL_MICROSOFT_REDIRECT_URI
         value: https://api.m4os.com/api/v1/mail/microsoft/callback
       - key: API_URL

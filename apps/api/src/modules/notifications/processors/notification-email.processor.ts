@@ -30,10 +30,11 @@ export class NotificationEmailProcessor {
 
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT d.id, d.to_email, n.title, n.body, n.category, n.priority, n.action_required,
-             n.resource_type, n.resource_id, n.project_id, p.name AS project_name
+             n.resource_type, n.resource_id, n.project_id, p.name AS project_name, q.record_type AS qaqc_record_type
       FROM notification_email_deliveries d
       JOIN notifications n ON n.id = d.notification_id
       LEFT JOIN projects p ON p.id = n.project_id
+      LEFT JOIN qaqc_records q ON n.resource_type = 'qaqc_record' AND q.id::text = n.resource_id::text
       WHERE d.id = ${deliveryId} AND d.company_id = ${companyId}
     `);
     if (!row) {
@@ -53,6 +54,7 @@ export class NotificationEmailProcessor {
         row.resourceType as string | null,
         row.projectId as string | null,
         row.resourceId as string | null,
+        (row.qaqcRecordType as string | null) ?? null,
       ),
     });
 

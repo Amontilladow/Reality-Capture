@@ -184,6 +184,16 @@ export function addOrganizationMember(projectId: string, slot: ProjectOrganizati
   return apiPost<ProjectOrganizationMember>(`/projects/${projectId}/organizations/${slot}/members`, { userId });
 }
 
+// Several people in one action (membership + organization together; an existing member's role is never changed).
+export function bulkAddMembers(projectId: string, body: { userIds: string[]; role?: 'viewer' | 'project_lead'; organizationSlot?: ProjectOrganizationSlot }) {
+  return apiPost<{ added: number; alreadyMembers: number; organizationSlot: ProjectOrganizationSlot | null }>(`/projects/${projectId}/members/bulk`, body);
+}
+
+// Set (slot) or clear (null) the organization of several existing members at once.
+export function bulkSetOrganization(projectId: string, body: { userIds: string[]; slot: ProjectOrganizationSlot | null }) {
+  return apiPost<{ updated: number; slot: ProjectOrganizationSlot | null }>(`/projects/${projectId}/organizations/members/bulk`, body);
+}
+
 export function removeOrganizationMember(projectId: string, userId: string) {
   return apiDelete<{ message: string }>(`/projects/${projectId}/organizations/members/${userId}`);
 }
@@ -198,6 +208,8 @@ export interface ProjectMember {
   firstName?: string;
   lastName?: string;
   email?: string;
+  /** The person's company-wide position (GET /projects/:id/members). */
+  companyRole?: string;
 }
 
 // Everyone who can be assigned work on the project: members, all-projects management roles and

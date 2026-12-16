@@ -66,6 +66,9 @@ export const COMPANY_ROLES = [
   'technical_manager',
   'bim_coordinator',
   'technical_coordinator',
+  'architectural_bim_coordinator',
+  'mechanical_engineer_general',
+  'senior_mechanical_engineer_general',
   'materials_engineer',
   'qaqc_engineer',
   'qaqc_inspector',
@@ -469,6 +472,9 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   technical_manager: 25,
   bim_coordinator: 25,
   technical_coordinator: 25,
+  architectural_bim_coordinator: 25,
+  mechanical_engineer_general: 25,
+  senior_mechanical_engineer_general: 25,
   materials_engineer: 25,
   qaqc_engineer: 25,
   qaqc_inspector: 25,
@@ -769,6 +775,9 @@ export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   technical_manager: 'engineering_team',
   bim_coordinator: 'engineering_team',
   technical_coordinator: 'engineering_team',
+  architectural_bim_coordinator: 'engineering_team',
+  mechanical_engineer_general: 'engineering_team',
+  senior_mechanical_engineer_general: 'engineering_team',
   materials_engineer: 'engineering_team',
   qaqc_engineer: 'qaqc_team',
   qaqc_inspector: 'qaqc_team',
@@ -1172,8 +1181,8 @@ export const COMPANY_ROLE_PICKER_GROUPS: readonly { id: string; label: string; r
   { id: 'construction_team', label: 'Construction Team', roles: ['project_director', 'project_manager', 'construction_manager', 'planning_manager', 'senior_planning_engineer', 'planning_engineer', 'senior_project_engineer', 'project_engineer', 'senior_noc_engineer', 'noc_engineer'] },
   { id: 'eng_architecture', label: 'Engineering – Architecture', roles: ['senior_architect', 'architect', 'architectural_draftsman'] },
   { id: 'eng_civil', label: 'Engineering – Civil & Structural', roles: ['senior_civil_engineer', 'civil_engineer', 'senior_structural_engineer', 'structural_engineer', 'senior_geotechnical_engineer', 'geotechnical_engineer', 'land_surveyor', 'civil_draftsman'] },
-  { id: 'eng_mep', label: 'Engineering – MEP', roles: ['senior_mechanical_engineer', 'mechanical_engineer', 'senior_electrical_engineer', 'electrical_engineer', 'senior_plumbing_engineer', 'plumbing_engineer', 'senior_fire_fighting_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman'] },
-  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'technical_coordinator', 'bim_manager', 'bim_lead', 'bim_coordinator', 'civil_bim_coordinator', 'architectural_bim_modeler', 'civil_bim_modeler', 'mep_bim_modeler', 'senior_materials_engineer', 'materials_engineer', 'senior_sustainability_engineer', 'sustainability_engineer'] },
+  { id: 'eng_mep', label: 'Engineering – MEP', roles: ['senior_mechanical_engineer', 'mechanical_engineer', 'senior_mechanical_engineer_general', 'mechanical_engineer_general', 'senior_electrical_engineer', 'electrical_engineer', 'senior_plumbing_engineer', 'plumbing_engineer', 'senior_fire_fighting_engineer', 'fire_fighting_engineer', 'mep_coordinator', 'mep_draftsman'] },
+  { id: 'eng_bim', label: 'Engineering – BIM & Technical', roles: ['technical_manager', 'technical_coordinator', 'bim_manager', 'bim_lead', 'bim_coordinator', 'civil_bim_coordinator', 'architectural_bim_coordinator', 'architectural_bim_modeler', 'civil_bim_modeler', 'mep_bim_modeler', 'senior_materials_engineer', 'materials_engineer', 'senior_sustainability_engineer', 'sustainability_engineer'] },
   { id: 'qaqc_team', label: 'QA/QC Team', roles: ['qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector'] },
   { id: 'document_control', label: 'Document Control', roles: ['project_document_controller', 'project_admin', 'document_control_assistant'] },
   { id: 'view_only', label: 'Client / Employer', roles: ['client_project_director', 'client_project_manager', 'development_manager', 'client_planning_manager', 'senior_client_planning_engineer', 'client_planning_engineer', 'client_representative', 'senior_client_civil_engineer', 'client_civil_engineer', 'senior_client_mep_engineer', 'client_mep_engineer', 'client_contracts_manager', 'client_document_controller', 'client_facility_manager'] },
@@ -1206,3 +1215,12 @@ export const PARTY_PICKER_GROUP_IDS = ['construction_team', 'view_only', 'pmc', 
 export const SUBCONTRACTOR_COMPANY_ROLES: readonly CompanyRole[] = COMPANY_ROLES.filter(
   (r) => COMPANY_ROLE_TO_ORG_CATEGORY[r] === 'subcontractor',
 );
+
+/**
+ * Task delegation: Draftsmen and BIM Modelers (every discipline, contractor or subcontractor side) receive tasks but
+ * cannot assign them to other people. Every other position can.
+ */
+export function canDelegateTasks(role: string | null | undefined): boolean {
+  if (!role) return false;
+  return !/(draftsman|modeler)$/.test(role);
+}
