@@ -33,6 +33,7 @@ import { Listbox } from '../components/ui/Listbox';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { RecordList, RecordRow } from '../components/ui/RecordRow';
 import { Menu } from '../components/ui/Menu';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 type QuickFilter = 'all' | 'overdue' | 'critical' | 'mine';
 type View = QuickFilter | 'resolved';
@@ -50,6 +51,7 @@ export default function IssuesPage() {
   const [priority, setPriority] = useState('');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const desktop = useMediaQuery(DESKTOP_QUERY);
@@ -93,9 +95,9 @@ export default function IssuesPage() {
     enabled: Boolean(projectId),
   });
 
-  const [page, setPage] = usePage(['issues', projectId, status, priority, quickFilter, search, assignedTo, discipline, dateFrom, dateTo]);
+  const [page, setPage] = usePage(['issues', projectId, status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo]);
   const issuesQuery = useQuery({
-    queryKey: ['issues', projectId, status, priority, quickFilter, search, assignedTo, discipline, dateFrom, dateTo, page],
+    queryKey: ['issues', projectId, status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo, page],
     queryFn: () =>
       listIssues(projectId!, {
         page, perPage: 100,
@@ -103,7 +105,7 @@ export default function IssuesPage() {
         priority: priority || (quickFilter === 'critical' ? 'critical' : undefined),
         overdue: quickFilter === 'overdue' ? true : undefined,
         myIssues: quickFilter === 'mine' ? true : undefined,
-        search: search || undefined,
+        search: debouncedSearch || undefined,
         assignedTo: assignedTo || undefined,
         discipline: discipline || undefined,
         dateFrom: dateFrom ? new Date(dateFrom).toISOString() : undefined,

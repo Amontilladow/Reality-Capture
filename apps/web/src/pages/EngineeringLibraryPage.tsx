@@ -18,6 +18,7 @@ import {
 import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
 import { detectFileKind } from '../components/file-viewer/fileKind';
 import { ShareQrModal } from '../components/qr/ShareQrModal';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.rtf,.odt,.ods,.odp,.epub,.png,.jpg,.jpeg,.webp,.gif,.dwg,.dxf,.ifc,.zip';
 const parseTags = (s: string) => s.split(',').map((t) => t.trim()).filter(Boolean);
@@ -27,6 +28,7 @@ const ext = (name: string) => (name.includes('.') ? name.split('.').pop()!.toUpp
 export default function EngineeringLibraryPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [categoryId, setCategoryId] = useState('');
   const [tag, setTag] = useState('');
   const [showDeleted, setShowDeleted] = useState(false);
@@ -48,10 +50,10 @@ export default function EngineeringLibraryPage() {
   const isOwner = owner.data?.isOwner === true;
   const categories = useQuery({ queryKey: ['library', 'categories'], queryFn: listLibraryCategories });
   const usage = useQuery({ queryKey: ['library', 'usage'], queryFn: getLibraryUsage });
-  const [page, setPage] = usePage(['library', search, categoryId, tag, showDeleted]);
+  const [page, setPage] = usePage(['library', debouncedSearch, categoryId, tag, showDeleted]);
   const docs = useQuery({
-    queryKey: ['library', 'documents', search, categoryId, tag, showDeleted, page],
-    queryFn: () => listLibraryDocuments({ search: search || undefined, categoryId: categoryId || undefined, tag: tag || undefined, includeDeleted: isOwner && showDeleted, page, perPage: 25 }),
+    queryKey: ['library', 'documents', debouncedSearch, categoryId, tag, showDeleted, page],
+    queryFn: () => listLibraryDocuments({ search: debouncedSearch || undefined, categoryId: categoryId || undefined, tag: tag || undefined, includeDeleted: isOwner && showDeleted, page, perPage: 25 }),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['library'] });
   const act = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onSuccess: refresh, onError: (e) => setError(apiErrorMessage(e)) });
