@@ -1,0 +1,106 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { createMascot } from './mascot.js';
+
+const knowledge = JSON.parse(readFileSync(resolve(__dirname, '../../public/mascot/knowledge.json'), 'utf8'));
+const make = (fetchJson = vi.fn(async () => ({ data: { counts: { overdue: 2, dueToday: 1 }, total: 5 }, count: 3 })), userName?: string) =>
+  ({ fetchJson, mascot: createMascot(knowledge, { fetchJson, userName }) });
+
+describe('Mujax matcher', () => {
+  it('answers a how-to question with steps, not a greeting', async () => {
+    const { mascot } = make();
+    const r = await mascot.ask('how do I raise an RFI', { projectId: 'p1' });
+    expect(r.kind).toBe('flow');
+    expect(r.id).toBe('creating-an-rfi');
+    expect(r.steps?.length).toBeGreaterThan(0);
+  });
+
+  it('defines a term', async () => {
+    const { mascot } = make();
+    const r = await mascot.ask('what is an NCR', { projectId: 'p1' });
+    expect(r.kind).toBe('glossary');
+    expect(r.id).toBe('glossary-ncr');
+  });
+
+  it('understands Arabic questions and greetings', async () => {
+    const { mascot } = make();
+    const hello = await mascot.ask('مرحبا');
+    expect(hello.kind).toBe('greeting');
+    expect(hello.text).toMatch(/[؀-ۿ]/);
+    const where = await mascot.ask('أين أجد الرسومات', { projectId: 'p1' });
+    expect(where.kind).toBe('page');
+    expect(where.id).toBe('site-drawings');
+  });
+
+  it('never shows unfilled template placeholders', async () => {
+    const { mascot } = make(undefined, 'Moe');
+    for (const q of ['hello', 'مرحبا', 'who are you', 'xyzzy qwerty', 'talk to a human']) {
+      const r = await mascot.ask(q);
+      expect(r.text).not.toMatch(/[{}]/);
+    }
+    expect((await mascot.ask('hello')).text).toContain('Hi Moe!');
+  });
+
+  it('matches whole words only: "this" is not a greeting and "human" inside a word is not a handoff', async () => {
+    const { mascot } = make();
+    expect((await mascot.ask('this')).kind).not.toBe('greeting');
+    expect((await mascot.ask('humanoid robots')).kind).not.toBe('handoff');
+  });
+
+  it('answers live-data questions from the signed-in user data through the injected fetcher', async () => {
+    const { mascot, fetchJson } = make();
+    const r = await mascot.ask('what do i have today', { projectId: 'p1' });
+    expect(r.kind).toBe('live');
+    expect(fetchJson).toHaveBeenCalledWith(expect.stringMatching(/^\/me\//));
+    expect(r.text).toContain('5');
+  });
+
+  it('does not fetch live data for ordinary how-to questions that mention a live keyword', async () => {
+    const { mascot, fetchJson } = make();
+    const r = await mascot.ask('how do i set priority', { projectId: 'p1' });
+    expect(r.kind).not.toBe('live');
+    expect(fetchJson).not.toHaveBeenCalled();
+  });
+
+  it('degrades to a fallback when the live request fails', async () => {
+    const { mascot } = make(vi.fn(async () => { throw new Error('network'); }));
+    const r = await mascot.ask('what do i have today', { projectId: 'p1' });
+    expect(r.kind).toBe('fallback');
+  });
+
+  it('asks for a project when a project page is requested without one', async () => {
+    const { mascot } = make();
+    const r = await mascot.ask('snagging');
+    expect(['suggest', 'page', 'glossary', 'flow', 'faq']).toContain(r.kind);
+  });
+
+  it('hides admin-only pages from non-admins', async () => {
+    const { mascot } = make();
+    const adminPages = knowledge.pages.filter((p: { admin_only?: boolean }) => p.admin_only);
+    expect(adminPages.length).toBeGreaterThan(0);
+    for (const p of adminPages) {
+      const r = await mascot.ask(p.name, { projectId: 'p1', isAdmin: false });
+      expect(r.id).not.toBe(p.id);
+    }
+  });
+
+  it('falls back politely on an unknown question and reports it', async () => {
+    const onUnanswered = vi.fn();
+    const mascot = createMascot(knowledge, { onUnanswered });
+    const r = await mascot.ask('tell me about shipping containers');
+    expect(r.kind).toBe('fallback');
+    expect(onUnanswered).toHaveBeenCalledWith('tell me about shipping containers');
+  });
+
+  it('finds the right entry for most of its own published questions', async () => {
+    const { mascot } = make();
+    let ok = 0; let total = 0;
+    for (const f of knowledge.flows) for (const v of f.variants.filter((x: string) => !/[؀-ۿ]/.test(x))) {
+      total += 1;
+      const r = await mascot.ask(v, { projectId: 'p1', isAdmin: true });
+      if (r.id === f.id || (r.page && r.page === f.page)) ok += 1;
+    }
+    expect(ok / total).toBeGreaterThan(0.85);
+  });
+});

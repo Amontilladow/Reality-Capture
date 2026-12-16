@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { http } from '../../lib/api';
 import { createMascot } from '../../lib/mascot.js';
+import type { MascotResult } from '../../lib/mascot.js';
 
 type MascotState = 'idle' | 'thinking' | 'working' | 'done' | 'error';
 type Expression = 'idle' | 'happy' | 'love' | 'wow' | 'sleepy' | 'think' | 'error' | 'dizzy' | 'angry' | 'wink' | 'star' | 'loading' | 'success' | 'cry' | 'meh' | 'focus';
@@ -11,13 +12,6 @@ type Move = 'idle' | 'hop' | 'spin' | 'squish' | 'dance' | 'sleep';
 
 type MascotEventDetail = { state?: MascotState; message?: string };
 
-const expressions: Expression[] = ['idle', 'happy', 'love', 'wow', 'sleepy', 'think', 'error', 'dizzy', 'angry', 'wink', 'star', 'loading', 'success', 'cry', 'meh', 'focus'];
-const outfits: { value: Outfit; label: string }[] = [
-  { value: 'none', label: 'No outfit' }, { value: 'party', label: 'Party hat' },
-  { value: 'grad', label: 'Graduation cap' }, { value: 'phones', label: 'Headphones' },
-  { value: 'crown', label: 'Crown' }, { value: 'beanie', label: 'Beanie' }, { value: 'chef', label: 'Chef hat' },
-];
-const moves: Move[] = ['idle', 'hop', 'spin', 'squish', 'dance', 'sleep'];
 const stateCopy: Record<MascotState, string> = {
   idle: 'Ready when you are', thinking: 'Thinking through it…', working: 'On it. Getting things done.', done: 'All done. Nice work!', error: 'Something needs attention.',
 };
@@ -77,13 +71,11 @@ export function M4OSMascot() {
   const navigate = useNavigate();
   const [mascot, setMascot] = useState<ReturnType<typeof createMascot> | null>(null);
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<any>(null);
+  const [answer, setAnswer] = useState<MascotResult | null>(null);
   const [asking, setAsking] = useState(false);
   const [state, setState] = useState<MascotState>('idle');
   const [message, setMessage] = useState(stateCopy.idle);
   const [expression, setExpression] = useState<Expression>('idle');
-  const [outfit, setOutfit] = useState<Outfit>('none');
-  const [move, setMove] = useState<Move>('idle');
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -95,10 +87,9 @@ export function M4OSMascot() {
         setMascot(createMascot(knowledge, {
           userName: user?.firstName,
           fetchJson: (path: string) => http.get(path).then((response) => response.data),
-          onUnanswered: (text: string) => console.info('[Mujax] unanswered:', text),
         }));
       })
-      .catch((error) => console.warn('[Mujax] Could not load knowledge base', error));
+      .catch(() => { /* The assistant stays disabled ("Loading…") if the answers file cannot be loaded. */ });
     return () => { active = false; };
   }, [user?.firstName]);
 
@@ -116,13 +107,10 @@ export function M4OSMascot() {
     return () => window.removeEventListener('m4os:mascot-state', onMascotState);
   }, []);
 
-  useEffect(() => {
-    if (state === 'idle') setExpression('idle');
-  }, [state]);
-  async function askMujax(value = question) {
-    const text = value.trim();
+  async function askMujax() {
+    const text = question.trim();
     if (!text || !mascot) return;
-    setQuestion(text); setAsking(true); setAnswer(null); setState('thinking'); setExpression('think');
+    setAsking(true); setAnswer(null); setState('thinking'); setExpression('think');
     try {
       const result = await mascot.ask(text, { projectId, isAdmin: user?.companyRole === 'super_admin', page: location.pathname });
       setAnswer(result); setState('done'); setExpression('happy');
@@ -131,69 +119,64 @@ export function M4OSMascot() {
       setState('error'); setExpression('error');
     } finally { setAsking(false); }
   }
+
   function openMascotItem(id: string) {
     const target = mascot?.open(id, { projectId });
-    if (target?.url) navigate(target.url);
+    if (target?.url) { navigate(target.url); setOpen(false); }
   }
 
+  function go(path: string) { navigate(path); setOpen(false); }
+
+  const rtl = /[\u0600-\u06ff]/.test(answer?.text || '');
+
   return (
-    <div className="m4os-mascot-root" data-testid="m4os-mascot">
+    <div className="m4os-mascot-root fixed right-4 bottom-36 md:bottom-20 z-40 flex flex-col items-end" data-testid="m4os-mascot">
       {open && (
-        <section className="m4os-mascot-panel" aria-label="Mujax assistant">
-          <div className="m4os-mascot-panel-head">
-            <div><strong>Mujax</strong><span>M4OS guide · English / العربية</span></div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close Mujax panel">×</button>
+        <section className="panel tick-frame bg-base-800 w-80 max-w-[calc(100vw-2rem)] mb-2 p-4 flex flex-col gap-2 shadow-xl" aria-label="Mujax assistant">
+          <div className="flex items-center justify-between">
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-ink-100">Mujax</div>
+              <div className="text-xs text-ink-500">M4OS guide · English / العربية</div>
+            </div>
+            <button type="button" className="btn-ghost" onClick={() => setOpen(false)} aria-label="Close Mujax panel">×</button>
           </div>
-          <p className="m4os-mascot-message" aria-live="polite">{message}</p>
-          <form className="m4os-mujax-ask" onSubmit={(event) => { event.preventDefault(); void askMujax(); }}>
-            <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={mascot ? 'Ask Mujax about M4OS…' : 'Loading Mujax knowledge…'} disabled={!mascot || asking} aria-label="Ask Mujax" />
-            <button type="submit" disabled={!mascot || asking || !question.trim()}>{asking ? '…' : 'Ask'}</button>
+          <p className="text-xs text-ink-500" aria-live="polite">{message}</p>
+          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void askMujax(); }}>
+            <input
+              className="field-input min-w-0 flex-1"
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder={mascot ? 'Ask about M4OS…' : 'Loading…'}
+              disabled={!mascot || asking}
+              aria-label="Ask Mujax"
+            />
+            <button type="submit" className="btn-primary" disabled={!mascot || asking || !question.trim()}>{asking ? '…' : 'Ask'}</button>
           </form>
-          {answer && <div className="m4os-mujax-answer" dir={/[\u0600-\u06ff]/.test(answer.text || '') ? 'rtl' : 'auto'}>
-            <strong>{answer.title || answer.kind}</strong><p>{answer.text}</p>
-            {answer.steps?.length > 0 && <ol>{answer.steps.map((step: string, index: number) => <li key={index}>{step}</li>)}</ol>}
-            {answer.watchOut?.map((item: string, index: number) => <p key={index}>Note: {item}</p>)}
-            {answer.link && <button type="button" onClick={() => navigate(answer.link)}>Open in M4OS</button>}
-            {answer.helpLink && <button type="button" onClick={() => navigate(answer.helpLink)}>Help Centre</button>}
-            {answer.suggestions?.map((item: any) => <button type="button" key={item.id} onClick={() => openMascotItem(item.id)}>{item.label}</button>)}
-          </div>}
-          <label>Expression<select value={expression} onChange={(e) => setExpression(e.target.value as Expression)}>{expressions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-          <label>Outfit<select value={outfit} onChange={(e) => setOutfit(e.target.value as Outfit)}>{outfits.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-          <label>Animation<select value={move} onChange={(e) => setMove(e.target.value as Move)}>{moves.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-          <div className="m4os-mascot-actions">
-            <button type="button" onClick={() => { setState('thinking'); setExpression('think'); setMessage(stateCopy.thinking); }}>Thinking</button>
-            <button type="button" onClick={() => { setState('done'); setExpression('success'); setMessage(stateCopy.done); setMove('hop'); }}>Celebrate</button>
-            <button type="button" onClick={() => { setState('idle'); setExpression('idle'); setMessage(stateCopy.idle); setMove('idle'); }}>Reset</button>
-          </div>
-          <small>App integrations can control Mujax with the <code>m4os:mascot-state</code> browser event.</small>
+          {answer && (
+            <div className="max-h-64 overflow-y-auto border border-base-600 p-2 text-xs text-ink-100 flex flex-col gap-2" dir={rtl ? 'rtl' : 'auto'} data-testid="mujax-answer">
+              {answer.title && <strong>{answer.title}</strong>}
+              <p>{answer.text}</p>
+              {answer.steps && answer.steps.length > 0 && <ol className="list-decimal ps-4 flex flex-col gap-2">{answer.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}
+              {answer.watchOut?.map((item, index) => <p key={index} className="text-ink-500">Note: {item}</p>)}
+              <div className="flex flex-wrap gap-2">
+                {answer.link && <button type="button" className="btn-secondary" onClick={() => go(answer.link as string)}>Open in M4OS</button>}
+                {answer.helpLink && <button type="button" className="btn-secondary" onClick={() => go(answer.helpLink as string)}>Help Centre</button>}
+                {answer.suggestions?.map((item) => <button type="button" className="btn-secondary" key={item.id} onClick={() => openMascotItem(item.id)}>{item.label}</button>)}
+              </div>
+            </div>
+          )}
         </section>
       )}
-      <button type="button" className="m4os-mascot-trigger" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? 'Close Mujax assistant' : 'Open Mujax assistant'}>
-        <span className="m4os-mascot-avatar"><BoltArt expression={expression} outfit={outfit} move={move}/></span>
-        <span className="m4os-mascot-status"><strong>Mujax</strong><small>{state}</small></span>
-        <span className={`m4os-mascot-indicator is-${state}`} />
+      <button type="button" className="m4os-mascot-trigger panel bg-base-800 flex items-center gap-2 p-2 pe-4 rounded-full shadow-xl" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? 'Close Mujax assistant' : 'Open Mujax assistant'}>
+        <span className="m4os-mascot-avatar"><BoltArt expression={expression} outfit="none" move="idle" /></span>
+        <span className="flex flex-col text-start"><strong className="text-xs text-ink-100">Mujax</strong><small className="text-xs text-ink-500 capitalize">{state}</small></span>
       </button>
       <style>{`
-        .m4os-mascot-root{position:fixed;right:20px;bottom:82px;z-index:70;font-family:inherit;color:#e2e8f0}
-        .m4os-mascot-trigger{display:flex;align-items:center;gap:10px;padding:7px 13px 7px 7px;border:1px solid rgba(148,163,184,.24);border-radius:999px;background:rgba(15,23,42,.94);box-shadow:0 12px 36px rgba(2,6,23,.38);backdrop-filter:blur(16px);color:inherit;cursor:pointer;transition:transform .2s,border-color .2s}
-        .m4os-mascot-trigger:hover{transform:translateY(-2px);border-color:rgba(45,212,191,.55)}
         .m4os-mascot-avatar{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 30%,#24435a,#101c2d 72%);overflow:hidden}
         .m4os-bolt-art{width:49px;height:54px;overflow:visible;transform-origin:50% 90%}
-        .m4os-mascot-status{display:grid;text-align:left;gap:1px}.m4os-mascot-status strong{font-size:12px;letter-spacing:.02em}.m4os-mascot-status small{font-size:10px;color:#94a3b8;text-transform:capitalize}
-        .m4os-mascot-indicator{width:7px;height:7px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 10px currentColor}
-        .m4os-mascot-indicator.is-thinking,.m4os-mascot-indicator.is-working{background:#fbbf24}.m4os-mascot-indicator.is-done{background:#4ade80}.m4os-mascot-indicator.is-error{background:#fb7185}
-        .m4os-mascot-panel{position:absolute;right:0;bottom:66px;width:min(300px,calc(100vw - 32px));padding:16px;border:1px solid rgba(148,163,184,.22);border-radius:18px;background:rgba(12,20,34,.98);box-shadow:0 18px 50px rgba(2,6,23,.5);display:grid;gap:12px}
-        .m4os-mascot-panel-head{display:flex;justify-content:space-between;align-items:center}.m4os-mascot-panel-head div{display:grid;gap:2px}.m4os-mascot-panel-head strong{font-size:15px}.m4os-mascot-panel-head span,.m4os-mascot-panel small{font-size:10px;color:#94a3b8}.m4os-mascot-panel-head button{font-size:22px;color:#94a3b8;padding:0 5px}
-        .m4os-mascot-message{margin:0;padding:10px 12px;border-radius:10px;background:rgba(45,212,191,.08);color:#cbd5e1;font-size:12px}
-        .m4os-mascot-panel label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;color:#cbd5e1;text-transform:capitalize}
-        .m4os-mascot-panel select{width:145px;padding:7px 9px;border:1px solid #334155;border-radius:8px;background:#172338;color:#e2e8f0;font:inherit;text-transform:capitalize}
-        .m4os-mascot-actions{display:flex;gap:6px}.m4os-mascot-actions button{flex:1;padding:7px 4px;border:1px solid #334155;border-radius:8px;font-size:10px;color:#cbd5e1}.m4os-mascot-actions button:hover{background:#1e3a4b;border-color:#2dd4bf}
-        .m4os-mascot-panel code{color:#5eead4}
-        .m4os-mujax-ask{display:flex;gap:6px}.m4os-mujax-ask input{min-width:0;flex:1;padding:9px 10px;border:1px solid #334155;border-radius:9px;background:#172338;color:#e2e8f0;font:inherit;font-size:12px}.m4os-mujax-ask button,.m4os-mujax-answer button{padding:8px 10px;border:1px solid #2dd4bf66;border-radius:8px;color:#99f6e4;font-size:11px}.m4os-mujax-answer{max-height:260px;overflow:auto;padding:10px;border:1px solid #334155;border-radius:10px;background:#101c2d;font-size:12px;line-height:1.55}.m4os-mujax-answer p{margin:5px 0}.m4os-mujax-answer ol{padding-left:20px;margin:8px 0}.m4os-mujax-answer li{margin:4px 0}.m4os-mujax-answer button{margin:6px 5px 0 0}
-        .m4os-move-idle{animation:m4os-bolt-sway 3.4s ease-in-out infinite}.m4os-move-hop{animation:m4os-bolt-hop .8s cubic-bezier(.2,.8,.3,1) infinite}.m4os-move-spin{animation:m4os-bolt-spin 1.4s ease-in-out infinite}.m4os-move-squish{animation:m4os-bolt-squish 1s ease-in-out infinite}.m4os-move-dance{animation:m4os-bolt-dance .7s ease-in-out infinite alternate}.m4os-move-sleep{animation:m4os-bolt-sleep 3s ease-in-out infinite}
-        @keyframes m4os-bolt-sway{50%{transform:rotate(3deg) translateY(-2px)}}@keyframes m4os-bolt-hop{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-9px) scale(.96,1.05)}65%{transform:translateY(0) scale(1.06,.92)}}@keyframes m4os-bolt-spin{50%{transform:rotate(180deg)}}@keyframes m4os-bolt-squish{50%{transform:scale(1.12,.84)}}@keyframes m4os-bolt-dance{to{transform:rotate(-9deg) translateY(-3px)}}@keyframes m4os-bolt-sleep{50%{transform:rotate(-5deg) translateY(2px)}}
-        @media(max-width:640px){.m4os-mascot-root{right:12px;bottom:78px}.m4os-mascot-trigger{gap:7px;padding-right:10px}.m4os-mascot-avatar{width:42px;height:42px}.m4os-bolt-art{width:44px;height:49px}}
-        @media(prefers-reduced-motion:reduce){.m4os-mascot-root *,.m4os-mascot-root *:before,.m4os-mascot-root *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+        .m4os-move-idle{animation:m4os-bolt-sway 3.4s ease-in-out infinite}
+        @keyframes m4os-bolt-sway{50%{transform:rotate(3deg) translateY(-2px)}}
+        @media(prefers-reduced-motion:reduce){.m4os-mascot-root *{animation:none!important;transition:none!important}}
       `}</style>
     </div>
   );
