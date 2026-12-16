@@ -15,6 +15,7 @@ import {
   PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS,
 } from '../../lib/issue-constants';
 import { apiErrorMessage } from '../../lib/api';
+import { useToastStore } from '../../store/toast.store';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 
@@ -145,16 +146,27 @@ export function IssueFormModal({
       // the Captures tab), then link it to the new issue as evidence;
       // sequential, not parallel, so uploadProgress reflects real completion
       // and one failed upload doesn't race the others.
+      // The issue already exists at this point, so a failed photo must not look like a failed save (a retry
+      // would create a duplicate). Report it and let the form close; photos can be attached from the issue.
       if (photos.length > 0) {
         setUploadProgress({ done: 0, total: photos.length });
-        for (const { file } of photos) {
-          const capture = await uploadCapture(projectId, file, {
-            captureType: 'photo_standard',
-            locationId: place.locationId || undefined,
-            title: `Evidence: ${title.trim()}`,
-          });
-          await addEvidenceCapture(projectId, created.id, capture.id);
-          setUploadProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+        let attached = 0;
+        try {
+          for (const { file } of photos) {
+            const capture = await uploadCapture(projectId, file, {
+              captureType: 'photo_standard',
+              locationId: place.locationId || undefined,
+              title: `Evidence: ${title.trim()}`,
+            });
+            await addEvidenceCapture(projectId, created.id, capture.id);
+            attached += 1;
+            setUploadProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+          }
+        } catch (err) {
+          useToastStore.getState().show(
+            `Issue saved, but ${photos.length - attached} of ${photos.length} photo(s) could not be attached: ${apiErrorMessage(err)} Open the issue to add them.`,
+            'danger',
+          );
         }
       }
 
