@@ -76,7 +76,7 @@ export default function RemoteDesktopPage() {
             <p className="text-xs text-ink-500">Addresses live in this browser only. Do not save the access token or a password here.</p>
           </div>
 
-          <div className="panel p-4 space-y-3">
+          <div className="panel p-4 space-y-4">
             <p className="text-sm font-medium text-ink-100">Set up</p>
             <ol className="list-decimal pl-4 text-xs text-ink-300 space-y-2">
               <li>Get approval from IT before installing it on a company PC.</li>
