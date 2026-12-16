@@ -443,7 +443,7 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
   // reads as part of the header block instead of a disconnected block off
   // to the right past a wide empty column.
   const orgsBySlot = new Map((extras?.organizations ?? []).map((o) => [o.slot, o]));
-  const LOGO_STRIP_COLS = [1, 2, 3, 4, 5]; // 0-indexed: B, C, D, E, F
+  const LOGO_STRIP_COLS = [1, 2, 3, 4, 5, 6]; // 0-indexed: B-G (one per organization slot, Supervision Consultant last)
   const ICON_PX = 26;
   const logoImageRow = sheet.addRow(['']);
   logoImageRow.height = 28;
