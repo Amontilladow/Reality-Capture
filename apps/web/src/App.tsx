@@ -99,6 +99,9 @@ const SiteDrawingHubPage = lazy(() => import('./pages/SiteDrawingHubPage'));
 const GisPrepPage = lazy(() => import('./pages/GisPrepPage'));
 const ScanSharePage = lazy(() => import('./pages/ScanSharePage'));
 const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
+const MeetingsPage = lazy(() => import('./pages/MeetingsPage'));
+const MeetingDetailPage = lazy(() => import('./pages/MeetingDetailPage'));
+const GuestMeetingPage = lazy(() => import('./pages/GuestMeetingPage'));
 
 function RouteLoading() {
   return (
@@ -168,6 +171,7 @@ export default function App() {
         <Route path="/rfi/external/:token" element={<RfiExternalPage />} />
         {/* Share-link / QR code landing page; opens without an account for "anyone with the link" links. */}
         <Route path="/q/:token" element={<QrLinkPage />} />
+        <Route path="/m/:token" element={<GuestMeetingPage />} />
         <Route path="/progress-report/:token" element={<ProgressReportExternalPage />} />
         <Route path="/documents/external/:token" element={<DocumentExternalPage />} />
 
@@ -252,6 +256,8 @@ export default function App() {
             <Route path="/projects/:projectId/gis-prep" element={<GisPrepPage />} />
             <Route path="/projects/:projectId/scan" element={<ScanSharePage />} />
             <Route path="/projects/:projectId/script" element={<ScriptReaderPage />} />
+            <Route path="/projects/:projectId/meetings" element={<MeetingsPage />} />
+            <Route path="/projects/:projectId/meetings/:meetingId" element={<MeetingDetailPage />} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
           </Route>
         </Route>
