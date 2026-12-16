@@ -231,7 +231,7 @@ export class WorkspaceService {
         type: 'task_assigned',
         title: `Task assigned to you: ${task.title as string}`,
         body: task.dueDate ? `Due ${task.dueDate as string}` : null,
-        resourceType: 'task',
+        resourceType: 'user_task',
         resourceId: task.id as string,
         projectId: (task.projectId as string | null) ?? null,
         createdBy: assignerId,

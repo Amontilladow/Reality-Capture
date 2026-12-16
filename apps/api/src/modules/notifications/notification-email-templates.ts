@@ -1,3 +1,4 @@
+import { notificationRoute } from '@engineeringos/types';
 import type { NotificationCategory, NotificationPriority } from './notifications.service';
 
 export interface NotificationEmailContent {
@@ -13,22 +14,45 @@ export interface NotificationEmailContent {
   link?: { url: string; label: string } | null;
 }
 
-// Address of the exact record a notification is about, or null when the type has no direct page.
-// The web app sends a signed-out visitor to sign in first and then back to this address, and the
-// page itself enforces project access, so the link grants nothing by itself. Issues only for now;
-// add a case here, not a fallback guess, when another record type needs a link.
+// The button text for each record type a notification can be about.
+const VIEW_LABEL: Record<string, string> = {
+  issue: 'View Issue',
+  rfi: 'View RFI',
+  snag_item: 'View Snag',
+  qaqc_record: 'View QA/QC Record',
+  submittal: 'View Submittal',
+  site_drawing: 'View Drawing',
+  site_drawing_import_batch: 'View Drawing Register',
+  site_drawing_sync: 'View Drawing Register',
+  user_task: 'View Task',
+  request: 'View Request',
+};
+
+// Address of the page a notification is about. Every email gets one: the exact record where the app has a page
+// for it (the same address the in-app bell opens, from notificationRoute, so the two never disagree), otherwise
+// the Notifications page. The web app sends a signed-out visitor to sign in first and then back to this address,
+// and the page itself enforces project access, so the link grants nothing by itself. Null only when the
+// frontend address is not configured.
+// QA/QC records open on their own page when the record type is known (it is looked up with the notification).
 export function buildRecordUrl(
   frontendUrl: string | undefined,
   resourceType: string | null | undefined,
   projectId: string | null | undefined,
   resourceId: string | null | undefined,
+  recordType?: string | null,
 ): { url: string; label: string } | null {
-  if (!frontendUrl || !projectId || !resourceId) return null;
+  if (!frontendUrl) return null;
   const base = frontendUrl.replace(/\/+$/, '');
-  if (resourceType === 'issue') {
-    return { url: `${base}/projects/${encodeURIComponent(projectId)}/issues?issueId=${encodeURIComponent(resourceId)}`, label: 'View Issue' };
+  let route: string | null = null;
+  if (resourceType === 'qaqc_record' && projectId && resourceId && recordType) {
+    route = `/projects/${projectId}/qaqc/${recordType}/${resourceId}`;
+  } else if (resourceType && resourceId) {
+    route = notificationRoute(resourceType, projectId ?? '', resourceId);
   }
-  return null;
+  if (!route) return { url: `${base}/notifications`, label: 'Open Notifications' };
+  // Ids are UUIDs, so escaping only matters for a hostile value; encode the path/query parts without touching the separators.
+  const safe = route.replace(/[^A-Za-z0-9\-._~/?=&]/g, (c) => encodeURIComponent(c));
+  return { url: `${base}${safe}`, label: VIEW_LABEL[resourceType ?? ''] ?? 'View in RealityCapture' };
 }
 
 const PRIORITY_LABEL: Record<NotificationPriority, string> = {
