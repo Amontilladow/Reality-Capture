@@ -69,7 +69,7 @@ export const DRAWING_UPDATE_STATUS_LABELS: Record<RfiImpactLevel, string> = {
   tbd: 'TBC (Subject to Time/Cost Approval)',
 };
 
-// Five named stakeholder organization slots, one per project, each with its
+// Six named stakeholder organization slots, one per project, each with its
 // own logo for the RFI PDF header (project_organizations table).
 export const PROJECT_ORGANIZATION_SLOTS = [
   'client',
@@ -77,6 +77,7 @@ export const PROJECT_ORGANIZATION_SLOTS = [
   'ldc',
   'main_contractor',
   'subcontractor',
+  'supervision',
 ] as const;
 
 export type ProjectOrganizationSlot = typeof PROJECT_ORGANIZATION_SLOTS[number];
@@ -87,6 +88,7 @@ export const PROJECT_ORGANIZATION_SLOT_LABELS: Record<ProjectOrganizationSlot, s
   ldc: 'Lead Design Consultant',
   main_contractor: 'Main Contractor',
   subcontractor: 'Subcontractor',
+  supervision: 'Supervision Consultant',
 };
 
 // rfi_attachments.kind; which side of the record the file belongs to.

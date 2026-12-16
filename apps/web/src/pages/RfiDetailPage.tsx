@@ -1333,7 +1333,7 @@ function OrganizationSlotRow({ projectId, canEdit }: { projectId: string; canEdi
   return (
     <MobileFold title="Project organizations" summary={configured ? undefined : 'No logos added yet'}>
     <section className="panel tick-frame p-4">
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
         {PROJECT_ORGANIZATION_SLOTS.map((slot) => {
           const org = bySlot.get(slot);
           const isUploading = logoMutation.isPending && logoMutation.variables?.slot === slot;
