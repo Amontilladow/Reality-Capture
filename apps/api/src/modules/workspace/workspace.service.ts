@@ -1,9 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { rankItems, localNow, isValidTimeZone, dayDiff, zonedMidnightUtc, type WorkItem, type Priority } from './priority-rules';
 import { CalendarIntegrationService, CALENDAR_PROVIDERS, type CalendarProvider } from '../workforce/calendar-integration/calendar-integration.service';
+import { canDelegateTasks } from '@engineeringos/types';
+import { NotificationsService } from '../notifications/notifications.service';
 import { nextDueDate, resetSteps, type RepeatRule, type TaskStep } from './task-repeat-rules';
 import type { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto } from './dto/workspace.dto';
 
@@ -80,6 +82,7 @@ export class WorkspaceService {
     private readonly db: DatabaseService,
     @Optional() private readonly calendars?: CalendarIntegrationService,
     @Optional() private readonly projectAccess?: ProjectAccessService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   // ── Connected calendars (Google / Outlook) ───────────────────────────────
@@ -194,10 +197,13 @@ export class WorkspaceService {
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
              t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
-             t.color, t.pinned, t.remind_minutes, t.repeat_rule, t.steps, t.source_url
+             t.color, t.pinned, t.remind_minutes, t.repeat_rule, t.steps, t.source_url,
+             (t.user_id = ${userId}) AS mine, t.user_id AS assignee_id, TRIM(au.first_name || ' ' || au.last_name) AS assignee_name, t.assigned_by AS assigned_by_id, TRIM(bu.first_name || ' ' || bu.last_name) AS assigned_by_name
       FROM user_tasks t
       LEFT JOIN projects p ON p.id = t.project_id
-      WHERE t.company_id = ${companyId} AND t.user_id = ${userId}
+      LEFT JOIN users au ON au.id = t.user_id
+      LEFT JOIN users bu ON bu.id = t.assigned_by
+      WHERE t.company_id = ${companyId} AND (t.user_id = ${userId} OR t.assigned_by = ${userId})
         AND (${q.status ?? null}::text IS NULL OR t.status = ${q.status ?? null})
         AND (${q.kind ?? null}::text IS NULL OR t.kind = ${q.kind ?? null})
         AND (${q.projectId ?? null}::uuid IS NULL OR t.project_id = ${q.projectId ?? null})
@@ -206,31 +212,78 @@ export class WorkspaceService {
     `);
   }
 
-  async createTask(companyId: string, userId: string, dto: CreateUserTaskDto) {
-    return this.db.withTenant(companyId, async (sql) => {
+  /** Who may be given a task by the caller: not another company, not an inactive user, and (when the task is on a project) only someone who can work on that project. */
+  private async assertCanDelegateTo(sql: TransactionSql, companyId: string, callerId: string, callerRole: string | undefined, assigneeId: string, projectId: string | null | undefined) {
+    if (assigneeId === callerId) return;
+    if (!canDelegateTasks(callerRole)) throw new ForbiddenException({ code: 'TASK_DELEGATION_NOT_ALLOWED', message: 'Your position can receive tasks but cannot assign them to other people.' });
+    const [u] = await sql`SELECT 1 FROM users WHERE id = ${assigneeId} AND company_id = ${companyId} AND is_active = true`;
+    if (!u) throw new BadRequestException('The person you are assigning this task to was not found in your company.');
+    if (projectId && this.projectAccess && !(await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId))) {
+      throw new BadRequestException('That person is not on this project, so the task cannot be assigned to them.');
+    }
+  }
+
+  private async notifyAssigned(companyId: string, assignerId: string, assigneeId: string, task: Record<string, unknown>) {
+    if (!this.notifications || assigneeId === assignerId) return;
+    try {
+      await this.notifications.create(companyId, {
+        userId: assigneeId,
+        type: 'task_assigned',
+        title: `Task assigned to you: ${task.title as string}`,
+        body: task.dueDate ? `Due ${task.dueDate as string}` : null,
+        resourceType: 'task',
+        resourceId: task.id as string,
+        projectId: (task.projectId as string | null) ?? null,
+        createdBy: assignerId,
+      });
+    } catch (e) {
+      this.logger.warn(`Task assignment notification failed: ${(e as Error).message}`);
+    }
+  }
+
+  async createTask(companyId: string, userId: string, dto: CreateUserTaskDto, callerRole?: string) {
+    const assigneeId = dto.assigneeId && dto.assigneeId !== userId ? dto.assigneeId : userId;
+    const result = await this.db.withTenant(companyId, async (sql) => {
       if (dto.projectId) await this.assertProjectInCompany(sql, companyId, dto.projectId);
+      await this.assertCanDelegateTo(sql, companyId, userId, callerRole, assigneeId, dto.projectId);
       const status = dto.status ?? 'todo';
       const [row] = await sql`
         INSERT INTO user_tasks (company_id, user_id, project_id, kind, title, description, notes, due_date, due_time,
-                                priority, status, completed_at, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url)
-        VALUES (${companyId}, ${userId}, ${dto.projectId ?? null}, ${dto.kind ?? 'task'}, ${dto.title.trim()},
+                                priority, status, completed_at, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url, assigned_by)
+        VALUES (${companyId}, ${assigneeId}, ${dto.projectId ?? null}, ${dto.kind ?? 'task'}, ${dto.title.trim()},
                 ${dto.description ?? null}, ${dto.notes ?? null}, ${dto.dueDate ?? null}, ${dto.dueTime ?? null},
                 ${dto.priority ?? 'medium'}, ${status}, ${status === 'done' ? sql`NOW()` : null},
                 ${dto.linkedType ?? null}, ${dto.linkedId ?? null},
                 ${dto.color ?? null}, ${dto.pinned ?? false}, ${dto.remindMinutes ?? null},
-                ${dto.repeatRule ?? null}, ${sql.json((dto.steps ?? []) as never)}, ${dto.sourceUrl ?? null})
+                ${dto.repeatRule ?? null}, ${sql.json((dto.steps ?? []) as never)}, ${dto.sourceUrl ?? null}, ${assigneeId === userId ? null : userId})
         RETURNING id
       `;
       return this.getTask(sql, companyId, userId, row.id);
     });
+    if (assigneeId !== userId) await this.notifyAssigned(companyId, userId, assigneeId, result);
+    return result;
   }
 
-  async updateTask(companyId: string, userId: string, id: string, dto: UpdateUserTaskDto) {
+  async updateTask(companyId: string, userId: string, id: string, dto: UpdateUserTaskDto, callerRole?: string) {
     // Resolved before the transaction opens (it reads preferences on its own connection); only needed when ticking done.
     const tz = dto.status === 'done' ? await this.resolveTimeZone(companyId, userId) : 'UTC';
-    return this.db.withTenant(companyId, async (sql) => {
-      const before = await this.getTask(sql, companyId, userId, id); // 404 unless it is the caller's own
+    let reassignedTo: string | null = null;
+    const after = await this.db.withTenant(companyId, async (sql) => {
+      const before = await this.getTask(sql, companyId, userId, id); // 404 unless the caller owns it or delegated it
+      // A task someone else gave you can be worked (status, notes, steps, colour, pin) but not rewritten or handed on.
+      const receivedOnly = before.assigneeId === userId && before.assignedById && before.assignedById !== userId;
+      if (receivedOnly) {
+        const allowed = new Set(['status', 'notes', 'steps', 'color', 'pinned']);
+        const blocked = (Object.keys(dto) as (keyof UpdateUserTaskDto)[]).filter((k) => dto[k] !== undefined && !allowed.has(k));
+        if (blocked.length > 0) throw new ForbiddenException({ code: 'TASK_ASSIGNED_BY_OTHER', message: 'This task was assigned to you, so you can update its status, notes and steps, but only the person who assigned it can change the rest.' });
+      }
       if (dto.projectId) await this.assertProjectInCompany(sql, companyId, dto.projectId);
+      let newAssignee = before.assigneeId as string;
+      if (dto.assigneeId && dto.assigneeId !== before.assigneeId) {
+        await this.assertCanDelegateTo(sql, companyId, userId, callerRole, dto.assigneeId, (dto.projectId !== undefined ? dto.projectId : before.projectId) as string | null);
+        newAssignee = dto.assigneeId;
+        if (newAssignee !== userId) reassignedTo = newAssignee;
+      }
       // Sent fields only: the validated DTO declares every property, so an
       // omitted one is undefined (keep it), while null clears it.
       const has = (k: keyof UpdateUserTaskDto) => dto[k] !== undefined;
@@ -250,18 +303,23 @@ export class WorkspaceService {
           steps       = CASE WHEN ${has('steps')} THEN ${sql.json((dto.steps ?? []) as never)}::jsonb ELSE steps END,
           source_url  = CASE WHEN ${has('sourceUrl')} THEN ${dto.sourceUrl ?? null} ELSE source_url END,
           project_id  = CASE WHEN ${has('projectId')} THEN ${dto.projectId ?? null}::uuid ELSE project_id END,
+          user_id     = ${newAssignee}::uuid,
+          assigned_by = ${newAssignee === before.assigneeId ? (before.assignedById ?? null) : (newAssignee === userId ? null : (before.assignedById ?? userId))}::uuid,
+          reminded_for = CASE WHEN ${newAssignee !== before.assigneeId} THEN NULL ELSE reminded_for END,
           status      = CASE WHEN ${has('status')} THEN ${dto.status ?? 'todo'} ELSE status END,
           completed_at = CASE WHEN ${has('status')} THEN (CASE WHEN ${dto.status ?? null} = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END) ELSE completed_at END,
           updated_at  = NOW()
-        WHERE id = ${id} AND company_id = ${companyId} AND user_id = ${userId}
+        WHERE id = ${id} AND company_id = ${companyId} AND (user_id = ${userId} OR assigned_by = ${userId})
       `;
       const after = await this.getTask(sql, companyId, userId, id);
       // Ticking a repeating task done creates the next one (once: only on the change to done).
       if (before.status !== 'done' && after.status === 'done' && after.repeatRule && after.dueDate) {
-        await this.createNextOccurrence(sql, companyId, userId, after, localNow(tz).today);
+        await this.createNextOccurrence(sql, companyId, after.assigneeId as string, after, localNow(tz).today);
       }
       return after;
     });
+    if (reassignedTo) await this.notifyAssigned(companyId, userId, reassignedTo, after);
+    return after;
   }
 
   /** The follow-up copy of a repeating task: same details, next due date, back to "to do", steps unticked, reminder re-armed. */
@@ -269,18 +327,22 @@ export class WorkspaceService {
     const due = nextDueDate(t.dueDate as string, t.repeatRule as RepeatRule, today);
     await sql`
       INSERT INTO user_tasks (company_id, user_id, project_id, kind, title, description, notes, due_date, due_time,
-                              priority, status, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url)
+                              priority, status, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url, assigned_by)
       VALUES (${companyId}, ${userId}, ${(t.projectId as string | null) ?? null}, ${t.kind as string}, ${t.title as string}, ${(t.description as string | null) ?? null}, ${(t.notes as string | null) ?? null},
               ${due}::date, ${(t.dueTime as string | null) ?? null}::time, ${t.priority as string}, 'todo', ${(t.linkedType as string | null) ?? null}, ${(t.linkedId as string | null) ?? null},
-              ${(t.color as string | null) ?? null}, ${(t.pinned as boolean | null) ?? false}, ${(t.remindMinutes as number | null) ?? null}, ${t.repeatRule as string}, ${sql.json(resetSteps((t.steps ?? []) as TaskStep[]) as never)}, ${(t.sourceUrl as string | null) ?? null})
+              ${(t.color as string | null) ?? null}, ${(t.pinned as boolean | null) ?? false}, ${(t.remindMinutes as number | null) ?? null}, ${t.repeatRule as string}, ${sql.json(resetSteps((t.steps ?? []) as TaskStep[]) as never)}, ${(t.sourceUrl as string | null) ?? null}, ${(t.assignedById as string | null) ?? null})
     `;
   }
 
   async deleteTask(companyId: string, userId: string, id: string) {
     return this.db.withTenant(companyId, async (sql) => {
-      const rows = await sql`DELETE FROM user_tasks WHERE id = ${id} AND company_id = ${companyId} AND user_id = ${userId} RETURNING id`;
+      const before = await this.getTask(sql, companyId, userId, id);
+      if (before.assigneeId === userId && before.assignedById && before.assignedById !== userId) {
+        throw new ForbiddenException({ code: 'TASK_ASSIGNED_BY_OTHER', message: 'This task was assigned to you, so only the person who assigned it can delete it. Mark it done instead.' });
+      }
+      const rows = await sql`DELETE FROM user_tasks WHERE id = ${id} AND company_id = ${companyId} AND (user_id = ${userId} OR assigned_by = ${userId}) RETURNING id`;
       if (rows.length === 0) throw new NotFoundException('Task not found');
-      await sql`DELETE FROM saved_items WHERE user_id = ${userId} AND item_type = 'task' AND item_id = ${id}`;
+      await sql`DELETE FROM saved_items WHERE item_type = 'task' AND item_id = ${id}`;
       return { id };
     });
   }
@@ -290,9 +352,11 @@ export class WorkspaceService {
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
              t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
-             t.color, t.pinned, t.remind_minutes, t.repeat_rule, t.steps, t.source_url
+             t.color, t.pinned, t.remind_minutes, t.repeat_rule, t.steps, t.source_url,
+             (t.user_id = ${userId}) AS mine, t.user_id AS assignee_id, TRIM(au.first_name || ' ' || au.last_name) AS assignee_name, t.assigned_by AS assigned_by_id, TRIM(bu.first_name || ' ' || bu.last_name) AS assigned_by_name
       FROM user_tasks t LEFT JOIN projects p ON p.id = t.project_id
-      WHERE t.id = ${id} AND t.company_id = ${companyId} AND t.user_id = ${userId}
+      LEFT JOIN users au ON au.id = t.user_id LEFT JOIN users bu ON bu.id = t.assigned_by
+      WHERE t.id = ${id} AND t.company_id = ${companyId} AND (t.user_id = ${userId} OR t.assigned_by = ${userId})
     `;
     if (!row) throw new NotFoundException('Task not found');
     return row;

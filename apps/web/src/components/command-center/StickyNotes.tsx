@@ -81,7 +81,8 @@ export function StickyNotes() {
   const [deckRef, width] = useWidth<HTMLDivElement>();
   const lastPointer = useRef<string>('mouse');
 
-  const all = useMemo(() => tasks.data ?? [], [tasks.data]);
+  // Sticky notes are the caller's own list; tasks they delegated to someone else live in My tasks > Delegated.
+  const all = useMemo(() => (tasks.data ?? []).filter((t) => t.mine), [tasks.data]);
   const done = useMemo(() => all.filter((n) => n.status === 'done'), [all]);
   const notes = useMemo(() => all.filter((n) => n.status !== 'done').sort((a, b) =>
     Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt)), [all]);

@@ -10,7 +10,7 @@ import { recordHref, RECORD_LABEL, dueLabel } from '../lib/record-links';
 import { buildMyDay, buildImportant, buildPlanned, PLANNED_GROUP_LABEL, type DayEntry } from '../lib/my-day';
 import { usePreferences, useToday, useInvalidateWorkspace } from '../components/command-center/hooks';
 
-type View = 'myday' | 'important' | 'planned' | 'assigned' | 'personal' | 'reminders' | 'done';
+type View = 'myday' | 'important' | 'planned' | 'assigned' | 'personal' | 'reminders' | 'delegated' | 'done';
 const PRIORITY_TONE = { critical: 'critical', high: 'danger', medium: 'warning', low: 'neutral' } as const;
 
 // My tasks: two clearly separate kinds of work. "Assigned to me" is
@@ -37,10 +37,12 @@ export default function MyTasksPage() {
   });
 
   const highlighted = params.get('task');
-  const own = useMemo(() => (tasks.data ?? []).filter((t) => !scopedProject || t.projectId === scopedProject || !t.projectId), [tasks.data, scopedProject]);
+  // Tasks I have to do (including ones someone gave me); tasks I gave to others are listed separately under Delegated.
+  const own = useMemo(() => (tasks.data ?? []).filter((t) => t.mine).filter((t) => !scopedProject || t.projectId === scopedProject || !t.projectId), [tasks.data, scopedProject]);
   const personal = own.filter((t) => t.kind === 'task' && t.status !== 'done');
   const reminders = own.filter((t) => t.kind === 'reminder' && t.status !== 'done');
   const done = own.filter((t) => t.status === 'done');
+  const delegated = useMemo(() => (tasks.data ?? []).filter((t) => !t.mine && (!scopedProject || t.projectId === scopedProject)), [tasks.data, scopedProject]);
   const assigned = useMemo(() => {
     const d = work.data;
     if (!d) return [] as RankedItem[];
@@ -63,6 +65,7 @@ export default function MyTasksPage() {
     { key: 'assigned', label: 'Assigned to me', n: work.data ? assigned.length : undefined },
     { key: 'personal', label: 'Personal', n: tasks.data ? personal.length : undefined },
     { key: 'reminders', label: 'Reminders', n: tasks.data ? reminders.length : undefined },
+    { key: 'delegated', label: 'Delegated', n: tasks.data ? delegated.filter((t) => t.status !== 'done').length : undefined },
     { key: 'done', label: 'Completed', n: tasks.data ? done.length : undefined },
   ];
 
@@ -175,21 +178,23 @@ export default function MyTasksPage() {
               </ul>
             </>
           )}
-          {(view === 'personal' || view === 'reminders' || view === 'done') && (
+          {(view === 'personal' || view === 'reminders' || view === 'delegated' || view === 'done') && (
             <>
-              <p className="px-6 py-4 text-xs text-ink-500 border-b border-ink-100/10">Private to you. Nobody else can see these.</p>
+              <p className="px-6 py-4 text-xs text-ink-500 border-b border-ink-100/10">{view === 'delegated' ? 'Tasks you gave to other people. It is the same task they see in their own list, so their progress shows here.' : 'Your own tasks are private to you. A task someone assigned to you shows who gave it to you.'}</p>
               {tasks.isLoading && <div className="px-6 py-6"><Loading /></div>}
               {tasks.isError && <p className="px-6 py-6 text-sm text-danger">Couldn't load your tasks.</p>}
               <ul>
-                {(view === 'personal' ? personal : view === 'reminders' ? reminders : done).map((t) => (
+                {(view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).map((t) => (
                   <li key={t.id} className={`flex items-center gap-4 px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-signal/10' : ''}`}>
-                    <input type="checkbox" checked={t.status === 'done'} onChange={() => toggle.mutate(t)} aria-label={`Mark "${t.title}" ${t.status === 'done' ? 'not done' : 'done'}`}
+                    <input type="checkbox" checked={t.status === 'done'} onChange={() => toggle.mutate(t)} disabled={!t.mine} aria-label={`Mark "${t.title}" ${t.status === 'done' ? 'not done' : 'done'}`}
                       className="w-5 h-5 shrink-0 accent-[rgb(var(--rc-signal))]" />
                     <button type="button" onClick={() => setEditing(t)} className="min-w-0 flex-1 text-left">
                       <span className={`block text-sm font-semibold truncate ${t.status === 'done' ? 'line-through text-ink-500' : 'text-ink-100'}`}>{t.title}</span>
                       <span className="block text-xs text-ink-500 truncate">
                         {t.kind === 'reminder' ? 'Reminder' : t.status === 'in_progress' ? 'In progress' : t.status === 'done' ? 'Completed' : 'To do'}
                         {t.projectName && ` · ${t.projectName}`}
+                        {!t.mine && t.assigneeName && ` · assigned to ${t.assigneeName}`}
+                        {t.mine && t.assignedByName && ` · from ${t.assignedByName}`}
                         {t.notes && ' · has notes'}
                       </span>
                     </button>
@@ -200,9 +205,9 @@ export default function MyTasksPage() {
                   </li>
                 ))}
               </ul>
-              {tasks.data && (view === 'personal' ? personal : view === 'reminders' ? reminders : done).length === 0 && (
+              {tasks.data && (view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).length === 0 && (
                 <div className="px-6 py-6 text-sm text-ink-500">
-                  {view === 'done' ? 'Nothing completed yet.' : (
+                  {view === 'done' ? 'Nothing completed yet.' : view === 'delegated' ? 'You have not assigned any tasks. Open New task, pick a project and choose who it is for.' : (
                     <>Nothing here yet. <button type="button" onClick={() => setCreating(view === 'reminders' ? 'reminder' : 'task')} className="font-medium text-blueprint">Add one</button></>
                   )}
                 </div>

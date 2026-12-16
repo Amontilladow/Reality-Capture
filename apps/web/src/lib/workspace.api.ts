@@ -51,6 +51,12 @@ export interface UserTask {
   repeatRule: RepeatRule | null;
   steps: TaskStep[];
   sourceUrl: string | null;
+  /** Migration 124: delegation. One record: the assignee does it, the person who assigned it sees the same task. */
+  mine: boolean;
+  assigneeId: string;
+  assigneeName: string | null;
+  assignedById: string | null;
+  assignedByName: string | null;
 }
 export type RepeatRule = 'daily' | 'weekdays' | 'weekly' | 'monthly';
 export interface TaskStep { text: string; done: boolean }
@@ -58,6 +64,8 @@ export type NoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orang
 export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes' | 'repeatRule' | 'steps' | 'sourceUrl'>> & {
   linkedType?: RecordType | null;
   linkedId?: string | null;
+  /** Give the task to someone on the task's project. Omit to keep it yours. */
+  assigneeId?: string;
 };
 export const listMyTasks = (q: { status?: string; kind?: string; projectId?: string } = {}) => apiGet<UserTask[]>('/me/tasks', { params: q });
 export const createMyTask = (body: UserTaskInput & { title: string }) => apiPost<UserTask>('/me/tasks', body);
