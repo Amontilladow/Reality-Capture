@@ -595,12 +595,9 @@ export class CapturesService {
 
 
   private async checkStorageLimit(companyId: string, additionalBytes: number): Promise<{ allowed: boolean; reason?: string }> {
-    // HIGH SEVERITY: withTenant required. companies and company_subscriptions both
-    // carry the tenant_isolation RLS policy; a plain this.db.query() never sets
-    // app.current_company_id, so under any DB role that isn't the table owner/a superuser
-    // this SELECT always returns undefined, meaning checkStorageLimit always returns
-    // {allowed:false, reason:'Company not found.'}; every single capture upload is
-    // currently blocked in production.
+    // withTenant is required: companies and company_subscriptions carry the
+    // tenant_isolation RLS policy, so a plain db.query() would see no row and
+    // every upload would be refused as 'Company not found.'.
     const [data] = await this.db.withTenant(companyId, sql => sql`
       SELECT c.storage_used_bytes,
              COALESCE(cs.custom_storage_bytes, sp.max_storage_bytes) AS max_bytes

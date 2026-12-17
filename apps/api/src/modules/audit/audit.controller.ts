@@ -41,7 +41,7 @@ export class AuditController {
       ORDER BY occurred_at DESC
       LIMIT ${perPage} OFFSET ${offset}
     `);
-    return { data: rows, meta: { page, perPage }, error: null };
+    return listEnvelope(this.db.paginate(rows, Number(page), Number(perPage)));
   }
 
   // Phase 2: this route previously had no role restriction and sat outside ProjectAccessGuard's
@@ -65,6 +65,13 @@ export class AuditController {
       ORDER BY occurred_at DESC
       LIMIT ${perPage} OFFSET ${offset}
     `);
-    return { data: rows, meta: { page, perPage }, error: null };
+    return listEnvelope(this.db.paginate(rows, Number(page), Number(perPage)));
   }
+}
+
+// Same list envelope as every other paginated endpoint: total and totalPages
+// from the COUNT(*) OVER() column, which is then dropped from each row.
+function listEnvelope<T extends { fullCount?: unknown }>(p: { data: T[]; page: number; perPage: number; total: number; totalPages: number }) {
+  const data = p.data.map(({ fullCount: _fullCount, ...row }) => row);
+  return { data, meta: { page: p.page, perPage: p.perPage, total: p.total, totalPages: p.totalPages }, error: null };
 }
