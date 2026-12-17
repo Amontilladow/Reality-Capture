@@ -4,7 +4,6 @@ import { NotificationsService, toNotificationPriority } from '../notifications/n
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { RiskService } from '../risk/risk.service';
-import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { CreateSnagItemDto } from './dto/create-snag-item.dto';
 import type { UpdateSnagItemDto } from './dto/update-snag-item.dto';
 import type { AddSnagActivityDto } from './dto/add-snag-activity.dto';
@@ -23,7 +22,6 @@ export class SnaggingService {
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    private readonly projectAuth: ProjectAuthorizationService,
     // @Optional(): see RfisService's identical comment on its own
     // constructor; keeps the existing snagging.service.spec.ts call sites
     // (which construct SnaggingService with the pre-existing 3-arg list)

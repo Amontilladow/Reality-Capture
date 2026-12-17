@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
@@ -37,7 +37,6 @@ import { AxiosError } from 'axios';
 // never silently treated as "no drawings found."
 @Injectable()
 export class SharePointGraphClient {
-  private readonly logger = new Logger(SharePointGraphClient.name);
   // One cached app-only token per customer tenant; a tenant's token is
   // never reused for another tenant's data, and never persisted outside
   // process memory (it's a short-lived Graph access token, not a secret

@@ -1,4 +1,3 @@
-import type { ProjectPhase } from './project.types';
 
 export type IssueType = 'defect' | 'punch_item' | 'rfi' | 'coordination_clash' | 'safety_observation' | 'quality_hold' | 'inspection_point' | 'general';
 export type IssuePriority = 'critical' | 'high' | 'medium' | 'low';

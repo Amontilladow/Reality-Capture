@@ -16,7 +16,7 @@ export class StorageService {
   private readonly presignExpiresIn: number;
   private readonly logger = new Logger(StorageService.name);
 
-  constructor(private readonly config: ConfigService) {
+  constructor(config: ConfigService) {
     this.bucket = config.get<string>('storage.bucket')!;
     this.presignExpiresIn = config.get<number>('storage.presignExpiresIn', 3600);
     this.s3 = new S3Client({

@@ -17,7 +17,7 @@ export class GeminiProvider implements AIProvider {
   // in one day).
   private readonly modelChain: string[];
 
-  constructor(private readonly apiKey: string, private readonly model: string, fallbackModels: string[] = []) {
+  constructor(apiKey: string, private readonly model: string, fallbackModels: string[] = []) {
     this.client = new GoogleGenerativeAI(apiKey);
     this.modelChain = Array.from(new Set([model, ...fallbackModels]));
   }
