@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole } from '@engineeringos/types';
+import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete } from './client';
 
 export function listProjects(query?: PaginationQuery) {
@@ -57,9 +57,7 @@ export async function uploadProjectBranding(projectId: string, file: File, kind:
   return updateProject(projectId, kind === 'logo' ? { logoStorageKey: storageKey } : { stampStorageKey: storageKey });
 }
 
-export interface ProjectHierarchy extends Building {
-  levels: (Level & { locations: Location[] })[];
-}
+export type { ProjectHierarchy } from '@engineeringos/types';
 
 export function getHierarchy(projectId: string) {
   return apiGet<ProjectHierarchy[]>(`/projects/${projectId}/hierarchy`);

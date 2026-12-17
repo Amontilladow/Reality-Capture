@@ -1,10 +1,7 @@
-import type { AuthenticatedUser, AuthTokens } from '@engineeringos/types';
+import type { AuthenticatedUser, LoginResult } from '@engineeringos/types';
 import { apiPost, apiGet } from './api';
 
-export interface LoginResult {
-  tokens: AuthTokens;
-  user: AuthenticatedUser;
-}
+export type { LoginResult } from '@engineeringos/types';
 
 export function login(email: string, password: string) {
   return apiPost<LoginResult>('/auth/login', { email, password });

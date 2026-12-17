@@ -1,4 +1,4 @@
-import type { AuthenticatedUser, AuthTokens, CompanyRole } from '@engineeringos/types';
+import type { AuthenticatedUser, CompanyRole, LoginResult } from '@engineeringos/types';
 import { apiPost, apiGet } from './client';
 
 export interface LoginPayload {
@@ -6,10 +6,7 @@ export interface LoginPayload {
   password: string;
 }
 
-export interface LoginResult {
-  tokens: AuthTokens;
-  user: AuthenticatedUser;
-}
+export type { LoginResult } from '@engineeringos/types';
 
 export function login(payload: LoginPayload) {
   return apiPost<LoginResult>('/auth/login', payload);
