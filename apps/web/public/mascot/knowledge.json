@@ -9,7 +9,6 @@
     "product": "M4OS",
     "mascot_name": {
       "en": "Mujax",
-      "ar": "موجاكس",
       "note": "The mascot's name. Change en and ar here only; every persona line reads {mascot} from here."
     },
     "languages": [
@@ -117,65 +116,6 @@
       ],
       "e-mail": [
         "email"
-      ],
-      "ارفع": [
-        "create"
-      ],
-      "اضيف": [
-        "create"
-      ],
-      "اضافه": [
-        "create"
-      ],
-      "انشاء": [
-        "create"
-      ],
-      "صوره": [
-        "capture",
-        "photo"
-      ],
-      "صور": [
-        "capture",
-        "photo"
-      ],
-      "مخطط": [
-        "drawing"
-      ],
-      "مخططات": [
-        "drawing"
-      ],
-      "رسومات": [
-        "drawing"
-      ],
-      "ملاحظه": [
-        "issue"
-      ],
-      "عيب": [
-        "snag"
-      ],
-      "عيوب": [
-        "snag"
-      ],
-      "استفسار": [
-        "rfi"
-      ],
-      "بريد": [
-        "email"
-      ],
-      "ايميل": [
-        "email"
-      ],
-      "تقرير": [
-        "report"
-      ],
-      "مخاطر": [
-        "risk"
-      ],
-      "مهام": [
-        "task"
-      ],
-      "مهمه": [
-        "task"
       ]
     }
   },
@@ -184,102 +124,75 @@
       "en": [
         "Hi{name}! I'm {mascot}. Ask me where something is in M4OS, what a term means, or how to do a task.",
         "Hello{name}! Need a hand finding something in M4OS? Just ask."
-      ],
-      "ar": [
-        "مرحبا{name}! أنا {mascot}. اسألني عن مكان أي صفحة في M4OS، أو معنى أي مصطلح، أو طريقة تنفيذ أي مهمة.",
-        "أهلاً{name}! هل تحتاج مساعدة في M4OS؟ اسألني."
       ]
     },
     "greeting_returning": {
       "en": [
         "Welcome back{name}. {live_summary}"
-      ],
-      "ar": [
-        "أهلاً بعودتك{name}. {live_summary}"
       ]
     },
     "thanks_reply": {
       "en": [
         "Anytime. I'm here if you need me."
-      ],
-      "ar": [
-        "العفو، أنا هنا متى احتجتني."
       ]
     },
     "goodbye": {
       "en": [
         "See you on site!"
-      ],
-      "ar": [
-        "إلى اللقاء، بالتوفيق في الموقع!"
       ]
     },
     "fallback": {
       "en": [
         "I'm not sure about that one yet. Try asking with a page name, like \"RFIs\" or \"Site drawings\", or open the Help Centre."
-      ],
-      "ar": [
-        "لست متأكداً من هذا السؤال بعد. جرّب أن تذكر اسم الصفحة مثل \"RFIs\" أو \"Site drawings\"، أو افتح مركز المساعدة."
       ]
     },
     "did_you_mean": {
-      "en": "Did you mean one of these?",
-      "ar": "هل تقصد أحد هذه المواضيع؟"
+      "en": "Did you mean one of these?"
     },
     "handoff": {
       "en": "I can't answer that one. You can reach the M4OS team from Contact & support, or email {support_email}.",
-      "ar": "لا أستطيع الإجابة على هذا. يمكنك التواصل مع فريق M4OS من صفحة Contact & support، أو عبر البريد {support_email}.",
       "link": "/projects/contact"
     },
     "need_project": {
-      "en": "Open a project first, then I can take you straight to {page}.",
-      "ar": "افتح مشروعاً أولاً، وبعدها أنقلك مباشرة إلى {page}."
+      "en": "Open a project first, then I can take you straight to {page}."
     },
     "live_error": {
-      "en": "I couldn't load your numbers just now. Try again in a moment.",
-      "ar": "لم أتمكن من تحميل أرقامك الآن. حاول مرة أخرى بعد قليل."
+      "en": "I couldn't load your numbers just now. Try again in a moment."
     },
     "tips": [
       {
         "id": "tip-codes",
         "en": "Only Code A and Code B drawings are valid for site use. Code C means revise and resubmit.",
-        "ar": "فقط المخططات بالكود A والكود B صالحة للاستخدام في الموقع. الكود C يعني التعديل وإعادة التقديم.",
         "page": "site-drawings"
       },
       {
         "id": "tip-import-source",
         "en": "When you re-import a drawing package, pick the same source system as last time, or the drawings come in as new instead of new revisions.",
-        "ar": "عند إعادة استيراد حزمة مخططات، اختر نفس نظام المصدر السابق، وإلا ستُضاف كمخططات جديدة بدلاً من مراجعات جديدة.",
         "page": "site-drawings"
       },
       {
         "id": "tip-snag-vs-issue",
         "en": "A snag closes in two steps: fixed, then verified by someone else. An issue closes in one.",
-        "ar": "الـ Snag يُغلق على مرحلتين: يتم الإصلاح ثم يتحقق منه شخص آخر. أما الـ Issue فيُغلق بخطوة واحدة.",
         "page": "snagging"
       },
       {
         "id": "tip-my-tasks",
         "en": "Everything assigned to you across projects is in My tasks.",
-        "ar": "كل ما هو مُسند إليك في جميع المشاريع تجده في My tasks.",
         "page": "my-tasks"
       },
       {
         "id": "tip-ncr-confirm",
         "en": "An NCR has to be confirmed by a different person from the one who responded.",
-        "ar": "يجب أن يؤكد تقرير عدم المطابقة NCR شخص غير الذي قام بالرد عليه.",
         "page": "qaqc"
       },
       {
         "id": "tip-email",
         "en": "Connect Outlook or Gmail under Email integration, then email straight from an RFI, issue or submittal.",
-        "ar": "اربط Outlook أو Gmail من Email integration، ثم أرسل البريد مباشرة من الـ RFI أو الـ Issue أو الـ Submittal.",
         "page": "email-settings"
       },
       {
         "id": "tip-buildlens",
         "en": "BuildLens timeline lets you compare captures of the same spot over time.",
-        "ar": "يتيح لك BuildLens timeline مقارنة صور نفس الموقع عبر الزمن.",
         "page": "buildlens"
       }
     ],
@@ -289,23 +202,17 @@
         "keywords": [
           "who are you",
           "your name",
-          "what are you",
-          "من انت",
-          "ما اسمك"
+          "what are you"
         ],
-        "en": "I'm {mascot}, the M4OS guide. I answer from the M4OS Help Centre and your own task counts, so I'm quick but not a full AI.",
-        "ar": "أنا {mascot}، دليلك في M4OS. أجيب من مركز المساعدة وأرقام مهامك، لذلك أنا سريع لكنني لست ذكاءً اصطناعياً كاملاً."
+        "en": "I'm {mascot}, the M4OS guide. I answer from the M4OS Help Centre and your own task counts, so I'm quick but not a full AI."
       },
       {
         "id": "st-what-m4os",
         "keywords": [
           "what is m4os",
-          "about m4os",
-          "ما هو m4os",
-          "ما هي المنصة"
+          "about m4os"
         ],
-        "en": "M4OS is an engineering operations platform for construction. Drawings, captures, issues, snags, RFIs, QA/QC, reports and risk live in one place, organised by project.",
-        "ar": "M4OS منصة لإدارة العمليات الهندسية في مشاريع البناء. المخططات والصور والملاحظات والـ RFIs وسجلات الجودة والتقارير والمخاطر كلها في مكان واحد، مرتبة حسب المشروع."
+        "en": "M4OS is an engineering operations platform for construction. Drawings, captures, issues, snags, RFIs, QA/QC, reports and risk live in one place, organised by project."
       }
     ],
     "intents": {
@@ -315,29 +222,18 @@
         "hey",
         "good morning",
         "good evening",
-        "salam",
-        "مرحبا",
-        "اهلا",
-        "السلام عليكم",
-        "صباح الخير",
-        "مساء الخير",
-        "هلا"
+        "salam"
       ],
       "thanks": [
         "thanks",
         "thank you",
         "thx",
-        "cheers",
-        "شكرا",
-        "مشكور",
-        "يعطيك العافية"
+        "cheers"
       ],
       "goodbye": [
         "bye",
         "goodbye",
-        "see you",
-        "مع السلامة",
-        "باي"
+        "see you"
       ],
       "handoff": [
         "talk to a person",
@@ -345,11 +241,7 @@
         "support",
         "contact support",
         "speak to someone",
-        "report a bug",
-        "دعم",
-        "تواصل",
-        "موظف",
-        "شخص حقيقي"
+        "report a bug"
       ]
     }
   },
@@ -364,9 +256,7 @@
         "projects",
         "project list",
         "home",
-        "dashboard",
-        "المشاريع",
-        "مشروع"
+        "dashboard"
       ]
     },
     {
@@ -381,9 +271,7 @@
         "project overview",
         "command center",
         "kpi",
-        "attention",
-        "نظرة عامة",
-        "ملخص المشروع"
+        "attention"
       ]
     },
     {
@@ -395,9 +283,7 @@
       "keywords": [
         "messages",
         "inbox",
-        "chat",
-        "الرسائل",
-        "محادثة"
+        "chat"
       ]
     },
     {
@@ -411,13 +297,9 @@
         "email inbox",
         "mail centre",
         "outlook mail",
-        "البريد",
-        "ايميل",
         "my email",
         "emails",
-        "inbox",
-        "بريدي",
-        "الايميل"
+        "inbox"
       ]
     },
     {
@@ -429,9 +311,7 @@
       "keywords": [
         "notifications",
         "alerts",
-        "bell",
-        "الاشعارات",
-        "تنبيهات"
+        "bell"
       ]
     },
     {
@@ -446,10 +326,7 @@
         "tasks",
         "assigned to me",
         "to do",
-        "todo",
-        "مهامي",
-        "المهام",
-        "المسندة الي"
+        "todo"
       ]
     },
     {
@@ -460,8 +337,7 @@
       "group": "My workspace",
       "purpose": "Requests you sent or received.",
       "keywords": [
-        "requests",
-        "الطلبات"
+        "requests"
       ]
     },
     {
@@ -476,10 +352,7 @@
         "my calendar",
         "agenda",
         "meetings",
-        "schedule",
-        "التقويم",
-        "الاجتماعات",
-        "جدول"
+        "schedule"
       ]
     },
     {
@@ -493,9 +366,7 @@
         "saved",
         "bookmarks",
         "favourites",
-        "favorites",
-        "المحفوظات",
-        "المفضلة"
+        "favorites"
       ]
     },
     {
@@ -509,9 +380,7 @@
         "library",
         "engineering library",
         "references",
-        "standards",
-        "المكتبة الهندسية",
-        "مراجع"
+        "standards"
       ]
     },
     {
@@ -523,9 +392,7 @@
       "keywords": [
         "share files",
         "send file",
-        "file transfer",
-        "مشاركة ملفات",
-        "ارسال ملف"
+        "file transfer"
       ]
     },
     {
@@ -543,11 +410,7 @@
         "drawings",
         "shop drawings",
         "revision",
-        "import package",
-        "المخططات",
-        "الرسومات",
-        "سجل المخططات",
-        "شوب دروينج"
+        "import package"
       ]
     },
     {
@@ -563,10 +426,7 @@
         "plan",
         "pins",
         "pinpoint",
-        "layout",
-        "المخطط الافقي",
-        "الدبوس",
-        "مسقط"
+        "layout"
       ]
     },
     {
@@ -580,10 +440,7 @@
         "issues",
         "issue",
         "problems",
-        "observations",
-        "الملاحظات",
-        "مشاكل",
-        "مشكلة"
+        "observations"
       ]
     },
     {
@@ -602,10 +459,7 @@
         "wir",
         "mir",
         "inspection request",
-        "material inspection",
-        "الجودة",
-        "عدم مطابقة",
-        "طلب فحص"
+        "material inspection"
       ]
     },
     {
@@ -619,9 +473,7 @@
         "rfi",
         "rfis",
         "request for information",
-        "query",
-        "طلب معلومات",
-        "استفسار"
+        "query"
       ]
     },
     {
@@ -636,10 +488,7 @@
         "snag",
         "snags",
         "defects",
-        "punch list",
-        "العيوب",
-        "سناج",
-        "قائمة الملاحظات النهائية"
+        "punch list"
       ]
     },
     {
@@ -653,9 +502,7 @@
         "submittals",
         "submittal",
         "material submittal",
-        "approval",
-        "التقديمات",
-        "اعتماد مواد"
+        "approval"
       ]
     },
     {
@@ -668,9 +515,7 @@
       "keywords": [
         "documents",
         "files",
-        "upload document",
-        "المستندات",
-        "الملفات"
+        "upload document"
       ]
     },
     {
@@ -682,9 +527,7 @@
       "purpose": "Formal records of documents sent to a named party for a stated purpose.",
       "keywords": [
         "transmittals",
-        "transmittal",
-        "المراسلات الرسمية",
-        "ترانسميتال"
+        "transmittal"
       ]
     },
     {
@@ -701,10 +544,7 @@
         "request inspection",
         "work inspection",
         "wir",
-        "checklist",
-        "فحص",
-        "تفتيش",
-        "طلب فحص اعمال"
+        "checklist"
       ]
     },
     {
@@ -718,9 +558,7 @@
         "progress report",
         "progress",
         "weekly report",
-        "monthly report",
-        "تقرير الانجاز",
-        "تقرير التقدم"
+        "monthly report"
       ]
     },
     {
@@ -733,9 +571,7 @@
       "keywords": [
         "reports",
         "statistics",
-        "charts",
-        "التقارير",
-        "احصائيات"
+        "charts"
       ]
     },
     {
@@ -749,9 +585,7 @@
         "risk",
         "risk engine",
         "risk score",
-        "risk index",
-        "المخاطر",
-        "مؤشر المخاطر"
+        "risk index"
       ]
     },
     {
@@ -766,10 +600,7 @@
         "bim models",
         "ifc",
         "3d model",
-        "model viewer",
-        "النموذج",
-        "بيم",
-        "نموذج ثلاثي"
+        "model viewer"
       ]
     },
     {
@@ -786,10 +617,7 @@
         "video",
         "reality capture",
         "site photos",
-        "upload photo",
-        "الصور",
-        "تصوير الموقع",
-        "صور 360"
+        "upload photo"
       ]
     },
     {
@@ -803,9 +631,7 @@
         "buildlens",
         "timeline",
         "compare photos",
-        "before after",
-        "الخط الزمني",
-        "مقارنة الصور"
+        "before after"
       ]
     },
     {
@@ -819,12 +645,10 @@
         "gis",
         "gis prep",
         "gis preparation",
-        "نظم المعلومات الجغرافية",
         "gis drawing",
         "gis submission",
         "convert floor plan",
-        "check gis drawing",
-        "تجهيز gis"
+        "check gis drawing"
       ]
     },
     {
@@ -844,12 +668,7 @@
         "pdf from photos",
         "qr code",
         "read qr",
-        "share by link",
-        "مسح ضوئي",
-        "سكانر",
-        "مسح مستند",
-        "باركود",
-        "كيو ار"
+        "share by link"
       ]
     },
     {
@@ -866,11 +685,7 @@
         "prompter",
         "autocue",
         "meeting script",
-        "presentation script",
-        "قارئ النص",
-        "ملقن",
-        "سكربت",
-        "نص الاجتماع"
+        "presentation script"
       ]
     },
     {
@@ -884,8 +699,7 @@
         "ai assistant",
         "assistant",
         "ai",
-        "chatbot",
-        "المساعد الذكي"
+        "chatbot"
       ]
     },
     {
@@ -902,11 +716,7 @@
         "training",
         "tutorial",
         "video",
-        "guide",
-        "مساعدة",
-        "تدريب",
-        "شرح",
-        "فيديو"
+        "guide"
       ]
     },
     {
@@ -918,9 +728,7 @@
       "keywords": [
         "contact",
         "support",
-        "contact support",
-        "الدعم",
-        "تواصل معنا"
+        "contact support"
       ]
     },
     {
@@ -933,9 +741,7 @@
         "email integration",
         "email settings",
         "connect outlook",
-        "connect gmail",
-        "ربط البريد",
-        "اعدادات البريد"
+        "connect gmail"
       ]
     },
     {
@@ -947,8 +753,7 @@
       "keywords": [
         "ai provider",
         "ai settings",
-        "api key",
-        "اعدادات الذكاء الاصطناعي"
+        "api key"
       ]
     },
     {
@@ -962,8 +767,7 @@
         "company settings",
         "developer",
         "admin settings",
-        "signup code",
-        "اعدادات الشركة"
+        "signup code"
       ]
     },
     {
@@ -976,8 +780,7 @@
       "keywords": [
         "sharepoint",
         "sharepoint integration",
-        "sync drawings",
-        "شيربوينت"
+        "sync drawings"
       ]
     },
     {
@@ -992,12 +795,10 @@
         "signup",
         "register",
         "create account",
-        "signup code",
-        "تسجيل",
-        "انشاء حساب",
-        "كود التسجيل"
+        "signup code"
       ]
-    },    {
+    },
+    {
       "id": "login",
       "name": "Sign in",
       "path": "/login",
@@ -1007,8 +808,7 @@
       "keywords": [
         "login",
         "log in",
-        "sign in",
-        "تسجيل الدخول"
+        "sign in"
       ]
     },
     {
@@ -1020,9 +820,7 @@
       "purpose": "Get a password reset email.",
       "keywords": [
         "forgot password",
-        "reset password",
-        "نسيت كلمة المرور",
-        "اعادة تعيين كلمة السر"
+        "reset password"
       ]
     }
   ],
@@ -1184,9 +982,7 @@
       "definition": "Approved. The drawing is valid for site use.",
       "keywords": [
         "code a",
-        "approved",
-        "كود a",
-        "معتمد"
+        "approved"
       ],
       "source": "manual"
     },
@@ -1196,9 +992,7 @@
       "definition": "Approved with comments. Valid for site use; the comments still need to be picked up.",
       "keywords": [
         "code b",
-        "approved with comments",
-        "كود b",
-        "معتمد مع ملاحظات"
+        "approved with comments"
       ],
       "source": "manual"
     },
@@ -1209,9 +1003,7 @@
       "keywords": [
         "code c",
         "revise and resubmit",
-        "revise resubmit",
-        "كود c",
-        "تعديل واعادة تقديم"
+        "revise resubmit"
       ],
       "source": "manual"
     },
@@ -1221,8 +1013,7 @@
       "definition": "Under review. No decision yet, so not valid for site use.",
       "keywords": [
         "code ur",
-        "under review",
-        "قيد المراجعة"
+        "under review"
       ],
       "source": "manual"
     },
@@ -1232,9 +1023,7 @@
       "definition": "Rejected. Not valid for site use.",
       "keywords": [
         "code d",
-        "rejected",
-        "كود d",
-        "مرفوض"
+        "rejected"
       ],
       "source": "manual"
     },
@@ -1244,9 +1033,7 @@
       "definition": "An older revision replaced by a newer one. Set automatically when a newer revision is uploaded; never build from it.",
       "keywords": [
         "superseded",
-        "old revision",
-        "ملغى",
-        "مراجعة قديمة"
+        "old revision"
       ],
       "source": "manual"
     },
@@ -1257,8 +1044,7 @@
       "keywords": [
         "ncr",
         "non conformance",
-        "non-conformance report",
-        "عدم مطابقة"
+        "non-conformance report"
       ],
       "source": "manual"
     },
@@ -1268,8 +1054,7 @@
       "definition": "Site Observation Report, a QA/QC record of something seen on site. Raised by QA/QC and answered by the construction team.",
       "keywords": [
         "sor",
-        "site observation",
-        "ملاحظة موقع"
+        "site observation"
       ],
       "source": "manual"
     },
@@ -1280,7 +1065,6 @@
       "keywords": [
         "wir",
         "work inspection request",
-        "طلب فحص اعمال",
         "qa inspection",
         "qa inspections",
         "inspection request"
@@ -1293,8 +1077,7 @@
       "definition": "Material Inspection Request: asks for a material to be inspected and accepted before it is used. Raised by construction, answered by QA/QC.",
       "keywords": [
         "mir",
-        "material inspection request",
-        "طلب فحص مواد"
+        "material inspection request"
       ],
       "source": "manual"
     },
@@ -1305,8 +1088,7 @@
       "keywords": [
         "signup code",
         "company code",
-        "invite code",
-        "كود الشركة"
+        "invite code"
       ],
       "source": "manual"
     },
@@ -1331,21 +1113,16 @@
       "variants": [
         "how do i sign up",
         "create account",
-        "i need an account",
-        "كيف اسجل",
-        "كيف انشئ حساب"
+        "i need an account"
       ],
       "keywords": [
         "sign up",
         "signup",
         "account",
         "signup code",
-        "register",
-        "تسجيل",
-        "حساب"
+        "register"
       ],
       "answer": "Open the signup page with your company's signup code and enter your position and work email. A company admin then approves you; until then you see a Pending approval screen.",
-      "answer_ar": "افتح صفحة التسجيل باستخدام كود الشركة وأدخل منصبك وبريد العمل. بعدها يعتمد مسؤول الشركة حسابك، وحتى ذلك الوقت ستظهر لك شاشة Pending approval.",
       "page": "signup",
       "source": "manual"
     },
@@ -1356,18 +1133,14 @@
       "variants": [
         "pending approval",
         "waiting for approval",
-        "account not approved",
-        "حسابي غير مفعل",
-        "بانتظار الموافقة"
+        "account not approved"
       ],
       "keywords": [
         "pending",
         "approval",
-        "not approved",
-        "موافقة"
+        "not approved"
       ],
       "answer": "Accounts made with a signup code wait for a company admin to approve your role. Ask your admin to approve you; nothing else is needed from you.",
-      "answer_ar": "الحسابات التي تُنشأ بكود التسجيل تنتظر موافقة مسؤول الشركة على دورك. اطلب من المسؤول اعتماد حسابك.",
       "source": "manual"
     },
     {
@@ -1378,9 +1151,7 @@
         "can i build from this drawing",
         "is this drawing approved",
         "valid for construction",
-        "which code is approved",
-        "هل المخطط معتمد",
-        "اي كود معتمد"
+        "which code is approved"
       ],
       "keywords": [
         "valid",
@@ -1388,11 +1159,9 @@
         "approved",
         "code a",
         "code b",
-        "construction",
-        "معتمد"
+        "construction"
       ],
       "answer": "Only the current revision with Code A (Approved) or Code B (Approved with comments). Code C, Code UR, Code D and anything Superseded are not valid for site use.",
-      "answer_ar": "فقط المراجعة الحالية بالكود A (معتمد) أو الكود B (معتمد مع ملاحظات). الكود C والكود UR والكود D وأي مراجعة ملغاة غير صالحة للاستخدام في الموقع.",
       "page": "site-drawings",
       "source": "manual"
     },
@@ -1403,19 +1172,15 @@
       "variants": [
         "what do i need to do",
         "my work",
-        "what is assigned to me",
-        "ما هي مهامي",
-        "شو المطلوب مني"
+        "what is assigned to me"
       ],
       "keywords": [
         "assigned",
         "my tasks",
         "my work",
-        "to do",
-        "مهامي"
+        "to do"
       ],
       "answer": "My tasks lists everything assigned to you, waiting for your review or response, and your own tasks, across all projects.",
-      "answer_ar": "صفحة My tasks تعرض كل ما هو مسند إليك أو بانتظار مراجعتك أو ردك، بالإضافة إلى مهامك الشخصية، في جميع المشاريع.",
       "page": "my-tasks",
       "live": "workspace-summary",
       "source": "manual"
@@ -1427,18 +1192,15 @@
       "variants": [
         "contact support",
         "report a problem",
-        "something is broken",
-        "كيف اتواصل مع الدعم"
+        "something is broken"
       ],
       "keywords": [
         "support",
         "contact",
         "help",
-        "bug",
-        "الدعم"
+        "bug"
       ],
       "answer": "Use Contact & support in the sidebar, or email mail@m4os.com. The team replies within one working day.",
-      "answer_ar": "استخدم Contact & support من القائمة الجانبية، أو راسل mail@m4os.com. يرد الفريق خلال يوم عمل واحد.",
       "page": "contact",
       "source": "manual"
     },
@@ -1450,19 +1212,15 @@
         "where are qa inspections",
         "how do i request an inspection",
         "raise qa inspection",
-        "qa inspection or wir",
-        "اين فحص الجودة",
-        "كيف اطلب فحص"
+        "qa inspection or wir"
       ],
       "keywords": [
         "qa inspection",
         "inspection request",
         "wir",
-        "request inspection",
-        "طلب فحص"
+        "request inspection"
       ],
       "answer": "QA inspections are Work Inspection Requests (WIR). Open the project's QA/QC page, choose WIR, then create a new request for the work you want inspected.",
-      "answer_ar": "فحوصات الجودة هي طلبات فحص الأعمال (WIR). افتح صفحة QA/QC في المشروع، واختر WIR، ثم أنشئ طلباً جديداً للأعمال المطلوب فحصها.",
       "page": "qa-inspections",
       "source": "manual"
     },
@@ -1473,8 +1231,7 @@
       "variants": [
         "what does scan and share do",
         "scan to pdf",
-        "share a scan with a qr code",
-        "ما هو المسح والمشاركة"
+        "share a scan with a qr code"
       ],
       "keywords": [
         "scan",
@@ -1482,12 +1239,9 @@
         "smart scan",
         "pdf",
         "qr code",
-        "share link",
-        "مسح",
-        "سكانر"
+        "share link"
       ],
       "answer": "Scan & Share is a smart scanner. Take or upload photos of paper pages and it straightens them into one clean PDF on your device, ready to share by link or QR code. It can also read a QR code.",
-      "answer_ar": "المسح والمشاركة ماسح ذكي. التقط صور الصفحات الورقية أو ارفعها، فيحولها إلى ملف PDF واحد نظيف على جهازك، جاهز للمشاركة برابط أو رمز QR. ويمكنه أيضاً قراءة رمز QR.",
       "page": "scan",
       "source": "manual"
     },
@@ -1499,21 +1253,16 @@
         "what does script reader do",
         "teleprompter",
         "read my script in a meeting",
-        "show my script on screen",
-        "ما هو قارئ النص",
-        "ملقن للاجتماع"
+        "show my script on screen"
       ],
       "keywords": [
         "script reader",
         "script",
         "teleprompter",
         "prompter",
-        "meeting",
-        "قارئ النص",
-        "ملقن"
+        "meeting"
       ],
       "answer": "Script reader is a teleprompter for meetings and recordings. Write or paste your script, start the prompter, and it scrolls on screen while you speak.",
-      "answer_ar": "قارئ النص ملقن للاجتماعات والتسجيلات. اكتب نصك أو الصقه، ثم شغّل الملقن ليظهر النص متحركاً على الشاشة أثناء حديثك.",
       "page": "script",
       "source": "manual"
     },
@@ -1524,19 +1273,16 @@
       "variants": [
         "can i use gis preparation",
         "who can use scan and share",
-        "are engineering tools for everyone",
-        "من يستخدم الادوات الهندسية"
+        "are engineering tools for everyone"
       ],
       "keywords": [
         "engineering tools",
         "gis preparation",
         "scan and share",
         "script reader",
-        "access",
-        "الادوات الهندسية"
+        "access"
       ],
       "answer": "The engineering tools (GIS preparation, Scan & Share and Script reader) are open to every project user. Open a project and find them under Engineering tools.",
-      "answer_ar": "الأدوات الهندسية (تجهيز GIS، والمسح والمشاركة، وقارئ النص) متاحة لكل مستخدمي المشروع. افتح المشروع وستجدها تحت Engineering tools.",
       "page": "gis-prep",
       "source": "manual"
     },
@@ -1996,7 +1742,8 @@
       ],
       "page": "floor-plans",
       "help_article": "filtering-pinpoints",
-      "source": "help-centre",      "not_yet_available": true,
+      "source": "help-centre",
+      "not_yet_available": true,
       "question": "Filtering pinpoints",
       "variants": [
         "how do i filter pinpoints"
@@ -2631,16 +2378,13 @@
       "variants": [
         "how do i scan a document",
         "scan pages to pdf",
-        "how to use scan and share",
-        "كيف امسح مستند",
-        "كيف استخدم المسح والمشاركة"
+        "how to use scan and share"
       ],
       "keywords": [
         "scan",
         "scan and share",
         "pdf",
-        "photos",
-        "مسح"
+        "photos"
       ],
       "summary": "Turn photos of paper pages into one clean PDF and share it.",
       "steps": [
@@ -2663,17 +2407,13 @@
       "variants": [
         "how do i use the teleprompter",
         "how to use script reader",
-        "show my script on screen",
-        "كيف استخدم قارئ النص",
-        "كيف اشغل الملقن"
+        "show my script on screen"
       ],
       "keywords": [
         "script reader",
         "teleprompter",
         "prompter",
-        "meeting",
-        "قارئ النص",
-        "ملقن"
+        "meeting"
       ],
       "summary": "Write your script and have it scroll on screen while you speak.",
       "steps": [
@@ -2751,8 +2491,7 @@
         "password",
         "reset",
         "forgot password",
-        "forgot my password",
-        "نسيت كلمة المرور"
+        "forgot my password"
       ],
       "page": "forgot-password",
       "help_article": "resetting-your-password",
@@ -2995,7 +2734,8 @@
         "new project"
       ],
       "page": "projects",
-      "help_article": "creating-a-project",      "source": "help-centre",
+      "help_article": "creating-a-project",
+      "source": "help-centre",
       "title": "Creating a project",
       "variants": [
         "how do i create a project"
@@ -3198,8 +2938,7 @@
         "procore",
         "import activity",
         "upload drawings",
-        "bulk upload drawings",
-        "استيراد المخططات"
+        "bulk upload drawings"
       ],
       "page": "site-drawings",
       "help_article": "importing-a-drawing-package",
@@ -3508,10 +3247,7 @@
         "video",
         "plan pins",
         "upload photo",
-        "upload 360",
-        "رفع صوره",
-        "ارفع صوره",
-        "صور الموقع"
+        "upload 360"
       ],
       "page": "buildlens",
       "help_article": "buildlens-captures-overview",
@@ -3598,8 +3334,7 @@
         "raise an ncr",
         "raise a wir",
         "raise a mir",
-        "raise a sor",
-        "طلب فحص جديد"
+        "raise a sor"
       ],
       "page": "qaqc",
       "help_article": "raising-a-qaqc-record",
@@ -3969,8 +3704,7 @@
         "raise issue",
         "raise an issue",
         "log an issue",
-        "report a problem on site",
-        "ملاحظة جديدة"
+        "report a problem on site"
       ],
       "page": "issues",
       "help_article": "creating-an-issue",
@@ -3994,7 +3728,8 @@
     },
     {
       "id": "adding-photographs-to-an-issue",
-      "category": "issues-snagging",      "category_label": "Issues & Snagging",
+      "category": "issues-snagging",
+      "category_label": "Issues & Snagging",
       "keywords": [
         "issue photo",
         "attachment",
@@ -4092,8 +3827,7 @@
         "create snag",
         "new snag",
         "raise a snag",
-        "log a defect",
-        "عيب جديد"
+        "log a defect"
       ],
       "page": "snagging",
       "help_article": "creating-a-snag",
@@ -4162,9 +3896,7 @@
         "raise an rfi",
         "raise rfi",
         "log an rfi",
-        "ask a question to the consultant",
-        "طلب معلومات جديد",
-        "rfi جديد"
+        "ask a question to the consultant"
       ],
       "page": "rfis",
       "help_article": "creating-an-rfi",
@@ -4714,19 +4446,14 @@
         "what do i have today",
         "what's on my plate",
         "how many tasks do i have",
-        "my summary",
-        "ملخصي",
-        "شو عندي اليوم",
-        "كم مهمة عندي"
+        "my summary"
       ],
       "keywords": [
         "today",
         "summary",
         "how many",
         "my items",
-        "plate",
-        "عندي",
-        "اليوم"
+        "plate"
       ],
       "endpoint": "/me/priorities?limit=1",
       "project_param": "projectId",
@@ -4736,12 +4463,10 @@
         "total": "data.total"
       },
       "template": {
-        "en": "You have {total} open items: {overdue} overdue and {due_today} due today.",
-        "ar": "لديك {total} عناصر مفتوحة: {overdue} متأخرة و{due_today} مستحقة اليوم."
+        "en": "You have {total} open items: {overdue} overdue and {due_today} due today."
       },
       "zero_template": {
-        "en": "You're all clear. Nothing open right now.",
-        "ar": "لا يوجد شيء مفتوح لديك الآن."
+        "en": "You're all clear. Nothing open right now."
       },
       "zero_when": "total",
       "page": "my-tasks"
@@ -4751,15 +4476,11 @@
       "variants": [
         "what is overdue",
         "overdue items",
-        "am i late on anything",
-        "ما المتأخر",
-        "شو المتأخر"
+        "am i late on anything"
       ],
       "keywords": [
         "overdue",
-        "late",
-        "متأخر",
-        "متأخرة"
+        "late"
       ],
       "endpoint": "/me/priorities?limit=1",
       "project_param": "projectId",
@@ -4769,12 +4490,10 @@
         "top_reason": "data.items.0.reason"
       },
       "template": {
-        "en": "{overdue} items are overdue. Top of the list: {top} ({top_reason}).",
-        "ar": "لديك {overdue} عناصر متأخرة. أهمها: {top} ({top_reason})."
+        "en": "{overdue} items are overdue. Top of the list: {top} ({top_reason})."
       },
       "zero_template": {
-        "en": "Nothing is overdue. Nice work.",
-        "ar": "لا يوجد شيء متأخر. عمل رائع."
+        "en": "Nothing is overdue. Nice work."
       },
       "zero_when": "overdue",
       "page": "my-tasks"
@@ -4785,17 +4504,13 @@
         "what should i do next",
         "what's next",
         "top priority",
-        "most urgent",
-        "شو اعمل بعدين",
-        "ما الاولوية"
+        "most urgent"
       ],
       "keywords": [
         "next",
         "priority",
         "urgent",
-        "first",
-        "الاولوية",
-        "عاجل"
+        "first"
       ],
       "endpoint": "/me/priorities?limit=1",
       "project_param": "projectId",
@@ -4806,12 +4521,10 @@
         "next_action": "data.items.0.nextAction"
       },
       "template": {
-        "en": "Start with {top} on {project}. Next step: {next_action}.",
-        "ar": "ابدأ بـ {top} في مشروع {project}. الخطوة التالية: {next_action}."
+        "en": "Start with {top} on {project}. Next step: {next_action}."
       },
       "zero_template": {
-        "en": "Your list is empty, so nothing is waiting on you.",
-        "ar": "قائمتك فارغة، لا شيء بانتظارك."
+        "en": "Your list is empty, so nothing is waiting on you."
       },
       "zero_when": "total",
       "page": "my-tasks"
@@ -4821,17 +4534,14 @@
       "variants": [
         "what is waiting for my review",
         "what needs my response",
-        "awaiting review",
-        "ما ينتظر مراجعتي"
+        "awaiting review"
       ],
       "keywords": [
         "review",
         "response",
         "waiting",
         "awaiting",
-        "approve",
-        "مراجعتي",
-        "ردي"
+        "approve"
       ],
       "endpoint": "/me/workspace",
       "project_param": "projectId",
@@ -4841,8 +4551,7 @@
         "assigned": "data.assigned.length"
       },
       "template": {
-        "en": "{review} items wait for your review and {response} for your response. {assigned} are assigned to you.",
-        "ar": "هناك {review} عناصر بانتظار مراجعتك و{response} بانتظار ردك، و{assigned} مسندة إليك."
+        "en": "{review} items wait for your review and {response} for your response. {assigned} are assigned to you."
       },
       "page": "my-tasks"
     },
@@ -4852,29 +4561,23 @@
         "any notifications",
         "anything new",
         "what's new",
-        "unread notifications",
-        "هل في اشعارات",
-        "شو الجديد"
+        "unread notifications"
       ],
       "keywords": [
         "notifications",
         "new",
         "unread",
-        "updates",
-        "اشعارات",
-        "جديد"
+        "updates"
       ],
       "endpoint": "/notifications/unread-count",
       "values": {
         "count": "data.count"
       },
       "template": {
-        "en": "You have {count} unread notifications.",
-        "ar": "لديك {count} إشعارات غير مقروءة."
+        "en": "You have {count} unread notifications."
       },
       "zero_template": {
-        "en": "No unread notifications.",
-        "ar": "لا توجد إشعارات جديدة."
+        "en": "No unread notifications."
       },
       "zero_when": "count",
       "page": "notifications"
@@ -4884,26 +4587,22 @@
       "variants": [
         "any messages",
         "unread messages",
-        "did anyone message me",
-        "هل في رسائل"
+        "did anyone message me"
       ],
       "keywords": [
         "messages",
         "unread",
-        "inbox",
-        "رسائل"
+        "inbox"
       ],
       "endpoint": "/messages/unread-count",
       "values": {
         "count": "data.count"
       },
       "template": {
-        "en": "You have {count} unread messages.",
-        "ar": "لديك {count} رسائل غير مقروءة."
+        "en": "You have {count} unread messages."
       },
       "zero_template": {
-        "en": "No unread messages.",
-        "ar": "لا توجد رسائل جديدة."
+        "en": "No unread messages."
       },
       "zero_when": "count",
       "page": "messages"
@@ -4915,17 +4614,13 @@
       "variants": [
         "how is this project doing",
         "project status",
-        "what needs attention on this project",
-        "وضع المشروع",
-        "حالة المشروع"
+        "what needs attention on this project"
       ],
       "keywords": [
         "project status",
         "attention",
         "critical",
-        "health",
-        "وضع",
-        "حالة"
+        "health"
       ],
       "endpoint": "/projects/{projectId}/command-center",
       "values": {
@@ -4936,8 +4631,7 @@
         "pending": "data.kpis.pendingActions"
       },
       "template": {
-        "en": "{name}: {critical} critical, {overdue} overdue, {pending} pending actions, and {under_review} drawings under review.",
-        "ar": "{name}: {critical} حرجة، {overdue} متأخرة، {pending} إجراءات معلقة، و{under_review} مخططات قيد المراجعة."
+        "en": "{name}: {critical} critical, {overdue} overdue, {pending} pending actions, and {under_review} drawings under review."
       },
       "page": "project-overview"
     }

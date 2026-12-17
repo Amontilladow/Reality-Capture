@@ -1,13 +1,9 @@
 /* Mujax deterministic, zero-dependency matcher. Browser + Node ESM. */
-// Strip accents and Arabic diacritics, fold Arabic letter variants, keep letters and digits only.
+// Strip accents, keep letters and digits only. Mujax is English only.
 const clean = (value = '') => String(value)
   .toLocaleLowerCase()
   .normalize('NFD')
   .replace(/[̀-ͯ]/g, '')
-  .replace(/[ً-ْٰـ]/g, '')
-  .replace(/[أإآ]/g, 'ا')
-  .replace(/ة/g, 'ه')
-  .replace(/ى/g, 'ي')
   .replace(/[^\p{L}\p{N}]+/gu, ' ')
   .trim()
   .replace(/\s+/g, ' ');
@@ -16,8 +12,7 @@ const clean = (value = '') => String(value)
 // ("what is an NCR" must not match every entry that contains "what" and "is").
 const STOP = new Set(('a an the is are was were be do does did can could should would will i me my we our you your it its this that these those ' +
   'to of in on at for from with by and or not what whats how where when why which who whom there here about please show tell give need want ' +
-  'have has had get got use using make find open go' +
-  ' ما ماذا كيف اين متى لماذا من هل هو هي في على الى عن مع و او ان انا انت اريد ابي ابغى لو ممكن لي لك هذا هذه ذلك').split(' '));
+  'have has had get got use using make find open go').split(' '));
 
 const words = (value) => clean(value).split(' ').filter(Boolean);
 const contentWords = (value) => words(value).filter((w) => w.length > 1 && !STOP.has(w));
@@ -27,7 +22,7 @@ const PRIORITY = { glossary: 0, faq: 1, flow: 2, page: 3 };
 const get = (obj, path) => String(path || '').split('.').reduce((v, k) => (v == null ? undefined : v[/^\d+$/.test(k) ? Number(k) : k]), obj);
 const fill = (template, values = {}) => String(template || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => values[k] ?? '');
 const list = (v) => (Array.isArray(v) ? v : []);
-function detectLang(text, forced) { if (forced === 'ar' || forced === 'en') return forced; return /[؀-ۿ]/.test(text) ? 'ar' : 'en'; }
+function detectLang() { return 'en'; }
 
 // Score one entry against the question. A whole-phrase hit scores high; otherwise each shared topic
 // word adds 2 and each synonym adds 1.
