@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   listImportBatches, listReviewQueue, resolveReview, confirmRevisionAsNew, splitRevisionAsNewDrawing, deleteSiteDrawing, deleteImportBatch,
   type SiteDrawingImportBatch, type SiteDrawingImportBatchStatus, type SiteDrawingReviewQueueItem,
-} from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
 import {
   IMPORT_BATCH_STATUS_LABELS, IMPORT_BATCH_STATUS_TONE, isImportBatchInProgress, sourceProviderLabel,
   EXTRACTION_STATUS_LABELS, EXTRACTION_STATUS_TONE, formatDate,

@@ -14,6 +14,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('snagging')
 @ApiBearerAuth()
@@ -30,7 +32,7 @@ export class SnaggingController {
   @Post()
   @RequireCategoryAction('issues_snags', 'create')
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateSnagItemDto) {
-    return { data: await this.svc.create(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.create(u.companyId, pid, u.id, dto));
   }
 
   @Get()
@@ -41,48 +43,48 @@ export class SnaggingController {
     @Query() query: PaginationQuery & { status?: string; priority?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getSummary(u.companyId, pid), error: null };
+    return ok(await this.svc.getSummary(u.companyId, pid));
   }
 
   @Get(':id')
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id), error: null };
+    return ok(await this.svc.findOne(u.companyId, pid, id));
   }
 
   @Patch(':id')
   @RequireCategoryAction('issues_snags', 'edit', 'manage_project_records')
   async update(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateSnagItemDto) {
-    return { data: await this.svc.update(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.update(u.companyId, pid, id, u.id, dto));
   }
 
   @Delete(':id')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.delete(u.companyId, pid, id), error: null };
+    return ok(await this.svc.delete(u.companyId, pid, id));
   }
 
   @Post('bulk-delete')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 
   @Get(':id/activities')
   async getActivities(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getActivities(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getActivities(u.companyId, pid, id));
   }
 
   @Post(':id/activities')
   @ApiOperation({ summary: 'Add a comment or activity to a snag item' })
   async addActivity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: AddSnagActivityDto) {
-    return { data: await this.svc.addActivity(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addActivity(u.companyId, pid, id, u.id, dto));
   }
 
   @Post(':id/forward')
@@ -93,10 +95,10 @@ export class SnaggingController {
     @Param('id') id: string,
     @Body() dto: ForwardSnagDto,
   ) {
-    return { data: await this.svc.forward(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.forward(u.companyId, pid, id, u.id, dto));
   }
 
-  // RBAC Phase 3: either manage_project_records (everyone who could already
+  // Either manage_project_records (everyone who could already
   // verify) OR the narrower verify_snag_items permission; see
   // SnaggingService.verify()'s own comment for the segregation-of-duties
   // rationale.
@@ -105,7 +107,7 @@ export class SnaggingController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Verify a 'fixed' snag item" })
   async verify(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.verify(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.verify(u.companyId, pid, id, u.id));
   }
 
   @Patch(':id/force-status')
@@ -117,7 +119,7 @@ export class SnaggingController {
     @Param('id') id: string,
     @Body() dto: ForceSnagStatusDto,
   ) {
-    return { data: await this.svc.forceStatus(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.forceStatus(u.companyId, pid, id, u.id, dto));
   }
 
   @Post(':id/attachments/upload-url')
@@ -127,7 +129,7 @@ export class SnaggingController {
     @Param('projectId') pid: string,
     @Body() dto: SnagAttachmentUploadUrlDto,
   ) {
-    return { data: await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto), error: null };
+    return ok(await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto));
   }
 
   @Post(':id/attachments')
@@ -138,6 +140,6 @@ export class SnaggingController {
     @Param('id') id: string,
     @Body() dto: AddSnagAttachmentDto,
   ) {
-    return { data: await this.svc.addAttachment(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addAttachment(u.companyId, pid, id, u.id, dto));
   }
 }

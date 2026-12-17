@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { COMPANY_ROLE_PICKER_GROUPS, getOrgCategory, type CompanyRole } from '@engineeringos/types';
-import { COMPANY_ROLE_LABELS, ORG_CATEGORY_LABELS } from '../../lib/issue-constants';
+import { COMPANY_ROLE_LABELS, ORG_CATEGORY_LABELS } from '../../lib/constants/issue-constants';
 import { Listbox } from './Listbox';
 import { SelectField } from './Field';
 

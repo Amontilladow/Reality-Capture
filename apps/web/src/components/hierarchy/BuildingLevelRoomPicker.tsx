@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ProjectHierarchy } from '../../lib/projects.api';
-import { createBuilding, createLevel, createLocation } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
+import { createBuilding, createLevel, createLocation } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 
 export interface HierarchySelection {

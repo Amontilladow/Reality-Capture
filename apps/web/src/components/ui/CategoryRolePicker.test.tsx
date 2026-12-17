@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, PARTY_PICKER_GROUP_IDS, DORMANT_COMPANY_ROLES, COMPANY_ROLE_WEIGHT, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { CategoryRolePicker } from './CategoryRolePicker';
-import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
+import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
 
 function Harness({ initial }: { initial: CompanyRole }) {
   const [role, setRole] = useState<CompanyRole>(initial);

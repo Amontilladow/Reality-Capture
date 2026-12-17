@@ -55,4 +55,4 @@ Existing: `CREDENTIAL_ENCRYPTION_KEY` (already required) encrypts the stored sec
 
 ## Tests
 
-`apps/api/src/modules/mail/mail.isolation.pg.spec.ts` runs only against a disposable local Postgres (see the header; set `MAIL_PG_URL` as `app_user` and `MAIL_PG_ADMIN_URL`; database name must contain `scratch` or `test`). `mail-host-guard.spec.ts` and `MailBody.test.tsx` run in the normal suites.
+`apps/api/src/modules/mail-centre/mail.isolation.pg.spec.ts` runs only against a disposable local Postgres (see the header; set `MAIL_PG_URL` as `app_user` and `MAIL_PG_ADMIN_URL`; database name must contain `scratch` or `test`). `mail-host-guard.spec.ts` and `MailBody.test.tsx` run in the normal suites.

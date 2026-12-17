@@ -5,12 +5,12 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Alert } from '../components/ui/Alert';
 import { MailBody } from '../components/mail/MailBody';
 import { ComposeModal, type ComposeSeed } from '../components/mail/ComposeModal';
-import { apiErrorMessage } from '../lib/api';
+import { apiErrorMessage } from '../lib/api/client';
 import {
   archiveMailMessage, downloadMailAttachment, getMailMessage, getMailStatus, getMicrosoftAuthorizeUrl, listMailAccounts, listMailFolders,
   listMailMessages, removeMailAccount, trashMailMessage, updateMailMessage,
   type MailFolder, type MailMessageDetail, type MailMessageSummary, type ReplyMode,
-} from '../lib/mail.api';
+} from '../lib/api/mail.api';
 
 type Pane = 'folders' | 'list' | 'reader';
 type Filter = 'all' | 'unread' | 'starred';

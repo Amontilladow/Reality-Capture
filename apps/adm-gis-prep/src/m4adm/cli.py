@@ -15,6 +15,7 @@ import yaml
 
 from m4adm import PROVISIONAL_LABEL, __version__
 from m4adm.models import JobSettings, Tolerances
+from m4adm.rules import BDMS_PROFILE, DEFAULT_PROFILE, PROFILES, SDD_PROFILE
 
 DEFAULT_JOBS = Path("workspace/jobs")
 
@@ -57,12 +58,12 @@ def cmd_prepare(a: argparse.Namespace) -> int:
     from m4adm.rules import load_profile
 
     manifest = load_profile(a.profile)
-    categories = a.category or (["building"] if a.profile == "bdms_building" else None)
+    categories = a.category or ([c.value for c in manifest.all_categories] if len(manifest.all_categories) == 1 else None)
     if not categories:
         raise SystemExit("select at least one --category (plot, roads, services)")
-    if a.profile == "sdd_planning" and not (a.project_id and a.date and a.drawing_type):
+    if a.profile == SDD_PROFILE and not (a.project_id and a.date and a.drawing_type):
         raise SystemExit("sdd_planning needs --project-id, --date and --drawing-type")
-    if a.profile == "bdms_building" and not all([a.zone, a.sector, a.plot, a.building, a.floor]):
+    if a.profile == BDMS_PROFILE and not all([a.zone, a.sector, a.plot, a.building, a.floor]):
         raise SystemExit("bdms_building needs --zone, --sector, --plot, --building and --floor")
     layers, handles = _load_mapping(a.mapping)
     settings = JobSettings(
@@ -114,7 +115,7 @@ def cmd_convert(a: argparse.Namespace) -> int:
     from m4adm.convert import STATUS_BLOCKED, convert
     from m4adm.convert.settings import ConversionSettings
 
-    data = {}
+    data: dict = {}
     if a.settings:
         text = Path(a.settings).read_text(encoding="utf-8")
         data = (json.loads(text) if a.settings.endswith(".json") else yaml.safe_load(text)) or {}
@@ -179,12 +180,12 @@ def cmd_inspect(a: argparse.Namespace) -> int:
 def cmd_check_name(a: argparse.Namespace) -> int:
     from m4adm.rules import load_profile
     from m4adm.validate import Collector, bdms
-    from m4adm.validate.filename import validate_filename
+    from m4adm.validate.sdd_filename import validate_filename
 
     col = Collector(load_profile(a.profile))
-    if a.profile == "bdms_building":
+    if col.manifest.is_bdms:
         stem, _, ext = a.name.rpartition(".")
-        ok = bdms.validate_stem(stem or a.name, col)
+        ok = bdms.validate_bdms_stem(stem or a.name, col)
         if ext.lower() != "dwg":
             col.add("DRM-SPEC-FMT", f"Extension '.{ext}' is not .dwg.", "Submit the drawing as a .dwg file.")
             ok = False
@@ -203,7 +204,7 @@ def cmd_rules(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps([r.model_dump(mode="json") for r in m.rules], indent=2))
         return 0
-    print(f"Profile {m.profile} - specification v{m.version} - manifest {m.path} (sha256 {m.sha256[:12]})")
+    print(f"Profile {m.profile} - specification v{m.version} - manifest {m.path} (sha256 {(m.sha256 or '')[:12]})")
     print(dict(Counter(r.evidence.value for r in m.rules)))
     for r in m.rules:
         print(f"  {r.id:16s} {r.evidence.value:30s} {r.severity.value:8s} {r.title}")
@@ -361,10 +362,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    profiles = ["sdd_planning", "bdms_building"]
+    profiles = list(PROFILES)
     s = sub.add_parser("prepare", help="Prepare for ADM GIS: analyse, map, validate, export")
     s.add_argument("source")
-    s.add_argument("--profile", default="sdd_planning", choices=profiles,
+    s.add_argument("--profile", default=DEFAULT_PROFILE, choices=profiles,
                    help="sdd_planning = ADM SDD Plot/Roads/Services v1.18.2; bdms_building = DRM BDMS 4.1 building floor")
     s.add_argument("-c", "--category", action="append", choices=["plot", "roads", "services", "building"])
     s.add_argument("--project-id", help="SDD: CDP project ID")
@@ -415,18 +416,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("inspect", help="Identify format, list layers and mapping preview")
     s.add_argument("source")
-    s.add_argument("--profile", default="sdd_planning", choices=profiles)
+    s.add_argument("--profile", default=DEFAULT_PROFILE, choices=profiles)
     s.add_argument("-c", "--category", action="append", default=None, choices=["plot", "roads", "services", "building"])
     s.set_defaults(fn=cmd_inspect)
 
     s = sub.add_parser("check-name", help="Validate a submission file name")
     s.add_argument("name")
-    s.add_argument("--profile", default="sdd_planning", choices=profiles)
+    s.add_argument("--profile", default=DEFAULT_PROFILE, choices=profiles)
     s.set_defaults(fn=cmd_check_name)
 
     s = sub.add_parser("rules", help="Show the rule manifest")
     s.add_argument("--json", action="store_true")
-    s.add_argument("--profile", default="sdd_planning", choices=profiles)
+    s.add_argument("--profile", default=DEFAULT_PROFILE, choices=profiles)
     s.set_defaults(fn=cmd_rules)
 
     s = sub.add_parser("matrix", help="Regenerate docs/COMPLIANCE_MATRIX.md from the manifest")
@@ -474,7 +475,8 @@ def main(argv: list[str] | None = None) -> int:
         argv = ["ui", "--window", "--workspace", str(Path.home() / "M4-GIS-Prep")]
     args = build_parser().parse_args(argv)
     if getattr(args, "cmd", None) == "inspect" and not args.category:
-        args.category = ["building"] if args.profile == "bdms_building" else ["plot", "roads", "services"]
+        from m4adm.rules import load_profile
+        args.category = [c.value for c in load_profile(args.profile).all_categories]
     return args.fn(args)
 
 

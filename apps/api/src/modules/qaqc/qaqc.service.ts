@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority, type NotificationCategory } from '../notifications/notifications.service';
 
@@ -10,7 +10,7 @@ function qaqcNotificationCategory(recordType: QaqcRecordType): NotificationCateg
 }
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import { renderQaqcPdf } from './qaqc-pdf.template';
@@ -20,11 +20,11 @@ import type { ConfirmQaqcRecordDto } from './dto/confirm-qaqc-record.dto';
 import type { QaqcAttachmentUploadUrlDto } from './dto/qaqc-attachment-upload-url.dto';
 import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
-import type { PaginationQuery } from '@engineeringos/types';
-import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
+import type { PaginationQuery, QaqcRecordType } from '@engineeringos/types';
+import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
-export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
-const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
 
 // NCR/SOR and WIR/MIR run the two-step close with the issuer/responder
 // roles SWAPPED, not the same roles for every type:
@@ -59,29 +59,14 @@ export class QaqcService {
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    // @Optional(): same rationale as RfisService's own optional RiskService;
-    // QaqcModule registers RiskModule as a real provider in production;
-    // this stays optional purely so qaqc.service.spec.ts's existing
-    // call sites (constructed with the pre-RiskService arg list) keep
-    // working unchanged.
-    @Optional() private readonly risk?: RiskService,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
-  // Event-driven incremental risk recalculation (mirrors RfisService's
-  // triggerRiskRecalc() one-for-one): fired after any write that can
-  // change a record's overdue/priority/open-vs-closed state. Never allowed
-  // to fail or slow down the QAQC write it's attached to.
+  // Only NCR is risk-worthy (see risk.service.ts's RISK_WORTHY_NODE_TYPES);
+  // SOR/WIR/MIR never feed the Risk Engine.
   private async triggerRiskRecalc(companyId: string, projectId: string, nodeType: QaqcRecordType, qaqcId: string): Promise<void> {
-    if (!this.risk) return;
-    // Only NCR is risk-worthy (see risk.service.ts's RISK_WORTHY_NODE_TYPES);
-    // SOR/WIR/MIR never fed the Risk Engine, so there's nothing to
-    // recalculate for them.
     if (nodeType !== 'ncr') return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, nodeType, qaqcId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for ${nodeType.toUpperCase()} ${qaqcId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+    await this.riskSync.recalc(companyId, projectId, nodeType, qaqcId);
   }
 
   // Scoped per (project, record_type): each of NCR/SOR/WIR/MIR gets its
@@ -103,8 +88,6 @@ export class QaqcService {
     if (dto.locationId) await this.assertLocationInProject(companyId, projectId, dto.locationId);
     const recordNumber = await this.generateRecordNumber(companyId, projectId, dto.recordType);
 
-    // withTenant required: qaqc_records carries the tenant_isolation RLS
-    // policy (migration 067), same as every other tenant-scoped table.
     const [record] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO qaqc_records (
         company_id, project_id, record_type, record_number, subject, description,
@@ -330,11 +313,8 @@ export class QaqcService {
     return updated;
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): every sub-resource route
-  // below (attachments, captures) used to scope its record lookup only by
-  // company_id, so a user authorized for Project A could read/write
-  // Project B's QAQC record sub-resources by guessing/enumerating a
-  // qaqcId. Lightweight equivalent of findOne()'s own project_id check.
+  // Ownership check for sub-resource routes (attachments, captures): the record
+  // must belong to this project, without findOne()'s full join.
   private async assertQaqcInProject(companyId: string, projectId: string, qaqcId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM qaqc_records WHERE id = ${qaqcId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -342,11 +322,7 @@ export class QaqcService {
     if (!row) throw new NotFoundException(`QAQC record ${qaqcId} not found.`);
   }
 
-  // H-1 follow-up: linkCapture() checked the record's own project via
-  // assertQaqcInProject but never the supplied captureId; a user
-  // authorized for Project A could attach Project B's capture to a Project
-  // A QAQC record by supplying its id. captures carries its own project_id
-  // directly.
+  // A linked capture must belong to this project (captures carries project_id).
   private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -354,11 +330,8 @@ export class QaqcService {
     if (!row) throw new NotFoundException('Capture not found.');
   }
 
-  // H-1 follow-up: create() never checked that an optional locationId
-  // belongs to this project before persisting it; a location resolves to
-  // a project either via the building hierarchy (level_id) or, for a
-  // floor-plan pin, via drawing_id. Mirrors captures.service.ts's own
-  // create()-time location check.
+  // A location belongs to a project through its level (building hierarchy) or,
+  // for a floor-plan pin, its drawing.
   private async assertLocationInProject(companyId: string, projectId: string, locationId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT loc.id FROM locations loc
@@ -399,17 +372,7 @@ export class QaqcService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['qaqc-attachments']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     const [attachment] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO qaqc_attachments (qaqc_id, company_id, storage_key, filename, size_bytes, uploaded_by, kind, document_type)
@@ -460,20 +423,12 @@ export class QaqcService {
     if (result.deleteResult.count === 0) throw new NotFoundException(`QAQC record ${qaqcId} not found.`);
 
     const keys = result.attachments.map(a => a.storageKey as string);
-    Promise.allSettled(keys.map(k => this.storage.delete(k))).catch(err =>
-      this.logger.error('Storage cleanup failed', err),
-    );
+    void deleteInBackground(keys, k => this.storage.delete(k), this.logger);
     // Unconditional, unlike triggerRiskRecalc()'s own NCR-only gate: this
     // is a no-op for a SOR/WIR/MIR id (it never had an 'ncr' risk node to
     // begin with), so there's no need to look up recordType first just to
     // decide whether to call it.
-    if (this.risk) {
-      try {
-        await this.risk.removeEntityNode(companyId, 'ncr', qaqcId);
-      } catch (err) {
-        this.logger.warn(`Risk node removal failed for QAQC record ${qaqcId}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
+    await this.riskSync.remove(companyId, 'ncr', qaqcId);
     return { message: 'QAQC record deleted.' };
   }
 

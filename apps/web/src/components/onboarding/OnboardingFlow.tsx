@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { useAuthStore } from '../../store/auth.store';
-import { setOnboardingCompleted } from '../../lib/users.api';
-import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
+import { setOnboardingCompleted } from '../../lib/api/users.api';
+import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
 
 // Phase 4F: a short, optional first-login tour. Shown whenever the
 // signed-in user's own onboardingCompleted flag (stored in the existing

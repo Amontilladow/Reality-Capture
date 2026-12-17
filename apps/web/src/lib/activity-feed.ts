@@ -1,4 +1,4 @@
-import type { AuditEntry } from './audit.api';
+import type { AuditEntry } from './api/audit.api';
 
 const ACTION_VERB_LABELS: Record<string, string> = {
   created: 'created',

@@ -1,8 +1,8 @@
 import type {
   SiteDrawingSourceProvider, SiteDrawingWorkflowStatus, SiteDrawingDocumentClassification, SiteDrawingExtractionStatus,
   SiteDrawingImportBatchStatus,
-} from '../../lib/site-drawings.api';
-import { VALID_FOR_SITE_USE_STATUSES } from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
+import { VALID_FOR_SITE_USE_STATUSES } from '../../lib/api/site-drawings.api';
 import type { StatusTone } from '../../lib/status-tone';
 
 export const WORKFLOW_STATUS_LABELS: Record<SiteDrawingWorkflowStatus, string> = {

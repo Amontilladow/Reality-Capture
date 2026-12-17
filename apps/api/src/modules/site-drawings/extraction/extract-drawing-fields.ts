@@ -7,6 +7,7 @@ import { extractTitleBlockFields, extractTitleBlockFieldsFromCells } from './tit
 import { buildPseudoTableFromTextRuns, type TextRun } from './text-run-structure';
 import { withTransientRetry } from './transient-retry';
 import { applyFieldVerification, extractSupplementaryRevisionFromHistoryTable, fillMissingFieldsFromSupplementarySources } from './verification';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 const logger = new Logger('extractDrawingFields');
 
@@ -150,7 +151,7 @@ export async function extractDrawingFieldsFromUrl(
   let pageCount: number | null = null;
   try {
     const result = await withTransientRetry(() => aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1), {
-      onRetry: (attempt, err) => logger.warn(`AI service unavailable reading "${label}" (attempt ${attempt}), retrying: ${err instanceof Error ? err.message : String(err)}`),
+      onRetry: (attempt, err) => logger.warn(`AI service unavailable reading "${label}" (attempt ${attempt}), retrying: ${errorMessage(err)}`),
     });
     pageCount = result.pageCount;
 
@@ -172,17 +173,17 @@ export async function extractDrawingFieldsFromUrl(
     if (!fields) {
       try {
         const deepResult = await withTransientRetry(() => aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1, true), {
-          onRetry: (attempt, err) => logger.warn(`AI service unavailable on deep read of "${label}" (attempt ${attempt}), retrying: ${err instanceof Error ? err.message : String(err)}`),
+          onRetry: (attempt, err) => logger.warn(`AI service unavailable on deep read of "${label}" (attempt ${attempt}), retrying: ${errorMessage(err)}`),
         });
         const deepMatched = matchFieldsFromStructuredResult(deepResult);
         fields = deepMatched?.fields ?? null;
         logExtractionOutcome(label, deepMatched ? `${deepMatched.path}-deep` : 'none-deep', fields);
       } catch (err) {
-        logger.warn(`Deep-OCR fallback failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+        logger.warn(`Deep-OCR fallback failed for "${label}": ${errorMessage(err)}`);
       }
     }
   } catch (err) {
-    logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn(`Drawing structure extraction failed for "${label}": ${errorMessage(err)}`);
     // Only the first call can land here with nothing read; a later failure leaves the earlier result in place.
     return { fields, pageCount, extractionFailed: pageCount === null };
   }
@@ -209,7 +210,7 @@ export async function extractDrawingFields(
     const readUrl = await storage.getReadUrl(storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingAiExtraction);
     return await extractDrawingFieldsFromUrl(aiClient, companyId, projectId, readUrl, label);
   } catch (err) {
-    logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn(`Drawing structure extraction failed for "${label}": ${errorMessage(err)}`);
     return { fields: null, pageCount: null, extractionFailed: true };
   }
 }

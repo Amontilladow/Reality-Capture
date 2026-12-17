@@ -12,6 +12,7 @@ import type { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import type { SelfSignupDto } from './dto/self-signup.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { AuthTokens, JwtPayload, AuthenticatedUser, CompanyRole } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class AuthService {
@@ -57,8 +58,6 @@ export class AuthService {
     }
 
     // Update last login timestamp (fire-and-forget; don't block the response).
-    // withTenant required; users carries the tenant_isolation RLS policy; company_id is
-    // known now that the user row has been found, unlike the lookup above.
     this.db.withTenant(user.companyId as string, sql => sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id} AND company_id = ${user.companyId}`).catch(e =>
       this.logger.error('Failed to update last_login_at', e),
     );
@@ -120,8 +119,6 @@ export class AuthService {
     if (!stored.isActive || !stored.companyActive) throw new UnauthorizedException('Account deactivated.');
 
     // Rotate the token: revoke old, issue new (prevents token reuse).
-    // withTenant required; refresh_tokens carries the tenant_isolation RLS policy;
-    // company_id is known now (stored.companyId), unlike the lookup above.
     await this.db.withTenant(stored.companyId as string, sql => sql`
       UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = ${stored.refreshTokenId} AND company_id = ${stored.companyId}
     `);
@@ -257,9 +254,6 @@ export class AuthService {
 
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
 
-    // withTenant required from here on: company_id is known now. users
-    // carries the tenant_isolation RLS policy, same as invite()/
-    // acceptInvitation() elsewhere in this file.
     const [user] = await this.db.withTenant(companyId, async (sql) => {
       const [existing] = await sql`
         SELECT id, is_active FROM users WHERE LOWER(email) = LOWER(${dto.email}) AND company_id = ${companyId}
@@ -313,7 +307,6 @@ export class AuthService {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 3600 * 1000); // 1 hour
 
-    // withTenant required: users carries the tenant_isolation RLS policy.
     await this.db.withTenant(companyId, sql => sql`
       UPDATE users SET
         password_reset_token = ${token},
@@ -356,7 +349,7 @@ export class AuthService {
     try {
       await this.email.sendPasswordResetEmail(user.email as string, resetLink);
     } catch (err) {
-      this.logger.error(`Failed to send password reset email to ${user.email as string}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${errorMessage(err)}`);
     }
   }
 
@@ -376,8 +369,6 @@ export class AuthService {
 
     const passwordHash = await argon2.hash(dto.newPassword, { type: argon2.argon2id });
 
-    // withTenant required from here on: company_id is known now that the user row has
-    // been found. users and refresh_tokens both carry the tenant_isolation RLS policy.
     await this.db.withTenant(user.companyId as string, async (sql) => {
       await sql`
         UPDATE users SET
@@ -448,11 +439,6 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);
 
-    // withTenant required: refresh_tokens carries the tenant_isolation RLS policy. A plain
-    // this.db.query() never sets app.current_company_id, so under any DB role that isn't the
-    // table owner/a superuser the implicit WITH CHECK rejects this insert outright with
-    // "new row violates row-level security policy"; meaning every successful login/refresh/
-    // accept-invitation would currently throw here.
     await this.db.withTenant(payload.companyId, sql => sql`
       INSERT INTO refresh_tokens (user_id, company_id, token_hash, expires_at, ip_address, user_agent)
       VALUES (${payload.sub}, ${payload.companyId}, ${tokenHash}, ${expiresAt.toISOString()},

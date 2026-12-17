@@ -1156,6 +1156,12 @@ export interface AuthenticatedUser {
   onboardingCompleted?: boolean;
 }
 
+/** POST /auth/login response body. */
+export interface LoginResult {
+  tokens: AuthTokens;
+  user: AuthenticatedUser;
+}
+
 export interface LoginDto {
   email: string;
   password: string;

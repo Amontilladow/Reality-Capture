@@ -3,18 +3,18 @@ import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 
-vi.mock('./api', () => ({
+vi.mock('./api/client', () => ({
   bootstrapSession: vi.fn(async () => {
     const { useAuthStore } = await import('../store/auth.store');
     useAuthStore.getState().setHydrated();
   }),
 }));
 
-import { bootstrapSession } from './api';
-import { MARKETING_PAGES, publishedPages } from '../marketing/pages';
+import { bootstrapSession } from './api/client';
+import { MARKETING_PAGES, publishedPages } from '../marketing/page-registry';
 import { USER_KEY, useAuthStore } from '../store/auth.store';
 import { hasSessionHint, isPublicMarketingPath, isTokenLinkPath, shouldBootstrapSession, shouldCollectTelemetry } from './session-bootstrap';
-import { useSessionBootstrap } from './useSessionBootstrap';
+import { useSessionBootstrap } from './hooks/use-session-bootstrap';
 
 const PRIVATE_AND_AUTH_ROUTES = [
   '/login',

@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactElement, ReactNode } from 'react';
 import UseAnimations, { type Animation, type EventProps, type Interaction } from 'react-useanimations';
 import loading2 from 'react-useanimations/lib/loading2';
-import { useCanHover } from '../../lib/use-can-hover';
+import { useCanHover } from '../../lib/hooks/use-can-hover';
 import { chain } from '../../lib/chain-handlers';
 
 // Animated line icons (useAnimations, MIT): small Lottie icons drawn as SVG

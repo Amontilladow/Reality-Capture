@@ -4,13 +4,10 @@ import { OrgCategoryPermissionService } from '../authorization/org-category-perm
 import { ProjectAuthorizationService } from '../authorization/project-authorization.service';
 import { CATEGORY_ACTION_KEY, type CategoryActionSpec } from '../decorators/require-category-action.decorator';
 
-// Composes OrgCategoryPermissionService (the owner's new, company-wide
-// category matrix) with the pre-existing per-project discretionary grant
-// system (ProjectAuthorizationService) via OR: a route passes if EITHER
-// grants it, so an admin's existing project_permission_grants exception
-// keeps working exactly as before this sprint, and category membership is
-// now an ADDITIONAL, automatic path to the same access. Never narrows what
-// an explicit grant already allowed.
+// A route passes if EITHER the company-wide category matrix
+// (OrgCategoryPermissionService) OR a per-project grant
+// (ProjectAuthorizationService, the spec's fallback permission) allows it,
+// so it never narrows what an explicit grant already allowed.
 @Injectable()
 export class CategoryActionGuard implements CanActivate {
   constructor(

@@ -106,10 +106,7 @@ export class RfiExternalAccessService {
       });
     }
 
-    // withTenant required from here on: company_id is now known, and
-    // rfi_external_access carries the same tenant_isolation RLS policy as
-    // every other table. Not single-use; see migration 043's own
-    // comment; so this is "last successful use," not a consumption lock.
+    // Not single-use (see migration 043): used_at records the last successful use, not a consumption lock.
     await this.db.withTenant(access.companyId as string, sql => sql`
       UPDATE rfi_external_access SET used_at = NOW() WHERE id = ${access.id} AND company_id = ${access.companyId}
     `);

@@ -11,6 +11,7 @@ from pathlib import Path
 import ezdxf
 from ezdxf.document import Drawing
 
+from m4adm.models import Category
 from m4adm.rules import Manifest, load_manifest
 
 SYNTHETIC_LABEL = "SYNTHETIC, NOT AN OFFICIAL ADM SAMPLE"
@@ -27,7 +28,7 @@ def new_doc(manifest: Manifest, categories: tuple[str, ...] = ("plot", "roads", 
     doc.header.custom_vars.append("SYNTHETIC", SYNTHETIC_LABEL)
     if spec_layers:
         for cat in categories:
-            for spec in manifest.layers_for(cat):
+            for spec in manifest.layers_for(Category(cat)):
                 if spec.name in doc.layers:
                     continue
                 lt = spec.linetype if spec.linetype.lower() != "dashed" else "DASHED"
@@ -42,7 +43,7 @@ def new_doc(manifest: Manifest, categories: tuple[str, ...] = ("plot", "roads", 
         for i, tag in enumerate(block.insert_order):      # official template order
             b.add_attdef(tag, (0, -0.5 * (i + 1)), dxfattribs={"height": 0.3})
     tb = doc.blocks.new(TITLE_BLOCK)
-    for i, f in enumerate(manifest.title_block["fields"]):
+    for i, f in enumerate(manifest.required_title_block()["fields"]):
         tb.add_attdef(f["tag"], (0, -0.5 * (i + 1)), dxfattribs={"height": 0.3})
     return doc
 
@@ -292,7 +293,7 @@ def bdms_floor(manifest: Manifest, *, door_vertices_on_spaces: bool = True, extr
     """
     doc = ezdxf.new("R2010")
     doc.header.custom_vars.append("SYNTHETIC", SYNTHETIC_LABEL)
-    for spec in manifest.layers_for("building"):
+    for spec in manifest.layers_for(Category.building):
         doc.layers.add(spec.name, color=spec.color, lineweight=25)
     for name in extra_layers:
         doc.layers.add(name)

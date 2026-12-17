@@ -1,10 +1,18 @@
 """Shared data models: findings, mapping decisions, fix proposals, job settings."""
 from __future__ import annotations
 
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+
+class JobInputError(ValueError):
+    """A problem with the job's own input (drawing, profile, categories) that the engineer can fix.
+
+    Raised deliberately at input checks; package.build_package reports only these as a rejected input,
+    so an unexpected ValueError from deep inside the pipeline still surfaces as a failed run.
+    """
 
 
 class Severity(str, Enum):
@@ -38,7 +46,7 @@ class Finding(BaseModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-class Category(str, Enum):
+class Category(StrEnum):
     plot = "plot"
     roads = "roads"
     services = "services"

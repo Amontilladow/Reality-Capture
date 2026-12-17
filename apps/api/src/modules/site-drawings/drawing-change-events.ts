@@ -1,4 +1,4 @@
-import { assertDrawingOutboxSchema, DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, isSchemaErrorCode } from './drawing-outbox-schema';
+import { assertDrawingOutboxSchema, DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, isSchemaErrorCode } from '../../database/drawing-outbox-schema';
 import type { TransactionSql } from 'postgres';
 
 // ══════════════════════════════════════════════════════════════════════════

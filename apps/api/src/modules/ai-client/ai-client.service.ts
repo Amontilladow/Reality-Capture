@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { requestJson } from '../../common/http/request-json';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface IngestCapturePayload {
   id: string;
@@ -114,7 +114,6 @@ export class AiClientService {
   private readonly authHeaders: Record<string, string>;
 
   constructor(
-    private readonly http: HttpService,
     private readonly config: ConfigService,
   ) {
     this.baseUrl = this.config.get<string>('app.aiServiceUrl') ?? 'http://localhost:8001';
@@ -166,16 +165,13 @@ export class AiClientService {
     query: string; total: number;
     results: { resource_type: string; resource_id: string; score: number; text_preview?: string | null }[];
   }> {
-    const resp = await firstValueFrom(
-      this.http.post(`${this.baseUrl}/search/`, {
+    return this.call('/search/', {
         query,
         company_id: companyId,
         project_id: projectId ?? null,
         collections: collections ?? null,
         limit,
-      }, { timeout: 15_000, headers: this.authHeaders }),
-    );
-    return resp.data;
+      }, 15_000);
   }
 
   /**
@@ -187,17 +183,11 @@ export class AiClientService {
    * see RiskService.generateAiBriefing()/generateAiExplanation().
    */
   async generateRiskBriefing(companyId: string, projectId: string, context: string): Promise<{ narrative: string }> {
-    const resp = await firstValueFrom(
-      this.http.post(`${this.baseUrl}/risk/briefing`, { company_id: companyId, project_id: projectId, context }, { timeout: 30_000, headers: this.authHeaders }),
-    );
-    return resp.data;
+    return this.call('/risk/briefing', { company_id: companyId, project_id: projectId, context }, 30_000);
   }
 
   async explainRisk(companyId: string, projectId: string, context: string): Promise<{ narrative: string }> {
-    const resp = await firstValueFrom(
-      this.http.post(`${this.baseUrl}/risk/explain`, { company_id: companyId, project_id: projectId, context }, { timeout: 30_000, headers: this.authHeaders }),
-    );
-    return resp.data;
+    return this.call('/risk/explain', { company_id: companyId, project_id: projectId, context }, 30_000);
   }
 
   /**
@@ -208,10 +198,7 @@ export class AiClientService {
    * must catch and degrade gracefully. See ReportsService.generateAiBriefing().
    */
   async generateReportsBriefing(companyId: string, projectId: string, context: string): Promise<{ narrative: string }> {
-    const resp = await firstValueFrom(
-      this.http.post(`${this.baseUrl}/report/briefing`, { company_id: companyId, project_id: projectId, context }, { timeout: 30_000, headers: this.authHeaders }),
-    );
-    return resp.data;
+    return this.call('/report/briefing', { company_id: companyId, project_id: projectId, context }, 30_000);
   }
 
   /**
@@ -250,12 +237,9 @@ export class AiClientService {
    * the fast path's Tesseract call.
    */
   async extractDrawingStructure(companyId: string, projectId: string, pdfUrl: string, page = 1, deepOcr = false): Promise<DrawingExtractionResult> {
-    const resp = await firstValueFrom(
-      this.http.post<DrawingExtractionWireResponse>(`${this.baseUrl}/drawings/extract-structured`, {
+    const data = await this.call<DrawingExtractionWireResponse>('/drawings/extract-structured', {
         company_id: companyId, project_id: projectId, pdf_url: pdfUrl, page, deep_ocr: deepOcr,
-      }, { timeout: deepOcr ? 90_000 : 30_000, headers: this.authHeaders }),
-    );
-    const data = resp.data;
+      }, deepOcr ? 90_000 : 30_000);
     return {
       pageCount: data.page_count,
       pageWidth: data.page_width,
@@ -276,24 +260,26 @@ export class AiClientService {
   }
 
   deleteResource(collection: string, resourceId: string, companyId: string, projectId?: string): void {
-    firstValueFrom(
-      this.http.delete(`${this.baseUrl}/ingest/resource`, {
-        data: { collection, resource_id: resourceId, company_id: companyId, project_id: projectId ?? null },
-        timeout: 5000,
-        headers: this.authHeaders,
-      }),
-    ).catch(err => this.logDown('delete', err));
+    requestJson(`${this.baseUrl}/ingest/resource`, {
+      method: 'DELETE',
+      body: { collection, resource_id: resourceId, company_id: companyId, project_id: projectId ?? null },
+      headers: this.authHeaders,
+      timeoutMs: 5000,
+    }).catch(err => this.logDown('delete', err));
   }
 
   private post(path: string, body: Record<string, unknown>): void {
-    firstValueFrom(this.http.post(`${this.baseUrl}${path}`, body, { timeout: 5000, headers: this.authHeaders }))
-      .catch(err => this.logDown(path, err));
+    this.call(path, body, 5000).catch(err => this.logDown(path, err));
+  }
+
+  private call<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {
+    return requestJson<T>(`${this.baseUrl}${path}`, { body, headers: this.authHeaders, timeoutMs });
   }
 
   private logDown(context: string, err: unknown): void {
     // Deliberately a warning, not an error; a down/slow AI service is an
     // operational concern, not a defect in the request that triggered it.
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     this.logger.warn(`AI service call failed (${context}): ${message}`);
   }
 }

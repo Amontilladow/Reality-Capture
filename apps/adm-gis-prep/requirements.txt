@@ -1,4 +1,6 @@
-# Pinned runtime + test dependencies (all open source, no paid/cloud services).
+# Pinned runtime dependencies only (all open source, no paid/cloud services). Must match
+# pyproject.toml [project].dependencies; this file exists so Docker can cache the install layer.
+# Test tools are the pyproject 'test' extra: pip install -e ".[test]".
 ezdxf==1.4.5
 shapely==2.2.0
 pyproj==3.8.0
@@ -8,5 +10,3 @@ Jinja2==3.1.6
 fastapi==0.162.0
 uvicorn==0.54.0
 python-multipart==0.0.32
-pytest==9.1.1
-httpx==0.28.1

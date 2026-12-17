@@ -115,17 +115,17 @@ Provider-agnostic pieces only; no Outlook- or Gmail-specific code yet
   two parallel tables), RLS `tenant_isolation` policy (migration 052
   pattern), encrypted token columns (ciphertext/IV/auth-tag triples for
   both access and refresh tokens, never a plaintext token column).
-- `apps/api/src/modules/email-integration/email-integration.types.ts`:
+- `apps/api/src/modules/email-sending/email-integration.types.ts`:
   internal `EmailProviderClient` interface every provider client
   implements (`buildAuthorizeUrl`/`exchangeCodeForTokens`/
   `refreshAccessToken`/`fetchConnectedEmailAddress`), and
   `ProviderTokens`/`DecryptedConnection` shapes.
-- `apps/api/src/modules/email-integration/oauth-state.util.ts`: signed,
+- `apps/api/src/modules/email-sending/oauth-state.util.ts`: signed,
   self-describing OAuth state (same HMAC design as Calendar's, kept as
   its own copy rather than modifying the working original; see the
   file's own comment), with a `provider` field so a state signed for
   Outlook's callback cannot be replayed against Gmail's, or vice versa.
-- `apps/api/src/modules/email-integration/email-token-store.service.ts`
+- `apps/api/src/modules/email-sending/email-token-store.service.ts`
   (`EmailTokenStore`): the one place that encrypts tokens before they
   reach SQL and decrypts them on read, shared by both providers' own
   services (added in 3C/3D) rather than each hand-rolling its own
@@ -134,7 +134,7 @@ Provider-agnostic pieces only; no Outlook- or Gmail-specific code yet
   `authorization_required`/`error`) from `token_expires_at` and a
   recorded `last_error_code`, rather than maintaining a separate status
   enum that could drift from reality.
-- `apps/api/src/modules/email-integration/email-integration.module.ts`:
+- `apps/api/src/modules/email-sending/email-integration.module.ts`:
   wires `EmailTokenStore` behind the existing `CryptoModule`; imported by
   `OutlookModule`/`GmailModule` once those exist (3C/3D), not yet
   registered in `app.module.ts` itself since there is no
@@ -244,9 +244,9 @@ test with a real account):
    brief's "never commit real secrets to Git."
 
 **Files added**: `apps/api/src/config/microsoft-graph.config.ts`,
-`apps/api/src/modules/email-integration/outlook/` (client, service,
+`apps/api/src/modules/email-sending/outlook/` (client, service,
 controller, module, DTO, tests), `apps/web/src/lib/email-integration.api.ts`,
-`apps/web/src/pages/EmailSettingsPage.tsx` (new `SETTINGS → EMAIL
+`apps/web/src/pages/settings/EmailSettingsPage.tsx` (new `SETTINGS → EMAIL
 INTEGRATION` route and nav entry, both providers shown per the brief;
 Gmail's card is visually present but not yet functional, see Phase 3D),
 `apps/api/.env.example` (documented, unset by default).
@@ -362,7 +362,7 @@ which states scope sensitivity live in its UI as you configure it.
    dashboard.
 
 **Files added**: `apps/api/src/config/google-gmail.config.ts`,
-`apps/api/src/modules/email-integration/gmail/` (client, service,
+`apps/api/src/modules/email-sending/gmail/` (client, service,
 controller, module, DTO, tests), Gmail functions added to
 `apps/web/src/lib/email-integration.api.ts`, `EmailSettingsPage`'s Gmail
 card now fully wired, `apps/api/.env.example` documented (unset by
@@ -404,7 +404,7 @@ end to end, per the brief's own standard.
   the provider client identically, returning the connected sender address
   alongside the provider's result.
 - **Orchestration**: `EmailComposerService` (new,
-  `apps/api/src/modules/email-integration/email-composer.service.ts`):
+  `apps/api/src/modules/email-sending/email-composer.service.ts`):
   the one place a `send()` actually happens. In order: (1) project
   membership check (mirrors `ChatService.canAccessChannel`'s own
   super_admin-bypass + `project_members` lookup; Section 10's "only
@@ -438,7 +438,7 @@ end to end, per the brief's own standard.
   provider/to/cc/bcc (email format, size caps)/subject/bodyText/
   attachments (nested, max 10)/optional related record/idempotency key.
 - **Frontend**: `EmailComposerModal` (new,
-  `apps/web/src/components/EmailComposerModal.tsx`); To/CC/BCC (CC/BCC
+  `apps/web/src/components/email/EmailComposerModal.tsx`); To/CC/BCC (CC/BCC
   collapsed by default)/Subject/Message/Attachments (immediate presigned
   upload per file, same two-step flow as RFI attachments)/provider picker
   (only shown when more than one mailbox is connected; a clear "connect a
@@ -513,7 +513,7 @@ environment limitation as 3E.
   this API (e.g. `RfisController.findAll`). 2 new tests (membership gate,
   filter pass-through); 553/553 total.
 - **Frontend**: `EmailHistoryList` (new,
-  `apps/web/src/components/EmailHistoryList.tsx`); a read-only list
+  `apps/web/src/components/email/EmailHistoryList.tsx`); a read-only list
   showing status/provider/timestamp/subject/sender/recipients/initiating
   user/attachment filenames (never content) for each message, plus the
   failure reason on a failed send. Embedded inline, filtered to that

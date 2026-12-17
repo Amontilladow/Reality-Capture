@@ -18,7 +18,8 @@ from ezdxf.enums import TextEntityAlignment
 from shapely.geometry import Point, Polygon
 from shapely.ops import polylabel
 
-from m4adm.convert.features import AttrValue, Feature
+from m4adm.convert.features import AttrValue, GeneratedFeature
+from m4adm.models import Category
 from m4adm.rules import Manifest
 
 LABEL_HEIGHT, LABEL_LINE = 0.2, 0.3          # text height and line pitch of the Detail block labels (m)
@@ -62,18 +63,18 @@ def _blocks_from_template(doc: Drawing, template: Path, names: set[str]) -> list
     return sorted(names - set(have))
 
 
-def write_target(path: Path, feats: list[Feature], titles: dict[str, dict[str, AttrValue]], manifest: Manifest,
+def write_target(path: Path, feats: list[GeneratedFeature], titles: dict[str, dict[str, AttrValue]], manifest: Manifest,
                  template: Path | None, georeferenced: bool) -> dict:
     doc = ezdxf.new("R2010")
     doc.header["$INSUNITS"] = 6
     doc.header["$LUNITS"] = 2
     doc.header.custom_vars.append("M4_CONVERSION", DRAFT_MARK)
     doc.header.custom_vars.append("M4_GEOREFERENCED", "yes" if georeferenced else "NO - LOCAL COORDINATES")
-    specs = {s.name: s for s in manifest.categories["building"].layers}
+    specs = {s.name: s for s in manifest.categories[Category.building].layers}
     exported = [f for f in feats if f.exported]
     used_layers = {f.layer for f in exported} | {specs[f.layer].detail for f in exported if specs[f.layer].detail}
     used_layers.add("Title")
-    for name in [s.name for s in manifest.categories["building"].layers if s.name in used_layers]:
+    for name in [s.name for s in manifest.categories[Category.building].layers if s.name in used_layers]:
         spec = specs[name]
         doc.layers.add(name, color=spec.color, lineweight=spec.lineweight_dxf)
     blocks = {f.block for f in exported if f.block} | set(titles)
@@ -91,19 +92,19 @@ def write_target(path: Path, feats: list[Feature], titles: dict[str, dict[str, A
     written = 0
     placed: list[tuple[float, float]] = []
     for f in exported:
-        coords = list(f.poly.exterior.coords)[:-1]
+        coords = list(f.shape.exterior.coords)[:-1]
         msp.add_lwpolyline(coords, close=True, dxfattribs={"layer": f.layer})
         detail_layer = specs[f.layer].detail
         if f.block and detail_layer:
-            at = anchor(f.poly, placed)
+            at = anchor(f.shape, placed)
             placed.append(at)
             ref = msp.add_blockref(f.block, at, dxfattribs={"layer": detail_layer})
             ref.add_auto_attribs({k: v.value for k, v in f.attributes.items()})
         written += 1
     # Title frame outside the floor, to the right of everything written.
     if exported:
-        x1 = max(f.poly.bounds[2] for f in exported)
-        y1 = max(f.poly.bounds[3] for f in exported)
+        x1 = max(f.shape.bounds[2] for f in exported)
+        y1 = max(f.shape.bounds[3] for f in exported)
     else:
         x1 = y1 = 0.0
     frame = Polygon([(x1 + 5, y1 - 12), (x1 + 35, y1 - 12), (x1 + 35, y1), (x1 + 5, y1)])

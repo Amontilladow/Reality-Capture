@@ -69,4 +69,16 @@ describe('mergeAttachmentPdfs', () => {
     // 1 summary + (divider + 1 page) for the good attachment only
     expect(doc.getPageCount()).toBe(3);
   });
+
+  it('uses an explicit extension when the name is only a label, and needs no type label', async () => {
+    const summary = await makeSummaryBuffer();
+    const attachmentDoc = await PDFDocument.create();
+    attachmentDoc.addPage([150, 150]);
+    const bytes = Buffer.from(await attachmentDoc.save());
+
+    // An issue pin photo is named "Crack near entrance (Photo)"; its storage key carries the type.
+    const attachments: MergeableAttachment[] = [{ filename: 'Crack near entrance (Photo)', storageKey: 'k1', extension: 'pdf' }];
+    const merged = await mergeAttachmentPdfs(summary, attachments, { download: async () => bytes });
+    expect((await PDFDocument.load(merged)).getPageCount()).toBe(3);
+  });
 });

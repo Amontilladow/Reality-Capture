@@ -12,7 +12,7 @@ import { ImportDrawingsModal } from './ImportDrawingsModal';
 // rar-extraction.util.ts), so these tests use .7z as the stand-in for
 // "still genuinely unsupported."
 const api = vi.hoisted(() => ({ uploadImportBatch: vi.fn() }));
-vi.mock('../../lib/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/site-drawings.api')>()), ...api }));
+vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
 
 function renderIt() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

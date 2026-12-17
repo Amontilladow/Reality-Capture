@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
-import { http } from '../../lib/api';
+import { http } from '../../lib/api/client';
 import { createMascot } from '../../lib/mascot.js';
 import type { MascotResult } from '../../lib/mascot.js';
 

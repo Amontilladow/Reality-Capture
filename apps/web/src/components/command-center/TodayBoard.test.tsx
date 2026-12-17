@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TodayBoard } from './TodayBoard';
 
 const api = vi.hoisted(() => ({ listTodayDeferrals: vi.fn(), deferTodayItem: vi.fn(), undoTodayDeferral: vi.fn() }));
-vi.mock('../../lib/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/workspace.api')>()), ...api }));
+vi.mock('../../lib/api/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/workspace.api')>()), ...api }));
 vi.mock('./hooks', () => ({
   useToday: () => '2026-12-05',
   useAgenda: () => ({

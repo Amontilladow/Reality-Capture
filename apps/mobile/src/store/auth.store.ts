@@ -17,6 +17,13 @@ interface AuthState {
   clear: () => Promise<void>;
 }
 
+// A corrupt stored record must not throw during hydration (the app would never
+// leave the splash screen); treat it as signed out instead.
+function parseStoredUser(raw: string | null): AuthenticatedUser | null {
+  if (!raw) return null;
+  try { return JSON.parse(raw) as AuthenticatedUser; } catch { return null; }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   refreshToken: null,
@@ -32,7 +39,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({
       accessToken,
       refreshToken,
-      user: userRaw ? (JSON.parse(userRaw) as AuthenticatedUser) : null,
+      user: parseStoredUser(userRaw),
       isHydrated: true,
     });
   },

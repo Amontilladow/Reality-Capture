@@ -8,21 +8,21 @@ from __future__ import annotations
 
 import math
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 
-from shapely.geometry import Point
 
 from m4adm.classify import EntityRecord
 from m4adm.models import Metadata, Severity, Tolerances
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, Where, where
 from m4adm.validate.features import FeatureContext, check_block_attributes
 
 POS_INT = re.compile(r"^[1-9][0-9]*$")
 
 
 # --------------------------------------------------------------------------- file name
-def build_stem(meta: Metadata) -> str:
+def build_bdms_stem(meta: Metadata) -> str:
+    """<Zone>-<Sector>-<Plot>-<Building>-<Floor>: the BDMS naming scheme (not the ADM one in filename.py)."""
     return "-".join([meta.zone_name, meta.sector_number, meta.plot_number, meta.building_number, meta.floor_id])
 
 
@@ -33,7 +33,9 @@ def parse_stem(stem: str) -> dict[str, str] | None:
     return dict(zip(("zone", "sector", "plot", "building", "floor"), parts))
 
 
-def validate_stem(stem: str, col: Collector, *, context: str = "") -> bool:
+def validate_bdms_stem(stem: str, col: Collector, *, context: str = "") -> bool:
+    """Validate a BDMS file-name stem. Stricter than filename.validate_stem: True only when
+    no finding of any severity was raised."""
     fn = col.manifest.filename
     where = f" ({context})" if context else ""
     before = len(col.findings)
@@ -70,16 +72,16 @@ def _val(r: EntityRecord, tag: str) -> str:
     return (r.attribs_upper.get(tag.upper()) or "").strip()
 
 
-def _kw(r: EntityRecord, layer: str) -> dict:
-    return dict(handle=r.handle, layer=layer, entity_type="INSERT", location=r.location)
+def _kw(r: EntityRecord, layer: str) -> Where:
+    return where(handle=r.handle, layer=layer, entity_type="INSERT", location=r.location)
 
 
 # --------------------------------------------------------------------------- all BDMS checks
 def run_bdms_checks(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
                     meta: Metadata, ctx: FeatureContext, tol: Tolerances, col: Collector) -> None:
     specs = {l.name: l for l in manifest.layers_for("building")}
-    stem = build_stem(meta)
-    file_parts = parse_stem(stem) if validate_stem(stem, col, context="metadata") else None
+    stem = build_bdms_stem(meta)
+    file_parts = parse_stem(stem) if validate_bdms_stem(stem, col, context="metadata") else None
 
     _title_blocks(records, target, manifest, stem, col)
     _layer_pairs(records, target, specs, ctx, col)
@@ -99,7 +101,7 @@ def run_bdms_checks(records: list[EntityRecord], target: dict[str, str | None], 
 
 
 def _title_blocks(records, target, manifest: Manifest, stem: str, col: Collector) -> None:
-    cfg = manifest.title_blocks
+    cfg = manifest.required_title_blocks()
     on_title = [r for r in records if target.get(r.handle) == cfg["layer"] and r.dxftype == "INSERT"]
     for name in cfg["required"]:
         found = [r for r in on_title if (r.block_name or "").lower() == name.lower()]

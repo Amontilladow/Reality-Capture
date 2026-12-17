@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 import httpx
@@ -5,19 +6,21 @@ import pypdfium2 as pdfium
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
 from app.services.drawing_vision import (
     RASTERIZE_DPI,
     detect_title_block_candidates,
     detect_title_block_region_from_native_text,
     grid_detection_scale,
     native_text_runs_in_region,
-    ocr_cropped_image,
     pdf_rect_to_pixel_run,
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
-    whole_page_ocr,
+)
+from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
+from app.services.tesseract_engine import (
+    tesseract_ocr_cropped_image,
+    tesseract_whole_page_ocr,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,8 +48,9 @@ class DrawingExtractionRequest(BaseModel):
     # own plausibility check found nothing usable in a first, normal
     # (pytesseract-based) pass's result -- never on a first attempt. When
     # true, every OCR invocation below (per-region crop, whole-page
-    # last-resort) uses indra_ocr_cropped_image/indra_whole_page_ocr
-    # instead of ocr_cropped_image/whole_page_ocr; native-text handling is
+    # last-resort) uses ocr_chain.deep_ocr_cropped_image/deep_whole_page_ocr
+    # (Indra first, then Unlimited OCR) instead of the pytesseract
+    # functions; native-text handling is
     # completely unaffected either way, since a region with its own native
     # text never needed OCR of either kind.
     deep_ocr: bool = False
@@ -97,13 +101,17 @@ class DrawingExtractionResponse(BaseModel):
     # primary strategy. None when not attempted.
     whole_page_ocr_text: str | None = None
     whole_page_ocr_confidence: float | None = None
-    # True only when req.deep_ocr was set AND Indra actually loaded and ran
-    # (never true just because it was requested) -- apps/api logs this so
+    # True only when req.deep_ocr was set AND a deep engine (Indra, or
+    # Unlimited OCR after it) actually produced the result -- never true
+    # just because it was requested. apps/api logs this so
     # "how often does the deep tier even engage, versus silently fall back
     # because the model failed to load" is answerable from real data, the
     # same discipline extract-drawing-fields.ts's own logExtractionOutcome()
     # already applies to the rest of this pipeline.
     deep_ocr_used: bool = False
+
+
+_EXTRACTION_SLOT = asyncio.Semaphore(1)
 
 
 @router.post("/extract-structured", response_model=DrawingExtractionResponse)
@@ -116,8 +124,17 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
             logger.warning("drawing-extraction: failed to fetch PDF for project %s: %s", req.project_id, err)
             raise HTTPException(status_code=502, detail=f"could not fetch the PDF: {err}") from err
 
+    # Rendering and OCR are CPU-bound and blocking: run them off the event loop so
+    # /health and the LLM endpoints stay responsive, but one page at a time, as the
+    # blocking loop used to, because a single render can use most of this
+    # container's memory.
+    async with _EXTRACTION_SLOT:
+        return await asyncio.to_thread(_extract_page, req, resp.content)
+
+
+def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtractionResponse:
     try:
-        pdf = pdfium.PdfDocument(resp.content)
+        pdf = pdfium.PdfDocument(content)
         page_count = len(pdf)
     except Exception as err:  # pypdfium2 raises PdfiumError for a corrupt/non-PDF file
         logger.warning("drawing-extraction: failed to open PDF for project %s: %s", req.project_id, err)
@@ -149,16 +166,9 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         if text.strip():
             native_runs.append(pdf_rect_to_pixel_run(text, rect, page_height_pt, official_scale))
 
-    # Real incident, confirmed in production: rendering the WHOLE page at
-    # a fixed 300 DPI OOM'd this service's 512MB container on a large
-    # (A1/A0-class) real engineering drawing sheet. This ONE render, at a
-    # resolution capped regardless of the real sheet's size (see
-    # grid_detection_scale()'s own comment), is the only full-page bitmap
-    # this endpoint ever holds in memory -- used for BOTH grid detection
-    # and, if truly needed, the whole-page-OCR last resort below. Native
-    # text extraction above needed no rasterization at all (vector data);
-    # a region actually needing OCR gets its own small, fresh, full-
-    # resolution crop-render further down, never sliced from this array.
+    # The only full-page bitmap this endpoint holds, at the capped detection scale (see
+    # MAX_GRID_DETECTION_LONG_SIDE_PX). It serves grid detection and the whole-page OCR
+    # last resort; regions needing OCR get their own crop render below.
     detection_scale = grid_detection_scale(page_width_pt, page_height_pt, official_scale)
     detection_bitmap = page.render(scale=detection_scale, grayscale=True)
     detection_gray = render_page_to_grayscale(detection_bitmap.to_pil())
@@ -167,14 +177,10 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         detection_gray, detection_gray.shape[1], detection_gray.shape[0], detection_scale,
     )
     candidates = [rescale_region(c, detection_scale, official_scale) for c in candidates_at_detection_scale]
-    # Fallback source, tried only after every vision-based candidate above
-    # (appended, never prepended): finds the title block by its own
-    # label text when its border is pixel-connected to another, unrelated
-    # bordered table on the same sheet -- see this function's own
-    # docstring for the real incident this covers.
+    # Label-text candidates go last: tried only after every grid candidate.
     candidates += detect_title_block_region_from_native_text(native_runs)
 
-    crop_ocr_fn = deep_ocr_cropped_image if req.deep_ocr else ocr_cropped_image
+    crop_ocr_fn = deep_ocr_cropped_image if req.deep_ocr else tesseract_ocr_cropped_image
     deep_ocr_used = False
 
     regions: list[RegionWire] = []
@@ -202,7 +208,7 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         # real memory-vs-quality tradeoff accepted deliberately, only on
         # a path that is rare by construction and was already a "worst
         # case" cost in this pipeline's design.
-        whole_fn = deep_whole_page_ocr if req.deep_ocr else whole_page_ocr
+        whole_fn = deep_whole_page_ocr if req.deep_ocr else tesseract_whole_page_ocr
         whole_page_ocr_text, whole_page_ocr_confidence = whole_fn(detection_gray)
         if req.deep_ocr and whole_page_ocr_text:
             deep_ocr_used = True

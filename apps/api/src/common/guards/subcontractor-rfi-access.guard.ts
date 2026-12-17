@@ -2,6 +2,7 @@ import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@
 import { Reflector } from '@nestjs/core';
 import { SubcontractorRfiAccessService } from '../authorization/subcontractor-rfi-access.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { apiPath } from '../../config/api-prefix';
 
 // A 'subcontractor' project member (PROJECT_ROLES) is a real outside
 // party (not a same-company employee like every SiteRoleRestrictionGuard
@@ -46,14 +47,14 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 // but ownership-scopes reads too (IssuesService.findAll()/findOne());
 // Issues' matrix grant is narrower than RFIs' ("own company's issues only",
 // with no main-contractor-read-everything-else window the way RFIs has).
-const RFI_BASE_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/rfis(\/|$)/;
+const RFI_BASE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/rfis(\/|$)`);
 
 // Matches the :id segment immediately after /rfis/; used both to rule out
 // the main-contractor-only action sub-paths below and to extract the RFI id
 // for the ownership check. A plain list/create/summary request has no such
 // segment (or it's a literal word like "summary"), so this safely returns
 // undefined for those.
-const RFI_ID_PATTERN = /^\/api\/v1\/projects\/[^/]+\/rfis\/([^/]+)/;
+const RFI_ID_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/rfis\/([^/]+)`);
 
 // Every project-scoped controller nests under /projects/<id>/..., but the
 // route param itself isn't consistently named :projectId; ProjectsController
@@ -64,7 +65,7 @@ const RFI_ID_PATTERN = /^\/api\/v1\/projects\/[^/]+\/rfis\/([^/]+)/;
 // every ProjectsController route. Extracting the id directly from the URL
 // path instead makes this guard immune to any controller's param-naming
 // choice; it's always the literal segment right after "/projects/".
-const PROJECT_ID_FROM_PATH_PATTERN = /^\/api\/v1\/projects\/([^/]+)/;
+const PROJECT_ID_FROM_PATH_PATTERN = apiPath(String.raw`\/projects\/([^/]+)`);
 
 // Phase 4 cross-project executive view: GET /reports/company-summary has
 // no :projectId in its path at all, so PROJECT_ID_FROM_PATH_PATTERN can't
@@ -79,7 +80,7 @@ const PROJECT_ID_FROM_PATH_PATTERN = /^\/api\/v1\/projects\/([^/]+)/;
 // /projects, GET /subscription, ...) already has this same "no :projectId
 // to key off" blind spot and is left exactly as-is; changing those is a
 // separate decision, not something to fold in silently here.
-const COMPANY_WIDE_RESTRICTED_PATH_PATTERN = /^\/api\/v1\/reports\/company-summary(\/|$)/;
+const COMPANY_WIDE_RESTRICTED_PATH_PATTERN = apiPath(String.raw`\/reports\/company-summary(\/|$)`);
 
 // Every one of these is gated @RequireProjectPermission('manage_rfis', ...)
 // at the controller already; a subcontractor never holds that grant, so
@@ -105,7 +106,7 @@ const MAIN_CONTRACTOR_ONLY_ACTION_PATTERN =
 // main check below, same as everything else outside /rfis. Deliberately
 // NOT extended to :id/organizations/members (the per-user org-membership
 // list, more detailed than this page needs) or :id/permission-grants.
-const PROJECT_CONTEXT_READ_PATTERN = /^\/api\/v1\/projects\/[^/]+(\/members|\/organizations)?$/;
+const PROJECT_CONTEXT_READ_PATTERN = apiPath(String.raw`\/projects\/[^/]+(\/members|\/organizations)?$`);
 
 // Owner's org-category RBAC sprint: the Drawings matrix row grants
 // Subcontractor "V; own project scope only". "Own project scope" is
@@ -115,7 +116,7 @@ const PROJECT_CONTEXT_READ_PATTERN = /^\/api\/v1\/projects\/[^/]+(\/members|\/or
 // concept exists (drawings aren't "raised" by anyone the way an RFI is), and
 // none is needed. No write access at all, matching the matrix (no C/E/A/X
 // listed for Subcontractor on Drawings).
-const DRAWINGS_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/drawings(\/|$)/;
+const DRAWINGS_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/drawings(\/|$)`);
 
 // Owner's org-category RBAC sprint: the Issues/Snags matrix row grants
 // Subcontractor "C,V (own company's issues only". Deliberately scoped to
@@ -129,8 +130,8 @@ const DRAWINGS_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/drawings(\/|$)/;
 // (IssuesService.create() doesn't need ownership-forcing the way RFI's
 // raisedByOrganizationSlot did; created_by is always the caller), and
 // PATCH/DELETE are ownership-checked via ownsIssue().
-const ISSUES_BASE_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/issues(\/|$)/;
-const ISSUES_ID_PATTERN = /^\/api\/v1\/projects\/[^/]+\/issues\/([^/]+)/;
+const ISSUES_BASE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/issues(\/|$)`);
+const ISSUES_ID_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/issues\/([^/]+)`);
 // Issue actions no subcontractor should ever reach, regardless of
 // ownership; close-out and admin-only operations the matrix reserves for
 // QAQC Team/admins (close, force-status) or that don't apply to a guest
@@ -152,13 +153,13 @@ const ISSUES_RESTRICTED_ACTION_PATTERN = /\/issues\/[^/]+\/(close|force-status)|
 // (QaqcService narrows the list to their company's NCR/SORs), read, respond
 // to and attach evidence to such a record; nothing else (no create, confirm,
 // delete). Only the contractor's QA/QC confirms a closure.
-const QAQC_BASE_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/qaqc(\/|$)/;
-const QAQC_LIST_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/qaqc\/?$/;
-const QAQC_RECORD_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/qaqc\/([^/]+)(\/(.*))?$/;
+const QAQC_BASE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/qaqc(\/|$)`);
+const QAQC_LIST_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/qaqc\/?$`);
+const QAQC_RECORD_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/qaqc\/([^/]+)(\/(.*))?$`);
 const QAQC_SUBCONTRACTOR_WRITE_PATTERN = /^(respond|attachments|attachments\/upload-url|captures)$/;
 
-const SUBMITTALS_BASE_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/submittals(\/|$)/;
-const SUBMITTALS_ID_PATTERN = /^\/api\/v1\/projects\/[^/]+\/submittals\/([^/]+)/;
+const SUBMITTALS_BASE_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/submittals(\/|$)`);
+const SUBMITTALS_ID_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/submittals\/([^/]+)`);
 
 @Injectable()
 export class SubcontractorRfiAccessGuard implements CanActivate {

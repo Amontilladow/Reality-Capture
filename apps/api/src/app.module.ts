@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { globalGuardProviders } from './global-guards';
 import { BullModule } from '@nestjs/bull';
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -54,26 +55,13 @@ import { ContactModule } from './modules/contact/contact.module';
 import { ApiKeysModule } from './modules/api-keys/api-keys.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PublicApiModule } from './modules/public-api/public-api.module';
-import { OutlookModule } from './modules/email-integration/outlook/outlook.module';
-import { GmailModule } from './modules/email-integration/gmail/gmail.module';
-import { EmailComposerModule } from './modules/email-integration/email-composer.module';
+import { OutlookModule } from './modules/email-sending/outlook/outlook.module';
+import { GmailModule } from './modules/email-sending/gmail/gmail.module';
+import { EmailComposerModule } from './modules/email-sending/email-composer.module';
 
-import { APP_INTERCEPTOR, APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_INTERCEPTOR, APP_FILTER } from '@nestjs/core';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
-import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
-import { RolesGuard } from './common/guards/roles.guard';
-import { ExactRolesGuard } from './common/guards/exact-roles.guard';
-import { PendingApprovalGuard } from './common/guards/pending-approval.guard';
-import { ProjectPermissionGuard } from './common/guards/project-permission.guard';
-import { CategoryActionGuard } from './common/guards/category-action.guard';
-import { TenancyGuard } from './common/guards/tenancy.guard';
-import { ProjectAccessGuard } from './common/guards/project-access.guard';
-import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
-import { SessionFreshnessGuard } from './common/guards/session-freshness.guard';
-import { SiteRoleRestrictionGuard } from './common/guards/site-role-restriction.guard';
-import { SubcontractorRfiAccessGuard } from './common/guards/subcontractor-rfi-access.guard';
-import { SectionSevenViewOnlyGuard } from './common/guards/section-seven-view-only.guard';
 
 import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
@@ -86,7 +74,7 @@ import emailConfig from './config/email.config';
 import whatsappConfig from './config/whatsapp.config';
 import microsoftGraphConfig from './config/microsoft-graph.config';
 import mailConfig from './config/mail.config';
-import { MailModule } from './modules/mail/mail.module';
+import { MailModule } from './modules/mail-centre/mail.module';
 import gmailConfig from './config/google-gmail.config';
 
 @Module({
@@ -178,64 +166,8 @@ import gmailConfig from './config/google-gmail.config';
     PublicApiModule,
   ],
   providers: [
-    // Order matters: rate-limit first (cheap, rejects abuse before any auth work),
-    // then JWT auth (populates request.user, honors @Public() routes), then the
-    // pending-approval gate (blocks a self-registered-but-unapproved user from
-    // everything except @AllowPending() routes), then TenancyGuard (re-checks
-    // companies.is_active on every request, not just login/refresh; was
-    // implemented but never wired up, leaving a deactivated company's
-    // already-issued access tokens live until they expire), then role checks;
-    // pending status is checked before role weight so a blocked user gets
-    // a clear PENDING_APPROVAL reason instead of a generic insufficient-role
-    // one. ProjectPermissionGuard runs last: it's the most specific check (one
-    // project, one named capability) and only matters once the broader
-    // company-role gate above has already passed.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
-    // Phase 2: stale-token rejection (401 TOKEN_STALE after a role change or deactivation) and the
-    // database freshness check for privileged roles; runs before every other guard so they all
-    // see the current role. See SessionFreshnessGuard.
-    { provide: APP_GUARD, useClass: SessionFreshnessGuard },
-    { provide: APP_GUARD, useClass: PendingApprovalGuard },
-    { provide: APP_GUARD, useClass: TenancyGuard },
-    // Baseline project boundary: membership (or an all-projects management
-    // role) is required for any /projects/:projectId/... route. Rolled out in
-    // PROJECT_ACCESS_MODE=log first; see ProjectAccessGuard.
-    // Phase 2: malformed project ids get HTTP 400 here, before ProjectAccessGuard.
-    { provide: APP_GUARD, useClass: ProjectIdFormatGuard },
-    { provide: APP_GUARD, useClass: ProjectAccessGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
-    // Membership-based sibling to RolesGuard's weight threshold; see
-    // ExactRolesGuard/@RequireExactRoles() for why QAQC NCR/SOR create/close
-    // needed this instead of @Roles().
-    { provide: APP_GUARD, useClass: ExactRolesGuard },
-    { provide: APP_GUARD, useClass: ProjectPermissionGuard },
-    // The owner's org-category RBAC sprint: a sibling of ProjectPermissionGuard
-    // above (same metadata-driven, "no decorator = not gated" shape), gated
-    // by @RequireCategoryAction() instead of @RequireProjectPermission().
-    // Composes the new company-wide category matrix with the pre-existing
-    // discretionary grant system via OR; see CategoryActionGuard's own
-    // header comment. Runs right after ProjectPermissionGuard since it's
-    // conceptually an additional grant path alongside it, before the two
-    // cross-cutting, never-loosening guards below.
-    { provide: APP_GUARD, useClass: CategoryActionGuard },
-    // Runs last of all: an additional, cross-cutting restriction for Site
-    // Engineer/Construction Manager/Project Engineer (full working access
-    // to Floor Plans/Issues/Snagging, read-only (no access at all for
-    // project settings/users/billing) elsewhere), applied on top of
-    // whatever the guards above already decided, never loosening it.
-    { provide: APP_GUARD, useClass: SiteRoleRestrictionGuard },
-    // Also runs last: a 'subcontractor' project member (an outside party,
-    // unlike every SiteRoleRestrictionGuard case above) gets access to this
-    // project's RFI module only; reads included, unlike that guard's
-    // read-everywhere shape. See the guard's own header comment.
-    { provide: APP_GUARD, useClass: SubcontractorRfiAccessGuard },
-    // Also runs last: the owner's org-category RBAC sprint, matrix section
-    // 7; Chairman/General Manager/Operations Manager get view-only access
-    // to Risk/Reports/Snagging/BuildLens Captures. Independent of (and
-    // unaffected by) the two guards above it; it only ever narrows what
-    // those 3 specific company roles can do, never widens anything.
-    { provide: APP_GUARD, useClass: SectionSevenViewOnlyGuard },
+    // Order matters and lives in global-guards.ts.
+    ...globalGuardProviders(),
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
   ],

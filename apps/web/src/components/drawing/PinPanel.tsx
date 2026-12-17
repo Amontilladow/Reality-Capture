@@ -4,19 +4,20 @@ import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Pin } from '../../lib/drawings.api';
-import { listCaptures, uploadCapture } from '../../lib/captures.api';
-import { updateLocation, archiveLocation, convertPinToSnag, type ProjectMember } from '../../lib/projects.api';
-import { updateIssue } from '../../lib/issues.api';
-import { updateSnagItem } from '../../lib/snagging.api';
-import { CaptureGrid } from '../CaptureGrid';
+import type { Pin } from '../../lib/api/drawings.api';
+import { listCaptures, uploadCapture } from '../../lib/api/captures.api';
+import { updateLocation, archiveLocation, convertPinToSnag, type ProjectMember } from '../../lib/api/projects.api';
+import { updateIssue } from '../../lib/api/issues.api';
+import { updateSnagItem } from '../../lib/api/snagging.api';
+import { CaptureGrid } from '../captures/CaptureGrid';
 import { ElementSearch } from '../bim-viewer/ElementSearch';
-import type { BimElementDetail } from '../../lib/bim.api';
-import { apiErrorMessage } from '../../lib/api';
+import type { BimElementDetail } from '../../lib/api/bim.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { EditIcon } from '../ui/icons';
 
 type LinkedElement = { id: string; name: string; ifcType: string };
 
@@ -436,10 +437,3 @@ export function PinPanel({
   );
 }
 
-function EditIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

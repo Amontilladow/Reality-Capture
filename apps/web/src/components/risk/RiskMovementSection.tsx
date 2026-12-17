@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Risk, RiskMovement, RiskMovementItem } from '../../lib/risk.api';
+import type { Risk, RiskMovement, RiskMovementItem } from '../../lib/api/risk.api';
 import { riskRef, disciplineLabel } from './riskDisplay';
 import { SectionHeader } from '../ui/SectionHeader';
 

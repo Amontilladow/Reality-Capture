@@ -65,8 +65,6 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
   const topY = vh - margin;
   page.pushOperators(pushGraphicsState(), concatTransformationMatrix(a, b, c, d, e, f));
 
-  const rect = (x: number, yTop: number, w: number, h: number) =>
-    page.drawRectangle({ x, y: topY - (yTop + h) * scale, width: w * scale, height: h * scale, color, opacity: 0.92 });
   const line = (text: string, size: number, baselineYTop: number) => {
     const natural = font.widthOfTextAtSize(text, size) || 1;
     // Squeeze or stretch horizontally so each line fills the stamp width, like the viewer does.
@@ -76,10 +74,8 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
     page.pushOperators(popGraphicsState());
   };
 
-  // The bars start at the left margin; shift x by the margin once.
-  const mx = margin;
-  const bar = (yTop: number) => page.drawRectangle({ x: mx, y: topY - (yTop + barH) * scale, width: stampW * scale, height: barH * scale, color, opacity: 0.92 });
-  void rect;
+  // The bars start at the left margin.
+  const bar = (yTop: number) => page.drawRectangle({ x: margin, y: topY - (yTop + barH) * scale, width: stampW * scale, height: barH * scale, color, opacity: 0.92 });
   bar(0);
   let y = barH + gap;
   line(headline, headH * 1.05, y + headH);

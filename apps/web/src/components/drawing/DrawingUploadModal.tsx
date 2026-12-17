@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { uploadDrawing } from '../../lib/drawings.api';
-import { apiErrorMessage } from '../../lib/api';
-import type { ProjectHierarchy } from '../../lib/projects.api';
+import { uploadDrawing } from '../../lib/api/drawings.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 
 export function DrawingUploadModal({

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { enqueueActivity, readQueue, removeFromQueue } from './queue.js';
@@ -43,6 +43,19 @@ test('removeFromQueue removes only the given count from the front, leaving the r
     removeFromQueue(queuePath, 2);
 
     assert.deepEqual(readQueue(queuePath).map(i => i.clientEventId), ['c']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('readQueue skips a torn (corrupt) line instead of failing the whole queue', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-queue-test-'));
+  const queuePath = join(dir, 'queue.jsonl');
+  try {
+    enqueueActivity(queuePath, makeItem('a'));
+    appendFileSync(queuePath, '{"clientEventId":"half-writ\n');
+    enqueueActivity(queuePath, makeItem('b'));
+    assert.deepEqual(readQueue(queuePath).map(i => i.clientEventId), ['a', 'b']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

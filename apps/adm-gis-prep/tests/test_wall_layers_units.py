@@ -2,7 +2,6 @@
 everything on one layer), and a header that names the wrong unit."""
 from __future__ import annotations
 
-import pytest
 
 from m4adm.convert import ConversionSettings, convert
 from m4adm.fixtures import arch_floor
@@ -54,7 +53,6 @@ def test_wall_layers_do_not_touch_the_other_roles():
 
 
 def test_level_1_unit_usage_type_is_flagged_like_the_official_qc(tmp_path):
-    import json
     for term, expect in (("Residential", True), ("Household Living", False)):
         res = _run(tmp_path / term.replace(" ", "_"), arch_floor(), unit_values={"UnitUsageType": term})
         qc = next(res.job_dir.rglob("qc_report.json"))

@@ -3,21 +3,22 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole, CompanyRole } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { HelpLink } from '../help/HelpLink';
-import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/issues.api';
-import { uploadCapture } from '../../lib/captures.api';
+import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/api/issues.api';
+import { uploadCapture } from '../../lib/api/captures.api';
 import type { CameraVector } from '../bim-viewer/BimViewer';
-import type { ProjectMember } from '../../lib/projects.api';
-import type { ProjectHierarchy } from '../../lib/projects.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 import {
   ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_PRIORITIES, PRIORITY_LABELS,
-  ISSUE_DISCIPLINES, DISCIPLINE_LABELS, ISSUE_CATEGORIES, CATEGORY_LABELS,
+  ISSUE_DISCIPLINES, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORIES, ISSUE_CATEGORY_LABELS,
   PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS,
-} from '../../lib/issue-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/issue-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useToastStore } from '../../store/toast.store';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { invalidateIssue, invalidateProjectIssues } from '../../lib/issue-queries';
 
 export function IssueFormModal({
   open,
@@ -173,9 +174,8 @@ export function IssueFormModal({
       return created;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-      if (isEdit && issue) queryClient.invalidateQueries({ queryKey: ['issue', projectId, issue.id] });
+      if (isEdit && issue) invalidateIssue(queryClient, projectId, issue.id);
+      else invalidateProjectIssues(queryClient, projectId);
       if (photos.length > 0) queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
       onClose();
     },
@@ -264,7 +264,7 @@ export function IssueFormModal({
             >
               <option value="" disabled>Select discipline…</option>
               {ISSUE_DISCIPLINES.map((d) => (
-                <option key={d} value={d}>{DISCIPLINE_LABELS[d]}</option>
+                <option key={d} value={d}>{ISSUE_DISCIPLINE_LABELS[d]}</option>
               ))}
             </Listbox>
           </div>
@@ -278,7 +278,7 @@ export function IssueFormModal({
             >
               <option value="">None</option>
               {ISSUE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
+                <option key={c} value={c}>{ISSUE_CATEGORY_LABELS[c]}</option>
               ))}
             </Listbox>
           </div>

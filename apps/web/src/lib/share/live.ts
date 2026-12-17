@@ -37,6 +37,16 @@ function waitDrain(dc: RTCDataChannel): Promise<void> {
 }
 
 // ── Sender ────────────────────────────────────────────────────────────────
+// Control messages come from the other peer; a malformed one is dropped, not thrown inside the handler.
+function parseControl(data: string): Control | null {
+  try {
+    const msg = JSON.parse(data) as Control | null;
+    return msg && typeof msg === 'object' && typeof (msg as { t?: unknown }).t === 'string' ? msg : null;
+  } catch {
+    return null;
+  }
+}
+
 export class LiveSender {
   private sig: Signaling;
   private peers = new Map<string, { pc: Peer; dc: RTCDataChannel; view: ReceiverView; queue: Promise<void>; delivered: number }>();
@@ -100,7 +110,8 @@ export class LiveSender {
     };
     dc.onmessage = (e) => {
       if (typeof e.data !== 'string') return;
-      const msg = JSON.parse(e.data) as Control;
+      const msg = parseControl(e.data);
+      if (!msg) return;
       if (msg.t === 'request' && Number.isInteger(msg.i) && this.files[msg.i]) {
         p.queue = p.queue.then(() => this.sendFile(p, msg.i)).catch((err) => console.error('share: send failed', err));
       } else if (msg.t === 'received' && this.files[msg.i]) {
@@ -207,7 +218,7 @@ export class LiveReceiver {
     dc.binaryType = 'arraybuffer';
     dc.onopen = () => this.on.status('connected');
     dc.onmessage = (e) => {
-      if (typeof e.data === 'string') return this.control(JSON.parse(e.data) as Control);
+      if (typeof e.data === 'string') { const msg = parseControl(e.data); if (msg) this.control(msg); return; }
       if (this.current === null) return;
       const job = this.jobs.get(this.current)!;
       const chunk = new Uint8Array(e.data as ArrayBuffer);

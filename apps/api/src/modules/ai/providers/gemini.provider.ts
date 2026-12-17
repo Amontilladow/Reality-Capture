@@ -6,6 +6,7 @@ import type {
   ToolDefinition, SelectToolsResult, StreamChunk,
 } from './ai-provider.interface';
 import { AI_REQUEST_TIMEOUT_MS } from './ai-provider.interface';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 @Injectable()
 export class GeminiProvider implements AIProvider {
@@ -17,7 +18,7 @@ export class GeminiProvider implements AIProvider {
   // in one day).
   private readonly modelChain: string[];
 
-  constructor(private readonly apiKey: string, private readonly model: string, fallbackModels: string[] = []) {
+  constructor(apiKey: string, private readonly model: string, fallbackModels: string[] = []) {
     this.client = new GoogleGenerativeAI(apiKey);
     this.modelChain = Array.from(new Set([model, ...fallbackModels]));
   }
@@ -29,7 +30,7 @@ export class GeminiProvider implements AIProvider {
   // model in the chain identically, so there's no point burning the extra
   // round trips; fail immediately instead.
   private isRetriableError(err: unknown): boolean {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return /\b5\d{2}\b|\b429\b|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand/i.test(message);
   }
 
@@ -51,7 +52,7 @@ export class GeminiProvider implements AIProvider {
       } catch (err) {
         lastErr = err;
         if (!this.isRetriableError(err)) throw err;
-        this.logger.warn(`Model ${modelName} failed with a retriable error, trying next in chain: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Model ${modelName} failed with a retriable error, trying next in chain: ${errorMessage(err)}`);
       }
     }
     throw lastErr;
@@ -116,7 +117,7 @@ export class GeminiProvider implements AIProvider {
       const answer = result.response.text().trim().toUpperCase();
       return { inDomain: answer.startsWith('ALLOW') };
     } catch (err) {
-      this.logger.warn(`classifyRequest failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyRequest failed, defaulting to blocked: ${errorMessage(err)}`);
       return { inDomain: false, reason: 'classification_unavailable' };
     }
   }
@@ -141,7 +142,7 @@ export class GeminiProvider implements AIProvider {
       });
       return { toolCalls: calls.map((c) => ({ name: c.name })) };
     } catch (err) {
-      this.logger.warn(`selectTools failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`selectTools failed: ${errorMessage(err)}`);
       return { toolCalls: [], failed: true };
     }
   }
@@ -156,7 +157,7 @@ export class GeminiProvider implements AIProvider {
       await model.generateContent('ping');
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return { ok: false, error: errorMessage(err) };
     }
   }
 }

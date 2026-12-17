@@ -1,5 +1,5 @@
 import { chunkRows } from './bulk-insert.util';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import type { TransactionSql } from 'postgres';
 import type {
@@ -26,7 +26,6 @@ export interface BimModelRow {
 
 @Injectable()
 export class IfcRepositoryService {
-  private readonly logger = new Logger(IfcRepositoryService.name);
 
   constructor(private readonly db: DatabaseService) {}
 

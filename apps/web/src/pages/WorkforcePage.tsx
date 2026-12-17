@@ -8,7 +8,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
 import { PageHeader } from '../components/layout/PageHeader';
-import { useThemeColors, type ThemeColors } from '../lib/useThemeColors';
+import { useThemeColors, type ThemeColors } from '../lib/hooks/use-theme-colors';
 import {
   getMyActivitySummary, getMyProductivityScore, getWorkforcePrivacySettings, attributeActivity,
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,
@@ -16,10 +16,10 @@ import {
   setMyShiftPreference, getMyShiftPreferences, assignShift, getMyShifts, getCompanyShifts,
   requestAbsence, getMyAbsences, listCompanyAbsences, decideAbsence,
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
-} from '../lib/workforce.api';
-import { listProjects } from '../lib/projects.api';
-import { listUsers } from '../lib/users.api';
-import { apiErrorMessage } from '../lib/api';
+} from '../lib/api/workforce.api';
+import { listProjects } from '../lib/api/projects.api';
+import { listUsers } from '../lib/api/users.api';
+import { apiErrorMessage } from '../lib/api/client';
 import { useAuthStore } from '../store/auth.store';
 import {
   MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS, ABSENCE_TYPES,
@@ -27,6 +27,7 @@ import {
 } from '@engineeringos/types';
 import { Listbox } from '../components/ui/Listbox';
 import { Tabs, TabPanel, type TabItem } from '../components/ui/Tabs';
+import { StatTile } from '../components/ui/StatTile';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -200,7 +201,7 @@ export default function WorkforcePage() {
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <StatTile label="Tracked time" value={formatHm(summary.totalSeconds)} />
-                  <StatTile label="Productivity score" value={scoreValue !== undefined ? scoreValue.toFixed(2) : '—'} tone="signal" />
+                  <StatTile label="Productivity score" value={scoreValue !== undefined ? scoreValue.toFixed(2) : '—'} tone="blueprint" />
                   {factors && <StatTile label="Utilization" value={pct(factors.utilization)} />}
                   {factors && <StatTile label="Engineering share" value={pct(factors.engineeringShare)} />}
                 </div>
@@ -827,12 +828,6 @@ function ReportingLinesAdmin() {
   );
 }
 
-const STAT_TILE_TONE_CLASS: Record<string, string> = {
-  signal: 'text-blueprint',
-  ok: 'text-ok',
-  danger: 'text-danger',
-  warn: 'text-warn',
-};
 
 // Builds a CSV blob client-side from already-fetched report rows and
 // triggers a browser download; DeskTime's own "export report" button.
@@ -1064,14 +1059,6 @@ function AbsenceRequestsAdmin() {
   );
 }
 
-function StatTile({ label, value, tone }: { label: string; value: string; tone?: 'signal' | 'ok' | 'danger' | 'warn' }) {
-  return (
-    <div className="panel p-4 text-left">
-      <div className="text-xs text-ink-500 mb-0 font-medium">{label}</div>
-      <div className={`text-xl font-semibold tabular-nums ${tone ? STAT_TILE_TONE_CLASS[tone] : 'text-ink-100'}`}>{value}</div>
-    </div>
-  );
-}
 
 // DeskTime's own signature visual: a single stacked bar of
 // productive/neutral/unproductive/unclassified time, in that order, so the

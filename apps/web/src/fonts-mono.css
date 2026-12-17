@@ -1,6 +1,6 @@
 /* Self-hosted IBM Plex Mono (SIL OFL 1.1, licence in assets/fonts/OFL-IBM-Plex-Mono.txt).
    Used only for technical labels inside the application. This stylesheet is
-   NOT part of the main bundle: lib/useAppFonts.ts imports it on demand once
+   NOT part of the main bundle: lib/use-app-fonts.ts imports it on demand once
    the visitor is on an application route, so public marketing pages never
    download or even declare it. */
 @font-face {

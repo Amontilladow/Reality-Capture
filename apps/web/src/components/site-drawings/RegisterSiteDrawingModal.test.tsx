@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   registerSiteDrawing: vi.fn(),
   checkSiteDrawingNumberExists: vi.fn(),
 }));
-vi.mock('../../lib/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/site-drawings.api')>()), ...api }));
+vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
 
 function renderIt() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

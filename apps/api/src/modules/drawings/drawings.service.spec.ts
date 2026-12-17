@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import type { IssuesService } from '../issues/issues.service';
 import type { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 
 describe('DrawingsService pin page_number', () => {
   const companyId = 'company-1';
@@ -39,7 +40,7 @@ describe('DrawingsService pin page_number', () => {
     const storage = { resolveUrls: jest.fn().mockResolvedValue(new Map()) };
     const issues = { create: jest.fn().mockResolvedValue({ id: 'issue-1' }) };
     return {
-      svc: new DrawingsService(db, storage as unknown as StorageService, issues as unknown as IssuesService),
+      svc: new DrawingsService(db, storage as unknown as StorageService, issues as unknown as IssuesService, RiskEntitySync.disabled),
       withTenant,
       query,
       issues,
@@ -232,6 +233,7 @@ describe('DrawingsService upload enforcement', () => {
       db as unknown as DatabaseService,
       storage as unknown as StorageService,
       issues as unknown as IssuesService,
+      RiskEntitySync.disabled,
     );
     return { svc, getObjectSize, deleteIfExists, getUploadUrl };
   }
@@ -309,7 +311,7 @@ describe('DrawingsService H-1: same-company cross-project access is rejected', (
   }
 
   function makeSvc(db: DatabaseService, storage: Partial<StorageService> = {}, risk?: { removeEntityNode: jest.Mock }) {
-    return new DrawingsService(db, storage as unknown as StorageService, {} as unknown as IssuesService, risk as unknown as RiskService | undefined);
+    return new DrawingsService(db, storage as unknown as StorageService, {} as unknown as IssuesService, risk ? new RiskEntitySync(risk as unknown as RiskService) : RiskEntitySync.disabled);
   }
 
   it('findOne: succeeds under the real project, rejects the same drawingId under another project', async () => {
@@ -448,7 +450,7 @@ describe('DrawingsService.getRevisionActivity', () => {
     const rows = [{ id: 'd1', drawingNumber: 'A-1', revision: 'A' }];
     const sql = jest.fn().mockResolvedValue(rows);
     const db = { withTenant: jest.fn((_company: string, fn: (s: unknown) => unknown) => fn(sql)) } as unknown as DatabaseService;
-    const svc = new DrawingsService(db, {} as unknown as StorageService, {} as unknown as IssuesService);
+    const svc = new DrawingsService(db, {} as unknown as StorageService, {} as unknown as IssuesService, RiskEntitySync.disabled);
 
     await expect(svc.getRevisionActivity('company-1', 'project-1')).resolves.toBe(rows);
 

@@ -15,7 +15,7 @@ export class ApiKeysService {
   // raw-token storage). Losing it means generating a new key; there is no
   // "reveal" endpoint, same as a password.
   //
-  // Phase 2: every new key is project-scoped. projectIds is validated at the HTTP layer
+  // Every new key is project-scoped. projectIds is validated at the HTTP layer
   // (CreateApiKeyDto requires at least one); a key created with none (only possible from code, not
   // over HTTP) is scoped to nothing and therefore unusable, never company-wide.
   async create(companyId: string, userId: string, name: string, projectIds: string[] = []) {

@@ -1,4 +1,3 @@
-import type { ProjectPhase } from './project.types';
 
 export type IssueType = 'defect' | 'punch_item' | 'rfi' | 'coordination_clash' | 'safety_observation' | 'quality_hold' | 'inspection_point' | 'general';
 export type IssuePriority = 'critical' | 'high' | 'medium' | 'low';
@@ -126,4 +125,89 @@ export interface IssueViewerActions {
   canClose: boolean;      // operational close (needs evidence)
   isAssignee: boolean;
   isCreator: boolean;
+}
+
+// Display labels, shared by the web app and the API's PDF/XLS exports.
+export const ISSUE_TYPES: readonly IssueType[] = [
+  'defect', 'punch_item', 'rfi', 'coordination_clash',
+  'safety_observation', 'quality_hold', 'inspection_point', 'general',
+];
+
+export const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
+  defect: 'Defect',
+  punch_item: 'Punch item',
+  rfi: 'RFI',
+  coordination_clash: 'Coordination clash',
+  safety_observation: 'Safety observation',
+  quality_hold: 'Quality hold',
+  inspection_point: 'Inspection point',
+  general: 'General',
+};
+
+// issue_discipline_enum (migration 021).
+export const ISSUE_DISCIPLINES: readonly IssueDiscipline[] = ['MEP', 'ARC', 'STR', 'CIV', 'ELE', 'INFRA', 'LANDSCAPE', 'OTHER'];
+
+export const ISSUE_DISCIPLINE_LABELS: Record<IssueDiscipline, string> = {
+  MEP: 'MEP',
+  ARC: 'Architectural',
+  STR: 'Structural',
+  CIV: 'Civil',
+  ELE: 'Electrical',
+  INFRA: 'Infrastructure',
+  LANDSCAPE: 'Landscape',
+  OTHER: 'Other',
+};
+
+// issue_category_enum (migration 021): a separate axis from IssueType; an issue has both.
+export const ISSUE_CATEGORIES: readonly IssueCategory[] = [
+  'design_issue', 'bim_modeling_issue', 'coordination_issue', 'clash_detection',
+  'constructability_issue', 'shop_drawing_issue', 'site_issue', 'rfi',
+  'client_comment', 'consultant_comment', 'other',
+];
+
+export const ISSUE_CATEGORY_LABELS: Record<IssueCategory, string> = {
+  design_issue: 'Design issue',
+  bim_modeling_issue: 'BIM Modeling Issue',
+  coordination_issue: 'Coordination issue',
+  clash_detection: 'Clash detection',
+  constructability_issue: 'Constructability issue',
+  shop_drawing_issue: 'Shop drawing issue',
+  site_issue: 'Site issue',
+  rfi: 'RFI',
+  client_comment: 'Client comment',
+  consultant_comment: 'Consultant comment',
+  other: 'Other',
+};
+
+/** A row of the issue list: the issue plus the names joined for display. */
+export interface IssueListItem extends Issue {
+  createdByName?: string;
+  assignedToName?: string;
+  assignedToAvatar?: string;
+  locationName?: string;
+  buildingName?: string;
+  levelName?: string;
+}
+
+/** One issue as the detail page receives it. */
+export interface IssueDetailItem extends IssueListItem {
+  viewerActions?: IssueViewerActions;
+  elementType?: string;
+  elementName?: string;
+  elementGuid?: string;
+  elementModelId?: string;
+  screenshotUrl?: string;
+}
+
+/** Per-project issue counts (GET /projects/:projectId/issues/summary). */
+export interface IssueSummary {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+  critical: number;
+  overdue: number;
+  createdThisWeek: number;
+  closedThisWeek: number;
 }

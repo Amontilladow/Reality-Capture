@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ContactForm } from './ContactForm';
-import * as api from '../../lib/api';
+import * as api from '../../lib/api/client';
 
 describe('ContactForm', () => {
   beforeEach(() => vi.restoreAllMocks());

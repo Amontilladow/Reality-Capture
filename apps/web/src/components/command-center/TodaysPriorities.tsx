@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getPriorities, type RankedItem } from '../../lib/workspace.api';
+import { getPriorities, type RankedItem } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, dueLabel } from '../../lib/record-links';
 import { StatusBadge } from '../ui/Badge';
 

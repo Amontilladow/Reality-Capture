@@ -26,7 +26,7 @@ WORKDIR /app
 # pypdfium2 now does PDF rasterization itself (Apache-2.0/BSD, replacing
 # pdf2image's poppler subprocess entirely), so nothing in this service
 # shells out to poppler any more.
-RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng libpango-1.0-0 libpangocairo-1.0-0 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 # This container gets 0.5 CPU on Render's starter plan; torch/tokenizers
 # default to intra-op thread counts sized off the host's full core count,
 # which they can't see is cgroup-limited here, each thread carries its own

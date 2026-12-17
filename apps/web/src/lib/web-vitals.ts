@@ -1,5 +1,5 @@
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from 'web-vitals';
-import { API_BASE } from './api';
+import { API_BASE } from './api/client';
 
 // Real user monitoring: Core Web Vitals as measured in each visitor's own
 // browser, sent to POST /telemetry/web-vitals (apps/api's TelemetryModule),

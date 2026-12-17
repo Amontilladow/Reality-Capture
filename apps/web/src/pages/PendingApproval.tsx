@@ -3,10 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { CompanyRole } from '@engineeringos/types';
 import { useNavigate } from 'react-router-dom';
 import { AuthLayout } from './auth/AuthLayout';
-import { fetchMe, logout as apiLogout } from '../lib/auth.api';
+import { fetchMe, logout as apiLogout } from '../lib/api/auth.api';
 import { useAuthStore } from '../store/auth.store';
-import { refreshAccessToken } from '../lib/api';
-import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
+import { refreshAccessToken } from '../lib/api/client';
+import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
 
 // The only screen a pending-approval user can ever reach; the backend's
 // PendingApprovalGuard blocks everything except GET /auth/me and

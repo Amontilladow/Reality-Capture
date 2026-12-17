@@ -1,7 +1,7 @@
 import { Loading } from '../ui/AnimatedIcon';
 import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { AttentionClass, AttentionItem, CommandCenterSummary } from '../../lib/workspace.api';
+import type { AttentionClass, AttentionItem, CommandCenterSummary } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL } from '../../lib/record-links';
 import { StatusBadge } from '../ui/Badge';
 import { Listbox } from '../ui/Listbox';

@@ -3,7 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import { ChatService } from './chat.service';
 import { ChatGateway } from './chat.gateway';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
-import { EmailComposerService } from '../email-integration/email-composer.service';
+import { EmailComposerService } from '../email-sending/email-composer.service';
 import type { DatabaseService } from '../../database/database.service';
 
 const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; // user is a member

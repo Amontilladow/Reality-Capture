@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listRevisionConflicts, resolveRevisionConflict, type RevisionConflict } from '../../lib/site-drawings.api';
+import { listRevisionConflicts, resolveRevisionConflict, type RevisionConflict } from '../../lib/api/site-drawings.api';
 
 const short = (h: string | null) => (h ? h.slice(0, 10) : 'n/a');
 

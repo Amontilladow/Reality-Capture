@@ -2,7 +2,7 @@ import { Loading } from '../ui/AnimatedIcon';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWorkspace, type RankedItem, type WorkspaceResponse } from '../../lib/workspace.api';
+import { getWorkspace, type RankedItem, type WorkspaceResponse } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, dueLabel } from '../../lib/record-links';
 
 type TabKey = 'assigned' | 'awaitingReview' | 'awaitingResponse' | 'dueToday' | 'overdue' | 'ownTasks';

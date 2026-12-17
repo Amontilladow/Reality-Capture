@@ -1,10 +1,9 @@
-import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { RiskService } from '../risk/risk.service';
-import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateSnagItemDto } from './dto/create-snag-item.dto';
 import type { UpdateSnagItemDto } from './dto/update-snag-item.dto';
 import type { AddSnagActivityDto } from './dto/add-snag-activity.dto';
@@ -14,54 +13,19 @@ import type { SnagAttachmentUploadUrlDto } from './dto/snag-attachment-upload-ur
 import type { AddSnagAttachmentDto } from './dto/add-snag-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as SNAG_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { PaginationQuery } from '@engineeringos/types';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 @Injectable()
 export class SnaggingService {
-  private readonly logger = new Logger(SnaggingService.name);
 
   constructor(
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    private readonly projectAuth: ProjectAuthorizationService,
-    // @Optional(): see RfisService's identical comment on its own
-    // constructor; keeps the existing snagging.service.spec.ts call sites
-    // (which construct SnaggingService with the pre-existing 3-arg list)
-    // working unchanged; SnaggingModule registers RiskModule as a real
-    // provider, so production always gets a live instance here.
-    @Optional() private readonly risk?: RiskService,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41); see
-  // RfisService.triggerRiskRecalc()'s identical comment for the full
-  // rationale.
-  private async triggerRiskRecalc(companyId: string, projectId: string, snagId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'snag_item', snagId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for snag item ${snagId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // The removal half of the same event-driven pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted snag item's risk, signals and graph
-  // edges don't linger forever, including through a full Risk Intelligence
-  // "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, snagId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'snag_item', snagId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for snag item ${snagId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
   private async generateSnagNumber(companyId: string, projectId: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -72,14 +36,8 @@ export class SnaggingService {
     });
   }
 
-  // H-1 follow-up: create()/update() accept optional building/level/location
-  // references that were never checked against this project; a user
-  // authorized for Project A could attach Project B's building/level/
-  // location to a snag item by supplying its id. findAll()/findOne() both
-  // JOIN buildings/levels for display (building_name/level_name), so an
-  // unchecked cross-project id was a real metadata leak there, not merely
-  // a dangling reference. Mirrors buildings.service.ts's own asserts for
-  // this same building/level/location chain.
+  // Optional building/level/location references must belong to this project,
+  // or findAll()/findOne() would join another project's names onto the snag.
   private async assertLinkedResourcesInProject(companyId: string, projectId: string, refs: {
     buildingId?: string | null; levelId?: string | null; locationId?: string | null;
   }): Promise<void> {
@@ -114,9 +72,6 @@ export class SnaggingService {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId,
     });
     const snagNumber = await this.generateSnagNumber(companyId, projectId);
-    // withTenant required: snag_items carries the FORCED tenant_isolation RLS policy (migration 053);
-    // a plain this.db.query() sets no app.current_company_id, so the insert was rejected with
-    // "new row violates row-level security policy" (create and convert-pin-to-snag both failed).
     const [snag] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO snag_items (
         company_id, project_id, snag_number, title, description, location, location_id,
@@ -144,7 +99,7 @@ export class SnaggingService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, snag.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snag.id as string);
     return snag;
   }
 
@@ -208,7 +163,6 @@ export class SnaggingService {
     const isBeingFixed = Boolean(dto.status === 'fixed' && existing.status !== 'fixed');
     const isBeingVerified = Boolean(dto.status === 'verified' && existing.status !== 'verified');
 
-    // withTenant required: same FORCED tenant_isolation policy as the insert above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE snag_items SET
         title       = COALESCE(${dto.title ?? null}, title),
@@ -241,21 +195,16 @@ export class SnaggingService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, snagId);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snagId);
     return updated;
   }
 
-  // withTenant required: snag_items carries the tenant_isolation RLS policy
-  // (migration 053) and FORCES it, so a plain this.db.query() DELETE sets no
-  // app.current_company_id and silently matches 0 rows -- reporting success
-  // while the row stays in the DB forever. Same bug class documented on
-  // captures.service.ts's own delete().
   async delete(companyId: string, projectId: string, snagId: string) {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM snag_items WHERE id = ${snagId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`Snag item ${snagId} not found.`);
-    await this.triggerRiskRemoval(companyId, snagId);
+    await this.riskSync.remove(companyId, 'snag_item', snagId);
     return { message: 'Snag item deleted.' };
   }
 
@@ -263,7 +212,7 @@ export class SnaggingService {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM snag_items WHERE id = ANY(${snagIds}::uuid[]) AND project_id = ${projectId} AND company_id = ${companyId}
     `);
-    await Promise.all(snagIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(snagIds.map(id => this.riskSync.remove(companyId, 'snag_item', id)));
     return { deleted: result.count, failed: snagIds.length - result.count };
   }
 
@@ -336,10 +285,7 @@ export class SnaggingService {
 
   // ── Activities ────────────────────────────────────────────────────────────
   async getActivities(companyId: string, projectId: string, snagId: string) {
-    // findOne's own query already enforces snag_item.project_id = projectId
-    // (H-1 fix: this previously scoped only by company_id, letting a user
-    // authorized for a different project in the same company read any
-    // snag item's activity feed by guessing/enumerating its UUID).
+    // findOne() enforces snag_item.project_id = projectId.
     await this.findOne(companyId, projectId, snagId);
     const activities = await this.db.withTenant(companyId, sql => sql`
       SELECT a.*, u.first_name || ' ' || u.last_name AS performed_by_name, u.avatar_url
@@ -360,7 +306,7 @@ export class SnaggingService {
   }
 
   async addActivity(companyId: string, projectId: string, snagId: string, userId: string, dto: AddSnagActivityDto) {
-    // H-1 fix: see getActivities()'s identical comment above.
+    // findOne() enforces snag_item.project_id = projectId.
     await this.findOne(companyId, projectId, snagId);
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`
@@ -416,7 +362,7 @@ export class SnaggingService {
   }
 
   // ── Verify ────────────────────────────────────────────────────────────
-  // RBAC Phase 3: a dedicated fixed -> verified transition, distinct from
+  // A dedicated fixed -> verified transition, distinct from
   // the generic update() path above. update() stays exactly as it was;
   // still reachable by anyone holding manage_project_records for every
   // status value including 'verified', so nothing existing loses access.
@@ -425,7 +371,7 @@ export class SnaggingService {
   // off on a fix without being able to mark their own fix as fixed, edit
   // the snag, or do anything else manage_project_records covers;
   // segregation of duties, same rationale as RFI's manage_rfis/approve_rfis
-  // split (Phase 2). Gated at the controller with
+  // split. Gated at the controller with
   // @RequireProjectPermission('manage_project_records', 'verify_snag_items')
   // (OR, not AND): this method itself only re-validates the state
   // transition, not authorization, which the guard already covers.
@@ -466,7 +412,7 @@ export class SnaggingService {
       toValue: 'verified',
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, snagId);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snagId);
     return updated;
   }
 
@@ -503,7 +449,7 @@ export class SnaggingService {
       toValue: dto.status,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, snagId);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snagId);
     return updated;
   }
 
@@ -512,7 +458,7 @@ export class SnaggingService {
   // size, then hand back a presigned PUT URL. The client uploads directly
   // to storage; our API never sees the file bytes.
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: SnagAttachmentUploadUrlDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
     if (!SNAG_ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
@@ -536,11 +482,7 @@ export class SnaggingService {
   // the storage key (not a raw presigned URL, which would expire), resolved
   // to a live presigned URL by getActivities() when needed.
   async addAttachment(companyId: string, projectId: string, snagId: string, userId: string, dto: AddSnagAttachmentDto) {
-    // H-1 fix: projectId is now threaded through from the route and
-    // checked via findOne (snag_item.project_id = projectId), not just
-    // company_id; previously a user authorized for a different project
-    // in the same company could attach a file to any snag item by guessing
-    // its UUID.
+    // findOne() enforces snag_item.project_id = projectId.
     await this.findOne(companyId, projectId, snagId);
 
     // Real post-upload size enforcement: dto.sizeBytes was only ever
@@ -548,17 +490,7 @@ export class SnaggingService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['snag-items']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > SNAG_ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${SNAG_ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, SNAG_ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`
@@ -576,13 +508,4 @@ export class SnaggingService {
     });
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // snagging.controller.ts has no @RequireProjectPermission gate on the
-  // attachment-upload-url route, unlike update/delete/forceStatus.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

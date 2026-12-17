@@ -6,6 +6,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
@@ -18,6 +19,6 @@ export class ReportsController {
   @Roles('company_admin')
   @ApiOperation({ summary: 'Company-wide tracked/productive time per active user for a period (admin only)' })
   async getCompanySummary(@CurrentUser() u: AuthenticatedUser, @Query() query: ActivitySummaryQueryDto) {
-    return { data: await this.svc.getCompanySummary(u.companyId, query.from, query.to), error: null };
+    return ok(await this.svc.getCompanySummary(u.companyId, query.from, query.to));
   }
 }

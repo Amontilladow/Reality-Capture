@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import stat
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -62,15 +63,20 @@ def test_failed_conversion_blocks(dwg_case, tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ server guard and the conversion path
-def test_converter_that_runs_too_long_or_grows_too_big_is_stopped():
+def test_converter_that_runs_too_long_is_stopped():
     from m4adm.adapters import ConverterLimitExceeded, run_limited
     with pytest.raises(ConverterLimitExceeded, match="ran longer"):
         run_limited([sys.executable, "-c", "import time; time.sleep(30)"], rss_limit_mb=None, timeout_s=0.5)
+    ok = run_limited([sys.executable, "-c", "print('fine')"], rss_limit_mb=500, timeout_s=30)
+    assert ok.returncode == 0 and ok.stdout.strip() == "fine"
+
+
+@pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="RSS polling reads /proc, which only Linux has")
+def test_converter_that_grows_too_big_is_stopped():
+    from m4adm.adapters import ConverterLimitExceeded, run_limited
     hog = "import time; b = bytearray(200 * 1024 * 1024); b[::4096] = b'x' * len(b[::4096]); time.sleep(30)"
     with pytest.raises(ConverterLimitExceeded, match="more than 60 MB"):
         run_limited([sys.executable, "-c", hog], rss_limit_mb=60, timeout_s=30)
-    ok = run_limited([sys.executable, "-c", "print('fine')"], rss_limit_mb=500, timeout_s=30)
-    assert ok.returncode == 0 and ok.stdout.strip() == "fine"
 
 
 def test_dwg_too_large_for_the_server_is_reported_not_crashed(dwg_case, tmp_path, monkeypatch):

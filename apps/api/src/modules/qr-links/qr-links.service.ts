@@ -8,6 +8,10 @@ import { buildStatusStampedCopy, stampForRevision } from './drawing-status-stamp
 import { generateToken, hashToken, isTokenShape } from './qr-link-token';
 import type { CreateQrLinkDto, QrAccessMode, QrEntityType } from './dto/qr-links.dto';
 
+// A linked source (e.g. SharePoint) that stalls must not hold the request open
+// indefinitely; the caller's catch turns the abort into a 503.
+const SOURCE_FETCH_TIMEOUT_MS = 60_000;
+
 type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
 
 interface LinkRow {
@@ -213,7 +217,7 @@ export class QrLinksService {
       } else {
         if (!link.createdBy) throw new Error('no owner to authorise the source fetch');
         const source = await this.drawings.getAuthorizedDownloadUrl(link.companyId, link.projectId as string, link.createdBy, rev.id, 'download');
-        const res = await fetch(source.url);
+        const res = await fetch(source.url, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
         if (!res.ok) throw new Error(`source responded ${res.status}`);
         original = Buffer.from(await res.arrayBuffer());
       }

@@ -6,23 +6,14 @@ import { Modal } from '../components/ui/Modal';
 import {
   listInbox, listSent, getThread, sendMessage, replyToThread, markThreadRead,
   snippetOf, type ThreadSummary,
-} from '../lib/messaging.api';
-import { listUsers, type CompanyUser } from '../lib/users.api';
-import { listProjects } from '../lib/projects.api';
-import { EmailHistoryList } from '../components/EmailHistoryList';
+} from '../lib/api/messaging.api';
+import { listUsers, type CompanyUser } from '../lib/api/users.api';
+import { listProjects } from '../lib/api/projects.api';
+import { EmailHistoryList } from '../components/email/EmailHistoryList';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
+import { timeAgo } from '../lib/format';
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 function userLabel(u: CompanyUser): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(' ');

@@ -11,6 +11,7 @@ import { AI_SYSTEM_PROMPT } from './ai-system-prompt';
 import { ContextMarkupFilter, stripContextMarkup } from './answer-sanitizer';
 import type { AskAssistantDto } from './dto/ask-assistant.dto';
 import type { AIMessage, AIProvider, ToolDefinition } from './providers/ai-provider.interface';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface AskAssistantResult {
   answer: string;
@@ -196,7 +197,7 @@ export class AiService {
   // (ProviderFactory) when the user has no connection configured.
   private async resolveProvider(user: AuthenticatedUser): Promise<{ provider: AIProvider; mode: 'realitycapture' | 'byo' }> {
     const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id).catch((err: unknown) => {
-      this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${errorMessage(err)}`);
       return null;
     });
     if (byo) return { provider: byo, mode: 'byo' };
@@ -220,14 +221,14 @@ export class AiService {
       const result = await this.providerFactory.getProvider().classifyRequest(question);
       if (result.inDomain || result.reason !== 'classification_unavailable') return result.inDomain;
     } catch (err) {
-      this.logger.warn(`classifyBorderline: platform provider unavailable: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyBorderline: platform provider unavailable: ${errorMessage(err)}`);
     }
     try {
       const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id);
       if (!byo) return false;
       return (await byo.classifyRequest(question)).inDomain;
     } catch (err) {
-      this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${errorMessage(err)}`);
       return false;
     }
   }
@@ -337,9 +338,9 @@ export class AiService {
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'error', aiMode: mode, latencyMs: Date.now() - startedAt,
-        errorMessage: err instanceof Error ? err.message : String(err),
+        errorMessage: errorMessage(err),
       });
-      this.logger.error(`AI generate() failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`AI generate() failed: ${errorMessage(err)}`);
       throw new ServiceUnavailableException('The AI assistant is temporarily unavailable. Please try again shortly.');
     }
   }
@@ -412,7 +413,7 @@ export class AiService {
       const names = Array.from(new Set(result.toolCalls.map((c) => c.name))).filter((name) => KNOWN_TOOL_NAMES.has(name));
       return names.slice(0, 6);
     } catch (err) {
-      this.logger.warn(`selectTools threw, falling back to keyword routing: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`selectTools threw, falling back to keyword routing: ${errorMessage(err)}`);
       return legacyTools;
     }
   }
@@ -450,7 +451,7 @@ export class AiService {
         default: return null;
       }
     } catch (err) {
-      this.logger.warn(`Tool ${name} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Tool ${name} failed: ${errorMessage(err)}`);
       return null;
     }
   }

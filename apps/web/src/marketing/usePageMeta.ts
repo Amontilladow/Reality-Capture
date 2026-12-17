@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { absoluteUrl, type MarketingPage } from './pages';
+import { absoluteUrl, type MarketingPage } from './page-registry';
 
 function setMeta(selector: string, create: () => HTMLElement, attr: string, value: string) {
   let el = document.head.querySelector<HTMLElement>(selector);

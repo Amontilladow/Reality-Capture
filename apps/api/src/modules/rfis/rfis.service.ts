@@ -1,15 +1,11 @@
-import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
-import sharp from 'sharp';
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { MessagingService } from '../messaging/messaging.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
-import { renderRfiPdf } from './rfi-pdf.template';
-import { renderNoticeLetterPdf } from './rfi-notice-letter-pdf.template';
-import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
 import type { UpdateRfiDto } from './dto/update-rfi.dto';
@@ -21,12 +17,12 @@ import type { AddRfiCommentDto } from './dto/add-rfi-comment.dto';
 import type { DecideReviewDto } from './dto/decide-review.dto';
 import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dto';
 import {
-  RFI_DISCIPLINE_LABELS, RFI_DISCIPLINE_CODES, RFI_DOCUMENT_TYPE_LABELS,
-  PROJECT_ORGANIZATION_SLOT_LABELS, PROJECT_ORGANIZATION_SLOTS,
-  type PaginationQuery, type RfiDiscipline, type RfiImpactLevel, type RfiDocumentType,
+  RFI_DISCIPLINE_CODES,
+  type PaginationQuery, type RfiImpactLevel, type RfiSummary,
 } from '@engineeringos/types';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
-// ── Workflow state machine (Phase 1) ────────────────────────────────────────
+// ── Workflow state machine ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
 // positions as 'submitted'/'responded'; an RFI created through the
 // untouched create() method (which still always sets status='open') can
@@ -64,50 +60,9 @@ export class RfisService {
     private readonly storage: StorageService,
     private readonly messaging: MessagingService,
     private readonly projectAuth: ProjectAuthorizationService,
-    // @Optional(): RfisModule registers RiskModule as a real provider, so
-    // production always gets a live instance here; this stays optional
-    // purely so the many existing rfis.service.spec.ts call sites that
-    // construct RfisService directly with the pre-existing 4-arg list keep
-    // working unchanged (they get undefined here, and triggerRiskRecalc()
-    // below is a no-op whenever that's the case).
-    @Optional() private readonly risk?: RiskService,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41): fired
-  // after any write that can change an RFI's overdue/priority/impact/
-  // drawing-impact/open-vs-closed state, i.e. every real risk signal input.
-  // Never allowed to fail or slow down the RFI write it's attached to: a
-  // recalculation error is logged and swallowed, exactly like this
-  // codebase's existing AI-call degradation pattern (see
-  // RiskService.generateAiBriefing), never a 500 on the caller's RFI action.
-  private async triggerRiskRecalc(companyId: string, projectId: string, rfiId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'rfi', rfiId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for RFI ${rfiId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // The removal half of the same event-driven pattern: fired after a
-  // successful delete so a deleted RFI's risk (if any), its signals and
-  // its graph edges don't survive it -- nothing previously called this at
-  // all, so they used to linger forever, including through a full
-  // Risk Intelligence "Refresh".
-  private async triggerRiskRemoval(companyId: string, rfiId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'rfi', rfiId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for RFI ${rfiId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
-  //
   // Format: {ProjectCode}-{OrgCode}-RFI-{DisciplineCode}-{0001}, matching the
   // real-world reference document this scheme was modeled on (e.g.
   // P162-CSC-RFI-STR-0186). Sequence counts per (project, discipline), same
@@ -150,21 +105,11 @@ export class RfisService {
     const initialStatus = dto.initialStatus ?? 'open';
     const isPreAnswered = initialStatus === 'answered' || initialStatus === 'closed';
 
-    // 4-state level fields take precedence when provided; otherwise derive
-    // the level from the legacy boolean; otherwise default as before this
-    // ticket ('no'/false). Both old and new columns are always written in
-    // sync; nothing outside this module reads the booleans yet, but the
-    // booleans stay authoritative for the current (unmodified) frontend.
-    const costImpactLevel: RfiImpactLevel = dto.costImpactLevel ?? (dto.costImpact ? 'yes' : 'no');
-    const costImpactBool = dto.costImpactLevel ? dto.costImpactLevel === 'yes' : (dto.costImpact ?? false);
-    const timeImpactLevel: RfiImpactLevel = dto.timeImpactLevel ?? (dto.timeImpact ? 'yes' : 'no');
-    const timeImpactBool = dto.timeImpactLevel ? dto.timeImpactLevel === 'yes' : (dto.timeImpact ?? false);
+    const costImpactLevel = resolveImpactLevel(dto.costImpactLevel, dto.costImpact) ?? 'no';
+    const costImpactBool = costImpactLevel === 'yes';
+    const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact) ?? 'no';
+    const timeImpactBool = timeImpactLevel === 'yes';
 
-    // withTenant required: rfis carries the tenant_isolation RLS policy, same as
-    // every other table (migration 053 added it here; rfis/submittals/transmittals/
-    // qa_inspections/snag_items/snag_activities had no RLS policy at all before that,
-    // despite every other table's own child tables getting one). A plain this.db.query()
-    // would silently reject this insert under any non-owner/non-superuser DB role.
     const [rfi] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO rfis (
         company_id, project_id, rfi_number, subject, question,
@@ -205,7 +150,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfi.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfi.id as string);
     return rfi;
   }
 
@@ -307,347 +252,16 @@ export class RfisService {
     return rfi;
   }
 
-  // Everything the PDF template needs, joined in one place; the RFI (with
-  // the names already joined above) plus the project's stakeholder fields,
-  // which the PDF pulls in automatically rather than asking for them again.
-  //
-  // Phase 5 additions: the 5 named-organization rows and the query/response
-  // attachment lists. RfisModule doesn't import ProjectsModule (and doesn't
-  // export/need ProjectsService for anything else), so rather than wiring up
-  // that whole module import for one read-only SELECT, this queries
-  // project_organizations directly; the exact same query
-  // ProjectsService.getOrganizations() runs, minus the resolveUrls() call
-  // (the PDF needs raw buffers via storage.download(), not presigned URLs;
-  // see generatePdf() below). Documented here as the judgment call the
-  // ticket asked for.
-  async getPdfData(companyId: string, projectId: string, rfiId: string) {
-    const rfi = await this.findOne(companyId, projectId, rfiId);
-    // Stakeholder free-text columns (client_name/lead_designer/etc.) and
-    // location dropped from this SELECT; the PDF/XLS no longer render a
-    // Stakeholders or standalone Project section (neither exists on the
-    // live RfiDetailPage; see rfi-pdf.template.ts / rfi-xls.ts), so nothing
-    // downstream of this query reads them anymore.
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT name, code, org_code, logo_storage_key, stamp_storage_key
-      FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    const organizations = await this.db.withTenant(companyId, sql => sql`
-      SELECT slot, name, logo_storage_key
-      FROM project_organizations
-      WHERE project_id = ${projectId} AND company_id = ${companyId}
-      ORDER BY slot
-    `);
-    // Filename + document type + storage_key: no presigned read URL
-    // needed (these aren't clickable links in a static generated document,
-    // see rfi-xls.ts), but storage_key is needed here so generatePdf() can
-    // download+embed image-type attachments directly as PDF thumbnails (see
-    // rfi-pdf.template.ts's attachmentsBlock()). id is needed so
-    // getExportAssets() can key its returned thumbnails to the exact
-    // attachment the browser already has (RfiAttachment.id): filename
-    // alone isn't a safe key, two attachments can share a name.
-    const attachmentRows = await this.db.withTenant(companyId, sql => sql`
-      SELECT id, filename, kind, document_type, document_type_other, storage_key
-      FROM rfi_attachments
-      WHERE rfi_id = ${rfiId} AND company_id = ${companyId}
-      ORDER BY uploaded_at ASC
-    `);
-    // Comments and audit trail: shown live on RfiDetailPage's
-    // Communication/Clarifications and Audit Trail sections, but never made
-    // it into either export. Same data, same read pattern as
-    // getComments()/the audit endpoint, just inlined here for the export.
-    const commentRows = await this.db.withTenant(companyId, sql => sql`
-      SELECT c.body, c.organization_slot, c.created_at, u.first_name || ' ' || u.last_name AS user_name
-      FROM rfi_comments c
-      LEFT JOIN users u ON u.id = c.user_id
-      WHERE c.rfi_id = ${rfiId} AND c.company_id = ${companyId}
-      ORDER BY c.created_at ASC
-    `);
-    // writeRfiAudit() (the workflow state machine below) only ever sets
-    // user_id, not the denormalized user_name/user_email columns the
-    // generic AuditInterceptor fills in for other routes; resolve the
-    // name via users here rather than showing blank for every RFI-specific
-    // event, which would otherwise be most of this list.
-    const auditRows = await this.db.withTenant(companyId, sql => sql`
-      SELECT a.action, COALESCE(a.user_name, u.first_name || ' ' || u.last_name) AS user_name, a.occurred_at
-      FROM audit_log a
-      LEFT JOIN users u ON u.id = a.user_id
-      WHERE a.resource_type = 'rfi' AND a.resource_id = ${rfiId} AND a.company_id = ${companyId}
-      ORDER BY a.occurred_at ASC
-    `);
-    return { rfi, project, organizations, attachmentRows, commentRows, auditRows };
-  }
-
-  async generatePdf(companyId: string, projectId: string, rfiId: string): Promise<{ buffer: Buffer; filename: string }> {
-    const { rfi, project, organizations, attachmentRows, commentRows, auditRows } = await this.getPdfData(companyId, projectId, rfiId);
-    const discipline = rfi.discipline as RfiDiscipline | undefined;
-    const filename = `${(rfi.rfiNumber as string) ?? rfiId}.pdf`;
-
-    // Downloaded straight to a Buffer rather than a presigned URL; the
-    // template embeds it directly (see rfi-pdf.template.ts), no URL-expiry
-    // race since this all happens synchronously server-side. Both optional:
-    // a project with no logo/stamp set yet still renders a clean PDF.
-    const [logoBuffer, stampBuffer] = await Promise.all([
-      project?.logoStorageKey ? this.storage.download(project.logoStorageKey as string).catch(() => undefined) : undefined,
-      project?.stampStorageKey ? this.storage.download(project.stampStorageKey as string).catch(() => undefined) : undefined,
-    ]);
-
-    // Always all 5 slots, matching RfiDetailPage's own OrganizationSlotRow
-    // exactly; an unconfigured slot still shows up there (as a "No logo"
-    // placeholder), so silently dropping it here would make the export show
-    // less than what the live page shows, not just render it differently.
-    const orgsBySlot = new Map((organizations as Array<Record<string, unknown>>).map(o => [o.slot as string, o]));
-    const orgLogos = await Promise.all(
-      PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
-        const org = orgsBySlot.get(slot);
-        const key = org?.logoStorageKey as string | undefined;
-        const buffer = key ? await this.storage.download(key).catch(() => undefined) : undefined;
-        return {
-          slot,
-          label: (org?.name as string | undefined) || PROJECT_ORGANIZATION_SLOT_LABELS[slot],
-          buffer,
-        };
-      }),
-    );
-
-    // Image-type attachments (png/jpg/jpeg/gif/webp) get downloaded +
-    // resized to an embeddable thumbnail in parallel with everything else
-    // (same Promise.all-per-row convention as the org-logo fetch above);
-    // non-image attachments and any image whose download/resize fails just
-    // get imageBuffer: undefined, which rfi-pdf.template.ts's
-    // attachmentsBlock() falls back to the plain text line for.
-    const attachmentRowsTyped = attachmentRows as Array<Record<string, unknown>>;
-    const withImageBuffer = async (a: Record<string, unknown>) => {
-      const filename = a.filename as string;
-      const storageKey = a.storageKey as string | undefined;
-      const imageBuffer = storageKey && this.isImageFilename(filename)
-        ? await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined)
-        : undefined;
-      return {
-        filename,
-        documentType: a.documentType as RfiDocumentType | undefined,
-        documentTypeOther: a.documentTypeOther as string | undefined,
-        imageBuffer,
-      };
-    };
-    const [queryAttachments, responseAttachments] = await Promise.all([
-      Promise.all(attachmentRowsTyped.filter((a) => (a.kind ?? 'query') === 'query').map(withImageBuffer)),
-      Promise.all(attachmentRowsTyped.filter((a) => a.kind === 'response').map(withImageBuffer)),
-    ]);
-
-    const comments = (commentRows as Array<Record<string, unknown>>).map((c) => ({
-      userName: c.userName as string | undefined,
-      organizationSlot: c.organizationSlot as string | undefined,
-      body: c.body as string,
-      createdAt: new Date(c.createdAt as string).toLocaleString('en-GB'),
-    }));
-    const auditEvents = (auditRows as Array<Record<string, unknown>>).map((a) => ({
-      action: a.action as string,
-      userName: a.userName as string | undefined,
-      occurredAt: new Date(a.occurredAt as string).toLocaleString('en-GB'),
-    }));
-
-    const summaryBuffer = await renderRfiPdf({
-      logoBuffer,
-      stampBuffer,
-      organizations: orgLogos,
-      comments,
-      auditEvents,
-      assignedToName: rfi.assignedToName as string | undefined,
-      dueDate: rfi.dueDate ? new Date(rfi.dueDate as string).toLocaleDateString('en-GB') : undefined,
-      costImpactLevel: (rfi.costImpactLevel as string | undefined) ?? (rfi.costImpact ? 'yes' : 'no'),
-      costImpactAmount: rfi.costImpactAmount != null ? Number(rfi.costImpactAmount) : undefined,
-      costImpactCurrency: rfi.costImpactCurrency as string | undefined,
-      costImpactDescription: rfi.costImpactDescription as string | undefined,
-      timeImpactLevel: (rfi.timeImpactLevel as string | undefined) ?? (rfi.timeImpact ? 'yes' : 'no'),
-      timeImpactDays: rfi.timeImpactDays != null ? Number(rfi.timeImpactDays) : undefined,
-      timeImpactDescription: rfi.timeImpactDescription as string | undefined,
-      // Only rendered by the template if set; an unsubmitted/legacy RFI
-      // has no query_stamp/answer_stamp yet. "Uploaded By"/"date-time" mirror
-      // exactly what RfiDetailPage's own StampPanel already shows on screen
-      // for these two stamps (createdByName/updatedAt for the query stamp;
-      // there's no dedicated "submitted at" column, and submit() is the only
-      // thing that touches updated_at at that point; answeredByName/answeredAt
-      // for the answer stamp) so the PDF and the live page never disagree.
-      queryStamp: rfi.queryStamp
-        ? { uploadedBy: rfi.createdByName as string | undefined, dateTime: new Date(rfi.updatedAt as string).toLocaleString('en-GB'), stamp: rfi.queryStamp as string }
-        : undefined,
-      answerStamp: rfi.answerStamp
-        ? { uploadedBy: rfi.answeredByName as string | undefined, dateTime: rfi.answeredAt ? new Date(rfi.answeredAt as string).toLocaleString('en-GB') : undefined, stamp: rfi.answerStamp as string }
-        : undefined,
-      queryAttachments,
-      responseAttachments,
-      rfiNumber: (rfi.rfiNumber as string) ?? rfi.id as string,
-      status: rfi.status as string,
-      priority: rfi.priority as string,
-      subject: rfi.subject as string,
-      question: rfi.question as string,
-      answer: rfi.answer as string | undefined,
-      disciplineLabel: discipline ? RFI_DISCIPLINE_LABELS[discipline] : '—',
-      disciplineOther: rfi.disciplineOther as string | undefined,
-      projectName: (project?.name as string) ?? '—',
-      projectCode: project?.code as string | undefined,
-      createdByName: rfi.createdByName as string | undefined,
-      createdAt: new Date(rfi.createdAt as string).toLocaleDateString('en-GB'),
-      answeredByName: rfi.answeredByName as string | undefined,
-      answeredAt: rfi.answeredAt ? new Date(rfi.answeredAt as string).toLocaleDateString('en-GB') : undefined,
-    });
-
-    // Appends the real, full content of every query/response attachment as
-    // additional pages after the react-pdf summary; the summary's own
-    // attachment list (plain text lines + small in-summary image
-    // thumbnails, both rendered above via renderRfiPdf()) is left entirely
-    // untouched; this is a separate appendix, not a replacement. Query rows
-    // first, then response rows, same order the summary's own attachment
-    // lists render in. The merge mechanics themselves (divider pages, per-
-    // attachment failure isolation, the pdf-lib byteOffset workaround) live
-    // in the shared attachment-pdf-merge util; QAQC's PDF export is the
-    // second caller of the exact same function.
-    const queryRows = attachmentRowsTyped.filter((a) => (a.kind ?? 'query') === 'query');
-    const responseRows = attachmentRowsTyped.filter((a) => a.kind === 'response');
-    const mergeableAttachments: MergeableAttachment[] = [...queryRows, ...responseRows].map((row) => ({
-      filename: row.filename as string,
-      storageKey: row.storageKey as string | undefined,
-      typeLabel: this.attachmentTypeLabel(row),
-    }));
-    const buffer = await mergeAttachmentPdfs(summaryBuffer, mergeableAttachments, this.storage);
-
-    return { buffer, filename };
-  }
-
-  // Raster-image extensions eligible for inline PDF embedding (see
-  // rfi-pdf.template.ts's attachmentsBlock()): everything else (pdf,
-  // docx, dwg, etc.) has no reasonable inline-image treatment and keeps the
-  // existing plain "• filename (type)" text line only.
-  private static readonly IMAGE_ATTACHMENT_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
-
-  // Same label format as rfi-pdf.template.ts's own attachmentLabel() (kept
-  // as a separate copy rather than exported/shared; the template's
-  // version formats a full "• filename (type)" line for react-pdf, this one
-  // only needs the "(type)" fragment for the divider page).
-  private attachmentTypeLabel(row: Record<string, unknown>): string {
-    const documentType = row.documentType as RfiDocumentType | undefined;
-    const documentTypeOther = row.documentTypeOther as string | undefined;
-    const typeLabel = documentType ? RFI_DOCUMENT_TYPE_LABELS[documentType] : 'Other';
-    const otherSuffix = documentType === 'other' && documentTypeOther ? ` — ${documentTypeOther}` : '';
-    return `${typeLabel}${otherSuffix}`;
-  }
-
-  private isImageFilename(filename: string): boolean {
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-    return RfisService.IMAGE_ATTACHMENT_EXTENSIONS.has(ext);
-  }
-
-  // Resizes + re-encodes a query/response attachment image before it's
-  // embedded in the PDF; a handful of multi-MB phone screenshots/photos
-  // would otherwise bloat the generated PDF into something unusable. 900px
-  // on the longest side / JPEG quality 78 is deliberately smaller than
-  // ImageProcessingProcessor's own 1920px "preview" rendition
-  // (image-processing.processor.ts): these render as a ~150x110pt
-  // thumbnail card in the PDF (see rfi-pdf.template.ts), not a full-page
-  // image, so there's no reason to carry more pixels than that. fit:
-  // 'inside' (never 'cover'/'fill') means the image is only ever shrunk to
-  // fit within the box, never cropped; aspect ratio is fully preserved
-  // ("contain, not crop", per the ticket). .rotate() with no args
-  // auto-applies the source image's own EXIF orientation before resizing,
-  // same convention the capture-processing pipeline uses, so a sideways
-  // phone photo doesn't render sideways in the PDF too.
-  private async resizeAttachmentImage(buffer: Buffer): Promise<Buffer> {
-    return sharp(buffer)
-      .rotate()
-      .resize(900, 900, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 78 })
-      .toBuffer();
-  }
-
-  // PNG/JPEG magic-byte sniff: the only two types the org-logo/project-
-  // logo/stamp upload flows accept (see ManageMembersModal's/OrganizationSlotRow's
-  // <input accept="image/jpeg,image/png">), so no need for anything fancier.
-  // Defaults to JPEG when the signature doesn't match PNG, same fallback
-  // rfi-xls.ts's old tryFetchImage() used for a non-PNG content-type.
-  private detectImageMimeType(buffer: Buffer): string {
-    const isPng = buffer.length >= 8
-      && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47
-      && buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a;
-    return isPng ? 'image/png' : 'image/jpeg';
-  }
-
-  private toImageAsset(buffer?: Buffer): { base64: string; mimeType: string } | undefined {
-    if (!buffer) return undefined;
-    return { base64: buffer.toString('base64'), mimeType: this.detectImageMimeType(buffer) };
-  }
-
-  // Same-origin counterpart to generatePdf()'s image handling, for the XLS
-  // export (apps/web/src/lib/rfi-xls.ts): exceljs's workbook.addImage()
-  // needs raw image bytes, and fetching those straight from S3 presigned
-  // URLs in a browser fetch() requires the bucket to send CORS headers for
-  // the app's origin, which local MinIO's permissive default masks but a
-  // real production bucket may not have configured. This reuses the exact
-  // same this.storage.download(key).catch(() => undefined) pattern
-  // generatePdf() already uses; no CORS involved at all, since the
-  // browser only ever talks to this same-origin API endpoint.
-  async getExportAssets(companyId: string, projectId: string, rfiId: string) {
-    const { project, organizations, attachmentRows } = await this.getPdfData(companyId, projectId, rfiId);
-
-    const [logoBuffer, stampBuffer] = await Promise.all([
-      project?.logoStorageKey ? this.storage.download(project.logoStorageKey as string).catch(() => undefined) : undefined,
-      project?.stampStorageKey ? this.storage.download(project.stampStorageKey as string).catch(() => undefined) : undefined,
-    ]);
-
-    const orgsBySlot = new Map((organizations as Array<Record<string, unknown>>).map(o => [o.slot as string, o]));
-    const orgAssets = await Promise.all(
-      PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
-        const org = orgsBySlot.get(slot);
-        const key = org?.logoStorageKey as string | undefined;
-        const buffer = key ? await this.storage.download(key).catch(() => undefined) : undefined;
-        const asset = this.toImageAsset(buffer);
-        return { slot, base64: asset?.base64, mimeType: asset?.mimeType };
-      }),
-    );
-
-    // Same small-thumbnail treatment generatePdf() gives image-type query/
-    // response attachments (see withImageBuffer() there): reuses the
-    // exact same isImageFilename()/resizeAttachmentImage() pair, just keyed
-    // by attachment id instead of embedded directly into a PDF page. Only
-    // image-type rows are worth the round trip; non-image attachments (pdf/
-    // doc/xls/zip) have no thumbnail either way and rfi-xls.ts already
-    // renders them as a plain text line.
-    const imageAttachmentRows = (attachmentRows as Array<Record<string, unknown>>)
-      .filter((a) => this.isImageFilename(a.filename as string));
-    const attachmentAssets = await Promise.all(
-      imageAttachmentRows.map(async (a) => {
-        const storageKey = a.storageKey as string;
-        const buffer = await this.storage.download(storageKey)
-          .then((raw) => this.resizeAttachmentImage(raw))
-          .catch(() => undefined);
-        const asset = this.toImageAsset(buffer);
-        return { id: a.id as string, base64: asset?.base64, mimeType: asset?.mimeType };
-      }),
-    );
-
-    return {
-      logo: this.toImageAsset(logoBuffer),
-      stamp: this.toImageAsset(stampBuffer),
-      organizations: orgAssets,
-      attachments: attachmentAssets,
-    };
-  }
-
   async update(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpdateRfiDto) {
     const existing = await this.findOne(companyId, projectId, rfiId);
     const isAnswering = dto.status === 'answered' && existing.status !== 'answered';
 
-    // Same precedence as create(): an explicit *Level field wins; otherwise
-    // derive from the legacy boolean if that was provided; otherwise leave
-    // both untouched (COALESCE keeps the existing value). Kept in sync so
-    // neither shape can drift from the other.
-    const costImpactLevel: RfiImpactLevel | undefined =
-      dto.costImpactLevel ?? (dto.costImpact !== undefined ? (dto.costImpact ? 'yes' : 'no') : undefined);
-    const costImpactBool = dto.costImpactLevel !== undefined ? dto.costImpactLevel === 'yes' : dto.costImpact;
-    const timeImpactLevel: RfiImpactLevel | undefined =
-      dto.timeImpactLevel ?? (dto.timeImpact !== undefined ? (dto.timeImpact ? 'yes' : 'no') : undefined);
-    const timeImpactBool = dto.timeImpactLevel !== undefined ? dto.timeImpactLevel === 'yes' : dto.timeImpact;
+    // Neither field sent leaves both columns as they are (COALESCE).
+    const costImpactLevel = resolveImpactLevel(dto.costImpactLevel, dto.costImpact);
+    const costImpactBool = costImpactLevel === undefined ? undefined : costImpactLevel === 'yes';
+    const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact);
+    const timeImpactBool = timeImpactLevel === undefined ? undefined : timeImpactLevel === 'yes';
 
-    // withTenant required; see create() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE rfis SET
         subject                  = COALESCE(${dto.subject ?? null}, subject),
@@ -677,18 +291,16 @@ export class RfisService {
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
   async delete(companyId: string, projectId: string, rfiId: string) {
-    // withTenant required; see create() above. Without it this silently
-    // deletes 0 rows under RLS instead of erroring or actually deleting.
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM rfis WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`RFI ${rfiId} not found.`);
-    await this.triggerRiskRemoval(companyId, rfiId);
+    await this.riskSync.remove(companyId, 'rfi', rfiId);
     return { message: 'RFI deleted.' };
   }
 
@@ -699,15 +311,15 @@ export class RfisService {
     // Fired for every requested id, not just the ones result.count confirms
     // were actually found: removeEntityNode() is a no-op for an id that
     // never had a risk node, so there's nothing to gate on here.
-    await Promise.all(rfiIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(rfiIds.map(id => this.riskSync.remove(companyId, 'rfi', id)));
     return { deleted: result.count, failed: rfiIds.length - result.count };
   }
 
   // view: same 'main'/'subcontractor' split as findAll(): omitted keeps
   // today's unfiltered, whole-project summary (every pre-existing caller).
-  async getSummary(companyId: string, projectId: string, view?: 'main' | 'subcontractor', viewerId?: string) {
+  async getSummary(companyId: string, projectId: string, view?: 'main' | 'subcontractor', viewerId?: string): Promise<RfiSummary> {
     const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, viewerId);
-    const [summary] = await this.db.withTenant(companyId, sql => sql`
+    const [summary] = await this.db.withTenant(companyId, sql => sql<RfiSummary[]>`
       SELECT
         COUNT(*) AS total,
         COUNT(*) FILTER (WHERE status = 'open') AS open,
@@ -824,7 +436,7 @@ export class RfisService {
       newValue: true,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -851,7 +463,7 @@ export class RfisService {
       newValue: false,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -976,11 +588,7 @@ export class RfisService {
   // from migration 028, so older callers that don't know about kinds yet
   // still work unchanged.
   async addAttachment(companyId: string, projectId: string, rfiId: string, userId: string, dto: AddRfiAttachmentDto) {
-    // H-1 fix: @RequireProjectPermission('manage_project_records') at the
-    // controller only confirms the caller has that permission on the
-    // :projectId named in the URL; it says nothing about whether rfiId
-    // actually belongs to that project. findOne() is the real check (same
-    // boundary addComment() already used correctly above).
+    // The route's permission check covers :projectId only; findOne() confirms the RFI belongs to it.
     await this.findOne(companyId, projectId, rfiId);
 
     // Real post-upload size enforcement: the client-declared dto.sizeBytes
@@ -989,17 +597,7 @@ export class RfisService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['rfi-attachments']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     const [attachment] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO rfi_attachments (
@@ -1016,7 +614,7 @@ export class RfisService {
   }
 
   async getAttachments(companyId: string, projectId: string, rfiId: string) {
-    // H-1 fix: see addAttachment()'s identical comment above.
+    // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT ra.*, u.first_name || ' ' || u.last_name AS uploaded_by_name
@@ -1033,7 +631,7 @@ export class RfisService {
   }
 
   async deleteAttachment(companyId: string, projectId: string, rfiId: string, attachmentId: string) {
-    // H-1 fix: see addAttachment()'s identical comment above.
+    // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM rfi_attachments
@@ -1043,7 +641,7 @@ export class RfisService {
     return { message: 'Attachment deleted.' };
   }
 
-  // ── Workflow (Phase 1) ──────────────────────────────────────────────────────
+  // ── Workflow ──────────────────────────────────────────────────────
   // Resource-level authorization for submit(): "is the creator" can't be
   // expressed by the route-level ProjectPermissionGuard alone (a creator
   // with no grant must still be able to submit their own RFI), so this calls
@@ -1372,7 +970,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -1436,7 +1034,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -1478,7 +1076,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -1526,7 +1124,7 @@ export class RfisService {
   }
 
   async getComments(companyId: string, projectId: string, rfiId: string) {
-    // H-1 fix: see addAttachment()'s identical comment above.
+    // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     return this.db.withTenant(companyId, sql => sql`
       SELECT c.*, u.first_name || ' ' || u.last_name AS user_name
@@ -1610,33 +1208,19 @@ export class RfisService {
     return updated;
   }
 
-  // Much simpler than generatePdf() above; a notice letter has no
-  // attachments of its own, so this is a single branded-letterhead render
-  // with no attachment-merging step.
-  async generateNoticeLetterPdf(companyId: string, projectId: string, rfiId: string): Promise<{ buffer: Buffer; filename: string }> {
-    const letter = await this.getNoticeLetter(companyId, projectId, rfiId);
-    if (!letter) throw new NotFoundException(`No notice letter exists yet for RFI ${rfiId}.`);
+}
 
-    const rfi = await this.findOne(companyId, projectId, rfiId);
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT name, code, logo_storage_key FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-
-    // Never blocks on missing branding: same
-    // this.storage.download(key).catch(() => undefined) convention as
-    // generatePdf() above.
-    const logoBuffer = project?.logoStorageKey
-      ? await this.storage.download(project.logoStorageKey as string).catch(() => undefined)
-      : undefined;
-
-    const buffer = await renderNoticeLetterPdf({
-      projectName: (project?.name as string) ?? '—',
-      projectCode: project?.code as string | undefined,
-      logoBuffer,
-      body: letter.body as string,
-    });
-
-    const filename = `${(rfi.rfiNumber as string) ?? rfiId}-notice-letter.pdf`;
-    return { buffer, filename };
-  }
+/**
+ * The impact level a create or update asks for. The 4-state level wins; the
+ * legacy boolean (still accepted from API clients) maps to 'yes' or 'no';
+ * neither sent gives undefined. The boolean columns are written from the
+ * result, so both shapes stay in step.
+ */
+export function resolveImpactLevel(
+  level: RfiImpactLevel | undefined,
+  legacy: boolean | undefined,
+): RfiImpactLevel | undefined {
+  if (level !== undefined) return level;
+  if (legacy === undefined) return undefined;
+  return legacy ? 'yes' : 'no';
 }

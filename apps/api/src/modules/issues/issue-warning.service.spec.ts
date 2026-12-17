@@ -1,3 +1,4 @@
+import { insertedColumns } from '../../test-utils/sql-columns';
 import { IssueWarningService } from './issue-warning.service';
 import type { DatabaseService } from '../../database/database.service';
 
@@ -37,10 +38,9 @@ describe('IssueWarningService.checkOverdueIssues', () => {
     expect(result).toEqual({ checked: 1, warned: 1, skipped: 0 });
     const insertCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
     expect(insertCall).toBeDefined();
-    // values = [issueId, companyId, message, performedBy]
-    expect(insertCall!.values[0]).toBe('issue-1');
-    expect(insertCall!.values[1]).toBe('company-1');
-    expect(insertCall!.values[3]).toBe('user-1'); // performed_by = issue creator (no system-user concept in this schema)
+    expect(insertedColumns(insertCall!).issue_id).toBe('issue-1');
+    expect(insertedColumns(insertCall!).company_id).toBe('company-1');
+    expect(insertedColumns(insertCall!).performed_by).toBe('user-1'); // performed_by = issue creator (no system-user concept in this schema)
   });
 
   it('dedupes: skips an issue that already has an auto_warning activity within the last 24h', async () => {

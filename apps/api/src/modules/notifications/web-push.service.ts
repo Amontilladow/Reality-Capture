@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as webpush from 'web-push';
 import { notificationRoute } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Phone/browser push notifications (Web Push, the W3C standard every major
 // browser implements). The in-platform notification is always written
@@ -67,7 +68,7 @@ export class WebPushService {
         webpush.setVapidDetails(this.config.get<string>('VAPID_SUBJECT') || 'https://m4os.com', publicKey, privateKey);
         this.configured = true;
       } catch (err) {
-        this.logger.warn(`Web push disabled: VAPID keys rejected (${err instanceof Error ? err.message : String(err)})`);
+        this.logger.warn(`Web push disabled: VAPID keys rejected (${errorMessage(err)})`);
       }
     }
   }
@@ -128,13 +129,13 @@ export class WebPushService {
           if (status === 404 || status === 410) {
             await this.db.withTenant(companyId, sql => sql`DELETE FROM push_subscriptions WHERE id = ${s.id}`);
           } else {
-            this.logger.warn(`Push to one device failed (status ${status ?? 'n/a'}): ${err instanceof Error ? err.message : String(err)}`);
+            this.logger.warn(`Push to one device failed (status ${status ?? 'n/a'}): ${errorMessage(err)}`);
           }
         }
       }));
       return sent;
     } catch (err) {
-      this.logger.warn(`Push notifications for user ${userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Push notifications for user ${userId} failed: ${errorMessage(err)}`);
       return 0;
     }
   }

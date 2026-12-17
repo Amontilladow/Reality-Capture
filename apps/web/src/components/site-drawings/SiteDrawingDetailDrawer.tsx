@@ -9,13 +9,13 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   getSiteDrawing, listSiteDrawingRevisions, getSiteDrawingDownloadUrl, setSiteDrawingWorkflowStatus,
   startOfflinePackage, completeOfflinePackage, removeOfflinePackage, listOfflinePackages, deleteSiteDrawing,
   getSiteDrawingNotifyMe, setSiteDrawingNotifyMe, reExtractSiteDrawingFields,
   SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus, type SiteDrawingRevision, type ExtractedDrawingFields,
-} from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
 import { computeContentHash, saveOfflinePackage, deleteOfflinePackage } from '../../lib/site-drawings-offline';
 import { SiteDrawingPdfViewer } from './SiteDrawingPdfViewer';
 import { ShareQrModal } from '../qr/ShareQrModal';

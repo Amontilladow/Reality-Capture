@@ -8,7 +8,7 @@ const getMock = jest.fn();
 jest.mock('ioredis', () => jest.fn().mockImplementation(() => ({ set: setMock, get: getMock, on: jest.fn(), disconnect: jest.fn() })));
 
 import { SessionInvalidationService } from './session-invalidation.service';
-import { SessionFreshnessGuard } from '../../common/guards/session-freshness.guard';
+import { SessionFreshnessGuard } from './session-freshness.guard';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { UsersService } from '../users/users.service';
 import { ProjectsService } from '../projects/projects.service';

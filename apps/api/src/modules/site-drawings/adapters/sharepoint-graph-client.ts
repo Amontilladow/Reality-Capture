@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
-import { AxiosError } from 'axios';
+import { HttpRequestError, requestJson } from '../../../common/http/request-json';
+
+const GRAPH_TIMEOUT_MS = 20_000;
 
 // Raw HTTP wrapper over Microsoft Graph's app-only (client-credentials)
 // flow for SharePoint; deliberately no MSAL/Graph SDK dependency, same
@@ -37,7 +37,6 @@ import { AxiosError } from 'axios';
 // never silently treated as "no drawings found."
 @Injectable()
 export class SharePointGraphClient {
-  private readonly logger = new Logger(SharePointGraphClient.name);
   // One cached app-only token per customer tenant; a tenant's token is
   // never reused for another tenant's data, and never persisted outside
   // process memory (it's a short-lived Graph access token, not a secret
@@ -45,10 +44,7 @@ export class SharePointGraphClient {
   // means the next call re-requests one).
   private readonly tokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
 
-  constructor(
-    private readonly http: HttpService,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly config: ConfigService) {}
 
   // Used by SharePointIntegrationService before saving a tenant ID (same
   // "validate before you save" philosophy AiConnectionsService.connect()
@@ -74,22 +70,19 @@ export class SharePointGraphClient {
       throw new Error('Microsoft Graph app credentials are not configured (MICROSOFT_OAUTH_CLIENT_ID/_SECRET).');
     }
 
-    const res = await firstValueFrom(this.http.post<{ access_token: string; expires_in: number }>(
-      `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
-      new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        scope: 'https://graph.microsoft.com/.default',
-        grant_type: 'client_credentials',
-      }).toString(),
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
-    ));
+    const res = await requestJson<{ access_token: string; expires_in: number }>(
+      `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`,
+      {
+        form: { client_id: clientId, client_secret: clientSecret, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' },
+        timeoutMs: GRAPH_TIMEOUT_MS,
+      },
+    );
 
     this.tokenCache.set(tenantId, {
-      accessToken: res.data.access_token,
-      expiresAt: Date.now() + res.data.expires_in * 1000,
+      accessToken: res.access_token,
+      expiresAt: Date.now() + res.expires_in * 1000,
     });
-    return res.data.access_token;
+    return res.access_token;
   }
 
   // Generic authenticated GET: every read below goes through this so
@@ -101,13 +94,12 @@ export class SharePointGraphClient {
   async get<T>(tenantId: string, path: string): Promise<T | null> {
     const token = await this.getAppToken(tenantId);
     try {
-      const res = await firstValueFrom(this.http.get<T>(
+      return await requestJson<T>(
         path.startsWith('https://') ? path : `https://graph.microsoft.com/v1.0${path}`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      ));
-      return res.data;
+        { method: 'GET', headers: { Authorization: `Bearer ${token}` }, timeoutMs: GRAPH_TIMEOUT_MS },
+      );
     } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 404) return null;
+      if (err instanceof HttpRequestError && err.status === 404) return null;
       throw err;
     }
   }
@@ -130,31 +122,26 @@ export class SharePointGraphClient {
   // A specific historical version has no @microsoft.graph.downloadUrl
   // field of its own; Graph instead 302-redirects GET .../content to a
   // time-limited blob URL, the same mechanism the current-version
-  // downloadUrl is backed by. Captured here by disabling axios's own
-  // redirect-following and reading the Location header, rather than
-  // letting axios follow it (which would download the whole file through
+  // downloadUrl is backed by. Captured here by not following the redirect
+  // and reading the Location header, rather than following it (which
+  // would download the whole file through
   // this server for no reason; getAuthorizedFile() only needs the URL
   // itself, handed to the browser to fetch directly).
   async getVersionContentUrl(tenantId: string, driveId: string, itemId: string, versionId: string): Promise<string | null> {
     const token = await this.getAppToken(tenantId);
-    try {
-      const res = await firstValueFrom(this.http.get(
-        `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/versions/${versionId}/content`,
-        { headers: { Authorization: `Bearer ${token}` }, maxRedirects: 0, validateStatus: (s) => s === 302 },
-      ));
-      return (res.headers.location as string | undefined) ?? null;
-    } catch (err) {
-      if (err instanceof AxiosError && err.response?.status === 404) return null;
-      throw err;
-    }
+    const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/versions/${versionId}/content`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }, redirect: 'manual', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+    });
+    if (res.status === 302) return res.headers.get('location');
+    if (res.status === 404) return null;
+    throw new HttpRequestError(res.status, url, await res.text().catch(() => ''));
   }
 
   async post<T>(tenantId: string, path: string, body: unknown): Promise<T> {
     const token = await this.getAppToken(tenantId);
-    const res = await firstValueFrom(this.http.post<T>(
-      `https://graph.microsoft.com/v1.0${path}`, body,
-      { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } },
-    ));
-    return res.data;
+    return requestJson<T>(`https://graph.microsoft.com/v1.0${path}`, {
+      body, headers: { Authorization: `Bearer ${token}` }, timeoutMs: GRAPH_TIMEOUT_MS,
+    });
   }
 }

@@ -6,6 +6,7 @@ import type {
   ToolDefinition, SelectToolsResult, StreamChunk,
 } from './ai-provider.interface';
 import { AI_MAX_RETRIES, AI_REQUEST_TIMEOUT_MS } from './ai-provider.interface';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 // One implementation backs three provider names (OpenAI itself, a
 // self-hosted/enterprise "custom_openai_compatible" endpoint, and Ollama)
@@ -99,7 +100,7 @@ export class OpenAICompatibleProvider implements AIProvider {
       const answer = (response.choices[0]?.message?.content ?? '').trim().toUpperCase();
       return { inDomain: answer.startsWith('ALLOW') };
     } catch (err) {
-      this.logger.warn(`classifyRequest failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyRequest failed, defaulting to blocked: ${errorMessage(err)}`);
       return { inDomain: false, reason: 'classification_unavailable' };
     }
   }
@@ -126,7 +127,7 @@ export class OpenAICompatibleProvider implements AIProvider {
       const calls = response.choices[0]?.message?.tool_calls ?? [];
       return { toolCalls: calls.filter((c) => c.type === 'function').map((c) => ({ name: c.function.name })) };
     } catch (err) {
-      this.logger.warn(`selectTools failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`selectTools failed: ${errorMessage(err)}`);
       return { toolCalls: [], failed: true };
     }
   }
@@ -140,7 +141,7 @@ export class OpenAICompatibleProvider implements AIProvider {
       await this.client.chat.completions.create({ model: this.model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] });
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return { ok: false, error: errorMessage(err) };
     }
   }
 }

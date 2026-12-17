@@ -5,18 +5,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const { getSig } = vi.hoisted(() => ({ getSig: vi.fn(async () => ({ dataUrl: 'data:image/png;base64,AAAA' }) as { dataUrl: string } | null) }));
 const createRequest = vi.fn(async () => ({ id: 'r1' }));
-vi.mock('../../lib/requests.api', async (orig) => ({
-  ...(await orig<typeof import('../../lib/requests.api')>()),
+vi.mock('../../lib/api/requests.api', async (orig) => ({
+  ...(await orig<typeof import('../../lib/api/requests.api')>()),
   createRequest: (b: unknown) => (createRequest as unknown as (x: unknown) => unknown)(b),
   editRequest: vi.fn(),
   getEmployeeProfile: async () => ({ employeeNo: 'M-1' }),
   getSignature: () => getSig(),
 }));
-vi.mock('../../lib/projects.api', () => ({ listProjects: async () => ({ data: [] }) }));
+vi.mock('../../lib/api/projects.api', () => ({ listProjects: async () => ({ data: [] }) }));
 
 import { RequestForm } from './RequestForm';
 import { useAuthStore } from '../../store/auth.store';
-import type { RequestMeta, RequestType } from '../../lib/requests.api';
+import type { RequestMeta, RequestType } from '../../lib/api/requests.api';
 
 const meta = {
   types: [], leaveTypes: ['annual'], myRoles: [], itBundles: { new_joiner: { label: 'New joiner', items: ['email_id', 'sim_card'] } },

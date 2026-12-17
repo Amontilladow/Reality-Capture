@@ -2,6 +2,7 @@ import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Res, Htt
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RfisService } from './rfis.service';
+import { RfiExportService } from './rfi-export.service';
 import { CreateRfiDto } from './dto/create-rfi.dto';
 import { UpdateRfiDto } from './dto/update-rfi.dto';
 import { RfiAttachmentUploadUrlDto } from './dto/rfi-attachment-upload-url.dto';
@@ -17,12 +18,14 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('rfis')
 @ApiBearerAuth()
 @Controller('projects/:projectId/rfis')
 export class RfisController {
-  constructor(private readonly svc: RfisService) {}
+  constructor(private readonly svc: RfisService, private readonly exports: RfiExportService) {}
 
   // Previously ungated (any authenticated project member could create an
   // RFI): the owner's org-category matrix explicitly scopes RFI creation
@@ -35,7 +38,7 @@ export class RfisController {
   @RequireCategoryAction('rfis', 'create')
   @ApiOperation({ summary: 'Create a new RFI' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateRfiDto) {
-    return { data: await this.svc.create(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.create(u.companyId, pid, u.id, dto));
   }
 
   @Get()
@@ -50,7 +53,7 @@ export class RfisController {
     },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')
@@ -60,18 +63,16 @@ export class RfisController {
     @Param('projectId') pid: string,
     @Query('view') view?: 'main' | 'subcontractor',
   ) {
-    return { data: await this.svc.getSummary(u.companyId, pid, view, u.id), error: null };
+    return ok(await this.svc.getSummary(u.companyId, pid, view, u.id));
   }
 
   @Get(':id')
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.findOne(u.companyId, pid, id, u.id));
   }
 
-  // The one binary-response endpoint in this API; every other controller
-  // returns the standard { data, error } JSON envelope. StreamableFile +
-  // a passthrough Response (for the dynamic filename) is NestJS's standard
-  // way to do this, not a workaround.
+  // Binary responses: StreamableFile + a passthrough Response for the
+  // dynamic filename, NestJS's standard way to return a file.
   @Get(':id/pdf')
   @ApiOperation({ summary: 'Download this RFI as a formatted PDF' })
   async downloadPdf(
@@ -80,7 +81,7 @@ export class RfisController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generatePdf(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generatePdf(u.companyId, pid, id);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -88,38 +89,44 @@ export class RfisController {
     return new StreamableFile(buffer);
   }
 
-  // Same-origin counterpart to :id/pdf's server-side image fetch, for the
-  // browser-side XLS export (apps/web/src/lib/rfi-xls.ts). Returns the
-  // project logo/stamp and each of the 5 organization logos as base64 so
-  // the browser never has to fetch() an S3 presigned URL directly (which
-  // requires bucket CORS headers the browser strictly enforces, unlike
-  // Node's fetch() or a plain <img src>). No @RequireProjectPermission;
-  // same as :id and :id/pdf above, gated only by the global auth guard +
-  // this RFI's own company/project scoping.
-  @Get(':id/export-assets')
-  @ApiOperation({ summary: "Get this RFI's project/organization logo images as base64, for the browser-side XLS export" })
-  async getExportAssets(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getExportAssets(u.companyId, pid, id), error: null };
+  // Warnings (an image that could not be embedded) travel in a header so
+  // the response body stays the workbook itself.
+  @Get(':id/xls')
+  @ApiOperation({ summary: 'Download this RFI as a formatted Excel workbook' })
+  async downloadXls(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('projectId') pid: string,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { buffer, filename, warnings } = await this.exports.generateXls(u.companyId, pid, id);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Access-Control-Expose-Headers': 'X-Export-Warnings',
+      ...(warnings.length > 0 ? { 'X-Export-Warnings': encodeURIComponent(JSON.stringify(warnings)) } : {}),
+    });
+    return new StreamableFile(buffer);
   }
 
   @Patch(':id')
   @RequireCategoryAction('rfis', 'edit', 'manage_project_records')
   async update(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateRfiDto) {
-    return { data: await this.svc.update(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.update(u.companyId, pid, id, u.id, dto));
   }
 
   @Delete(':id')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.delete(u.companyId, pid, id), error: null };
+    return ok(await this.svc.delete(u.companyId, pid, id));
   }
 
   @Post('bulk-delete')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 
   // ── Attachments ───────────────────────────────────────────────────────────
@@ -137,7 +144,7 @@ export class RfisController {
     @Param('projectId') pid: string,
     @Body() dto: RfiAttachmentUploadUrlDto,
   ) {
-    return { data: await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto), error: null };
+    return ok(await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto));
   }
 
   @Post(':id/attachments')
@@ -149,13 +156,13 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: AddRfiAttachmentDto,
   ) {
-    return { data: await this.svc.addAttachment(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addAttachment(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/attachments')
   @ApiOperation({ summary: 'List this RFI\'s attachments' })
   async getAttachments(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getAttachments(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getAttachments(u.companyId, pid, id));
   }
 
   @Delete(':id/attachments/:attachmentId')
@@ -167,7 +174,7 @@ export class RfisController {
     @Param('id') id: string,
     @Param('attachmentId') attachmentId: string,
   ) {
-    return { data: await this.svc.deleteAttachment(u.companyId, pid, id, attachmentId), error: null };
+    return ok(await this.svc.deleteAttachment(u.companyId, pid, id, attachmentId));
   }
 
   // ── Workflow ─────────────────────────────────────────────────────────────
@@ -179,7 +186,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Submit a draft RFI (creator, manage_rfis grant, project lead, or super admin)' })
   async submit(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.submit(u.companyId, pid, id, u.id, u.companyRole), error: null };
+    return ok(await this.svc.submit(u.companyId, pid, id, u.id, u.companyRole));
   }
 
   @Post(':id/request-clarification')
@@ -192,7 +199,7 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: RequestClarificationDto,
   ) {
-    return { data: await this.svc.requestClarification(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.requestClarification(u.companyId, pid, id, u.id, dto));
   }
 
   @Post(':id/respond')
@@ -205,7 +212,7 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: RespondToRfiDto,
   ) {
-    return { data: await this.svc.respond(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.respond(u.companyId, pid, id, u.id, dto));
   }
 
   // Phase 2 RBAC: gated on manage_rfis OR the narrower approve_rfis; the
@@ -218,7 +225,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send a responded RFI to a stakeholder for review (PMC/client sign-off)' })
   async submitForReview(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.submitForReview(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.submitForReview(u.companyId, pid, id, u.id));
   }
 
   // Same manage_rfis OR approve_rfis gate as submit-for-review above; this
@@ -233,7 +240,7 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: DecideReviewDto,
   ) {
-    return { data: await this.svc.decideReview(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.decideReview(u.companyId, pid, id, u.id, dto));
   }
 
   // 'close' action; owner's RFI matrix row doesn't list an explicit action
@@ -251,7 +258,7 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: CloseRfiDto,
   ) {
-    return { data: await this.svc.close(u.companyId, pid, id, u.id, dto.organizationSlot), error: null };
+    return ok(await this.svc.close(u.companyId, pid, id, u.id, dto.organizationSlot));
   }
 
   // ── Drawing impact follow-up ─────────────────────────────────────────────
@@ -263,7 +270,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Mark this RFI\'s drawing update as applied' })
   async markDrawingApplied(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.markDrawingApplied(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.markDrawingApplied(u.companyId, pid, id, u.id));
   }
 
   @Post(':id/drawing-update/mark-not-applied')
@@ -271,7 +278,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Correct a mistaken "applied" mark on this RFI\'s drawing update' })
   async markDrawingNotApplied(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.markDrawingNotApplied(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.markDrawingNotApplied(u.companyId, pid, id, u.id));
   }
 
   @Post(':id/drawing-update/mark-sent-to-site')
@@ -279,7 +286,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Mark this RFI\'s drawing/model update as sent to the site team' })
   async markDrawingSentToSite(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.markDrawingSentToSite(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.markDrawingSentToSite(u.companyId, pid, id, u.id));
   }
 
   @Post(':id/drawing-update/mark-not-sent-to-site')
@@ -287,7 +294,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Correct a mistaken "sent to site" mark on this RFI\'s drawing/model update' })
   async markDrawingNotSentToSite(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.markDrawingNotSentToSite(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.markDrawingNotSentToSite(u.companyId, pid, id, u.id));
   }
 
   // manage_rfis, not manage_project_records; see RfisService.remindDrawingUpdate()'s
@@ -297,7 +304,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send an in-app reminder to the drawing update owner (or assignee) for this RFI' })
   async remindDrawingUpdate(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.remindDrawingUpdate(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.remindDrawingUpdate(u.companyId, pid, id, u.id));
   }
 
   @Post(':id/reopen')
@@ -305,7 +312,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reopen a closed RFI' })
   async reopen(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.reopen(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.reopen(u.companyId, pid, id, u.id));
   }
 
   // ── Comments ─────────────────────────────────────────────────────────────
@@ -317,13 +324,13 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: AddRfiCommentDto,
   ) {
-    return { data: await this.svc.addComment(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addComment(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/comments')
   @ApiOperation({ summary: "List this RFI's clarification comments" })
   async getComments(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getComments(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getComments(u.companyId, pid, id));
   }
 
   // ── Notice Letters ───────────────────────────────────────────────────────
@@ -332,7 +339,7 @@ export class RfisController {
   @Get(':id/letter')
   @ApiOperation({ summary: 'Get this RFI\'s notice letter draft, if any' })
   async getNoticeLetter(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getNoticeLetter(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getNoticeLetter(u.companyId, pid, id));
   }
 
   @Put(':id/letter')
@@ -344,7 +351,7 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: UpsertRfiNoticeLetterDto,
   ) {
-    return { data: await this.svc.upsertNoticeLetter(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.upsertNoticeLetter(u.companyId, pid, id, u.id, dto));
   }
 
   @Post(':id/letter/share')
@@ -352,7 +359,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Share this RFI\'s notice letter with its recipient via internal messaging' })
   async shareNoticeLetter(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.shareNoticeLetter(u.companyId, pid, id, u.id), error: null };
+    return ok(await this.svc.shareNoticeLetter(u.companyId, pid, id, u.id));
   }
 
   // Binary-response endpoint, same StreamableFile + passthrough Response
@@ -365,7 +372,7 @@ export class RfisController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateNoticeLetterPdf(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generateNoticeLetterPdf(u.companyId, pid, id);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,

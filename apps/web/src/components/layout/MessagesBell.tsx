@@ -4,24 +4,15 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listInbox, getUnreadMessageCount, markThreadRead, snippetOf, type ThreadSummary,
-} from '../../lib/messaging.api';
-import { getChatUnreadCount } from '../../lib/chat.api';
-import { setChatPanelOpen } from '../../lib/chatPanel';
+} from '../../lib/api/messaging.api';
+import { getChatUnreadCount } from '../../lib/api/chat.api';
+import { setChatPanelOpen } from '../../lib/chat-panel';
 import { EmailLauncherButton } from '../ui/EmailLauncherButton';
 import { ChatIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
+import { timeAgo } from '../../lib/format';
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 // The header's one messaging icon. It gathers the three ways to talk to
 // someone; the threaded inbox, live team chat (ChatWidget's panel) and

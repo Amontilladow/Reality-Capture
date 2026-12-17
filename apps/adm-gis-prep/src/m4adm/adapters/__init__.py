@@ -24,6 +24,7 @@ from pathlib import Path
 import ezdxf
 
 from m4adm.io import sha256_file
+from m4adm.models import Category
 from m4adm.rules import Manifest
 
 STATUS_UNAVAILABLE = "UNAVAILABLE"
@@ -88,9 +89,10 @@ def run_limited(cmd: list[str], *, rss_limit_mb: float | None, timeout_s: float,
         # makes it exit with an error code instead of opening a modal "System Error" box that waits for a click.
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
 
+    limit = int(address_space_mb * 1024 * 1024) if address_space_mb else 0
+
     def _ceiling() -> None:     # runs in the child before exec: from here malloc beyond the ceiling just fails
         import resource
-        limit = int(address_space_mb * 1024 * 1024)
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -177,7 +179,20 @@ class DWGConverter:
                               text=True, timeout=600, check=False)
 
     def to_dxf(self, dwg: Path, work_dir: Path) -> Path:
-        """Convert one DWG into a DXF inside work_dir. Raises RuntimeError with the converter's output."""
+        """Convert one DWG into a DXF inside work_dir. Raises RuntimeError with the converter's output.
+
+        Every failure, including a converter timeout or a converter that cannot be started, is raised as
+        RuntimeError so callers can report one rejected file instead of aborting the whole job.
+        """
+        try:
+            return self._to_dxf(dwg, work_dir)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"{self.describe()} timed out after {int(exc.timeout)} s. "
+                               "Save the drawing as DXF in AutoCAD and upload the DXF instead.") from exc
+        except OSError as exc:
+            raise RuntimeError(f"{self.describe()} could not be run: {exc}") from exc
+
+    def _to_dxf(self, dwg: Path, work_dir: Path) -> Path:
         if self.status() == STATUS_UNAVAILABLE:
             raise RuntimeError("no DWG converter installed (ODA File Converter or LibreDWG dwg2dxf)")
         work_dir = Path(work_dir)
@@ -231,7 +246,7 @@ class OfficialTemplate:
     def __init__(self, path: Path | None):
         self.path = Path(path) if path else None
 
-    def compare(self, manifest: Manifest, category: str) -> TemplateComparison:
+    def compare(self, manifest: Manifest, category: Category) -> TemplateComparison:
         if not self.path:
             return TemplateComparison(STATUS_PENDING, notes=[
                 "Official ADM DWG template not supplied. Layer, block, title-block, dimension-style and "

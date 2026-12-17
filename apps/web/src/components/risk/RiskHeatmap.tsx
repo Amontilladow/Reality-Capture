@@ -1,5 +1,5 @@
-import type { Risk, RiskHeatmapCell, RiskMatrixLevel } from '../../lib/risk.api';
-import { useThemeColors } from '../../lib/useThemeColors';
+import type { Risk, RiskHeatmapCell, RiskMatrixLevel } from '../../lib/api/risk.api';
+import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 
 const MATRIX_LEVEL_LABELS: Record<RiskMatrixLevel, string> = {
   LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', VERY_HIGH: 'Very High', CRITICAL: 'Critical',

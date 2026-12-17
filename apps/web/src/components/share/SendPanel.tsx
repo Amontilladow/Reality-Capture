@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import { FileRow, ProgressBar } from './FileRow';
-import { buildShareLink, deriveKeys, formatBytes, randomId } from '../../lib/share/crypto';
+import { buildShareLink, deriveKeys, randomId } from '../../lib/share/crypto';
+import { formatBytes } from '../../lib/format';
 import { LiveSender, type ReceiverView } from '../../lib/share/live';
-import { STORED_MAX_BYTES, STORED_TTL_DAYS, deleteMyShare, storedErrorMessage, uploadStored } from '../../lib/share/stored';
+import { STORED_MAX_BYTES, STORED_TTL_DAYS, deleteMyShare, uploadStored } from '../../lib/share/stored';
+import { apiErrorMessage } from '../../lib/api/client';
 import { savedLinks } from '../../lib/share/saved-links';
 
 type Upload =
@@ -62,7 +64,7 @@ export function SendPanel({ signedIn, onStoredChange }: { signedIn: boolean; onS
       setUpload({ state: 'ready', expiresAt: r.expiresAt });
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
-      setUpload({ state: 'failed', message: storedErrorMessage(err) });
+      setUpload({ state: 'failed', message: apiErrorMessage(err) });
     } finally {
       onStoredChange?.();
     }

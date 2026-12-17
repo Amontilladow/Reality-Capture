@@ -80,7 +80,7 @@ Full detail in `KNOWN_ISSUES_AND_REMEDIATION.md`; summarized by area:
 ## 7. Missing Capabilities
 
 - No literal "engineering calculations" feature exists (UAT-E in the acceptance matrix): the closest real functionality is BIM Models access.
-- No e2e test suite exists despite a `test:e2e` script being configured (0 `.spec.ts` files under `apps/api/test`).
+- No separate e2e suite: HTTP-level coverage lives in the `*.http.spec.ts` and `*.pg.spec.ts` suites (the unused `test:e2e` script was removed).
 - Web frontend has minimal automated test coverage (2 test files).
 - No staging environment.
 - No APM/structured error monitoring.

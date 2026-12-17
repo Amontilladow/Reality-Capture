@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { showToast } from '../../store/toast.store';
-import { updateMyTask, CALENDAR_PROVIDER_LABEL, type AgendaItem } from '../../lib/workspace.api';
+import { updateMyTask, CALENDAR_PROVIDER_LABEL, type AgendaItem } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, formatTime } from '../../lib/record-links';
 import { useInvalidateWorkspace } from './hooks';
 

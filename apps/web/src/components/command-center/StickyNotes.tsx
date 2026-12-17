@@ -4,8 +4,8 @@ import { Modal } from '../ui/Modal';
 import {
   listMyTasks, createMyTask, updateMyTask, deleteMyTask,
   type NoteColor, type UserTask, type UserTaskInput,
-} from '../../lib/workspace.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/workspace.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { CARD_H, CARD_W, DECK_HEIGHT, DECK_TOP, MAX_IN_DECK, cardPose, fanStep } from './deck-layout';
 
@@ -119,12 +119,12 @@ export function StickyNotes() {
     setQuick('');
   }
 
-  function save(d: Draft) {
-    const title = d.title.trim();
+  function saveNote(note: Draft) {
+    const title = note.title.trim();
     if (!title) return;
-    const body: UserTaskInput = { title, notes: d.notes.trim() || null, priority: d.priority, color: d.color, pinned: d.pinned };
-    if (d.clearDate) Object.assign(body, { dueDate: null, dueTime: null, remindMinutes: null, kind: 'task' as const });
-    if (d.id) patch.mutate({ id: d.id, body }); else create.mutate({ ...body, title, kind: 'task' });
+    const body: UserTaskInput = { title, notes: note.notes.trim() || null, priority: note.priority, color: note.color, pinned: note.pinned };
+    if (note.clearDate) Object.assign(body, { dueDate: null, dueTime: null, remindMinutes: null, kind: 'task' as const });
+    if (note.id) patch.mutate({ id: note.id, body }); else create.mutate({ ...body, title, kind: 'task' });
     setDraft(null);
   }
 
@@ -265,7 +265,7 @@ export function StickyNotes() {
         </div>
       )}
 
-      <NoteEditor draft={draft} onClose={() => setDraft(null)} onSave={save} />
+      <NoteEditor draft={draft} onClose={() => setDraft(null)} onSave={saveNote} />
     </section>
   );
 }
@@ -400,29 +400,29 @@ function NoteCard({
 
 // ── Editor ──────────────────────────────────────────────────────────────────
 
-function NoteEditor({ draft, onClose, onSave }: { draft: Draft | null; onClose: () => void; onSave: (d: Draft) => void }) {
-  const [d, setD] = useState<Draft>(blank());
-  useEffect(() => { if (draft) setD(draft); }, [draft]);
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+function NoteEditor({ draft, onClose, onSave }: { draft: Draft | null; onClose: () => void; onSave: (note: Draft) => void }) {
+  const [note, setNote] = useState<Draft>(blank());
+  useEffect(() => { if (draft) setNote(draft); }, [draft]);
+  const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => setNote((prev) => ({ ...prev, [key]: value }));
   const field = 'h-10 w-full px-4 rounded-lg border border-ink-100/10 bg-transparent text-sm text-ink-100 focus:outline-none focus:border-ink-100/40';
 
   return (
-    <Modal open={Boolean(draft)} onClose={onClose} title={d.id ? 'Edit note' : 'New note'}>
-      <form className="p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(d); }}>
+    <Modal open={Boolean(draft)} onClose={onClose} title={note.id ? 'Edit note' : 'New note'}>
+      <form className="p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(note); }}>
         <label className="block text-xs text-ink-300">
           Note
-          <input autoFocus value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={300} required className={`${field} mt-2`} />
+          <input autoFocus value={note.title} onChange={(e) => setField('title', e.target.value)} maxLength={300} required className={`${field} mt-2`} />
         </label>
         <label className="block text-xs text-ink-300">
           Details (optional)
-          <textarea value={d.notes} onChange={(e) => set('notes', e.target.value)} rows={3} maxLength={5000} className={`${field} mt-2 h-auto py-2`} />
+          <textarea value={note.notes} onChange={(e) => setField('notes', e.target.value)} rows={3} maxLength={5000} className={`${field} mt-2 h-auto py-2`} />
         </label>
         <fieldset>
           <legend className="text-xs text-ink-300">Priority</legend>
           <div role="radiogroup" aria-label="Priority" className="mt-2 inline-flex rounded-full border border-ink-100/15">
             {(['low', 'medium', 'high', 'critical'] as const).map((p) => (
-              <button key={p} type="button" role="radio" aria-checked={d.priority === p} onClick={() => set('priority', p)}
-                className={`h-8 px-4 rounded-full text-xs font-medium capitalize ${d.priority === p ? 'bg-ink-100 text-base-950' : 'text-ink-300 hover:text-ink-100'}`}>{p}</button>
+              <button key={p} type="button" role="radio" aria-checked={note.priority === p} onClick={() => setField('priority', p)}
+                className={`h-8 px-4 rounded-full text-xs font-medium capitalize ${note.priority === p ? 'bg-ink-100 text-base-950' : 'text-ink-300 hover:text-ink-100'}`}>{p}</button>
             ))}
           </div>
         </fieldset>
@@ -430,24 +430,24 @@ function NoteEditor({ draft, onClose, onSave }: { draft: Draft | null; onClose: 
           <legend className="text-xs text-ink-300">Colour</legend>
           <div role="radiogroup" aria-label="Colour" className="mt-2 flex items-center gap-2">
             {COLORS.map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={d.color === c} aria-label={PAPER[c].label} onClick={() => set('color', c)}
-                className="h-8 w-8 rounded-full border-2" style={{ background: PAPER[c].fill, borderColor: d.color === c ? INK : PAPER[c].edge }} />
+              <button key={c} type="button" role="radio" aria-checked={note.color === c} aria-label={PAPER[c].label} onClick={() => setField('color', c)}
+                className="h-8 w-8 rounded-full border-2" style={{ background: PAPER[c].fill, borderColor: note.color === c ? INK : PAPER[c].edge }} />
             ))}
           </div>
         </fieldset>
         <label className="flex items-center gap-2 text-sm text-ink-100">
-          <input type="checkbox" checked={d.pinned} onChange={(e) => set('pinned', e.target.checked)} />
+          <input type="checkbox" checked={note.pinned} onChange={(e) => setField('pinned', e.target.checked)} />
           Pin to the front
         </label>
-        {d.hasDate && (
+        {note.hasDate && (
           <label className="flex items-center gap-2 text-sm text-ink-100">
-            <input type="checkbox" checked={d.clearDate} onChange={(e) => set('clearDate', e.target.checked)} />
+            <input type="checkbox" checked={note.clearDate} onChange={(e) => setField('clearDate', e.target.checked)} />
             Take this note off my calendar (removes its date and reminder)
           </label>
         )}
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg border border-ink-100/10 text-sm text-ink-300 hover:text-ink-100">Cancel</button>
-          <button type="submit" className="btn-primary" disabled={!d.title.trim()}>{d.id ? 'Save' : 'Add note'}</button>
+          <button type="submit" className="btn-primary" disabled={!note.title.trim()}>{note.id ? 'Save' : 'Add note'}</button>
         </div>
       </form>
     </Modal>

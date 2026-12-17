@@ -9,7 +9,7 @@ import {
   SITE_URL,
   absoluteUrl,
   type MarketingPage,
-} from './pages';
+} from './page-registry';
 
 export const HEAD_START = '<!--SEO_HEAD_START-->';
 export const HEAD_END = '<!--SEO_HEAD_END-->';
@@ -103,7 +103,7 @@ export function buildRobotsTxt(pages: MarketingPage[]): string {
 
   return (
     [
-      '# robots.txt for www.m4os.com (generated at build time from src/marketing/pages.ts; do not edit by hand).',
+      '# robots.txt for www.m4os.com (generated at build time from src/marketing/page-registry.ts; do not edit by hand).',
       '#',
       '# Default is deny: only the public marketing pages listed below can be crawled.',
       '# Application routes, project data, drawings, documents, token-gated share',

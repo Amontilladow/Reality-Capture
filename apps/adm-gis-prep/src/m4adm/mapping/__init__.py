@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from m4adm.classify import EntityRecord
-from m4adm.models import MappingDecision
+from m4adm.models import Category, MappingDecision
 from m4adm.rules import Manifest
 
 EXCLUDE = "__exclude__"   # engineer decision: keep out of the ADM files (goes to the additional file)
@@ -36,7 +36,7 @@ class LayerIndex:
     other_categories: dict[str, set[str]] = field(default_factory=dict)
 
     @classmethod
-    def build(cls, manifest: Manifest, categories: list[str]) -> "LayerIndex":
+    def build(cls, manifest: Manifest, categories: list[Category]) -> "LayerIndex":
         idx = cls()
         for cat, spec in manifest.categories.items():
             for layer in spec.layers:
@@ -85,7 +85,7 @@ class MappingResult:
 def build_mapping(
     records: list[EntityRecord],
     manifest: Manifest,
-    categories: list[str],
+    categories: list[Category],
     layer_mapping: dict[str, str],
     handle_mapping: dict[str, str],
 ) -> MappingResult:
@@ -148,5 +148,5 @@ def build_mapping(
     return MappingResult(decisions, entity_target, entity_status, invalid)
 
 
-def categories_of(manifest: Manifest, target_layer: str, selected: list[str]) -> list[str]:
+def categories_of(manifest: Manifest, target_layer: str, selected: list[Category]) -> list[Category]:
     return [c for c in selected if manifest.layer(c, target_layer) is not None]

@@ -13,10 +13,10 @@ import {
 import { LEARNING_PATH, getDifficulty } from '../content/help/learning';
 import { INTRO_VIDEO, TASK_VIDEOS, VIDEO_CHAPTERS, formatDuration } from '../content/help/video';
 import { ROLE_GUIDE_SLUGS } from '../content/help/role-guides';
-import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
+import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
 import { useLearningProgress } from '../lib/learning-progress';
 import { useAuthStore } from '../store/auth.store';
-import { setOnboardingCompleted } from '../lib/users.api';
+import { setOnboardingCompleted } from '../lib/api/users.api';
 
 // Learning Center: the landing view (no article, category or role guide
 // selected) is the welcome page with the walkthrough video and a learning
