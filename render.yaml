@@ -165,6 +165,38 @@ services:
         sync: false
       - key: CUSTOM_OPENAI_MODEL
         sync: false
+      # Outlook mailbox connect (apps/api/src/modules/email-integration/outlook/,
+      # config/microsoft-graph.config.ts). Entra App Registration created
+      # 2026-12-14 ("M4OS Mail"), pilot user m.khateeb@m4contracting.com only
+      # ("Assignment required" enabled on the app -- other users get added
+      # after the pilot). Client ID/secret/tenant: dashboard only, never
+      # committed, same as the other provider secrets in this block.
+      #
+      # IMPORTANT: as registered, the app's Redirect URI is
+      # https://api.m4os.com/api/v1/mail/microsoft/callback, which does NOT
+      # match the route this controller actually serves (below). Confirm
+      # with IT that the App Registration's Redirect URI has been corrected
+      # to match before testing the pilot connection -- otherwise Microsoft
+      # accepts the sign-in but the post-consent redirect 404s and the
+      # connection fails silently from the user's point of view.
+      - key: MICROSOFT_OAUTH_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_OAUTH_CLIENT_SECRET
+        sync: false
+      # Single-tenant per IT's registration (Directory/tenant ID
+      # 1d8dc94a-fda0-4a35-b72a-97d048d288ee); deliberately not the
+      # config's 'organizations' default, which would accept any Microsoft
+      # 365 org's accounts rather than just ours.
+      - key: MICROSOFT_OAUTH_TENANT
+        sync: false
+      # Must exactly match an Entra App Registration Redirect URI -- see the
+      # IMPORTANT note above. This is this controller's actual route, not
+      # IT's as-registered value.
+      - key: MICROSOFT_OAUTH_REDIRECT_URI
+        value: https://api.m4os.com/api/v1/email-integration/outlook/callback
+      # MICROSOFT_CALENDAR_REDIRECT_URI intentionally omitted: IT's
+      # registration grants Mail.ReadWrite/Mail.Send only, no Calendars
+      # scope, so Outlook calendar connect stays off (config default).
       # Phase 6 security fix: this was previously missing from render.yaml
       # entirely. CredentialEncryptionService (common/crypto/): which
       # encrypts Outlook/Gmail OAuth tokens and BYO AI provider keys at rest;
