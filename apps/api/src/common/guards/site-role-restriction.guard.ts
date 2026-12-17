@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { SiteRoleService } from '../authorization/site-role.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { apiPath } from '../../config/api-prefix';
 
 // CTO spec sections 16-21: Site Engineer / Construction Manager / Project
 // Engineer have full working access ONLY to Floor Plans, Issues and
@@ -42,7 +43,7 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // (it's a separate axis from CompanyRole-derived categories; see
 // OrgCategory's own header comment in user.types.ts), so it keeps its
 // pre-sprint access unchanged.
-const ALLOWED_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/(issues|snag-items|drawings)(\/|$)/;
+const ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items|drawings)(\/|$)`);
 
 // Narrower allowlist for the COMPANY-role-based restriction only
 // (construction_manager/project_engineer; now "Construction Team" org
@@ -52,14 +53,14 @@ const ALLOWED_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/(issues|snag-items|dr
 // these two company roles specifically; narrowed here to match. Issues/
 // snag-items are unaffected (Construction Team still gets create/view/edit
 // there per the same matrix).
-const COMPANY_ROLE_ALLOWED_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/(issues|snag-items)(\/|$)/;
+const COMPANY_ROLE_ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items)(\/|$)`);
 
 // The caller's own personal workspace (WorkspaceController: personal tasks,
 // reminders, saved items, dashboard preferences). Those routes only ever
 // read or write the authenticated user's own rows and touch no project
 // record, so "read-only access elsewhere" doesn't apply to them; otherwise
 // a site engineer couldn't even tick off their own to-do list.
-const PERSONAL_PATH_PATTERN = /^\/api\/v1\/me(\/|$)/;
+const PERSONAL_PATH_PATTERN = apiPath(String.raw`\/me(\/|$)`);
 
 @Injectable()
 export class SiteRoleRestrictionGuard implements CanActivate {

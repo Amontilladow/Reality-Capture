@@ -2,6 +2,7 @@ import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@
 import { Reflector } from '@nestjs/core';
 import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { apiPath } from '../../config/api-prefix';
 
 // Owner's org-category RBAC sprint, matrix section 7: Chairman/General
 // Manager/Operations Manager get View-only access to the Risk Register,
@@ -27,7 +28,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const VIEW_ONLY_MODULE_PATTERN =
-  /^\/api\/v1\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures)(\/|$)/;
+  apiPath(String.raw`\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures)(\/|$)`);
 
 @Injectable()
 export class SectionSevenViewOnlyGuard implements CanActivate {
