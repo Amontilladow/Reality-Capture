@@ -74,7 +74,6 @@ export class DocumentsService {
       await verifyUploadedSize(this.storage, dto.storageKey!, DOCUMENT_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the document', limitFor: 'a document' });
     }
 
-    // withTenant required: documents carries the tenant_isolation RLS policy.
     const [doc] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO documents (
         company_id, project_id, doc_type, title, document_number, revision,
@@ -137,10 +136,7 @@ export class DocumentsService {
     return doc;
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): previously scoped only by
-  // company_id; a user authorized for Project A could link an arbitrary
-  // capture/element/location/issue to Project B's document by supplying
-  // Project B's own documentId. Mirrors findOne()'s own project_id check.
+  // The document must belong to this project (checked first in link()).
   async link(companyId: string, projectId: string, documentId: string, userId: string, dto: LinkDocumentDto) {
     const [doc] = await this.db.withTenant(companyId, sql => sql`
       SELECT id FROM documents WHERE id = ${documentId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -151,12 +147,8 @@ export class DocumentsService {
     const targets = [dto.captureId, dto.elementId, dto.locationId, dto.issueId].filter(Boolean);
     if (targets.length !== 1) throw new BadRequestException('Exactly one link target must be provided (captureId, elementId, locationId, or issueId).');
 
-    // H-1 follow-up: the document's own project was checked above, but the
-    // single supplied target never was; a user authorized for Project A
-    // could link Project B's capture/element/location/issue to a Project A
-    // document by supplying its id. Each target carries its own
-    // project-resolution path; this.link()'s own findOne()-style NotFound
-    // response hides which case it was.
+    // The link target must belong to this project too; each target type has its
+    // own project path, and a mismatch is the same 404 as a missing document.
     if (dto.captureId) {
       const [row] = await this.db.withTenant(companyId, sql => sql`
         SELECT 1 FROM captures WHERE id = ${dto.captureId ?? null} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -187,7 +179,6 @@ export class DocumentsService {
       if (!row) throw new NotFoundException('Issue not found.');
     }
 
-    // withTenant required: document_links carries the tenant_isolation RLS policy.
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO document_links (
         company_id, document_id,

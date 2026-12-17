@@ -46,7 +46,7 @@ export class ProjectsController {
     return { data: await this.projects.findOne(u.companyId, id), error: null };
   }
 
-  // Phase 6 security fix: this route previously had no @Roles/
+  // This route previously had no @Roles/
   // @RequireProjectPermission at all; ProjectsService.update() only
   // scoped by company_id, so any authenticated company user (down to the
   // lowest-weight role) could rename/re-phase/rewrite any project in the
@@ -73,7 +73,7 @@ export class ProjectsController {
     return { data: await this.projects.getBrandingUploadUrl(u.companyId, id, dto.filename, dto.sizeBytes, dto.kind), error: null };
   }
 
-  // ── Project organizations (Phase 4) ─────────────────────────────────────
+  // ── Project organizations ─────────────────────────────────────
   // Writes are gated on 'manage_team'; there's no dedicated "manage
   // project settings" permission; this is the closest existing semantic
   // fit for project-level administrative configuration, and matches
@@ -114,7 +114,7 @@ export class ProjectsController {
     return { data: await this.projects.getOrganizationLogoUploadUrl(u.companyId, id, slot, dto.filename, dto.sizeBytes), error: null };
   }
 
-  // ── Project organization membership (RBAC Phase 4) ──────────────────────
+  // ── Project organization membership ──────────────────────
   // Which stakeholder party (client/pmc/ldc/main_contractor/subcontractor)
   // an existing project member personally belongs to; gated the same as
   // every other project-organization write above ('manage_team'). The read

@@ -35,7 +35,7 @@ export class EmailComposerService {
     private readonly storage: StorageService,
     private readonly outlook: OutlookIntegrationService,
     private readonly gmail: GmailIntegrationService,
-    // Phase 2: optional only so the original four-argument construction in unit tests still works;
+    // Optional only so the original four-argument construction in unit tests still works;
     // always injected at runtime (AuthorizationModule is global).
     @Optional() private readonly access?: ProjectAccessService,
   ) {}
@@ -46,7 +46,7 @@ export class EmailComposerService {
   // module, but the rule itself (Section 10: only authorized project
   // members see/send project communications) must stay identical.
   private async isProjectMember(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
-    // Phase 2: same approved all-projects policy as project chat (see ProjectAccessService.canParticipate).
+    // Same approved all-projects policy as project chat (see ProjectAccessService.canParticipate).
     if (this.access) return this.access.canParticipate(companyId, userId, companyRole, projectId);
     if (companyRole === 'super_admin') return true;
     const [membership] = await this.db.withTenant(companyId, sql => sql`
@@ -143,7 +143,7 @@ export class EmailComposerService {
     return row;
   }
 
-  // Phase 3G: the email history / audit-trail view. Gated by the exact
+  // The email history / audit-trail view. Gated by the exact
   // same project-membership check as send(): Section 10's "only
   // authorized project members" applies to reading the communication
   // history just as much as sending it. Never returns a message body;

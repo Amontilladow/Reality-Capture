@@ -27,7 +27,7 @@ export class CreateRfiDto {
   @IsOptional() @IsBoolean() costImpact?: boolean;
   @IsOptional() @IsBoolean() timeImpact?: boolean;
 
-  // New 4-state shape (Phase 1). All optional; when omitted, the service
+  // New 4-state shape. All optional; when omitted, the service
   // derives the level from the legacy boolean; when both are omitted,
   // defaults as today ('no'/false).
   @IsOptional() @IsIn(RFI_IMPACT_LEVELS) costImpactLevel?: RfiImpactLevel;

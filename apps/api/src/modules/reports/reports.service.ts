@@ -30,8 +30,6 @@ export class ReportsService {
     @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
-  // withTenant required: projects carries the tenant_isolation RLS policy,
-  // same reasoning as rfis.service.ts's own project lookups.
   private async getProject(companyId: string, projectId: string) {
     const [project] = await this.db.withTenant(companyId, sql => sql`
       SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}

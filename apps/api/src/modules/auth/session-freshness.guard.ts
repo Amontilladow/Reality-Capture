@@ -8,7 +8,7 @@ import { SessionInvalidationService } from './session-invalidation.service';
 
 export type SessionFreshnessMode = 'privileged' | 'all' | 'off';
 
-// Security remediation (Phase 2): runs right after JwtAuthGuard, before every other guard.
+// Security remediation: runs right after JwtAuthGuard, before every other guard.
 //
 // 1. Stale token: if the user's sessions were invalidated after this token was issued (role
 //    change, approval, deactivation), reject with 401 TOKEN_STALE. Clients refresh once on 401

@@ -22,7 +22,7 @@ import type { EmailProviderClient, InitialProviderTokens, OutgoingMessage, Provi
 // from the ID token with no extra Graph call, `offline_access` for a refresh
 // token, `Mail.Send` to send as the user in a later stage. No Mail.Read,
 // Mail.ReadWrite, or User.Read requested; reading messages/replies is a
-// separate, not-yet-implemented stage (Phase 3H) that will request its own
+// separate, not-yet-implemented stage that will request its own
 // additional scope only when it actually exists.
 const SCOPES = 'openid email offline_access https://graph.microsoft.com/Mail.Send';
 // Attachments ride in the draft body, so allow well beyond a token call.

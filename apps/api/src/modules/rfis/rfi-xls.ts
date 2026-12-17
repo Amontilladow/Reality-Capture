@@ -14,7 +14,7 @@ function formatDate(iso?: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-// Phase 5 additions: organizations, upload stamps, and query/response
+// Organizations, upload stamps, and query/response
 // attachment lists, threaded in as optional parameters so every existing
 // caller (and every existing test) keeps working unchanged.
 export interface RfiXlsOrganization {
@@ -223,7 +223,7 @@ export interface RfiWorkbookExtras {
   auditEvents?: RfiXlsAuditEvent[];
 }
 
-// `extras` (Phase 5) is optional so every pre-Phase-5 caller/test keeps
+// `extras` is optional so every pre-Phase-5 caller/test keeps
 // working with the same two-argument call unchanged.
 export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Partial<Project>, extras?: RfiWorkbookExtras): Promise<RfiWorkbookResult> {
   const discipline = rfi.discipline ? RFI_DISCIPLINE_LABELS[rfi.discipline] : '—';

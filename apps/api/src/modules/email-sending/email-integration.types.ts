@@ -35,7 +35,7 @@ export interface InitialProviderTokens extends ProviderTokens {
   connectedEmail: string;
 }
 
-// Phase 3E: what the composer hands to a provider client to actually send.
+// What the composer hands to a provider client to actually send.
 // `attachments` carries real bytes already fetched from storage and
 // verified against the size/type allow-list by EmailSendingService;
 // the client layer never reaches into StorageService itself.

@@ -4,7 +4,7 @@ import { GmailModule } from './gmail/gmail.module';
 import { EmailComposerService } from './email-composer.service';
 import { EmailComposerController } from './email-composer.controller';
 
-// Phase 3E: the provider-agnostic compose/send/audit layer. Imports both
+// The provider-agnostic compose/send/audit layer. Imports both
 // provider modules (for OutlookIntegrationService/GmailIntegrationService)
 // rather than EmailIntegrationModule directly; it has no need for
 // EmailTokenStore itself, only each provider's own already-composed

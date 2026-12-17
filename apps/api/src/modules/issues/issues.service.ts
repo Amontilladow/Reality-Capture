@@ -56,10 +56,6 @@ export class IssuesService {
   // ticket (2a) moves numbering to discipline to match the reference
   // issue-tracker's scheme. Existing rows' issue_number values are left
   // untouched; this only affects newly created issues.
-  // withTenant required; projects and issues both carry the tenant_isolation RLS policy.
-  // A plain this.db.query() never sets app.current_company_id, so under any DB role that
-  // isn't the table owner/a superuser both SELECTs see no rows: the project-code lookup
-  // silently falls back to the generic 'PRJ' prefix, and the sequence count is always 0.
   private async generateIssueNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -121,9 +117,6 @@ export class IssuesService {
 
     const issueNumber = await this.generateIssueNumber(companyId, projectId, dto.discipline);
 
-    // withTenant required: issues carries the tenant_isolation RLS policy. A plain
-    // this.db.query() never sets app.current_company_id, so under any DB role that isn't
-    // the table owner/a superuser the implicit WITH CHECK rejects this insert outright.
     const [issue] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO issues (
         company_id, project_id, building_id, level_id, location_id, element_id,
@@ -315,15 +308,8 @@ export class IssuesService {
     return issue;
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): every sub-resource route
-  // below (activities, evidence, capture-attach, attachments) used to scope
-  // its issue lookup only by company_id, so a user authorized for Project A
-  // could read/write Project B's issue sub-resources by guessing/enumerating
-  // an issueId; not a cross-company leak (company_id was always checked),
-  // but a same-company cross-project gap. This is the lightweight
-  // equivalent of findOne()'s own project_id check, without findOne()'s
-  // full join, for callers that only need to confirm ownership before
-  // touching a sub-resource, not render the issue itself.
+  // Ownership check for sub-resource routes (activities, evidence, attachments):
+  // the issue must belong to this project, without findOne()'s full join.
   private async assertIssueInProject(companyId: string, projectId: string, issueId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM issues WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -331,20 +317,10 @@ export class IssuesService {
     if (!row) throw new NotFoundException(`Issue ${issueId} not found.`);
   }
 
-  // H-1 follow-up: create()/update() accept several optional cross-resource
-  // references (building/level/location/element/capture/drawing), each with
-  // its own project_id (directly or via a join). None of these were
-  // checked; a user authorized for Project A could attach Project B's
-  // building/level/location/element/capture/drawing to an issue in Project
-  // A merely by supplying its id, and findOne() then joins through
-  // location_id/building_id/level_id/element_id and would display that
-  // other project's names/IFC metadata on an issue the Project-A user can
-  // see. Each branch mirrors the project-resolution path already
-  // established for that table elsewhere (buildings.service.ts's own
-  // asserts for the building/level/location chain; bim/drawings/captures'
-  // own direct project_id columns for the rest). Only provided (truthy)
-  // refs are checked, so update()'s elementId: null unlink path is
-  // unaffected.
+  // Every optional cross-resource reference (building/level/location/element/
+  // capture/drawing) must belong to this project, or findOne() would join
+  // another project's names onto this issue. Only provided refs are checked,
+  // so update()'s elementId: null unlink is unaffected.
   private async assertLinkedResourcesInProject(companyId: string, projectId: string, refs: {
     buildingId?: string | null; levelId?: string | null; locationId?: string | null;
     elementId?: string | null; captureId?: string | null; drawingId?: string | null;
@@ -426,7 +402,6 @@ export class IssuesService {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId, elementId: dto.elementId,
     });
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET
         title               = COALESCE(${dto.title ?? null}, title),
@@ -523,7 +498,6 @@ export class IssuesService {
       });
     }
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET
         status     = 'closed',
@@ -735,12 +709,8 @@ export class IssuesService {
   // ── Add evidence capture ──────────────────────────────────────────────────
   async addCapture(companyId: string, projectId: string, issueId: string, userId: string, captureId: string, isPrimary = false, caption?: string) {
     await this.assertIssueInProject(companyId, projectId, issueId);
-    // H-1 follow-up: captureId was never checked; a user authorized for
-    // Project A could link Project B's capture (by id) as evidence on a
-    // Project A issue. Mirrors assertLinkedResourcesInProject's own capture
-    // check.
+    // The evidence capture must belong to this project too.
     await this.assertLinkedResourcesInProject(companyId, projectId, { captureId });
-    // withTenant required: issue_captures carries the tenant_isolation RLS policy.
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO issue_captures (issue_id, capture_id, company_id, is_primary, caption, added_by)
       VALUES (${issueId}, ${captureId}, ${companyId}, ${isPrimary}, ${caption ?? null}, ${userId})
@@ -881,7 +851,6 @@ export class IssuesService {
 
     await this.assertAssigneeIsProjectMember(companyId, projectId, dto.toUserId);
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET assigned_to = ${dto.toUserId}::uuid, updated_at = NOW()
       WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -1088,7 +1057,6 @@ export class IssuesService {
       }
     }
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET
         status     = ${dto.status},
@@ -1319,9 +1287,7 @@ export class IssuesService {
   // same pattern as documents.storageKey / issues.screenshotStorageKey,
   // resolved to a live presigned URL by the caller/read path when needed.
   async addAttachment(companyId: string, projectId: string, issueId: string, userId: string, dto: AddIssueAttachmentDto) {
-    // H-1 fix: projectId is now threaded through from issues.controller.ts
-    // and checked here, closing the same-company cross-project gap this
-    // comment used to document as an accepted limitation.
+    // The issue must belong to this project.
     await this.assertIssueInProject(companyId, projectId, issueId);
 
     // Real post-upload size enforcement: the client-declared dto.sizeBytes

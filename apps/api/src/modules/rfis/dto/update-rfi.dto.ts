@@ -17,7 +17,7 @@ export class UpdateRfiDto {
   @IsOptional() @IsBoolean() costImpact?: boolean;
   @IsOptional() @IsBoolean() timeImpact?: boolean;
 
-  // New 4-state shape (Phase 1); see CreateRfiDto for the same fields.
+  // New 4-state shape; see CreateRfiDto for the same fields.
   @IsOptional() @IsIn(RFI_IMPACT_LEVELS) costImpactLevel?: RfiImpactLevel;
   @IsOptional() @IsNumber() costImpactAmount?: number;
   @IsOptional() @IsString() @MaxLength(10) costImpactCurrency?: string;

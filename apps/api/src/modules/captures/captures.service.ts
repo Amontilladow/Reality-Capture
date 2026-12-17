@@ -120,9 +120,6 @@ export class CapturesService {
       throw new ForbiddenException(limitCheck.reason);
     }
 
-    // withTenant required: captures carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this INSERT
-    // would be rejected outright under any DB role that isn't the table owner/a superuser.
     const [capture] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO captures (
         company_id, project_id, location_id, captured_by,
@@ -159,7 +156,7 @@ export class CapturesService {
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
       removeOnComplete: true,
-      // Phase 7: was `false` (keep forever): the only Bull queue in this
+      // Was `false` (keep forever): the only Bull queue in this
       // codebase without a bound on failed-job retention (ifc-processing and
       // webhook-delivery both cap at 100). On a free-tier Redis plan,
       // permanently-failed jobs (corrupted uploads, unsupported formats)
@@ -323,10 +320,7 @@ export class CapturesService {
   // ── Update capture metadata ───────────────────────────────────────────────
   async update(companyId: string, projectId: string, captureId: string, dto: UpdateCaptureDto) {
     await this.assertCaptureInProject(companyId, projectId, captureId);
-    // H-1 follow-up: create() validates locationId against this project
-    // (see its own comment above) but update() never did; a user
-    // authorized for Project A could re-point a Project A capture's
-    // location_id at Project B's location by supplying its id.
+    // A new location must belong to this project, as create() checks.
     if (dto.locationId) {
       const [loc] = await this.db.withTenant(companyId, sql => sql`
         SELECT l.id FROM locations l
@@ -338,9 +332,6 @@ export class CapturesService {
       `);
       if (!loc) throw new BadRequestException('Location does not belong to this project.');
     }
-    // withTenant required: captures carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this UPDATE
-    // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE captures SET
         title       = COALESCE(${dto.title ?? null}, title),
@@ -364,11 +355,6 @@ export class CapturesService {
     `);
     if (!captureRow) throw new NotFoundException(`Capture ${captureId} not found.`);
 
-    // withTenant required: capture_renditions and captures both carry the tenant_isolation
-    // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-    // role that isn't the table owner/a superuser the renditions SELECT would see no rows
-    // (skipping storage cleanup for renditions; an S3 leak) and the DELETE would silently
-    // match 0 rows (reporting success while the capture row stays in the DB forever).
     const result = await this.db.withTenant(companyId, async (sql) => {
       // Get all storage keys (original + renditions) for cleanup
       const renditions = await sql`
@@ -431,19 +417,10 @@ export class CapturesService {
 
   // ── Hotspots ──────────────────────────────────────────────────────────────
   async createHotspot(companyId: string, projectId: string, captureId: string, userId: string, dto: CreateHotspotDto) {
-    // H-1 fix: this previously had no existence/ownership check at all for
-    // captureId; findOne() both confirms the capture exists and that it
-    // belongs to the project named in the URL (project_id = projectId AND
-    // company_id = companyId), the same boundary used throughout the rest
-    // of this codebase for sub-resource routes.
+    // The capture must exist and belong to this project.
     await this.assertCaptureInProject(companyId, projectId, captureId);
-    // H-1 follow-up: the optional targetCaptureId (the capture a 360 hotspot
-    // navigates to) was never checked; a user authorized for Project A
-    // could point a hotspot at Project B's capture by supplying its id.
+    // The hotspot's target capture must belong to this project too.
     if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
-    // withTenant required: hotspots carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this INSERT
-    // would be rejected outright under any DB role that isn't the table owner/a superuser.
     const [hotspot] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO hotspots (
         source_capture_id, target_capture_id, company_id,
@@ -461,13 +438,10 @@ export class CapturesService {
   }
 
   async updateHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string, dto: Partial<CreateHotspotDto>) {
-    // H-1 fix: see createHotspot()'s identical comment above.
+    // The capture must exist and belong to this project.
     await this.assertCaptureInProject(companyId, projectId, captureId);
-    // H-1 follow-up: see createHotspot()'s identical targetCaptureId comment above.
+    // The hotspot's target capture must belong to this project too.
     if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
-    // withTenant required: hotspots carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this UPDATE
-    // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE hotspots SET
         label            = COALESCE(${dto.label ?? null}, label),
@@ -483,11 +457,8 @@ export class CapturesService {
   }
 
   async deleteHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string) {
-    // H-1 fix: see createHotspot()'s identical comment above.
+    // The capture must exist and belong to this project.
     await this.assertCaptureInProject(companyId, projectId, captureId);
-    // withTenant required: hotspots carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this DELETE
-    // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM hotspots
       WHERE id = ${hotspotId} AND source_capture_id = ${captureId} AND company_id = ${companyId}
@@ -507,9 +478,6 @@ export class CapturesService {
     for (const item of dto.captures) {
       try {
         // Check if already processed (idempotency)
-        // withTenant required; captures carries the tenant_isolation RLS policy;
-        // a plain this.db.query() never sets app.current_company_id, so this SELECT
-        // would see no rows under any DB role that isn't the table owner/a superuser.
         const [existing] = await this.db.withTenant(companyId, sql => sql`
           SELECT id FROM captures
           WHERE company_id = ${companyId}

@@ -88,8 +88,6 @@ export class QaqcService {
     if (dto.locationId) await this.assertLocationInProject(companyId, projectId, dto.locationId);
     const recordNumber = await this.generateRecordNumber(companyId, projectId, dto.recordType);
 
-    // withTenant required: qaqc_records carries the tenant_isolation RLS
-    // policy (migration 067), same as every other tenant-scoped table.
     const [record] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO qaqc_records (
         company_id, project_id, record_type, record_number, subject, description,
@@ -315,11 +313,8 @@ export class QaqcService {
     return updated;
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): every sub-resource route
-  // below (attachments, captures) used to scope its record lookup only by
-  // company_id, so a user authorized for Project A could read/write
-  // Project B's QAQC record sub-resources by guessing/enumerating a
-  // qaqcId. Lightweight equivalent of findOne()'s own project_id check.
+  // Ownership check for sub-resource routes (attachments, captures): the record
+  // must belong to this project, without findOne()'s full join.
   private async assertQaqcInProject(companyId: string, projectId: string, qaqcId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM qaqc_records WHERE id = ${qaqcId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -327,11 +322,7 @@ export class QaqcService {
     if (!row) throw new NotFoundException(`QAQC record ${qaqcId} not found.`);
   }
 
-  // H-1 follow-up: linkCapture() checked the record's own project via
-  // assertQaqcInProject but never the supplied captureId; a user
-  // authorized for Project A could attach Project B's capture to a Project
-  // A QAQC record by supplying its id. captures carries its own project_id
-  // directly.
+  // A linked capture must belong to this project (captures carries project_id).
   private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -339,11 +330,8 @@ export class QaqcService {
     if (!row) throw new NotFoundException('Capture not found.');
   }
 
-  // H-1 follow-up: create() never checked that an optional locationId
-  // belongs to this project before persisting it; a location resolves to
-  // a project either via the building hierarchy (level_id) or, for a
-  // floor-plan pin, via drawing_id. Mirrors captures.service.ts's own
-  // create()-time location check.
+  // A location belongs to a project through its level (building hierarchy) or,
+  // for a floor-plan pin, its drawing.
   private async assertLocationInProject(companyId: string, projectId: string, locationId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT loc.id FROM locations loc

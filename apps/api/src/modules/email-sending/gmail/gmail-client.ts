@@ -7,7 +7,7 @@ import type { EmailProviderClient, InitialProviderTokens, OutgoingMessage, Provi
 
 // Thin wrapper over Google's OAuth token endpoint, same "raw HTTP client,
 // no vendor SDK" convention as GoogleCalendarClient (workforce/
-// calendar-integration) and MicrosoftGraphClient (Phase 3C): no
+// calendar-integration) and MicrosoftGraphClient: no
 // googleapis dependency. Not unit-tested for the same reason those
 // aren't: live third-party network glue this sandbox has no real
 // credentials for. See gmail-integration.service.spec.ts for what's

@@ -97,7 +97,7 @@ export class SnaggingController {
     return { data: await this.svc.forward(u.companyId, pid, id, u.id, dto), error: null };
   }
 
-  // RBAC Phase 3: either manage_project_records (everyone who could already
+  // Either manage_project_records (everyone who could already
   // verify) OR the narrower verify_snag_items permission; see
   // SnaggingService.verify()'s own comment for the segregation-of-duties
   // rationale.

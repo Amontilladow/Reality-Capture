@@ -34,7 +34,7 @@ export type NotificationPriority = typeof NOTIFICATION_PRIORITIES[number];
 // from shipping while its category gets sorted out.
 export const NOTIFICATION_CATEGORIES = [
   'drawing', 'issue', 'ncr', 'sor', 'rfi', 'submittal', 'assignment', 'approval', 'deadline', 'announcement',
-  // Phase 4: NotificationEscalationService's own category, for the
+  // NotificationEscalationService's own category, for the
   // unacknowledged-critical-item notification it creates for a manager --
   // never set by any other caller.
   'escalation',

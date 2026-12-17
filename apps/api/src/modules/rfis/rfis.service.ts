@@ -22,7 +22,7 @@ import {
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
-// ── Workflow state machine (Phase 1) ────────────────────────────────────────
+// ── Workflow state machine ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
 // positions as 'submitted'/'responded'; an RFI created through the
 // untouched create() method (which still always sets status='open') can
@@ -63,11 +63,6 @@ export class RfisService {
     @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
 
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
-  //
   // Format: {ProjectCode}-{OrgCode}-RFI-{DisciplineCode}-{0001}, matching the
   // real-world reference document this scheme was modeled on (e.g.
   // P162-CSC-RFI-STR-0186). Sequence counts per (project, discipline), same
@@ -115,11 +110,6 @@ export class RfisService {
     const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact) ?? 'no';
     const timeImpactBool = timeImpactLevel === 'yes';
 
-    // withTenant required: rfis carries the tenant_isolation RLS policy, same as
-    // every other table (migration 053 added it here; rfis/submittals/transmittals/
-    // qa_inspections/snag_items/snag_activities had no RLS policy at all before that,
-    // despite every other table's own child tables getting one). A plain this.db.query()
-    // would silently reject this insert under any non-owner/non-superuser DB role.
     const [rfi] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO rfis (
         company_id, project_id, rfi_number, subject, question,
@@ -272,7 +262,6 @@ export class RfisService {
     const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact);
     const timeImpactBool = timeImpactLevel === undefined ? undefined : timeImpactLevel === 'yes';
 
-    // withTenant required; see create() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE rfis SET
         subject                  = COALESCE(${dto.subject ?? null}, subject),
@@ -307,8 +296,6 @@ export class RfisService {
   }
 
   async delete(companyId: string, projectId: string, rfiId: string) {
-    // withTenant required; see create() above. Without it this silently
-    // deletes 0 rows under RLS instead of erroring or actually deleting.
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM rfis WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
@@ -601,11 +588,7 @@ export class RfisService {
   // from migration 028, so older callers that don't know about kinds yet
   // still work unchanged.
   async addAttachment(companyId: string, projectId: string, rfiId: string, userId: string, dto: AddRfiAttachmentDto) {
-    // H-1 fix: @RequireProjectPermission('manage_project_records') at the
-    // controller only confirms the caller has that permission on the
-    // :projectId named in the URL; it says nothing about whether rfiId
-    // actually belongs to that project. findOne() is the real check (same
-    // boundary addComment() already used correctly above).
+    // The route's permission check covers :projectId only; findOne() confirms the RFI belongs to it.
     await this.findOne(companyId, projectId, rfiId);
 
     // Real post-upload size enforcement: the client-declared dto.sizeBytes
@@ -631,7 +614,7 @@ export class RfisService {
   }
 
   async getAttachments(companyId: string, projectId: string, rfiId: string) {
-    // H-1 fix: see addAttachment()'s identical comment above.
+    // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT ra.*, u.first_name || ' ' || u.last_name AS uploaded_by_name
@@ -648,7 +631,7 @@ export class RfisService {
   }
 
   async deleteAttachment(companyId: string, projectId: string, rfiId: string, attachmentId: string) {
-    // H-1 fix: see addAttachment()'s identical comment above.
+    // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM rfi_attachments
@@ -658,7 +641,7 @@ export class RfisService {
     return { message: 'Attachment deleted.' };
   }
 
-  // ── Workflow (Phase 1) ──────────────────────────────────────────────────────
+  // ── Workflow ──────────────────────────────────────────────────────
   // Resource-level authorization for submit(): "is the creator" can't be
   // expressed by the route-level ProjectPermissionGuard alone (a creator
   // with no grant must still be able to submit their own RFI), so this calls
@@ -1141,7 +1124,7 @@ export class RfisService {
   }
 
   async getComments(companyId: string, projectId: string, rfiId: string) {
-    // H-1 fix: see addAttachment()'s identical comment above.
+    // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     return this.db.withTenant(companyId, sql => sql`
       SELECT c.*, u.first_name || ' ' || u.last_name AS user_name

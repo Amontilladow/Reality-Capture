@@ -77,7 +77,6 @@ export class BimService {
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['captures']);
     await verifyUploadedSize(this.storage, dto.storageKey, BIM_MODEL_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the model', limitFor: 'a BIM model' });
 
-    // withTenant required: bim_models carries the tenant_isolation RLS policy.
     const [model] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO bim_models (company_id, project_id, name, format, ifc_schema, storage_key, status, uploaded_by, original_filename)
       VALUES (${companyId}, ${projectId}, ${dto.name}, ${dto.format ?? 'IFC'}, ${dto.ifcSchema ?? null}, ${dto.storageKey}, 'pending', ${userId}, ${dto.originalFilename ?? null})
@@ -140,7 +139,6 @@ export class BimService {
       { modelId, companyId, projectId, storageKey } satisfies IfcParseJobData,
       { jobId: `${modelId}:${Date.now()}` },
     );
-    // withTenant required: bim_models carries the tenant_isolation RLS policy.
     await this.db.withTenant(companyId, sql => sql`
       UPDATE bim_models SET job_id = ${job.id as string}, updated_at = NOW()
       WHERE id = ${modelId} AND company_id = ${companyId}
@@ -149,11 +147,8 @@ export class BimService {
     return job;
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): previously scoped only by
-  // company_id; a user authorized for Project A could read/act on
-  // Project B's BIM model (including, via getModelViewerData below, a live
-  // presigned Fragments file URL) by guessing/enumerating a modelId. This
-  // is the shared base every model-scoped method below goes through.
+  // The base of every model-scoped method: the model must belong to this
+  // project, which also gates the presigned Fragments URL in getModelViewerData.
   async getModel(companyId: string, projectId: string, modelId: string) {
     const [model] = await this.db.withTenant(companyId, sql => sql`
       SELECT * FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -187,7 +182,6 @@ export class BimService {
     // redoing committed work) sees every stage as already done and skips
     // straight to the end, re-running nothing. A deliberate reprocess
     // should always start over for real.
-    // withTenant required; bim_models carries the tenant_isolation RLS policy.
     await this.db.withTenant(companyId, sql => sql`
       UPDATE bim_models
       SET status = 'pending', processing_progress = 0, processing_stage = NULL,
@@ -375,7 +369,6 @@ export class BimService {
   // then it's still valid, since locations_has_a_place_check now accepts
   // element_id on its own as a place.
   async createPinForElement(companyId: string, projectId: string, elementId: string, userId: string, name: string, assignedTo?: string) {
-    // withTenant required: locations carries the tenant_isolation RLS policy.
     const [loc] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO locations (company_id, name, element_id)
       VALUES (${companyId}, ${name}, ${elementId})
@@ -410,11 +403,7 @@ export class BimService {
     companyId: string, projectId: string, elementId: string, userId: string,
     dto: { status: string; completionPct?: number; captureId?: string },
   ) {
-    // H-1 fix: projectId was already a parameter here but was never
-    // actually used to scope either query below; a user authorized for
-    // Project A could change Project B's element status by supplying
-    // Project B's own elementId.
-    // withTenant required; bim_elements carries the tenant_isolation RLS policy.
+    // Both queries below are scoped to this project's element.
     const [existing] = await this.db.withTenant(companyId, sql => sql`
       SELECT construction_status FROM bim_elements WHERE id = ${elementId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
@@ -431,7 +420,6 @@ export class BimService {
       RETURNING *
     `);
 
-    // withTenant required: bim_element_status_history carries the tenant_isolation RLS policy.
     await this.db.withTenant(companyId, sql => sql`
       INSERT INTO bim_element_status_history (company_id, project_id, element_id, from_status, to_status, completion_pct, capture_id, performed_by)
       VALUES (${companyId}, ${projectId}, ${elementId}, ${existing.constructionStatus as string | null}, ${dto.status}, ${dto.completionPct ?? null}, ${dto.captureId ?? null}, ${userId})
@@ -453,9 +441,7 @@ export class BimService {
     `);
   }
 
-  // H-1 fix: lightweight ownership check for mutation/read routes
-  // (linkCaptureToElement/getCapturesForElement) that don't otherwise read
-  // the element row; mirrors issues.service.ts's assertIssueInProject.
+  // Ownership check for routes that do not otherwise read the element row.
   private async assertElementInProject(companyId: string, projectId: string, elementId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM bim_elements WHERE id = ${elementId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -463,14 +449,9 @@ export class BimService {
     if (!row) throw new NotFoundException('BIM element not found.');
   }
 
-  // H-1 follow-up: linkCaptureToElement()/updateElementStatus()/
-  // upsertZoneProgress() all took an optional/required captureId that was
-  // never checked; a user authorized for Project A could reference
-  // Project B's capture by id. For the two status methods this isn't just
-  // a dangling id: getElementStatusHistory()/getZoneProgressHistory() both
-  // LEFT JOIN captures and return capture_type/capture_title, so an
-  // unchecked cross-project captureId was a real metadata leak into
-  // Project A's own history view, not merely an orphaned reference.
+  // A referenced capture must belong to this project: the status and zone
+  // histories join captures and would otherwise show another project's
+  // capture type and title.
   private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -482,7 +463,6 @@ export class BimService {
   async linkCaptureToElement(companyId: string, projectId: string, captureId: string, elementId: string, userId: string, linkType = 'documents') {
     await this.assertElementInProject(companyId, projectId, elementId);
     await this.assertCaptureInProject(companyId, projectId, captureId);
-    // withTenant required: capture_element_links carries the tenant_isolation RLS policy.
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO capture_element_links (capture_id, element_id, company_id, link_type, linked_by)
       VALUES (${captureId}, ${elementId}, ${companyId}, ${linkType}, ${userId})
@@ -580,7 +560,6 @@ export class BimService {
       SELECT status FROM zone_progress WHERE level_id = ${levelId} AND company_id = ${companyId}
     `);
 
-    // withTenant required: zone_progress carries the tenant_isolation RLS policy.
     const [zone] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO zone_progress (company_id, project_id, level_id, status, completion_pct, capture_id, updated_by)
       VALUES (${companyId}, ${projectId}, ${levelId}, ${dto.status}, ${dto.completionPct ?? null}, ${dto.captureId ?? null}, ${userId})
@@ -590,7 +569,6 @@ export class BimService {
       RETURNING *
     `);
 
-    // withTenant required: zone_progress_history carries the tenant_isolation RLS policy.
     await this.db.withTenant(companyId, sql => sql`
       INSERT INTO zone_progress_history (company_id, project_id, level_id, from_status, to_status, completion_pct, capture_id, performed_by)
       VALUES (${companyId}, ${projectId}, ${levelId}, ${existing?.status as string | undefined ?? null}, ${dto.status}, ${dto.completionPct ?? null}, ${dto.captureId ?? null}, ${userId})

@@ -3,7 +3,7 @@ import { RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, RFI_PRIORITY_LABELS,
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandFonts } from '../../common/pdf/brand';
 import { richTextToPlain } from '../../common/export/rich-text';
 
-// question/answer are stored as HTML from the RichTextEditor (Phase 3);
+// question/answer are stored as HTML from the RichTextEditor;
 // this is a static generated document, not a browser, so there's no HTML
 // renderer to hand it to. Converts Tiptap's StarterKit output (paragraphs,
 // headings, lists, bold/italic marks; no tables, images, or anything else
@@ -29,7 +29,7 @@ function priorityLabel(value: string): string {
 // Brand colors and font registration: see common/pdf/brand.ts, the single
 // source of truth every PDF template in this app shares.
 
-// Phase 5 additions: the 5 named-organization logos (project_organizations,
+// The 5 named-organization logos (project_organizations,
 // Phase 4), the two upload stamps (query_stamp/answer_stamp, Phase 1), and
 // the query/response attachment lists (rfi_attachments.kind, Phase 2).
 export interface RfiPdfOrgLogo {
@@ -138,7 +138,7 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
     footerCol: { flex: 1 },
     footerLabel: { fontSize: 8, color: INK_MUTED, marginBottom: 12 },
     signatureLine: { borderTop: `1 solid ${INK_MUTED}`, paddingTop: 3, fontSize: 8.5, width: 160 },
-    // 5-organization header row (Phase 5): sits alongside the existing
+    // 5-organization header row: sits alongside the existing
     // single authoring-party logo, not in place of it. Always all 5 slots,
     // matching the live page's OrganizationSlotRow exactly; an
     // unconfigured slot gets the same dashed placeholder box there does.
@@ -285,7 +285,7 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
           h(Text, { style: styles.badge }, `${statusLabel(data.status)} · ${priorityLabel(data.priority)}`),
         ),
 
-        // Always all 5 organization slots (Phase 5), alongside the single
+        // Always all 5 organization slots, alongside the single
         // authoring-party logo above, not replacing it.
         data.organizations && data.organizations.length > 0
           ? h(View, { style: styles.orgRow },

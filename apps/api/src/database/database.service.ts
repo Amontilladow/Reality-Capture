@@ -15,9 +15,12 @@ export class DatabaseService {
 
   // ── Tenant-scoped transaction ──────────────────────────────────────────────
   // Every database operation that touches tenant data MUST go through this.
-  // Sets app.current_company_id at the Postgres session level so RLS policies
-  // fire automatically. The caller never needs to add WHERE company_id = $1
-  // to their queries when inside this block; RLS enforces it at DB level.
+  // Sets app.current_company_id for the transaction so the tenant_isolation
+  // RLS policies fire. Outside it (a plain this.db.query) the runtime role,
+  // which is RLS-subject and not the table owner, sees no rows: SELECTs come
+  // back empty, UPDATE/DELETE affect 0 rows and INSERTs fail WITH CHECK, all
+  // without an error that names the cause. This applies to every tenant
+  // table, so call sites do not repeat it.
   //
   // Usage:
   //   await this.db.withTenant(companyId, async (sql) => {

@@ -15,7 +15,7 @@ import { SetHumanAssessmentDto } from './dto/set-human-assessment.dto';
 import { SetMatrixOverrideDto } from './dto/set-matrix-override.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 
-// Phase 6 security fix: every mutating route in this controller previously
+// Every mutating route in this controller previously
 // had no @Roles/@RequireProjectPermission, and RiskService scoped only by
 // companyId; confirmed by the Phase 6 audit (grepped for companyRole/
 // ForbiddenException/project_members/hasProjectPermission across

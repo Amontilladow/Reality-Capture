@@ -4,7 +4,7 @@ import { parseAllowedOrigins } from './allowed-origins';
 
 const MIN_SECRET_LENGTH = 32;
 
-// Phase 6 security fix: mirrors jwt.config.ts's requireStrongSecret();
+// Mirrors jwt.config.ts's requireStrongSecret();
 // fails the process at startup rather than letting CredentialEncryptionService
 // silently fall back to its hardcoded 'dev-only-insecure-placeholder-key'
 // string (committed in common/crypto/credential-encryption.service.ts) when
@@ -50,9 +50,9 @@ export default registerAs('app', () => ({
   // Project-level access policy (security remediation Phase 1); see
   // common/authorization/project-access.service.ts. off | log | enforce.
   projectAccessMode: rolloutMode('PROJECT_ACCESS_MODE', ['off', 'log', 'enforce'] as const, 'log'),
-  // Phase 2: privileged (all-projects) roles get a per-request database check of role and active
+  // Privileged (all-projects) roles get a per-request database check of role and active
   // flag, independent of Redis. privileged (default) | all | off. See SessionFreshnessGuard.
-  // Phase 2: legacy (company-wide) API keys on project-level Public API routes. off | log (default) | enforce.
+  // Legacy (company-wide) API keys on project-level Public API routes. off | log (default) | enforce.
   apiKeyProjectScopeMode: rolloutMode('API_KEY_PROJECT_SCOPE_MODE', ['off', 'log', 'enforce'] as const, 'log'),
   sessionFreshnessDbCheck: rolloutMode('SESSION_FRESHNESS_DB_CHECK', ['privileged', 'all', 'off'] as const, 'all'),
   // Extra company roles (comma-separated) that may see every project.

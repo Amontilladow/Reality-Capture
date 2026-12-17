@@ -83,7 +83,7 @@ export class SiteDrawingImportProcessor {
           ? await extractPdfEntriesFromZip(archiveBuffer)
           : await extractPdfEntriesFromRar(archiveBuffer);
         entries = extracted.entries;
-        // Phase 5: a batch's own record should say how many entries the
+        // A batch's own record should say how many entries the
         // archive actually held, not just how many PDFs were attempted --
         // skippedNonPdf/rejectedUnsafe were already computed by the
         // extractor but, before this, never surfaced past this function
@@ -175,7 +175,7 @@ export class SiteDrawingImportProcessor {
     const storageKey = this.storage.generateKey(companyId, projectId, 'documents', entry.filename);
     await this.storage.upload(storageKey, entry.buffer, 'application/pdf');
 
-    // Phase 4: once this file's bytes are in storage, any failure past
+    // Once this file's bytes are in storage, any failure past
     // this point (extraction throwing, or reconcile()'s own DB error) must
     // not leave them there unreferenced forever -- the previous behavior
     // had no cleanup at all on this path (only the true-duplicate branch

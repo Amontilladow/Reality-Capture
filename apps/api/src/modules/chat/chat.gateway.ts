@@ -50,7 +50,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     @Optional() private readonly access?: ProjectAccessService,
   ) {}
 
-  // Phase 2: live sockets must not outlive a role change, deactivation or project-access removal.
+  // Live sockets must not outlive a role change, deactivation or project-access removal.
   onModuleInit() {
     // The client reconnects with a freshly refreshed token, which carries the current role.
     this.invalidation?.onUserInvalidated((userId) => {

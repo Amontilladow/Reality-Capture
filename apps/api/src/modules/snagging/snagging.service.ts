@@ -26,10 +26,6 @@ export class SnaggingService {
     @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
 
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
   private async generateSnagNumber(companyId: string, projectId: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -40,14 +36,8 @@ export class SnaggingService {
     });
   }
 
-  // H-1 follow-up: create()/update() accept optional building/level/location
-  // references that were never checked against this project; a user
-  // authorized for Project A could attach Project B's building/level/
-  // location to a snag item by supplying its id. findAll()/findOne() both
-  // JOIN buildings/levels for display (building_name/level_name), so an
-  // unchecked cross-project id was a real metadata leak there, not merely
-  // a dangling reference. Mirrors buildings.service.ts's own asserts for
-  // this same building/level/location chain.
+  // Optional building/level/location references must belong to this project,
+  // or findAll()/findOne() would join another project's names onto the snag.
   private async assertLinkedResourcesInProject(companyId: string, projectId: string, refs: {
     buildingId?: string | null; levelId?: string | null; locationId?: string | null;
   }): Promise<void> {
@@ -82,9 +72,6 @@ export class SnaggingService {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId,
     });
     const snagNumber = await this.generateSnagNumber(companyId, projectId);
-    // withTenant required: snag_items carries the FORCED tenant_isolation RLS policy (migration 053);
-    // a plain this.db.query() sets no app.current_company_id, so the insert was rejected with
-    // "new row violates row-level security policy" (create and convert-pin-to-snag both failed).
     const [snag] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO snag_items (
         company_id, project_id, snag_number, title, description, location, location_id,
@@ -176,7 +163,6 @@ export class SnaggingService {
     const isBeingFixed = Boolean(dto.status === 'fixed' && existing.status !== 'fixed');
     const isBeingVerified = Boolean(dto.status === 'verified' && existing.status !== 'verified');
 
-    // withTenant required: same FORCED tenant_isolation policy as the insert above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE snag_items SET
         title       = COALESCE(${dto.title ?? null}, title),
@@ -213,11 +199,6 @@ export class SnaggingService {
     return updated;
   }
 
-  // withTenant required: snag_items carries the tenant_isolation RLS policy
-  // (migration 053) and FORCES it, so a plain this.db.query() DELETE sets no
-  // app.current_company_id and silently matches 0 rows -- reporting success
-  // while the row stays in the DB forever. Same bug class documented on
-  // captures.service.ts's own delete().
   async delete(companyId: string, projectId: string, snagId: string) {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM snag_items WHERE id = ${snagId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -304,10 +285,7 @@ export class SnaggingService {
 
   // ── Activities ────────────────────────────────────────────────────────────
   async getActivities(companyId: string, projectId: string, snagId: string) {
-    // findOne's own query already enforces snag_item.project_id = projectId
-    // (H-1 fix: this previously scoped only by company_id, letting a user
-    // authorized for a different project in the same company read any
-    // snag item's activity feed by guessing/enumerating its UUID).
+    // findOne() enforces snag_item.project_id = projectId.
     await this.findOne(companyId, projectId, snagId);
     const activities = await this.db.withTenant(companyId, sql => sql`
       SELECT a.*, u.first_name || ' ' || u.last_name AS performed_by_name, u.avatar_url
@@ -328,7 +306,7 @@ export class SnaggingService {
   }
 
   async addActivity(companyId: string, projectId: string, snagId: string, userId: string, dto: AddSnagActivityDto) {
-    // H-1 fix: see getActivities()'s identical comment above.
+    // findOne() enforces snag_item.project_id = projectId.
     await this.findOne(companyId, projectId, snagId);
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`
@@ -384,7 +362,7 @@ export class SnaggingService {
   }
 
   // ── Verify ────────────────────────────────────────────────────────────
-  // RBAC Phase 3: a dedicated fixed -> verified transition, distinct from
+  // A dedicated fixed -> verified transition, distinct from
   // the generic update() path above. update() stays exactly as it was;
   // still reachable by anyone holding manage_project_records for every
   // status value including 'verified', so nothing existing loses access.
@@ -393,7 +371,7 @@ export class SnaggingService {
   // off on a fix without being able to mark their own fix as fixed, edit
   // the snag, or do anything else manage_project_records covers;
   // segregation of duties, same rationale as RFI's manage_rfis/approve_rfis
-  // split (Phase 2). Gated at the controller with
+  // split. Gated at the controller with
   // @RequireProjectPermission('manage_project_records', 'verify_snag_items')
   // (OR, not AND): this method itself only re-validates the state
   // transition, not authorization, which the guard already covers.
@@ -504,11 +482,7 @@ export class SnaggingService {
   // the storage key (not a raw presigned URL, which would expire), resolved
   // to a live presigned URL by getActivities() when needed.
   async addAttachment(companyId: string, projectId: string, snagId: string, userId: string, dto: AddSnagAttachmentDto) {
-    // H-1 fix: projectId is now threaded through from the route and
-    // checked via findOne (snag_item.project_id = projectId), not just
-    // company_id; previously a user authorized for a different project
-    // in the same company could attach a file to any snag item by guessing
-    // its UUID.
+    // findOne() enforces snag_item.project_id = projectId.
     await this.findOne(companyId, projectId, snagId);
 
     // Real post-upload size enforcement: dto.sizeBytes was only ever

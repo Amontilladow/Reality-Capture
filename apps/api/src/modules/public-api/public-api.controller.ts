@@ -25,7 +25,7 @@ export class PublicApiController {
   @Get('projects')
   @ApiOperation({ summary: 'List projects in the authenticated tenant' })
   async listProjects(@CurrentApiKey() key: ApiKeyContext, @Query() query: PaginationQuery) {
-    // Phase 2: a scoped key sees only its own projects; a legacy key is governed by API_KEY_PROJECT_SCOPE_MODE.
+    // A scoped key sees only its own projects; a legacy key is governed by API_KEY_PROJECT_SCOPE_MODE.
     const allowed = await this.scope.allowedProjectIds(key, 'GET /public-api/projects');
     const result = await this.svc.listProjects(key.companyId, query, allowed);
     return paginatedResponse(result);

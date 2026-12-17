@@ -29,8 +29,6 @@ export class AuditController {
     @Query('to') to?: string,
   ) {
     const offset = (page - 1) * perPage;
-    // withTenant required: audit_log carries the tenant_isolation RLS policy. A plain
-    // this.db.query() never sets app.current_company_id, so this always returns 0 rows.
     const rows = await this.db.withTenant(user.companyId, sql => sql`
       SELECT *, COUNT(*) OVER() AS full_count
       FROM audit_log
@@ -45,7 +43,7 @@ export class AuditController {
     return listEnvelope(this.db.paginate(rows, Number(page), Number(perPage)));
   }
 
-  // Phase 2: this route previously had no role restriction and sat outside ProjectAccessGuard's
+  // This route previously had no role restriction and sat outside ProjectAccessGuard's
   // route pattern, so any authenticated company user could read any project's audit log.
   // Now covered by ProjectAccessGuard (singular "/project/" pattern) and restricted to the same
   // all-projects roles as the company-wide audit list above.
@@ -58,7 +56,6 @@ export class AuditController {
     @Query('perPage') perPage = 50,
   ) {
     const offset = (page - 1) * perPage;
-    // withTenant required; see findAll() above.
     const rows = await this.db.withTenant(user.companyId, sql => sql`
       SELECT *, COUNT(*) OVER() AS full_count
       FROM audit_log

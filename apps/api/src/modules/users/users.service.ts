@@ -23,7 +23,7 @@ export class UsersService {
     private readonly subscription: SubscriptionService,
     private readonly auth: AuthService,
     private readonly sessionRevocation: SessionRevocationService,
-    // Phase 2: optional only so older unit tests can construct the service with four arguments;
+    // Optional only so older unit tests can construct the service with four arguments;
     // always injected at runtime (AuthModule exports it).
     @Optional() private readonly invalidation?: SessionInvalidationService,
     @Optional() private readonly email?: EmailService,
@@ -68,7 +68,7 @@ export class UsersService {
   }
 
   async invite(companyId: string, invitedBy: string, invitedByRole: CompanyRole, dto: InviteUserDto) {
-    // Phase 6 security fix: RolesGuard only checks that the CALLER's weight
+    // RolesGuard only checks that the CALLER's weight
     // clears the @Roles() minimum on this route (project_manager, weight 60);
     // it says nothing about the weight of the companyRole the caller is
     // handing to the DTO. Without this check, any project_manager/
@@ -206,7 +206,7 @@ export class UsersService {
       RETURNING id, email, first_name, last_name, company_role, is_active, requested_company_role, preferences
     `);
 
-    // Phase 2: take effect immediately instead of at the next 15-minute token refresh.
+    // Take effect immediately instead of at the next 15-minute token refresh.
     // Setting a role explicitly (change or approval) and deactivation both invalidate the user's
     // already-issued access tokens; the next request gets 401 TOKEN_STALE, the client refreshes,
     // and the new token carries the current role. Done after the database change so a refresh that
@@ -246,12 +246,6 @@ export class UsersService {
   }
 
   async deactivate(companyId: string, userId: string) {
-    // withTenant required: same tenant_isolation RLS policy as everywhere
-    // else in this file. Without it this UPDATE silently touches 0 rows under
-    // any DB role that isn't the table owner/a superuser: the endpoint still
-    // returns 200 "deactivated", but the account stays fully active and the
-    // seat stays occupied. Checking result.count turns that into a real 404
-    // instead of a false success.
     const result = await this.db.withTenant(companyId, sql => sql`
       UPDATE users SET is_active = false, updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}

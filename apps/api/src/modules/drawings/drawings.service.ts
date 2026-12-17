@@ -72,7 +72,6 @@ export class DrawingsService {
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['drawings']);
     await verifyUploadedSize(this.storage, dto.storageKey, DRAWING_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the drawing', limitFor: 'a drawing' });
 
-    // withTenant required: drawings carries the tenant_isolation RLS policy.
     const [drawing] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO drawings (
         company_id, project_id, level_id, location_id, title, drawing_number, revision,
@@ -90,7 +89,7 @@ export class DrawingsService {
   }
 
   async findAll(companyId: string, projectId: string, levelId?: string) {
-    // Phase 7: this query had no bound at all; a project with an unusually
+    // This query had no bound at all; a project with an unusually
     // large current-drawing set returned every row in one response. A real
     // paginated contract would mean changing this method's return shape and
     // every frontend caller, which is more than a safe/low-risk fix; a
@@ -131,11 +130,8 @@ export class DrawingsService {
     `);
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): previously scoped only by
-  // company_id, so a user authorized for Project A could fetch Project B's
-  // drawing (including the live presigned download URL this method
-  // hands back below) by guessing/enumerating a drawingId. Now matches
-  // findAll()'s own project_id scoping.
+  // Scoped to the project: the drawing and its presigned download URL are only
+  // returned when it belongs to this project.
   async findOne(companyId: string, projectId: string, drawingId: string) {
     const [drawing] = await this.db.withTenant(companyId, sql => sql`
       SELECT d.*,
@@ -218,7 +214,6 @@ export class DrawingsService {
   async linkCapture(companyId: string, projectId: string, drawingId: string, userId: string, dto: LinkCaptureToDrawingDto) {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
     await this.assertCaptureInProject(companyId, projectId, dto.captureId);
-    // withTenant required: capture_drawing_links carries the tenant_isolation RLS policy.
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO capture_drawing_links (capture_id, drawing_id, company_id, pos_x_norm, pos_y_norm, linked_by)
       VALUES (${dto.captureId}, ${drawingId}, ${companyId}, ${dto.posXNorm}, ${dto.posYNorm}, ${userId})
@@ -230,8 +225,6 @@ export class DrawingsService {
 
   async unlinkCapture(companyId: string, projectId: string, drawingId: string, captureId: string) {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
-    // withTenant required: capture_drawing_links carries the tenant_isolation RLS policy;
-    // without it this DELETE silently matches zero rows instead of failing.
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM capture_drawing_links
       WHERE drawing_id = ${drawingId} AND capture_id = ${captureId} AND company_id = ${companyId}
@@ -280,7 +273,6 @@ export class DrawingsService {
 
     const purpose = dto.purpose ?? 'issue';
 
-    // withTenant required: locations carries the tenant_isolation RLS policy.
     const [pin] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO locations (company_id, level_id, name, drawing_id, pos_x_norm, pos_y_norm, page_number, created_via, pin_purpose)
       VALUES (
@@ -379,9 +371,7 @@ export class DrawingsService {
     }));
   }
 
-  // H-1 fix: lightweight ownership check for mutation routes
-  // (linkCapture/unlinkCapture/getPins) that don't otherwise read the
-  // drawing row; mirrors issues.service.ts's assertIssueInProject.
+  // Ownership check for routes that do not otherwise read the drawing row.
   private async assertDrawingInProject(companyId: string, projectId: string, drawingId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -389,12 +379,7 @@ export class DrawingsService {
     if (!row) throw new NotFoundException('Drawing not found.');
   }
 
-  // H-1 follow-up: linkCapture() checked the drawing's own project via
-  // assertDrawingInProject but never the supplied captureId; a user
-  // authorized for Project A could pin Project B's capture onto a Project A
-  // drawing by supplying its id. captures carries its own project_id
-  // directly (same table/column captures.service.ts's own findOne()
-  // checks).
+  // A pinned capture must belong to this project (captures carries project_id).
   private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}

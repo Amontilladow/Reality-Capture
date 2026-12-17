@@ -34,7 +34,7 @@ export class RfiExportService {
   // the names already joined above) plus the project's stakeholder fields,
   // which the PDF pulls in automatically rather than asking for them again.
   //
-  // Phase 5 additions: the 5 named-organization rows and the query/response
+  // The 5 named-organization rows and the query/response
   // attachment lists. RfisModule doesn't import ProjectsModule (and doesn't
   // export/need ProjectsService for anything else), so rather than wiring up
   // that whole module import for one read-only SELECT, this queries

@@ -6,7 +6,7 @@ import { UUID_PATTERN } from '../authorization/project-access.service';
 // Same pattern ProjectAccessGuard uses (plus the singular "/project/" audit route).
 const PROJECT_ROUTE = /\/projects?\/:(projectId|id)(?:\/|$)/;
 
-// Security remediation (Phase 2): one central place that rejects a malformed project id with
+// Security remediation: one central place that rejects a malformed project id with
 // HTTP 400 before any handler or database call. Without it a non-UUID id reached Postgres and
 // surfaced as a 500 ("invalid input syntax for type uuid"). Independent of PROJECT_ACCESS_MODE,
 // because a malformed id is never a valid request in any mode. ProjectAccessGuard is

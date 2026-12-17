@@ -38,21 +38,15 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
 // for the exact @Controller() paths these mirror (snag-items, not snagging).
 //
-// Still the full set for the 'site_engineer' PROJECT role below; the
-// owner's org-category RBAC sprint didn't address that identity at all
-// (it's a separate axis from CompanyRole-derived categories; see
-// OrgCategory's own header comment in user.types.ts), so it keeps its
-// pre-sprint access unchanged.
+// The full set applies to the 'site_engineer' PROJECT role, which is a
+// separate axis from the company-role categories (see OrgCategory in
+// user.types.ts).
 const ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items|drawings)(\/|$)`);
 
-// Narrower allowlist for the COMPANY-role-based restriction only
-// (construction_manager/project_engineer; now "Construction Team" org
-// category). Owner's RBAC sprint conflict resolution ("new matrix wins"):
-// the category matrix gives Construction Team view-only on Drawings, which
-// contradicted this guard's pre-sprint full-write Drawings access for
-// these two company roles specifically; narrowed here to match. Issues/
-// snag-items are unaffected (Construction Team still gets create/view/edit
-// there per the same matrix).
+// Narrower allowlist for the company-role restriction (construction_manager/
+// project_engineer, the "Construction Team" category): the category matrix
+// gives that category view-only Drawings, so drawings writes are excluded;
+// issues and snag-items stay writable, as the matrix allows.
 const COMPANY_ROLE_ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items)(\/|$)`);
 
 // The caller's own personal workspace (WorkspaceController: personal tasks,

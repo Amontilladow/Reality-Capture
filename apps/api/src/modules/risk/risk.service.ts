@@ -1232,7 +1232,7 @@ export class RiskService {
 // 12.7; barely distinguishable from "no real risk here"). This is still
 // a plain weighted average of the SAME real 0-100 scores already computed
 // by the deterministic engine, never a fabricated or AI-guessed number,
-// and it stays within [0,100] by construction (Phase 22).
+// and it stays within [0,100] by construction.
 const PROJECT_RISK_INDEX_LEVEL_WEIGHT: Record<RiskLevel, number> = { LOW: 1, MODERATE: 2, HIGH: 4, CRITICAL: 8 };
 
 /** The Project Risk Index (brief section 19/Phase 22): a severity-weighted average of open risks' automated scores, never their Risk Matrix (1-25) scores; the two scales are never mixed (see RiskRow's own comment). 0 when there are no open risks; never a fabricated non-zero baseline. */

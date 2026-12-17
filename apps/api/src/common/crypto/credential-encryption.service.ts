@@ -30,7 +30,7 @@ export class CredentialEncryptionService {
   constructor(private readonly config: ConfigService) {
     // app.config.ts's requireStrongSecret() already guarantees this is a
     // real, >=32-char value; the process never reaches here otherwise.
-    // Phase 6 security fix: this previously fell back to a hardcoded
+    // This previously fell back to a hardcoded
     // 'dev-only-insecure-placeholder-key' string (visible to anyone with
     // read access to this source file) whenever the env var was unset, with
     // only a warning logged; meaning a deployment could boot and silently
