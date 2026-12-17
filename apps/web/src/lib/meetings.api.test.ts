@@ -14,3 +14,11 @@ describe('meetings helpers', () => {
     expect(guestMeetingUrl('abc')).toBe(`${window.location.origin}/m/abc`);
   });
 });
+
+describe('meeting notification link', () => {
+  it('opens the meeting page from a meeting invitation notification', async () => {
+    const { notificationRoute } = await import('@engineeringos/types');
+    expect(notificationRoute('meeting', 'p1', 'm1')).toBe('/meetings/m1');
+    expect(notificationRoute('meeting', '', 'm1')).toBeNull();
+  });
+});

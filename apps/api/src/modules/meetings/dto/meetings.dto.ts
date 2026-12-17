@@ -1,4 +1,4 @@
-import { IsDateString, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreateMeetingDto {
   @IsUUID() projectId!: string;
@@ -20,4 +20,8 @@ export class CreateInvitationDto {
 
 export class GuestJoinDto {
   @IsString() @MinLength(2) @MaxLength(60) displayName!: string;
+}
+
+export class InviteMembersDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @IsUUID('all', { each: true }) userIds!: string[];
 }

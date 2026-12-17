@@ -5,7 +5,7 @@ import type { Request } from 'express';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { CreateInvitationDto, CreateMeetingDto, GuestJoinDto, JoinByCodeDto } from './dto/meetings.dto';
+import { CreateInvitationDto, InviteMembersDto, CreateMeetingDto, GuestJoinDto, JoinByCodeDto } from './dto/meetings.dto';
 import { LivekitService } from './livekit.service';
 import { MeetingsService } from './meetings.service';
 
@@ -59,6 +59,12 @@ export class MeetingsController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async createInvitation(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateInvitationDto) {
     return { data: await this.svc.createInvitation(u, id, dto), error: null };
+  }
+
+  @Post(':id/invite-members')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async inviteMembers(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: InviteMembersDto) {
+    return { data: await this.svc.inviteMembers(u, id, dto.userIds), error: null };
   }
 
   @Delete(':id/invitations/:invitationId')

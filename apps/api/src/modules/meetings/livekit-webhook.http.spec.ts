@@ -7,6 +7,13 @@ import { LivekitWebhookController } from './meetings.controller';
 import { LivekitService } from './livekit.service';
 import { MeetingsModule } from './meetings.module';
 import { MeetingsService } from './meetings.service';
+import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { NotificationsService } from '../notifications/notifications.service';
+
+// The webhook route does not use notifications; a stub keeps the queues and Redis out of this HTTP test.
+@Module({ providers: [{ provide: NotificationsService, useValue: {} }], exports: [NotificationsService] })
+class NotificationsStubModule {}
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
@@ -31,6 +38,7 @@ describe('LiveKit webhook over HTTP', () => {
   beforeAll(async () => {
     process.env.LIVEKIT_URL = 'wss://rtc.example.com'; process.env.LIVEKIT_API_KEY = KEY; process.env.LIVEKIT_API_SECRET = SECRET;
     const mod = await Test.createTestingModule({ imports: [MeetingsModule] })
+      .overrideModule(NotificationsModule).useModule(NotificationsStubModule)
       .overrideProvider(MeetingsService).useValue({ handleWebhook: handle })
       .overrideProvider(DatabaseService).useValue({})
       .overrideProvider(ProjectAccessService).useValue({})
