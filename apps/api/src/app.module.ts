@@ -68,6 +68,7 @@ import { PendingApprovalGuard } from './common/guards/pending-approval.guard';
 import { ProjectPermissionGuard } from './common/guards/project-permission.guard';
 import { CategoryActionGuard } from './common/guards/category-action.guard';
 import { TenancyGuard } from './common/guards/tenancy.guard';
+import { SubscriptionGuard } from './common/guards/subscription.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
 import { SessionFreshnessGuard } from './common/guards/session-freshness.guard';
@@ -198,6 +199,10 @@ import gmailConfig from './config/google-gmail.config';
     { provide: APP_GUARD, useClass: SessionFreshnessGuard },
     { provide: APP_GUARD, useClass: PendingApprovalGuard },
     { provide: APP_GUARD, useClass: TenancyGuard },
+    // Plan feature gating for @RequireFeature() routes (workforce, bim,
+    // auditExport): no decorator = not gated. After TenancyGuard so a
+    // deactivated company is rejected as such, not as a plan limit.
+    { provide: APP_GUARD, useClass: SubscriptionGuard },
     // Baseline project boundary: membership (or an all-projects management
     // role) is required for any /projects/:projectId/... route. Rolled out in
     // PROJECT_ACCESS_MODE=log first; see ProjectAccessGuard.

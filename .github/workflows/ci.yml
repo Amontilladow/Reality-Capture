@@ -170,6 +170,8 @@ jobs:
           INVITE_PG_ADMIN_URL: ${{ env.ADMIN_URL }}
           AUTHZ_PG_URL: ${{ env.APP_URL }}
           AUTHZ_PG_ADMIN_URL: ${{ env.ADMIN_URL }}
+          SUB_PG_URL: ${{ env.APP_URL }}
+          SUB_PG_ADMIN_URL: ${{ env.ADMIN_URL }}
         # Fails if any suite skipped (a missing/misnamed *_URL would otherwise
         # pass vacuously); the opt-in benchmark is the one allowed skip.
         run: |
