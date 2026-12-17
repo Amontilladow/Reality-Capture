@@ -15,6 +15,7 @@ import type { UpdateCaptureDto } from './dto/update-capture.dto';
 import type { CreateHotspotDto } from './dto/create-hotspot.dto';
 import type { SyncCapturesDto } from './dto/sync-captures.dto';
 import type { PaginationQuery } from '@engineeringos/types';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 
 // Max file sizes
 const MAX_SIZE_360   = 100 * 1024 * 1024; // 100 MB
@@ -397,9 +398,7 @@ export class CapturesService {
       captureRow.originalKey,
       ...renditions.map(r => r.storageKey as string),
     ];
-    Promise.allSettled(keys.map(k => this.storage.delete(k))).catch(err =>
-      this.logger.error('Storage cleanup failed', err),
-    );
+    void deleteInBackground(keys, k => this.storage.delete(k), this.logger);
 
     // Update storage usage
     await this.tenancy.decrementStorage(companyId, captureRow.originalSizeBytes);

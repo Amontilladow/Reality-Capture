@@ -7,6 +7,7 @@ import { RiskService } from '../risk/risk.service';
 import type { CreateDrawingDto } from './dto/create-drawing.dto';
 import type { LinkCaptureToDrawingDto } from './dto/link-capture.dto';
 import type { CreatePinDto } from './dto/create-pin.dto';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -202,7 +203,7 @@ export class DrawingsService {
     if (result.deleteResult.count === 0) throw new NotFoundException('Drawing not found.');
 
     const keys = [result.drawing?.storageKey, result.drawing?.thumbnailKey].filter((k): k is string => Boolean(k));
-    Promise.allSettled(keys.map(k => this.storage.deleteIfExists(k))).catch(() => {});
+    void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
     await this.triggerRiskRemoval(companyId, drawingId);
   }
 

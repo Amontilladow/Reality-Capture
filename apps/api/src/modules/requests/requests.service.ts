@@ -483,7 +483,6 @@ export class RequestsService {
     return this.get(u, id);
   }
 
-  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
   /** The printed form, in the official layout, for whoever may see the request. Safe at any stage: it shows a mark until fully approved. */
   async pdf(u: Actor, id: string): Promise<{ buffer: Buffer; filename: string }> {
     const r = (await this.get(u, id)) as unknown as Row;
@@ -512,6 +511,7 @@ export class RequestsService {
     return { buffer, filename: `${prefix}-${String(r.number).padStart(4, '0')}.pdf` };
   }
 
+  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
   async updateHrData(u: Actor, id: string, raw: Row) {
     await this.db.withTenant(u.companyId, async (sql) => {
       await this.assertHr(sql, u);

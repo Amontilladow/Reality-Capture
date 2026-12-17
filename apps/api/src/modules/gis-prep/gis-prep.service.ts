@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import {
@@ -22,6 +23,7 @@ export interface GisPrepQueueJob {
 // GisPrepProcessor; the request never waits on the drawing run itself.
 @Injectable()
 export class GisPrepService {
+  private readonly logger = new Logger(GisPrepService.name);
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
@@ -147,7 +149,7 @@ export class GisPrepService {
 
     const keys = [row.sourceStorageKey, row.reportStorageKey, row.packageStorageKey, ...(row.outputs ?? []).map(o => o.storageKey)]
       .filter((k): k is string => Boolean(k));
-    Promise.allSettled(keys.map(k => this.storage.deleteIfExists(k))).catch(() => {});
+    void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
   }
 
   // Loops the single-item deleteJob() above so one missing/already-deleted

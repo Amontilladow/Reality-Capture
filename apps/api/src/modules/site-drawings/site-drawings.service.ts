@@ -4,7 +4,8 @@ import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawin
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
@@ -43,6 +44,7 @@ export interface SiteDrawingFilters {
 
 @Injectable()
 export class SiteDrawingsService {
+  private readonly logger = new Logger(SiteDrawingsService.name);
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
@@ -438,7 +440,7 @@ export class SiteDrawingsService {
     if (result.deleteResult.count === 0) throw new NotFoundException(`Drawing ${drawingId} not found.`);
 
     const keys = result.revisions.map(r => r.storageKey).filter((k): k is string => Boolean(k));
-    Promise.allSettled(keys.map(k => this.storage.deleteIfExists(k))).catch(() => {});
+    void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
   }
 
   async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {
@@ -551,6 +553,7 @@ export class SiteDrawingsService {
         const copy = await buildSupersededViewingCopy(original, { drawingNumber: drawing?.drawingNumber ?? '', revisionNumber: revision.revisionNumber });
         await this.storage.upload(copyKey, copy, 'application/pdf');
       } catch (err) {
+        this.logger.warn(`Superseded viewing copy for revision ${revision.id} failed: ${err instanceof Error ? err.message : String(err)}`);
         throw new ServiceUnavailableException('The watermarked view of this superseded revision could not be prepared, so it is not shown. Try again, or open the current revision.');
       }
     }

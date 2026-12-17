@@ -23,7 +23,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 //    project in the URL (e.g. GET /users, /subscription): those are
 //    governed by the user's company_role as before, to avoid a DB lookup on
 //    every single request in the app just to rule out a narrow case. If
-//    that broader reach is wanted later, extend case (b) below.
+//    that broader reach is wanted later, extend the project-role lookup in
+//    canActivate() below.
 //
 // This guard only ADDS restrictions: it never grants a bypass. A
 // restricted user still needs whatever grant (e.g. manage_issues,
@@ -33,7 +34,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 // Matches the project-nested base paths for the three full-working modules;
-//; see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
+// see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
 // for the exact @Controller() paths these mirror (snag-items, not snagging).
 //
 // Still the full set for the 'site_engineer' PROJECT role below; the

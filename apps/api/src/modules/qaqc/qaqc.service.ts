@@ -22,6 +22,7 @@ import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
 import type { PaginationQuery } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 
 export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
 const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
@@ -460,9 +461,7 @@ export class QaqcService {
     if (result.deleteResult.count === 0) throw new NotFoundException(`QAQC record ${qaqcId} not found.`);
 
     const keys = result.attachments.map(a => a.storageKey as string);
-    Promise.allSettled(keys.map(k => this.storage.delete(k))).catch(err =>
-      this.logger.error('Storage cleanup failed', err),
-    );
+    void deleteInBackground(keys, k => this.storage.delete(k), this.logger);
     // Unconditional, unlike triggerRiskRecalc()'s own NCR-only gate: this
     // is a no-op for a SOR/WIR/MIR id (it never had an 'ncr' risk node to
     // begin with), so there's no need to look up recordType first just to
