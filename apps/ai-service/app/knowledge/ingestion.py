@@ -3,7 +3,7 @@ import uuid
 
 from qdrant_client.models import PointStruct
 
-from app.knowledge.embeddings import embed
+from app.knowledge.embeddings import aembed, aembed_batch
 from app.knowledge.vector_store import delete_by_resource, upsert_vectors
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ async def ingest_capture(capture: dict):
         return
     await upsert_vectors("captures", [PointStruct(
         id=_uid(f"capture:{capture['id']}"),
-        vector=embed(text),
+        vector=await aembed(text),
         payload={
             "company_id": capture["company_id"], "project_id": capture["project_id"],
             "resource_type": "capture", "resource_id": capture["id"],
@@ -38,10 +38,11 @@ async def ingest_document_chunks(document: dict, content: str):
     chunks = [" ".join(words[i:i+CHUNK]) for i in range(0, len(words), CHUNK - OVERLAP)]
     if not chunks:
         return
+    vectors = await aembed_batch(chunks)
     points = [
         PointStruct(
             id=_uid(f"doc:{document['id']}:chunk:{i}"),
-            vector=embed(chunk),
+            vector=vector,
             payload={
                 "company_id": document["company_id"], "project_id": document["project_id"],
                 "resource_type": "document", "resource_id": document["id"],
@@ -49,7 +50,7 @@ async def ingest_document_chunks(document: dict, content: str):
                 "text_preview": chunk[:300],
             },
         )
-        for i, chunk in enumerate(chunks)
+        for i, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
     ]
     await upsert_vectors("documents", points)
     logger.info(f"Ingested document {document['id']} ({len(chunks)} chunks)")
@@ -63,7 +64,7 @@ async def ingest_issue(issue: dict):
         return
     await upsert_vectors("issues", [PointStruct(
         id=_uid(f"issue:{issue['id']}"),
-        vector=embed(text),
+        vector=await aembed(text),
         payload={
             "company_id": issue["company_id"], "project_id": issue["project_id"],
             "resource_type": "issue", "resource_id": issue["id"],

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from functools import lru_cache
 
@@ -18,3 +19,12 @@ def embed(text: str) -> list:
 
 def embed_batch(texts: list) -> list:
     return _get_model().encode(texts, normalize_embeddings=True, batch_size=32).tolist()
+
+
+# Model inference is CPU-bound; async callers use these so it runs off the event loop.
+async def aembed(text: str) -> list:
+    return await asyncio.to_thread(embed, text)
+
+
+async def aembed_batch(texts: list) -> list:
+    return await asyncio.to_thread(embed_batch, texts)

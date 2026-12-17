@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 import httpx
@@ -108,6 +109,9 @@ class DrawingExtractionResponse(BaseModel):
     deep_ocr_used: bool = False
 
 
+_EXTRACTION_SLOT = asyncio.Semaphore(1)
+
+
 @router.post("/extract-structured", response_model=DrawingExtractionResponse)
 async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtractionResponse:
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -118,8 +122,17 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
             logger.warning("drawing-extraction: failed to fetch PDF for project %s: %s", req.project_id, err)
             raise HTTPException(status_code=502, detail=f"could not fetch the PDF: {err}") from err
 
+    # Rendering and OCR are CPU-bound and blocking: run them off the event loop so
+    # /health and the LLM endpoints stay responsive, but one page at a time, as the
+    # blocking loop used to, because a single render can use most of this
+    # container's memory.
+    async with _EXTRACTION_SLOT:
+        return await asyncio.to_thread(_extract_page, req, resp.content)
+
+
+def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtractionResponse:
     try:
-        pdf = pdfium.PdfDocument(resp.content)
+        pdf = pdfium.PdfDocument(content)
         page_count = len(pdf)
     except Exception as err:  # pypdfium2 raises PdfiumError for a corrupt/non-PDF file
         logger.warning("drawing-extraction: failed to open PDF for project %s: %s", req.project_id, err)
