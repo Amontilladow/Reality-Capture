@@ -1,10 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { CompanyRole } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
 import { resolveVisibleTargetUserId } from '../workforce-visibility.util';
 import type { RecordScreenshotDto } from './dto/record-screenshot.dto';
+import { verifyUploadedSize } from '../../storage/verify-uploaded-size';
 
 const DEFAULT_RANGE_DAYS = 7;
 // A desktop/laptop screen capture, JPEG-compressed. Generous ceiling for a
@@ -49,16 +50,7 @@ export class ScreenshotsService {
     // As with every other upload family: never trust that the presigned PUT
     // actually happened, or trust a client-declared size; verify the real
     // stored object and reject (with cleanup) if it's missing or oversized.
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before recording the screenshot.');
-    }
-    if (actualSizeBytes > MAX_SCREENSHOT_SIZE_BYTES) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${MAX_SCREENSHOT_SIZE_BYTES / 1024 / 1024} MB limit for screenshots. The upload has been rejected and removed.`,
-      );
-    }
+    await verifyUploadedSize(this.storage, dto.storageKey, MAX_SCREENSHOT_SIZE_BYTES, { noun: 'file', before: 'recording the screenshot', limitFor: 'screenshots' });
 
     const [row] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO workforce_screenshots (company_id, user_id, device_id, storage_key, captured_at)

@@ -15,6 +15,7 @@ import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXT
 import type { PaginationQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 @Injectable()
 export class SnaggingService {
@@ -530,17 +531,7 @@ export class SnaggingService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['snag-items']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > SNAG_ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${SNAG_ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, SNAG_ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`

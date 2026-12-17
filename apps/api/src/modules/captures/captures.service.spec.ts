@@ -174,7 +174,7 @@ describe('CapturesService.register', () => {
 
     await expect(
       svc.register('company-1', 'project-1', 'user-1', { ...BASE_DTO, originalSizeBytes: 1 }), // client lied
-    ).rejects.toThrow(/exceeds the limit/);
+    ).rejects.toThrow(/exceeds the 20 MB limit for photo_standard\./);
 
     expect(deleteIfExists).toHaveBeenCalledWith(BASE_DTO.storageKey);
     expect(incrementStorage).not.toHaveBeenCalled();

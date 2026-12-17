@@ -8,6 +8,7 @@ import { IssuesService } from '../issues/issues.service';
 import type { PaginationQuery, IfcParseJobData } from '@engineeringos/types';
 import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 // apps/ifc-service's processor assumes IFC SPF syntax unconditionally;
 // there is no NWD/RVT parsing path, so those are not accepted for upload
@@ -74,17 +75,7 @@ export class BimService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['captures']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the model.');
-    }
-    if (actualSizeBytes > BIM_MODEL_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${BIM_MODEL_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-        'limit for a BIM model. The upload has been rejected and removed.',
-      );
-    }
+    await verifyUploadedSize(this.storage, dto.storageKey, BIM_MODEL_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the model', limitFor: 'a BIM model' });
 
     // withTenant required: bim_models carries the tenant_isolation RLS policy.
     const [model] = await this.db.withTenant(companyId, sql => sql`

@@ -32,6 +32,7 @@ import { ProjectAuthorizationService } from '../../common/authorization/project-
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
 // RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
@@ -147,17 +148,7 @@ export class IssuesService {
     // or queued.
     if (dto.screenshotStorageKey) {
       assertStorageKeyOwnedBy(dto.screenshotStorageKey, companyId, projectId, ['issues']);
-      const actualSizeBytes = await this.storage.getObjectSize(dto.screenshotStorageKey);
-      if (actualSizeBytes === null) {
-        throw new BadRequestException('Uploaded screenshot not found in storage. Complete the upload before creating the issue.');
-      }
-      if (actualSizeBytes > ISSUE_SCREENSHOT_MAX_SIZE) {
-        await this.storage.deleteIfExists(dto.screenshotStorageKey);
-        throw new BadRequestException(
-          `Uploaded screenshot (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ` +
-          `${ISSUE_SCREENSHOT_MAX_SIZE / 1024 / 1024} MB limit. The upload has been rejected and removed.`,
-        );
-      }
+      await verifyUploadedSize(this.storage, dto.screenshotStorageKey, ISSUE_SCREENSHOT_MAX_SIZE, { noun: 'screenshot', before: 'creating the issue' });
     }
 
     if (dto.assignedTo) await this.assertAssigneeIsProjectMember(companyId, projectId, dto.assignedTo);
@@ -1378,17 +1369,7 @@ export class IssuesService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['issues']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > ISSUE_ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${ISSUE_ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ISSUE_ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`

@@ -26,6 +26,7 @@ import {
   type PaginationQuery, type RfiDiscipline, type RfiImpactLevel, type RfiDocumentType,
 } from '@engineeringos/types';
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 // ── Workflow state machine (Phase 1) ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
@@ -968,17 +969,7 @@ export class RfisService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['rfi-attachments']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     const [attachment] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO rfi_attachments (

@@ -17,6 +17,7 @@ import type { SyncCapturesDto } from './dto/sync-captures.dto';
 import type { PaginationQuery } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 // Max file sizes
 const MAX_SIZE_360   = 100 * 1024 * 1024; // 100 MB
@@ -90,17 +91,7 @@ export class CapturesService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['captures']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the capture.');
-    }
-    if (actualSizeBytes > maxSize) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the limit for ` +
-        `${dto.captureType} (${maxSize / 1024 / 1024} MB). The upload has been rejected and removed.`,
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, maxSize, { noun: 'file', before: 'registering the capture', limitFor: dto.captureType });
 
     // Validate location belongs to this project if provided. A location
     // reaches a project either via the building hierarchy (level_id) or,

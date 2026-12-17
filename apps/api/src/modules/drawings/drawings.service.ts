@@ -10,6 +10,7 @@ import type { CreatePinDto } from './dto/create-pin.dto';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { removeRiskQuietly } from '../risk/risk-side-effects';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -79,17 +80,7 @@ export class DrawingsService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['drawings']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the drawing.');
-    }
-    if (actualSizeBytes > DRAWING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${DRAWING_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-        'limit for a drawing. The upload has been rejected and removed.',
-      );
-    }
+    await verifyUploadedSize(this.storage, dto.storageKey, DRAWING_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the drawing', limitFor: 'a drawing' });
 
     // withTenant required: drawings carries the tenant_isolation RLS policy.
     const [drawing] = await this.db.withTenant(companyId, sql => sql`

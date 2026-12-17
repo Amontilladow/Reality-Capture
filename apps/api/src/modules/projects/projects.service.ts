@@ -14,6 +14,7 @@ import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import type { PaginationQuery, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 
@@ -582,16 +583,6 @@ export class ProjectsService {
   private async assertBrandingImageWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<void> {
     // Ownership first (403, no storage access); see storage-ownership.ts.
     assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['branding']);
-    const actualSizeBytes = await this.storage.getObjectSize(storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded image not found in storage. Complete the upload before saving.');
-    }
-    if (actualSizeBytes > BRANDING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(storageKey);
-      throw new BadRequestException(
-        `Uploaded image (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${BRANDING_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-        'limit for a logo/stamp image. The upload has been rejected and removed.',
-      );
-    }
+    await verifyUploadedSize(this.storage, storageKey, BRANDING_MAX_SIZE_BYTES, { noun: 'image', before: 'saving', limitFor: 'a logo/stamp image' });
   }
 }

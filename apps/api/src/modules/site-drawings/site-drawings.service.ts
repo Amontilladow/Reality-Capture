@@ -28,6 +28,7 @@ import type { RegisterSiteDrawingRevisionDto } from './dto/register-revision.dto
 import type { CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import type { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const DRAWING_MAX_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB: larger than the floor-plan drawings cap; real IFC/architectural PDF sets run bigger
 const DRAWING_ALLOWED_EXTENSIONS = new Set(['pdf']);
@@ -83,16 +84,7 @@ export class SiteDrawingsService {
   private async assertUploadedSizeWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<number> {
     // Ownership first (403, no storage access); see storage-ownership.ts.
     assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['documents']);
-    const actualSizeBytes = await this.storage.getObjectSize(storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the drawing.');
-    }
-    if (actualSizeBytes > DRAWING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${DRAWING_MAX_SIZE_BYTES / 1024 / 1024} MB limit. The upload has been rejected and removed.`,
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, storageKey, DRAWING_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the drawing' });
     return actualSizeBytes;
   }
 

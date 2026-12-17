@@ -9,6 +9,7 @@ import type { LinkDocumentDto } from './dto/link-document.dto';
 import type { GenerateDocumentShareDto } from './dto/generate-document-share.dto';
 import type { PaginationQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const DOCUMENT_MAX_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB: matches getUploadUrl()'s existing figure
 const DEFAULT_SHARE_EXPIRY_DAYS = 14;
@@ -70,19 +71,7 @@ export class DocumentsService {
       if (inUse) {
         throw new BadRequestException('This uploaded file is already registered as a document.');
       }
-      const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey!);
-      if (actualSizeBytes === null) {
-        throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the document.');
-      }
-      if (actualSizeBytes > DOCUMENT_MAX_SIZE_BYTES) {
-        // Safe to remove: the key is server-shaped, owned by this company+project, and
-        // referenced by no document. It is the caller's own oversized, unregistered upload.
-        await this.storage.deleteIfExists(dto.storageKey!);
-        throw new BadRequestException(
-          `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${DOCUMENT_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-          'limit for a document. The upload has been rejected and removed.',
-        );
-      }
+      await verifyUploadedSize(this.storage, dto.storageKey!, DOCUMENT_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the document', limitFor: 'a document' });
     }
 
     // withTenant required: documents carries the tenant_isolation RLS policy.
