@@ -356,6 +356,8 @@ export function AppShell() {
               )}
             </nav>
 
+            <M4OSMascot navOpen={mobileNavOpen} />
+
             <HelpCard />
 
             <div className="pt-2 shrink-0">
@@ -393,7 +395,6 @@ export function AppShell() {
       />
 
       <GlobalSearch />
-      <M4OSMascot />
       <ChatWidget />
       <OnboardingFlow />
     </div>
