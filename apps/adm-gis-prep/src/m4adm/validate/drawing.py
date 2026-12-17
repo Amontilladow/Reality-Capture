@@ -12,7 +12,7 @@ from m4adm.classify import (
 )
 from m4adm.models import Severity
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, where
 
 ARABIC = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")
 UNSUPPORTED_TYPES = {"POINT", "IMAGE", "OLE2FRAME", "OLEFRAME", "WIPEOUT", "LEADER", "MLEADER", "MULTILEADER",
@@ -117,7 +117,7 @@ def check_entity_roles(records: list[EntityRecord], target: dict[str, str | None
         spec = layer_spec_for(manifest, categories, tl)
         if spec is None:
             continue
-        kw = dict(handle=r.handle, layer=tl, entity_type=r.structure, location=r.location)
+        kw = where(handle=r.handle, layer=tl, entity_type=r.structure, location=r.location)
         t = r.dxftype
         prohibited = set(manifest.prohibited_entities or PROHIBITED_TYPES)
         if t in prohibited:

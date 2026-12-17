@@ -20,7 +20,7 @@ from m4adm.classify import EntityRecord
 from m4adm.geometry import dedupe_consecutive, polyline_length, record_vertices, to_shape
 from m4adm.models import Severity, Tolerances
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, Where, where
 from m4adm.validate.drawing import ARABIC, layer_spec_for
 
 _COORD = re.compile(r"\[\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)")
@@ -118,7 +118,7 @@ def check_feature_geometry(ctx: FeatureContext, tol: Tolerances, col: Collector)
     for layer, feats in ctx.features.items():
         for f in feats:
             r = f.rec
-            kw = dict(handle=r.handle, layer=layer, entity_type=r.structure, location=r.location)
+            kw = where(handle=r.handle, layer=layer, entity_type=r.structure, location=r.location)
             if abs(r.elevation) > 0:
                 col.add("ADM-CAP-008", f"Polyline has elevation {r.elevation}.",
                         "Set elevation to 0 (PROPERTIES > Elevation). The tool does not change elevations.", **kw)
@@ -418,7 +418,7 @@ def _associate_linear(spec: LayerSpec, dets: list[EntityRecord], parents: list[S
         on_vertex = [f for f in parents if any(math.dist(d.location, v) <= tol.attribute_vertex for v in f.vertices)]
         snapped_lines = [f for f in all_linear if any(math.dist(d.location, v) <= tol.attribute_vertex
                                                       for v in f.vertices)]
-        kw = dict(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
+        kw = where(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
         if not on_vertex:
             on_line = [f for f in parents if f.line is not None and f.line.distance(Point(d.location)) <= tol.attribute_vertex]
             col.add("ADM-CAP-006B",
@@ -442,7 +442,7 @@ def _associate_linear(spec: LayerSpec, dets: list[EntityRecord], parents: list[S
 
 
 def _count_details(spec: LayerSpec, feature: SourceFeature, own: list[EntityRecord], col: Collector) -> None:
-    kw = dict(handle=feature.handle, layer=feature.layer, entity_type=feature.rec.structure,
+    kw = where(handle=feature.handle, layer=feature.layer, entity_type=feature.rec.structure,
               location=_loc(feature.shape) if feature.shape is not None else feature.rec.location)
     if not own:
         col.add("ADM-ATT-001", f"{feature.layer} feature has no {spec.name} attribute block.",
@@ -456,7 +456,7 @@ def _count_details(spec: LayerSpec, feature: SourceFeature, own: list[EntityReco
 def check_block_attributes(d: EntityRecord, spec: LayerSpec, col: Collector) -> None:
     m = col.manifest
     block = m.blocks[spec.block]
-    kw = dict(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
+    kw = where(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
     names_ok = {spec.block, spec.name, *spec.aliases}
     if d.block_name != spec.block:
         if d.block_name and d.block_name.lower() in {n.lower() for n in names_ok}:
@@ -524,7 +524,7 @@ def check_block_attributes(d: EntityRecord, spec: LayerSpec, col: Collector) -> 
                 col.add("ADM-ATT-011", f"{a.tag} contains no Arabic script.", "Enter the Arabic value.", **kw, tag=a.tag)
 
 
-def _check_type(a, val: str, col: Collector, kw: dict) -> None:
+def _check_type(a, val: str, col: Collector, kw: Where) -> None:
     if a.type == "integer" and not INT_RE.match(val):
         col.add("ADM-ATT-005", f"{a.tag} = '{val}' is not an integer.", f"Enter a whole number for {a.tag}.",
                 **kw, tag=a.tag, value=val)

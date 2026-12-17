@@ -14,7 +14,7 @@ from collections import Counter
 from m4adm.classify import EntityRecord
 from m4adm.models import Metadata, Severity, Tolerances
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, Where, where
 from m4adm.validate.features import FeatureContext, check_block_attributes
 
 POS_INT = re.compile(r"^[1-9][0-9]*$")
@@ -72,8 +72,8 @@ def _val(r: EntityRecord, tag: str) -> str:
     return (r.attribs_upper.get(tag.upper()) or "").strip()
 
 
-def _kw(r: EntityRecord, layer: str) -> dict:
-    return dict(handle=r.handle, layer=layer, entity_type="INSERT", location=r.location)
+def _kw(r: EntityRecord, layer: str) -> Where:
+    return where(handle=r.handle, layer=layer, entity_type="INSERT", location=r.location)
 
 
 # --------------------------------------------------------------------------- all BDMS checks
