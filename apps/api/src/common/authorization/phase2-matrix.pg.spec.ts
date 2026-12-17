@@ -258,7 +258,7 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
     inv.onProjectAccessRevoked((id, projectId) => events.push(['project', id, projectId]));
   }, 60_000);
 
-  afterAll(async () => { await app?.close(); await sqlApp?.end(); await admin?.end(); await stopRedis(); });
+  afterAll(async () => { await app?.close(); await sqlApp?.end(); await admin?.end(); await stopRedis(); }, 30_000);
 
   beforeEach(async () => {
     if (!redisProc) await startRedis();
@@ -266,7 +266,9 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
     events.length = 0;
     const r = new Redis({ port: REDIS_PORT, host: '127.0.0.1' }); await r.flushall(); r.disconnect();
     await resetFixture();
-  });
+    // A Redis restart plus a full TRUNCATE/reseed can pass Jest's 5 s default on a loaded CI runner;
+    // a timed-out hook keeps running and its seed then collides with the next test's (duplicate key).
+  }, 30_000);
 
   const call = async (method: string, urlPath: string, o: { user?: string; headers?: Record<string, string>; body?: unknown } = {}) => {
     const headers: Record<string, string> = { ...(o.user ? { 'x-test-user': o.user } : {}), ...(o.headers ?? {}) };
