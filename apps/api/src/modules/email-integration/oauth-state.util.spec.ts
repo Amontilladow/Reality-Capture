@@ -24,7 +24,7 @@ describe('signEmailOAuthState / verifyEmailOAuthState', () => {
     // Exactly the cross-flow replay this module's own state format exists to prevent:
     // a state signed for Outlook's callback must not be accepted by Gmail's.
     const state = signEmailOAuthState(secret, companyId, userId, 'microsoft');
-    expect(() => verifyEmailOAuthState(secret, state, 'google')).toThrow('OAuth state was issued for a different provider');
+    expect(() => verifyEmailOAuthState(secret, state, 'google')).toThrow('OAuth state was issued for a different purpose');
   });
 
   it('rejects an expired state', () => {

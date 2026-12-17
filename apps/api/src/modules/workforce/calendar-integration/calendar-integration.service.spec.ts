@@ -74,7 +74,7 @@ describe('CalendarIntegrationService.getAuthorizeUrl', () => {
 describe('CalendarIntegrationService.handleCallback', () => {
   it('rejects a state signed with a different secret before ever calling Google', async () => {
     const { svc, googleClient } = makeService(jest.fn());
-    const badState = signOAuthState('wrong-secret', companyId, userId);
+    const badState = signOAuthState('wrong-secret', companyId, userId, 'google_calendar');
 
     await expect(svc.handleCallback('some-code', badState)).rejects.toThrow('Invalid OAuth state signature');
     expect(googleClient.exchangeCodeForTokens).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ describe('CalendarIntegrationService.handleCallback', () => {
 
   it('refuses to store a connection when Google returns no refresh token', async () => {
     const sqlMock = jest.fn();
-    const state = signOAuthState(secret, companyId, userId);
+    const state = signOAuthState(secret, companyId, userId, 'google_calendar');
     const { svc } = makeService(sqlMock, {
       exchangeCodeForTokens: jest.fn().mockResolvedValue({ accessToken: 'access-1', expiresAt: '2026-01-01T01:00:00.000Z' }),
     });
@@ -95,7 +95,7 @@ describe('CalendarIntegrationService.handleCallback', () => {
   // connection must go out encrypted, never as plaintext.
   it('upserts the integration with encrypted tokens, never plaintext, and returns the verified companyId', async () => {
     const sqlMock = jest.fn().mockResolvedValueOnce([]);
-    const state = signOAuthState(secret, companyId, userId);
+    const state = signOAuthState(secret, companyId, userId, 'google_calendar');
     const { svc } = makeService(sqlMock, {
       exchangeCodeForTokens: jest.fn().mockResolvedValue({
         accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: '2026-01-01T01:00:00.000Z',

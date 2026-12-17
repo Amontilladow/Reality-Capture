@@ -51,7 +51,7 @@ describe('GmailIntegrationService.handleCallback', () => {
   it('rejects a state signed for the microsoft provider (cross-provider replay)', async () => {
     const { svc, client } = makeService();
     const microsoftState = signEmailOAuthState(secret, companyId, userId, 'microsoft');
-    await expect(svc.handleCallback('some-code', microsoftState)).rejects.toThrow('OAuth state was issued for a different provider');
+    await expect(svc.handleCallback('some-code', microsoftState)).rejects.toThrow('OAuth state was issued for a different purpose');
     expect(client.exchangeCodeForTokens).not.toHaveBeenCalled();
   });
 

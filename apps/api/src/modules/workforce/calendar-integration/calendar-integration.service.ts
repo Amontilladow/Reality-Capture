@@ -96,7 +96,7 @@ export class CalendarIntegrationService {
     if (returnTo === 'calendar' && !client.isConfigured()) {
       throw new BadRequestException({ code: 'CALENDAR_PROVIDER_NOT_CONFIGURED', message: 'This calendar provider has not been set up for your organisation yet.' });
     }
-    const state = signOAuthState(this.stateSecret, companyId, userId, returnTo);
+    const state = signOAuthState(this.stateSecret, companyId, userId, provider, returnTo);
     return client.buildAuthorizeUrl(state);
   }
 
@@ -117,7 +117,7 @@ export class CalendarIntegrationService {
   // user's browser ends up at, this service only ever deals in success or
   // a thrown error, never a partial/ambiguous state.
   async handleCallback(code: string, state: string, provider: CalendarProvider = 'google_calendar'): Promise<{ companyId: string }> {
-    const { companyId, userId } = verifyOAuthState(this.stateSecret, state);
+    const { companyId, userId } = verifyOAuthState(this.stateSecret, state, provider);
     const tokens = await this.client(provider).exchangeCodeForTokens(code);
     const refreshToken = tokens.refreshToken;
 

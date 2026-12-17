@@ -51,7 +51,7 @@ describe('OutlookIntegrationService.handleCallback', () => {
   it('rejects a state signed for the google provider (cross-provider replay)', async () => {
     const { svc, client } = makeService();
     const googleState = signEmailOAuthState(secret, companyId, userId, 'google');
-    await expect(svc.handleCallback('some-code', googleState)).rejects.toThrow('OAuth state was issued for a different provider');
+    await expect(svc.handleCallback('some-code', googleState)).rejects.toThrow('OAuth state was issued for a different purpose');
     expect(client.exchangeCodeForTokens).not.toHaveBeenCalled();
   });
 
