@@ -32,6 +32,7 @@ import { getProject, getHierarchy, getMembers, updateBuilding } from '../lib/pro
 import { getIssueSummary } from '../lib/issues.api';
 import { listCaptures } from '../lib/captures.api';
 import { useAuthStore } from '../store/auth.store';
+import { issueKeys } from '../lib/issue-queries';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
 
@@ -92,7 +93,7 @@ export default function ProjectDetail() {
     enabled: overviewEnabled,
   });
   const issueSummaryQuery = useQuery({
-    queryKey: ['issue-summary', projectId],
+    queryKey: issueKeys.summary(projectId),
     queryFn: () => getIssueSummary(projectId!),
     enabled: overviewEnabled,
   });

@@ -36,6 +36,7 @@ import { RecordList, RecordRow } from '../components/ui/RecordRow';
 import { Menu } from '../components/ui/Menu';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { StatTile } from '../components/ui/StatTile';
+import { invalidateProjectIssues, issueKeys } from '../lib/issue-queries';
 
 type QuickFilter = 'all' | 'overdue' | 'critical' | 'mine';
 type View = QuickFilter | 'resolved';
@@ -92,14 +93,14 @@ export default function IssuesPage() {
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['issue-summary', projectId],
+    queryKey: issueKeys.summary(projectId),
     queryFn: () => getIssueSummary(projectId!),
     enabled: Boolean(projectId),
   });
 
-  const [page, setPage] = usePage(['issues', projectId, status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo]);
+  const [page, setPage] = usePage([...issueKeys.lists(projectId), status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo]);
   const issuesQuery = useQuery({
-    queryKey: ['issues', projectId, status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo, page],
+    queryKey: [...issueKeys.lists(projectId), status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo, page],
     queryFn: () =>
       listIssues(projectId!, {
         page, perPage: 100,
@@ -189,13 +190,13 @@ export default function IssuesPage() {
   // query.perPage ?? 20, 100)`); see the "Deviations" note in the final
   // report for projects with more than 100 issues.
   const dashboardIssuesQuery = useQuery({
-    queryKey: ['issues-dashboard', projectId],
+    queryKey: issueKeys.dashboard(projectId),
     queryFn: () => listIssues(projectId!, { perPage: 100 }),
     enabled: Boolean(projectId) && isManager && tab === 'dashboard',
   });
 
   const remindersQuery = useQuery({
-    queryKey: ['issue-reminders', projectId],
+    queryKey: issueKeys.reminders(projectId),
     queryFn: () => listReminders(projectId!, { perPage: 50 }),
     enabled: Boolean(projectId) && tab === 'reminders',
   });
@@ -204,9 +205,7 @@ export default function IssuesPage() {
     mutationFn: () => bulkCloseIssues(projectId!, [...selectedIds]),
     onSuccess: () => {
       setSelectedIds(new Set());
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issues-dashboard', projectId] });
+      invalidateProjectIssues(queryClient, projectId);
     },
   });
 
@@ -214,9 +213,7 @@ export default function IssuesPage() {
     mutationFn: () => bulkDeleteIssues(projectId!, [...selectedIds]),
     onSuccess: () => {
       setSelectedIds(new Set());
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issues-dashboard', projectId] });
+      invalidateProjectIssues(queryClient, projectId);
     },
   });
 
@@ -722,7 +719,7 @@ export function IssueDashboard({
     mutationFn: (userId: string) => warnUser(projectId, userId),
     onSuccess: (_result, userId) => {
       setWarnedUserId(userId);
-      queryClient.invalidateQueries({ queryKey: ['issues-dashboard', projectId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.dashboard(projectId) });
     },
   });
 
@@ -908,7 +905,7 @@ function RemindersPanel({
   const [userReminderMessage, setUserReminderMessage] = useState('');
 
   function invalidate() {
-    queryClient.invalidateQueries({ queryKey: ['issue-reminders', projectId] });
+    queryClient.invalidateQueries({ queryKey: issueKeys.reminders(projectId) });
   }
 
   const broadcastMutation = useMutation({

@@ -18,6 +18,7 @@ import { apiErrorMessage } from '../../lib/api';
 import { useToastStore } from '../../store/toast.store';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { invalidateIssue, invalidateProjectIssues } from '../../lib/issue-queries';
 
 export function IssueFormModal({
   open,
@@ -173,9 +174,8 @@ export function IssueFormModal({
       return created;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-      if (isEdit && issue) queryClient.invalidateQueries({ queryKey: ['issue', projectId, issue.id] });
+      if (isEdit && issue) invalidateIssue(queryClient, projectId, issue.id);
+      else invalidateProjectIssues(queryClient, projectId);
       if (photos.length > 0) queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
       onClose();
     },

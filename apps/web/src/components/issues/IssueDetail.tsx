@@ -41,6 +41,7 @@ import { SaveButton } from '../workspace/SaveButton';
 import { Menu, type MenuSection } from '../ui/Menu';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
+import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 
 export function IssueDetail({
   projectId,
@@ -76,12 +77,12 @@ export function IssueDetail({
   const navigate = useNavigate();
 
   const issueQuery = useQuery({
-    queryKey: ['issue', projectId, issueId],
+    queryKey: issueKeys.detail(projectId, issueId),
     queryFn: () => getIssue(projectId, issueId),
   });
 
   const activitiesQuery = useQuery({
-    queryKey: ['issue-activities', projectId, issueId],
+    queryKey: issueKeys.activities(projectId, issueId),
     queryFn: () => getActivities(projectId, issueId),
   });
 
@@ -91,7 +92,7 @@ export function IssueDetail({
   });
 
   const pendingRemindersQuery = useQuery({
-    queryKey: ['issue-scheduled-reminders', projectId, issueId],
+    queryKey: issueKeys.scheduledReminders(projectId, issueId),
     queryFn: () => listPendingIssueReminders(projectId, issueId),
   });
 
@@ -110,16 +111,12 @@ export function IssueDetail({
   // is the real enforcement point (close()/forceStatus()/bulkClose() all
   // reject with no evidence regardless of what this query returns).
   const evidenceQuery = useQuery({
-    queryKey: ['issue-evidence', projectId, issueId],
+    queryKey: issueKeys.evidence(projectId, issueId),
     queryFn: () => getIssueEvidence(projectId, issueId),
   });
 
   function invalidateAll() {
-    queryClient.invalidateQueries({ queryKey: ['issue', projectId, issueId] });
-    queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
-    queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['issue-evidence', projectId, issueId] });
+    invalidateIssue(queryClient, projectId, issueId);
   }
 
   // Statuses are automatic; these two are the only status-moving actions a person takes.
@@ -146,15 +143,14 @@ export function IssueDetail({
     mutationFn: () => addComment(projectId, issueId, comment.trim()),
     onSuccess: () => {
       setComment('');
-      queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteIssue(projectId, issueId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
+      invalidateProjectIssues(queryClient, projectId);
       onBack();
     },
   });
@@ -173,7 +169,7 @@ export function IssueDetail({
     mutationFn: (file: File) => uploadIssueAttachment(projectId, issueId, file, attachComment || undefined),
     onSuccess: () => {
       setAttachComment('');
-      queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
     },
   });
 
@@ -183,13 +179,13 @@ export function IssueDetail({
       setReminderOpen(false);
       setReminderWhen('');
       setReminderMessage('');
-      queryClient.invalidateQueries({ queryKey: ['issue-scheduled-reminders', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) });
     },
   });
 
   const cancelReminderMutation = useMutation({
     mutationFn: (reminderId: string) => cancelIssueReminder(projectId, issueId, reminderId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['issue-scheduled-reminders', projectId, issueId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) }),
   });
 
   const issue = issueQuery.data;
@@ -873,8 +869,8 @@ function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; iss
   const attachMutation = useMutation({
     mutationFn: (captureId: string) => addEvidenceCapture(projectId, issueId, captureId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-evidence', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
+      queryClient.invalidateQueries({ queryKey: issueKeys.evidence(projectId, issueId) });
       onDone();
     },
   });
