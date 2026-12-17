@@ -131,15 +131,10 @@ export class RfisService {
     const initialStatus = dto.initialStatus ?? 'open';
     const isPreAnswered = initialStatus === 'answered' || initialStatus === 'closed';
 
-    // 4-state level fields take precedence when provided; otherwise derive
-    // the level from the legacy boolean; otherwise default as before this
-    // ticket ('no'/false). Both old and new columns are always written in
-    // sync; nothing outside this module reads the booleans yet, but the
-    // booleans stay authoritative for the current (unmodified) frontend.
-    const costImpactLevel: RfiImpactLevel = dto.costImpactLevel ?? (dto.costImpact ? 'yes' : 'no');
-    const costImpactBool = dto.costImpactLevel ? dto.costImpactLevel === 'yes' : (dto.costImpact ?? false);
-    const timeImpactLevel: RfiImpactLevel = dto.timeImpactLevel ?? (dto.timeImpact ? 'yes' : 'no');
-    const timeImpactBool = dto.timeImpactLevel ? dto.timeImpactLevel === 'yes' : (dto.timeImpact ?? false);
+    const costImpactLevel = resolveImpactLevel(dto.costImpactLevel, dto.costImpact) ?? 'no';
+    const costImpactBool = costImpactLevel === 'yes';
+    const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact) ?? 'no';
+    const timeImpactBool = timeImpactLevel === 'yes';
 
     // withTenant required: rfis carries the tenant_isolation RLS policy, same as
     // every other table (migration 053 added it here; rfis/submittals/transmittals/
@@ -435,11 +430,11 @@ export class RfisService {
       auditEvents,
       assignedToName: rfi.assignedToName as string | undefined,
       dueDate: rfi.dueDate ? new Date(rfi.dueDate as string).toLocaleDateString('en-GB') : undefined,
-      costImpactLevel: (rfi.costImpactLevel as string | undefined) ?? (rfi.costImpact ? 'yes' : 'no'),
+      costImpactLevel: rfi.costImpactLevel as string,
       costImpactAmount: rfi.costImpactAmount != null ? Number(rfi.costImpactAmount) : undefined,
       costImpactCurrency: rfi.costImpactCurrency as string | undefined,
       costImpactDescription: rfi.costImpactDescription as string | undefined,
-      timeImpactLevel: (rfi.timeImpactLevel as string | undefined) ?? (rfi.timeImpact ? 'yes' : 'no'),
+      timeImpactLevel: rfi.timeImpactLevel as string,
       timeImpactDays: rfi.timeImpactDays != null ? Number(rfi.timeImpactDays) : undefined,
       timeImpactDescription: rfi.timeImpactDescription as string | undefined,
       // Only rendered by the template if set; an unsubmitted/legacy RFI
@@ -615,16 +610,11 @@ export class RfisService {
     const existing = await this.findOne(companyId, projectId, rfiId);
     const isAnswering = dto.status === 'answered' && existing.status !== 'answered';
 
-    // Same precedence as create(): an explicit *Level field wins; otherwise
-    // derive from the legacy boolean if that was provided; otherwise leave
-    // both untouched (COALESCE keeps the existing value). Kept in sync so
-    // neither shape can drift from the other.
-    const costImpactLevel: RfiImpactLevel | undefined =
-      dto.costImpactLevel ?? (dto.costImpact !== undefined ? (dto.costImpact ? 'yes' : 'no') : undefined);
-    const costImpactBool = dto.costImpactLevel !== undefined ? dto.costImpactLevel === 'yes' : dto.costImpact;
-    const timeImpactLevel: RfiImpactLevel | undefined =
-      dto.timeImpactLevel ?? (dto.timeImpact !== undefined ? (dto.timeImpact ? 'yes' : 'no') : undefined);
-    const timeImpactBool = dto.timeImpactLevel !== undefined ? dto.timeImpactLevel === 'yes' : dto.timeImpact;
+    // Neither field sent leaves both columns as they are (COALESCE).
+    const costImpactLevel = resolveImpactLevel(dto.costImpactLevel, dto.costImpact);
+    const costImpactBool = costImpactLevel === undefined ? undefined : costImpactLevel === 'yes';
+    const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact);
+    const timeImpactBool = timeImpactLevel === undefined ? undefined : timeImpactLevel === 'yes';
 
     // withTenant required; see create() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
@@ -1608,4 +1598,19 @@ export class RfisService {
     const filename = `${(rfi.rfiNumber as string) ?? rfiId}-notice-letter.pdf`;
     return { buffer, filename };
   }
+}
+
+/**
+ * The impact level a create or update asks for. The 4-state level wins; the
+ * legacy boolean (still accepted from API clients) maps to 'yes' or 'no';
+ * neither sent gives undefined. The boolean columns are written from the
+ * result, so both shapes stay in step.
+ */
+export function resolveImpactLevel(
+  level: RfiImpactLevel | undefined,
+  legacy: boolean | undefined,
+): RfiImpactLevel | undefined {
+  if (level !== undefined) return level;
+  if (legacy === undefined) return undefined;
+  return legacy ? 'yes' : 'no';
 }

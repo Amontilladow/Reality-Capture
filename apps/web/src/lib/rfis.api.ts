@@ -65,10 +65,6 @@ export interface CreateRfiPayload {
   priority?: RfiPriority;
   discipline: RfiDiscipline;
   disciplineOther?: string;
-  // Legacy boolean shape: still accepted by the backend for compatibility.
-  costImpact?: boolean;
-  timeImpact?: boolean;
-  // 4-state shape (Phase 1 backend, wired up in this ticket).
   costImpactLevel?: RfiImpactLevel;
   costImpactAmount?: number;
   costImpactCurrency?: string;
@@ -114,8 +110,6 @@ export interface UpdateRfiPayload {
   priority?: RfiPriority;
   discipline?: RfiDiscipline;
   disciplineOther?: string;
-  costImpact?: boolean;
-  timeImpact?: boolean;
   costImpactLevel?: RfiImpactLevel;
   costImpactAmount?: number;
   costImpactCurrency?: string;

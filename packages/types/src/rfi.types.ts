@@ -281,15 +281,15 @@ export interface Rfi {
   priority: RfiPriority;
   discipline?: RfiDiscipline;
   disciplineOther?: string;
+  // Legacy yes/no columns, written in step with the levels below. Read the
+  // levels: they are NOT NULL and were backfilled from these (migration 028).
   costImpact: boolean;
   timeImpact: boolean;
-  // 4-state impact fields (Phase 1): kept in sync with the booleans above
-  // by the service layer; see costImpact/timeImpact for the legacy shape.
-  costImpactLevel?: RfiImpactLevel;
+  costImpactLevel: RfiImpactLevel;
   costImpactAmount?: number;
   costImpactCurrency?: string;
   costImpactDescription?: string;
-  timeImpactLevel?: RfiImpactLevel;
+  timeImpactLevel: RfiImpactLevel;
   timeImpactDays?: number;
   timeImpactDescription?: string;
   // Third impact field (migration 044), structurally identical to cost/time

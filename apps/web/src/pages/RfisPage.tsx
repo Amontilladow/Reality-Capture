@@ -41,12 +41,6 @@ import { Listbox } from '../components/ui/Listbox';
 const COST_IMPACT_BADGE_CLASS = 'badge bg-warn/15 text-warn';
 const TIME_IMPACT_BADGE_CLASS = 'badge bg-warn/15 text-warn';
 
-// Falls back to the legacy boolean when the 4-state level field is absent,
-// same precedence the backend and RfiDetailPage/RfiFormModal already use.
-function effectiveImpactLevel(level: RfiListItem['costImpactLevel'], legacyBool: boolean | undefined) {
-  return level ?? (legacyBool ? 'yes' : 'no');
-}
-
 export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
@@ -329,8 +323,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                   // functionally correct at runtime; same cast RfiDetailPage already
                   // uses for its own Aging badge.
                   const aging = getDeadlineTimer(r.dueDate, r.status as never);
-                  const costImpacting = effectiveImpactLevel(r.costImpactLevel, r.costImpact) !== 'no';
-                  const timeImpacting = effectiveImpactLevel(r.timeImpactLevel, r.timeImpact) !== 'no';
+                  const costImpacting = r.costImpactLevel !== 'no';
+                  const timeImpacting = r.timeImpactLevel !== 'no';
                   const hasImpact = costImpacting || timeImpacting;
                   return (
                     <tr
@@ -360,14 +354,14 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                         {costImpacting ? (
                           <span className={COST_IMPACT_BADGE_CLASS}>Cost</span>
                         ) : (
-                          <span className="text-ink-300">{RFI_IMPACT_LEVEL_LABELS[effectiveImpactLevel(r.costImpactLevel, r.costImpact)]}</span>
+                          <span className="text-ink-300">{RFI_IMPACT_LEVEL_LABELS[r.costImpactLevel]}</span>
                         )}
                       </td>
                       <td className="px-4 py-2">
                         {timeImpacting ? (
                           <span className={TIME_IMPACT_BADGE_CLASS}>⏱ Time</span>
                         ) : (
-                          <span className="text-ink-300">{RFI_IMPACT_LEVEL_LABELS[effectiveImpactLevel(r.timeImpactLevel, r.timeImpact)]}</span>
+                          <span className="text-ink-300">{RFI_IMPACT_LEVEL_LABELS[r.timeImpactLevel]}</span>
                         )}
                       </td>
                       <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>

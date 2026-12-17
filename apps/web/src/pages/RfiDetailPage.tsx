@@ -180,11 +180,11 @@ export default function RfiDetailPage() {
     if (rfi) {
       setQuestionDraft(rfi.question ?? '');
       setAnswerDraft(rfi.answer ?? '');
-      setCostImpactLevel(rfi.costImpactLevel ?? (rfi.costImpact ? 'yes' : 'no'));
+      setCostImpactLevel(rfi.costImpactLevel);
       setCostImpactAmount(rfi.costImpactAmount != null ? String(rfi.costImpactAmount) : '');
       setCostImpactCurrency(rfi.costImpactCurrency ?? '');
       setCostImpactDescription(rfi.costImpactDescription ?? '');
-      setTimeImpactLevel(rfi.timeImpactLevel ?? (rfi.timeImpact ? 'yes' : 'no'));
+      setTimeImpactLevel(rfi.timeImpactLevel);
       setTimeImpactDays(rfi.timeImpactDays != null ? String(rfi.timeImpactDays) : '');
       setTimeImpactDescription(rfi.timeImpactDescription ?? '');
       setDrawingImpactLevel(rfi.drawingImpactLevel ?? 'no');
@@ -690,7 +690,6 @@ export default function RfiDetailPage() {
                 <ImpactSummary
                   title="Cost impact"
                   level={rfi.costImpactLevel}
-                  legacyBool={rfi.costImpact}
                   amount={rfi.costImpactAmount}
                   currency={rfi.costImpactCurrency}
                   description={rfi.costImpactDescription}
@@ -698,7 +697,6 @@ export default function RfiDetailPage() {
                 <ImpactSummary
                   title="Time impact"
                   level={rfi.timeImpactLevel}
-                  legacyBool={rfi.timeImpact}
                   days={rfi.timeImpactDays}
                   description={rfi.timeImpactDescription}
                 />
@@ -1153,11 +1151,10 @@ function InfoRow({ label, value, mono }: { label: string; value: string; mono?: 
 }
 
 function ImpactSummary({
-  title, level, legacyBool, amount, currency, days, description, labels = RFI_IMPACT_LEVEL_LABELS,
+  title, level, amount, currency, days, description, labels = RFI_IMPACT_LEVEL_LABELS,
 }: {
   title: string;
   level?: 'no' | 'yes' | 'potential' | 'tbd';
-  legacyBool?: boolean;
   amount?: number;
   currency?: string;
   days?: number;
@@ -1168,10 +1165,7 @@ function ImpactSummary({
   // to pass anything.
   labels?: Record<'no' | 'yes' | 'potential' | 'tbd', string>;
 }) {
-  // Falls back to the legacy boolean when the 4-state level field is absent
-  // (RFIs created before this field existed): same precedence rfis.service.ts
-  // itself uses server-side.
-  const effectiveLevel = level ?? (legacyBool ? 'yes' : 'no');
+  const effectiveLevel = level ?? 'no';
   const showDetails = effectiveLevel !== 'no';
   return (
     <div>

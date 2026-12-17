@@ -479,12 +479,9 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
   spacerRow(sheet);
 
   // Full 4-state impact detail (level + amount/currency or days +
-  // description), not just a Yes/No boolean; matches RfiDetailPage's own
-  // ImpactSummary/ImpactEditor exactly. Falls back to the legacy boolean
-  // for RFIs created before the level field existed, same precedence
-  // rfis.service.ts itself uses server-side.
-  const costLevel: RfiImpactLevel = rfi.costImpactLevel ?? (rfi.costImpact ? 'yes' : 'no');
-  const timeLevel: RfiImpactLevel = rfi.timeImpactLevel ?? (rfi.timeImpact ? 'yes' : 'no');
+  // description), matching RfiDetailPage's ImpactSummary/ImpactEditor.
+  const costLevel: RfiImpactLevel = rfi.costImpactLevel;
+  const timeLevel: RfiImpactLevel = rfi.timeImpactLevel;
   sectionRow(sheet, 'IMPACT OF REPLY');
   fieldRow(sheet, 'Cost Impact', RFI_IMPACT_LEVEL_LABELS[costLevel]);
   if (rfi.costImpactAmount != null) {
