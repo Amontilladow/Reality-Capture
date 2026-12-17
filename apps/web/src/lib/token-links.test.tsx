@@ -6,9 +6,9 @@ import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig }
 import { http } from './api';
 import { useAuthStore } from '../store/auth.store';
 import { useSessionBootstrap } from './use-session-bootstrap';
-import RfiExternalPage from '../pages/RfiExternalPage';
-import ProgressReportExternalPage from '../pages/ProgressReportExternalPage';
-import DocumentExternalPage from '../pages/DocumentExternalPage';
+import RfiExternalPage from '../pages/external/RfiExternalPage';
+import ProgressReportExternalPage from '../pages/external/ProgressReportExternalPage';
+import DocumentExternalPage from '../pages/external/DocumentExternalPage';
 
 // Regression: the three share-token pages (valid, expired/revoked, invalid
 // token) behave exactly as before, and none of them triggers the silent

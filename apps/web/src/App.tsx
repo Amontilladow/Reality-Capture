@@ -29,46 +29,46 @@ const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
 const SelfSignup = lazy(() => import('./pages/auth/SelfSignup'));
 const RegisterCompany = lazy(() => import('./pages/auth/RegisterCompany'));
 const PendingApproval = lazy(() => import('./pages/PendingApproval'));
-const RfiExternalPage = lazy(() => import('./pages/RfiExternalPage'));
-const QrLinkPage = lazy(() => import('./pages/QrLinkPage'));
-const ProgressReportExternalPage = lazy(() => import('./pages/ProgressReportExternalPage'));
-const DocumentExternalPage = lazy(() => import('./pages/DocumentExternalPage'));
-const SharePage = lazy(() => import('./pages/SharePage'));
+const RfiExternalPage = lazy(() => import('./pages/external/RfiExternalPage'));
+const QrLinkPage = lazy(() => import('./pages/external/QrLinkPage'));
+const ProgressReportExternalPage = lazy(() => import('./pages/external/ProgressReportExternalPage'));
+const DocumentExternalPage = lazy(() => import('./pages/external/DocumentExternalPage'));
+const SharePage = lazy(() => import('./pages/documents/SharePage'));
 
-const ProjectList = lazy(() => import('./pages/ProjectList'));
-const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
-const IssuesPage = lazy(() => import('./pages/IssuesPage'));
-const RfisLandingPage = lazy(() => import('./pages/RfisLandingPage'));
-const RfisPage = lazy(() => import('./pages/RfisPage'));
-const RfiDetailPage = lazy(() => import('./pages/RfiDetailPage'));
-const SnaggingPage = lazy(() => import('./pages/SnaggingPage'));
-const SubmittalsPage = lazy(() => import('./pages/SubmittalsPage'));
-const DocumentsPage = lazy(() => import('./pages/DocumentsPage'));
-const TransmittalsPage = lazy(() => import('./pages/TransmittalsPage'));
-const QaInspectionsPage = lazy(() => import('./pages/QaInspectionsPage'));
-const QaqcLandingPage = lazy(() => import('./pages/QaqcLandingPage'));
-const QaqcListPage = lazy(() => import('./pages/QaqcListPage'));
-const QaqcDetailPage = lazy(() => import('./pages/QaqcDetailPage'));
-const ProgressReportPage = lazy(() => import('./pages/ProgressReportPage'));
+const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
+const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'));
+const IssuesPage = lazy(() => import('./pages/issues/IssuesPage'));
+const RfisLandingPage = lazy(() => import('./pages/rfis/RfisLandingPage'));
+const RfisPage = lazy(() => import('./pages/rfis/RfisPage'));
+const RfiDetailPage = lazy(() => import('./pages/rfis/RfiDetailPage'));
+const SnaggingPage = lazy(() => import('./pages/issues/SnaggingPage'));
+const SubmittalsPage = lazy(() => import('./pages/documents/SubmittalsPage'));
+const DocumentsPage = lazy(() => import('./pages/documents/DocumentsPage'));
+const TransmittalsPage = lazy(() => import('./pages/documents/TransmittalsPage'));
+const QaInspectionsPage = lazy(() => import('./pages/qaqc/QaInspectionsPage'));
+const QaqcLandingPage = lazy(() => import('./pages/qaqc/QaqcLandingPage'));
+const QaqcListPage = lazy(() => import('./pages/qaqc/QaqcListPage'));
+const QaqcDetailPage = lazy(() => import('./pages/qaqc/QaqcDetailPage'));
+const ProgressReportPage = lazy(() => import('./pages/projects/ProgressReportPage'));
 const AssistantPage = lazy(() => import('./pages/AssistantPage'));
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const RiskPage = lazy(() => import('./pages/RiskPage'));
+const ReportsPage = lazy(() => import('./pages/projects/ReportsPage'));
+const RiskPage = lazy(() => import('./pages/projects/RiskPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
 const MyTasksPage = lazy(() => import('./pages/MyTasksPage'));
 const RequestsPage = lazy(() => import('./pages/RequestsPage'));
-const MyCalendarPage = lazy(() => import('./pages/MyCalendarPage'));
-const SavedItemsPage = lazy(() => import('./pages/SavedItemsPage'));
+const MyCalendarPage = lazy(() => import('./pages/meetings/MyCalendarPage'));
+const SavedItemsPage = lazy(() => import('./pages/documents/SavedItemsPage'));
 const WorkforcePage = lazy(() => import('./pages/WorkforcePage'));
-const DeveloperSettingsPage = lazy(() => import('./pages/DeveloperSettingsPage'));
-const AiSettingsPage = lazy(() => import('./pages/AiSettingsPage'));
-const SharePointIntegrationPage = lazy(() => import('./pages/SharePointIntegrationPage'));
-const EmailSettingsPage = lazy(() => import('./pages/EmailSettingsPage'));
+const DeveloperSettingsPage = lazy(() => import('./pages/settings/DeveloperSettingsPage'));
+const AiSettingsPage = lazy(() => import('./pages/settings/AiSettingsPage'));
+const SharePointIntegrationPage = lazy(() => import('./pages/settings/SharePointIntegrationPage'));
+const EmailSettingsPage = lazy(() => import('./pages/settings/EmailSettingsPage'));
 const MailPage = lazy(() => import('./pages/MailPage'));
-const BuildLensPage = lazy(() => import('./pages/BuildLensPage'));
+const BuildLensPage = lazy(() => import('./pages/captures/BuildLensPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ContactSupportPage = lazy(() => import('./pages/ContactSupportPage'));
-const EngineeringLibraryPage = lazy(() => import('./pages/EngineeringLibraryPage'));
-const PrivateVaultPage = lazy(() => import('./pages/PrivateVaultPage'));
+const EngineeringLibraryPage = lazy(() => import('./pages/documents/EngineeringLibraryPage'));
+const PrivateVaultPage = lazy(() => import('./pages/documents/PrivateVaultPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 // These four pull in the heaviest dependencies in the app (Three.js +
@@ -78,30 +78,30 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 // other route has to download and parse. Confirmed by hand: before this,
 // the single main JS chunk was ~6.9MB (1.33MB gzipped) regardless of which
 // page a user actually landed on first.
-const Viewer360 = lazy(() => import('./pages/Viewer360'));
-const BimModelsPage = lazy(() => import('./pages/BimModelsPage'));
-const BimViewerPage = lazy(() => import('./pages/BimViewerPage'));
-const FloorPlanViewer = lazy(() => import('./pages/FloorPlanViewer'));
+const Viewer360 = lazy(() => import('./pages/captures/Viewer360'));
+const BimModelsPage = lazy(() => import('./pages/bim/BimModelsPage'));
+const BimViewerPage = lazy(() => import('./pages/bim/BimViewerPage'));
+const FloorPlanViewer = lazy(() => import('./pages/captures/FloorPlanViewer'));
 // BuildLensTimelinePage reuses ThreeJsViewer (the same Three.js panorama
 // renderer Viewer360 uses): lazy-loaded for the same bundle-splitting
 // reason as the routes above. The BuildLens landing page has no such
 // dependency and stays a normal eager import.
-const BuildLensTimelinePage = lazy(() => import('./pages/BuildLensTimelinePage'));
+const BuildLensTimelinePage = lazy(() => import('./pages/captures/BuildLensTimelinePage'));
 // "Buildlense Captures" (nav label; route/component keep the original
 // "captures" name) is the camera-location plan-upload-and-pin tool; pulls
 // in pdf.js via DrawingViewer just like FloorPlanViewer, so it's lazy-loaded
 // the same way. Deliberately separate from FloorPlanViewer: Floor Plans is
 // the Issues/Snags pin workflow and stays that way.
-const CapturesPage = lazy(() => import('./pages/CapturesPage'));
+const CapturesPage = lazy(() => import('./pages/captures/CapturesPage'));
 // Site Drawing Hub pulls in pdf.js too (SiteDrawingPdfViewer), same
 // bundle-splitting reason as the routes above.
-const SiteDrawingHubPage = lazy(() => import('./pages/SiteDrawingHubPage'));
+const SiteDrawingHubPage = lazy(() => import('./pages/documents/SiteDrawingHubPage'));
 const GisPrepPage = lazy(() => import('./pages/GisPrepPage'));
-const ScanSharePage = lazy(() => import('./pages/ScanSharePage'));
+const ScanSharePage = lazy(() => import('./pages/external/ScanSharePage'));
 const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
-const MeetingsPage = lazy(() => import('./pages/MeetingsPage'));
-const MeetingDetailPage = lazy(() => import('./pages/MeetingDetailPage'));
-const GuestMeetingPage = lazy(() => import('./pages/GuestMeetingPage'));
+const MeetingsPage = lazy(() => import('./pages/meetings/MeetingsPage'));
+const MeetingDetailPage = lazy(() => import('./pages/meetings/MeetingDetailPage'));
+const GuestMeetingPage = lazy(() => import('./pages/external/GuestMeetingPage'));
 const RemoteDesktopPage = lazy(() => import('./pages/RemoteDesktopPage'));
 
 function RouteLoading() {
