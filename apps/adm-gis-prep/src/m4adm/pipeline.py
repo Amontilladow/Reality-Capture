@@ -16,7 +16,6 @@ import gc
 import json
 import os
 import re
-import subprocess
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -131,7 +130,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                         "checking.", "Conversion fidelity on this installation is validated by the reference test "
                         "(DWG vs AutoCAD DXF of the same drawing); keep the original DWG as the master.",
                         severity=Severity.INFO, converter=conversion)
-            except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+            except RuntimeError as exc:
                 col.add("M4-IN-001", f"DWG conversion failed: {exc}",
                         "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF) and upload the DXF.",
                         blocking=True)

@@ -177,7 +177,20 @@ class DWGConverter:
                               text=True, timeout=600, check=False)
 
     def to_dxf(self, dwg: Path, work_dir: Path) -> Path:
-        """Convert one DWG into a DXF inside work_dir. Raises RuntimeError with the converter's output."""
+        """Convert one DWG into a DXF inside work_dir. Raises RuntimeError with the converter's output.
+
+        Every failure, including a converter timeout or a converter that cannot be started, is raised as
+        RuntimeError so callers can report one rejected file instead of aborting the whole job.
+        """
+        try:
+            return self._to_dxf(dwg, work_dir)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"{self.describe()} timed out after {int(exc.timeout)} s. "
+                               "Save the drawing as DXF in AutoCAD and upload the DXF instead.") from exc
+        except OSError as exc:
+            raise RuntimeError(f"{self.describe()} could not be run: {exc}") from exc
+
+    def _to_dxf(self, dwg: Path, work_dir: Path) -> Path:
         if self.status() == STATUS_UNAVAILABLE:
             raise RuntimeError("no DWG converter installed (ODA File Converter or LibreDWG dwg2dxf)")
         work_dir = Path(work_dir)
