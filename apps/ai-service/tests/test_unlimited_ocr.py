@@ -4,7 +4,6 @@ import json
 import httpx
 import numpy as np
 import pytest
-
 from app.config import Settings
 from app.services import ocr_chain, unlimited_ocr
 from app.services.drawing_vision import TextRun
@@ -73,7 +72,9 @@ def test_large_images_are_shrunk_before_sending(monkeypatch):
     seen = {}
     _enable(monkeypatch, lambda request: (seen.update(body=json.loads(request.content)), httpx.Response(200, json={'choices': [{'message': {'content': 'x'}}]}))[1], unlimited_ocr_max_edge_px=500)
     unlimited_ocr.unlimited_whole_page_ocr(np.full((3000, 4000), 255, dtype=np.uint8))
-    import base64, io
+    import base64
+    import io
+
     from PIL import Image
     url = seen['body']['messages'][0]['content'][0]['image_url']['url']
     img = Image.open(io.BytesIO(base64.b64decode(url.split(',', 1)[1])))
@@ -116,3 +117,13 @@ def test_whole_page_chain_falls_through_too(monkeypatch):
     monkeypatch.setattr(ocr_chain, 'indra_whole_page_ocr', lambda g: ('', 0.0))
     monkeypatch.setattr(ocr_chain, 'unlimited_whole_page_ocr', lambda g: ('PAGE TEXT', 50.0))
     assert ocr_chain.deep_whole_page_ocr(GRAY) == ('PAGE TEXT', 50.0)
+
+
+def test_whole_page_confidence_uses_the_0_to_1_scale_of_the_whole_page_contract(monkeypatch):
+    # Indra and Tesseract whole-page results are 0-1; text runs stay 0-100.
+    _enable(monkeypatch, lambda request: httpx.Response(200, json={'choices': [{'message': {'content': 'NOTE 1'}}]}))
+    text, conf = unlimited_ocr.unlimited_whole_page_ocr(GRAY)
+    assert text == 'NOTE 1'
+    assert 0.0 <= conf <= 1.0
+    runs = unlimited_ocr.unlimited_ocr_cropped_image(GRAY, 0, 0)
+    assert all(r.conf == 50.0 for r in runs)

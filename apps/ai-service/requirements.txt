@@ -56,5 +56,4 @@ opencv-python-headless==4.10.0.84
 # production, the same licensing diligence already done for pypdfium2
 # vs PyMuPDF above.
 indra-ocr==1.2.0
-python-docx==1.1.2
 numpy==1.26.4

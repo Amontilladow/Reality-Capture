@@ -29,7 +29,10 @@ from app.services.drawing_vision import TextRun
 
 logger = logging.getLogger(__name__)
 
-NEUTRAL_CONFIDENCE = 50.0
+# The model reports no confidence. Text runs use this module's 0-100 scale; the whole-page
+# contract (whole_page_ocr, indra_whole_page_ocr) returns 0-1.
+NEUTRAL_RUN_CONFIDENCE = 50.0
+NEUTRAL_PAGE_CONFIDENCE = 0.5
 
 
 def _settings() -> Settings:
@@ -92,11 +95,11 @@ def unlimited_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_
     height, width = gray_crop.shape[:2]
     row = max(1, height // len(lines))
     return [
-        TextRun(text=ln, left=offset_left, top=offset_top + i * row, width=width, height=row, conf=NEUTRAL_CONFIDENCE, method='ocr')
+        TextRun(text=ln, left=offset_left, top=offset_top + i * row, width=width, height=row, conf=NEUTRAL_RUN_CONFIDENCE, method='ocr')
         for i, ln in enumerate(lines)
     ]
 
 
 def unlimited_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
     text = _read_text(gray)
-    return (text, NEUTRAL_CONFIDENCE) if text else ('', 0.0)
+    return (text, NEUTRAL_PAGE_CONFIDENCE) if text else ('', 0.0)

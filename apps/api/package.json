@@ -9,7 +9,6 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node -r ts-node/register src/database/run-migrations.ts",
@@ -72,8 +71,7 @@
     "socket.io": "^4.8.1",
     "stripe": "^15.7.0",
     "web-push": "3.6.7",
-    "yauzl": "^3.4.0",
-    "zod": "^3.23.0"
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.3.2",
