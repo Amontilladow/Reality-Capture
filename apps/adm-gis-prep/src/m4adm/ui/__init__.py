@@ -20,7 +20,10 @@ from m4adm.audit import AuditLog
 from m4adm.convert import convert
 from m4adm.convert.settings import ConversionSettings
 from m4adm.io import sha256_file
-from m4adm.jobs import JOB_ID_RE, attach_official_qc, export_package, job_dir, list_jobs, load_report, official_qc_status
+from m4adm.jobs import (
+    attach_official_qc, conversion_job_dir, export_package, job_dir, list_conversions, list_jobs, load_conversion_report,
+    load_report, official_qc_status,
+)
 from m4adm.mapping import EXCLUDE
 from m4adm.models import JobSettings
 from m4adm.pipeline import prepare
@@ -273,21 +276,10 @@ def create_app(workspace: Path) -> FastAPI:
 
     # ------------------------------------------------------------------ floor plan -> DRM BDMS draft (conversion)
     def conversion_dir(job_id: str) -> Path:
-        if not JOB_ID_RE.fullmatch(job_id) or not (jobs_root / job_id / "conversion_report.json").exists():
-            raise HTTPException(404, f"conversion {job_id} not found or not complete")
-        return jobs_root / job_id
-
-    def list_conversions(limit: int = 15) -> list[dict]:
-        out = []
-        for d in sorted((p for p in jobs_root.iterdir() if JOB_ID_RE.fullmatch(p.name)), reverse=True):
-            f = d / "conversion_report.json"
-            if f.exists():
-                r = json.loads(f.read_text(encoding="utf-8"))
-                out.append({"job_id": d.name, "status": r["status"], "source": r["source"]["name"],
-                            "output": (r.get("output") or {}).get("path")})
-                if len(out) >= limit:
-                    break
-        return out
+        try:
+            return conversion_job_dir(jobs_root, job_id)
+        except (ValueError, FileNotFoundError):
+            raise HTTPException(404, f"conversion {job_id} not found or not complete") from None
 
     bdms = manifests["bdms_building"]
 
@@ -295,7 +287,7 @@ def create_app(workspace: Path) -> FastAPI:
     def convert_form(request: Request, error: str | None = None):
         dwg = DWGConverter.from_env()
         return TEMPLATES.TemplateResponse(request, "convert.html", ctx(
-            request, error=error, uploads=uploaded_files(), conversions=list_conversions(),
+            request, error=error, uploads=uploaded_files(), conversions=list_conversions(jobs_root),
             usage_categories=bdms.domains["usage_category_type"], usage_types=bdms.domains["usage_type"],
             saved=load_saved(), unit_types=bdms.domains["unit_type"], unit_usage_types=_unit_usage_terms(bdms), unit_classifications=bdms.domains["unit_classification_suggested"],
             drawing_types=bdms.domains["drawing_type"], dwg_ready=dwg.status() != STATUS_UNAVAILABLE,
@@ -366,7 +358,7 @@ def create_app(workspace: Path) -> FastAPI:
     @app.get("/conversions/{job_id}", response_class=HTMLResponse)
     def show_conversion(request: Request, job_id: str):
         d = conversion_dir(job_id)
-        r = json.loads((d / "conversion_report.json").read_text(encoding="utf-8"))
+        r = load_conversion_report(d)
         outputs = sorted(p.name for p in (d / "output").glob("*")) if (d / "output").exists() else []
         return TEMPLATES.TemplateResponse(request, "conversion.html", ctx(
             request, r=r, job_id=job_id, outputs=outputs, has_preview=(d / "preview.svg").exists(),
@@ -394,7 +386,7 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.get("/api/jobs/{job_id}")
     def api_job(job_id: str):
-        return json.loads((get_job(job_id) / "qc_report.json").read_text(encoding="utf-8"))
+        return load_report(get_job(job_id))
 
     return app
 

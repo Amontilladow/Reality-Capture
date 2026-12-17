@@ -8,7 +8,6 @@ centroid residuals of the alignment, and attribute agreement for SpaceUsage.
 """
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from shapely.affinity import affine_transform
 from shapely.geometry import Point, Polygon
 
 from m4adm.crs import fit_similarity
+from m4adm.jobs import load_conversion_report
 
 
 def _norm(name: str) -> str:
@@ -42,7 +42,7 @@ def _reference(path: Path) -> tuple[dict[str, int], list[tuple[str, Polygon]]]:
 
 
 def compare(conversion_dir: Path, reference_dxf: Path) -> dict:
-    rep = json.loads((Path(conversion_dir) / "conversion_report.json").read_text(encoding="utf-8"))
+    rep = load_conversion_report(conversion_dir)
     gen_counts: dict[str, int] = {}
     gen_spaces = []
     for f in rep["features"]:
