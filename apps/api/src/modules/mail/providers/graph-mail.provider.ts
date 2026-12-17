@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import type { HttpService } from '@nestjs/axios';
-import { firstValueFrom } from 'rxjs';
+import { requestJson } from '../../../common/http/request-json';
 import type {
   ComposeInput, ListMessagesParams, MailAddress, MailAttachmentContent, MailFolder, MailFolderRole,
   MailMessageDetail, MailMessagePage, MailMessageSummary, MailProvider,
@@ -26,15 +25,14 @@ const addrs = (l?: GAddr[]): MailAddress[] => (l ?? []).map(addr).filter((x): x 
 const recips = (l: string[]) => l.map((address) => ({ emailAddress: { address } }));
 
 export class GraphMailProvider implements MailProvider {
-  constructor(private readonly http: HttpService, private readonly token: string) {}
+  constructor(private readonly token: string) {}
 
   private headers(extra: Record<string, string> = {}) { return { Authorization: `Bearer ${this.token}`, ...extra }; }
-  private async get<T>(url: string, extra: Record<string, string> = {}): Promise<T> {
-    return (await firstValueFrom(this.http.get<T>(url, { headers: this.headers(extra), timeout: 20_000 }))).data;
+  private get<T>(url: string, extra: Record<string, string> = {}): Promise<T> {
+    return requestJson<T>(url, { method: 'GET', headers: this.headers(extra), timeoutMs: 20_000 });
   }
-  private async send_<T = unknown>(method: 'post' | 'patch' | 'delete', url: string, body?: unknown): Promise<T> {
-    const r = await firstValueFrom(this.http.request<T>({ method, url, data: body, headers: this.headers({ 'Content-Type': 'application/json' }), timeout: 30_000 }));
-    return r.data;
+  private send_<T = unknown>(method: 'POST' | 'PATCH' | 'DELETE', url: string, body?: unknown): Promise<T> {
+    return requestJson<T>(url, { method, body, headers: this.headers(), timeoutMs: 30_000 });
   }
 
   async listFolders(): Promise<MailFolder[]> {
@@ -100,10 +98,10 @@ export class GraphMailProvider implements MailProvider {
     return { name: a.name ?? 'attachment', contentType: a.contentType ?? 'application/octet-stream', content: Buffer.from(a.contentBytes, 'base64') };
   }
 
-  async setRead(id: string, isRead: boolean): Promise<void> { await this.send_('patch', `${GRAPH}/me/messages/${encodeURIComponent(id)}`, { isRead }); }
-  async setStarred(id: string, s: boolean): Promise<void> { await this.send_('patch', `${GRAPH}/me/messages/${encodeURIComponent(id)}`, { flag: { flagStatus: s ? 'flagged' : 'notFlagged' } }); }
-  async archive(id: string): Promise<void> { await this.send_('post', `${GRAPH}/me/messages/${encodeURIComponent(id)}/move`, { destinationId: 'archive' }); }
-  async trash(id: string): Promise<void> { await this.send_('post', `${GRAPH}/me/messages/${encodeURIComponent(id)}/move`, { destinationId: 'deleteditems' }); }
+  async setRead(id: string, isRead: boolean): Promise<void> { await this.send_('PATCH', `${GRAPH}/me/messages/${encodeURIComponent(id)}`, { isRead }); }
+  async setStarred(id: string, s: boolean): Promise<void> { await this.send_('PATCH', `${GRAPH}/me/messages/${encodeURIComponent(id)}`, { flag: { flagStatus: s ? 'flagged' : 'notFlagged' } }); }
+  async archive(id: string): Promise<void> { await this.send_('POST', `${GRAPH}/me/messages/${encodeURIComponent(id)}/move`, { destinationId: 'archive' }); }
+  async trash(id: string): Promise<void> { await this.send_('POST', `${GRAPH}/me/messages/${encodeURIComponent(id)}/move`, { destinationId: 'deleteditems' }); }
 
   private payload(i: ComposeInput) {
     return {
@@ -118,14 +116,14 @@ export class GraphMailProvider implements MailProvider {
     let draftId: string;
     if (i.inReplyTo) {
       const op = i.inReplyTo.mode === 'forward' ? 'createForward' : i.inReplyTo.mode === 'replyAll' ? 'createReplyAll' : 'createReply';
-      const d = await this.send_<{ id: string }>('post', `${GRAPH}/me/messages/${encodeURIComponent(i.inReplyTo.messageId)}/${op}`, {});
+      const d = await this.send_<{ id: string }>('POST', `${GRAPH}/me/messages/${encodeURIComponent(i.inReplyTo.messageId)}/${op}`, {});
       draftId = d.id;
-      await this.send_('patch', `${GRAPH}/me/messages/${draftId}`, this.payload(i));
+      await this.send_('PATCH', `${GRAPH}/me/messages/${draftId}`, this.payload(i));
     } else {
-      draftId = (await this.send_<{ id: string }>('post', `${GRAPH}/me/messages`, this.payload(i))).id;
+      draftId = (await this.send_<{ id: string }>('POST', `${GRAPH}/me/messages`, this.payload(i))).id;
     }
     for (const a of i.attachments) {
-      await this.send_('post', `${GRAPH}/me/messages/${draftId}/attachments`, {
+      await this.send_('POST', `${GRAPH}/me/messages/${draftId}/attachments`, {
         '@odata.type': '#microsoft.graph.fileAttachment', name: a.filename, contentType: a.contentType, contentBytes: a.content.toString('base64'),
       });
     }
@@ -134,7 +132,7 @@ export class GraphMailProvider implements MailProvider {
 
   async send(i: ComposeInput): Promise<void> {
     const id = await this.buildDraft(i);
-    await this.send_('post', `${GRAPH}/me/messages/${id}/send`, {});
+    await this.send_('POST', `${GRAPH}/me/messages/${id}/send`, {});
   }
 
   async saveDraft(i: ComposeInput): Promise<{ draftId: string }> { return { draftId: await this.buildDraft(i) }; }

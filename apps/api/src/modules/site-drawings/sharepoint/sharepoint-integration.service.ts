@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AxiosError } from 'axios';
+import { HttpRequestError } from '../../../common/http/request-json';
 import { DatabaseService } from '../../../database/database.service';
 import { SharePointGraphClient } from '../adapters/sharepoint-graph-client';
 import type { SharePointIntegrationConfig, SharePointProjectSiteConfig } from '../adapters/sharepoint-integration-config.types';
@@ -169,12 +169,12 @@ export class SharePointIntegrationService {
 
 
   private describeGraphError(err: unknown): string {
-    if (err instanceof AxiosError) {
-      const status = err.response?.status;
+    if (err instanceof HttpRequestError) {
+      const status = err.status;
       if (status === 400 || status === 401) return 'the tenant ID was not recognized, or this app has not been granted access there yet.';
       if (status === 403) return 'access was denied -- the Sites.Selected permission may not be granted for this site yet.';
       if (status === 404) return 'the site or drive could not be found.';
-      return `the request failed (HTTP ${status ?? 'unknown'}).`;
+      return `the request failed (HTTP ${status}).`;
     }
     return err instanceof Error ? err.message : 'an unknown error occurred.';
   }

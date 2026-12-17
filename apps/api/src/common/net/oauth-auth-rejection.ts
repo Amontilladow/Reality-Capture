@@ -5,8 +5,8 @@
 //
 // Google and Microsoft token endpoints both answer a dead refresh token with
 // HTTP 400 and an OAuth error code in the JSON body ({"error":"invalid_grant"});
-// axios's own message is only "Request failed with status code 400", so the
-// body has to be read. Graph/Gmail API calls with a bad access token give 401.
+// the error message alone does not carry it, so the parsed body (exposed by
+// HttpRequestError.response) has to be read. Graph/Gmail API calls with a bad access token give 401.
 // IMAP login failures surface as EAUTH / authenticationFailed.
 const REAUTH_CODES = new Set(['invalid_grant', 'interaction_required', 'consent_required']);
 

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
 import { BullModule } from '@nestjs/bull';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingsController } from './site-drawings.controller';
@@ -29,7 +28,6 @@ import { DrawingEventsAdminController } from './notifications/drawing-events-adm
 // module.
 @Module({
   imports: [
-    HttpModule,
     AiClientModule,
     NotificationsModule,
     BullModule.registerQueue({

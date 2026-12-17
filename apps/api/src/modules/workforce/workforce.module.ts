@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
 import { CryptoModule } from '../../common/crypto/crypto.module';
 import { DevicesController } from './devices/devices.controller';
 import { DevicesService } from './devices/devices.service';
@@ -29,7 +28,7 @@ import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-c
 import { CalDavClient } from './calendar-integration/caldav-client';
 
 @Module({
-  imports: [HttpModule, CryptoModule],
+  imports: [CryptoModule],
   controllers: [
     DevicesController,
     ApplicationsController,

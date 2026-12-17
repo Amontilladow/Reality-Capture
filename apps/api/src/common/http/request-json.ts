@@ -1,10 +1,8 @@
 /**
  * Outbound HTTP rule for apps/api: use native fetch, with a timeout, through
  * these helpers for JSON and form calls (or fetch directly for byte downloads
- * and multipart uploads, always with AbortSignal.timeout). @nestjs/axios
- * HttpService remains only in the Google clients, the Mail Centre Graph
- * provider and SharePoint until they are migrated; do not add new
- * HttpService callers.
+ * and multipart uploads, always with AbortSignal.timeout). apps/api has no
+ * axios dependency; do not add one.
  */
 export class HttpRequestError extends Error {
   constructor(readonly status: number, readonly url: string, readonly body: string) {

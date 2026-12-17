@@ -1,5 +1,4 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
 import { MailAccountsService, type OwnedAccount } from './mail-accounts.service';
 import { MailMicrosoftClient } from './mail-microsoft.client';
 import { GraphMailProvider } from './providers/graph-mail.provider';
@@ -14,7 +13,6 @@ export class MailService {
   constructor(
     private readonly accounts: MailAccountsService,
     private readonly ms: MailMicrosoftClient,
-    private readonly http: HttpService,
   ) {}
 
   private async accessToken(companyId: string, userId: string, a: OwnedAccount): Promise<string> {
@@ -35,7 +33,7 @@ export class MailService {
     const account = await this.accounts.getOwned(companyId, userId, accountId);
     try {
       const provider: MailProvider = account.provider === 'microsoft'
-        ? new GraphMailProvider(this.http, await this.accessToken(companyId, userId, account))
+        ? new GraphMailProvider(await this.accessToken(companyId, userId, account))
         : new ImapMailProvider(account.config as ImapAccountConfig, account.email, account.secret);
       const result = await fn(provider);
       await this.accounts.touch(companyId, userId, accountId).catch(() => undefined);

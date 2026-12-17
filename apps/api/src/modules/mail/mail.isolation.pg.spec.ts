@@ -2,10 +2,8 @@
 import { CanActivate, ExecutionContext, INestApplication, Injectable, Module, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { HttpService } from '@nestjs/axios';
 import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'net';
-import { of } from 'rxjs';
 import postgres from 'postgres';
 import { int8AsNumber } from '../../database/database.module';
 import { DatabaseService } from '../../database/database.service';
@@ -50,23 +48,26 @@ const ROLES: Record<string, string> = { [U_CA]: 'company_admin' };
 
 const graphCalls: Array<{ token: string; method: string; url: string }> = [];
 
-const fakeHttp = {
-  get: jest.fn((url: string, opts: any) => {
-    const token = String(opts?.headers?.Authorization).replace('Bearer ', '');
-    graphCalls.push({ token, method: 'get', url });
-    if (/\/me\/mailFolders\?/.test(url)) return of({ data: { value: [{ id: 'f1', displayName: 'Inbox', unreadItemCount: 1, totalItemCount: 2 }] } });
-    if (/\/me\/mailFolders\/[a-z]+\?/.test(url)) return of({ data: { id: 'f1' } });
-    if (/\/attachments\//.test(url)) return of({ data: { name: 'a.txt', contentType: 'text/plain', contentBytes: Buffer.from(`secret-of:${token}`).toString('base64') } });
-    if (/\/messages\?/.test(url)) return of({ data: { value: [{ id: `m-${token}`, subject: `mailbox-of:${token}`, receivedDateTime: '2026-01-01T00:00:00Z', isRead: false }] } });
-    if (/\/me\/messages\//.test(url)) return of({ data: { id: 'm1', subject: `mailbox-of:${token}`, body: { contentType: 'text', content: `body-of:${token}` }, attachments: [] } });
-    return of({ data: {} });
-  }),
-  request: jest.fn((cfg: any) => {
-    const token = String(cfg?.headers?.Authorization).replace('Bearer ', '');
-    graphCalls.push({ token, method: cfg.method, url: cfg.url });
-    return of({ data: { id: 'draft-1' } });
-  }),
-};
+// Graph calls are answered here; every other fetch (the test's own HTTP
+// requests to the app under test) goes to the real network stack.
+const realFetch = global.fetch;
+const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+function fakeGraph(url: string, init: RequestInit = {}): Response {
+  const token = String((init.headers as Record<string, string>)?.Authorization).replace('Bearer ', '');
+  const method = (init.method ?? 'GET').toLowerCase();
+  graphCalls.push({ token, method, url });
+  if (method !== 'get') return json({ id: 'draft-1' });
+  if (/\/me\/mailFolders\?/.test(url)) return json({ value: [{ id: 'f1', displayName: 'Inbox', unreadItemCount: 1, totalItemCount: 2 }] });
+  if (/\/me\/mailFolders\/[a-z]+\?/.test(url)) return json({ id: 'f1' });
+  if (/\/attachments\//.test(url)) return json({ name: 'a.txt', contentType: 'text/plain', contentBytes: Buffer.from(`secret-of:${token}`).toString('base64') });
+  if (/\/messages\?/.test(url)) return json({ value: [{ id: `m-${token}`, subject: `mailbox-of:${token}`, receivedDateTime: '2026-01-01T00:00:00Z', isRead: false }] });
+  if (/\/me\/messages\//.test(url)) return json({ id: 'm1', subject: `mailbox-of:${token}`, body: { contentType: 'text', content: `body-of:${token}` }, attachments: [] });
+  return json({});
+}
+const fetchSpy = jest.fn((input: string | URL | Request, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  return url.startsWith('https://graph.microsoft.com/') ? Promise.resolve(fakeGraph(url, init)) : realFetch(input, init);
+});
 
 const refreshed = { accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: new Date(Date.now() + 3600_000).toISOString(), scopes: 'Mail.ReadWrite' };
 const fakeMs = { refresh: jest.fn(async () => refreshed), buildAuthorizeUrl: jest.fn(() => 'https://login.example/authorize'), exchangeCode: jest.fn() };
@@ -97,6 +98,7 @@ d('Mail Centre isolation (real Postgres, real HTTP)', () => {
   const ids: Record<string, string> = {};
 
   beforeAll(async () => {
+    global.fetch = fetchSpy as typeof fetch;
     assertDisposable(APP_URL!); assertDisposable(ADMIN_URL!);
     admin = postgres(ADMIN_URL!, { max: 2 });
     sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel, types: { bigint: int8AsNumber } });
@@ -110,7 +112,6 @@ d('Mail Centre isolation (real Postgres, real HTTP)', () => {
         { provide: ConfigService, useValue: fakeConfig },
         { provide: DatabaseService, useValue: db },
         { provide: CredentialEncryptionService, useValue: enc },
-        { provide: HttpService, useValue: fakeHttp },
         { provide: MailMicrosoftClient, useValue: fakeMs },
         MailAccountsService, MailService, MailEnabledGuard, TestAuthGuard,
         { provide: APP_GUARD, useClass: TestAuthGuard },
@@ -127,7 +128,7 @@ d('Mail Centre isolation (real Postgres, real HTTP)', () => {
   });
 
   beforeEach(async () => {
-    graphCalls.length = 0; fakeHttp.get.mockClear(); fakeHttp.request.mockClear(); fakeMs.refresh.mockClear();
+    graphCalls.length = 0; fakeMs.refresh.mockClear();
     cfg['mail.enabled'] = true;
     await admin`TRUNCATE companies CASCADE`;
     await admin`INSERT INTO companies (id,name,slug) VALUES (${CO_A},'Scratch A','scratch-a'),(${CO_B},'Scratch B','scratch-b')`;
@@ -142,7 +143,7 @@ d('Mail Centre isolation (real Postgres, real HTTP)', () => {
     ids.imap = await accounts.create(CO_A, U_A1, { provider: 'imap', email: 'a1@gmail.test', secret: 'imap-password-A1', config: { imapHost: 'imap.example.com', imapPort: 993, smtpHost: 'smtp.example.com', smtpPort: 465, username: 'a1@gmail.test' } });
   });
 
-  afterAll(async () => { await app?.close(); await admin?.end(); await sqlApp?.end(); });
+  afterAll(async () => { global.fetch = realFetch; await app?.close(); await admin?.end(); await sqlApp?.end(); });
 
   const as = (user: string, company: string) => ({ 'x-test-user': user, 'x-test-company': company });
   const A1 = as(U_A1, CO_A), A2 = as(U_A2, CO_A), CA = as(U_CA, CO_A), B1 = as(U_B1, CO_B);

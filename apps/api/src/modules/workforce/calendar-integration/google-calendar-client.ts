@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { requestJson } from '../../../common/http/request-json';
+import { GoogleIdentity } from '../../../common/oauth/google-identity';
 
 export interface OAuthTokens {
   accessToken: string;
@@ -39,71 +39,40 @@ export interface ExternalCalendarEvent {
 // covered (the DB-facing logic, with this client mocked).
 @Injectable()
 export class GoogleCalendarClient {
-  constructor(
-    private readonly http: HttpService,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly config: ConfigService) {}
 
   isConfigured(): boolean {
     return Boolean(this.config.get<string>('googleCalendar.clientId') && this.config.get<string>('googleCalendar.redirectUri'));
   }
 
-  buildAuthorizeUrl(state: string): string {
-    const clientId = this.config.get<string>('googleCalendar.clientId');
-    const redirectUri = this.config.get<string>('googleCalendar.redirectUri');
-    const params = new URLSearchParams({
-      client_id: clientId ?? '',
-      redirect_uri: redirectUri ?? '',
-      response_type: 'code',
-      // Read-only: this integration only ever reads events, never
-      // creates/modifies/deletes anything on the user's calendar.
-      scope: 'https://www.googleapis.com/auth/calendar.readonly',
-      access_type: 'offline', // required to receive a refresh_token
-      prompt: 'consent', // forces a refresh_token on every connect, not just the first ever grant for that Google account
-      state,
+  private get identity(): GoogleIdentity {
+    return new GoogleIdentity({
+      clientId: this.config.get<string>('googleCalendar.clientId') ?? '',
+      clientSecret: this.config.get<string>('googleCalendar.clientSecret') ?? '',
+      redirectUri: this.config.get<string>('googleCalendar.redirectUri') ?? '',
+      scopes: 'https://www.googleapis.com/auth/calendar.readonly',
     });
-    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  }
+
+  buildAuthorizeUrl(state: string): string {
+    return this.identity.authorizeUrl(state);
   }
 
   async exchangeCodeForTokens(code: string): Promise<OAuthTokens> {
-    const clientId = this.config.get<string>('googleCalendar.clientId');
-    const clientSecret = this.config.get<string>('googleCalendar.clientSecret');
-    const redirectUri = this.config.get<string>('googleCalendar.redirectUri');
-
-    const res = await firstValueFrom(this.http.post('https://oauth2.googleapis.com/token', new URLSearchParams({
-      code,
-      client_id: clientId ?? '',
-      client_secret: clientSecret ?? '',
-      redirect_uri: redirectUri ?? '',
-      grant_type: 'authorization_code',
-    }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }));
-
-    return this.toTokens(res.data);
+    return this.toTokens(await this.identity.exchangeCode(code));
   }
 
   async refreshAccessToken(refreshToken: string): Promise<OAuthTokens> {
-    const clientId = this.config.get<string>('googleCalendar.clientId');
-    const clientSecret = this.config.get<string>('googleCalendar.clientSecret');
-
-    const res = await firstValueFrom(this.http.post('https://oauth2.googleapis.com/token', new URLSearchParams({
-      refresh_token: refreshToken,
-      client_id: clientId ?? '',
-      client_secret: clientSecret ?? '',
-      grant_type: 'refresh_token',
-    }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }));
-
-    return this.toTokens(res.data);
+    return this.toTokens(await this.identity.refresh(refreshToken));
   }
 
   async listEvents(accessToken: string, timeMin: string, timeMax: string): Promise<CalendarEventSummary[]> {
     const params = new URLSearchParams({
       timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime',
     });
-    const res = await firstValueFrom(this.http.get(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    }));
+    const res = await this.getEvents(accessToken, params);
 
-    const items = (res.data.items ?? []) as Array<{ id: string; summary?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } }>;
+    const items = (res.items ?? []) as Array<{ id: string; summary?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } }>;
     return items
       .filter((item) => item.start?.dateTime && item.end?.dateTime) // skip all-day events: they have `date`, not `dateTime`, and no meaningful start/end time to track
       .map((item) => ({
@@ -117,10 +86,8 @@ export class GoogleCalendarClient {
   /** Every event (all-day included) overlapping [timeMin, timeMax). */
   async listEventsInRange(accessToken: string, timeMin: string, timeMax: string): Promise<ExternalCalendarEvent[]> {
     const params = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
-    const res = await firstValueFrom(this.http.get(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    }));
-    const items = (res.data.items ?? []) as Array<{
+    const res = await this.getEvents(accessToken, params);
+    const items = (res.items ?? []) as Array<{
       id: string; summary?: string; status?: string; htmlLink?: string; location?: string;
       start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string };
     }>;
@@ -135,6 +102,12 @@ export class GoogleCalendarClient {
         url: e.htmlLink ?? null,
         location: e.location ?? null,
       }));
+  }
+
+  private getEvents(accessToken: string, params: URLSearchParams): Promise<{ items?: unknown[] }> {
+    return requestJson(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`, {
+      method: 'GET', headers: { Authorization: `Bearer ${accessToken}` }, timeoutMs: 15_000,
+    });
   }
 
   private toTokens(data: { access_token: string; refresh_token?: string; expires_in: number }): OAuthTokens {
