@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { MarketingLayout } from '../../marketing/MarketingLayout';
-import { usePageMeta } from '../../marketing/usePageMeta';
-import { MARKETING_PAGES } from '../../marketing/pages';
+import { MarketingLayout } from '../MarketingLayout';
+import { usePageMeta } from '../usePageMeta';
+import { MARKETING_PAGES } from '../page-registry';
 
 export interface ModulePoint { name: string; body: string }
 export interface ModuleLink { to: string; label: string }

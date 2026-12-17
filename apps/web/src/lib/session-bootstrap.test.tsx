@@ -11,7 +11,7 @@ vi.mock('./api', () => ({
 }));
 
 import { bootstrapSession } from './api';
-import { MARKETING_PAGES, publishedPages } from '../marketing/pages';
+import { MARKETING_PAGES, publishedPages } from '../marketing/page-registry';
 import { USER_KEY, useAuthStore } from '../store/auth.store';
 import { hasSessionHint, isPublicMarketingPath, isTokenLinkPath, shouldBootstrapSession, shouldCollectTelemetry } from './session-bootstrap';
 import { useSessionBootstrap } from './use-session-bootstrap';

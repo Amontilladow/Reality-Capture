@@ -1,13 +1,13 @@
-import { MarketingLayout } from '../../marketing/MarketingLayout';
-import { usePageMeta } from '../../marketing/usePageMeta';
-import { MARKETING_PAGES } from '../../marketing/pages';
-import { COMPANY, placeholder } from '../../marketing/company';
+import { MarketingLayout } from '../MarketingLayout';
+import { usePageMeta } from '../usePageMeta';
+import { MARKETING_PAGES } from '../page-registry';
+import { COMPANY, placeholder } from '../company';
 
 const PAGE = MARKETING_PAGES.find((p) => p.path === '/about')!;
 
 // DRAFT. noindex, not in the sitemap, not linked from anywhere. Becomes a
 // public page only after the owner supplies and approves the official
-// details in marketing/company.ts and flips `indexable` in marketing/pages.ts.
+// details in marketing/company.ts and flips `indexable` in marketing/page-registry.ts.
 export default function AboutPage() {
   usePageMeta(PAGE);
   return (

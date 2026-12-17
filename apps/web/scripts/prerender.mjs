@@ -1,7 +1,7 @@
 // Post-build step: turns the Vite SPA build into a crawlable static site.
 //
 //   dist/index.html           prerendered home page (indexable)
-//   dist/product/index.html   prerendered public page(s) from src/marketing/pages.ts
+//   dist/product/index.html   prerendered public page(s) from src/marketing/page-registry.ts
 //   dist/app-shell.html       noindex SPA shell, served for every private route
 //   dist/404.html             real 404 page (Render serves it with status 404)
 //   dist/robots.txt           generated from the page registry

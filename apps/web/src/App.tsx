@@ -16,13 +16,13 @@ import { useAuthStore } from './store/auth.store';
 // lazily-loaded chunk: a user downloads only the pages they open.
 import PublicLandingPage from './pages/PublicLandingPage';
 import Login from './pages/auth/Login';
-const ProductPage = lazy(() => import('./pages/marketing/ProductPage'));
-const RealityCapturePage = lazy(() => import('./pages/marketing/RealityCapturePage'));
-const ResourcesPage = lazy(() => import('./pages/marketing/ResourcesPage'));
-const EngineeringOperationsPlatformArticle = lazy(() => import('./pages/marketing/EngineeringOperationsPlatformArticle'));
-const DrawingManagementPage = lazy(() => import('./pages/marketing/DrawingManagementPage'));
-const BimCoordinationPage = lazy(() => import('./pages/marketing/BimCoordinationPage'));
-const ConstructionProjectManagementPage = lazy(() => import('./pages/marketing/ConstructionProjectManagementPage'));
+const ProductPage = lazy(() => import('./marketing/pages/ProductPage'));
+const RealityCapturePage = lazy(() => import('./marketing/pages/RealityCapturePage'));
+const ResourcesPage = lazy(() => import('./marketing/pages/ResourcesPage'));
+const EngineeringOperationsPlatformArticle = lazy(() => import('./marketing/pages/EngineeringOperationsPlatformArticle'));
+const DrawingManagementPage = lazy(() => import('./marketing/pages/DrawingManagementPage'));
+const BimCoordinationPage = lazy(() => import('./marketing/pages/BimCoordinationPage'));
+const ConstructionProjectManagementPage = lazy(() => import('./marketing/pages/ConstructionProjectManagementPage'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
@@ -146,7 +146,7 @@ export default function App() {
   return (
     <Suspense fallback={<RouteLoading />}>
       <Routes>
-        {/* Public marketing pages (prerendered at build time; registry in marketing/pages.ts) */}
+        {/* Public marketing pages (prerendered at build time; registry in marketing/page-registry.ts) */}
         <Route path="/product" element={<ProductPage />} />
         <Route path="/product/reality-capture" element={<RealityCapturePage />} />
         <Route path="/resources" element={<ResourcesPage />} />

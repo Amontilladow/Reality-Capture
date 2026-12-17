@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MARKETING_PAGES, publishedPages } from './pages';
+import { MARKETING_PAGES, publishedPages } from './page-registry';
 import { PRIVATE_PREFIXES } from './seo';
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, rel), 'utf8');
