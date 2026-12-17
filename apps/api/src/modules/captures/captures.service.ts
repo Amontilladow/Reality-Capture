@@ -265,8 +265,8 @@ export class CapturesService {
       return {
         ...row,
         renditions: rends?.map(r => ({ ...r, url: urlMap.get(r.key) })),
-        thumbnailUrl: (rends?.find(r => r.type === 'thumbnail_sm') ? urlMap.get(rends.find(r => r.type === 'thumbnail_sm')!.key) : undefined) ?? originalUrl,
-        previewUrl: (rends?.find(r => r.type === 'preview') ? urlMap.get(rends.find(r => r.type === 'preview')!.key) : undefined) ?? originalUrl,
+        thumbnailUrl: renditionUrl(rends, 'thumbnail_sm', urlMap) ?? originalUrl,
+        previewUrl: renditionUrl(rends, 'preview', urlMap) ?? originalUrl,
       };
     });
 
@@ -315,14 +315,14 @@ export class CapturesService {
       ...capture,
       originalUrl: urlMap.get(capture.originalKey as string),
       renditions: rends?.map(r => ({ ...r, url: urlMap.get(r.key) })),
-      thumbnailUrl: (rends?.find(r => r.type === 'thumbnail_sm') ? urlMap.get(rends.find(r => r.type === 'thumbnail_sm')!.key) : undefined) ?? urlMap.get(capture.originalKey as string),
-      previewUrl: (rends?.find(r => r.type === 'preview') ? urlMap.get(rends.find(r => r.type === 'preview')!.key) : undefined) ?? urlMap.get(capture.originalKey as string),
+      thumbnailUrl: renditionUrl(rends, 'thumbnail_sm', urlMap) ?? urlMap.get(capture.originalKey as string),
+      previewUrl: renditionUrl(rends, 'preview', urlMap) ?? urlMap.get(capture.originalKey as string),
     };
   }
 
   // ── Update capture metadata ───────────────────────────────────────────────
   async update(companyId: string, projectId: string, captureId: string, dto: UpdateCaptureDto) {
-    await this.findOne(companyId, projectId, captureId);
+    await this.assertCaptureInProject(companyId, projectId, captureId);
     // H-1 follow-up: create() validates locationId against this project
     // (see its own comment above) but update() never did; a user
     // authorized for Project A could re-point a Project A capture's
@@ -358,7 +358,11 @@ export class CapturesService {
 
   // ── Delete capture ────────────────────────────────────────────────────────
   async delete(companyId: string, projectId: string, captureId: string) {
-    const capture = await this.findOne(companyId, projectId, captureId);
+    const [captureRow] = await this.db.withTenant(companyId, sql => sql<{ originalKey: string; originalSizeBytes: number }[]>`
+      SELECT original_key, original_size_bytes FROM captures
+      WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
+    `);
+    if (!captureRow) throw new NotFoundException(`Capture ${captureId} not found.`);
 
     // withTenant required: capture_renditions and captures both carry the tenant_isolation
     // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
@@ -385,7 +389,6 @@ export class CapturesService {
     const renditions = result.renditions;
 
     // Clean up storage (fire-and-forget; don't fail delete if storage cleanup fails)
-    const captureRow = capture as unknown as { originalKey: string; originalSizeBytes: number };
     const keys = [
       captureRow.originalKey,
       ...renditions.map(r => r.storageKey as string),
@@ -433,7 +436,7 @@ export class CapturesService {
     // belongs to the project named in the URL (project_id = projectId AND
     // company_id = companyId), the same boundary used throughout the rest
     // of this codebase for sub-resource routes.
-    await this.findOne(companyId, projectId, captureId);
+    await this.assertCaptureInProject(companyId, projectId, captureId);
     // H-1 follow-up: the optional targetCaptureId (the capture a 360 hotspot
     // navigates to) was never checked; a user authorized for Project A
     // could point a hotspot at Project B's capture by supplying its id.
@@ -459,7 +462,7 @@ export class CapturesService {
 
   async updateHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string, dto: Partial<CreateHotspotDto>) {
     // H-1 fix: see createHotspot()'s identical comment above.
-    await this.findOne(companyId, projectId, captureId);
+    await this.assertCaptureInProject(companyId, projectId, captureId);
     // H-1 follow-up: see createHotspot()'s identical targetCaptureId comment above.
     if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
     // withTenant required: hotspots carries the tenant_isolation RLS policy;
@@ -481,7 +484,7 @@ export class CapturesService {
 
   async deleteHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string) {
     // H-1 fix: see createHotspot()'s identical comment above.
-    await this.findOne(companyId, projectId, captureId);
+    await this.assertCaptureInProject(companyId, projectId, captureId);
     // withTenant required: hotspots carries the tenant_isolation RLS policy;
     // a plain this.db.query() never sets app.current_company_id, so this DELETE
     // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
@@ -613,4 +616,14 @@ export class CapturesService {
     }
     return { allowed: true };
   }
+}
+
+// The signed URL of one rendition type, if the capture has it.
+function renditionUrl(
+  rends: Array<{ type: string; key: string }> | null | undefined,
+  type: string,
+  urlMap: Map<string, string>,
+): string | undefined {
+  const rendition = rends?.find(r => r.type === type);
+  return rendition ? urlMap.get(rendition.key) : undefined;
 }
