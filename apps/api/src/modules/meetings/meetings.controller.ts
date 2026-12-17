@@ -5,7 +5,7 @@ import type { Request } from 'express';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { CreateInvitationDto, InviteMembersDto, CreateMeetingDto, GuestJoinDto, JoinByCodeDto } from './dto/meetings.dto';
+import { CreateInvitationDto, InviteMembersDto, ProjectRoomDto, CreateMeetingDto, GuestJoinDto, JoinByCodeDto } from './dto/meetings.dto';
 import { LivekitService } from './livekit.service';
 import { MeetingsService } from './meetings.service';
 
@@ -29,6 +29,12 @@ export class MeetingsController {
     const okStatus = status && ['scheduled', 'live', 'ended', 'cancelled'].includes(status) ? status : undefined;
     const okProject = projectId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId) ? projectId : undefined;
     return { data: await this.svc.list(u, { projectId: okProject, status: okStatus, limit: limit ? Number(limit) || undefined : undefined }), error: null };
+  }
+
+  @Post('project-room')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async projectRoom(@CurrentUser() u: AuthenticatedUser, @Body() dto: ProjectRoomDto) {
+    return { data: await this.svc.projectRoom(u, dto.projectId), error: null };
   }
 
   @Post('join-by-code')

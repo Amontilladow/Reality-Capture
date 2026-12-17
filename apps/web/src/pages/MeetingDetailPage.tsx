@@ -71,7 +71,7 @@ export default function MeetingDetailPage() {
           onLeft={refresh}
           lobbyClassName="m-4 sm:m-6"
           headerExtra={() => m.isHost ? (
-            <button type="button" className="btn-secondary !px-4 !py-2" disabled={end.isPending} onClick={() => { if (window.confirm('End this meeting for everyone? Guest links will stop working.')) end.mutate(); }}>End for everyone</button>
+            <button type="button" className="btn-secondary !px-4 !py-2" disabled={end.isPending} onClick={() => { if (window.confirm(m.isStanding ? 'Clear the project room for everyone? Guest links will stop working. The room stays available.' : 'End this meeting for everyone? Guest links will stop working.')) end.mutate(); }}>{m.isStanding ? 'Clear the room' : 'End for everyone'}</button>
           ) : null}
         >
           <div>

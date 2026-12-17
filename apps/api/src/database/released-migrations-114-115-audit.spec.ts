@@ -11,8 +11,8 @@ describe('released migrations 114 and 115', () => {
   const files = ['114_site_drawing_number_uniqueness.sql', '115_drawing_change_notifications.sql'];
   const code = (f: string) => readFileSync(join(live, f), 'utf8').replace(/^\s*--.*$/gm, '');
 
-  it('the approved migration ceiling is 125', () => {
-    expect(APPROVED_MIGRATION_CEILING).toBe(125);
+  it('the approved migration ceiling is 126', () => {
+    expect(APPROVED_MIGRATION_CEILING).toBe(126);
   });
 
   it('both files live in migrations/ and nowhere in pending-migrations/', () => {
@@ -20,13 +20,13 @@ describe('released migrations 114 and 115', () => {
       expect(existsSync(join(live, f))).toBe(true);
       expect(existsSync(join(pending, f))).toBe(false);
     }
-    expect(readdirSync(live).filter((f) => /^1(2[6-9]|[3-9][0-9])_/.test(f))).toEqual([]);
+    expect(readdirSync(live).filter((f) => /^1(2[7-9]|[3-9][0-9])_/.test(f))).toEqual([]);
   });
 
   it('the runner selects both when unapplied and skips both once applied', () => {
     expect(selectMigrations(files, new Set<string>()).run).toEqual(files);
     expect(selectMigrations(files, new Set(files)).run).toEqual([]);
-    expect(selectMigrations(['126_x.sql'], new Set<string>()).held).toEqual(['126_x.sql']);
+    expect(selectMigrations(['127_x.sql'], new Set<string>()).held).toEqual(['127_x.sql']);
   });
 
   it('are additive: no table, column or data is dropped, truncated, deleted or rewritten', () => {
