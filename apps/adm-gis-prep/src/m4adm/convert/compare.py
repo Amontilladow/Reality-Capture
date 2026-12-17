@@ -8,7 +8,6 @@ centroid residuals of the alignment, and attribute agreement for SpaceUsage.
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import ezdxf
@@ -71,11 +70,10 @@ def compare(conversion_dir: Path, reference_dxf: Path) -> dict:
         result["alignment"] = "not enough uniquely named rooms to align (need 3)"
         return result
     sim = fit_similarity([((g[0].centroid.x, g[0].centroid.y), (r.centroid.x, r.centroid.y)) for _, g, r in pairs])
-    t = math.radians(sim.rotation_deg)
-    a, b = sim.scale * math.cos(t), sim.scale * math.sin(t)
+    params = sim.affine_params()
     rows = []
     for (name, (gp, fid), rp), res in zip(pairs, sim.residuals):
-        moved = affine_transform(gp, [a, -b, b, a, sim.tx, sim.ty])
+        moved = affine_transform(gp, params)
         inter = moved.intersection(rp).area
         union = moved.union(rp).area
         rows.append({"room": name, "feature": fid, "iou": round(inter / union, 3) if union else 0.0,
