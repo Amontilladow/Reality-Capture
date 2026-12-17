@@ -4,11 +4,12 @@ import { StorageService } from '../storage/storage.service';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import { OutlookIntegrationService } from './outlook/outlook-integration.service';
 import { GmailIntegrationService } from './gmail/gmail-integration.service';
+import type { EmailProviderIntegration } from './email-provider-integration';
 import type { OutgoingMessage, SendResult } from './email-integration.types';
 import type { SendEmailDto } from './dto/send-email.dto';
 import type { EmailAttachmentUploadUrlDto } from './dto/email-attachment-upload-url.dto';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
-import type { CompanyRole, PaginationQuery } from '@engineeringos/types';
+import type { CompanyRole, EmailProvider, PaginationQuery } from '@engineeringos/types';
 
 // A single, project-scoped reference-number lookup; one entry per table
 // the brief names as an email workflow target (Section 7: RFIs, issues,
@@ -95,7 +96,8 @@ export class EmailComposerService {
     const attachments = await this.resolveAttachments(companyId, projectId, dto.attachments ?? []);
     const related = await this.resolveRelatedRecord(companyId, projectId, dto);
 
-    const providerService = dto.provider === 'microsoft' ? this.outlook : this.gmail;
+    const providers: Record<EmailProvider, EmailProviderIntegration> = { microsoft: this.outlook, google: this.gmail };
+    const providerService = providers[dto.provider];
     const message: OutgoingMessage = {
       to: dto.to,
       cc: dto.cc ?? [],
