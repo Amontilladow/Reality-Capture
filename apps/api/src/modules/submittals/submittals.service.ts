@@ -5,6 +5,7 @@ import { RiskService } from '../risk/risk.service';
 import type { CreateSubmittalDto } from './dto/create-submittal.dto';
 import type { UpdateSubmittalDto } from './dto/update-submittal.dto';
 import type { PaginationQuery } from '@engineeringos/types';
+import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 
 const REVIEW_OUTCOMES = new Set(['approved', 'approved_as_noted', 'revise_and_resubmit', 'rejected']);
 
@@ -23,32 +24,12 @@ export class SubmittalsService {
     @Optional() private readonly risk?: RiskService,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41, Phase 20);
-  // fired after any write that can change a submittal's overdue/priority/
-  // review-outcome state. Never allowed to fail or slow down the submittal
-  // write it's attached to, exactly like the identical pattern in
-  // rfis.service.ts/issues.service.ts/snagging.service.ts.
-  private async triggerRiskRecalc(companyId: string, projectId: string, submittalId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'submittal', submittalId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for submittal ${submittalId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRecalc(companyId: string, projectId: string, submittalId: string): Promise<void> {
+    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'submittal', submittalId);
   }
 
-  // The removal half of the same event-driven pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted submittal's risk, signals and graph
-  // edges don't linger forever, including through a full Risk Intelligence
-  // "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, submittalId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'submittal', submittalId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for submittal ${submittalId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRemoval(companyId: string, submittalId: string): Promise<void> {
+    return removeRiskQuietly(this.risk, this.logger, companyId, 'submittal', submittalId);
   }
 
   // withTenant required for the projects lookup: projects carries the tenant_isolation

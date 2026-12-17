@@ -9,6 +9,7 @@ import type { LinkCaptureToDrawingDto } from './dto/link-capture.dto';
 import type { CreatePinDto } from './dto/create-pin.dto';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { removeRiskQuietly } from '../risk/risk-side-effects';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -35,18 +36,8 @@ export class DrawingsService {
     @Optional() private readonly risk?: RiskService,
   ) {}
 
-  // The removal half of the event-driven risk pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted drawing's risk, signals and graph
-  // edges don't linger forever, including through a full Risk
-  // Intelligence "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, drawingId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'drawing', drawingId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for drawing ${drawingId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRemoval(companyId: string, drawingId: string): Promise<void> {
+    return removeRiskQuietly(this.risk, this.logger, companyId, 'drawing', drawingId);
   }
 
   // All pins across every drawing in a project, for linking FROM the BIM

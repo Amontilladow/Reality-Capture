@@ -31,6 +31,7 @@ import {
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
 // RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
@@ -79,32 +80,12 @@ export class IssuesService {
     @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41); see
-  // RfisService.triggerRiskRecalc()'s identical comment for the full
-  // rationale (fired after any write that can change an issue's overdue/
-  // severity/reopened/location/open-vs-closed state; never allowed to fail
-  // or slow down the issue write it's attached to).
-  private async triggerRiskRecalc(companyId: string, projectId: string, issueId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'issue', issueId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for issue ${issueId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRecalc(companyId: string, projectId: string, issueId: string): Promise<void> {
+    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'issue', issueId);
   }
 
-  // The removal half of the same event-driven pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted issue's risk, signals and graph edges
-  // don't linger forever, including through a full Risk Intelligence
-  // "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, issueId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'issue', issueId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for issue ${issueId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRemoval(companyId: string, issueId: string): Promise<void> {
+    return removeRiskQuietly(this.risk, this.logger, companyId, 'issue', issueId);
   }
 
   // ── Generate issue number ─────────────────────────────────────────────────

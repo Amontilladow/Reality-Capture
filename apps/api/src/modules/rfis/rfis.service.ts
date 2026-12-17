@@ -25,6 +25,7 @@ import {
   PROJECT_ORGANIZATION_SLOT_LABELS, PROJECT_ORGANIZATION_SLOTS,
   type PaginationQuery, type RfiDiscipline, type RfiImpactLevel, type RfiDocumentType,
 } from '@engineeringos/types';
+import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 
 // ── Workflow state machine (Phase 1) ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
@@ -73,34 +74,12 @@ export class RfisService {
     @Optional() private readonly risk?: RiskService,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41): fired
-  // after any write that can change an RFI's overdue/priority/impact/
-  // drawing-impact/open-vs-closed state, i.e. every real risk signal input.
-  // Never allowed to fail or slow down the RFI write it's attached to: a
-  // recalculation error is logged and swallowed, exactly like this
-  // codebase's existing AI-call degradation pattern (see
-  // RiskService.generateAiBriefing), never a 500 on the caller's RFI action.
-  private async triggerRiskRecalc(companyId: string, projectId: string, rfiId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'rfi', rfiId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for RFI ${rfiId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRecalc(companyId: string, projectId: string, rfiId: string): Promise<void> {
+    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'rfi', rfiId);
   }
 
-  // The removal half of the same event-driven pattern: fired after a
-  // successful delete so a deleted RFI's risk (if any), its signals and
-  // its graph edges don't survive it -- nothing previously called this at
-  // all, so they used to linger forever, including through a full
-  // Risk Intelligence "Refresh".
-  private async triggerRiskRemoval(companyId: string, rfiId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'rfi', rfiId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for RFI ${rfiId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRemoval(companyId: string, rfiId: string): Promise<void> {
+    return removeRiskQuietly(this.risk, this.logger, companyId, 'rfi', rfiId);
   }
 
   // withTenant required for the projects lookup: projects carries the tenant_isolation

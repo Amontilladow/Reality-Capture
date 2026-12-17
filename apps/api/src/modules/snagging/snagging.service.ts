@@ -14,6 +14,7 @@ import type { AddSnagAttachmentDto } from './dto/add-snag-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as SNAG_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { PaginationQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 
 @Injectable()
 export class SnaggingService {
@@ -31,30 +32,12 @@ export class SnaggingService {
     @Optional() private readonly risk?: RiskService,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41); see
-  // RfisService.triggerRiskRecalc()'s identical comment for the full
-  // rationale.
-  private async triggerRiskRecalc(companyId: string, projectId: string, snagId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'snag_item', snagId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for snag item ${snagId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRecalc(companyId: string, projectId: string, snagId: string): Promise<void> {
+    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'snag_item', snagId);
   }
 
-  // The removal half of the same event-driven pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted snag item's risk, signals and graph
-  // edges don't linger forever, including through a full Risk Intelligence
-  // "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, snagId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'snag_item', snagId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for snag item ${snagId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  private triggerRiskRemoval(companyId: string, snagId: string): Promise<void> {
+    return removeRiskQuietly(this.risk, this.logger, companyId, 'snag_item', snagId);
   }
 
   // withTenant required for the projects lookup: projects carries the tenant_isolation

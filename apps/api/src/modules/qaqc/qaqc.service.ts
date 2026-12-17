@@ -23,6 +23,7 @@ import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
 import type { PaginationQuery } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
+import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 
 export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
 const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
@@ -68,21 +69,11 @@ export class QaqcService {
     @Optional() private readonly risk?: RiskService,
   ) {}
 
-  // Event-driven incremental risk recalculation (mirrors RfisService's
-  // triggerRiskRecalc() one-for-one): fired after any write that can
-  // change a record's overdue/priority/open-vs-closed state. Never allowed
-  // to fail or slow down the QAQC write it's attached to.
+  // Only NCR is risk-worthy (see risk.service.ts's RISK_WORTHY_NODE_TYPES);
+  // SOR/WIR/MIR never feed the Risk Engine.
   private async triggerRiskRecalc(companyId: string, projectId: string, nodeType: QaqcRecordType, qaqcId: string): Promise<void> {
-    if (!this.risk) return;
-    // Only NCR is risk-worthy (see risk.service.ts's RISK_WORTHY_NODE_TYPES);
-    // SOR/WIR/MIR never fed the Risk Engine, so there's nothing to
-    // recalculate for them.
     if (nodeType !== 'ncr') return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, nodeType, qaqcId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for ${nodeType.toUpperCase()} ${qaqcId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+    await recalcRiskQuietly(this.risk, this.logger, companyId, projectId, nodeType, qaqcId);
   }
 
   // Scoped per (project, record_type): each of NCR/SOR/WIR/MIR gets its
@@ -466,13 +457,7 @@ export class QaqcService {
     // is a no-op for a SOR/WIR/MIR id (it never had an 'ncr' risk node to
     // begin with), so there's no need to look up recordType first just to
     // decide whether to call it.
-    if (this.risk) {
-      try {
-        await this.risk.removeEntityNode(companyId, 'ncr', qaqcId);
-      } catch (err) {
-        this.logger.warn(`Risk node removal failed for QAQC record ${qaqcId}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
+    await removeRiskQuietly(this.risk, this.logger, companyId, 'ncr', qaqcId);
     return { message: 'QAQC record deleted.' };
   }
 
