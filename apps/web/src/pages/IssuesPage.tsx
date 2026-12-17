@@ -35,6 +35,7 @@ import { DESKTOP_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { RecordList, RecordRow } from '../components/ui/RecordRow';
 import { Menu } from '../components/ui/Menu';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { StatTile } from '../components/ui/StatTile';
 
 type QuickFilter = 'all' | 'overdue' | 'critical' | 'mine';
 type View = QuickFilter | 'resolved';
@@ -766,13 +767,13 @@ export function IssueDashboard({
       {/* Stat tiles */}
       {summary && (
         <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-          <StatTile label="Critical" value={summary.critical} tone="danger" onClick={() => {}} />
-          <StatTile label="Open" value={summary.open} onClick={() => {}} />
-          <StatTile label="In progress" value={summary.inProgress} onClick={() => {}} />
-          <StatTile label="Resolved" value={summary.resolved} onClick={() => {}} />
-          <StatTile label="Overdue" value={summary.overdue} tone="danger" onClick={() => {}} />
-          <StatTile label="Closed" value={summary.closed} onClick={() => {}} />
-          <StatTile label="Completion" value={completion} suffix="%" onClick={() => {}} />
+          <StatTile label="Critical" value={summary.critical} tone="danger" />
+          <StatTile label="Open" value={summary.open} />
+          <StatTile label="In progress" value={summary.inProgress} />
+          <StatTile label="Resolved" value={summary.resolved} />
+          <StatTile label="Overdue" value={summary.overdue} tone="danger" />
+          <StatTile label="Closed" value={summary.closed} />
+          <StatTile label="Completion" value={completion} suffix="%" />
         </div>
       )}
 
@@ -1011,16 +1012,6 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 }
 
 // The manager Dashboard tab's stat tiles.
-function StatTile({ label, value, onClick, tone, suffix }: { label: string; value: number; onClick: () => void; tone?: 'danger'; suffix?: string }) {
-  return (
-    <button onClick={onClick} className="panel p-4 text-left hover:border-blueprint transition-colors">
-      <div className="text-xs text-ink-500 mb-0 font-medium">{label}</div>
-      <div className={`text-xl font-semibold tabular-nums ${tone === 'danger' && value > 0 ? 'text-danger' : 'text-ink-100'}`}>
-        {value}{suffix}
-      </div>
-    </button>
-  );
-}
 
 // A filter dropdown as a rounded button; it takes the accent edge while a
 // value is chosen, so active filters are visible at a glance.
