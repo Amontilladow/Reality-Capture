@@ -1,11 +1,15 @@
 import { useEffect } from 'react';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../theme/colors';
 import { useAuthStore } from '../store/auth.store';
+import { usePushStore } from '../store/push.store';
+import { usePushNotifications } from '../hooks/usePushNotifications';
+import { openWebPath } from '../lib/push/openTarget';
+import { markNotificationRead } from '../lib/notifications.api';
 import { registerBackgroundSync, startNetworkTriggeredSync, stopNetworkTriggeredSync } from '../lib/sync';
 
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -17,6 +21,7 @@ import CaptureHistoryScreen from '../screens/CaptureHistoryScreen';
 import SyncStatusScreen from '../screens/SyncStatusScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import Viewer360Screen from '../screens/Viewer360Screen';
+import NotificationsScreen from '../screens/NotificationsScreen';
 
 export type ProjectsStackParamList = {
   ProjectsList: undefined;
@@ -41,6 +46,10 @@ export type SyncStackParamList = {
   Sync: undefined;
 };
 
+export type NotificationsStackParamList = {
+  Notifications: undefined;
+};
+
 export type ProfileStackParamList = {
   Profile: undefined;
 };
@@ -48,7 +57,9 @@ export type ProfileStackParamList = {
 const ProjectsStack = createNativeStackNavigator<ProjectsStackParamList>();
 const HistoryStack = createNativeStackNavigator<HistoryStackParamList>();
 const SyncStack = createNativeStackNavigator<SyncStackParamList>();
+const NotificationsStack = createNativeStackNavigator<NotificationsStackParamList>();
 const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
+const navigationRef = createNavigationContainerRef();
 const Tabs = createBottomTabNavigator();
 
 const screenOptions = {
@@ -98,6 +109,14 @@ function SyncStackNavigator() {
   );
 }
 
+function NotificationsStackNavigator() {
+  return (
+    <NotificationsStack.Navigator screenOptions={screenOptions}>
+      <NotificationsStack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
+    </NotificationsStack.Navigator>
+  );
+}
+
 function ProfileStackNavigator() {
   return (
     <ProfileStack.Navigator screenOptions={screenOptions}>
@@ -119,6 +138,7 @@ const navTheme = {
 };
 
 function MainTabs() {
+  const unread = usePushStore((s) => s.unread);
   return (
     <Tabs.Navigator
       screenOptions={{
@@ -129,11 +149,40 @@ function MainTabs() {
       }}
     >
       <Tabs.Screen name="ProjectsTab" component={ProjectsStackNavigator} options={{ title: 'Projects' }} />
+      <Tabs.Screen
+        name="NotificationsTab"
+        component={NotificationsStackNavigator}
+        options={{ title: 'Alerts', tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined }}
+      />
       <Tabs.Screen name="HistoryTab" component={HistoryStackNavigator} options={{ title: 'History' }} />
       <Tabs.Screen name="SyncTab" component={SyncStackNavigator} options={{ title: 'Sync' }} />
       <Tabs.Screen name="ProfileTab" component={ProfileStackNavigator} options={{ title: 'Profile' }} />
     </Tabs.Navigator>
   );
+}
+
+// Consumes a tapped push once the app is signed in and the navigator is ready: shows the Notification Center,
+// marks the notification read, and opens its record. Mounted only while signed in, so a tap that arrives
+// signed out waits in the store, the person logs in, and it resumes here.
+function PushOpenHandler() {
+  usePushNotifications();
+  const pending = usePushStore((s) => s.pending);
+  const setPending = usePushStore((s) => s.setPending);
+  useEffect(() => {
+    if (!pending) return;
+    const tryOpen = () => {
+      if (!navigationRef.isReady()) return false;
+      navigationRef.navigate('NotificationsTab' as never);
+      if (pending.notificationId) markNotificationRead(pending.notificationId).catch(() => {});
+      if (pending.target.kind === 'web') openWebPath(pending.target.path);
+      setPending(null);
+      return true;
+    };
+    if (tryOpen()) return;
+    const t = setInterval(() => { if (tryOpen()) clearInterval(t); }, 250);
+    return () => clearInterval(t);
+  }, [pending, setPending]);
+  return null;
 }
 
 export function RootNavigator() {
@@ -161,8 +210,8 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navTheme}>
-      {accessToken ? <MainTabs /> : <LoginScreen />}
+    <NavigationContainer theme={navTheme} ref={navigationRef}>
+      {accessToken ? (<><MainTabs /><PushOpenHandler /></>) : <LoginScreen />}
     </NavigationContainer>
   );
 }

@@ -1,11 +1,22 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { Button } from '../components/Button';
 import { useAuthStore } from '../store/auth.store';
 import { logout as apiLogout } from '../lib/auth.api';
 import { useSyncQueue } from '../hooks/useSyncQueue';
+import {
+  getPreferences, updatePreferences, listMobileDevices, revokeMobileDevice,
+  type MobilePushDevice, type MobilePushPreview,
+} from '../lib/notifications.api';
+import { currentPushStatus, disablePush, enablePush, getInstallationId, setPushOptOut, type PushStatus } from '../lib/push/registration';
+
+const PREVIEW_LABELS: Record<MobilePushPreview, string> = {
+  generic: 'Hidden',
+  title: 'Title only',
+  full: 'Full text',
+};
 
 export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
@@ -17,6 +28,8 @@ export default function ProfileScreen() {
   async function handleLogout() {
     setLoggingOut(true);
     try {
+      // Stop push to this phone for this account before the session goes away.
+      await disablePush();
       if (refreshToken) await apiLogout(refreshToken).catch(() => {});
     } finally {
       await clear();
@@ -25,6 +38,46 @@ export default function ProfileScreen() {
   }
 
   const pendingTotal = counts.pending + counts.uploading + counts.failed;
+
+  const [pushStatus, setPushStatus] = useState<PushStatus>('off');
+  const [preview, setPreview] = useState<MobilePushPreview>('title');
+  const [devices, setDevices] = useState<MobilePushDevice[]>([]);
+  const [thisInstall, setThisInstall] = useState<string | null>(null);
+  const [pushError, setPushError] = useState<string | null>(null);
+
+  const loadPush = useCallback(async () => {
+    setPushStatus(await currentPushStatus());
+    setThisInstall(await getInstallationId());
+    getPreferences().then((p) => setPreview(p.mobilePushPreview ?? 'title')).catch(() => {});
+    listMobileDevices().then(setDevices).catch(() => {});
+  }, []);
+  useEffect(() => { loadPush(); }, [loadPush]);
+
+  async function togglePush(on: boolean) {
+    setPushError(null);
+    if (!on) {
+      await setPushOptOut(true);
+      await disablePush();
+    } else {
+      const status = await enablePush({ askPermission: true });
+      if (status === 'denied') setPushError('Notifications are blocked for M4OS in your phone settings.');
+      if (status === 'unavailable') setPushError('Phone notifications are not set up for this company yet.');
+      if (status === 'unsupported') setPushError('Phone notifications need a real phone, not an emulator.');
+    }
+    await loadPush();
+  }
+
+  async function changePreview(next: MobilePushPreview) {
+    setPreview(next);
+    try { await updatePreferences({ mobilePushPreview: next }); } catch { setPushError('Could not save the preview setting.'); loadPush(); }
+  }
+
+  function removeDevice(d: MobilePushDevice) {
+    Alert.alert('Remove this phone?', `${d.deviceName ?? 'This phone'} will stop receiving M4OS notifications.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: async () => { await revokeMobileDevice(d.id).catch(() => setPushError('Could not remove the phone.')); loadPush(); } },
+    ]);
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right']}>
@@ -46,6 +99,36 @@ export default function ProfileScreen() {
             </Text>
           </View>
         )}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Phone notifications</Text>
+          <View style={styles.rowBetween}>
+            <Text style={styles.rowLabel}>Notify this phone</Text>
+            <Switch value={pushStatus === 'on'} onValueChange={togglePush} disabled={pushStatus === 'unsupported'} />
+          </View>
+          {pushStatus === 'denied' && (
+            <Pressable onPress={() => Linking.openSettings()}><Text style={styles.link}>Allow notifications in phone settings</Text></Pressable>
+          )}
+          {pushError && <Text style={styles.errorText}>{pushError}</Text>}
+          <Text style={[styles.rowLabel, { marginTop: 14 }]}>Lock screen shows</Text>
+          <View style={styles.segment}>
+            {(Object.keys(PREVIEW_LABELS) as MobilePushPreview[]).map((k) => (
+              <Pressable key={k} onPress={() => changePreview(k)} style={[styles.segItem, preview === k && styles.segItemOn]}>
+                <Text style={[styles.segText, preview === k && styles.segTextOn]}>{PREVIEW_LABELS[k]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {devices.length > 0 && <Text style={[styles.rowLabel, { marginTop: 14 }]}>{devices.some((d) => d.userId !== user?.id) ? 'Company phones' : 'Your phones'}</Text>}
+          {devices.map((d) => (
+            <View key={d.id} style={styles.deviceRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.deviceName}>{d.deviceName ?? (d.platform === 'ios' ? 'iPhone' : 'Android phone')}{d.installationId === thisInstall ? ' (this phone)' : ''}</Text>
+                <Text style={styles.deviceMeta}>{d.platform}{d.enabled ? '' : ' · off'}{d.lastError ? ' · last delivery failed' : ''}</Text>
+              </View>
+              <Pressable onPress={() => removeDevice(d)} hitSlop={8}><Text style={styles.removeText}>Remove</Text></Pressable>
+            </View>
+          ))}
+        </View>
 
         <Button
           label={loggingOut ? 'Signing out…' : 'Sign out'}
@@ -75,5 +158,20 @@ const styles = StyleSheet.create({
     borderRadius: 6, padding: 14,
   },
   warningText: { color: colors.warn, fontSize: 12, lineHeight: 18 },
+  section: { alignSelf: 'stretch', marginTop: 28, borderTopWidth: 1, borderTopColor: colors.base700, paddingTop: 20 },
+  sectionTitle: { color: colors.ink100, fontSize: 15, fontWeight: '700', marginBottom: 12 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowLabel: { color: colors.ink300, fontSize: 13 },
+  link: { color: colors.blueprint, fontSize: 13, marginTop: 8 },
+  errorText: { color: colors.danger, fontSize: 12, marginTop: 8 },
+  segment: { flexDirection: 'row', marginTop: 8, borderWidth: 1, borderColor: colors.base600, borderRadius: 6, overflow: 'hidden' },
+  segItem: { flex: 1, paddingVertical: 8, alignItems: 'center' },
+  segItemOn: { backgroundColor: 'rgba(79,182,232,0.18)' },
+  segText: { color: colors.ink500, fontSize: 12 },
+  segTextOn: { color: colors.blueprint, fontWeight: '600' },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.base800 },
+  deviceName: { color: colors.ink100, fontSize: 13 },
+  deviceMeta: { color: colors.ink500, fontSize: 11, marginTop: 2 },
+  removeText: { color: colors.danger, fontSize: 12 },
   logoutButton: { marginTop: 32, alignSelf: 'stretch' },
 });
