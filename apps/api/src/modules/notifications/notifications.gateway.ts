@@ -1,16 +1,17 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { WebSocketGateway, WebSocketServer, OnGatewayConnection } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import type { Server, Socket } from 'socket.io';
 import { DatabaseService } from '../../database/database.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
-import type { JwtPayload } from '@engineeringos/types';
+import { SessionInvalidationService } from '../auth/session-invalidation.service';
+import { authenticateSocket } from '../auth/socket-session';
 import { isAllowedSocketOrigin } from '../../config/allowed-origins';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 // Master spec section 4/8: "real-time notifications... without requiring a
 // page refresh". Mirrors ChatGateway's own connection/auth pattern exactly
-// (same JWT handshake, same session-validity re-check on connect) -- see
+// (same handshake check, modules/auth/socket-session.ts) -- see
 // its own header comment for the single-instance/no-Redis-adapter caveat,
 // which applies here too.
 //
@@ -32,26 +33,18 @@ export class NotificationsGateway implements OnGatewayConnection {
   @WebSocketServer() server: Server;
 
   constructor(
-    private readonly jwtService: JwtService,
-    private readonly db: DatabaseService,
-    private readonly sessionRevocation: SessionRevocationService,
+    readonly jwtService: JwtService,
+    readonly db: DatabaseService,
+    readonly sessionRevocation: SessionRevocationService,
+    @Optional() readonly invalidation?: SessionInvalidationService,
   ) {}
 
+  // Same checks as the chat socket and REST: valid token, not pending
+  // approval, session not expired/revoked/stale, company still active.
   async handleConnection(client: Socket) {
     try {
-      const token = client.handshake.auth?.token as string | undefined;
-      if (!token) throw new Error('No token');
-
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      if (!payload.sub || !payload.companyId) throw new Error('Invalid payload');
-
-      if (await this.sessionRevocation.isDenied(payload.sub)) throw new Error('Session revoked');
-      const [company] = await this.db.withSystemBypass(sql => sql`
-        SELECT id FROM companies WHERE id = ${payload.companyId} AND is_active = true
-      `);
-      if (!company) throw new Error('Company inactive');
-
-      client.join(`user:${payload.sub}`);
+      const { user } = await authenticateSocket(this, client.handshake.auth?.token as string | undefined);
+      client.join(`user:${user.id}`);
     } catch (err) {
       this.logger.warn(`Rejected notifications socket connection: ${errorMessage(err)}`);
       client.disconnect();

@@ -16,7 +16,8 @@ import { DatabaseService } from '../../database/database.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
-import type { JwtPayload, AuthenticatedUser } from '@engineeringos/types';
+import type { AuthenticatedUser } from '@engineeringos/types';
+import { authenticateSocket, isSocketSessionValid, type SocketSession } from '../auth/socket-session';
 import { isAllowedSocketOrigin } from '../../config/allowed-origins';
 import { errorMessage } from '../../common/exceptions/error-message';
 
@@ -27,14 +28,6 @@ import { errorMessage } from '../../common/exceptions/error-message';
 // matches current deployment shape, but if the API is ever scaled out
 // behind a load balancer, a socket.io-redis (or similar) adapter is
 // required for chat:message broadcasts to reach every connected client.
-
-// Stored on client.data alongside the user, so every event can re-check
-// the session; a socket outlives the access token it connected with.
-interface ChatSocketSession {
-  user: AuthenticatedUser;
-  tokenExpiresAt: number; // epoch seconds, from the JWT's exp claim
-  issuedAt?: number;      // epoch seconds, from the JWT's iat claim (staleness check)
-}
 
 @Injectable()
 @WebSocketGateway({
@@ -47,13 +40,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   @WebSocketServer() server: Server;
 
   constructor(
-    private readonly jwtService: JwtService,
+    readonly jwtService: JwtService,
     private readonly chat: ChatService,
-    private readonly db: DatabaseService,
-    private readonly sessionRevocation: SessionRevocationService,
+    readonly db: DatabaseService,
+    readonly sessionRevocation: SessionRevocationService,
     // Phase 2 (optional only so the original four-argument construction in unit tests still works;
     // always injected at runtime).
-    @Optional() private readonly invalidation?: SessionInvalidationService,
+    @Optional() readonly invalidation?: SessionInvalidationService,
     @Optional() private readonly access?: ProjectAccessService,
   ) {}
 
@@ -69,25 +62,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     });
   }
 
-  // The REST equivalent of this is JwtStrategy.validate() (deny-list) plus
-  // TenancyGuard (company still active), which run on every HTTP request.
-  // The handshake alone isn't enough: a socket stays open after its token
-  // expires or its user/company is deactivated, so every event re-checks.
-  private async isSessionValid(session: ChatSocketSession): Promise<boolean> {
-    if (Date.now() / 1000 >= session.tokenExpiresAt) return false;
-    if (await this.sessionRevocation.isDenied(session.user.id)) return false;
-    if (this.invalidation && await this.invalidation.isStale(session.user.id, session.issuedAt)) return false;
-    const [company] = await this.db.withSystemBypass(sql => sql`
-      SELECT id FROM companies WHERE id = ${session.user.companyId} AND is_active = true
-    `);
-    return !!company;
-  }
-
   // Returns the socket's user if its session is still valid; otherwise
   // disconnects it and returns undefined.
   private async requireUser(client: Socket): Promise<AuthenticatedUser | undefined> {
-    const session = client.data.session as ChatSocketSession | undefined;
-    if (session && await this.isSessionValid(session)) return session.user;
+    const session = client.data.session as SocketSession | undefined;
+    if (session && await isSocketSessionValid(this, session)) return session.user;
     client.disconnect();
     return undefined;
   }
@@ -95,24 +74,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   // ── Connection: verify the same JWT used for REST auth, then join rooms ─
   async handleConnection(client: Socket) {
     try {
-      const token = client.handshake.auth?.token as string | undefined;
-      if (!token) throw new Error('No token');
-
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      if (!payload.sub || !payload.companyId || !payload.exp) throw new Error('Invalid payload');
-
-      // Mirrors JwtStrategy.validate()'s exact null-coalescing/field mapping.
-      const user: AuthenticatedUser = {
-        id: payload.sub,
-        email: payload.email,
-        companyId: payload.companyId,
-        companyRole: payload.companyRole,
-        firstName: payload.firstName ?? '',
-        lastName: payload.lastName ?? '',
-        pendingApproval: payload.pendingApproval ?? false,
-      };
-      const session: ChatSocketSession = { user, tokenExpiresAt: payload.exp, issuedAt: (payload as JwtPayload & { iat?: number }).iat };
-      if (!(await this.isSessionValid(session))) throw new Error('Session revoked or company inactive');
+      const session = await authenticateSocket(this, client.handshake.auth?.token as string | undefined);
+      const { user } = session;
       client.data.session = session;
       client.join(`user:${user.id}`); // lets invalidation target this user's sockets
 
