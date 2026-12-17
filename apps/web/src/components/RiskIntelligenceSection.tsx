@@ -31,6 +31,7 @@ import {
   type Risk, type RiskLevel, type RiskStatus, type RiskMatrixLevel, type RiskDriver, type RiskMatrixDiscrepancy,
 } from '../lib/risk.api';
 import { Listbox } from './ui/Listbox';
+import { timeAgo } from '../lib/format';
 
 // Risk levels map onto the theme's status ladder: ok (low), warn
 // (moderate/medium), high (rust, for High and Very High) and danger
@@ -79,16 +80,6 @@ function tooltipStyle(colors: ThemeColors) {
   return { background: colors['base-800'], border: `1px solid ${colors['base-700']}`, borderRadius: 4, fontSize: 12, color: colors['ink-100'] };
 }
 
-function timeAgo(iso?: string): string {
-  if (!iso) return 'never';
-  const ms = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(ms / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
 
 function LevelBadge({ level }: { level: RiskLevel }) {
   const color = levelColors(useThemeColors())[level];
@@ -250,7 +241,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
         return (
           <>
             <DashHero
-              eyebrow={<>Risk intelligence · updated {timeAgo(lastUpdated)}</>}
+              eyebrow={<>Risk intelligence · updated {lastUpdated ? timeAgo(lastUpdated) : 'never'}</>}
               title={projectQuery.data?.name ?? 'Project risk'}
               aside={
                 <>

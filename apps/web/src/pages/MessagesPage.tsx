@@ -12,17 +12,8 @@ import { listProjects } from '../lib/projects.api';
 import { EmailHistoryList } from '../components/EmailHistoryList';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
+import { timeAgo } from '../lib/format';
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 function userLabel(u: CompanyUser): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(' ');

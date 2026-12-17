@@ -40,6 +40,7 @@ import aPaperclip from 'react-useanimations/lib/paperclip';
 import { SaveButton } from '../workspace/SaveButton';
 import { Menu, type MenuSection } from '../ui/Menu';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { formatBytes } from '../../lib/format';
 
 export function IssueDetail({
   projectId,
@@ -861,11 +862,6 @@ function activityLabel(type: string, from?: string, to?: string): string {
   return 'commented';
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; issueId: string; onDone: () => void }) {
   const queryClient = useQueryClient();

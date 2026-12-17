@@ -9,7 +9,7 @@ import { usePage } from '../lib/usePage';
 import { apiErrorMessage } from '../lib/api';
 import { confirmDialog } from '../store/confirm.store';
 import { getPlatformOwnerStatus } from '../lib/platform-owner.api';
-import { formatBytes } from '../lib/vault.api';
+import { formatBytes } from '../lib/format';
 import {
   createLibraryCategory, deleteLibraryDocument, downloadLibraryDocument, eraseLibraryDocument, getLibraryDocument, getLibraryDocumentUrl, getLibraryHistory,
   getLibraryUsage, listLibraryCategories, listLibraryDocuments, restoreLibraryDocument, updateLibraryDocument, uploadLibraryDocument,

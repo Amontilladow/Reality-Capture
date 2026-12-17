@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useDialog } from '../../lib/use-dialog';
 import { SiteDrawingPdfViewer } from '../site-drawings/SiteDrawingPdfViewer';
 import { detectFileKind, KIND_LABEL, MAX_PREVIEW_BYTES, type FileKind } from './fileKind';
-import { fetchFileBytes, FileTooLargeError, formatBytes } from './fetchFile';
+import { fetchFileBytes, FileTooLargeError } from './fetchFile';
+import { formatBytes } from '../../lib/format';
 
 // One viewer for every stored file in the app: Documents, the Engineering
 // Library, the Private Vault and external share links all open files here.

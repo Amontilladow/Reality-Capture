@@ -32,6 +32,7 @@ import { apiErrorMessage, apiDownload } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
+import { formatBytes } from '../lib/format';
 
 export default function QaqcDetailPage() {
   const { projectId, recordType, id } = useParams<{ projectId: string; recordType: QaqcRecordType; id: string }>();
@@ -561,8 +562,3 @@ function CaptureSection({
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}

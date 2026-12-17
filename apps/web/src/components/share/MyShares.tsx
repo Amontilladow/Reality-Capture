@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
 import { ProgressBar } from './FileRow';
-import { formatBytes } from '../../lib/share/crypto';
+import { formatBytes } from '../../lib/format';
 import { deleteMyShare, listMyShares, type StoredShareRow, type StoredUsage } from '../../lib/share/stored';
 import { apiErrorMessage } from '../../lib/api';
 import { savedLinks } from '../../lib/share/saved-links';

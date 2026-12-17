@@ -7,9 +7,10 @@ import { NamePrompt } from '../components/ui/NamePrompt';
 import { apiErrorMessage } from '../lib/api';
 import { confirmDialog } from '../store/confirm.store';
 import {
-  browseVault, createVaultFolder, deleteVaultFile, deleteVaultFolder, downloadVaultFile, formatBytes, getVaultAudit, getVaultFileUrl, getVaultUsage,
+  browseVault, createVaultFolder, deleteVaultFile, deleteVaultFolder, downloadVaultFile, getVaultAudit, getVaultFileUrl, getVaultUsage,
   listVaultFolders, updateVaultFile, updateVaultFolder, uploadVaultFile, type VaultFile, type VaultFolder,
 } from '../lib/vault.api';
+import { formatBytes } from '../lib/format';
 import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
 import { detectFileKind } from '../components/file-viewer/fileKind';
 

@@ -38,12 +38,3 @@ export async function uploadVaultFile(file: File, folderId: string | undefined, 
   return apiPost<VaultFile>('/vault/files', { storageKey: u.storageKey, originalFilename: file.name, folderId });
 }
 
-export function formatBytes(n: number | string): string {
-  const b = Number(n);
-  if (!Number.isFinite(b) || b < 0) return '—';
-  if (b < 1024) return `${b} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let v = b / 1024; let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
-}

@@ -58,6 +58,7 @@ import { useAuthStore } from '../store/auth.store';
 import { MobileFold } from '../components/ui/MobileFold';
 import { Listbox } from '../components/ui/Listbox';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
+import { formatBytes } from '../lib/format';
 
 // Source-status sets mirroring rfis.service.ts's own (server-authoritative;
 // this only decides which action BUTTONS are worth showing; the backend
@@ -1482,11 +1483,6 @@ function AttachmentSection({
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function BackIcon() {
   return (

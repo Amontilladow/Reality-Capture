@@ -33,6 +33,7 @@ import { apiErrorMessage } from '../lib/api';
 import type { SnagStatus } from '@engineeringos/types';
 import { Listbox } from './ui/Listbox';
 import { TakePhotoButton } from './ui/TakePhotoButton';
+import { formatBytes } from '../lib/format';
 
 export function SnagDetail({
   projectId,
@@ -400,11 +401,6 @@ function snagActivityLabel(type: string, from?: string, to?: string): string {
   return 'commented';
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 
 function PaperclipIcon() {

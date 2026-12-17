@@ -16,6 +16,7 @@ import { notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { timeAgo } from '../lib/format';
 
 const PER_PAGE = 25;
 const ADMIN_LOG_PER_PAGE = 10;
@@ -30,16 +31,6 @@ const PRIORITY_BADGE: Record<Notification['priority'], string> = {
   critical: 'bg-danger/15 text-danger', high: 'bg-warn/15 text-warn', normal: 'bg-base-700 text-ink-500',
 };
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 // Master spec section 4 channel 1: "notification history", "search and
 // filtering" -- the bell dropdown only ever shows the last 10; this is the
