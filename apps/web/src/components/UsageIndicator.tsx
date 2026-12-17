@@ -1,4 +1,5 @@
-function formatBytes(bytes: number): string {
+/** Quota display rounds to whole MB or one-decimal GB, unlike the general formatBytes in lib/format. */
+function formatStorageQuota(bytes: number): string {
   if (bytes === 0) return '0 GB';
   const gb = bytes / 1024 ** 3;
   return gb >= 1 ? `${gb.toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(0)} MB`;
@@ -37,7 +38,7 @@ export function UsageIndicator({
     <div className="space-y-4">
       <Bar label="Projects" used={usage.activeProjects} max={limits.maxProjects} />
       <Bar label="Users" used={usage.activeUsers} max={limits.maxUsers} />
-      <Bar label="Storage" used={usage.storageBytes} max={limits.maxStorageBytes} format={formatBytes} />
+      <Bar label="Storage" used={usage.storageBytes} max={limits.maxStorageBytes} format={formatStorageQuota} />
     </div>
   );
 }
