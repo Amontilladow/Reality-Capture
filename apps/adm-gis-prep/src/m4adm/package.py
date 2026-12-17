@@ -6,8 +6,10 @@ platform's AI service as a separate, memory-capped process:
     python -m m4adm.package <drawing> <settings.json> <out.zip>
 
 settings.json is either preparation settings (JobSettings) or, with "mode": "convert", CAD-to-GIS conversion
-settings (ConversionSettings). Prints {"job_id", "status", "label", "kind"} as JSON on success. Exit code 2 = the
-input was rejected (message on stderr, safe to show the engineer); any other non-zero code = the run failed.
+settings (ConversionSettings). Prints {"job_id", "status", "label", "kind"} as JSON on success. Exit codes:
+2 = the input was rejected; 3 = the drawing needs more memory than this server allows. In both cases the
+stderr message is safe to show the engineer (the AI service maps both to 422). Any other non-zero code means
+the run failed.
 """
 from __future__ import annotations
 

@@ -30,9 +30,16 @@ from m4adm.adapters import STATUS_UNAVAILABLE, DWGConverter, dxf_size_blocker
 from m4adm.audit import AuditLog, utc_now
 from m4adm.convert import georef as georef_mod
 from m4adm.convert import topology
-from m4adm.convert.features import (ACCEPTED, REJECTED, Feature, apply_decisions, build_features, missing_mandatory,
-                                    number_spaces,
-                                    title_values)
+from m4adm.convert.features import (
+    ACCEPTED,
+    REJECTED,
+    Feature,
+    apply_decisions,
+    build_features,
+    missing_mandatory,
+    number_spaces,
+    title_values,
+)
 from m4adm.convert.report import preview_svg, render_html, summary
 from m4adm.convert.rooms import HIGH, NOT_GENERATED, REVIEW, UNRESOLVED, detect_rooms
 from m4adm.convert.settings import ConversionSettings
@@ -287,8 +294,9 @@ def _stem(settings: ConversionSettings) -> str | None:
 
 def _validate(draft: Path, settings: ConversionSettings, manifest: Manifest, geo, root: Path) -> dict:
     """Stage I: run the existing preliminary QC on the GENERATED drawing (never on the raw source)."""
+    from m4adm.jobs import load_report
     from m4adm.models import CRSSettings, JobSettings
-    from m4adm.pipeline import load_job_report, prepare
+    from m4adm.pipeline import prepare
 
     georef = geo.status == georef_mod.APPLIED
     js = JobSettings(profile=manifest.profile, categories=["building"], metadata=settings.metadata, strict=True,
@@ -296,7 +304,7 @@ def _validate(draft: Path, settings: ConversionSettings, manifest: Manifest, geo
                                      target_crs=settings.crs.target_crs),
                      units_confirmed_metres=True)
     res = prepare(draft, js, root, manifest)
-    rep = load_job_report(res.job_dir)
+    rep = load_report(res.job_dir)
     return {"status": res.status, "counts": rep["status"]["counts"], "job": res.job_id,
             "qc_style_summary": rep.get("qc_style_summary", []),
             "report": str(Path("validation") / res.job_id / "qc_report.html"),

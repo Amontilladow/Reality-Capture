@@ -136,11 +136,11 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                         blocking=True)
                 audit.record("dwg_conversion_failed", error=str(exc))
                 readable = None
-    elif ident.format == "DXF-BINARY" or ident.format == "UNKNOWN":
-        if ident.format == "UNKNOWN":
-            col.add("M4-IN-001", "Input is not a recognised DXF or DWG file.",
-                    "Upload an AutoCAD DXF export of the drawing.", blocking=True)
-            readable = None
+    # Any DXF, ASCII or binary, is read as is: `readable` stays the intake copy.
+    elif ident.format == "UNKNOWN":
+        col.add("M4-IN-001", "Input is not a recognised DXF or DWG file.",
+                "Upload an AutoCAD DXF export of the drawing.", blocking=True)
+        readable = None
     if readable is not None and (too_big := dxf_size_blocker(readable)):
         col.add("M4-IN-001", too_big, "Use the desktop tool (m4adm ui) for this drawing, or upload a smaller one.",
                 blocking=True)
@@ -577,7 +577,3 @@ def _limitations(manifest: Manifest) -> list[str]:
         "Geometry checks run within each ADM layer; cross-layer topology is only checked where the PDF requires it "
         "(service corridors vs plots, boreholes in activity areas, reserved strips in corridors).",
     ]
-
-
-def load_job_report(job_dir: Path) -> dict:
-    return json.loads((Path(job_dir) / "qc_report.json").read_text(encoding="utf-8"))

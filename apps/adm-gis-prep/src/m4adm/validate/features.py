@@ -159,11 +159,10 @@ def check_feature_geometry(ctx: FeatureContext, tol: Tolerances, col: Collector)
                                               math.dist(f.vertices[0], f.vertices[-1]) <= tol.coincidence else 0)
                 poly = f.shape if isinstance(f.shape, Polygon) else None
                 usable = poly is not None and distinct >= 3 and shapely.make_valid(poly).area > tol.overlap_area
-                reason = shapely.is_valid_reason(poly) if usable else "Valid Geometry"
                 if not usable:
                     col.add("ENG-GEO-007", "Degenerate polygon (fewer than three distinct vertices or no area).",
                             "Redraw or remove the degenerate polygon.", **kw)
-                elif reason != "Valid Geometry":
+                elif (reason := shapely.is_valid_reason(poly)) != "Valid Geometry":
                     col.add("ADM-CAP-001F", f"Polygon is self-intersecting or invalid: {reason}.",
                             "Fix the boundary so it does not cross itself.", handle=r.handle, layer=layer,
                             entity_type=r.structure, location=_reason_location(reason) or r.location)

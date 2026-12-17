@@ -477,7 +477,7 @@ async def record(audio):
                 start = time.monotonic() - t0
                 if si == 0: chapters.append((cid, ctitle, start))
                 fn = ACTIONS.get(action, a_none)
-                await pg.evaluate('([t,n]) => window.__cap(t,n)', [CAPTIONS.get(action, ''), f'{ci_}.{si+1}' if False else ''])
+                await pg.evaluate('([t,n]) => window.__cap(t,n)', [CAPTIONS.get(action, ''), ''])
                 task = asyncio.create_task(fn(pg))
                 await asyncio.sleep(dur + 0.45)
                 try:

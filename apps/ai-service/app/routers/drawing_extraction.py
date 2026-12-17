@@ -45,8 +45,9 @@ class DrawingExtractionRequest(BaseModel):
     # own plausibility check found nothing usable in a first, normal
     # (pytesseract-based) pass's result -- never on a first attempt. When
     # true, every OCR invocation below (per-region crop, whole-page
-    # last-resort) uses indra_ocr_cropped_image/indra_whole_page_ocr
-    # instead of ocr_cropped_image/whole_page_ocr; native-text handling is
+    # last-resort) uses ocr_chain.deep_ocr_cropped_image/deep_whole_page_ocr
+    # (Indra first, then Unlimited OCR) instead of the pytesseract
+    # functions; native-text handling is
     # completely unaffected either way, since a region with its own native
     # text never needed OCR of either kind.
     deep_ocr: bool = False
@@ -97,8 +98,9 @@ class DrawingExtractionResponse(BaseModel):
     # primary strategy. None when not attempted.
     whole_page_ocr_text: str | None = None
     whole_page_ocr_confidence: float | None = None
-    # True only when req.deep_ocr was set AND Indra actually loaded and ran
-    # (never true just because it was requested) -- apps/api logs this so
+    # True only when req.deep_ocr was set AND a deep engine (Indra, or
+    # Unlimited OCR after it) actually produced the result -- never true
+    # just because it was requested. apps/api logs this so
     # "how often does the deep tier even engage, versus silently fall back
     # because the model failed to load" is answerable from real data, the
     # same discipline extract-drawing-fields.ts's own logExtractionOutcome()
