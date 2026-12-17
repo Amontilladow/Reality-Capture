@@ -40,7 +40,7 @@ export default function ProfileScreen() {
   const pendingTotal = counts.pending + counts.uploading + counts.failed;
 
   const [pushStatus, setPushStatus] = useState<PushStatus>('off');
-  const [preview, setPreview] = useState<MobilePushPreview>('title');
+  const [preview, setPreview] = useState<MobilePushPreview>('generic');
   const [devices, setDevices] = useState<MobilePushDevice[]>([]);
   const [thisInstall, setThisInstall] = useState<string | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export default function ProfileScreen() {
   const loadPush = useCallback(async () => {
     setPushStatus(await currentPushStatus());
     setThisInstall(await getInstallationId());
-    getPreferences().then((p) => setPreview(p.mobilePushPreview ?? 'title')).catch(() => {});
+    getPreferences().then((p) => setPreview(p.mobilePushPreview ?? 'generic')).catch(() => {});
     listMobileDevices().then(setDevices).catch(() => {});
   }, []);
   useEffect(() => { loadPush(); }, [loadPush]);

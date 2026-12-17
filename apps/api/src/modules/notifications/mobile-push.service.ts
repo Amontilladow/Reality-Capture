@@ -37,7 +37,7 @@ export function buildMobilePushPayload(n: PushNotificationInput, preview: Mobile
   const priority = (n.priority === 'critical' || n.priority === 'high') ? n.priority : 'normal';
   const title = 'M4OS';
   const body = preview === 'generic'
-    ? 'You have a new notification'
+    ? 'You have a new notification.'
     : preview === 'title' ? n.title : (n.body ? `${n.title}\n${n.body}` : n.title);
   const data: Record<string, string> = { notificationId: n.id, priority };
   if (n.resourceType) data.resourceType = n.resourceType;
@@ -140,7 +140,7 @@ export class MobilePushService {
    * Sends to every enabled, active-account device the person has. Never throws.
    * Returns the number of devices the provider accepted.
    */
-  async sendToUser(companyId: string, userId: string, notification: PushNotificationInput, preview: MobilePushPreview = 'title'): Promise<number> {
+  async sendToUser(companyId: string, userId: string, notification: PushNotificationInput, preview: MobilePushPreview = 'generic'): Promise<number> {
     if (!this.isConfigured()) return 0;
     try {
       const devices = await this.db.withTenant(companyId, sql => sql<Pick<MobilePushDeviceRow, 'id' | 'platform' | 'token'>[]>`

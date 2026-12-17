@@ -55,7 +55,7 @@ export interface NotificationPreferences {
   emailEnabled: boolean;
   whatsappEnabled: boolean;
   mutedCategories: NotificationCategory[];
-  // What a phone's lock screen may show: nothing specific, the title, or title and body.
+  // What a phone's lock screen may show. Default 'generic' reveals nothing; the person may choose more.
   mobilePushPreview: MobilePushPreview;
 }
 
@@ -63,7 +63,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   emailEnabled: true,
   whatsappEnabled: false,
   mutedCategories: [],
-  mobilePushPreview: 'title',
+  mobilePushPreview: 'generic',
 };
 
 function parsePreferences(raw: unknown): NotificationPreferences {

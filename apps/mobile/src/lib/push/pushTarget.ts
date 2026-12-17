@@ -11,7 +11,9 @@ export interface PushData {
 }
 
 export type PushTarget =
-  // A page of the M4OS website, the exact record when the web route has one.
+  // Issues have a native screen in the app.
+  | { kind: 'issue'; projectId: string; issueId: string }
+  // Every other record opens as the exact M4OS web page, inside the app.
   | { kind: 'web'; path: string }
   // Nothing record-specific to open: show the Notification Center.
   | { kind: 'center' };
@@ -27,6 +29,7 @@ export function parsePushData(raw: unknown): PushData {
 // Same map the web bell and the web push use, so every surface opens the same page.
 export function resolveTarget(d: Pick<PushData, 'resourceType' | 'resourceId' | 'projectId'>): PushTarget {
   if (!d.resourceType || !d.resourceId) return { kind: 'center' };
+  if (d.resourceType === 'issue' && d.projectId) return { kind: 'issue', projectId: d.projectId, issueId: d.resourceId };
   const path = notificationRoute(d.resourceType, d.projectId ?? '', d.resourceId);
   return path ? { kind: 'web', path } : { kind: 'center' };
 }

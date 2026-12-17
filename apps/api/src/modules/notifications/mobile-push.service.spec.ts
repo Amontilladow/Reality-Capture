@@ -25,13 +25,14 @@ const note = { id: 'n1', title: 'Issue assigned', body: 'Level 3 slab', resource
 const ok = { send: jest.fn().mockResolvedValue({ ok: true }) };
 
 describe('buildMobilePushPayload (lock-screen privacy)', () => {
-  it('title only by default, with only opaque references in data', () => {
-    const p = buildMobilePushPayload(note, 'title');
-    expect(p.title).toBe('M4OS'); expect(p.body).toBe('Issue assigned');
+  it('the default shows only M4OS and a generic line, never the title, body or project', () => {
+    const p = buildMobilePushPayload(note, 'generic');
+    expect(p.title).toBe('M4OS'); expect(p.body).toBe('You have a new notification.');
+    expect(JSON.stringify(p)).not.toContain('Issue assigned'); expect(JSON.stringify(p)).not.toContain('Level 3 slab');
     expect(p.data).toEqual({ notificationId: 'n1', priority: 'normal', resourceType: 'issue', resourceId: 'i1', projectId: 'p1' });
   });
-  it('generic hides everything, full shows the body', () => {
-    expect(buildMobilePushPayload(note, 'generic').body).toBe('You have a new notification');
+  it('title and full are explicit opt-ins', () => {
+    expect(buildMobilePushPayload(note, 'title').body).toBe('Issue assigned');
     expect(buildMobilePushPayload(note, 'full').body).toBe('Issue assigned\nLevel 3 slab');
   });
 });

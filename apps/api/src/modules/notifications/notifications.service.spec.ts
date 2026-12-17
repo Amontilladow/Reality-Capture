@@ -234,7 +234,7 @@ describe('NotificationsService', () => {
       withTenant.mockImplementationOnce(single([{ preferences: null }]));
 
       const prefs = await svc.getPreferences(companyId, userId);
-      expect(prefs).toEqual({ emailEnabled: true, whatsappEnabled: false, mutedCategories: [], mobilePushPreview: 'title' });
+      expect(prefs).toEqual({ emailEnabled: true, whatsappEnabled: false, mutedCategories: [], mobilePushPreview: 'generic' });
     });
 
     it('getPreferences returns the stored notifications sub-object, merged over defaults', async () => {
@@ -242,7 +242,7 @@ describe('NotificationsService', () => {
       withTenant.mockImplementationOnce(single([{ preferences: { notifications: { whatsappEnabled: true } } }]));
 
       const prefs = await svc.getPreferences(companyId, userId);
-      expect(prefs).toEqual({ emailEnabled: true, whatsappEnabled: true, mutedCategories: [], mobilePushPreview: 'title' });
+      expect(prefs).toEqual({ emailEnabled: true, whatsappEnabled: true, mutedCategories: [], mobilePushPreview: 'generic' });
     });
 
     it('updatePreferences merges the patch over the current preferences and persists it', async () => {
@@ -257,8 +257,8 @@ describe('NotificationsService', () => {
 
       const result = await svc.updatePreferences(companyId, userId, { whatsappEnabled: true });
 
-      expect(result).toEqual({ emailEnabled: true, whatsappEnabled: true, mutedCategories: ['rfi'], mobilePushPreview: 'title' });
-      expect(updateArgs[1]).toEqual({ emailEnabled: true, whatsappEnabled: true, mutedCategories: ['rfi'], mobilePushPreview: 'title' });
+      expect(result).toEqual({ emailEnabled: true, whatsappEnabled: true, mutedCategories: ['rfi'], mobilePushPreview: 'generic' });
+      expect(updateArgs[1]).toEqual({ emailEnabled: true, whatsappEnabled: true, mutedCategories: ['rfi'], mobilePushPreview: 'generic' });
     });
   });
 

@@ -2,9 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePushData, resolveTarget, targetFromPushData, webUrl } from './pushTarget';
 
-test('an issue push opens that exact issue, the same page the web bell opens', () => {
+test('an issue push opens the native Issue Details screen for that exact issue', () => {
   const { target } = targetFromPushData({ notificationId: 'n1', resourceType: 'issue', resourceId: 'i1', projectId: 'p1' });
-  assert.deepEqual(target, { kind: 'web', path: '/projects/p1/issues?issueId=i1' });
+  assert.deepEqual(target, { kind: 'issue', projectId: 'p1', issueId: 'i1' });
+});
+
+test('an issue push without a project cannot name an issue, so it never guesses', () => {
+  assert.deepEqual(targetFromPushData({ resourceType: 'issue', resourceId: 'i1' }).target, { kind: 'center' });
 });
 
 test('RFI, drawing, task and meeting pushes resolve through the shared route map', () => {

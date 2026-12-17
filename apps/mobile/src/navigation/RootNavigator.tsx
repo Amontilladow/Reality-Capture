@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -8,7 +8,8 @@ import { colors } from '../theme/colors';
 import { useAuthStore } from '../store/auth.store';
 import { usePushStore } from '../store/push.store';
 import { usePushNotifications } from '../hooks/usePushNotifications';
-import { openWebPath } from '../lib/push/openTarget';
+import { openTarget } from '../lib/push/openTarget';
+import { navigationRef } from './ref';
 import { markNotificationRead } from '../lib/notifications.api';
 import { registerBackgroundSync, startNetworkTriggeredSync, stopNetworkTriggeredSync } from '../lib/sync';
 
@@ -22,6 +23,8 @@ import SyncStatusScreen from '../screens/SyncStatusScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import Viewer360Screen from '../screens/Viewer360Screen';
 import NotificationsScreen from '../screens/NotificationsScreen';
+import IssueDetailScreen from '../screens/IssueDetailScreen';
+import RecordWebScreen from '../screens/RecordWebScreen';
 
 export type ProjectsStackParamList = {
   ProjectsList: undefined;
@@ -48,6 +51,8 @@ export type SyncStackParamList = {
 
 export type NotificationsStackParamList = {
   Notifications: undefined;
+  IssueDetail: { projectId: string; issueId: string };
+  RecordWeb: { path: string };
 };
 
 export type ProfileStackParamList = {
@@ -59,7 +64,6 @@ const HistoryStack = createNativeStackNavigator<HistoryStackParamList>();
 const SyncStack = createNativeStackNavigator<SyncStackParamList>();
 const NotificationsStack = createNativeStackNavigator<NotificationsStackParamList>();
 const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
-const navigationRef = createNavigationContainerRef();
 const Tabs = createBottomTabNavigator();
 
 const screenOptions = {
@@ -113,6 +117,8 @@ function NotificationsStackNavigator() {
   return (
     <NotificationsStack.Navigator screenOptions={screenOptions}>
       <NotificationsStack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
+      <NotificationsStack.Screen name="IssueDetail" component={IssueDetailScreen} options={{ title: 'Issue' }} />
+      <NotificationsStack.Screen name="RecordWeb" component={RecordWebScreen} options={{ title: 'Record' }} />
     </NotificationsStack.Navigator>
   );
 }
@@ -172,9 +178,9 @@ function PushOpenHandler() {
     if (!pending) return;
     const tryOpen = () => {
       if (!navigationRef.isReady()) return false;
-      navigationRef.navigate('NotificationsTab' as never);
+      // Land on the Alerts tab with the record on top; "back" returns to the list.
       if (pending.notificationId) markNotificationRead(pending.notificationId).catch(() => {});
-      if (pending.target.kind === 'web') openWebPath(pending.target.path);
+      openTarget(pending.target);
       setPending(null);
       return true;
     };
