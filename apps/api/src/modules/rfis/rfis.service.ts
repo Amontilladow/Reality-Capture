@@ -1,5 +1,4 @@
 import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
-import sharp from 'sharp';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
@@ -10,6 +9,7 @@ import { ProjectAuthorizationService } from '../../common/authorization/project-
 import { renderRfiPdf } from './rfi-pdf.template';
 import { renderNoticeLetterPdf } from './rfi-notice-letter-pdf.template';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
+import { isThumbnailImage, resizeAttachmentThumbnail } from '../../common/pdf/attachment-thumbnail';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
 import type { UpdateRfiDto } from './dto/update-rfi.dto';
@@ -370,8 +370,8 @@ export class RfisService {
     const withImageBuffer = async (a: Record<string, unknown>) => {
       const filename = a.filename as string;
       const storageKey = a.storageKey as string | undefined;
-      const imageBuffer = storageKey && this.isImageFilename(filename)
-        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw))
+      const imageBuffer = storageKey && isThumbnailImage(filename)
+        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail)
         : undefined;
       return {
         filename,
@@ -465,11 +465,6 @@ export class RfisService {
     return { buffer, filename };
   }
 
-  // Raster-image extensions eligible for inline PDF embedding (see
-  // rfi-pdf.template.ts's attachmentsBlock()): everything else (pdf,
-  // docx, dwg, etc.) has no reasonable inline-image treatment and keeps the
-  // existing plain "• filename (type)" text line only.
-  private static readonly IMAGE_ATTACHMENT_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
   // Same label format as rfi-pdf.template.ts's own attachmentLabel() (kept
   // as a separate copy rather than exported/shared; the template's
@@ -483,32 +478,7 @@ export class RfisService {
     return `${typeLabel}${otherSuffix}`;
   }
 
-  private isImageFilename(filename: string): boolean {
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-    return RfisService.IMAGE_ATTACHMENT_EXTENSIONS.has(ext);
-  }
 
-  // Resizes + re-encodes a query/response attachment image before it's
-  // embedded in the PDF; a handful of multi-MB phone screenshots/photos
-  // would otherwise bloat the generated PDF into something unusable. 900px
-  // on the longest side / JPEG quality 78 is deliberately smaller than
-  // ImageProcessingProcessor's own 1920px "preview" rendition
-  // (image-processing.processor.ts): these render as a ~150x110pt
-  // thumbnail card in the PDF (see rfi-pdf.template.ts), not a full-page
-  // image, so there's no reason to carry more pixels than that. fit:
-  // 'inside' (never 'cover'/'fill') means the image is only ever shrunk to
-  // fit within the box, never cropped; aspect ratio is fully preserved
-  // ("contain, not crop", per the ticket). .rotate() with no args
-  // auto-applies the source image's own EXIF orientation before resizing,
-  // same convention the capture-processing pipeline uses, so a sideways
-  // phone photo doesn't render sideways in the PDF too.
-  private async resizeAttachmentImage(buffer: Buffer): Promise<Buffer> {
-    return sharp(buffer)
-      .rotate()
-      .resize(900, 900, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 78 })
-      .toBuffer();
-  }
 
   // PNG/JPEG magic-byte sniff: the only two types the org-logo/project-
   // logo/stamp upload flows accept (see ManageMembersModal's/OrganizationSlotRow's
@@ -579,11 +549,11 @@ export class RfisService {
     // doc/xls/zip) have no thumbnail either way and rfi-xls.ts already
     // renders them as a plain text line.
     const imageAttachmentRows = (attachmentRows as Array<Record<string, unknown>>)
-      .filter((a) => this.isImageFilename(a.filename as string));
+      .filter((a) => isThumbnailImage(a.filename as string));
     const attachmentAssets = await Promise.all(
       imageAttachmentRows.map(async (a) => {
         const storageKey = a.storageKey as string;
-        const buffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw));
+        const buffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail);
         const asset = this.toImageAsset(buffer);
         return { id: a.id as string, base64: asset?.base64, mimeType: asset?.mimeType };
       }),

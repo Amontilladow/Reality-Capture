@@ -1,7 +1,5 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Optional } from '@nestjs/common';
-import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import JSZip from 'jszip';
-import sharp from 'sharp';
 import { DatabaseService } from '../../database/database.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
@@ -35,6 +33,8 @@ import { assertProjectInCompany } from '../../database/assert-project-in-company
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { downloadOptionalAsset } from '../storage/download-optional-asset';
+import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
+import { isThumbnailImage, resizeAttachmentThumbnail } from '../../common/pdf/attachment-thumbnail';
 
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
@@ -1450,14 +1450,14 @@ export class IssuesService {
   }
 
   // Turns a pinCaptures row (see getExportData()) into the {attachmentName,
-  // attachmentUrl} shape appendAttachmentPages()/mergeAttachmentPdfs()
-  // already expect, so pin photos merge into the PDF appendix through the
+  // attachmentUrl} shape the PDF appendix (mergeAttachmentPdfs)
+  // already takes, so pin photos merge into the PDF appendix through the
   // exact same tested code path as a regular attachment; not a parallel
   // implementation. Prefers the thumbnail_lg rendition (a real, always-
   // present-once-processed .jpg, cheap to download) over the original file
   // (could be a multi-MB raw upload, and for a 360 photo isn't flat).
   // Videos have no static rendition at all; attachmentUrl stays
-  // undefined, so appendAttachmentPages() skips the appendix page for them
+  // undefined, so the appendix skips them
   // and the summary's own text line is their only representation.
   private pinPhotoAttachmentRow(capture: Record<string, unknown>): Record<string, unknown> {
     const typeLabel = IssuesService.CAPTURE_TYPE_LABELS[capture.captureType as string] ?? (capture.captureType as string);
@@ -1474,8 +1474,8 @@ export class IssuesService {
     const attachmentsWithImage = await Promise.all(attachments.map(async (a) => {
       const filename = a.attachmentName as string;
       const storageKey = a.attachmentUrl as string;
-      const imageBuffer = this.isImageFilename(filename)
-        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw))
+      const imageBuffer = isThumbnailImage(filename)
+        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail)
         : undefined;
       return { filename, imageBuffer };
     }));
@@ -1485,7 +1485,7 @@ export class IssuesService {
       const filename = row.attachmentName as string;
       const storageKey = row.attachmentUrl as string | undefined;
       const imageBuffer = storageKey
-        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw))
+        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail)
         : undefined;
       return { filename, imageBuffer };
     }));
@@ -1521,7 +1521,14 @@ export class IssuesService {
       projectCode: project?.code as string | undefined,
     });
 
-    const buffer = await this.mergeAttachmentPdfs(summaryBuffer, [...attachments, ...pinPhotoRows]);
+    // The file type comes from the storage key: a pin photo's name is a label
+    // ("Crack near entrance (Photo)") with no extension, while its key (a
+    // rendition) always ends .jpg; for uploads the two always match.
+    const appendix: MergeableAttachment[] = [...attachments, ...pinPhotoRows].map((row) => {
+      const storageKey = row.attachmentUrl as string | undefined;
+      return { filename: row.attachmentName as string, storageKey, extension: storageKey?.split('.').pop() ?? '' };
+    });
+    const buffer = await mergeAttachmentPdfs(summaryBuffer, appendix, this.storage);
     return { buffer, filename };
   }
 
@@ -1538,10 +1545,10 @@ export class IssuesService {
     const attachmentsWithImage = await Promise.all(attachments.map(async (a) => {
       const filename = a.attachmentName as string;
       const storageKey = a.attachmentUrl as string;
-      const ext = this.getFileExtension(filename);
-      if (!this.isImageFilename(filename)) return { filename };
-      const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw));
-      return { filename, imageBuffer, imageExtension: (ext === 'png' ? 'png' : 'jpeg') as 'png' | 'jpeg' };
+      if (!isThumbnailImage(filename)) return { filename };
+      const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail);
+      // resizeAttachmentThumbnail always re-encodes to JPEG, whatever the upload was.
+      return { filename, imageBuffer, imageExtension: 'jpeg' as const };
     }));
 
     // Renditions are always .jpg (image-processing.processor.ts always
@@ -1553,7 +1560,7 @@ export class IssuesService {
       const filename = row.attachmentName as string;
       const storageKey = row.attachmentUrl as string | undefined;
       if (!storageKey) return { filename };
-      const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw));
+      const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail);
       return { filename, imageBuffer, imageExtension: 'jpeg' as const };
     }));
 
@@ -1652,87 +1659,6 @@ export class IssuesService {
     }
     used.add(candidate);
     return candidate;
-  }
-
-  // Raster-image extensions eligible for inline PDF embedding; everything
-  // else (pdf, docx, dwg, etc.) keeps a plain "• filename" text line only.
-  // Mirrors RfisService's identical constant/method pair exactly.
-  private static readonly IMAGE_ATTACHMENT_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
-  private static readonly MERGEABLE_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png']);
-
-  private getFileExtension(filename: string): string {
-    return filename.split('.').pop()?.toLowerCase() ?? '';
-  }
-
-  private isImageFilename(filename: string): boolean {
-    return IssuesService.IMAGE_ATTACHMENT_EXTENSIONS.has(this.getFileExtension(filename));
-  }
-
-  private async resizeAttachmentImage(buffer: Buffer): Promise<Buffer> {
-    return sharp(buffer).rotate().resize(900, 900, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
-  }
-
-  // Full-page section-marker page: plain drawText(), not routed through
-  // react-pdf. Mirrors RfisService's identical method exactly.
-  private addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bodyFont: PDFFont, filename: string): void {
-    const [, pageHeight] = PageSizes.A4;
-    const page = mainDoc.addPage(PageSizes.A4);
-    const margin = 50;
-    page.drawText('ATTACHMENT', { x: margin, y: pageHeight - margin - 24, size: 20, font: headingFont, color: rgb(0.04, 0.08, 0.11) });
-    page.drawText(filename, { x: margin, y: pageHeight - margin - 54, size: 13, font: bodyFont, color: rgb(0.04, 0.08, 0.11) });
-  }
-
-  // Mirrors RfisService.appendAttachmentPages() exactly, adapted for
-  // issue_activities' attachment_url/attachment_name fields in place of
-  // rfi_attachments' storage_key/filename. Extension is read from the
-  // storage key, not the display name; for a real uploaded attachment
-  // those always match (generateKey() preserves the original extension),
-  // but a pin photo's "filename" here is a human label ("Crack near
-  // entrance (Photo)") with no real extension at all, while its storage
-  // key (a capture_renditions row) always ends .jpg.
-  private async appendAttachmentPages(mainDoc: PDFDocument, row: Record<string, unknown>, headingFont: PDFFont, bodyFont: PDFFont): Promise<void> {
-    const filename = row.attachmentName as string;
-    const storageKey = row.attachmentUrl as string | undefined;
-    const ext = this.getFileExtension(storageKey ?? '');
-    const isPdf = ext === 'pdf';
-    const isMergeableImage = IssuesService.MERGEABLE_IMAGE_EXTENSIONS.has(ext);
-    if (!storageKey || (!isPdf && !isMergeableImage)) return;
-
-    try {
-      const bytes = await this.storage.download(storageKey);
-      // MUST copy into a fresh Uint8Array before handing to pdf-lib; see
-      // RfisService.appendAttachmentPages()'s identical comment on the
-      // Buffer.concat / pdf-lib JpegEmbedder byteOffset bug.
-      const normalizedBytes = Uint8Array.from(bytes);
-
-      if (isPdf) {
-        const attachmentDoc = await PDFDocument.load(normalizedBytes);
-        const copiedPages = await mainDoc.copyPages(attachmentDoc, attachmentDoc.getPageIndices());
-        this.addAttachmentDividerPage(mainDoc, headingFont, bodyFont, filename);
-        copiedPages.forEach((p) => mainDoc.addPage(p));
-      } else {
-        const image = ext === 'png' ? await mainDoc.embedPng(normalizedBytes) : await mainDoc.embedJpg(normalizedBytes);
-        const [pageWidth, pageHeight] = PageSizes.A4;
-        const margin = 40;
-        const { width, height } = image.scaleToFit(pageWidth - margin * 2, pageHeight - margin * 2);
-        this.addAttachmentDividerPage(mainDoc, headingFont, bodyFont, filename);
-        const page = mainDoc.addPage(PageSizes.A4);
-        page.drawImage(image, { x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height });
-      }
-    } catch (err) {
-      this.logger.warn(`[generatePdf] Skipping attachment "${filename}" while merging PDF appendix: ${(err as Error)?.message ?? err}`);
-    }
-  }
-
-  private async mergeAttachmentPdfs(summaryBuffer: Buffer, attachmentRows: Array<Record<string, unknown>>): Promise<Buffer> {
-    const mainDoc = await PDFDocument.load(summaryBuffer);
-    const headingFont = await mainDoc.embedFont(StandardFonts.HelveticaBold);
-    const bodyFont = await mainDoc.embedFont(StandardFonts.Helvetica);
-    for (const row of attachmentRows) {
-      await this.appendAttachmentPages(mainDoc, row, headingFont, bodyFont);
-    }
-    const bytes = await mainDoc.save();
-    return Buffer.from(bytes);
   }
 
   // ══════════════════════════════════════════════════════════════════════
