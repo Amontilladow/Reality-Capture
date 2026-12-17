@@ -11,6 +11,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from typing import Any
 
 from ezdxf import path as ezpath
 from ezdxf.document import Drawing
@@ -29,7 +30,7 @@ class Prim:
     layer: str                    # effective layer
     source_handle: str            # top-level model-space entity
     source_type: str
-    geom: object = None           # line/area: shapely LineString / Polygon; insert: list of its part geometries
+    geom: Any = None              # line/area: shapely LineString / Polygon; insert: list of its part geometries
                                   # (all in metres, local source frame); text: None
     text: str = ""
     at: tuple[float, float] | None = None

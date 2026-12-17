@@ -29,7 +29,7 @@ def list_jobs(root: Path) -> list[dict]:
     if index.exists():
         with open(index, encoding="utf-8") as fh:
             entries = [json.loads(line) for line in fh if line.strip()]
-    failed = [{"job_id": p.name.removesuffix(".failed"), "status": "Failed (no valid output)", "finished": None,
+    failed: list[dict] = [{"job_id": p.name.removesuffix(".failed"), "status": "Failed (no valid output)", "finished": None,
                "source": None, "categories": []} for p in root.glob("*.failed")] if root.exists() else []
     return sorted(entries + failed, key=lambda e: e["job_id"], reverse=True)
 

@@ -29,7 +29,7 @@ async def search(req: SearchRequest):
     ], return_exceptions=True)
     all_results = []
     for col, res in zip(cols, raw):
-        if isinstance(res, Exception):
+        if isinstance(res, BaseException):
             logger.warning("Search failed for %s: %s", col, res)
             continue
         for r in res:

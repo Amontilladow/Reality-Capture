@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import math
 
+from typing import cast
+
+from ezdxf.entities import LWPolyline, Polyline
 from ezdxf.math import Vec2, bulge_center
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -64,9 +67,9 @@ def record_vertices(rec: EntityRecord, sagitta: float) -> list[tuple[float, floa
         return list(rec.points)
     e = rec.entity
     if rec.structure == "LWPOLYLINE":
-        raw = [(x, y, b) for x, y, b in e.get_points("xyb")]
+        raw = [(x, y, b) for x, y, b in cast(LWPolyline, e).get_points("xyb")]
     else:
-        raw = [(v.dxf.location[0], v.dxf.location[1], v.dxf.get("bulge", 0.0)) for v in e.vertices]
+        raw = [(v.dxf.location[0], v.dxf.location[1], v.dxf.get("bulge", 0.0)) for v in cast(Polyline, e).vertices]
     ocs_pts, _ = densify_xyb(raw, rec.closed, sagitta)
     ocs = e.ocs()
     return [tuple(ocs.to_wcs((x, y, rec.elevation)))[:2] for x, y in ocs_pts]

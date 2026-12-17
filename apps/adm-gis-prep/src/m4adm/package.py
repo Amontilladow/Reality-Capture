@@ -26,10 +26,10 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from m4adm import PROVISIONAL_LABEL
-from m4adm.convert import convert
+from m4adm.convert import ConversionResult, convert
 from m4adm.convert.settings import ConversionSettings
 from m4adm.models import JobInputError, JobSettings
-from m4adm.pipeline import prepare
+from m4adm.pipeline import JobResult, prepare
 from m4adm.rules import PROFILES, Manifest, load_profile
 
 PACKAGE_EXCLUDE = {"input", "work"}          # the platform already holds the original drawing
@@ -44,7 +44,7 @@ def parse_settings(raw: str) -> JobSettings | ConversionSettings:
         data = json.loads(raw)
         if isinstance(data, dict) and data.get("mode") == "convert":
             data.pop("mode")
-            settings = ConversionSettings(**data)
+            settings: JobSettings | ConversionSettings = ConversionSettings(**data)
         else:
             if isinstance(data, dict):
                 data.pop("mode", None)
@@ -66,7 +66,7 @@ def build_package(source: Path, settings: JobSettings | ConversionSettings, out_
     with tempfile.TemporaryDirectory(prefix="m4adm-") as tmp:
         try:
             if isinstance(settings, ConversionSettings):
-                result = convert(source, settings, Path(tmp) / "jobs", manifest)
+                result: JobResult | ConversionResult = convert(source, settings, Path(tmp) / "jobs", manifest)
             else:
                 result = prepare(source, settings, Path(tmp) / "jobs", manifest)
         except JobInputError as exc:

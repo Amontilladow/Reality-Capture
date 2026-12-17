@@ -212,6 +212,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      - name: Type check
+        run: python -m mypy
+
       - name: Test
         run: python -m pytest -q
 

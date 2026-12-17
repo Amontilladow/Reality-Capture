@@ -91,19 +91,19 @@ def write_target(path: Path, feats: list[GeneratedFeature], titles: dict[str, di
     written = 0
     placed: list[tuple[float, float]] = []
     for f in exported:
-        coords = list(f.poly.exterior.coords)[:-1]
+        coords = list(f.shape.exterior.coords)[:-1]
         msp.add_lwpolyline(coords, close=True, dxfattribs={"layer": f.layer})
         detail_layer = specs[f.layer].detail
         if f.block and detail_layer:
-            at = anchor(f.poly, placed)
+            at = anchor(f.shape, placed)
             placed.append(at)
             ref = msp.add_blockref(f.block, at, dxfattribs={"layer": detail_layer})
             ref.add_auto_attribs({k: v.value for k, v in f.attributes.items()})
         written += 1
     # Title frame outside the floor, to the right of everything written.
     if exported:
-        x1 = max(f.poly.bounds[2] for f in exported)
-        y1 = max(f.poly.bounds[3] for f in exported)
+        x1 = max(f.shape.bounds[2] for f in exported)
+        y1 = max(f.shape.bounds[3] for f in exported)
     else:
         x1 = y1 = 0.0
     frame = Polygon([(x1 + 5, y1 - 12), (x1 + 35, y1 - 12), (x1 + 35, y1), (x1 + 5, y1)])

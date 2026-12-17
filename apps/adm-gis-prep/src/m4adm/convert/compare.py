@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import ezdxf
+from ezdxf.entities import Insert, LWPolyline
 from shapely.affinity import affine_transform
 from shapely.geometry import Point, Polygon
 
@@ -27,11 +28,13 @@ def _reference(path: Path) -> tuple[dict[str, int], list[tuple[str, Polygon]]]:
     msp = doc.modelspace()
     counts: dict[str, int] = {}
     spaces = []
-    polys = [e for e in msp.query("LWPOLYLINE")]
+    polys = [e for e in msp.query("LWPOLYLINE") if isinstance(e, LWPolyline)]
     for e in polys:
         counts[e.dxf.layer] = counts.get(e.dxf.layer, 0) + 1
     space_polys = [Polygon([(p[0], p[1]) for p in e.get_points()]) for e in polys if e.dxf.layer == "Space"]
     for ins in msp.query("INSERT[layer=='SpaceDetail']"):
+        if not isinstance(ins, Insert):
+            continue
         usage = ins.get_attrib_text("SPACEUSAGE") or ""
         pt = ins.dxf.insert
         host = [p for p in space_polys if p.buffer(1e-6).contains(Point(pt.x, pt.y))]
@@ -53,10 +56,10 @@ def compare(conversion_dir: Path, reference_dxf: Path) -> dict:
             gen_spaces.append((f["attributes"].get("SPACEUSAGE", {}).get("value", ""), Polygon(f["vertices"]), f["id"]))
     ref_counts, ref_spaces = _reference(Path(reference_dxf))
     # Match rooms whose normalised name occurs exactly once on each side.
-    gen_by = {}
+    gen_by: dict[str, list] = {}
     for name, poly, fid in gen_spaces:
         gen_by.setdefault(_norm(name), []).append((poly, fid))
-    ref_by = {}
+    ref_by: dict[str, list] = {}
     for name, poly in ref_spaces:
         ref_by.setdefault(_norm(name), []).append(poly)
     pairs = [(n, gen_by[n][0], ref_by[n][0]) for n in gen_by if n and len(gen_by[n]) == 1 and len(ref_by.get(n, [])) == 1]

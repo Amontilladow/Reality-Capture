@@ -114,7 +114,7 @@ def cmd_convert(a: argparse.Namespace) -> int:
     from m4adm.convert import STATUS_BLOCKED, convert
     from m4adm.convert.settings import ConversionSettings
 
-    data = {}
+    data: dict = {}
     if a.settings:
         text = Path(a.settings).read_text(encoding="utf-8")
         data = (json.loads(text) if a.settings.endswith(".json") else yaml.safe_load(text)) or {}
@@ -203,7 +203,7 @@ def cmd_rules(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps([r.model_dump(mode="json") for r in m.rules], indent=2))
         return 0
-    print(f"Profile {m.profile} - specification v{m.version} - manifest {m.path} (sha256 {m.sha256[:12]})")
+    print(f"Profile {m.profile} - specification v{m.version} - manifest {m.path} (sha256 {(m.sha256 or '')[:12]})")
     print(dict(Counter(r.evidence.value for r in m.rules)))
     for r in m.rules:
         print(f"  {r.id:16s} {r.evidence.value:30s} {r.severity.value:8s} {r.title}")

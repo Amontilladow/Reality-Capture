@@ -47,7 +47,7 @@ async def _anthropic(prompt: str, system: str, max_tokens: int) -> str:
         model="claude-sonnet-4-6", max_tokens=max_tokens,
         system=system, messages=[{"role": "user", "content": prompt}],
     )
-    return msg.content[0].text
+    return "".join(block.text for block in msg.content if block.type == "text")
 
 
 async def _openai_compatible(prompt: str, system: str, max_tokens: int, *, api_key: str, model: str, base_url: str | None = None) -> str:

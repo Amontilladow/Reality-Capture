@@ -132,7 +132,7 @@ PRIORITY = {"Space": 0, "Floor": 1, "Unit": 1, "BuildingOutline": 1, "Door": 2, 
 
 
 def _dedupe(coords: list) -> list:
-    out = []
+    out: list = []
     for c in coords:
         if not out or math.dist(out[-1], c) > 1e-6:
             out.append(c)

@@ -231,7 +231,7 @@ def create_app(workspace: Path) -> FastAPI:
         settings = JobSettings(**report["job"]["settings"])
         layer_mapping = dict(settings.layer_mapping)
         for key, value in form.multi_items():
-            if key.startswith("map::") and value:
+            if key.startswith("map::") and isinstance(value, str) and value:
                 layer_mapping[key[5:]] = value
         accepted = list(dict.fromkeys(settings.accepted_fixes + form.getlist("fix")))
         settings = settings.model_copy(update={"layer_mapping": layer_mapping, "accepted_fixes": accepted,

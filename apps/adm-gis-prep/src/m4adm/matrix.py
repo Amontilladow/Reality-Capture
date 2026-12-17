@@ -48,7 +48,7 @@ def render_matrix(manifest: Manifest, tests_dir: Path | None = None) -> str:
         "(limitation stated), INTERFACE_ONLY (integration point without the official file), NOT_IMPLEMENTED.",
         "",
     ]
-    counts = defaultdict(int)
+    counts: defaultdict[str, int] = defaultdict(int)
     for r in manifest.rules:
         counts[r.evidence.value] += 1
     out += ["| Evidence class | Rules |", "|---|---|"] + [f"| {k} | {v} |" for k, v in sorted(counts.items())] + [""]

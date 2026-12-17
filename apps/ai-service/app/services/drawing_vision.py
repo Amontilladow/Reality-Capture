@@ -118,7 +118,8 @@ def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height
         children_by_parent.setdefault(hierarchy[idx][3], []).append(idx)
 
     def box_of(idx: int) -> tuple[int, int, int, int]:
-        return cv2.boundingRect(contours[idx])
+        x, y, bw, bh = cv2.boundingRect(contours[idx])
+        return (x, y, bw, bh)
 
     def is_oversized(idx: int) -> bool:
         _, _, cw, ch = box_of(idx)
@@ -147,7 +148,7 @@ def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height
             local_mask = np.zeros_like(dilated)
             for idx in leaves:
                 x, y, cw, ch = box_of(idx)
-                cv2.rectangle(local_mask, (x, y), (x + cw, y + ch), 255, thickness=-1)
+                cv2.rectangle(local_mask, (x, y), (x + cw, y + ch), (255,), thickness=-1)
             merge_gap_px = max(10, round(min(w, h) * 0.01))
             merge_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (merge_gap_px, merge_gap_px))
             merged = cv2.dilate(local_mask, merge_kernel, iterations=1)

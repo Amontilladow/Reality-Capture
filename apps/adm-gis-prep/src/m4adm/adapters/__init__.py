@@ -88,9 +88,10 @@ def run_limited(cmd: list[str], *, rss_limit_mb: float | None, timeout_s: float,
         # makes it exit with an error code instead of opening a modal "System Error" box that waits for a click.
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
 
+    limit = int(address_space_mb * 1024 * 1024) if address_space_mb else 0
+
     def _ceiling() -> None:     # runs in the child before exec: from here malloc beyond the ceiling just fails
         import resource
-        limit = int(address_space_mb * 1024 * 1024)
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,

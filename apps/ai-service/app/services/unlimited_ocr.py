@@ -53,7 +53,7 @@ def _to_data_url(gray: np.ndarray, max_edge: int) -> str:
     longest = max(img.size)
     if longest > max_edge:
         k = max_edge / longest
-        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format='PNG')
     return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()

@@ -36,7 +36,7 @@ from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.mapping import build_mapping, categories_of
 from m4adm.models import CRSSettings, Evidence, Finding, JobInputError, JobSettings, Severity
 from m4adm.report import render_html
-from m4adm.rules import Manifest, load_profile
+from m4adm.rules import LayerSpec, Manifest, load_profile
 from m4adm.validate import bdms
 from m4adm.validate import Collector
 from m4adm.validate.drawing import (
@@ -255,10 +255,10 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
                 audit.record("transformation_blocked", reason=str(exc))
 
         # ---------------------------------------------------------------- fixes
-        specs = {}
+        specs: dict[str, LayerSpec] = {}
         for cat in categories:
-            for spec in manifest.layers_for(cat):
-                specs.setdefault(spec.name, spec)
+            for layer_spec in manifest.layers_for(cat):
+                specs.setdefault(layer_spec.name, layer_spec)
         proposals = propose(records, specs, mres.entity_target, tol, {})
         fres = apply_fixes(doc, proposals, settings.accepted_fixes, tol)
         changes.fixes = fres.applied
