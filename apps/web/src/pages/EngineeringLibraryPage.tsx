@@ -5,7 +5,7 @@ import { Pagination } from '../components/ui/Pagination';
 import { Modal } from '../components/ui/Modal';
 import { Listbox } from '../components/ui/Listbox';
 import { NamePrompt } from '../components/ui/NamePrompt';
-import { usePage } from '../lib/usePage';
+import { usePage } from '../lib/use-page';
 import { apiErrorMessage } from '../lib/api';
 import { confirmDialog } from '../store/confirm.store';
 import { getPlatformOwnerStatus } from '../lib/platform-owner.api';
@@ -18,7 +18,7 @@ import {
 import { FileViewerModal, type FileViewerSource } from '../components/file-viewer/FileViewerModal';
 import { detectFileKind } from '../components/file-viewer/fileKind';
 import { ShareQrModal } from '../components/qr/ShareQrModal';
-import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { useDebouncedValue } from '../lib/use-debounced-value';
 
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.rtf,.odt,.ods,.odp,.epub,.png,.jpg,.jpeg,.webp,.gif,.dwg,.dxf,.ifc,.zip';
 const parseTags = (s: string) => s.split(',').map((t) => t.trim()).filter(Boolean);

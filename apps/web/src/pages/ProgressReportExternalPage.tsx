@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getProgressReportByToken, type ProgressReportIssueRow } from '../lib/progress-reports.api';
 import { apiErrorMessage } from '../lib/api';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { LogoMark, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 

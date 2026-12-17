@@ -5,7 +5,7 @@ import type { Capture, Hotspot } from '@engineeringos/types';
 import { ThreeJsViewer } from '../components/viewer/ThreeJsViewer';
 import { getViewerData, getCapture } from '../lib/captures.api';
 import { getHierarchy } from '../lib/projects.api';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { Listbox } from '../components/ui/Listbox';
 

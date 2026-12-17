@@ -21,7 +21,7 @@ import {
 } from './risk/riskDisplay';
 import { apiErrorMessage } from '../lib/api';
 import { getProject, getMembers, type ProjectMember } from '../lib/projects.api';
-import { useThemeColors, type ThemeColors } from '../lib/useThemeColors';
+import { useThemeColors, type ThemeColors } from '../lib/use-theme-colors';
 import {
   recalculateRisk, getRiskSummary, getTopRisks, getEmergingRisks, getRiskByDiscipline,
   getRiskClusters, getRiskDataAvailability, listRisks, getRisk, getRiskChain, getRiskEvidence, getRiskHistory,

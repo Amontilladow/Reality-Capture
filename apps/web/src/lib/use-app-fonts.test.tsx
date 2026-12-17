@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { fontLoaders, resetMonoFontRequest, shouldLoadMonoFont, useAppFonts } from './useAppFonts';
+import { fontLoaders, resetMonoFontRequest, shouldLoadMonoFont, useAppFonts } from './use-app-fonts';
 
 const wrapperFor = (path: string) => ({ children }: { children: ReactNode }) => (
   <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>

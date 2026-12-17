@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getDocumentByToken } from '../lib/documents.api';
 import { apiErrorMessage } from '../lib/api';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { DOC_TYPE_LABELS } from '../lib/document-constants';
 import { LogoMark, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';

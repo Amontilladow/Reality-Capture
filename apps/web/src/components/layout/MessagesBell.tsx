@@ -6,7 +6,7 @@ import {
   listInbox, getUnreadMessageCount, markThreadRead, snippetOf, type ThreadSummary,
 } from '../../lib/messaging.api';
 import { getChatUnreadCount } from '../../lib/chat.api';
-import { setChatPanelOpen } from '../../lib/chatPanel';
+import { setChatPanelOpen } from '../../lib/chat-panel';
 import { EmailLauncherButton } from '../ui/EmailLauncherButton';
 import { ChatIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';

@@ -8,7 +8,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
 import { PageHeader } from '../components/layout/PageHeader';
-import { useThemeColors, type ThemeColors } from '../lib/useThemeColors';
+import { useThemeColors, type ThemeColors } from '../lib/use-theme-colors';
 import {
   getMyActivitySummary, getMyProductivityScore, getWorkforcePrivacySettings, attributeActivity,
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,

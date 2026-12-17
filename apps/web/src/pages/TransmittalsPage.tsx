@@ -6,7 +6,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
-import { usePage } from '../lib/usePage';
+import { usePage } from '../lib/use-page';
 import { TransmittalFormModal } from '../components/TransmittalFormModal';
 import { TransmittalDetailModal } from '../components/TransmittalDetailModal';
 import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals } from '../lib/transmittals.api';

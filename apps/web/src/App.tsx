@@ -4,9 +4,9 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { HelpWindowLayout } from './components/layout/HelpWindowLayout';
 import { LogoMark } from './components/ui/LogoMark';
-import { useSessionBootstrap } from './lib/useSessionBootstrap';
-import { useAppFonts } from './lib/useAppFonts';
-import { useWebVitalsGate } from './lib/useWebVitalsGate';
+import { useSessionBootstrap } from './lib/use-session-bootstrap';
+import { useAppFonts } from './lib/use-app-fonts';
+import { useWebVitalsGate } from './lib/use-web-vitals-gate';
 import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
 import { RequireSuperAdmin } from './components/RequireSuperAdmin';
 import { useAuthStore } from './store/auth.store';
@@ -138,7 +138,7 @@ export default function App() {
   // skipped for anonymous visitors on public marketing pages (see
   // lib/session-bootstrap.ts); every other route behaves exactly as before.
   useSessionBootstrap();
-  // IBM Plex Mono loads on demand, only on application routes (lib/useAppFonts.ts).
+  // IBM Plex Mono loads on demand, only on application routes (lib/use-app-fonts.ts).
   useAppFonts();
   // Core Web Vitals monitoring (production only), skipped on anonymous public marketing pages.
   useWebVitalsGate();

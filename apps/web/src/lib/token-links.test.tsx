@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { http } from './api';
 import { useAuthStore } from '../store/auth.store';
-import { useSessionBootstrap } from './useSessionBootstrap';
+import { useSessionBootstrap } from './use-session-bootstrap';
 import RfiExternalPage from '../pages/RfiExternalPage';
 import ProgressReportExternalPage from '../pages/ProgressReportExternalPage';
 import DocumentExternalPage from '../pages/DocumentExternalPage';

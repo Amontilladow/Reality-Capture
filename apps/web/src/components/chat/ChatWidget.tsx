@@ -1,4 +1,4 @@
-import { setChatPanelOpen, useChatPanelOpen } from '../../lib/chatPanel';
+import { setChatPanelOpen, useChatPanelOpen } from '../../lib/chat-panel';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

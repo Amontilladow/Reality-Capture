@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiErrorMessage } from '../lib/api';
 import { getGuestInvitation, guestJoinMeeting } from '../lib/meetings.api';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { JoinPanel } from '../components/meetings/JoinPanel';
 import { LogoMark, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';

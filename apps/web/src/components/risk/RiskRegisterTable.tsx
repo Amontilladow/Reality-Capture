@@ -1,7 +1,7 @@
 import { RecordList, RecordRow } from '../ui/RecordRow';
 import { splitRiskTitle } from '../../lib/risk-title';
 import { useEffect, useMemo, useState } from 'react';
-import { useThemeColors } from '../../lib/useThemeColors';
+import { useThemeColors } from '../../lib/use-theme-colors';
 import type { ProjectMember } from '../../lib/projects.api';
 import type { Risk, RiskLevel, RiskStatus } from '../../lib/risk.api';
 import {

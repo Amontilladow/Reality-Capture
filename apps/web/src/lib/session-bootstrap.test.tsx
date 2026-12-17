@@ -14,7 +14,7 @@ import { bootstrapSession } from './api';
 import { MARKETING_PAGES, publishedPages } from '../marketing/pages';
 import { USER_KEY, useAuthStore } from '../store/auth.store';
 import { hasSessionHint, isPublicMarketingPath, isTokenLinkPath, shouldBootstrapSession, shouldCollectTelemetry } from './session-bootstrap';
-import { useSessionBootstrap } from './useSessionBootstrap';
+import { useSessionBootstrap } from './use-session-bootstrap';
 
 const PRIVATE_AND_AUTH_ROUTES = [
   '/login',

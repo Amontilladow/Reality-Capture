@@ -15,7 +15,7 @@ import {
 import { notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
-import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { useDebouncedValue } from '../lib/use-debounced-value';
 import { timeAgo } from '../lib/format';
 
 const PER_PAGE = 25;

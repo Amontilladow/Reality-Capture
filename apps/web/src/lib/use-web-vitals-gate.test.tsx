@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { USER_KEY } from '../store/auth.store';
-import { useWebVitalsGate, vitals } from './useWebVitalsGate';
+import { useWebVitalsGate, vitals } from './use-web-vitals-gate';
 
 const start = vi.spyOn(vitals, 'start').mockImplementation(() => undefined);
 const wrap = (path: string) => ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>;

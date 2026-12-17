@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { usePage } from './usePage';
+import { usePage } from './use-page';
 
 describe('usePage', () => {
   it('starts on page 1 and changes page on request', () => {

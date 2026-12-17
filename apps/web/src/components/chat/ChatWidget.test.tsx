@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ChatWidget } from './ChatWidget';
-import { setChatPanelOpen } from '../../lib/chatPanel';
+import { setChatPanelOpen } from '../../lib/chat-panel';
 import { useAuthStore } from '../../store/auth.store';
 
 const chat = vi.hoisted(() => ({

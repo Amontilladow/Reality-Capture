@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/auth.store';
 import { apiErrorMessage } from '../lib/api';
 import { fetchQrFileBlob, openQrLink, publicQrFileUrl } from '../lib/qr-links.api';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { LogoMark, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 

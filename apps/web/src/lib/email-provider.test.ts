@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearStoredEmailProvider, getStoredEmailProvider, openEmailProvider, setStoredEmailProvider,
-} from './emailProvider';
+} from './email-provider';
 
 describe('email provider preference (device-local only)', () => {
   beforeEach(() => {

@@ -23,7 +23,7 @@ import {
 import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../lib/snagging-constants';
 import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../lib/qaqc-constants';
 import type { QaqcStatus, QaqcRecordType } from '../lib/qaqc.api';
-import { useThemeColors, type ThemeColors } from '../lib/useThemeColors';
+import { useThemeColors, type ThemeColors } from '../lib/use-theme-colors';
 import { StatusBadge } from '../components/ui/Badge';
 import {
   buildSignals, deriveOverallStatus, buildConclusion,

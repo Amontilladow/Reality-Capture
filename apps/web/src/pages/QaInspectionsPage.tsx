@@ -7,7 +7,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
-import { usePage } from '../lib/usePage';
+import { usePage } from '../lib/use-page';
 import { QaInspectionFormModal } from '../components/QaInspectionFormModal';
 import { QaInspectionDetailModal } from '../components/QaInspectionDetailModal';
 import { listInspections, getQaSummary, bulkDeleteInspections } from '../lib/qa.api';

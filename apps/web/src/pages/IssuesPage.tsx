@@ -11,7 +11,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
-import { usePage } from '../lib/usePage';
+import { usePage } from '../lib/use-page';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
 import { IssueDetail } from '../components/issues/IssueDetail';
 import {
@@ -31,10 +31,10 @@ import { StatusBadge } from '../components/ui/Badge';
 import { apiErrorMessage } from '../lib/api';
 import { downloadIssuesListXls } from '../lib/issues-list-xls';
 import { Listbox } from '../components/ui/Listbox';
-import { DESKTOP_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { DESKTOP_QUERY, useMediaQuery } from '../lib/use-media-query';
 import { RecordList, RecordRow } from '../components/ui/RecordRow';
 import { Menu } from '../components/ui/Menu';
-import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { useDebouncedValue } from '../lib/use-debounced-value';
 import { StatTile } from '../components/ui/StatTile';
 import { invalidateProjectIssues, issueKeys } from '../lib/issue-queries';
 

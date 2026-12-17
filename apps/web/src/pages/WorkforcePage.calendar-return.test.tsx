@@ -11,7 +11,7 @@ vi.mock('../lib/workforce.api', async (importOriginal) => {
 });
 vi.mock('../lib/projects.api', () => ({ listProjects: vi.fn(async () => []) }));
 vi.mock('../lib/users.api', () => ({ listUsers: vi.fn(async () => []) }));
-vi.mock('../lib/useThemeColors', () => ({ useThemeColors: () => ({}) }));
+vi.mock('../lib/use-theme-colors', () => ({ useThemeColors: () => ({}) }));
 
 import WorkforcePage from './WorkforcePage';
 

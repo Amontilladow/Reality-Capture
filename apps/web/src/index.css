@@ -27,7 +27,7 @@
    tailwind.config.js wraps each one as rgb(var(--rc-x) / <alpha-value>);
    a plain var(--rc-x) referenced directly in this file (outside an @apply)
    needs the same rgb(...) wrapper -- see :focus-visible and .tick-frame
-   below. src/lib/useThemeColors.ts converts a resolved triplet back to a
+   below. src/lib/use-theme-colors.ts converts a resolved triplet back to a
    #rrggbb string for the few call sites (recharts, inline-style status
    chips) that need one.
 

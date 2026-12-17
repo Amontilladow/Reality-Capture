@@ -12,7 +12,7 @@ import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels,
 import { getAssignableMembers, getHierarchy } from '../lib/projects.api';
 import { uploadIssueScreenshot } from '../lib/issues.api';
 import type { CameraVector } from '../components/bim-viewer/BimViewer';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 export default function BimViewerPage() {

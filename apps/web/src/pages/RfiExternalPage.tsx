@@ -7,7 +7,7 @@ import {
 } from '../lib/rfi-external-access.api';
 import { apiErrorMessage } from '../lib/api';
 import { formatDateTime, formatDeadline } from '../lib/issue-constants';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { useDocumentTitle } from '../lib/use-document-title';
 import { LogoMark, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 

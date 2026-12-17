@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
-import { usePage } from '../lib/usePage';
+import { usePage } from '../lib/use-page';
 import { DocumentUploadModal } from '../components/DocumentUploadModal';
 import { DocumentShareModal } from '../components/DocumentShareModal';
 import { getDocument, listDocuments } from '../lib/documents.api';
