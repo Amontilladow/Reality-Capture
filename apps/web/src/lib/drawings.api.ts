@@ -2,7 +2,7 @@ import axios from 'axios';
 import { apiGet, apiPost, apiDelete } from './api';
 
 // A pin is a place someone marked on a drawing; it can exist before any
-// photo does. Distinct from the legacy per-photo FloorPlanPin below.
+// photo does.
 export interface Pin {
   locationId: string;
   name: string;
@@ -82,34 +82,12 @@ export interface Drawing {
   downloadUrl?: string;
 }
 
-export interface FloorPlanPin {
-  posXNorm: number;
-  posYNorm: number;
-  captureId: string;
-  locationId: string;
-  captureType: string;
-  capturedAt: string;
-  phase?: string;
-  title?: string;
-  compassHeadingDeg?: number;
-  thumbnailUrl?: string;
-}
-
-export interface FloorPlanData {
-  drawing: Drawing;
-  pins: FloorPlanPin[];
-}
-
 export function listDrawings(projectId: string, levelId?: string) {
   return apiGet<Drawing[]>(`/projects/${projectId}/drawings`, { params: levelId ? { levelId } : undefined });
 }
 
 export function getDrawing(projectId: string, drawingId: string) {
   return apiGet<Drawing>(`/projects/${projectId}/drawings/${drawingId}`);
-}
-
-export function getFloorPlanData(projectId: string, drawingId: string) {
-  return apiGet<FloorPlanData>(`/projects/${projectId}/drawings/${drawingId}/floor-plan`);
 }
 
 export function deleteDrawing(projectId: string, drawingId: string) {
@@ -122,18 +100,6 @@ export function bulkDeleteDrawings(projectId: string, drawingIds: string[]) {
 
 export function deletePin(projectId: string, drawingId: string, locationId: string) {
   return apiDelete<{ message: string }>(`/projects/${projectId}/drawings/${drawingId}/pins/${locationId}`);
-}
-
-export function linkCaptureToDrawing(
-  projectId: string,
-  drawingId: string,
-  payload: { captureId: string; posXNorm: number; posYNorm: number },
-) {
-  return apiPost<unknown>(`/projects/${projectId}/drawings/${drawingId}/link-capture`, payload);
-}
-
-export function unlinkCaptureFromDrawing(projectId: string, drawingId: string, captureId: string) {
-  return apiDelete<void>(`/projects/${projectId}/drawings/${drawingId}/captures/${captureId}`);
 }
 
 export async function uploadDrawing(
