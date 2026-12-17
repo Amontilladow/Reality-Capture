@@ -95,7 +95,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
     src_hash_before = sha256_file(source)
     audit.record("job_started", job_id=ws.job_id, source=str(source), source_sha256=src_hash_before,
                  spec_version=manifest.version, manifest_sha256=manifest.sha256, tool_version=__version__,
-                 settings=json.loads(settings.model_dump_json()))
+                 settings=settings.model_dump(mode="json"))
     copy, copy_hash = ws.copy_source(source)
     audit.record("source_copied", copy=str(copy.relative_to(ws.dir)), sha256=copy_hash, read_only=True)
     ident = identify(copy)
@@ -405,7 +405,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                  "manifest_file": manifest.path.name if manifest.path else None,
                  "manifest_sha256": manifest.sha256},
         "job": {"id": ws.job_id, "started": started, "finished": utc_now(), "parent_job": settings.parent_job,
-                "categories": categories, "settings": json.loads(settings.model_dump_json())},
+                "categories": categories, "settings": settings.model_dump(mode="json")},
         "source": {**ident.as_dict(), "conversion": conversion, "original_path": str(source), "sha256_before": src_hash_before,
                    "sha256_after": src_hash_after, "unchanged": src_unchanged,
                    "path": str(Path("input") / copy.name)},
@@ -417,15 +417,15 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                        "INFO": counts.get("INFO", 0), "blocking": len(blocking),
                        "unresolved_layers": len(report_unresolved), "open_fix_proposals": len(proposals_out)},
         },
-        "crs": {"summary": crs_summary, "settings": json.loads(settings.crs.model_dump_json()),
+        "crs": {"summary": crs_summary, "settings": settings.crs.model_dump(mode="json"),
                 "target": manifest.crs["name"]},
-        "tolerances": json.loads(tol.model_dump_json()),
-        "mapping": [json.loads(d.model_dump_json()) for d in mapping_decisions],
+        "tolerances": tol.model_dump(mode="json"),
+        "mapping": [d.model_dump(mode="json") for d in mapping_decisions],
         "review_queue": {
-            "unresolved_layers": [json.loads(d.model_dump_json()) for d in report_unresolved],
-            "fix_proposals": [json.loads(p.model_dump_json()) for p in proposals_out],
+            "unresolved_layers": [d.model_dump(mode="json") for d in report_unresolved],
+            "fix_proposals": [p.model_dump(mode="json") for p in proposals_out],
         },
-        "findings": [json.loads(f.model_dump_json()) for f in _sorted(findings)],
+        "findings": [f.model_dump(mode="json") for f in _sorted(findings)],
         "qc_style_summary": _qc_summary(findings),
         "strict_mode": settings.strict,
         "checks_not_applicable": dict(col.not_applicable),
@@ -444,7 +444,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                                      "kept in the additional file"} for h in rejected]
         + [{"handle": None, "reason": f"removed by the DXF reader (still in the source): {m}"}
            for m in changes["reader_removed"]],
-        "unresolved": [json.loads(f.model_dump_json()) for f in _sorted(findings)
+        "unresolved": [f.model_dump(mode="json") for f in _sorted(findings)
                        if f.severity == Severity.ERROR or f.evidence.value == "USER_DECISION_REQUIRED"],
     }
     processing_manifest = {
@@ -454,7 +454,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         "spec_version": manifest.version,
         "manifest_sha256": manifest.sha256,
         "source": {"file": source.name, "sha256": src_hash_before, "unchanged_after_run": src_unchanged},
-        "settings": json.loads(settings.model_dump_json()),
+        "settings": settings.model_dump(mode="json"),
         "status": status,
         "counts": report["status"]["counts"],
         "warnings": [f.message for f in findings if f.severity == Severity.WARNING][:500],

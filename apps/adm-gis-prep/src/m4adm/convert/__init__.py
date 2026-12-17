@@ -18,7 +18,6 @@ review: it is never described as approved, compliant or submission-ready.
 """
 from __future__ import annotations
 
-import json
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -105,7 +104,7 @@ def _run(source: Path, settings: ConversionSettings, manifest: Manifest, ws: Job
     sha_before = sha256_file(source)
     audit.record("conversion_started", job_id=ws.job_id, source=source.name, source_sha256=sha_before,
                  tool_version=__version__, manifest_sha256=manifest.sha256,
-                 settings=json.loads(settings.model_dump_json()))
+                 settings=settings.model_dump(mode="json"))
     copy, _ = ws.copy_source(source)
     ident = identify(copy)
     blockers: list[str] = []
@@ -258,7 +257,7 @@ def _run(source: Path, settings: ConversionSettings, manifest: Manifest, ws: Job
         "georeferencing": geo.as_dict(),
         "output": written,
         "validation": validation,
-        "settings": json.loads(settings.model_dump_json()),
+        "settings": settings.model_dump(mode="json"),
         "limitations": LIMITATIONS,
     }
     svg = preview_svg(det, feats) if det is not None and det.barrier is not None else ""
