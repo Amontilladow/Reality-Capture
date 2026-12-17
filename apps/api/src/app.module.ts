@@ -33,6 +33,7 @@ import { EngineeringLibraryModule } from './modules/engineering-library/engineer
 import { PrivateVaultModule } from './modules/private-vault/private-vault.module';
 import { ShareModule } from './modules/share/share.module';
 import { QrLinksModule } from './modules/qr-links/qr-links.module';
+import { MeetingsModule } from './modules/meetings/meetings.module';
 import { PlatformOwnerModule } from './common/platform-owner/platform-owner.module';
 import { TimelineModule } from './modules/timeline/timeline.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -160,6 +161,7 @@ import gmailConfig from './config/google-gmail.config';
     PrivateVaultModule,
     ShareModule,
     QrLinksModule,
+    MeetingsModule,
     TimelineModule,
     NotificationsModule,
     MessagingModule,

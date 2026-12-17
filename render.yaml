@@ -282,6 +282,14 @@ services:
         sync: false
       - key: WHATSAPP_WEBHOOK_VERIFY_TOKEN
         sync: false
+      # Communication & Meetings. LiveKit runs OUTSIDE Render (it needs UDP); these three point the API at it.
+      # Left unset, the feature reports "not configured" and nothing else is affected.
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
       - key: WHATSAPP_TEMPLATE_NAME
         sync: false
       - key: WHATSAPP_TEMPLATE_LANGUAGE
@@ -584,6 +592,12 @@ services:
         source: /q/*
         destination: /app-shell.html
       - type: rewrite
+        source: /m
+        destination: /app-shell.html
+      - type: rewrite
+        source: /m/*
+        destination: /app-shell.html
+      - type: rewrite
         source: /progress-report
         destination: /app-shell.html
       - type: rewrite
@@ -631,7 +645,7 @@ services:
         value: max-age=31536000; includeSubDomains
       - path: /*
         name: Permissions-Policy
-        value: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
+        value: camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()
       # Private application routes must never be indexed, even by a crawler
       # that ignores robots.txt. Marketing pages are intentionally NOT listed.
       - path: /login
@@ -680,6 +694,12 @@ services:
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /q/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /m
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /m/*
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /progress-report

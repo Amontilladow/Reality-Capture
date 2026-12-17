@@ -1,0 +1,19 @@
+# Merge these blocks into the livekit.yaml that LiveKit's generator wrote. Do not replace the generated file:
+# it already holds your keys, ports and TURN settings.
+
+# 1. Tell M4OS when people join and leave and when a room ends (updates the meeting history).
+#    api_key must be the NAME of one of the keys listed under `keys:` in the same file.
+webhook:
+  api_key: API_KEY_HERE
+  urls:
+    - https://api.m4os.com/api/v1/webhooks/livekit
+
+# 2. Sensible limits for a small team. M4OS creates the room name; nobody else can.
+room:
+  auto_create: true          # the room is created when the first allowed person joins
+  empty_timeout: 300         # seconds an empty room is kept before it is closed
+  departure_timeout: 20      # seconds after the last person leaves before the room finishes
+  max_participants: 25       # a hard ceiling per room (normal use is 4 to 6)
+
+limit:
+  max_metadata_size: 65536
