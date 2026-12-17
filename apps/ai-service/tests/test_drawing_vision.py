@@ -43,7 +43,7 @@ from app.services.drawing_vision import (
     indra_ocr_cropped_image,
     indra_whole_page_ocr,
     native_text_runs_in_region,
-    ocr_cropped_image,
+    tesseract_ocr_cropped_image,
     pdf_rect_to_pixel_run,
     region_crop_margins_pt,
     render_page_to_grayscale,
@@ -285,7 +285,7 @@ class TestDeepOcrFallbackTier:
         monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
         text, confidence = indra_whole_page_ocr(np.zeros((40, 10), np.uint8))
         assert text == 'Drawing No: S-101\nRev: C'
-        assert confidence == pytest.approx(0.8)  # matches whole_page_ocr()'s own 0-1 contract, not TextRun.conf's 0-100 one
+        assert confidence == pytest.approx(0.8)  # matches tesseract_whole_page_ocr()'s own 0-1 contract, not TextRun.conf's 0-100 one
 
     def test_indra_whole_page_ocr_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
         monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
@@ -416,7 +416,7 @@ class TestEndToEndAgainstRealFixtures:
                 # -- regardless of the overall page's size.
                 full_page_px = round(page_width_pt * OFFICIAL_SCALE) * round(page_height_pt * OFFICIAL_SCALE)
                 assert crop_gray.shape[0] * crop_gray.shape[1] < full_page_px * 0.25
-                runs = ocr_cropped_image(crop_gray, offset_left, offset_top)
+                runs = tesseract_ocr_cropped_image(crop_gray, offset_left, offset_top)
             assert all(r.method == 'ocr' for r in runs)  # no native text anywhere on this page
             texts = [r.text for r in runs]
             for r in texts:
@@ -512,7 +512,7 @@ class TestWholePageOcrSinglePass:
         calls = []
         monkeypatch.setattr(dv.pytesseract, 'image_to_data', lambda img, output_type: calls.append('data') or self.DATA)
         monkeypatch.setattr(dv.pytesseract, 'image_to_string', lambda img: calls.append('string') or '')
-        text, confidence = dv.whole_page_ocr(np.full((20, 20), 255, np.uint8))
+        text, confidence = dv.tesseract_whole_page_ocr(np.full((20, 20), 255, np.uint8))
         assert calls == ['data']
         assert text.startswith('DRAWING NO. A-101')
         assert confidence == pytest.approx(0.6)

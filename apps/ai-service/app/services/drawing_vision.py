@@ -88,7 +88,7 @@ RASTERIZE_DPI = 300
 # that cost regardless of the real sheet's size, while native text
 # extraction (vector data, not pixels) and a per-region OCR crop (small
 # regardless of the sheet's overall size) are unaffected -- see
-# grid_detection_scale() and ocr_cropped_image() below.
+# grid_detection_scale() and tesseract_ocr_cropped_image() below.
 MAX_GRID_DETECTION_LONG_SIDE_PX = 2200
 
 # A detected grid-line blob physically smaller than this is noise -- a
@@ -460,7 +460,7 @@ def native_text_runs_in_region(
     ]
 
 
-def ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
+def tesseract_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
     """Targeted OCR on an ALREADY-CROPPED small image -- a region's own
     crop, rendered fresh and directly at full RASTERIZE_DPI by the
     caller (this service's own router, via pypdfium2's own crop-render:
@@ -499,7 +499,7 @@ def ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) 
 
 
 def indra_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
-    """The deep-OCR tier's equivalent of ocr_cropped_image() above -- same
+    """The deep-OCR tier's equivalent of tesseract_ocr_cropped_image() above -- same
     signature, same already-cropped-and-rendered-by-the-caller contract, so
     the router can swap engines for a retried request without touching
     anything else about how a region is found or rendered. Returns []
@@ -531,7 +531,7 @@ def indra_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top:
 
 
 def indra_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
-    """The deep-OCR tier's equivalent of whole_page_ocr() above -- same
+    """The deep-OCR tier's equivalent of tesseract_whole_page_ocr() above -- same
     last-resort, whole-page contract. Returns ('', 0.0), never raises, if
     Indra couldn't be loaded."""
     conv = _load_indra()
@@ -564,7 +564,7 @@ def region_crop_margins_pt(
     AMOUNTS pypdfium2's own page.render(crop=...) expects, in PDF POINT
     units -- so the router can re-render just that region's own small
     area at full resolution instead of holding a full-page bitmap, no
-    matter how large the real page is (see ocr_cropped_image()'s own
+    matter how large the real page is (see tesseract_ocr_cropped_image()'s own
     comment on why this is the actual OOM fix).
 
     Padding is added on every side (so a word right at a region's own
@@ -614,7 +614,7 @@ def pdf_rect_to_pixel_run(
     )
 
 
-def whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
+def tesseract_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
     """The genuine last resort: used only when native text AND every
     detected region (native or targeted-OCR) came back empty. Mirrors
     the old ocr.py's whole-page behavior exactly, kept only as a safety

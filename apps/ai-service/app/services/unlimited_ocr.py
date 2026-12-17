@@ -30,7 +30,7 @@ from app.services.drawing_vision import TextRun
 logger = logging.getLogger(__name__)
 
 # The model reports no confidence. Text runs use this module's 0-100 scale; the whole-page
-# contract (whole_page_ocr, indra_whole_page_ocr) returns 0-1.
+# contract (tesseract_whole_page_ocr, indra_whole_page_ocr) returns 0-1.
 NEUTRAL_RUN_CONFIDENCE = 50.0
 NEUTRAL_PAGE_CONFIDENCE = 0.5
 
@@ -88,7 +88,7 @@ def _read_text(gray: np.ndarray) -> str:
 
 
 def unlimited_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
-    """Same contract as ocr_cropped_image()/indra_ocr_cropped_image(): an already-cropped region in, runs out."""
+    """Same contract as tesseract_ocr_cropped_image()/indra_ocr_cropped_image(): an already-cropped region in, runs out."""
     text = _read_text(gray_crop)
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     if not lines:

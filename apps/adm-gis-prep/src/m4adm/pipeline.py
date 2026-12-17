@@ -42,7 +42,7 @@ from m4adm.validate.drawing import (
     check_entity_roles, check_hygiene, check_layer_properties, check_shared_layers, check_title, check_units,
 )
 from m4adm.validate.features import (
-    associate_and_check_details, build_features, check_cross_layer_snapping, check_feature_geometry,
+    associate_and_check_details, index_source_features, check_cross_layer_snapping, check_feature_geometry,
     check_layer_topology, check_services, tobeclipped_handles,
 )
 from m4adm.validate.filename import build_stem, validate_metadata, validate_stem
@@ -80,7 +80,7 @@ def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Mani
     ws = JobWorkspace(jobs_root)
     audit = AuditLog(ws.dir / "audit.jsonl")
     try:
-        result = _run(source, settings, manifest, tol, categories, ws, audit)
+        result = _prepare_in_workspace(source, settings, manifest, tol, categories, ws, audit)
     except Exception as exc:
         audit.record("job_failed", error=f"{type(exc).__name__}: {exc}")
         ws.fail(exc)
@@ -88,7 +88,7 @@ def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Mani
     return result
 
 
-def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[str],
+def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[str],
          ws: JobWorkspace, audit: AuditLog) -> JobResult:
     started = utc_now()
     src_stat = source.stat()
@@ -268,7 +268,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         # its derived point/entity lists) are never read again past this point --
         # every later stage reads records2/target2 instead. On a large drawing
         # these are proportional to entity count, so dropping the references now
-        # (rather than only when _run() returns) lets CPython's refcounting
+        # (rather than only when _prepare_in_workspace() returns) lets CPython's refcounting
         # reclaim them immediately instead of holding them through the rest of
         # validation, feature-building and per-category export below.
         del records, in_scope, pts
@@ -287,7 +287,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         if manifest.title_block:
             check_title(records2, target2, col)
         check_shared_layers(records2, target2, categories, col)
-        ctx = build_features(records2, target2, manifest, categories, tol)
+        ctx = index_source_features(records2, target2, manifest, categories, tol)
         check_feature_geometry(ctx, tol, col)
         associate_and_check_details(records2, target2, manifest, categories, ctx, tol, col)
         check_layer_topology(ctx, tol, col, tobeclipped_handles(ctx))

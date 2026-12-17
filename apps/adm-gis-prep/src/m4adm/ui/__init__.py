@@ -201,9 +201,9 @@ def create_app(workspace: Path) -> FastAPI:
             )
         except ValueError as exc:
             return _back(f"Settings are invalid: {exc}")
-        return _run(settings, source)
+        return _prepare_and_redirect(settings, source)
 
-    def _run(settings: JobSettings, source: Path):
+    def _prepare_and_redirect(settings: JobSettings, source: Path):
         try:
             res = prepare(source, settings, jobs_root, manifests[settings.profile])
         except Exception as exc:
@@ -213,22 +213,22 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def show_job(request: Request, job_id: str, sev: str | None = None, msg: str | None = None):
-        d = get_job(job_id)
-        r = load_report(d)
-        findings = [f for f in r["findings"] if not sev or f["severity"] == sev]
-        m = manifests[r["spec"].get("profile", "sdd_planning")]
-        adm_layers = sorted({l.name for c in r["job"]["categories"] for l in m.layers_for(c)})
-        exports = sorted(p.name for p in (d / "export").glob("*.zip")) if (d / "export").exists() else []
+        job_path = get_job(job_id)
+        report = load_report(job_path)
+        findings = [f for f in report["findings"] if not sev or f["severity"] == sev]
+        manifest = manifests[report["spec"].get("profile", "sdd_planning")]
+        adm_layers = sorted({l.name for c in report["job"]["categories"] for l in manifest.layers_for(c)})
+        exports = sorted(p.name for p in (job_path / "export").glob("*.zip")) if (job_path / "export").exists() else []
         return TEMPLATES.TemplateResponse(request, "job.html", ctx(
-            request, r=r, findings=findings, sev=sev, adm_layers=adm_layers, exclude=EXCLUDE,
-            audit=AuditLog.read(d / "audit.jsonl"), official=official_qc_status(d), exports=exports, msg=msg))
+            request, r=report, findings=findings, sev=sev, adm_layers=adm_layers, exclude=EXCLUDE,
+            audit=AuditLog.read(job_path / "audit.jsonl"), official=official_qc_status(job_path), exports=exports, msg=msg))
 
     @app.post("/jobs/{job_id}/rerun")
     async def rerun(request: Request, job_id: str):
-        d = get_job(job_id)
-        r = load_report(d)
+        job_path = get_job(job_id)
+        report = load_report(job_path)
         form = await request.form()
-        settings = JobSettings(**r["job"]["settings"])
+        settings = JobSettings(**report["job"]["settings"])
         layer_mapping = dict(settings.layer_mapping)
         for key, value in form.multi_items():
             if key.startswith("map::") and value:
@@ -236,16 +236,16 @@ def create_app(workspace: Path) -> FastAPI:
         accepted = list(dict.fromkeys(settings.accepted_fixes + form.getlist("fix")))
         settings = settings.model_copy(update={"layer_mapping": layer_mapping, "accepted_fixes": accepted,
                                                "parent_job": job_id})
-        src = Path(r["source"]["original_path"])
-        copy = d / r["source"]["path"]
-        source = src if src.exists() and sha256_file(src) == r["source"]["sha256_before"] else copy
-        return _run(settings, source)
+        src = Path(report["source"]["original_path"])
+        copy = job_path / report["source"]["path"]
+        source = src if src.exists() and sha256_file(src) == report["source"]["sha256_before"] else copy
+        return _prepare_and_redirect(settings, source)
 
     @app.post("/jobs/{job_id}/export")
     def do_export(job_id: str, by: str = Form(""), acknowledge: str = Form("")):
-        d = get_job(job_id)
+        job_path = get_job(job_id)
         try:
-            path = export_package(d, by, bool(acknowledge))
+            path = export_package(job_path, by, bool(acknowledge))
         except PermissionError as exc:
             return RedirectResponse(f"/jobs/{job_id}?msg={quote(str(exc))}", status_code=303)
         return RedirectResponse(f"/jobs/{job_id}?msg={quote('Package created: ' + path.name)}", status_code=303)
@@ -264,14 +264,18 @@ def create_app(workspace: Path) -> FastAPI:
             tmp.unlink(missing_ok=True)
         return RedirectResponse(f"/jobs/{job_id}?msg={quote('Official QC output attached')}", status_code=303)
 
+    def serve_job_file(folder: Path, path: str, inline: dict[str, str]) -> FileResponse:
+        """A file inside a job folder; inline types render in the browser, anything else downloads."""
+        root = folder.resolve()
+        target = (root / path).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            raise HTTPException(404, "file not found")
+        media = inline.get(target.suffix)
+        return FileResponse(target, media_type=media, filename=None if media else target.name)
+
     @app.get("/jobs/{job_id}/files/{path:path}")
     def job_file(job_id: str, path: str):
-        d = get_job(job_id).resolve()
-        p = (d / path).resolve()
-        if not p.is_relative_to(d) or not p.is_file():
-            raise HTTPException(404, "file not found")
-        media = "text/html" if p.suffix == ".html" else None
-        return FileResponse(p, media_type=media, filename=None if media else p.name)
+        return serve_job_file(get_job(job_id), path, {".html": "text/html"})
 
 
     # ------------------------------------------------------------------ floor plan -> DRM BDMS draft (conversion)
@@ -357,21 +361,16 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.get("/conversions/{job_id}", response_class=HTMLResponse)
     def show_conversion(request: Request, job_id: str):
-        d = conversion_dir(job_id)
-        r = load_conversion_report(d)
-        outputs = sorted(p.name for p in (d / "output").glob("*")) if (d / "output").exists() else []
+        job_path = conversion_dir(job_id)
+        report = load_conversion_report(job_path)
+        outputs = sorted(p.name for p in (job_path / "output").glob("*")) if (job_path / "output").exists() else []
         return TEMPLATES.TemplateResponse(request, "conversion.html", ctx(
-            request, r=r, job_id=job_id, outputs=outputs, has_preview=(d / "preview.svg").exists(),
-            qc=(r.get("validation") or {}).get("qc_style_summary") or []))
+            request, r=report, job_id=job_id, outputs=outputs, has_preview=(job_path / "preview.svg").exists(),
+            qc=(report.get("validation") or {}).get("qc_style_summary") or []))
 
     @app.get("/conversions/{job_id}/files/{path:path}")
     def conversion_file(job_id: str, path: str):
-        d = conversion_dir(job_id).resolve()
-        p = (d / path).resolve()
-        if not p.is_relative_to(d) or not p.is_file():
-            raise HTTPException(404, "file not found")
-        media = {".html": "text/html", ".svg": "image/svg+xml"}.get(p.suffix)
-        return FileResponse(p, media_type=media, filename=None if media else p.name)
+        return serve_job_file(conversion_dir(job_id), path, {".html": "text/html", ".svg": "image/svg+xml"})
 
     @app.get("/rules", response_class=HTMLResponse)
     def rules(request: Request, profile: str = "sdd_planning"):

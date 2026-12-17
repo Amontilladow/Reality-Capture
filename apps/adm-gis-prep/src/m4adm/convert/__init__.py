@@ -6,8 +6,8 @@ UPLOAD -> ANALYSE -> GENERATE FEATURES -> REVIEW -> TRANSFORM COORDINATES -> EXP
     B normalisation            source.read_source (explode blocks, flatten curves, units -> metres)
     C feature detection        rooms.detect_rooms (barriers, doorway openings, labels)
     D region generation        rooms.detect_rooms (enclosed regions -> room polygons)
-    E layer mapping            features.build_features (Space/Door/Window/Floor/...)
-    F attributes               features.build_features + apply_decisions (with provenance)
+    E layer mapping            features.generate_features (Space/Door/Window/Floor/...)
+    F attributes               features.generate_features + apply_decisions (with provenance)
     G coordinates              georef.plan (only when confirmed and every check passes)
     H target drawing           writer.write_target (DXF R2010)
     I target validation        pipeline.prepare on the GENERATED drawing (never on the raw source)
@@ -32,9 +32,9 @@ from m4adm.convert import topology
 from m4adm.convert.features import (
     ACCEPTED,
     REJECTED,
-    Feature,
+    GeneratedFeature,
     apply_decisions,
-    build_features,
+    generate_features,
     missing_mandatory,
     number_spaces,
     title_values,
@@ -46,7 +46,9 @@ from m4adm.convert.source import read_source, resolve_units
 from m4adm.convert.writer import write_target
 from m4adm.export import JobWorkspace, atomic_write_json, atomic_write_text
 from m4adm.io import identify, load_dxf, sha256_file
-from m4adm.models import JobInputError
+from m4adm.jobs import load_report
+from m4adm.models import CRSSettings, JobInputError, JobSettings
+from m4adm.pipeline import prepare
 from m4adm.rules import Manifest, load_profile
 
 STATUS_BLOCKED = "Blocked: no draft could be generated"
@@ -89,7 +91,7 @@ def convert(source: Path, settings: ConversionSettings, jobs_root: Path, manifes
     ws = JobWorkspace(Path(jobs_root))
     audit = AuditLog(ws.dir / "audit.jsonl")
     try:
-        result = _run(source, settings, manifest, ws, audit)
+        result = _convert_in_workspace(source, settings, manifest, ws, audit)
     except Exception as exc:
         audit.record("job_failed", error=f"{type(exc).__name__}: {exc}")
         ws.fail(exc)
@@ -99,7 +101,7 @@ def convert(source: Path, settings: ConversionSettings, jobs_root: Path, manifes
     return result
 
 
-def _run(source: Path, settings: ConversionSettings, manifest: Manifest, ws: JobWorkspace, audit: AuditLog
+def _convert_in_workspace(source: Path, settings: ConversionSettings, manifest: Manifest, ws: JobWorkspace, audit: AuditLog
          ) -> ConversionResult:
     started = utc_now()
     sha_before = sha256_file(source)
@@ -134,7 +136,7 @@ def _run(source: Path, settings: ConversionSettings, manifest: Manifest, ws: Job
         readable = None
 
     det = None
-    feats: list[Feature] = []
+    feats: list[GeneratedFeature] = []
     geo = georef_mod.GeorefResult(georef_mod.NOT_REQUESTED, ["not evaluated"])
     model = None
     if readable is not None:
@@ -157,7 +159,7 @@ def _run(source: Path, settings: ConversionSettings, manifest: Manifest, ws: Job
             if det.envelope is None:
                 blockers.append(det.envelope_reason)
             else:
-                feats = build_features(model, det, manifest, settings)
+                feats = generate_features(model, det, manifest, settings)
                 orphans = topology.drop_orphan_doors(feats)
                 unknown = apply_decisions(feats, settings)
                 for note in number_spaces(feats):
@@ -165,7 +167,7 @@ def _run(source: Path, settings: ConversionSettings, manifest: Manifest, ws: Job
                 topo = {"orphan_openings_dropped": orphans, "windows_extended": topology.extend_windows(feats),
                         "features_snapped": topology.snap_vertices(feats),
                         "openings_clipped": topology.clip_openings(feats),
-                        "vertices_merged": topology.cluster_vertices(feats), "vertices_inserted": topology.node(feats)}
+                        "vertices_merged": topology.cluster_vertices(feats), "vertices_inserted": topology.insert_shared_vertices(feats)}
                 topology.copy_outline_to_roof(feats)
                 audit.record("topology", **topo)
                 result_rows["Topology (generated geometry only)"] = (
@@ -294,9 +296,6 @@ def _stem(settings: ConversionSettings) -> str | None:
 
 def _validate(draft: Path, settings: ConversionSettings, manifest: Manifest, geo, root: Path) -> dict:
     """Stage I: run the existing preliminary QC on the GENERATED drawing (never on the raw source)."""
-    from m4adm.jobs import load_report
-    from m4adm.models import CRSSettings, JobSettings
-    from m4adm.pipeline import prepare
 
     georef = geo.status == georef_mod.APPLIED
     js = JobSettings(profile=manifest.profile, categories=["building"], metadata=settings.metadata, strict=True,

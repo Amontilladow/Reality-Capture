@@ -17,13 +17,13 @@ import math
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points
 
-from m4adm.convert.features import Feature
+from m4adm.convert.features import GeneratedFeature
 from m4adm.convert.rooms import NOT_GENERATED
 
 SNAP_LAYERS = {"Space", "Door", "Window", "Floor", "Unit", "BuildingOutline"}
 
 
-def _rooms(feats: list[Feature]) -> list[Feature]:
+def _rooms(feats: list[GeneratedFeature]) -> list[GeneratedFeature]:
     return [f for f in feats if f.layer == "Space" and f.exported]
 
 
@@ -56,7 +56,7 @@ def _extend_to(poly: Polygon, ring, max_extend: float) -> Polygon | None:
     return out if out.is_valid and out.area > 0 else None
 
 
-def extend_windows(feats: list[Feature], max_extend: float = 0.6) -> int:
+def extend_windows(feats: list[GeneratedFeature], max_extend: float = 0.6) -> int:
     """A window spans the wall: from its room's face to the floor outline (DRM review: a window must be adjacent
     to two spaces or to one space and the floor outline)."""
     rooms = _rooms(feats)
@@ -94,7 +94,7 @@ def extend_windows(feats: list[Feature], max_extend: float = 0.6) -> int:
     return done
 
 
-def snap_vertices(feats: list[Feature], snap: float = 0.03) -> int:
+def snap_vertices(feats: list[GeneratedFeature], snap: float = 0.03) -> int:
     rooms = _rooms(feats) + [f for f in feats if f.exported and f.layer in ("Floor", "Unit", "BuildingOutline")]
     moved = 0
     room_vertices = [(x, y) for r in rooms for x, y in r.poly.exterior.coords[:-1]]
@@ -141,7 +141,7 @@ def _dedupe(coords: list) -> list:
     return out
 
 
-def cluster_vertices(feats: list[Feature], tol: float = 0.015) -> int:
+def cluster_vertices(feats: list[GeneratedFeature], tol: float = 0.015) -> int:
     """Vertices of DIFFERENT generated polygons closer than `tol` become one vertex (the room's vertex when one is
     in the cluster), so features that meet share exact vertices. Returns the number of vertices moved."""
     from shapely import STRtree
@@ -176,7 +176,7 @@ def cluster_vertices(feats: list[Feature], tol: float = 0.015) -> int:
     return moved
 
 
-def node(feats: list[Feature], tol: float = 1e-4) -> int:
+def insert_shared_vertices(feats: list[GeneratedFeature], tol: float = 1e-4) -> int:
     """Insert a vertex in an edge wherever another generated polygon has a vertex on it. Returns vertices added."""
     polys = [f for f in feats if f.exported and f.layer in SNAP_LAYERS]
     all_vertices = [(f.id, (x, y)) for f in polys for x, y in f.poly.exterior.coords[:-1]]
@@ -209,7 +209,7 @@ def node(feats: list[Feature], tol: float = 1e-4) -> int:
     return added
 
 
-def copy_outline_to_roof(feats: list[Feature]) -> None:
+def copy_outline_to_roof(feats: list[GeneratedFeature]) -> None:
     """The BuildingRoof repeats the BuildingOutline exactly, including vertices inserted by noding."""
     outline = next((f for f in feats if f.layer == "BuildingOutline" and f.exported), None)
     for f in feats:
@@ -217,7 +217,7 @@ def copy_outline_to_roof(feats: list[Feature]) -> None:
             f.poly = outline.poly
 
 
-def clip_openings(feats: list[Feature]) -> int:
+def clip_openings(feats: list[GeneratedFeature]) -> int:
     """Doors and windows must not overlap rooms: the part inside a room is cut away (the room keeps its outline)."""
     from shapely.ops import unary_union
 
@@ -243,7 +243,7 @@ def clip_openings(feats: list[Feature]) -> int:
     return clipped
 
 
-def drop_orphan_doors(feats: list[Feature]) -> int:
+def drop_orphan_doors(feats: list[GeneratedFeature]) -> int:
     """A door joins two rooms, or one room and the outside when a door block at the opening is evidence of a
     door. Openings bordering no room, or one room without a door block (e.g. a gap between glazing panels in
     the facade), are not written as doors."""

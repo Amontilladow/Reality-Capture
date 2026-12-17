@@ -12,12 +12,12 @@ from app.services.drawing_vision import (
     detect_title_block_region_from_native_text,
     grid_detection_scale,
     native_text_runs_in_region,
-    ocr_cropped_image,
+    tesseract_ocr_cropped_image,
     pdf_rect_to_pixel_run,
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
-    whole_page_ocr,
+    tesseract_whole_page_ocr,
 )
 from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
 
@@ -189,7 +189,7 @@ def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtra
     # docstring for the real incident this covers.
     candidates += detect_title_block_region_from_native_text(native_runs)
 
-    crop_ocr_fn = deep_ocr_cropped_image if req.deep_ocr else ocr_cropped_image
+    crop_ocr_fn = deep_ocr_cropped_image if req.deep_ocr else tesseract_ocr_cropped_image
     deep_ocr_used = False
 
     regions: list[RegionWire] = []
@@ -217,7 +217,7 @@ def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtra
         # real memory-vs-quality tradeoff accepted deliberately, only on
         # a path that is rare by construction and was already a "worst
         # case" cost in this pipeline's design.
-        whole_fn = deep_whole_page_ocr if req.deep_ocr else whole_page_ocr
+        whole_fn = deep_whole_page_ocr if req.deep_ocr else tesseract_whole_page_ocr
         whole_page_ocr_text, whole_page_ocr_confidence = whole_fn(detection_gray)
         if req.deep_ocr and whole_page_ocr_text:
             deep_ocr_used = True

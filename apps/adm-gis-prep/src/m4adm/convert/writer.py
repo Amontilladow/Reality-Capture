@@ -18,7 +18,7 @@ from ezdxf.enums import TextEntityAlignment
 from shapely.geometry import Point, Polygon
 from shapely.ops import polylabel
 
-from m4adm.convert.features import AttrValue, Feature
+from m4adm.convert.features import AttrValue, GeneratedFeature
 from m4adm.rules import Manifest
 
 LABEL_HEIGHT, LABEL_LINE = 0.2, 0.3          # text height and line pitch of the Detail block labels (m)
@@ -62,7 +62,7 @@ def _blocks_from_template(doc: Drawing, template: Path, names: set[str]) -> list
     return sorted(names - set(have))
 
 
-def write_target(path: Path, feats: list[Feature], titles: dict[str, dict[str, AttrValue]], manifest: Manifest,
+def write_target(path: Path, feats: list[GeneratedFeature], titles: dict[str, dict[str, AttrValue]], manifest: Manifest,
                  template: Path | None, georeferenced: bool) -> dict:
     doc = ezdxf.new("R2010")
     doc.header["$INSUNITS"] = 6

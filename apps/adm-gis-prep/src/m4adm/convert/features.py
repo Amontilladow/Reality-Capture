@@ -41,7 +41,7 @@ class AttrValue:
 
 
 @dataclass
-class Feature:
+class GeneratedFeature:
     id: str
     layer: str                     # target geometry layer
     status: str
@@ -86,7 +86,7 @@ def _source_order(number: str | None) -> tuple:
     return (0, tuple(int(x) for x in re.findall(r"\d+", number)))
 
 
-def number_spaces(feats: list[Feature]) -> list[str]:
+def number_spaces(feats: list[GeneratedFeature]) -> list[str]:
     """Give every exported space a SpaceNumber 1, 2, 3 ... with no gaps or blanks (official QC key note 8), then
     point each door/window at its room's number. Numbers an engineer entered (USER) are kept and skipped.
 
@@ -124,10 +124,10 @@ def number_spaces(feats: list[Feature]) -> list[str]:
     return notes
 
 
-def build_features(model: SourceModel, det: Detection, manifest: Manifest, settings: ConversionSettings
-                   ) -> list[Feature]:
+def generate_features(model: SourceModel, det: Detection, manifest: Manifest, settings: ConversionSettings
+                   ) -> list[GeneratedFeature]:
     md = settings.metadata
-    feats: list[Feature] = []
+    feats: list[GeneratedFeature] = []
     unit_no = settings.single_unit_number
 
     def common(attrs: dict[str, AttrValue]) -> None:
@@ -143,7 +143,7 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
     floor_attrs = _blank(manifest, "FloorDetail")
     common(floor_attrs)
     _user(floor_attrs, "FLOORHEIGHT", settings.floor_height)
-    feats.append(Feature("FLOOR", "Floor", det.envelope_status if env is not None else UNRESOLVED,
+    feats.append(GeneratedFeature("FLOOR", "Floor", det.envelope_status if env is not None else UNRESOLVED,
                          [det.envelope_reason], env, [], floor_attrs, "FloorDetail"))
     b_attrs = _blank(manifest, "BuildingDetail")
     common(b_attrs)
@@ -152,7 +152,7 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
     _user(b_attrs, "BUILDINGNUMOFFLOORS", settings.building_number_of_floors)
     _user(b_attrs, "USAGECATEGORYTYPE", settings.building_usage_category)
     _user(b_attrs, "USAGETYPE", settings.building_usage_type)
-    feats.append(Feature("BUILDING_OUTLINE", "BuildingOutline", REVIEW if env is not None else UNRESOLVED,
+    feats.append(GeneratedFeature("BUILDING_OUTLINE", "BuildingOutline", REVIEW if env is not None else UNRESOLVED,
                          ["this floor's outer wall boundary; the building outline must enclose the building's "
                           "footprint over all floors - confirm against the ground floor / site plan"]
                          if env is not None else [det.envelope_reason], env, [], b_attrs, "BuildingDetail"))
@@ -165,11 +165,11 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
                 _user(u_attrs, tag, value, "entered for the declared unit")
         if env is not None and "UNITAREA" not in entered:
             u_attrs["UNITAREA"] = AttrValue(f"{env.area:.0f}", DERIVED, "area of the generated unit polygon, m2")
-        feats.append(Feature("UNIT_1", "Unit", REVIEW if env is not None else UNRESOLVED,
+        feats.append(GeneratedFeature("UNIT_1", "Unit", REVIEW if env is not None else UNRESOLVED,
                              ["single-unit floor declared by the engineer: the unit is drawn on the floor outline"],
                              env, [], u_attrs, "UnitDetail"))
     else:
-        feats.append(Feature("UNIT", "Unit", NOT_GENERATED,
+        feats.append(GeneratedFeature("UNIT", "Unit", NOT_GENERATED,
                              ["units cannot be derived from walls; declare a single-unit floor (unit number) or "
                               "draw units in CAD"], None, [], {}, "UnitDetail"))
     roof_attrs = _blank(manifest, "BuildingRoofDetail")
@@ -177,11 +177,11 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
     _user(roof_attrs, "BUILDINGHEIGHT", settings.building_height)
     # Every DRM-accepted floor file repeats the BuildingOutline as its BuildingRoof polygon (KHALIFA CITY G/F1/F2/F3;
     # the official QC rejects a floor without one, trial 02). Kept identical to the outline after topology.
-    feats.append(Feature("BUILDING_ROOF", "BuildingRoof", REVIEW if env is not None else UNRESOLVED,
+    feats.append(GeneratedFeature("BUILDING_ROOF", "BuildingRoof", REVIEW if env is not None else UNRESOLVED,
                          ["drawn on the building outline, as in the DRM-accepted drawings - confirm against the roof "
                           "plan"] if env is not None else [det.envelope_reason], env, [], roof_attrs,
                          "BuildingRoofDetail"))
-    feats.append(Feature("PLOT", "Plot", NOT_GENERATED,
+    feats.append(GeneratedFeature("PLOT", "Plot", NOT_GENERATED,
                          ["the plot boundary comes from the affection / site plan, not from a floor plan"], None, [],
                          {}, "PlotDetail"))
 
@@ -195,11 +195,11 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
                 attrs["SPACEUSAGE"] = AttrValue(r.names[0], SOURCE, "room name text inside the region")
             elif r.names:
                 attrs["SPACEUSAGE"] = AttrValue("", MISSING, "several names: " + ", ".join(r.names))
-        feats.append(Feature(f"SPACE_{r.id}", "Space", r.status, list(r.reasons), r.poly, list(r.label_handles),
+        feats.append(GeneratedFeature(f"SPACE_{r.id}", "Space", r.status, list(r.reasons), r.poly, list(r.label_handles),
                              attrs, "SpaceDetail", room=r.id,
                              source_number=r.numbers[0] if len(r.numbers) == 1 else None))
     for lab in det.unplaced_labels:
-        feats.append(Feature(f"LABEL_{lab.handles[0]}", "Space", UNRESOLVED,
+        feats.append(GeneratedFeature(f"LABEL_{lab.handles[0]}", "Space", UNRESOLVED,
                              [f"room label '{lab.name}' is not inside any enclosed region inside the floor outline "
                               "(outside the building, or its room is not closed by walls)"], None, list(lab.handles)))
 
@@ -222,7 +222,7 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
                    "door or open passage - confirm"]
         if door_blocks:
             reasons.append("door block(s) at the opening: " + ", ".join(sorted({d.block for d in door_blocks}))[:200])
-        feats.append(Feature(f"DOOR_{n_door:03d}", "Door", REVIEW, reasons, quad,
+        feats.append(GeneratedFeature(f"DOOR_{n_door:03d}", "Door", REVIEW, reasons, quad,
                              [d.source_handle for d in door_blocks], attrs, "DoorDetail", link=link))
 
     # ---- Windows: window-role block references inside the floor outline.
@@ -243,7 +243,7 @@ def build_features(model: SourceModel, det: Detection, manifest: Manifest, setti
         link = min(adj, key=lambda r: r.poly.distance(rect)).id if adj else None
         if "GLASS" in (ins.block or "").upper() or "GLAZ" in (ins.block or "").upper():
             attrs["TYPE"] = AttrValue("glass", DERIVED, f"source block name '{ins.block[:60]}'")
-        feats.append(Feature(f"WINDOW_{n_win:03d}", "Window", HIGH,
+        feats.append(GeneratedFeature(f"WINDOW_{n_win:03d}", "Window", HIGH,
                              [f"window block on layer {ins.layer} ({ins.block[:60]}); outline = its bounding rectangle"],
                              rect, [ins.source_handle], attrs, "WindowDetail", link=link))
     return feats
@@ -323,7 +323,7 @@ def _door_rect(group, rooms, reach: float = 0.6):
     return (quad if quad.is_valid and quad.area > 0 else None), sides
 
 
-def apply_decisions(feats: list[Feature], settings: ConversionSettings) -> list[str]:
+def apply_decisions(feats: list[GeneratedFeature], settings: ConversionSettings) -> list[str]:
     """Apply engineer decisions; returns ids that matched nothing (reported, never silently ignored)."""
     by_id = {f.id: f for f in feats}
     unknown = []
@@ -346,7 +346,7 @@ def apply_decisions(feats: list[Feature], settings: ConversionSettings) -> list[
     return unknown
 
 
-def missing_mandatory(feats: list[Feature], manifest: Manifest) -> list[dict]:
+def missing_mandatory(feats: list[GeneratedFeature], manifest: Manifest) -> list[dict]:
     out = []
     for f in feats:
         if not f.exported or not f.block:
@@ -373,6 +373,6 @@ def title_values(manifest: Manifest, settings: ConversionSettings, stem: str | N
     return {"ProjectDetail": proj, "DrawingDetail": drw}
 
 
-__all__ = ["Feature", "AttrValue", "build_features", "apply_decisions", "missing_mandatory", "title_values",
+__all__ = ["GeneratedFeature", "AttrValue", "generate_features", "apply_decisions", "missing_mandatory", "title_values",
            "number_spaces",
            "SOURCE", "DERIVED", "PROPOSED", "USER", "MISSING", "ACCEPTED", "REJECTED"]
