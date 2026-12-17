@@ -9,10 +9,12 @@ import { DrawingViewer } from '../components/drawing/DrawingViewer';
 import { DrawingUploadModal } from '../components/drawing/DrawingUploadModal';
 import { PinPanel } from '../components/drawing/PinPanel';
 import { listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDeleteDrawings, type Drawing, type Pin } from '../lib/drawings.api';
-import { getHierarchy, updateLocation, getProject, type ProjectHierarchy } from '../lib/projects.api';
+import { getHierarchy, updateLocation, getProject } from '../lib/projects.api';
 import { Input, SelectField } from '../components/ui/Field';
 import { apiErrorMessage } from '../lib/api';
-import { TrashIcon, UploadIcon } from '../components/ui/icons';
+import { UploadIcon } from '../components/ui/icons';
+import { DrawingGroupList } from '../components/drawing/DrawingGroupList';
+import { useDrawingBrowser } from '../lib/drawing-groups';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
 // internal name, same convention as RFI/Issues/QAQC) is the camera-location
@@ -64,63 +66,11 @@ export default function CapturesPage() {
 
   const hierarchy = useMemo(() => hierarchyQuery.data ?? [], [hierarchyQuery.data]);
 
-  type DrawingWithLocation = Drawing & {
-    _building?: ProjectHierarchy;
-    _level?: ProjectHierarchy['levels'][number];
-  };
-  const drawingsWithLocation = useMemo<DrawingWithLocation[]>(() => {
-    return (drawingsQuery.data ?? []).map((d) => {
-      if (!d.levelId) return d;
-      for (const b of hierarchy) {
-        const level = b.levels.find((l) => l.id === d.levelId);
-        if (level) return { ...d, _building: b, _level: level };
-      }
-      return d;
-    });
-  }, [drawingsQuery.data, hierarchy]);
-
-  const levelOptionsForFilter = useMemo(() => {
-    const building = hierarchy.find((b) => b.id === buildingFilter);
-    return [...(building?.levels ?? [])].sort((a, b) => a.levelOrder - b.levelOrder);
-  }, [hierarchy, buildingFilter]);
-
-  const filteredDrawings = useMemo(() => {
-    const search = titleSearch.trim().toLowerCase();
-    return drawingsWithLocation.filter((d) => {
-      if (buildingFilter && d._building?.id !== buildingFilter) return false;
-      if (levelFilter && d.levelId !== levelFilter) return false;
-      if (search && !d.title.toLowerCase().includes(search)) return false;
-      return true;
-    });
-  }, [drawingsWithLocation, buildingFilter, levelFilter, titleSearch]);
-
-  const groupedDrawings = useMemo(() => {
-    const byBuilding = new Map<string, Map<string, { level?: ProjectHierarchy['levels'][number]; drawings: DrawingWithLocation[] }>>();
-    const unassigned: DrawingWithLocation[] = [];
-
-    for (const d of filteredDrawings) {
-      if (!d._building) {
-        unassigned.push(d);
-        continue;
-      }
-      if (!byBuilding.has(d._building.id)) byBuilding.set(d._building.id, new Map());
-      const levelMap = byBuilding.get(d._building.id)!;
-      const levelKey = d._level?.id ?? '__no-level__';
-      if (!levelMap.has(levelKey)) levelMap.set(levelKey, { level: d._level, drawings: [] });
-      levelMap.get(levelKey)!.drawings.push(d);
-    }
-
-    const buildingGroups = hierarchy
-      .filter((b) => byBuilding.has(b.id))
-      .map((b) => ({
-        building: b,
-        levelGroups: [...byBuilding.get(b.id)!.values()].sort(
-          (a, b2) => (a.level?.levelOrder ?? Infinity) - (b2.level?.levelOrder ?? Infinity),
-        ),
-      }));
-
-    return { buildingGroups, unassigned };
-  }, [filteredDrawings, hierarchy]);
+  const { filteredDrawings, groupedDrawings, levelOptions: levelOptionsForFilter } = useDrawingBrowser(
+    drawingsQuery.data,
+    hierarchy,
+    { buildingId: buildingFilter, levelId: levelFilter, search: titleSearch },
+  );
 
   function selectDrawing(id: string) {
     setSelectedDrawingId(id);
@@ -323,42 +273,15 @@ export default function CapturesPage() {
             <div className="text-xs text-ink-500 px-2">No floor plans match these filters.</div>
           )}
 
-          <div className="space-y-2">
-            {groupedDrawings.buildingGroups.map(({ building, levelGroups }) => (
-              <details key={building.id} open>
-                <summary className="cursor-pointer select-none text-xs font-semibold text-ink-500 px-2 py-2 hover:text-ink-300">
-                  {building.name}
-                </summary>
-                <div className="pl-2 space-y-2 mt-2">
-                  {levelGroups.map(({ level, drawings }) => (
-                    <div key={level?.id ?? '__no-level__'}>
-                      <div className="text-xs font-medium text-ink-500 px-2 py-2">
-                        {level?.name ?? 'No level'}
-                      </div>
-                      <div className="space-y-2">
-                        {drawings.map((d) => (
-                          <DrawingRow key={d.id} drawing={d} active={activeDrawingId === d.id} onSelect={selectDrawing} onDelete={handleDeleteDrawing} selecting={selecting} checked={selectedIds.has(d.id)} onToggleSelect={toggleSelected} />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            ))}
-
-            {groupedDrawings.unassigned.length > 0 && (
-              <details open>
-                <summary className="cursor-pointer select-none text-xs font-semibold text-ink-500 px-2 py-2 hover:text-ink-300">
-                  Unassigned
-                </summary>
-                <div className="pl-2 space-y-2 mt-2">
-                  {groupedDrawings.unassigned.map((d) => (
-                    <DrawingRow key={d.id} drawing={d} active={activeDrawingId === d.id} onSelect={selectDrawing} onDelete={handleDeleteDrawing} selecting={selecting} checked={selectedIds.has(d.id)} onToggleSelect={toggleSelected} />
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
+          <DrawingGroupList
+            groups={groupedDrawings}
+            activeDrawingId={activeDrawingId}
+            onSelect={selectDrawing}
+            onDelete={handleDeleteDrawing}
+            selecting={selecting}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelected}
+          />
         </div>
 
         <div className="lg:col-span-3 space-y-4">
@@ -444,39 +367,3 @@ export default function CapturesPage() {
     </>
   );
 }
-
-function DrawingRow({
-  drawing, active, onSelect, onDelete, selecting, checked, onToggleSelect,
-}: {
-  drawing: Drawing; active: boolean; onSelect: (id: string) => void; onDelete: (drawing: Drawing) => void;
-  selecting?: boolean; checked?: boolean; onToggleSelect?: (id: string) => void;
-}) {
-  return (
-    <div className={`w-full flex items-center gap-2 rounded text-sm transition-colors ${active ? 'bg-signal text-on-signal' : 'text-ink-300 hover:bg-base-700'}`}>
-      {selecting && (
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={() => onToggleSelect?.(drawing.id)}
-          className="ml-4 shrink-0"
-        />
-      )}
-      <button
-        onClick={() => (selecting ? onToggleSelect?.(drawing.id) : onSelect(drawing.id))}
-        className="flex-1 min-w-0 text-left px-4 py-2"
-      >
-        <div className="font-medium truncate">{drawing.title}</div>
-      </button>
-      {!selecting && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onDelete(drawing); }}
-          className={`shrink-0 mr-2 ${active ? 'text-on-signal/70 hover:text-on-signal' : 'text-ink-500 hover:text-danger'}`}
-          title="Delete drawing"
-        >
-          <TrashIcon className="w-3.5 h-3.5" />
-        </button>
-      )}
-    </div>
-  );
-}
-
