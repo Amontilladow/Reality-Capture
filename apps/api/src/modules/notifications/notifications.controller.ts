@@ -10,6 +10,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('notifications')
 @ApiBearerAuth()
@@ -33,45 +34,45 @@ export class NotificationsController {
   @Get('unread-count')
   @ApiOperation({ summary: 'Get the count of unread notifications for the current user' })
   async unreadCount(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getUnreadCount(u.companyId, u.id), error: null };
+    return ok(await this.svc.getUnreadCount(u.companyId, u.id));
   }
 
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark a single notification as read' })
   async markRead(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.svc.markRead(u.companyId, u.id, id), error: null };
+    return ok(await this.svc.markRead(u.companyId, u.id, id));
   }
 
   @Patch('read-all')
   @ApiOperation({ summary: 'Mark all of the current user\u2019s notifications as read' })
   async markAllRead(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.markAllRead(u.companyId, u.id), error: null };
+    return ok(await this.svc.markAllRead(u.companyId, u.id));
   }
 
   // A bulk operation's per-drawing notifications are grouped in the UI; reading the group reads each of them.
   @Patch('group/:groupKey/read')
   @ApiOperation({ summary: 'Mark every notification of one grouped bulk update as read' })
   async markGroupRead(@CurrentUser() u: AuthenticatedUser, @Param('groupKey') groupKey: string) {
-    return { data: await this.svc.markGroupRead(u.companyId, u.id, groupKey), error: null };
+    return ok(await this.svc.markGroupRead(u.companyId, u.id, groupKey));
   }
 
   // WhatsApp is a SEPARATE, explicit opt-in. It never affects the mandatory in-app project notifications.
   @Get('whatsapp-consent')
   @ApiOperation({ summary: 'The current user\u2019s WhatsApp consent and the number they confirmed' })
   async getWhatsAppConsent(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.consent.get(u.companyId, u.id), error: null };
+    return ok(await this.consent.get(u.companyId, u.id));
   }
 
   @Patch('whatsapp-consent')
   @ApiOperation({ summary: 'Opt in to (with a country-coded number) or out of WhatsApp drawing updates; opt-out is immediate' })
   async setWhatsAppConsent(@CurrentUser() u: AuthenticatedUser, @Body() dto: SetWhatsAppConsentDto) {
-    return { data: await this.consent.set(u.companyId, u.id, { optIn: dto.optIn, phone: dto.phone, source: 'web_settings' }), error: null };
+    return ok(await this.consent.set(u.companyId, u.id, { optIn: dto.optIn, phone: dto.phone, source: 'web_settings' }));
   }
 
   @Patch(':id/acknowledge')
   @ApiOperation({ summary: 'Acknowledge a notification -- distinct from read: a human confirming they will act on it' })
   async acknowledge(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.svc.acknowledge(u.companyId, u.id, id), error: null };
+    return ok(await this.svc.acknowledge(u.companyId, u.id, id));
   }
 
   // ── Phone/browser push notifications (Web Push) ──────────────────────
@@ -80,7 +81,7 @@ export class NotificationsController {
   @Get('push/config')
   @ApiOperation({ summary: 'Whether phone/browser notifications are available, and the public key browsers subscribe with' })
   pushConfig() {
-    return { data: { publicKey: this.webPush.getPublicKey() }, error: null };
+    return ok({ publicKey: this.webPush.getPublicKey() });
   }
 
   @Post('push/subscriptions')
@@ -100,7 +101,7 @@ export class NotificationsController {
   @Get('preferences')
   @ApiOperation({ summary: 'Get the current user’s own email/WhatsApp notification preferences' })
   async getPreferences(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getPreferences(u.companyId, u.id), error: null };
+    return ok(await this.svc.getPreferences(u.companyId, u.id));
   }
 
   @Patch('preferences')

@@ -10,6 +10,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -27,14 +28,14 @@ export class UsersController {
   @Get(':id')
   @ApiOperation({ summary: 'Get a specific user' })
   async findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.users.findOne(user.companyId, id), error: null };
+    return ok(await this.users.findOne(user.companyId, id));
   }
 
   @Post('invite')
   @Roles('company_admin', 'engineering_manager', 'project_manager')
   @ApiOperation({ summary: 'Invite a new user to the company' })
   async invite(@CurrentUser() user: AuthenticatedUser, @Body() dto: InviteUserDto) {
-    return { data: await this.users.invite(user.companyId, user.id, user.companyRole, dto), error: null };
+    return ok(await this.users.invite(user.companyId, user.id, user.companyRole, dto));
   }
 
   @Patch(':id')
@@ -44,7 +45,7 @@ export class UsersController {
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
   ) {
-    return { data: await this.users.update(user.companyId, user.id, user.companyRole, id, dto), error: null };
+    return ok(await this.users.update(user.companyId, user.id, user.companyRole, id, dto));
   }
 
   @Delete(':id/invitation')
@@ -52,7 +53,7 @@ export class UsersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cancel an invitation that has not been accepted (frees the seat and removes the placeholder from projects)' })
   async cancelInvitation(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.users.cancelInvitation(user.companyId, id), error: null };
+    return ok(await this.users.cancelInvitation(user.companyId, id));
   }
 
   @Delete(':id')
@@ -60,7 +61,7 @@ export class UsersController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a user (soft delete)' })
   async deactivate(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.users.deactivate(user.companyId, id), error: null };
+    return ok(await this.users.deactivate(user.companyId, id));
   }
 
   // Deliberately tighter than invite()'s 3 roles: this hands back a live
@@ -76,6 +77,6 @@ export class UsersController {
   @Roles('company_admin')
   @ApiOperation({ summary: "Generate a password reset link for a user, to deliver by hand (email fallback)" })
   async adminResetPassword(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.users.adminResetPassword(user.companyId, id), error: null };
+    return ok(await this.users.adminResetPassword(user.companyId, id));
   }
 }

@@ -7,6 +7,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentApiKey, type ApiKeyContext } from '../../common/decorators/current-api-key.decorator';
 import type { PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 // Read-only, API-key-authenticated surface for external integrations (F3).
 // @Public() so the global JwtAuthGuard/TenancyGuard/RolesGuard/
@@ -54,6 +55,6 @@ export class PublicApiController {
     @Query('dateFrom') dateFrom?: string, @Query('dateTo') dateTo?: string,
   ) {
     await this.scope.assertProjectAllowed(key, projectId, 'GET /public-api/projects/:projectId/progress');
-    return { data: await this.svc.getProgress(key.companyId, projectId, dateFrom, dateTo), error: null };
+    return ok(await this.svc.getProgress(key.companyId, projectId, dateFrom, dateTo));
   }
 }

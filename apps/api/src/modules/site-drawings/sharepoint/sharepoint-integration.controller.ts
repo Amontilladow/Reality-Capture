@@ -6,6 +6,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { SharePointIntegrationService } from './sharepoint-integration.service';
 import { ConnectSharePointDto } from '../dto/connect-sharepoint.dto';
 import { MapSharePointProjectSiteDto } from '../dto/map-sharepoint-project-site.dto';
+import { ok } from '../../../common/http/ok-response';
 
 // Company-wide (not per-project) SharePoint connection admin; gated by
 // CompanyRole via RolesGuard, same mechanism ApiKeysController uses for
@@ -22,20 +23,20 @@ export class SharePointIntegrationController {
   @Get()
   @ApiOperation({ summary: "This company's SharePoint connection status and project site mappings" })
   async getStatus(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getStatus(u.companyId), error: null };
+    return ok(await this.svc.getStatus(u.companyId));
   }
 
   @Put()
   @ApiOperation({ summary: 'Connect (or reconnect) SharePoint for this company, validating the tenant ID first' })
   async connect(@CurrentUser() u: AuthenticatedUser, @Body() dto: ConnectSharePointDto) {
-    return { data: await this.svc.connect(u.companyId, dto), error: null };
+    return ok(await this.svc.connect(u.companyId, dto));
   }
 
   @Delete()
   @ApiOperation({ summary: 'Disconnect SharePoint for this company (project site mappings are kept, not deleted)' })
   async disconnect(@CurrentUser() u: AuthenticatedUser) {
     await this.svc.disconnect(u.companyId);
-    return { data: { disconnected: true }, error: null };
+    return ok({ disconnected: true });
   }
 
   @Put('projects/:projectId')
@@ -43,13 +44,13 @@ export class SharePointIntegrationController {
   async mapProjectSite(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') projectId: string, @Body() dto: MapSharePointProjectSiteDto,
   ) {
-    return { data: await this.svc.mapProjectSite(u.companyId, projectId, dto), error: null };
+    return ok(await this.svc.mapProjectSite(u.companyId, projectId, dto));
   }
 
   @Delete('projects/:projectId')
   @ApiOperation({ summary: 'Remove a project\'s SharePoint site mapping' })
   async unmapProjectSite(@CurrentUser() u: AuthenticatedUser, @Param('projectId') projectId: string) {
     await this.svc.unmapProjectSite(u.companyId, projectId);
-    return { data: { removed: true }, error: null };
+    return ok({ removed: true });
   }
 }

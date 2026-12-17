@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import { ReportsService } from './reports.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('reports')
 @ApiBearerAuth()
@@ -15,7 +16,7 @@ export class ReportsController {
   @Get('kpis')
   @ApiOperation({ summary: 'Get combined Issues + Snagging + RFI KPI dashboard data for this project' })
   async getKpis(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getKpis(u.companyId, pid), error: null };
+    return ok(await this.svc.getKpis(u.companyId, pid));
   }
 
   @Get('briefing')
@@ -24,7 +25,7 @@ export class ReportsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'AI-generated cross-domain report briefing (Conclusion/Drivers/Impact/Action/Evidence), grounded in the same KPIs/risk summary this page already shows -- never a raw model call' })
   async getAiBriefing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.generateAiBriefing(u.companyId, pid, u), error: null };
+    return ok(await this.svc.generateAiBriefing(u.companyId, pid, u));
   }
 
   // Binary-response endpoint: same StreamableFile + passthrough Response

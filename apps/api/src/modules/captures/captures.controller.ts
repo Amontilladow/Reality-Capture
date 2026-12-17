@@ -31,7 +31,7 @@ export class CapturesController {
     @Param('projectId') pid: string,
     @Body() dto: UploadUrlDto,
   ) {
-    return { data: await this.svc.getUploadUrl(u.companyId, pid, dto), error: null };
+    return ok(await this.svc.getUploadUrl(u.companyId, pid, dto));
   }
 
   @Post()
@@ -42,7 +42,7 @@ export class CapturesController {
     @Param('projectId') pid: string,
     @Body() dto: RegisterCaptureDto,
   ) {
-    return { data: await this.svc.register(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.register(u.companyId, pid, u.id, dto));
   }
 
   @Get()
@@ -59,7 +59,7 @@ export class CapturesController {
   @Get(':id')
   @ApiOperation({ summary: 'Get full capture detail including renditions and hotspots' })
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id), error: null };
+    return ok(await this.svc.findOne(u.companyId, pid, id));
   }
 
   @Patch(':id')
@@ -71,7 +71,7 @@ export class CapturesController {
     @Param('id') id: string,
     @Body() dto: UpdateCaptureDto,
   ) {
-    return { data: await this.svc.update(u.companyId, pid, id, dto), error: null };
+    return ok(await this.svc.update(u.companyId, pid, id, dto));
   }
 
   @Delete(':id')
@@ -79,7 +79,7 @@ export class CapturesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a capture and all its renditions from storage' })
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.delete(u.companyId, pid, id), error: null };
+    return ok(await this.svc.delete(u.companyId, pid, id));
   }
 
   // Registered before ':id' is reached by routing only because Nest matches
@@ -90,7 +90,7 @@ export class CapturesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete multiple captures (and their renditions) at once' })
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 
   // ── Hotspots ──────────────────────────────────────────────────────────────
@@ -98,33 +98,34 @@ export class CapturesController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Add a hotspot to a 360° capture' })
   async createHotspot(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: CreateHotspotDto) {
-    return { data: await this.svc.createHotspot(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.createHotspot(u.companyId, pid, id, u.id, dto));
   }
 
   @Patch(':id/hotspots/:hid')
   @RequireProjectPermission('manage_project_records')
   async updateHotspot(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Param('hid') hid: string, @Body() dto: Partial<CreateHotspotDto>) {
-    return { data: await this.svc.updateHotspot(u.companyId, pid, id, hid, dto), error: null };
+    return ok(await this.svc.updateHotspot(u.companyId, pid, id, hid, dto));
   }
 
   @Delete(':id/hotspots/:hid')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async deleteHotspot(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Param('hid') hid: string) {
-    return { data: await this.svc.deleteHotspot(u.companyId, pid, id, hid), error: null };
+    return ok(await this.svc.deleteHotspot(u.companyId, pid, id, hid));
   }
 
   // ── Viewer ────────────────────────────────────────────────────────────────
   @Get('viewer/:locationId')
   @ApiOperation({ summary: 'Get all ready captures at a location for the 360° viewer' })
   async getViewerData(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('locationId') lid: string) {
-    return { data: await this.svc.getViewerData(u.companyId, pid, lid), error: null };
+    return ok(await this.svc.getViewerData(u.companyId, pid, lid));
   }
 }
 
 // Mobile sync endpoint: separate controller path (not under /projects/:id)
 import { Controller as Ctrl2 } from '@nestjs/common';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('captures')
 @ApiBearerAuth()
@@ -139,6 +140,6 @@ export class CapturesSyncController {
     @Query('projectId') projectId: string,
     @Body() dto: SyncCapturesDto,
   ) {
-    return { data: await this.svc.syncFromMobile(u.companyId, projectId, u.id, dto), error: null };
+    return ok(await this.svc.syncFromMobile(u.companyId, projectId, u.id, dto));
   }
 }

@@ -8,6 +8,7 @@ import { WorkspaceService } from './workspace.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { CommandCenterService } from './command-center.service';
 import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto, SAVE_TYPES } from './dto/workspace.dto';
+import { ok } from '../../common/http/ok-response';
 
 // The caller's own workspace. Every route acts on the authenticated user
 // only; there is no user id parameter anywhere, so one user can never read
@@ -24,75 +25,75 @@ export class WorkspaceController {
 
   @Get('preferences')
   async getPreferences(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getPreferences(u.companyId, u.id, u.companyRole), error: null };
+    return ok(await this.svc.getPreferences(u.companyId, u.id, u.companyRole));
   }
 
   @Patch('preferences')
   async updatePreferences(@CurrentUser() u: AuthenticatedUser, @Body() dto: UpdatePreferencesDto) {
-    return { data: await this.svc.updatePreferences(u.companyId, u.id, dto, u.companyRole), error: null };
+    return ok(await this.svc.updatePreferences(u.companyId, u.id, dto, u.companyRole));
   }
 
   @Get('tasks')
   async listTasks(@CurrentUser() u: AuthenticatedUser, @Query('status') status?: string, @Query('kind') kind?: string, @Query('projectId') projectId?: string) {
     await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/tasks');
-    return { data: await this.svc.listTasks(u.companyId, u.id, { status, kind, projectId: projectId || undefined }), error: null };
+    return ok(await this.svc.listTasks(u.companyId, u.id, { status, kind, projectId: projectId || undefined }));
   }
 
   @Post('tasks')
   async createTask(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateUserTaskDto) {
     await this.access.assertProjectAccess(u, dto.projectId, 'POST /me/tasks');
-    return { data: await this.svc.createTask(u.companyId, u.id, dto, u.companyRole), error: null };
+    return ok(await this.svc.createTask(u.companyId, u.id, dto, u.companyRole));
   }
 
   @Patch('tasks/:id')
   async updateTask(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserTaskDto) {
     await this.access.assertProjectAccess(u, dto.projectId, 'PATCH /me/tasks/:id');
-    return { data: await this.svc.updateTask(u.companyId, u.id, id, dto, u.companyRole), error: null };
+    return ok(await this.svc.updateTask(u.companyId, u.id, id, dto, u.companyRole));
   }
 
   @Delete('tasks/:id')
   async deleteTask(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
-    return { data: await this.svc.deleteTask(u.companyId, u.id, id), error: null };
+    return ok(await this.svc.deleteTask(u.companyId, u.id, id));
   }
 
   @Get('saved')
   async listSaved(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.listSaved(u.companyId, u.id), error: null };
+    return ok(await this.svc.listSaved(u.companyId, u.id));
   }
 
   @Post('saved')
   async save(@CurrentUser() u: AuthenticatedUser, @Body() dto: SaveItemDto) {
-    return { data: await this.svc.saveItem(u.companyId, u.id, dto), error: null };
+    return ok(await this.svc.saveItem(u.companyId, u.id, dto));
   }
 
   @Delete('saved/:itemType/:itemId')
   async unsave(@CurrentUser() u: AuthenticatedUser, @Param('itemType') itemType: string, @Param('itemId', ParseUUIDPipe) itemId: string) {
     if (!SAVE_TYPES.includes(itemType)) throw new BadRequestException('Unknown item type');
-    return { data: await this.svc.removeSaved(u.companyId, u.id, itemType, itemId), error: null };
+    return ok(await this.svc.removeSaved(u.companyId, u.id, itemType, itemId));
   }
 
   @Get('agenda')
   @ApiOperation({ summary: 'Calendar items between two dates (YYYY-MM-DD), in the caller\'s time zone' })
   async agenda(@CurrentUser() u: AuthenticatedUser, @Query('from') from: string, @Query('to') to: string, @Query('projectId') projectId?: string, @Query('tz') tz?: string) {
     await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/agenda');
-    return { data: await this.svc.agenda(u.companyId, u.id, { from, to, projectId: projectId || undefined, tz }), error: null };
+    return ok(await this.svc.agenda(u.companyId, u.id, { from, to, projectId: projectId || undefined, tz }));
   }
 
   // Today board: the caller's own "can't make it" decisions. Never changes an
   // external calendar; there is no user id parameter, so only the caller's own.
   @Get('today-deferrals')
   async todayDeferrals(@CurrentUser() u: AuthenticatedUser, @Query('date') date: string) {
-    return { data: await this.deferrals.list(u.companyId, u.id, date), error: null };
+    return ok(await this.deferrals.list(u.companyId, u.id, date));
   }
 
   @Post('today-deferrals')
   async deferToday(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateTodayDeferralDto) {
-    return { data: await this.deferrals.create(u.companyId, u.id, dto), error: null };
+    return ok(await this.deferrals.create(u.companyId, u.id, dto));
   }
 
   @Delete('today-deferrals/:id')
   async undoDeferral(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
-    return { data: await this.deferrals.undo(u.companyId, u.id, id), error: null };
+    return ok(await this.deferrals.undo(u.companyId, u.id, id));
   }
 
   @Get('priorities')
@@ -100,18 +101,18 @@ export class WorkspaceController {
   async priorities(@CurrentUser() u: AuthenticatedUser, @Query('projectId') projectId?: string, @Query('tz') tz?: string, @Query('limit') limit?: string) {
     await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/priorities');
     const n = Math.min(Math.max(parseInt(limit ?? '7', 10) || 7, 1), 50);
-    return { data: await this.svc.priorities(u.companyId, u.id, tz, projectId || undefined, n), error: null };
+    return ok(await this.svc.priorities(u.companyId, u.id, tz, projectId || undefined, n));
   }
 
   @Get('workspace')
   async workspace(@CurrentUser() u: AuthenticatedUser, @Query('projectId') projectId?: string, @Query('tz') tz?: string) {
     await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/workspace');
-    return { data: await this.svc.workspace(u.companyId, u.id, tz, projectId || undefined), error: null };
+    return ok(await this.svc.workspace(u.companyId, u.id, tz, projectId || undefined));
   }
 
   @Get('search')
   async search(@CurrentUser() u: AuthenticatedUser, @Query('q') q = '') {
-    return { data: await this.svc.search(u.companyId, u.id, q.slice(0, 100), u.companyRole), error: null };
+    return ok(await this.svc.search(u.companyId, u.id, q.slice(0, 100), u.companyRole));
   }
 }
 
@@ -127,6 +128,6 @@ export class CommandCenterController {
 
   @Get()
   async summary(@CurrentUser() u: AuthenticatedUser, @Param('projectId', ParseUUIDPipe) projectId: string, @Query('tz') tz?: string) {
-    return { data: await this.svc.summary(u.companyId, u.id, projectId, tz), error: null };
+    return ok(await this.svc.summary(u.companyId, u.id, projectId, tz));
   }
 }

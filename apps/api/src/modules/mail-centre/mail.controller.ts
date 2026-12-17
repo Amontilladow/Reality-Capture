@@ -19,6 +19,7 @@ import { signMailState, verifyMailState } from './mail-oauth-state.util';
 import { ImapMailProvider } from './providers/imap-mail.provider';
 import { AddImapAccountDto, ComposeDto, ListMessagesQueryDto, UpdateMessageDto } from './dto/mail.dto';
 import type { ComposeInput } from './mail.types';
+import { ok } from '../../common/http/ok-response';
 
 /** Every /mail route is 404 until MAIL_CENTRE_ENABLED=true. */
 @Injectable()
@@ -59,20 +60,20 @@ export class MailController {
   // Cheap probe for the web app's navigation: 404 (from MailEnabledGuard) while the feature flag is off.
   @Get('status')
   status() {
-    return { data: { enabled: true }, error: null };
+    return ok({ enabled: true });
   }
 
   @Get('accounts')
   async list(@CurrentUser() user: AuthenticatedUser) {
     const { companyId, userId } = this.owner(user);
-    return { data: await this.accounts.listForUser(companyId, userId), error: null };
+    return ok(await this.accounts.listForUser(companyId, userId));
   }
 
   @Get('microsoft/authorize-url')
   authorizeUrl(@CurrentUser() user: AuthenticatedUser) {
     const { companyId, userId } = this.owner(user);
     const state = signMailState(this.config.get<string>('jwt.accessSecret')!, companyId, userId);
-    return { data: { url: this.ms.buildAuthorizeUrl(state) }, error: null };
+    return ok({ url: this.ms.buildAuthorizeUrl(state) });
   }
 
   // Microsoft redirects the browser here; the signed state is the authorization.
@@ -114,7 +115,7 @@ export class MailController {
       throw this.signInError('SMTP', e);
     }
     const id = await this.accounts.create(companyId, userId, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: password });
-    return { data: { id }, error: null };
+    return ok({ id });
   }
 
   /** Maps a connection failure to a safe, specific message. Logs only the error code, never a secret. */
@@ -134,13 +135,13 @@ export class MailController {
   async remove(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string) {
     const { companyId, userId } = this.owner(user);
     if (!(await this.accounts.remove(companyId, userId, accountId))) throw new NotFoundException('Mail account not found.');
-    return { data: { disconnected: true }, error: null };
+    return ok({ disconnected: true });
   }
 
   @Get('accounts/:accountId/folders')
   async folders(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string) {
     const { companyId, userId } = this.owner(user);
-    return { data: await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.listFolders()), error: null };
+    return ok(await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.listFolders()));
   }
 
   @Get('accounts/:accountId/messages')
@@ -155,7 +156,7 @@ export class MailController {
   @Get('accounts/:accountId/messages/:messageId')
   async message(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string) {
     const { companyId, userId } = this.owner(user);
-    return { data: await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.getMessage(messageId)), error: null };
+    return ok(await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.getMessage(messageId)));
   }
 
   @Get('accounts/:accountId/messages/:messageId/attachments/:attachmentId')
@@ -183,21 +184,21 @@ export class MailController {
       if (dto.isRead !== undefined) await provider.setRead(messageId, dto.isRead);
       if (dto.isStarred !== undefined) await provider.setStarred(messageId, dto.isStarred);
     });
-    return { data: { updated: true }, error: null };
+    return ok({ updated: true });
   }
 
   @Post('accounts/:accountId/messages/:messageId/archive')
   async archive(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string) {
     const { companyId, userId } = this.owner(user);
     await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.archive(messageId));
-    return { data: { archived: true }, error: null };
+    return ok({ archived: true });
   }
 
   @Delete('accounts/:accountId/messages/:messageId')
   async trash(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string) {
     const { companyId, userId } = this.owner(user);
     await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.trash(messageId));
-    return { data: { trashed: true }, error: null };
+    return ok({ trashed: true });
   }
 
   // Multipart: `payload` (JSON string, see ComposeDto) plus up to 10 `attachments` files.
@@ -223,7 +224,7 @@ export class MailController {
     const { companyId, userId } = this.owner(user);
     const input = await this.parseCompose(payload, files);
     await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.send(input));
-    return { data: { sent: true }, error: null };
+    return ok({ sent: true });
   }
 
   @Post('accounts/:accountId/drafts')
@@ -231,6 +232,6 @@ export class MailController {
   async draft(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
     const { companyId, userId } = this.owner(user);
     const input = await this.parseCompose(payload, files);
-    return { data: await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.saveDraft(input)), error: null };
+    return ok(await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.saveDraft(input)));
   }
 }

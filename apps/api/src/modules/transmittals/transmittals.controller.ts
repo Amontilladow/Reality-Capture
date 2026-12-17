@@ -9,6 +9,7 @@ import { RequireProjectPermission } from '../../common/decorators/require-projec
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('transmittals')
 @ApiBearerAuth()
@@ -22,7 +23,7 @@ export class TransmittalsController {
   @RequireCategoryAction('document_approvals', 'create')
   @ApiOperation({ summary: 'Create a new transmittal' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateTransmittalDto) {
-    return { data: await this.svc.create(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.create(u.companyId, pid, u.id, dto));
   }
 
   @Get()
@@ -39,31 +40,31 @@ export class TransmittalsController {
   @Get('summary')
   @ApiOperation({ summary: 'Get transmittal count summary' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getSummary(u.companyId, pid), error: null };
+    return ok(await this.svc.getSummary(u.companyId, pid));
   }
 
   @Get(':id')
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id), error: null };
+    return ok(await this.svc.findOne(u.companyId, pid, id));
   }
 
   @Patch(':id')
   @RequireCategoryAction('document_approvals', 'edit', 'manage_project_records')
   async update(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateTransmittalDto) {
-    return { data: await this.svc.update(u.companyId, pid, id, dto), error: null };
+    return ok(await this.svc.update(u.companyId, pid, id, dto));
   }
 
   @Delete(':id')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.delete(u.companyId, pid, id), error: null };
+    return ok(await this.svc.delete(u.companyId, pid, id));
   }
 
   @Post('bulk-delete')
   @RequireProjectPermission('manage_project_records')
   @HttpCode(HttpStatus.OK)
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 }

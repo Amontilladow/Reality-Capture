@@ -10,6 +10,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
@@ -23,20 +24,20 @@ export class SchedulingController {
   @Post('shift-preferences')
   @ApiOperation({ summary: 'Set (or change) the current user\'s own shift preference for one day of the week' })
   async setMyShiftPreference(@CurrentUser() u: AuthenticatedUser, @Body() dto: SetShiftPreferenceDto) {
-    return { data: await this.svc.setMyShiftPreference(u.companyId, u.id, dto), error: null };
+    return ok(await this.svc.setMyShiftPreference(u.companyId, u.id, dto));
   }
 
   @Get('shift-preferences/me')
   @ApiOperation({ summary: 'Get the current user\'s own shift preferences' })
   async getMyShiftPreferences(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getMyShiftPreferences(u.companyId, u.id), error: null };
+    return ok(await this.svc.getMyShiftPreferences(u.companyId, u.id));
   }
 
   @Get('shift-preferences')
   @Roles('company_admin')
   @ApiOperation({ summary: 'List every user\'s shift preferences company-wide (admin only, for building a schedule)' })
   async getCompanyShiftPreferences(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getCompanyShiftPreferences(u.companyId), error: null };
+    return ok(await this.svc.getCompanyShiftPreferences(u.companyId));
   }
 
   // ── Shift assignments ──
@@ -45,13 +46,13 @@ export class SchedulingController {
   @Roles('company_admin')
   @ApiOperation({ summary: 'Assign (or change) one user\'s shift for one calendar date (admin only)' })
   async assignShift(@CurrentUser() u: AuthenticatedUser, @Body() dto: AssignShiftDto) {
-    return { data: await this.svc.assignShift(u.companyId, u.id, dto), error: null };
+    return ok(await this.svc.assignShift(u.companyId, u.id, dto));
   }
 
   @Get('shifts/me')
   @ApiOperation({ summary: 'Get the current user\'s own assigned shifts for a date range' })
   async getMyShifts(@CurrentUser() u: AuthenticatedUser, @Query() query: ActivitySummaryQueryDto) {
-    return { data: await this.svc.getShifts(u.companyId, u.id, query.from, query.to), error: null };
+    return ok(await this.svc.getShifts(u.companyId, u.id, query.from, query.to));
   }
 
   // Declared after 'me' so the literal route keeps matching
@@ -60,14 +61,14 @@ export class SchedulingController {
   @Get('shifts/:userId')
   @ApiOperation({ summary: 'Get another user\'s assigned shifts (manager/leadership visibility only)' })
   async getShiftsForUser(@CurrentUser() u: AuthenticatedUser, @Param('userId') userId: string, @Query() query: ActivitySummaryQueryDto) {
-    return { data: await this.svc.getShifts(u.companyId, u.id, query.from, query.to, userId, u.companyRole), error: null };
+    return ok(await this.svc.getShifts(u.companyId, u.id, query.from, query.to, userId, u.companyRole));
   }
 
   @Get('shifts')
   @Roles('company_admin')
   @ApiOperation({ summary: 'Company-wide shift schedule for a date range (admin only)' })
   async getCompanyShifts(@CurrentUser() u: AuthenticatedUser, @Query() query: ActivitySummaryQueryDto) {
-    return { data: await this.svc.getCompanyShifts(u.companyId, query.from, query.to), error: null };
+    return ok(await this.svc.getCompanyShifts(u.companyId, query.from, query.to));
   }
 
   // ── Absences ──
@@ -75,32 +76,32 @@ export class SchedulingController {
   @Post('absences')
   @ApiOperation({ summary: 'Request an absence (vacation/sick/personal/other) for the current user' })
   async requestAbsence(@CurrentUser() u: AuthenticatedUser, @Body() dto: RequestAbsenceDto) {
-    return { data: await this.svc.requestAbsence(u.companyId, u.id, dto), error: null };
+    return ok(await this.svc.requestAbsence(u.companyId, u.id, dto));
   }
 
   @Get('absences/me')
   @ApiOperation({ summary: 'Get the current user\'s own absence requests' })
   async getMyAbsences(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getAbsences(u.companyId, u.id), error: null };
+    return ok(await this.svc.getAbsences(u.companyId, u.id));
   }
 
   @Get('absences/:userId')
   @ApiOperation({ summary: 'Get another user\'s absence requests (manager/leadership visibility only)' })
   async getAbsencesForUser(@CurrentUser() u: AuthenticatedUser, @Param('userId') userId: string) {
-    return { data: await this.svc.getAbsences(u.companyId, u.id, userId, u.companyRole), error: null };
+    return ok(await this.svc.getAbsences(u.companyId, u.id, userId, u.companyRole));
   }
 
   @Get('absences')
   @Roles('company_admin')
   @ApiOperation({ summary: 'Company-wide absence requests, pending only by default (admin only)' })
   async getCompanyAbsences(@CurrentUser() u: AuthenticatedUser, @Query('includeDecided') includeDecided?: string) {
-    return { data: await this.svc.getCompanyAbsences(u.companyId, includeDecided === 'true'), error: null };
+    return ok(await this.svc.getCompanyAbsences(u.companyId, includeDecided === 'true'));
   }
 
   @Patch('absences/:absenceId/decide')
   @Roles('company_admin')
   @ApiOperation({ summary: 'Approve or deny a pending absence request (admin only)' })
   async decideAbsence(@CurrentUser() u: AuthenticatedUser, @Param('absenceId') absenceId: string, @Body() dto: DecideAbsenceDto) {
-    return { data: await this.svc.decideAbsence(u.companyId, u.id, absenceId, dto.status), error: null };
+    return ok(await this.svc.decideAbsence(u.companyId, u.id, absenceId, dto.status));
   }
 }

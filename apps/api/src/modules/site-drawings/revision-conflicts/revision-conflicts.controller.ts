@@ -5,6 +5,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../../common/decorators/require-category-action.decorator';
 import { RevisionConflictsService } from './revision-conflicts.service';
 import { ResolveRevisionConflictDto } from '../dto/resolve-revision-conflict.dto';
+import { ok } from '../../../common/http/ok-response';
 
 // Registered BEFORE SiteDrawingsController (its GET ':id' would swallow this path).
 // Reads follow the module's rule (project-scoped, ungated); a decision needs the same
@@ -19,7 +20,7 @@ export class RevisionConflictsController {
   @ApiOperation({ summary: 'Same drawing number + revision, different content: open conflicts awaiting an authorised decision' })
   async list(@Param('projectId') pid: string, @CurrentUser() u: AuthenticatedUser, @Query('status') status?: string) {
     const s = status === 'OPEN' || status === 'KEPT_EXISTING' || status === 'ACCEPTED_AS_REVISION' ? status : undefined;
-    return { data: await this.svc.list(u.companyId, pid, s), error: null };
+    return ok(await this.svc.list(u.companyId, pid, s));
   }
 
   @Patch(':conflictId')
@@ -28,6 +29,6 @@ export class RevisionConflictsController {
   async resolve(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('conflictId') conflictId: string, @Body() dto: ResolveRevisionConflictDto,
   ) {
-    return { data: await this.svc.resolve(u.companyId, pid, conflictId, u.id, dto), error: null };
+    return ok(await this.svc.resolve(u.companyId, pid, conflictId, u.id, dto));
   }
 }

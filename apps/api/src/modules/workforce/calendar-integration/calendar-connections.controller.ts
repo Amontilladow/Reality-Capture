@@ -6,6 +6,7 @@ import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { ConnectCaldavDto } from './dto/connect-caldav.dto';
 import { CalendarIntegrationService, type CalendarProvider } from './calendar-integration.service';
+import { ok } from '../../../common/http/ok-response';
 
 // The caller's own calendar connections for every provider: listing,
 // authorize URLs, CalDAV connect, disconnect and the Outlook callback.
@@ -30,12 +31,12 @@ export class CalendarConnectionsController {
   @Get()
   @ApiOperation({ summary: "The caller's calendar connections, and which providers this deployment offers" })
   async list(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.calendars.listConnections(u.companyId, u.id), error: null };
+    return ok(await this.calendars.listConnections(u.companyId, u.id));
   }
 
   @Get(':provider/authorize-url')
   async authorizeUrl(@CurrentUser() u: AuthenticatedUser, @Param('provider') slug: string) {
-    return { data: { url: this.calendars.getAuthorizeUrl(u.companyId, u.id, providerOf(slug), 'calendar') }, error: null };
+    return ok({ url: this.calendars.getAuthorizeUrl(u.companyId, u.id, providerOf(slug), 'calendar') });
   }
 
   // CalDAV has no consent screen: the user supplies the calendar's address
@@ -44,13 +45,13 @@ export class CalendarConnectionsController {
   @ApiOperation({ summary: 'Connect a CalDAV calendar (read-only) with its address and an app password' })
   async connectCaldav(@CurrentUser() u: AuthenticatedUser, @Body() dto: ConnectCaldavDto) {
     await this.calendars.connectCaldav(u.companyId, u.id, dto);
-    return { data: { connected: true }, error: null };
+    return ok({ connected: true });
   }
 
   @Delete(':provider')
   async disconnect(@CurrentUser() u: AuthenticatedUser, @Param('provider') slug: string) {
     await this.calendars.disconnect(u.companyId, u.id, providerOf(slug));
-    return { data: { disconnected: true }, error: null };
+    return ok({ disconnected: true });
   }
 
   // Microsoft redirects the browser here (no JWT); the signed state is the

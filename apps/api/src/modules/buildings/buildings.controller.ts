@@ -9,6 +9,7 @@ import { UpdateLocationDto } from './dto/update-location.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 // Every mutating route in this controller previously
 // had no @Roles/@RequireProjectPermission at all, and BuildingsService
@@ -36,37 +37,37 @@ export class BuildingsController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Add a building to a project' })
   async createBuilding(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateBuildingDto) {
-    return { data: await this.svc.createBuilding(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.createBuilding(u.companyId, pid, u.id, dto));
   }
 
   @Patch('buildings/:bid')
   @RequireProjectPermission('manage_project_records')
   async updateBuilding(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('bid') bid: string, @Body() dto: UpdateBuildingDto) {
-    return { data: await this.svc.updateBuilding(u.companyId, pid, bid, dto), error: null };
+    return ok(await this.svc.updateBuilding(u.companyId, pid, bid, dto));
   }
 
   @Post('buildings/:bid/levels')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Add a level to a building' })
   async createLevel(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('bid') bid: string, @Body() dto: CreateLevelDto) {
-    return { data: await this.svc.createLevel(u.companyId, pid, bid, dto), error: null };
+    return ok(await this.svc.createLevel(u.companyId, pid, bid, dto));
   }
 
   @Get('buildings/:bid/levels')
   async getLevels(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('bid') bid: string) {
-    return { data: await this.svc.getLevels(u.companyId, pid, bid), error: null };
+    return ok(await this.svc.getLevels(u.companyId, pid, bid));
   }
 
   @Post('buildings/:bid/levels/:lid/locations')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Add a location to a level' })
   async createLocation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('lid') lid: string, @Body() dto: CreateLocationDto) {
-    return { data: await this.svc.createLocation(u.companyId, pid, lid, dto), error: null };
+    return ok(await this.svc.createLocation(u.companyId, pid, lid, dto));
   }
 
   @Get('buildings/:bid/levels/:lid/locations')
   async getLocations(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('lid') lid: string) {
-    return { data: await this.svc.getLocations(u.companyId, pid, lid), error: null };
+    return ok(await this.svc.getLocations(u.companyId, pid, lid));
   }
 
   // Flat route (no building/level in the path) since a floor-plan pin is a
@@ -80,7 +81,7 @@ export class BuildingsController {
     @Param('id') id: string,
     @Body() dto: UpdateLocationDto,
   ) {
-    return { data: await this.svc.updateLocation(u.companyId, pid, id, dto), error: null };
+    return ok(await this.svc.updateLocation(u.companyId, pid, id, dto));
   }
 
   @Delete('locations/:id')
@@ -88,12 +89,12 @@ export class BuildingsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Archive a location -- hides it and its pin, but keeps everything attached intact and recoverable' })
   async archiveLocation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.archiveLocation(u.companyId, pid, id), error: null };
+    return ok(await this.svc.archiveLocation(u.companyId, pid, id));
   }
 
   @Post('locations/:id/convert-to-snag')
   @ApiOperation({ summary: 'Convert a pin\'s auto-created Issue into a Snag item' })
   async convertToSnag(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.convertPinToSnag(u.companyId, pid, id, u.id, u.companyRole), error: null };
+    return ok(await this.svc.convertPinToSnag(u.companyId, pid, id, u.id, u.companyRole));
   }
 }

@@ -9,6 +9,7 @@ import { GetImportBatchUploadUrlDto, CreateImportBatchDto } from '../dto/create-
 import { ResolveReviewDto } from '../dto/resolve-review.dto';
 import { ConfirmAsRevisionDto } from '../dto/confirm-as-revision.dto';
 import { SplitAsNewDrawingDto } from '../dto/split-as-new-drawing.dto';
+import { ok } from '../../../common/http/ok-response';
 
 // Bulk ZIP/PDF ingestion (brief Phase 2): same permission convention as
 // SiteDrawingsController: reads ungated, mutations gated by the existing
@@ -25,26 +26,26 @@ export class SiteDrawingImportController {
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Get a presigned URL to upload a ZIP (bulk) or single PDF drawing package' })
   async getUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: GetImportBatchUploadUrlDto) {
-    return { data: await this.svc.getUploadUrl(u.companyId, pid, dto.filename), error: null };
+    return ok(await this.svc.getUploadUrl(u.companyId, pid, dto.filename));
   }
 
   @Post()
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Create an import batch and queue it for background processing' })
   async createBatch(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateImportBatchDto) {
-    return { data: await this.svc.createBatch(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.createBatch(u.companyId, pid, u.id, dto));
   }
 
   @Get()
   @ApiOperation({ summary: 'List recent import batches for this project' })
   async listBatches(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.listBatches(u.companyId, pid), error: null };
+    return ok(await this.svc.listBatches(u.companyId, pid));
   }
 
   @Get('review-queue')
   @ApiOperation({ summary: 'Revisions flagged NEEDS_REVIEW or CONFLICT by the extraction pipeline' })
   async listReviewQueue(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.listReviewQueue(u.companyId, pid), error: null };
+    return ok(await this.svc.listReviewQueue(u.companyId, pid));
   }
 
   @Patch('review-queue/:revisionId')
@@ -53,7 +54,7 @@ export class SiteDrawingImportController {
   async resolveReview(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('revisionId') revisionId: string, @Body() dto: ResolveReviewDto,
   ) {
-    return { data: await this.svc.resolveReview(u.companyId, pid, revisionId, dto), error: null };
+    return ok(await this.svc.resolveReview(u.companyId, pid, revisionId, dto));
   }
 
   // Site Drawing Hub integrity hardening (Phase 1/2): the Review Queue's
@@ -69,7 +70,7 @@ export class SiteDrawingImportController {
   async confirmAsRevision(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('revisionId') revisionId: string, @Body() dto: ConfirmAsRevisionDto,
   ) {
-    return { data: await this.svc.confirmRevisionAsNew(u.companyId, pid, revisionId, dto.reviewNotes), error: null };
+    return ok(await this.svc.confirmRevisionAsNew(u.companyId, pid, revisionId, dto.reviewNotes));
   }
 
   @Patch('review-queue/:revisionId/split-as-new-drawing')
@@ -78,13 +79,13 @@ export class SiteDrawingImportController {
   async splitAsNewDrawing(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('revisionId') revisionId: string, @Body() dto: SplitAsNewDrawingDto,
   ) {
-    return { data: await this.svc.splitRevisionAsNewDrawing(u.companyId, pid, revisionId, dto), error: null };
+    return ok(await this.svc.splitRevisionAsNewDrawing(u.companyId, pid, revisionId, dto));
   }
 
   @Get(':batchId')
   @ApiOperation({ summary: 'Get an import batch\'s current status and counts' })
   async getBatch(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('batchId') batchId: string) {
-    return { data: await this.svc.getBatch(u.companyId, pid, batchId), error: null };
+    return ok(await this.svc.getBatch(u.companyId, pid, batchId));
   }
 
   // Gated on manage_project_records directly (not RequireCategoryAction,
@@ -95,6 +96,6 @@ export class SiteDrawingImportController {
   @ApiOperation({ summary: 'Delete an import batch\'s log entry (never the drawings/revisions it created)' })
   async deleteBatch(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('batchId') batchId: string) {
     await this.svc.deleteBatch(u.companyId, pid, batchId);
-    return { data: { message: 'Import batch deleted.' }, error: null };
+    return ok({ message: 'Import batch deleted.' });
   }
 }

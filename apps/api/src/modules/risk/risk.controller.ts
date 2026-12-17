@@ -14,6 +14,7 @@ import { GenerateRiskPdfDto } from './dto/generate-risk-pdf.dto';
 import { SetHumanAssessmentDto } from './dto/set-human-assessment.dto';
 import { SetMatrixOverrideDto } from './dto/set-matrix-override.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
+import { ok } from '../../common/http/ok-response';
 
 // Every mutating route in this controller previously
 // had no @Roles/@RequireProjectPermission, and RiskService scoped only by
@@ -39,41 +40,41 @@ export class RiskController {
   @ApiOperation({ summary: 'Rebuild the Project Risk Graph and recalculate every risk for this project ("Refresh analysis")' })
   async recalculate(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
     await this.risk.recalculateProject(u.companyId, pid);
-    return { data: { recalculated: true }, error: null };
+    return ok({ recalculated: true });
   }
 
   @Get('summary')
   @ApiOperation({ summary: 'Executive Risk Summary — overall score/level/trend and headline counts' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getExecutiveSummary(u.companyId, pid), error: null };
+    return ok(await this.risk.getExecutiveSummary(u.companyId, pid));
   }
 
   @Get('top')
   @ApiOperation({ summary: 'Top management risks, ranked by current score' })
   async getTop(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('limit') limit?: string) {
-    return { data: await this.risk.getTopRisks(u.companyId, pid, limit ? Number(limit) : undefined), error: null };
+    return ok(await this.risk.getTopRisks(u.companyId, pid, limit ? Number(limit) : undefined));
   }
 
   @Get('emerging')
   @ApiOperation({ summary: 'Emerging risks — not yet critical, but trending up' })
   async getEmerging(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('limit') limit?: string) {
-    return { data: await this.risk.getEmergingRisks(u.companyId, pid, limit ? Number(limit) : undefined), error: null };
+    return ok(await this.risk.getEmergingRisks(u.companyId, pid, limit ? Number(limit) : undefined));
   }
 
   @Get('by-discipline')
   async getByDiscipline(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getRiskByDiscipline(u.companyId, pid), error: null };
+    return ok(await this.risk.getRiskByDiscipline(u.companyId, pid));
   }
 
   @Get('by-location')
   async getByLocation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getRiskByLocation(u.companyId, pid), error: null };
+    return ok(await this.risk.getRiskByLocation(u.companyId, pid));
   }
 
   @Get('clusters')
   @ApiOperation({ summary: 'Locations with a concentration of connected open risk' })
   async getClusters(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getRiskClusters(u.companyId, pid), error: null };
+    return ok(await this.risk.getRiskClusters(u.companyId, pid));
   }
 
   @Get('trend')
@@ -81,7 +82,7 @@ export class RiskController {
   async getTrend(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('days') days?: string) {
     const parsed = Number(days) as 7 | 14 | 30 | 90;
     const validDays: (7 | 14 | 30 | 90)[] = [7, 14, 30, 90];
-    return { data: await this.risk.getProjectRiskTrend(u.companyId, pid, validDays.includes(parsed) ? parsed : 30), error: null };
+    return ok(await this.risk.getProjectRiskTrend(u.companyId, pid, validDays.includes(parsed) ? parsed : 30));
   }
 
   @Get('movement')
@@ -89,13 +90,13 @@ export class RiskController {
   async getMovement(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('days') days?: string) {
     const parsed = Number(days) as 7 | 14 | 30;
     const validDays: (7 | 14 | 30)[] = [7, 14, 30];
-    return { data: await this.risk.getRiskMovement(u.companyId, pid, validDays.includes(parsed) ? parsed : 7), error: null };
+    return ok(await this.risk.getRiskMovement(u.companyId, pid, validDays.includes(parsed) ? parsed : 7));
   }
 
   @Get('data-availability')
   @ApiOperation({ summary: 'Honest data-availability breakdown for empty/partial states' })
   async getDataAvailability(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getDataAvailability(u.companyId, pid), error: null };
+    return ok(await this.risk.getDataAvailability(u.companyId, pid));
   }
 
   @Get('briefing')
@@ -104,7 +105,7 @@ export class RiskController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'AI-generated project risk briefing, grounded in the executive summary/top risks/clusters -- never a raw model call' })
   async getAiBriefing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.generateAiBriefing(u.companyId, pid, u), error: null };
+    return ok(await this.risk.generateAiBriefing(u.companyId, pid, u));
   }
 
   // Binary-response endpoint: same StreamableFile + passthrough Response
@@ -141,37 +142,37 @@ export class RiskController {
   ) {
     if (rootNodeId) {
       const result = await this.risk.getGraphNeighborhood(u.companyId, pid, rootNodeId, maxDepth ? Number(maxDepth) : undefined);
-      return { data: result, error: null };
+      return ok(result);
     }
     const result = await this.risk.getProjectGraph(u.companyId, pid, {
       nodeTypes: nodeTypes ? (nodeTypes.split(',') as RiskNodeType[]) : undefined,
       discipline,
     });
-    return { data: result, error: null };
+    return ok(result);
   }
 
   @Get('graph/nodes/:nodeId')
   @ApiOperation({ summary: 'Node detail for the graph visualization: the node, its associated risk if any, and its direct neighbors' })
   async getGraphNodeDetail(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('nodeId') nodeId: string) {
-    return { data: await this.risk.getNodeDetail(u.companyId, nodeId, pid), error: null };
+    return ok(await this.risk.getNodeDetail(u.companyId, nodeId, pid));
   }
 
   @Get()
   @ApiOperation({ summary: 'Full filterable Risk Register' })
   async list(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.listRisks(u.companyId, pid), error: null };
+    return ok(await this.risk.listRisks(u.companyId, pid));
   }
 
   @Get('discrepancies')
   @ApiOperation({ summary: 'Open risks where the human Risk Matrix assessment and the AI Score disagree on level' })
   async getDiscrepancies(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getMatrixDiscrepancies(u.companyId, pid), error: null };
+    return ok(await this.risk.getMatrixDiscrepancies(u.companyId, pid));
   }
 
   @Get('heatmap')
   @ApiOperation({ summary: 'The 5x5 Risk Matrix heatmap -- open-risk counts per Probability x Impact cell' })
   async getHeatmap(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.risk.getRiskHeatmap(u.companyId, pid), error: null };
+    return ok(await this.risk.getRiskHeatmap(u.companyId, pid));
   }
 
   private parseNodeType(nodeType: string): typeof RISK_WORTHY_NODE_TYPES[number] {
@@ -184,7 +185,7 @@ export class RiskController {
   @Get('by-entity')
   @ApiOperation({ summary: 'The Risk (if any) for a given issue/RFI/snag/etc -- for the inline Human Risk Assessment widget on those forms. Read-only: never creates a Risk.' })
   async getByEntity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('nodeType') nodeType: string, @Query('entityId') entityId: string) {
-    return { data: await this.risk.getRiskByEntity(u.companyId, this.parseNodeType(nodeType), entityId, pid), error: null };
+    return ok(await this.risk.getRiskByEntity(u.companyId, this.parseNodeType(nodeType), entityId, pid));
   }
 
   @Patch('by-entity/human-assessment')
@@ -197,13 +198,13 @@ export class RiskController {
     @Query('entityId') entityId: string,
     @Body() dto: SetHumanAssessmentDto,
   ) {
-    return { data: await this.risk.setHumanAssessmentByEntity(u.companyId, pid, this.parseNodeType(nodeType), entityId, u.id, dto), error: null };
+    return ok(await this.risk.setHumanAssessmentByEntity(u.companyId, pid, this.parseNodeType(nodeType), entityId, u.id, dto));
   }
 
   @Get(':riskId')
   async getOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.getRiskWithDiscrepancy(u.companyId, riskId), error: null };
+    return ok(await this.risk.getRiskWithDiscrepancy(u.companyId, riskId));
   }
 
   @Delete(':riskId')
@@ -212,7 +213,7 @@ export class RiskController {
   @ApiOperation({ summary: 'Delete a risk and its entire graph/evidence trail' })
   async deleteRisk(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.delete(u.companyId, pid, riskId);
-    return { data: { message: 'Risk deleted.' }, error: null };
+    return ok({ message: 'Risk deleted.' });
   }
 
   @Post('bulk-delete')
@@ -220,28 +221,28 @@ export class RiskController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Delete multiple risks (and their graph/evidence trails) at once' })
   async bulkDeleteRisks(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.risk.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.risk.bulkDelete(u.companyId, pid, dto.ids));
   }
 
   @Get(':riskId/chain')
   @ApiOperation({ summary: 'Linear, explainable Risk Chain for this risk' })
   async getChain(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.getRiskChain(u.companyId, riskId), error: null };
+    return ok(await this.risk.getRiskChain(u.companyId, riskId));
   }
 
   @Get(':riskId/evidence')
   @ApiOperation({ summary: 'Clickable evidence — every graph node backing this risk, resolved to display data' })
   async getEvidence(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.getEvidenceWithNodes(u.companyId, riskId), error: null };
+    return ok(await this.risk.getEvidenceWithNodes(u.companyId, riskId));
   }
 
   @Get(':riskId/history')
   @ApiOperation({ summary: 'Historical score snapshots for this risk' })
   async getHistory(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.getRiskHistory(u.companyId, riskId), error: null };
+    return ok(await this.risk.getRiskHistory(u.companyId, riskId));
   }
 
   @Patch(':riskId/human-assessment')
@@ -253,7 +254,7 @@ export class RiskController {
     @Param('riskId') riskId: string,
     @Body() dto: SetHumanAssessmentDto,
   ) {
-    return { data: await this.risk.setHumanAssessment(u.companyId, pid, riskId, u.id, dto), error: null };
+    return ok(await this.risk.setHumanAssessment(u.companyId, pid, riskId, u.id, dto));
   }
 
   @Patch(':riskId/matrix-override')
@@ -265,21 +266,21 @@ export class RiskController {
     @Param('riskId') riskId: string,
     @Body() dto: SetMatrixOverrideDto,
   ) {
-    return { data: await this.risk.setMatrixOverride(u.companyId, pid, riskId, u.id, dto), error: null };
+    return ok(await this.risk.setMatrixOverride(u.companyId, pid, riskId, u.id, dto));
   }
 
   @Delete(':riskId/matrix-override')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Clear a Risk Matrix override, reverting to the default priority (human assessment, else AI score)' })
   async clearMatrixOverride(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
-    return { data: await this.risk.clearMatrixOverride(u.companyId, pid, riskId, u.id), error: null };
+    return ok(await this.risk.clearMatrixOverride(u.companyId, pid, riskId, u.id));
   }
 
   @Get(':riskId/assessment-history')
   @ApiOperation({ summary: 'Audit trail of human/AI/override Risk Matrix assessments for this risk' })
   async getAssessmentHistory(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.getRiskAssessmentHistory(u.companyId, riskId), error: null };
+    return ok(await this.risk.getRiskAssessmentHistory(u.companyId, riskId));
   }
 
   @Get(':riskId/ai-explanation')
@@ -288,7 +289,7 @@ export class RiskController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'AI-generated explanation of this risk, grounded in its own factors/evidence/chain -- never a different recommendation than the deterministic one' })
   async getAiExplanation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
-    return { data: await this.risk.generateAiExplanation(u.companyId, pid, riskId, u), error: null };
+    return ok(await this.risk.generateAiExplanation(u.companyId, pid, riskId, u));
   }
 
   @Patch(':riskId/override')
@@ -296,7 +297,7 @@ export class RiskController {
   @ApiOperation({ summary: 'User override — never silently replaces the automated score, both are preserved' })
   async override(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: OverrideRiskDto) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.overrideRisk(u.companyId, riskId, u.id, dto), error: null };
+    return ok(await this.risk.overrideRisk(u.companyId, riskId, u.id, dto));
   }
 
   @Delete(':riskId/override')
@@ -304,26 +305,26 @@ export class RiskController {
   @ApiOperation({ summary: 'Clear a user override, reverting to the automated score' })
   async clearOverride(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.clearOverride(u.companyId, riskId), error: null };
+    return ok(await this.risk.clearOverride(u.companyId, riskId));
   }
 
   @Patch(':riskId/status')
   @RequireProjectPermission('manage_project_records')
   async setStatus(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: SetRiskStatusDto) {
-    return { data: await this.risk.setStatus(u.companyId, pid, riskId, u.id, dto.status, dto.reason), error: null };
+    return ok(await this.risk.setStatus(u.companyId, pid, riskId, u.id, dto.status, dto.reason));
   }
 
   @Patch(':riskId/owner')
   @RequireProjectPermission('manage_project_records')
   async assignOwner(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: AssignRiskOwnerDto) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.assignOwner(u.companyId, riskId, dto.ownerId ?? null), error: null };
+    return ok(await this.risk.assignOwner(u.companyId, riskId, dto.ownerId ?? null));
   }
 
   @Patch(':riskId/due-date')
   @RequireProjectPermission('manage_project_records')
   async setDueDate(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: SetRiskDueDateDto) {
     await this.risk.assertRiskInProject(u.companyId, pid, riskId);
-    return { data: await this.risk.setDueDate(u.companyId, riskId, dto.dueDate ?? null), error: null };
+    return ok(await this.risk.setDueDate(u.companyId, riskId, dto.dueDate ?? null));
   }
 }

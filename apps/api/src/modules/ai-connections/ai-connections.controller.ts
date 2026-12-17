@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AiConnectionsService } from './ai-connections.service';
 import { ConnectAiProviderDto } from './dto/connect-ai-provider.dto';
+import { ok } from '../../common/http/ok-response';
 
 // Spec section 7: Settings > AI > "My AI Provider". Not project-scoped;
 // a personal credential tied to the user's account, same reasoning as
@@ -18,25 +19,25 @@ export class AiConnectionsController {
   @Get()
   @ApiOperation({ summary: "Get the current user's BYO AI connection status (never includes the key itself)" })
   async getStatus(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.connections.getStatus(u.companyId, u.id), error: null };
+    return ok(await this.connections.getStatus(u.companyId, u.id));
   }
 
   @Post()
   @ApiOperation({ summary: 'Connect (or replace) the current AI provider credentials -- validated before being stored' })
   async connect(@CurrentUser() u: AuthenticatedUser, @Body() dto: ConnectAiProviderDto) {
-    return { data: await this.connections.connect(u.companyId, u.id, dto), error: null };
+    return ok(await this.connections.connect(u.companyId, u.id, dto));
   }
 
   @Post('test')
   @ApiOperation({ summary: 'Re-validate the already-stored connection against the live provider' })
   async testConnection(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.connections.testConnection(u.companyId, u.id), error: null };
+    return ok(await this.connections.testConnection(u.companyId, u.id));
   }
 
   @Delete()
   @ApiOperation({ summary: 'Disconnect the current AI provider -- reverts to RealityCapture AI' })
   async disconnect(@CurrentUser() u: AuthenticatedUser) {
     await this.connections.disconnect(u.companyId, u.id);
-    return { data: { connected: false }, error: null };
+    return ok({ connected: false });
   }
 }

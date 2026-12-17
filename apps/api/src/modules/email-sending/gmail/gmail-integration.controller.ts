@@ -6,6 +6,7 @@ import { EmailOAuthCallbackQueryDto } from './dto/oauth-callback-query.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
 
 // Mirrors OutlookIntegrationController exactly; same five
 // routes, same shape, same @Public() reasoning on the callback.
@@ -21,7 +22,7 @@ export class GmailIntegrationController {
   @Get('authorize-url')
   @ApiOperation({ summary: 'Get the Google OAuth consent URL to connect the current user\'s Gmail account' })
   async getAuthorizeUrl(@CurrentUser() u: AuthenticatedUser) {
-    return { data: { url: this.svc.getAuthorizeUrl(u.companyId, u.id) }, error: null };
+    return ok({ url: this.svc.getAuthorizeUrl(u.companyId, u.id) });
   }
 
   @Public()
@@ -48,19 +49,19 @@ export class GmailIntegrationController {
   @Get('status')
   @ApiOperation({ summary: 'Whether the current user has connected Gmail, and its current status' })
   async getStatus(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getStatus(u.companyId, u.id), error: null };
+    return ok(await this.svc.getStatus(u.companyId, u.id));
   }
 
   @Post('test')
   @ApiOperation({ summary: 'Re-verify the current user\'s Gmail connection without sending any email' })
   async testConnection(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.testConnection(u.companyId, u.id), error: null };
+    return ok(await this.svc.testConnection(u.companyId, u.id));
   }
 
   @Delete()
   @ApiOperation({ summary: 'Disconnect the current user\'s own Gmail account' })
   async disconnect(@CurrentUser() u: AuthenticatedUser) {
     await this.svc.disconnect(u.companyId, u.id);
-    return { data: { disconnected: true }, error: null };
+    return ok({ disconnected: true });
   }
 }

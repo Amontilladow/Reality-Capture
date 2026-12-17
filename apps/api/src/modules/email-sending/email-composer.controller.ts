@@ -6,6 +6,7 @@ import { EmailAttachmentUploadUrlDto } from './dto/email-attachment-upload-url.d
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('email-messages')
 @ApiBearerAuth()
@@ -16,7 +17,7 @@ export class EmailComposerController {
   @Post('attachments/upload-url')
   @ApiOperation({ summary: 'Get a presigned URL to upload an email attachment before sending' })
   async getAttachmentUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: EmailAttachmentUploadUrlDto) {
-    return { data: await this.svc.getAttachmentUploadUrl(u.companyId, pid, u.id, u.companyRole, dto), error: null };
+    return ok(await this.svc.getAttachmentUploadUrl(u.companyId, pid, u.id, u.companyRole, dto));
   }
 
   @Get()
@@ -33,6 +34,6 @@ export class EmailComposerController {
   @Post()
   @ApiOperation({ summary: 'Send an email from the current user\'s connected mailbox, on behalf of this project' })
   async send(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: SendEmailDto) {
-    return { data: await this.svc.send(u.companyId, u.id, u.companyRole, pid, dto), error: null };
+    return ok(await this.svc.send(u.companyId, u.id, u.companyRole, pid, dto));
   }
 }

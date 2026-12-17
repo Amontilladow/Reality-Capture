@@ -5,6 +5,7 @@ import { ProductivityQueryDto } from './dto/productivity-query.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
@@ -19,11 +20,11 @@ export class ProductivityController {
     // An explicit from/to range (e.g. matching the activity summary's own
     // window) takes precedence over the day/week calendar shortcut below.
     if (query.from && query.to) {
-      return { data: await this.svc.getMyScoreForRange(u.companyId, u.id, query.from, query.to), error: null };
+      return ok(await this.svc.getMyScoreForRange(u.companyId, u.id, query.from, query.to));
     }
     const periodType = query.periodType ?? 'week';
     const periodStart = query.periodStart ?? new Date().toISOString();
-    return { data: await this.svc.getMyScore(u.companyId, u.id, periodType, periodStart), error: null };
+    return ok(await this.svc.getMyScore(u.companyId, u.id, periodType, periodStart));
   }
 
   // Declared after 'me' so that literal route keeps matching
@@ -33,10 +34,10 @@ export class ProductivityController {
   @ApiOperation({ summary: 'Get another user\'s explainable productivity score (manager/leadership visibility only)' })
   async getScoreForUser(@CurrentUser() u: AuthenticatedUser, @Param('userId') userId: string, @Query() query: ProductivityQueryDto) {
     if (query.from && query.to) {
-      return { data: await this.svc.getMyScoreForRange(u.companyId, u.id, query.from, query.to, userId, u.companyRole), error: null };
+      return ok(await this.svc.getMyScoreForRange(u.companyId, u.id, query.from, query.to, userId, u.companyRole));
     }
     const periodType = query.periodType ?? 'week';
     const periodStart = query.periodStart ?? new Date().toISOString();
-    return { data: await this.svc.getMyScore(u.companyId, u.id, periodType, periodStart, userId, u.companyRole), error: null };
+    return ok(await this.svc.getMyScore(u.companyId, u.id, periodType, periodStart, userId, u.companyRole));
   }
 }

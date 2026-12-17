@@ -5,6 +5,7 @@ import { MarkChatReadDto } from './dto/mark-chat-read.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 // ── Project channel history ────────────────────────────────────────────────
 // Nested under projects/:projectId/chat, matching how other project-scoped
@@ -38,13 +39,13 @@ export class ChatController {
   @Get('dm/threads')
   @ApiOperation({ summary: "List the current user's DM conversations" })
   async dmThreads(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getDmThreads(u.companyId, u.id), error: null };
+    return ok(await this.svc.getDmThreads(u.companyId, u.id));
   }
 
   @Get('unread-count')
   @ApiOperation({ summary: 'Get the total unread chat count across every project + DM channel for the current user' })
   async unreadCount(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getUnreadCount(u.companyId, u.id), error: null };
+    return ok(await this.svc.getUnreadCount(u.companyId, u.id));
   }
 
   @Get('dm/:otherUserId/messages')
@@ -66,6 +67,6 @@ export class ChatController {
   @Patch('read')
   @ApiOperation({ summary: 'Mark a chat channel as read up to now for the current user' })
   async markRead(@CurrentUser() u: AuthenticatedUser, @Body() dto: MarkChatReadDto) {
-    return { data: await this.svc.markRead(u.companyId, u.id, dto.channelType, dto.channelId), error: null };
+    return ok(await this.svc.markRead(u.companyId, u.id, dto.channelType, dto.channelId));
   }
 }
