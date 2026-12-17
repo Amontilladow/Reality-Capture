@@ -438,7 +438,7 @@ end to end, per the brief's own standard.
   provider/to/cc/bcc (email format, size caps)/subject/bodyText/
   attachments (nested, max 10)/optional related record/idempotency key.
 - **Frontend**: `EmailComposerModal` (new,
-  `apps/web/src/components/EmailComposerModal.tsx`); To/CC/BCC (CC/BCC
+  `apps/web/src/components/email/EmailComposerModal.tsx`); To/CC/BCC (CC/BCC
   collapsed by default)/Subject/Message/Attachments (immediate presigned
   upload per file, same two-step flow as RFI attachments)/provider picker
   (only shown when more than one mailbox is connected; a clear "connect a
