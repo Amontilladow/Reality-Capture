@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'net';
 import { of } from 'rxjs';
 import postgres from 'postgres';
+import { int8AsNumber } from '../../database/database.module';
 import { DatabaseService } from '../../database/database.service';
 import { CredentialEncryptionService } from '../../common/crypto/credential-encryption.service';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
@@ -98,7 +99,7 @@ d('Mail Centre isolation (real Postgres, real HTTP)', () => {
   beforeAll(async () => {
     assertDisposable(APP_URL!); assertDisposable(ADMIN_URL!);
     admin = postgres(ADMIN_URL!, { max: 2 });
-    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel });
+    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel, types: { bigint: int8AsNumber } });
     const db = new DatabaseService(sqlApp as any);
     enc = new CredentialEncryptionService(fakeConfig as any);
     accounts = new MailAccountsService(db, enc);

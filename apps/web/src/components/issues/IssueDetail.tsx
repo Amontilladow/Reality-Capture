@@ -669,9 +669,7 @@ export function IssueDetail({
                         <PaperclipIcon />
                         <span className="underline">{a.attachmentName}</span>
                         {a.attachmentSizeBytes != null && (
-                          // BIGINT columns come back as strings over the wire (node-postgres avoids
-                          // precision loss on values outside the JS safe-integer range for BIGINT);
-                          // coerce rather than trust the declared `number` type.
+                          // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
                           <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
                         )}
                       </a>

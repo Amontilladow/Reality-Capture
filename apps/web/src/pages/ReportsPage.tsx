@@ -254,7 +254,7 @@ export default function ReportsPage() {
           const openIssues = [...kpis.issues.openList].sort((a, b) =>
             (issueRank[a.priority] ?? 9) - (issueRank[b.priority] ?? 9)
             || Number(isLate(b.deadline)) - Number(isLate(a.deadline)));
-          // Number(): these counts arrive from the API as strings (Postgres bigint).
+          // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
           const n = (v: number | string | undefined) => Number(v ?? 0) || 0;
           const snagDone = n(kpis.snagging.summary.fixed) + n(kpis.snagging.summary.verified);
           const snagPct = n(kpis.snagging.summary.total) > 0 ? Math.round((snagDone / n(kpis.snagging.summary.total)) * 100) : 0;

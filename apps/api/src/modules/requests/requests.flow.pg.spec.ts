@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- loosely typed DB rows and service results */
 import postgres from 'postgres';
+import { int8AsNumber } from '../../database/database.module';
 import { DatabaseService } from '../../database/database.service';
 import { RequestsService } from './requests.service';
 
@@ -35,7 +36,7 @@ d('Requests flow (real Postgres)', () => {
   beforeAll(async () => {
     disposable(APP_URL!); disposable(ADMIN_URL!);
     admin = postgres(ADMIN_URL!, { max: 2 });
-    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel });
+    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel, types: { bigint: int8AsNumber } });
     notify = jest.fn().mockResolvedValue({});
     const files = new Map<string, Buffer>();
     const storage = { upload: async (k: string, b: Buffer) => { files.set(k, b); }, download: async (k: string) => files.get(k)! };

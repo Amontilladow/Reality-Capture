@@ -94,7 +94,7 @@ export function SegmentBar({ label, segments }: {
   label: string;
   segments: { key: string; label: string; value: number; style: SegmentStyle }[];
 }) {
-  // Number(): report counts arrive from the API as strings (Postgres bigint).
+  // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
   const parts = segments.map((s) => ({ ...s, value: Number(s.value) || 0 }));
   const total = parts.reduce((sum, s) => sum + s.value, 0);
   if (total === 0) return <p className="text-sm text-ink-500">{label}: nothing open.</p>;

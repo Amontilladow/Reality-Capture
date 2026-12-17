@@ -11,6 +11,7 @@ import * as path from 'path';
 import * as net from 'net';
 import type { AddressInfo } from 'net';
 import postgres from 'postgres';
+import { int8AsNumber } from '../../database/database.module';
 import Redis from 'ioredis';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
@@ -240,7 +241,7 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       'app.apiKeyProjectScopeMode': 'log', 'jwt.accessSecret': 'test-only-secret', 'redis.host': '127.0.0.1', 'redis.port': REDIS_PORT, 'jwt.accessExpiresIn': '15m',
     });
     admin = postgres(ADMIN_URL!, { max: 2 });
-    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel });
+    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel, types: { bigint: int8AsNumber } });
     db = new DatabaseService(sqlApp as any);
     const mod = await Test.createTestingModule({ imports: [TestModule] }).compile();
     app = mod.createNestApplication();

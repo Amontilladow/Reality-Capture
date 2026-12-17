@@ -108,8 +108,8 @@ export interface SnagActivity {
   toValue?: string;
   attachmentUrl?: string;
   attachmentName?: string;
-  // BIGINT in Postgres: node-postgres returns BIGINT columns as strings,
-  // so this is a string over the wire despite being a byte count.
+  // A number over the wire: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
+  // `string` is kept only for older cached responses.
   attachmentSizeBytes?: number | string;
   performedBy: string;
   createdAt: string;
