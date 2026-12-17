@@ -45,9 +45,9 @@ from app.services.drawing_vision import (
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
-    tesseract_ocr_cropped_image,
 )
 from app.services.indra_engine import indra_ocr_cropped_image, indra_whole_page_ocr
+from app.services.tesseract_engine import tesseract_ocr_cropped_image
 
 FIXTURES_DIR = pathlib.Path(__file__).parent / 'fixtures'
 OFFICIAL_SCALE = RASTERIZE_DPI / 72
@@ -503,11 +503,11 @@ class TestWholePageOcrSinglePass:
     }
 
     def test_rebuilds_lines_and_blocks_in_reading_order(self):
-        from app.services.drawing_vision import _text_from_ocr_data
+        from app.services.tesseract_engine import _text_from_ocr_data
         assert _text_from_ocr_data(self.DATA) == 'DRAWING NO. A-101\nREV C\n\nSCALE 1:100'
 
     def test_runs_tesseract_once_and_averages_word_confidence(self, monkeypatch):
-        import app.services.drawing_vision as dv
+        import app.services.tesseract_engine as dv
         calls = []
         monkeypatch.setattr(dv.pytesseract, 'image_to_data', lambda img, output_type: calls.append('data') or self.DATA)
         monkeypatch.setattr(dv.pytesseract, 'image_to_string', lambda img: calls.append('string') or '')

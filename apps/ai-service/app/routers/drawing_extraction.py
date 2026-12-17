@@ -12,14 +12,16 @@ from app.services.drawing_vision import (
     detect_title_block_region_from_native_text,
     grid_detection_scale,
     native_text_runs_in_region,
-    tesseract_ocr_cropped_image,
     pdf_rect_to_pixel_run,
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
-    tesseract_whole_page_ocr,
 )
 from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
+from app.services.tesseract_engine import (
+    tesseract_ocr_cropped_image,
+    tesseract_whole_page_ocr,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
