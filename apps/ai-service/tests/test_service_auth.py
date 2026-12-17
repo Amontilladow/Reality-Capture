@@ -5,13 +5,16 @@ the probed endpoints are never reached with a valid body."""
 from __future__ import annotations
 
 import pytest
-from app.config import settings
-from app.main import app, require_service_auth
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-GUARDED = sorted((m.lower(), r.path) for r in app.routes if isinstance(r, APIRoute) and r.path != "/health"
-                 for m in r.methods)
+from app.config import settings
+from app.main import app
+
+# Discovered from the OpenAPI schema rather than app.routes: newer FastAPI keeps included routers
+# as lazy objects there, which would leave this list silently empty and the tests below vacuous.
+GUARDED = sorted((method, path) for path, ops in app.openapi()["paths"].items() if path != "/health"
+                 for method in ops)
+MOUNTED_PREFIXES = ["/search", "/report", "/ingest", "/risk", "/drawings", "/gis-prep"]
 
 
 @pytest.fixture
@@ -44,8 +47,7 @@ def test_health_stays_public(client):
     assert client.get("/health").status_code == 200
 
 
-def test_every_router_is_mounted_behind_the_guard():
-    unguarded = [r.path for r in app.routes
-                 if isinstance(r, APIRoute) and r.path != "/health"
-                 and not any(d.call is require_service_auth for d in r.dependant.dependencies)]
-    assert unguarded == []
+def test_route_discovery_covers_every_mounted_router():
+    # Guards the parametrized test above against passing vacuously on an empty or partial list.
+    for prefix in MOUNTED_PREFIXES:
+        assert any(path.startswith(prefix) for _, path in GUARDED), f"no routes discovered under {prefix}"
