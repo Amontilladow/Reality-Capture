@@ -1,8 +1,10 @@
 import logging
 import uuid
+
 from qdrant_client.models import PointStruct
+
 from app.knowledge.embeddings import embed
-from app.knowledge.vector_store import upsert_vectors, delete_by_resource
+from app.knowledge.vector_store import delete_by_resource, upsert_vectors
 
 logger = logging.getLogger(__name__)
 
@@ -70,5 +72,5 @@ async def ingest_issue(issue: dict):
         },
     )])
 
-async def delete_resource(collection: str, resource_id: str, company_id: str, project_id: str = None):
+async def delete_resource(collection: str, resource_id: str, company_id: str, project_id: str | None = None):
     await delete_by_resource(collection, resource_id, company_id, project_id)

@@ -5,7 +5,6 @@ import pypdfium2 as pdfium
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
 from app.services.drawing_vision import (
     RASTERIZE_DPI,
     detect_title_block_candidates,
@@ -19,6 +18,7 @@ from app.services.drawing_vision import (
     rescale_region,
     whole_page_ocr,
 )
+from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

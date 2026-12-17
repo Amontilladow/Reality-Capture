@@ -1,8 +1,15 @@
 import logging
+
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
-    Distance, VectorParams, Filter, FieldCondition, MatchValue, HnswConfigDiff,
+    Distance,
+    FieldCondition,
+    Filter,
+    HnswConfigDiff,
+    MatchValue,
+    VectorParams,
 )
+
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -57,7 +64,7 @@ async def search_vectors(collection, query_vector, company_id, project_id=None, 
     )
     return [{"id": str(r.id), "score": r.score, "payload": r.payload} for r in response.points]
 
-async def delete_by_resource(collection: str, resource_id: str, company_id: str, project_id: str = None):
+async def delete_by_resource(collection: str, resource_id: str, company_id: str, project_id: str | None = None):
     # Scoped by company_id (and project_id when given), matching search_vectors'
     # tenant scoping: previously this deleted by resource_id alone, so any
     # caller able to reach this service could delete ANY tenant's vector-store

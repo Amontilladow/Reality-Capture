@@ -1,9 +1,10 @@
 import logging
+
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-async def llm_complete(prompt: str, system: str = "You are a helpful construction AI assistant.", max_tokens: int = 1024, provider: str = None) -> str:
+async def llm_complete(prompt: str, system: str = "You are a helpful construction AI assistant.", max_tokens: int = 1024, provider: str | None = None) -> str:
     p = provider or settings.default_llm_provider
     last_error: Exception | None = None
 

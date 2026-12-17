@@ -1,13 +1,14 @@
 import logging
-from typing import Optional
+
 from fastapi import APIRouter
 from pydantic import BaseModel
-from app.knowledge.ingestion import ingest_capture, ingest_issue, delete_resource
+
+from app.knowledge.ingestion import delete_resource, ingest_capture, ingest_issue
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# Every optional field here MUST be Optional[str] (or Optional[list]), not a
+# Every optional field here MUST be `str | None` (or `list | None`), not a
 # bare `str = None`: Pydantic v2 validates the declared type even when the
 # default is None, so a bare `str` field rejects an explicit null with a 422.
 # Confirmed by hand: apps/api's AiClientService always sends these fields as
@@ -16,19 +17,19 @@ router = APIRouter()
 # since ingestion calls are fire-and-forget and only logged as a warning.
 class IngestCaptureReq(BaseModel):
     id: str; company_id: str; project_id: str
-    title: Optional[str] = None; description: Optional[str] = None; ai_description: Optional[str] = None
-    ai_tags: list = []; capture_type: Optional[str] = None; phase: Optional[str] = None
-    captured_at: Optional[str] = None; location_name: Optional[str] = None
+    title: str | None = None; description: str | None = None; ai_description: str | None = None
+    ai_tags: list = []; capture_type: str | None = None; phase: str | None = None
+    captured_at: str | None = None; location_name: str | None = None
 
 class IngestIssueReq(BaseModel):
     id: str; company_id: str; project_id: str; title: str
-    issue_number: Optional[str] = None; description: Optional[str] = None; issue_type: Optional[str] = None
-    priority: Optional[str] = None; status: Optional[str] = None; discipline: Optional[str] = None
-    location_name: Optional[str] = None; element_name: Optional[str] = None
+    issue_number: str | None = None; description: str | None = None; issue_type: str | None = None
+    priority: str | None = None; status: str | None = None; discipline: str | None = None
+    location_name: str | None = None; element_name: str | None = None
 
 class DeleteReq(BaseModel):
     collection: str; resource_id: str; company_id: str
-    project_id: Optional[str] = None
+    project_id: str | None = None
 
 @router.post("/capture")
 async def ingest_capture_ep(req: IngestCaptureReq):

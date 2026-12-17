@@ -1,4 +1,5 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     port: int = 8001
@@ -62,8 +63,6 @@ class Settings(BaseSettings):
     gis_prep_max_upload_mb: int = 8
     gis_prep_timeout_s: int = 840
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 settings = Settings()

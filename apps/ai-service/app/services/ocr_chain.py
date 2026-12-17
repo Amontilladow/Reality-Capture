@@ -8,8 +8,16 @@ import logging
 
 import numpy as np
 
-from app.services.drawing_vision import TextRun, indra_ocr_cropped_image, indra_whole_page_ocr
-from app.services.unlimited_ocr import is_configured, unlimited_ocr_cropped_image, unlimited_whole_page_ocr
+from app.services.drawing_vision import (
+    TextRun,
+    indra_ocr_cropped_image,
+    indra_whole_page_ocr,
+)
+from app.services.unlimited_ocr import (
+    is_configured,
+    unlimited_ocr_cropped_image,
+    unlimited_whole_page_ocr,
+)
 
 logger = logging.getLogger(__name__)
 

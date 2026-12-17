@@ -1,8 +1,9 @@
 import asyncio
 import logging
-from typing import Optional
+
 from fastapi import APIRouter
 from pydantic import BaseModel
+
 from app.knowledge.embeddings import embed
 from app.knowledge.vector_store import search_vectors
 
@@ -12,8 +13,8 @@ router = APIRouter()
 class SearchRequest(BaseModel):
     query: str
     company_id: str
-    project_id: Optional[str] = None
-    collections: Optional[list] = None
+    project_id: str | None = None
+    collections: list | None = None
     limit: int = 10
 
 @router.post("/")
