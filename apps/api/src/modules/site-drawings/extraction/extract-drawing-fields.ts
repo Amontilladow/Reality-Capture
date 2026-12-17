@@ -5,6 +5,7 @@ import { StorageService } from '../../storage/storage.service';
 import { AiClientService, type DrawingExtractionResult } from '../../ai-client/ai-client.service';
 import { extractTitleBlockFields, extractTitleBlockFieldsFromCells } from './title-block-extractor';
 import { buildPseudoTableFromTextRuns, type TextRun } from './text-run-structure';
+import { withTransientRetry } from './transient-retry';
 import { applyFieldVerification, extractSupplementaryRevisionFromHistoryTable, fillMissingFieldsFromSupplementarySources } from './verification';
 
 const logger = new Logger('extractDrawingFields');
@@ -31,6 +32,10 @@ export interface DrawingFieldsExtractionResult {
   // below). Callers that skip this field entirely and just read .fields
   // get the exact same behavior as before this existed.
   pageCount: number | null;
+  // True when the AI reading service could not be reached even after retrying, so NOTHING was read
+  // (as opposed to a drawing that was read and simply had no revision). Lets the importer tell a
+  // reviewer to re-run extraction instead of leaving a silently blank record.
+  extractionFailed?: boolean;
 }
 
 function regionSource(runs: TextRun[]): 'embedded_text' | 'ocr' {
@@ -144,7 +149,9 @@ export async function extractDrawingFieldsFromUrl(
   let fields: ExtractedDrawingFields | null = null;
   let pageCount: number | null = null;
   try {
-    const result = await aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1);
+    const result = await withTransientRetry(() => aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1), {
+      onRetry: (attempt, err) => logger.warn(`AI service unavailable reading "${label}" (attempt ${attempt}), retrying: ${err instanceof Error ? err.message : String(err)}`),
+    });
     pageCount = result.pageCount;
 
     const matched = matchFieldsFromStructuredResult(result);
@@ -164,7 +171,9 @@ export async function extractDrawingFieldsFromUrl(
     // separate, duplicated path to drift out of sync with it.
     if (!fields) {
       try {
-        const deepResult = await aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1, true);
+        const deepResult = await withTransientRetry(() => aiClient.extractDrawingStructure(companyId, projectId, readUrl, 1, true), {
+          onRetry: (attempt, err) => logger.warn(`AI service unavailable on deep read of "${label}" (attempt ${attempt}), retrying: ${err instanceof Error ? err.message : String(err)}`),
+        });
         const deepMatched = matchFieldsFromStructuredResult(deepResult);
         fields = deepMatched?.fields ?? null;
         logExtractionOutcome(label, deepMatched ? `${deepMatched.path}-deep` : 'none-deep', fields);
@@ -174,6 +183,8 @@ export async function extractDrawingFieldsFromUrl(
     }
   } catch (err) {
     logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+    // Only the first call can land here with nothing read; a later failure leaves the earlier result in place.
+    return { fields, pageCount, extractionFailed: pageCount === null };
   }
 
   return { fields, pageCount };
@@ -199,6 +210,6 @@ export async function extractDrawingFields(
     return await extractDrawingFieldsFromUrl(aiClient, companyId, projectId, readUrl, label);
   } catch (err) {
     logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
-    return { fields: null, pageCount: null };
+    return { fields: null, pageCount: null, extractionFailed: true };
   }
 }

@@ -12,6 +12,7 @@ import { extractPdfEntriesFromZip, type ExtractedZipEntry } from './extraction/z
 import { extractPdfEntriesFromRar } from './extraction/rar-extraction.util';
 import { isConfidentExtraction } from './extraction/title-block-extractor';
 import { extractDrawingFields } from './extraction/extract-drawing-fields';
+import { revisionFromFilename } from './extraction/filename-revision';
 import { rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionOutcome } from './drawing-identity';
 
@@ -191,7 +192,7 @@ export class SiteDrawingImportProcessor {
       // (brief: "if existing infrastructure cannot support reliable
       // processing, report the limitation"; this file's own
       // extraction_status is that report, not a thrown error).
-      const { fields, pageCount } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, entry.buffer, entry.filename);
+      const { fields, pageCount, extractionFailed } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, entry.buffer, entry.filename);
 
       // The file's own byte-for-byte identity, independent of anything
       // extraction found (or failed to find) -- see reconcile()'s own
@@ -199,7 +200,11 @@ export class SiteDrawingImportProcessor {
       // decides whether a reimport is a duplicate.
       const contentHash = createHash('sha256').update(entry.buffer).digest('hex');
 
-      return await this.reconcile(companyId, projectId, batch, entry.filename, storageKey, entry.buffer.length, contentHash, fields, pageCount);
+      // Only when the drawing itself shows no revision: a revision written in the file name is offered as a
+      // hint, never as a confirmed value (reconcile() sends the drawing to review when it is used).
+      const revisionFromName = fields?.revisionNumber ? null : revisionFromFilename(entry.filename);
+
+      return await this.reconcile(companyId, projectId, batch, entry.filename, storageKey, entry.buffer.length, contentHash, fields, pageCount, { revisionFromName, extractionFailed: extractionFailed === true });
     } catch (err) {
       try {
         await this.storage.deleteIfExists(storageKey);
@@ -218,6 +223,7 @@ export class SiteDrawingImportProcessor {
   private async reconcile(
     companyId: string, projectId: string, batch: ImportBatchDbRow, filename: string, storageKey: string, fileSizeBytes: number,
     contentHash: string, fields: ExtractedDrawingFields | null, pageCount: number | null,
+    hints: { revisionFromName: string | null; extractionFailed: boolean } = { revisionFromName: null, extractionFailed: false },
   ): Promise<ReconcileOutcome> {
     const filenameWithoutExtension = filename.replace(/\.pdf$/i, '');
     const drawingNumber = fields?.drawingNumber ?? filenameWithoutExtension;
@@ -262,14 +268,26 @@ export class SiteDrawingImportProcessor {
       multiPageNote = `This PDF has ${pageCount} pages; only page 1 was read for extraction. Verify the drawing number/title, and check whether this file actually contains more than one independently-numbered sheet.`;
     }
 
+    const notes: string[] = [];
+    if (multiPageNote) notes.push(multiPageNote);
+    if (hints.extractionFailed) {
+      baseExtractionStatus = 'NEEDS_REVIEW';
+      notes.push('The drawing could not be read because the AI reading service was unavailable, even after retrying. Nothing was extracted. Use Re-extract on this drawing, or enter the details by hand.');
+    }
+    const revisionNumber = fields?.revisionNumber ?? hints.revisionFromName ?? null;
+    if (!fields?.revisionNumber && hints.revisionFromName) {
+      baseExtractionStatus = 'NEEDS_REVIEW';
+      notes.push(`The drawing shows no revision. "${hints.revisionFromName}" was taken from the file name. Check it against the title block.`);
+    }
+
     return this.db.withTenant(companyId, async (sql) => {
       const res = await resolveIncomingRevision(sql, {
         companyId, projectId, origin: 'import', drawingNumber, drawingTitle, discipline: fields?.discipline ?? null,
-        revisionNumber: fields?.revisionNumber ?? null,
+        revisionNumber, revisionUnconfirmed: !fields?.revisionNumber && !!hints.revisionFromName,
         // A file arrives without a consultant decision: it enters review. Never an invented approval.
         workflowStatus: 'UNDER_REVIEW', issueDate, fileSizeBytes, contentHash, storageKey,
         sourceProvider: batch.sourceSystem, uploadedBy: batch.uploadedBy ?? null, importBatchId: batch.id,
-        extractionStatus: baseExtractionStatus, extractedFieldsRaw: toJsonSafe(fields), reviewNote: multiPageNote,
+        extractionStatus: baseExtractionStatus, extractedFieldsRaw: toJsonSafe(fields), reviewNote: notes.length ? notes.join(' ') : null,
         extracted: fields,
       });
       return res;
