@@ -356,12 +356,6 @@ export default function RfiDetailPage() {
     setXlsWarning('');
     setXlsDownloading(true);
     try {
-      // rfi-xls.ts's Rfi.status is still the legacy-only vocabulary (see the
-      // comment on Rfi.status in packages/types/src/rfi.types.ts). For an RFI
-      // in one of the new workflow statuses, its RFI_STATUS_LABELS lookup
-      // still renders blank for that one row; a known, pre-existing gap,
-      // not fixed here (out of scope: this ticket only threads the Phase 5
-      // sections through, it doesn't touch the legacy status-label lookup).
       const extras: RfiWorkbookExtras = {
         organizations: (organizationsQuery.data ?? [])
           .filter((o) => o.name || o.logoUrl)

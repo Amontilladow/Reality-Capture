@@ -5,7 +5,7 @@ import {
   PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type RfiDocumentType, type ProjectOrganizationSlot,
 } from '@engineeringos/types';
-import { RFI_STATUS_LABELS, RFI_PRIORITY_LABELS, formatDate } from './rfi-constants';
+import { RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS, formatDate } from './rfi-constants';
 import { apiGet } from './api';
 import { INK, MUTED, BORDER, SECTION_FILL, ACCENT, BLUEPRINT, FONT } from './xls-brand';
 
@@ -471,7 +471,7 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
   spacerRow(sheet);
 
   sectionRow(sheet, 'RFI DETAILS');
-  fieldRow(sheet, 'Status', RFI_STATUS_LABELS[rfi.status]);
+  fieldRow(sheet, 'Status', RFI_WORKFLOW_STATUS_LABELS[rfi.status] ?? rfi.status);
   fieldRow(sheet, 'Priority', RFI_PRIORITY_LABELS[rfi.priority]);
   fieldRow(sheet, 'Discipline', disciplineDisplay);
   fieldRow(sheet, 'Assigned To', rfi.assignedToName ?? 'Unassigned');
