@@ -5,6 +5,12 @@ import type { AiRoleLimit } from '../../config/ai.config';
 import { DatabaseService } from '../../database/database.service';
 import { errorMessage } from '../../common/exceptions/error-message';
 
+// The user a paid AI call (briefing, explanation, assistant) is charged to.
+export type AiQuotaSubject = { id: string; companyRole: string };
+
+// What a feature tells the user when checkAndReserve() refuses the call.
+export const AI_QUOTA_REACHED = "You've reached your AI usage limit for now. Please try again later.";
+
 export interface UsageCheckResult {
   allowed: boolean;
   reason?: 'daily_limit' | 'rate_limit';

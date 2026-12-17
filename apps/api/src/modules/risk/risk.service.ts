@@ -7,7 +7,7 @@ import { RelationshipExtractionService } from './relationship-extraction.service
 import { SignalsService } from './signals.service';
 import { ScoringService } from './scoring.service';
 import { AiClientService } from '../ai-client/ai-client.service';
-import { AiUsageService } from '../ai/ai-usage.service';
+import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai/ai-usage.service';
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';
 
@@ -1222,11 +1222,6 @@ export class RiskService {
     }
   }
 }
-
-// The user an AI briefing/explanation is charged to (AiUsageService quota).
-export type AiQuotaSubject = { id: string; companyRole: string };
-
-export const AI_QUOTA_REACHED = "You've reached your AI usage limit for now. Please try again later.";
 
 // ── Pure context-building functions (exported for direct unit testing) ─────
 
