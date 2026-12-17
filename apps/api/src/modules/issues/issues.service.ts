@@ -48,15 +48,12 @@ export class IssuesService {
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
     @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
-    // @Optional(): same rationale as `risk` above; keeps every existing
-    // issues.service.spec.ts call site (built against the pre-F3 arg list)
-    // working unchanged.
+    // The collaborators below are always wired by IssuesModule; they are
+    // optional only so unit specs can build the service with the first
+    // four arguments. Without projectAuth/projectAccess the plain
+    // company-role and project_members checks apply.
     @Optional() private readonly webhooks?: WebhooksService,
-    // @Optional(): same rationale again; see isPermittedApprover() below.
-    // Every existing spec call site only exercises the company-role-weight
-    // path, which this.projectAuth being undefined there doesn't change.
     @Optional() private readonly projectAuth?: ProjectAuthorizationService,
-    // @Optional(): same rationale; when absent (older unit tests) the original project_members check applies.
     @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
