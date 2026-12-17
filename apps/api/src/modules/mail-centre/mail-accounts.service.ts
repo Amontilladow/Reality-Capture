@@ -42,7 +42,7 @@ export class MailAccountsService {
   async create(companyId: string, userId: string, a: NewAccount): Promise<string> {
     const s = this.enc.encrypt(a.secret);
     const r = a.refreshToken ? this.enc.encrypt(a.refreshToken) : null;
-    const [row] = await this.db.withTenant(companyId, (sql) => sql`
+    const [row] = await this.db.withTenant(companyId, (sql) => sql<{ id: string }[]>`
       INSERT INTO mail_accounts (
         company_id, user_id, provider, email, label, config, scopes,
         secret_ciphertext, secret_iv, secret_auth_tag,
@@ -58,14 +58,14 @@ export class MailAccountsService {
         refresh_ciphertext = EXCLUDED.refresh_ciphertext, refresh_iv = EXCLUDED.refresh_iv, refresh_auth_tag = EXCLUDED.refresh_auth_tag,
         token_expires_at = EXCLUDED.token_expires_at, last_error_code = NULL, last_error_at = NULL, updated_at = NOW()
       RETURNING id`);
-    return (row as unknown as { id: string }).id;
+    return row.id;
   }
 
   async listForUser(companyId: string, userId: string): Promise<MailAccountPublic[]> {
-    const rows = await this.db.withTenant(companyId, (sql) => sql`
+    const rows = await this.db.withTenant(companyId, (sql) => sql<Row[]>`
       SELECT id, provider, email, label, last_error_code, last_used_at, created_at
       FROM mail_accounts WHERE user_id = ${userId} ORDER BY created_at`);
-    return (rows as unknown as Array<Row>).map((r) => ({
+    return rows.map((r) => ({
       id: r.id, provider: r.provider, email: r.email, label: r.label,
       status: !r.lastErrorCode ? 'connected' : (r.lastErrorCode === 'invalid_grant' || r.lastErrorCode === 'auth_failed') ? 'authorization_required' : 'error',
       lastUsedAt: r.lastUsedAt, createdAt: r.createdAt,
@@ -75,12 +75,11 @@ export class MailAccountsService {
   /** 404 (never 403) for an id that is not this user's: existence of other users' accounts is not revealed. */
   async getOwned(companyId: string, userId: string, accountId: string): Promise<OwnedAccount> {
     if (!/^[0-9a-f-]{36}$/i.test(accountId)) throw new NotFoundException('Mail account not found.');
-    const [row] = await this.db.withTenant(companyId, (sql) => sql`
+    const [r] = await this.db.withTenant(companyId, (sql) => sql<Row[]>`
       SELECT id, user_id, provider, email, label, config, token_expires_at,
         secret_ciphertext, secret_iv, secret_auth_tag, refresh_ciphertext, refresh_iv, refresh_auth_tag
       FROM mail_accounts WHERE id = ${accountId} AND user_id = ${userId}`);
-    if (!row) throw new NotFoundException('Mail account not found.');
-    const r = row as unknown as Row;
+    if (!r) throw new NotFoundException('Mail account not found.');
     return {
       id: r.id, provider: r.provider, email: r.email, label: r.label, config: normalizeConfig(r.config),
       secret: this.enc.decrypt(this.cred(r.secretCiphertext, r.secretIv, r.secretAuthTag)),
@@ -122,7 +121,7 @@ export class MailAccountsService {
     if (!/^[0-9a-f-]{36}$/i.test(accountId)) return false;
     const rows = await this.db.withTenant(companyId, (sql) => sql`
       DELETE FROM mail_accounts WHERE id = ${accountId} AND user_id = ${userId} RETURNING id`);
-    return (rows as unknown as unknown[]).length > 0;
+    return rows.length > 0;
   }
 
   private cred(ciphertext: string, iv: string, authTag: string): EncryptedCredential { return { ciphertext, iv, authTag }; }

@@ -10,6 +10,7 @@ import type { CreatePinDto } from './dto/create-pin.dto';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import type { DrawingVersionRow } from './drawing-version-row';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -119,8 +120,8 @@ export class DrawingsService {
   // summary needs (see modules/ai/drawing-activity.ts). findAll() can't serve
   // this: it returns only is_current rows, so revision history is invisible.
   // Same tenant + project scoping as findAll(); bounded like it, too.
-  async getRevisionActivity(companyId: string, projectId: string) {
-    return this.db.withTenant(companyId, sql => sql`
+  async getRevisionActivity(companyId: string, projectId: string): Promise<DrawingVersionRow[]> {
+    return this.db.withTenant(companyId, sql => sql<DrawingVersionRow[]>`
       SELECT d.id, d.drawing_number, d.title, d.revision, d.created_at, l.name AS level_name
       FROM drawings d
       LEFT JOIN levels l ON l.id = d.level_id

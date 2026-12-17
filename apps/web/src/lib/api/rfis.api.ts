@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type {
   Rfi, RfiStatus, RfiPriority, RfiDiscipline, RfiImpactLevel, RfiWorkflowStatus,
-  RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin,
+  RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 
@@ -22,12 +22,7 @@ export type RfiListItem = Omit<Rfi, 'status'> & {
   noticeLetterSharedAt?: string;
 };
 
-export interface RfiSummary {
-  total: number;
-  open: number;
-  answered: number;
-  overdue: number;
-}
+export type { RfiSummary } from '@engineeringos/types';
 
 export interface RfiFilters {
   status?: string;

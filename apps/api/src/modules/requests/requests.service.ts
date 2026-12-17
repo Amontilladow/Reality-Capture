@@ -486,7 +486,7 @@ export class RequestsService {
 
   /** The printed form, in the official layout, for whoever may see the request. Safe at any stage: it shows a mark until fully approved. */
   async pdf(u: Actor, id: string): Promise<{ buffer: Buffer; filename: string }> {
-    const r = (await this.get(u, id)) as unknown as Row;
+    const r: Row = await this.get(u, id);
     const fetch = async (key: unknown): Promise<Buffer | null> => {
       if (typeof key !== 'string' || !key) return null;
       try { return await this.storage.download(key); } catch { return null; }

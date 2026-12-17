@@ -209,7 +209,7 @@ export class ReportsService {
   async generatePdf(companyId: string, projectId: string): Promise<{ buffer: Buffer; filename: string }> {
     const kpis = await this.getKpis(companyId, projectId);
 
-    const issuesSummary = kpis.issues.summary as Record<string, unknown>;
+    const issuesSummary = kpis.issues.summary;
     const snaggingSummary = kpis.snagging.summary as Record<string, unknown>;
     const toNum = (v: unknown) => Number(v ?? 0);
 

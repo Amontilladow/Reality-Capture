@@ -21,7 +21,7 @@ import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
-  type PaginationQuery, type CompanyRole, type IssueViewerActions,
+  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -235,7 +235,7 @@ export class IssuesService {
     const overdue = query.overdue === true || (query.overdue as unknown) === 'true';
     const myIssues = query.myIssues === true || (query.myIssues as unknown) === 'true';
 
-    const rows = await this.db.withTenant(companyId, sql => sql`
+    const rows = await this.db.withTenant(companyId, sql => sql<IssueListItem[]>`
       SELECT
         i.*,
         u_creator.first_name || ' ' || u_creator.last_name AS created_by_name,
@@ -777,8 +777,8 @@ export class IssuesService {
   }
 
   // ── Dashboard summary ─────────────────────────────────────────────────────
-  async getSummary(companyId: string, projectId: string) {
-    const [summary] = await this.db.withTenant(companyId, sql => sql`
+  async getSummary(companyId: string, projectId: string): Promise<IssueSummary> {
+    const [summary] = await this.db.withTenant(companyId, sql => sql<IssueSummary[]>`
       SELECT
         COUNT(*)                                                               AS total,
         COUNT(*) FILTER (WHERE status = 'open')                               AS open,

@@ -1,38 +1,10 @@
 import axios from 'axios';
 import type {
-  Issue, IssueActivity, IssueViewerActions, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
+  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, apiDownload, apiDownloadPost } from './client';
 
-export interface IssueListItem extends Issue {
-  createdByName?: string;
-  assignedToName?: string;
-  assignedToAvatar?: string;
-  locationName?: string;
-  buildingName?: string;
-  levelName?: string;
-}
-
-export interface IssueDetailItem extends IssueListItem {
-  viewerActions?: IssueViewerActions;
-  elementType?: string;
-  elementName?: string;
-  elementGuid?: string;
-  elementModelId?: string;
-  screenshotUrl?: string;
-}
-
-export interface IssueSummary {
-  total: number;
-  open: number;
-  inProgress: number;
-  resolved: number;
-  closed: number;
-  critical: number;
-  overdue: number;
-  createdThisWeek: number;
-  closedThisWeek: number;
-}
+export type { IssueListItem, IssueDetailItem, IssueSummary } from '@engineeringos/types';
 
 export interface IssueFilters {
   status?: string;

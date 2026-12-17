@@ -178,3 +178,36 @@ export const ISSUE_CATEGORY_LABELS: Record<IssueCategory, string> = {
   consultant_comment: 'Consultant comment',
   other: 'Other',
 };
+
+/** A row of the issue list: the issue plus the names joined for display. */
+export interface IssueListItem extends Issue {
+  createdByName?: string;
+  assignedToName?: string;
+  assignedToAvatar?: string;
+  locationName?: string;
+  buildingName?: string;
+  levelName?: string;
+}
+
+/** One issue as the detail page receives it. */
+export interface IssueDetailItem extends IssueListItem {
+  viewerActions?: IssueViewerActions;
+  elementType?: string;
+  elementName?: string;
+  elementGuid?: string;
+  elementModelId?: string;
+  screenshotUrl?: string;
+}
+
+/** Per-project issue counts (GET /projects/:projectId/issues/summary). */
+export interface IssueSummary {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+  critical: number;
+  overdue: number;
+  createdThisWeek: number;
+  closedThisWeek: number;
+}

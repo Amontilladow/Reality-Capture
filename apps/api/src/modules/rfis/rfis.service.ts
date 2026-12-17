@@ -18,7 +18,7 @@ import type { DecideReviewDto } from './dto/decide-review.dto';
 import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dto';
 import {
   RFI_DISCIPLINE_CODES,
-  type PaginationQuery, type RfiImpactLevel,
+  type PaginationQuery, type RfiImpactLevel, type RfiSummary,
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
@@ -330,9 +330,9 @@ export class RfisService {
 
   // view: same 'main'/'subcontractor' split as findAll(): omitted keeps
   // today's unfiltered, whole-project summary (every pre-existing caller).
-  async getSummary(companyId: string, projectId: string, view?: 'main' | 'subcontractor', viewerId?: string) {
+  async getSummary(companyId: string, projectId: string, view?: 'main' | 'subcontractor', viewerId?: string): Promise<RfiSummary> {
     const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, viewerId);
-    const [summary] = await this.db.withTenant(companyId, sql => sql`
+    const [summary] = await this.db.withTenant(companyId, sql => sql<RfiSummary[]>`
       SELECT
         COUNT(*) AS total,
         COUNT(*) FILTER (WHERE status = 'open') AS open,

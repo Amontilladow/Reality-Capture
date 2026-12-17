@@ -14,7 +14,7 @@ import type { QaqcRecordType } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
 import { QaService } from '../qa/qa.service';
-import { summarizeDrawingActivity, type DrawingVersionRow } from './drawing-activity';
+import { summarizeDrawingActivity } from './drawing-activity';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface ToolResult {
@@ -72,7 +72,7 @@ export class AiToolsService {
   ) {}
 
   async getProjectSummary(ctx: AssistantContext): Promise<ToolResult> {
-    const project = await this.projects.findOne(ctx.companyId, ctx.projectId) as unknown as Record<string, unknown>;
+    const project = await this.projects.findOne(ctx.companyId, ctx.projectId);
     return {
       tool: 'getProjectSummary', category: 'project',
       data: {
@@ -87,7 +87,7 @@ export class AiToolsService {
     const page = await this.rfis.findAll(ctx.companyId, ctx.projectId, { status: 'open', page: 1, perPage: limit }, ctx.userId);
     return {
       tool: 'getOpenRfis', category: 'rfi',
-      data: (page.data as Record<string, unknown>[]).map((r) => ({
+      data: page.data.map((r) => ({
         rfiNumber: r.rfiNumber, subject: r.subject, priority: r.priority,
         discipline: r.discipline, dueDate: r.dueDate, assignedToName: r.assignedToName,
       })),
@@ -95,7 +95,7 @@ export class AiToolsService {
   }
 
   async getRfiDetails(ctx: AssistantContext, rfiId: string): Promise<ToolResult> {
-    const rfi = await this.rfis.findOne(ctx.companyId, ctx.projectId, rfiId, ctx.userId) as Record<string, unknown>;
+    const rfi = await this.rfis.findOne(ctx.companyId, ctx.projectId, rfiId, ctx.userId);
     return {
       tool: 'getRfiDetails', category: 'rfi',
       data: {
@@ -133,7 +133,7 @@ export class AiToolsService {
     const page = await this.qaqc.findAll(ctx.companyId, ctx.projectId, { recordType, status: 'open', page: 1, perPage: limit });
     return {
       tool, category: 'qaqc',
-      data: (page.data as Record<string, unknown>[]).map((r) => ({
+      data: page.data.map((r) => ({
         recordNumber: r.recordNumber, subject: r.subject, priority: r.priority,
         discipline: r.discipline, dueDate: r.dueDate, assignedToName: r.assignedToName,
       })),
@@ -146,7 +146,7 @@ export class AiToolsService {
   // still awaiting a review outcome.
   async getOpenSubmittals(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
     const page = await this.submittals.findAll(ctx.companyId, ctx.projectId, { page: 1, perPage: 100 }, ctx.userId);
-    const pending = (page.data as Record<string, unknown>[])
+    const pending = page.data
       .filter((s) => s.status === 'submitted' || s.status === 'under_review')
       .slice(0, limit);
     return {
@@ -166,7 +166,7 @@ export class AiToolsService {
     const page = await this.transmittals.findAll(ctx.companyId, ctx.projectId, { page: 1, perPage: limit });
     return {
       tool: 'getRecentTransmittals', category: 'transmittal',
-      data: (page.data as Record<string, unknown>[]).map((t) => ({
+      data: page.data.map((t) => ({
         transmittalNumber: t.transmittalNumber, subject: t.subject, status: t.status,
         recipientName: t.recipientName, recipientCompany: t.recipientCompany, dueDate: t.dueDate,
       })),
@@ -178,7 +178,7 @@ export class AiToolsService {
   // (outcomes): "open" here means not yet completed.
   async getOpenInspections(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
     const page = await this.qa.findAll(ctx.companyId, ctx.projectId, { page: 1, perPage: 100 });
-    const pending = (page.data as Record<string, unknown>[])
+    const pending = page.data
       .filter((i) => i.status === 'scheduled' || i.status === 'in_progress')
       .slice(0, limit);
     return {
@@ -202,7 +202,7 @@ export class AiToolsService {
   }
 
   async getIssueDetails(ctx: AssistantContext, issueId: string): Promise<ToolResult> {
-    const issue = await this.issues.findOne(ctx.companyId, ctx.projectId, issueId, ctx.userId) as Record<string, unknown>;
+    const issue = await this.issues.findOne(ctx.companyId, ctx.projectId, issueId, ctx.userId);
     return {
       tool: 'getIssueDetails', category: 'issue',
       data: {
@@ -222,7 +222,7 @@ export class AiToolsService {
     });
     return {
       tool: 'getOpenIssues', category: 'issue',
-      data: (page.data as Record<string, unknown>[]).map((i) => ({
+      data: page.data.map((i) => ({
         issueNumber: i.issueNumber, title: i.title, priority: i.priority,
         discipline: i.discipline, deadline: i.deadline, assignedToName: i.assignedToName,
       })),
@@ -235,7 +235,7 @@ export class AiToolsService {
   }
 
   async getSnagDetails(ctx: AssistantContext, snagId: string): Promise<ToolResult> {
-    const snag = await this.snagging.findOne(ctx.companyId, ctx.projectId, snagId) as Record<string, unknown>;
+    const snag = await this.snagging.findOne(ctx.companyId, ctx.projectId, snagId);
     return {
       tool: 'getSnagDetails', category: 'snag',
       data: {
@@ -251,7 +251,7 @@ export class AiToolsService {
   // the assistant needs to answer "which drawings cover level 3?" etc;
   // never the full capture-pin payload the real floor-plan viewer needs.
   async getFloorPlanDetails(ctx: AssistantContext, levelId?: string): Promise<ToolResult> {
-    const rows = await this.drawings.findAll(ctx.companyId, ctx.projectId, levelId) as unknown as Record<string, unknown>[];
+    const rows = await this.drawings.findAll(ctx.companyId, ctx.projectId, levelId);
     return {
       tool: 'getFloorPlanDetails', category: 'drawing',
       data: rows.map((d) => ({
@@ -290,7 +290,7 @@ export class AiToolsService {
   // time) plus a per-level breakdown, and the model reads off whichever
   // the question asks about. All counting lives in summarizeDrawingActivity.
   async getDrawingChanges(ctx: AssistantContext): Promise<ToolResult> {
-    const rows = await this.drawings.getRevisionActivity(ctx.companyId, ctx.projectId) as unknown as DrawingVersionRow[];
+    const rows = await this.drawings.getRevisionActivity(ctx.companyId, ctx.projectId);
     return { tool: 'getDrawingChanges', category: 'drawing', data: summarizeDrawingActivity(rows) };
   }
 
@@ -328,7 +328,7 @@ export class AiToolsService {
     const report = await this.progressReports.generate(ctx.companyId, ctx.projectId, {
       dateFrom: dateFrom.toISOString(), dateTo: dateTo.toISOString(),
     });
-    const data = report as unknown as Record<string, unknown>;
+    const data = report;
     return {
       tool: 'getProgressSummary', category: 'progress',
       data: {
@@ -351,9 +351,9 @@ export class AiToolsService {
     return {
       tool: 'getOverdueItems', category: 'progress',
       data: {
-        overdueRfis: (rfiSummary as Record<string, unknown>).overdue,
-        overdueIssues: (issueSummary as Record<string, unknown>).overdue,
-        overdueSnags: (snagSummary as Record<string, unknown>).overdue,
+        overdueRfis: rfiSummary.overdue,
+        overdueIssues: issueSummary.overdue,
+        overdueSnags: snagSummary.overdue,
       },
     };
   }
@@ -362,7 +362,7 @@ export class AiToolsService {
     const docs = await this.documents.findAll(ctx.companyId, ctx.projectId, { docType: 'inspection_record', page: 1, perPage: 5 });
     return {
       tool: 'getLatestReports', category: 'document',
-      data: (docs.data as Record<string, unknown>[]).map((d) => ({
+      data: docs.data.map((d) => ({
         title: d.title, documentNumber: d.documentNumber, revision: d.revision, documentDate: d.documentDate,
       })),
     };

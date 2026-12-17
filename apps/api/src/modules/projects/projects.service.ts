@@ -11,7 +11,7 @@ import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { AddMemberDto } from './dto/add-member.dto';
 import type { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
-import type { PaginationQuery, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
+import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -67,8 +67,8 @@ export class ProjectsService {
     return this.db.paginate(rows, page, perPage);
   }
 
-  async findOne(companyId: string, projectId: string) {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
+  async findOne(companyId: string, projectId: string): Promise<Project> {
+    const [project] = await this.db.withTenant(companyId, sql => sql<Project[]>`
       SELECT p.*,
         COUNT(DISTINCT pm.user_id) AS member_count,
         COUNT(DISTINCT c.id)       AS capture_count,
@@ -86,11 +86,11 @@ export class ProjectsService {
     // Resolve branding storage keys to live presigned read URLs at read
     // time; never persist a URL that can expire, same convention as
     // every other file reference in this codebase.
-    const urls = await this.storage.resolveUrls([project.logoStorageKey as string, project.stampStorageKey as string]);
+    const urls = await this.storage.resolveUrls([project.logoStorageKey, project.stampStorageKey]);
     return {
       ...project,
-      logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey as string) : undefined,
-      stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey as string) : undefined,
+      logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey) : undefined,
+      stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey) : undefined,
     };
   }
 

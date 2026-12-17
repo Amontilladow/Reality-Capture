@@ -362,3 +362,11 @@ export interface Rfi {
   // to notify; it's not baked into this field.
   drawingUpdateOwnerName?: string;
 }
+
+/** Per-project RFI counts (GET /projects/:projectId/rfis/summary). */
+export interface RfiSummary {
+  total: number;
+  open: number;
+  answered: number;
+  overdue: number;
+}
