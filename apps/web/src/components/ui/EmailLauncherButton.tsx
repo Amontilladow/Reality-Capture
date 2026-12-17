@@ -3,7 +3,7 @@ import { Tooltip } from './Tooltip';
 import { showToast } from '../../store/toast.store';
 import {
   type EmailProvider, getStoredEmailProvider, openEmailProvider, setStoredEmailProvider,
-} from '../../lib/email-provider';
+} from '../../lib/webmail-preference';
 
 const PROVIDER_LABELS: Record<EmailProvider, string> = {
   outlook: 'Outlook',

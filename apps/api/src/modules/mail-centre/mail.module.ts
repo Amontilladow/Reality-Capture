@@ -6,7 +6,7 @@ import { MailMicrosoftClient } from './mail-microsoft.client';
 import { MailService } from './mail.service';
 
 // Mail Centre. Self-contained: shares no tables or services with the
-// send-only email-integration module, which stays untouched.
+// send-only email-sending module (routes under /email-integration).
 @Module({
   imports: [CryptoModule],
   controllers: [MailController],

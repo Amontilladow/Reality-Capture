@@ -8,7 +8,7 @@ import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { updateInspection, deleteInspection, type QaInspectionListItem } from '../../lib/api/qa.api';
+import { updateInspection, deleteInspection, type QaInspectionListItem } from '../../lib/api/qa-inspections.api';
 import {
   QA_STATUS_LABELS, QA_STATUS_BADGE_CLASS, QA_OUTCOMES, formatDate,
 } from '../../lib/constants/qa-constants';

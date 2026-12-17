@@ -22,7 +22,7 @@ import {
 } from '../../lib/constants/issue-constants';
 import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../../lib/constants/snagging-constants';
 import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
-import type { QaqcStatus, QaqcRecordType } from '../../lib/api/qaqc.api';
+import type { QaqcStatus, QaqcRecordType } from '../../lib/api/qaqc-records.api';
 import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
 import { StatusBadge } from '../../components/ui/Badge';
 import {

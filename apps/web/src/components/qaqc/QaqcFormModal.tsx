@@ -5,7 +5,7 @@ import {
   type RfiDiscipline, type RfiDocumentType,
 } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { createQaqcRecord, uploadQaqcAttachment, linkQaqcCapture, type QaqcRecordType, type QaqcPriority } from '../../lib/api/qaqc.api';
+import { createQaqcRecord, uploadQaqcAttachment, linkQaqcCapture, type QaqcRecordType, type QaqcPriority } from '../../lib/api/qaqc-records.api';
 import { uploadCapture } from '../../lib/api/captures.api';
 import { QAQC_PRIORITIES, QAQC_PRIORITY_LABELS, QAQC_RECORD_TYPE_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
 import type { ProjectMember } from '../../lib/api/projects.api';

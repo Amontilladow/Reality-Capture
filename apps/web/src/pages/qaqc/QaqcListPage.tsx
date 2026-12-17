@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { usePage } from '../../lib/hooks/use-page';
 import { QaqcFormModal } from '../../components/qaqc/QaqcFormModal';
-import { listQaqcRecords, bulkDeleteQaqcRecords, type QaqcRecordType } from '../../lib/api/qaqc.api';
+import { listQaqcRecords, bulkDeleteQaqcRecords, type QaqcRecordType } from '../../lib/api/qaqc-records.api';
 import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   QAQC_PRIORITIES, QAQC_PRIORITY_LABELS, QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS,

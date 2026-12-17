@@ -55,9 +55,9 @@ import { ContactModule } from './modules/contact/contact.module';
 import { ApiKeysModule } from './modules/api-keys/api-keys.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PublicApiModule } from './modules/public-api/public-api.module';
-import { OutlookModule } from './modules/email-integration/outlook/outlook.module';
-import { GmailModule } from './modules/email-integration/gmail/gmail.module';
-import { EmailComposerModule } from './modules/email-integration/email-composer.module';
+import { OutlookModule } from './modules/email-sending/outlook/outlook.module';
+import { GmailModule } from './modules/email-sending/gmail/gmail.module';
+import { EmailComposerModule } from './modules/email-sending/email-composer.module';
 
 import { APP_INTERCEPTOR, APP_FILTER } from '@nestjs/core';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
@@ -74,7 +74,7 @@ import emailConfig from './config/email.config';
 import whatsappConfig from './config/whatsapp.config';
 import microsoftGraphConfig from './config/microsoft-graph.config';
 import mailConfig from './config/mail.config';
-import { MailModule } from './modules/mail/mail.module';
+import { MailModule } from './modules/mail-centre/mail.module';
 import gmailConfig from './config/google-gmail.config';
 
 @Module({

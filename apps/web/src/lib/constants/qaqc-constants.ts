@@ -1,4 +1,4 @@
-import type { QaqcPriority, QaqcStatus, QaqcRecordType } from '../api/qaqc.api';
+import type { QaqcPriority, QaqcStatus, QaqcRecordType } from '../api/qaqc-records.api';
 import { TONE_CLASS, PRIORITY_TONE, type StatusTone } from '../status-tone';
 import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 

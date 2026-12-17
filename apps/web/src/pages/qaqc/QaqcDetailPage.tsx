@@ -20,7 +20,7 @@ import {
   getQaqcAttachments, uploadQaqcAttachment, deleteQaqcAttachment, deleteQaqcRecord,
   getQaqcCaptures, linkQaqcCapture,
   type QaqcAttachment, type QaqcAttachmentKind, type QaqcRecordType, type QaqcLinkedCapture,
-} from '../../lib/api/qaqc.api';
+} from '../../lib/api/qaqc-records.api';
 import { uploadCapture } from '../../lib/api/captures.api';
 import { getProject } from '../../lib/api/projects.api';
 import {

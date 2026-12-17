@@ -1,6 +1,6 @@
 import { signOAuthStatePayload, verifyOAuthStatePayload } from './signed-oauth-state';
-import { signEmailOAuthState } from '../../modules/email-integration/oauth-state.util';
-import { signMailState } from '../../modules/mail/mail-oauth-state.util';
+import { signEmailOAuthState } from '../../modules/email-sending/oauth-state.util';
+import { signMailState } from '../../modules/mail-centre/mail-oauth-state.util';
 import { signOAuthState, verifyOAuthState } from '../../modules/workforce/calendar-integration/oauth-state.util';
 
 const secret = 'shared-secret';

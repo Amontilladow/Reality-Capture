@@ -10,7 +10,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { usePage } from '../../lib/hooks/use-page';
 import { QaInspectionFormModal } from '../../components/qaqc/QaInspectionFormModal';
 import { QaInspectionDetailModal } from '../../components/qaqc/QaInspectionDetailModal';
-import { listInspections, getQaSummary, bulkDeleteInspections } from '../../lib/api/qa.api';
+import { listInspections, getQaSummary, bulkDeleteInspections } from '../../lib/api/qa-inspections.api';
 import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   QA_STATUSES, QA_STATUS_LABELS, QA_STATUS_BADGE_CLASS, formatDate,

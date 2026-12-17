@@ -1,6 +1,6 @@
 import { resolveSafeHost, ALLOWED_IMAP_PORTS, ALLOWED_SMTP_PORTS } from './mail-host-guard';
 import { signMailState, verifyMailState } from './mail-oauth-state.util';
-import { signEmailOAuthState } from '../email-integration/oauth-state.util';
+import { signEmailOAuthState } from '../email-sending/oauth-state.util';
 
 const pub = async () => [{ address: '203.0.114.10' }];
 const priv = (a: string) => async () => [{ address: a }];
