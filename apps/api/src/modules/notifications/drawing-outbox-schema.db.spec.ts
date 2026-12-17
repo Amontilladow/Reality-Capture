@@ -4,7 +4,7 @@ import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { NotificationsService } from './notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { DrawingEventDispatchTrigger } from './drawing-event-dispatch-trigger.service';
-import { DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, resetDrawingOutboxSchemaCacheForTests } from '../site-drawings/drawing-outbox-schema';
+import { DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, resetDrawingOutboxSchemaCacheForTests } from '../../database/drawing-outbox-schema';
 import { recordDrawingChange, snapshotDrawing } from '../site-drawings/drawing-change-events';
 import { HealthController } from '../health/health.controller';
 

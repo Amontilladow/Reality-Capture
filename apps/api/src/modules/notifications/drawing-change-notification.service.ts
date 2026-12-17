@@ -8,7 +8,7 @@ import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import { batchSummaryMessage, describeEvent, drawingLink, eventFooter, singleEventMessage, toTemplateParam, type DrawingEventView } from './drawing-change-messages';
 import { normalizeE164 } from './whatsapp-phone';
-import { inspectDrawingOutboxSchema } from '../site-drawings/drawing-outbox-schema';
+import { inspectDrawingOutboxSchema } from '../../database/drawing-outbox-schema';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 // ══════════════════════════════════════════════════════════════════════════

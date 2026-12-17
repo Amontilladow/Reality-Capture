@@ -6,7 +6,7 @@ import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { Public } from '../../common/decorators/public.decorator';
-import { inspectDrawingOutboxSchema } from '../site-drawings/drawing-outbox-schema';
+import { inspectDrawingOutboxSchema } from '../../database/drawing-outbox-schema';
 
 @ApiTags('health')
 @Controller('health')
