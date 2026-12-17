@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import math
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 
-from shapely.geometry import Point
 
 from m4adm.classify import EntityRecord
 from m4adm.models import Metadata, Severity, Tolerances

@@ -413,7 +413,6 @@ async def a_imp_queue(pg):
     await hl(pg, pg.get_by_text('Needs review').first, pad=12)
 async def a_imp_fill(pg):
     await clear(pg)
-    card = pg.locator('[role=dialog]').get_by_text('Review notes (required)').first
     nums = pg.locator('[role=dialog] input').filter(visible=True)
     # first card: number, title, revision, notes
     number = (await nums.nth(0).input_value()).strip()

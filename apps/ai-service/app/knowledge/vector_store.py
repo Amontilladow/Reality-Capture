@@ -1,9 +1,7 @@
 import logging
-import uuid
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
-    Distance, VectorParams, PointStruct,
-    Filter, FieldCondition, MatchValue, HnswConfigDiff,
+    Distance, VectorParams, Filter, FieldCondition, MatchValue, HnswConfigDiff,
 )
 from app.config import settings
 
