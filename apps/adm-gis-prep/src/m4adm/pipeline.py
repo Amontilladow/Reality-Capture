@@ -480,8 +480,8 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
 
 def _output_stem(manifest: Manifest, settings: JobSettings, token: str) -> str:
     if manifest.profile == "bdms_building":
-        stem = bdms.build_stem(settings.metadata)
-        if not bdms.validate_stem(stem, Collector(manifest)):
+        stem = bdms.build_bdms_stem(settings.metadata)
+        if not bdms.validate_bdms_stem(stem, Collector(manifest)):
             stem = "INVALID-NAME_floor"
         return stem if token != "additional" else f"{stem}_UNMAPPED-REFERENCE"
     stem = build_stem(settings.metadata, token)

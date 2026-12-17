@@ -24,7 +24,7 @@ import httpx
 import numpy as np
 from PIL import Image
 
-from app.config import Settings
+from app.config import Settings, settings
 from app.services.drawing_vision import TextRun
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,8 @@ NEUTRAL_PAGE_CONFIDENCE = 0.5
 
 
 def _settings() -> Settings:
-    return Settings()
+    # The shared, import-time settings like every other module; tests swap this function out.
+    return settings
 
 
 def is_configured() -> bool:

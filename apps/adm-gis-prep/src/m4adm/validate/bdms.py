@@ -21,7 +21,8 @@ POS_INT = re.compile(r"^[1-9][0-9]*$")
 
 
 # --------------------------------------------------------------------------- file name
-def build_stem(meta: Metadata) -> str:
+def build_bdms_stem(meta: Metadata) -> str:
+    """<Zone>-<Sector>-<Plot>-<Building>-<Floor>: the BDMS naming scheme (not the ADM one in filename.py)."""
     return "-".join([meta.zone_name, meta.sector_number, meta.plot_number, meta.building_number, meta.floor_id])
 
 
@@ -32,7 +33,9 @@ def parse_stem(stem: str) -> dict[str, str] | None:
     return dict(zip(("zone", "sector", "plot", "building", "floor"), parts))
 
 
-def validate_stem(stem: str, col: Collector, *, context: str = "") -> bool:
+def validate_bdms_stem(stem: str, col: Collector, *, context: str = "") -> bool:
+    """Validate a BDMS file-name stem. Stricter than filename.validate_stem: True only when
+    no finding of any severity was raised."""
     fn = col.manifest.filename
     where = f" ({context})" if context else ""
     before = len(col.findings)
@@ -77,8 +80,8 @@ def _kw(r: EntityRecord, layer: str) -> dict:
 def run_bdms_checks(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
                     meta: Metadata, ctx: FeatureContext, tol: Tolerances, col: Collector) -> None:
     specs = {l.name: l for l in manifest.layers_for("building")}
-    stem = build_stem(meta)
-    file_parts = parse_stem(stem) if validate_stem(stem, col, context="metadata") else None
+    stem = build_bdms_stem(meta)
+    file_parts = parse_stem(stem) if validate_bdms_stem(stem, col, context="metadata") else None
 
     _title_blocks(records, target, manifest, stem, col)
     _layer_pairs(records, target, specs, ctx, col)

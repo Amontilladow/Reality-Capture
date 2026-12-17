@@ -184,7 +184,7 @@ def cmd_check_name(a: argparse.Namespace) -> int:
     col = Collector(load_profile(a.profile))
     if a.profile == "bdms_building":
         stem, _, ext = a.name.rpartition(".")
-        ok = bdms.validate_stem(stem or a.name, col)
+        ok = bdms.validate_bdms_stem(stem or a.name, col)
         if ext.lower() != "dwg":
             col.add("DRM-SPEC-FMT", f"Extension '.{ext}' is not .dwg.", "Submit the drawing as a .dwg file.")
             ok = False
