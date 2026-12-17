@@ -24,6 +24,7 @@ from pathlib import Path
 import ezdxf
 
 from m4adm.io import sha256_file
+from m4adm.models import Category
 from m4adm.rules import Manifest
 
 STATUS_UNAVAILABLE = "UNAVAILABLE"
@@ -245,7 +246,7 @@ class OfficialTemplate:
     def __init__(self, path: Path | None):
         self.path = Path(path) if path else None
 
-    def compare(self, manifest: Manifest, category: str) -> TemplateComparison:
+    def compare(self, manifest: Manifest, category: Category) -> TemplateComparison:
         if not self.path:
             return TemplateComparison(STATUS_PENDING, notes=[
                 "Official ADM DWG template not supplied. Layer, block, title-block, dimension-style and "

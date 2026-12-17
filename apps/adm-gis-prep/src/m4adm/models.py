@@ -1,7 +1,7 @@
 """Shared data models: findings, mapping decisions, fix proposals, job settings."""
 from __future__ import annotations
 
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -46,7 +46,7 @@ class Finding(BaseModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-class Category(str, Enum):
+class Category(StrEnum):
     plot = "plot"
     roads = "roads"
     services = "services"

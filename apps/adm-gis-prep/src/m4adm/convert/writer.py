@@ -19,6 +19,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import polylabel
 
 from m4adm.convert.features import AttrValue, GeneratedFeature
+from m4adm.models import Category
 from m4adm.rules import Manifest
 
 LABEL_HEIGHT, LABEL_LINE = 0.2, 0.3          # text height and line pitch of the Detail block labels (m)
@@ -69,11 +70,11 @@ def write_target(path: Path, feats: list[GeneratedFeature], titles: dict[str, di
     doc.header["$LUNITS"] = 2
     doc.header.custom_vars.append("M4_CONVERSION", DRAFT_MARK)
     doc.header.custom_vars.append("M4_GEOREFERENCED", "yes" if georeferenced else "NO - LOCAL COORDINATES")
-    specs = {s.name: s for s in manifest.categories["building"].layers}
+    specs = {s.name: s for s in manifest.categories[Category.building].layers}
     exported = [f for f in feats if f.exported]
     used_layers = {f.layer for f in exported} | {specs[f.layer].detail for f in exported if specs[f.layer].detail}
     used_layers.add("Title")
-    for name in [s.name for s in manifest.categories["building"].layers if s.name in used_layers]:
+    for name in [s.name for s in manifest.categories[Category.building].layers if s.name in used_layers]:
         spec = specs[name]
         doc.layers.add(name, color=spec.color, lineweight=spec.lineweight_dxf)
     blocks = {f.block for f in exported if f.block} | set(titles)

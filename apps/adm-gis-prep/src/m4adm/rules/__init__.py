@@ -15,7 +15,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-from m4adm.models import Evidence, Severity, Tolerances
+from m4adm.models import Category, Evidence, Severity, Tolerances
 
 DEFAULT_SPEC_VERSION = "1.18.2"
 # Profile name -> manifest file. Each profile is a complete, versioned rule set.
@@ -234,10 +234,10 @@ class Manifest(BaseModel):
         except KeyError as exc:  # a check referencing a rule that is not in the manifest is a bug
             raise KeyError(f"rule {rule_id} is not defined in manifest {self.version}") from exc
 
-    def layers_for(self, category: str) -> list[LayerSpec]:
+    def layers_for(self, category: Category) -> list[LayerSpec]:
         return self.categories[category].layers
 
-    def layer(self, category: str, name: str) -> LayerSpec | None:
+    def layer(self, category: Category, name: str) -> LayerSpec | None:
         for layer in self.categories[category].layers:
             if layer.name == name:
                 return layer

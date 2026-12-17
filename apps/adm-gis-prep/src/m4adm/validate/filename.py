@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from m4adm.models import Metadata, Severity
+from m4adm.models import Category, Metadata, Severity
 from m4adm.validate import Collector
 
 _ILLEGAL_PROJECT_CHARS = re.compile(r"[_<>\s/\\:*?\"|]")
@@ -74,7 +74,7 @@ def validate_filename(name: str, col: Collector) -> bool:
     return validate_stem(stem, col) and ok
 
 
-def validate_metadata(meta: Metadata, categories: list[str], col: Collector) -> None:
+def validate_metadata(meta: Metadata, categories: list[Category], col: Collector) -> None:
     if meta.drawing_type == "MP" and set(categories) != {"plot", "roads", "services"}:
         missing = sorted({"plot", "roads", "services"} - set(categories))
         col.add(

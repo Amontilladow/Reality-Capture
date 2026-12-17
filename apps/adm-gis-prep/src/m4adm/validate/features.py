@@ -18,7 +18,7 @@ from shapely.strtree import STRtree
 
 from m4adm.classify import EntityRecord
 from m4adm.geometry import dedupe_consecutive, polyline_length, record_vertices, to_shape
-from m4adm.models import Severity, Tolerances
+from m4adm.models import Category, Severity, Tolerances
 from m4adm.rules import LayerSpec, Manifest
 from m4adm.validate import Collector, Where, where
 from m4adm.validate.drawing import ARABIC, layer_spec_for
@@ -94,7 +94,7 @@ def _segment_self_crossing(pts: list[tuple[float, float]]) -> tuple[float, float
 
 # --------------------------------------------------------------------------- build
 def index_source_features(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
-                   categories: list[str], tol: Tolerances) -> FeatureContext:
+                   categories: list[Category], tol: Tolerances) -> FeatureContext:
     ctx = FeatureContext()
     for r in records:
         tl = target.get(r.handle)
@@ -342,7 +342,7 @@ def _vertex_snapping(layer: str, feats: list[SourceFeature], tol: Tolerances, co
 
 # --------------------------------------------------------------------------- attribute blocks
 def associate_and_check_details(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
-                                categories: list[str], ctx: FeatureContext, tol: Tolerances,
+                                categories: list[Category], ctx: FeatureContext, tol: Tolerances,
                                 col: Collector) -> None:
     details_by_layer: dict[str, list[EntityRecord]] = defaultdict(list)
     for r in records:

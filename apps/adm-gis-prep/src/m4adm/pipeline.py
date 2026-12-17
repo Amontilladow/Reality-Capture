@@ -34,7 +34,7 @@ from m4adm.geometry import to_shape
 from m4adm.geometry.fixes import apply_fixes, propose
 from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.mapping import build_mapping, categories_of
-from m4adm.models import CRSSettings, Evidence, Finding, JobInputError, JobSettings, Severity
+from m4adm.models import Category, CRSSettings, Evidence, Finding, JobInputError, JobSettings, Severity
 from m4adm.report import render_html
 from m4adm.rules import LayerSpec, Manifest, load_profile
 from m4adm.validate import bdms
@@ -81,10 +81,10 @@ def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Mani
     manifest = manifest or load_profile(settings.profile)
     if manifest.profile != settings.profile:
         raise JobInputError(f"manifest profile {manifest.profile!r} does not match job profile {settings.profile!r}")
-    if settings.profile == "bdms_building" and [c.value for c in settings.categories] != ["building"]:
+    if settings.profile == "bdms_building" and settings.categories != [Category.building]:
         raise JobInputError("the bdms_building profile takes exactly one category: building (one floor per file)")
     tol = settings.tolerances or manifest.tolerances
-    categories = [c.value for c in settings.categories]
+    categories = list(settings.categories)
     source = Path(source).resolve()
     if not source.is_file():
         raise JobInputError(f"source drawing not found: {source}")
@@ -99,7 +99,7 @@ def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Mani
     return result
 
 
-def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[str],
+def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[Category],
          ws: JobWorkspace, audit: AuditLog) -> JobResult:
     started = utc_now()
     src_stat = source.stat()
