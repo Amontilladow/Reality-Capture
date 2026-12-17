@@ -326,6 +326,50 @@ describe('SiteDrawingImportProcessor', () => {
     });
   });
 
+  describe('revision from the file name, and an unreachable AI service', () => {
+    const named = (name: string) => ({ ...batchRow, originalFilename: name });
+    const rawNoRev = { drawingNumber: 'M19-M4C-C0-PW-AX-SD-05729', drawingTitle: 'Door', confidence: 0.9, source: 'embedded_text' as const };
+
+    it('uses "(00)" from the file name ONLY when the drawing shows no revision, flags it for review and never lets it become current', async () => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockResolvedValue({ fields: rawNoRev, pageCount: 1 });
+      const { processor } = makeProcessor([single(undefined), single([named('M19-M4C-C0-PW-AX-SD-05729(00)PDF-DOOR.pdf')]), single([]), single(undefined)]);
+      await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
+      const input = lastResolverInput();
+      expect(input.revisionNumber).toBe('00');
+      expect(input.revisionUnconfirmed).toBe(true);
+      expect(input.extractionStatus).toBe('NEEDS_REVIEW');
+      expect(String(input.reviewNote)).toContain('taken from the file name');
+      // The raw extraction is kept exactly as read.
+      expect((input.extractedFieldsRaw as ExtractedDrawingFields).revisionNumber).toBeUndefined();
+    });
+
+    it('never overrides a revision the title block did show', async () => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockResolvedValue({ fields: { ...rawNoRev, revisionNumber: 'C' }, pageCount: 1 });
+      const { processor } = makeProcessor([single(undefined), single([named('M19-SD-05729(00)PDF-DOOR.pdf')]), single([]), single(undefined)]);
+      await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
+      expect(lastResolverInput().revisionNumber).toBe('C');
+      expect(lastResolverInput().revisionUnconfirmed).toBe(false);
+    });
+
+    it('a file name with no revision in it leaves the revision unverified, as before', async () => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockResolvedValue({ fields: rawNoRev, pageCount: 1 });
+      const { processor } = makeProcessor([single(undefined), single([named('door schedule.pdf')]), single([]), single(undefined)]);
+      await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
+      expect(lastResolverInput().revisionNumber).toBeNull();
+      expect(lastResolverInput().revisionUnconfirmed).toBe(false);
+    });
+
+    it('when the AI service stayed down, the drawing is flagged for re-extraction (and still gets the file-name hint)', async () => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockResolvedValue({ fields: null, pageCount: null, extractionFailed: true });
+      const { processor } = makeProcessor([single(undefined), single([named('SD-05729(00)PDF-DOOR.pdf')]), single([]), single(undefined)]);
+      await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
+      const input = lastResolverInput();
+      expect(input.extractionStatus).toBe('NEEDS_REVIEW');
+      expect(String(input.reviewNote)).toContain('Re-extract');
+      expect(input.revisionNumber).toBe('00');
+    });
+  });
+
   // Site Drawing Hub integrity hardening, Phase 8: the exact scenario
   // reported broken -- "a ZIP of 4 drawings identifies only one" -- and
   // the multi-file reliability behaviors the brief explicitly requires.

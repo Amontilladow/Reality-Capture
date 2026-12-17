@@ -159,6 +159,18 @@ d('Drawing identity and revision management (real database)', () => {
       const r = await revs(p, 'ARC-002');
       expect(r.find((x) => x.revisionNumber === '02')!.isSuperseded).toBe(true);
     });
+    it('9b. A revision taken only from the file name is stored for review and never replaces the current revision of an existing drawing', async () => {
+      await expect(ingest('zip:bim360', p, 'ARC-FN-1', '01')).resolves.toBe('created');
+      const reconcile = (processor as unknown as { reconcile: (...a: unknown[]) => Promise<string> }).reconcile.bind(processor);
+      const noRev = { drawingNumber: 'ARC-FN-1', drawingTitle: 'General Arrangement', confidence: 0.9, source: 'embedded_text' };
+      // The title block showed no revision; the file name says "(02)". A hint, so it must not become current.
+      const outcome = await reconcile(companyId, p, { id: batchId, sourceSystem: 'bim360', uploadedBy: null }, 'ARC-FN-1(02)PDF.pdf', `k/${randomUUID()}.pdf`, 20, hash('from file name'),
+        noRev, 1, { revisionFromName: '02', extractionFailed: false });
+      expect(outcome).toBe('conflict');
+      expect((await current(p, 'ARC-FN-1')).revisionNumber).toBe('01');
+      const stored = (await revs(p, 'ARC-FN-1')).find((x) => x.revisionNumber === '02');
+      expect(stored).toBeDefined();
+    });
     it('10. Concurrent imports of one number from two providers (and manual) cannot duplicate the drawing', async () => {
       const q = await newProject();
       const results = await Promise.allSettled([
