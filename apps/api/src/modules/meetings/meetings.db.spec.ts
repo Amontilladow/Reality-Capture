@@ -156,7 +156,13 @@ d('Meetings (real database, RLS enforced)', () => {
     expect(host.isHost).toBe(true);
     const inv = await svc.createInvitation(actor(u.host), m2.id, { expiresInHours: 4 });
     await svc.guestJoin(inv.token, 'Guest One');
+    const inv2 = await svc.createInvitation(actor(u.host), m2.id, { expiresInHours: 4 });
+    await svc.guestJoin(inv2.token, 'Guest Two');
     const detail = await svc.get(actor(u.host), m2.id);
+    const guestTwo = detail.participants.find((p) => p.displayName === 'Guest Two') as { id: string };
+    await svc.removeParticipant(actor(u.host), m2.id, guestTwo.id);
+    await expect(svc.describeInvitation(inv2.token)).rejects.toBeInstanceOf(GoneException);
+    expect((await svc.describeInvitation(inv.token)).title).toBe('Second');
     const memberRow = detail.participants.find((p) => p.kind === 'member' && !p.isHost) as { id: string };
     await expect(svc.removeParticipant(actor(u.member), m2.id, memberRow.id)).rejects.toBeInstanceOf(ForbiddenException);
     await svc.removeParticipant(actor(u.host), m2.id, memberRow.id);

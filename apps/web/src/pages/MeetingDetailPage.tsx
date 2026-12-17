@@ -131,7 +131,7 @@ export default function MeetingDetailPage() {
                   return (
                     <li key={p.id} className="panel p-4 flex items-center justify-between gap-2 text-xs">
                       <span className="min-w-0 truncate text-ink-100">{p.displayName} <span className="text-ink-500">· {p.isHost ? 'Host' : p.kind === 'guest' ? 'Guest' : 'Member'}{p.removedAt ? ' · Removed' : inRoom ? ' · In the room' : p.leftAt ? ' · Left' : ''}</span></span>
-                      {m.isHost && open && !p.isHost && !p.removedAt && <button type="button" className="btn-secondary !px-4 !py-2" disabled={remove.isPending} onClick={() => remove.mutate(p.id)}>Remove</button>}
+                      {m.isHost && open && !p.isHost && !p.removedAt && <button type="button" className="btn-secondary !px-4 !py-2" disabled={remove.isPending} title={p.kind === 'guest' ? 'Disconnects this guest and turns off the link they used' : 'Disconnects this person'} onClick={() => remove.mutate(p.id)}>Remove</button>}
                     </li>
                   );
                 })}

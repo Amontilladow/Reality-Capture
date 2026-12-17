@@ -169,10 +169,14 @@ export class MeetingsService {
   async removeParticipant(u: Actor, id: string, participantId: string) {
     const m = await this.loadMeeting(u, id);
     if (!this.isHost(u, m)) throw new ForbiddenException('Only the host, or a manager, can remove people.');
-    const [p] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT id, identity, is_host FROM meeting_participants WHERE id = ${participantId} AND meeting_id = ${id} AND company_id = ${u.companyId}`);
+    const [p] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT id, identity, is_host, invitation_id FROM meeting_participants WHERE id = ${participantId} AND meeting_id = ${id} AND company_id = ${u.companyId}`);
     if (!p) throw new NotFoundException('Participant not found.');
     if (p.isHost) throw new BadRequestException('The host cannot be removed.');
-    await this.db.withTenant(u.companyId, (sql) => sql`UPDATE meeting_participants SET removed_at = now() WHERE id = ${participantId} AND company_id = ${u.companyId}`);
+    await this.db.withTenant(u.companyId, async (sql) => {
+      await sql`UPDATE meeting_participants SET removed_at = now() WHERE id = ${participantId} AND company_id = ${u.companyId}`;
+      // A removed guest could simply open the same link again, so the link they used is turned off with them.
+      if (p.invitationId) await sql`UPDATE meeting_invitations SET revoked_at = COALESCE(revoked_at, now()), revoked_by = ${u.id} WHERE id = ${p.invitationId} AND company_id = ${u.companyId}`;
+    });
     await this.livekit.removeParticipant(m.roomName, p.identity as string);
     await this.audit(u.companyId, m.projectId, u.id, 'meeting.participant_removed', id, { participantId });
     return { id: participantId, removed: true };

@@ -117,9 +117,10 @@ describe('MeetingsService host-only actions', () => {
   });
 
   it('removing a participant disconnects them from the room', async () => {
-    const r = make({ rows: [[meeting()], [{ id: 'p', identity: 'g_abc', isHost: false }], [], []] });
+    const r = make({ rows: [[meeting()], [{ id: 'p', identity: 'g_abc', isHost: false, invitationId: 'inv-1' }], [], [], []] });
     await r.svc.removeParticipant(MEMBER, 'm', 'p');
     expect(r.livekit.removeParticipant).toHaveBeenCalledWith('m4os-room', 'g_abc');
+    expect(r.statements.some((s) => s.includes('UPDATE meeting_invitations SET revoked_at'))).toBe(true);
   });
 
   it('refuses to invite to an ended meeting', async () => {
