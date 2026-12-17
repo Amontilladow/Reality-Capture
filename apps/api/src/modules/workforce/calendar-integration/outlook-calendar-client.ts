@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { requestJson } from '../../../common/http/request-json';
+import { MicrosoftIdentity, expiresAtFrom, type MicrosoftTokenResponse } from '../../../common/oauth/microsoft-identity';
 import type { OAuthTokens } from './google-calendar-client';
 import type { ExternalCalendarEvent } from './google-calendar-client';
 
@@ -17,57 +17,34 @@ const SCOPES = 'offline_access https://graph.microsoft.com/Calendars.Read';
 
 @Injectable()
 export class OutlookCalendarClient {
-  constructor(
-    private readonly http: HttpService,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly config: ConfigService) {}
 
   isConfigured(): boolean {
     return Boolean(this.config.get<string>('microsoftGraph.clientId') && this.config.get<string>('microsoftGraph.calendarRedirectUri'));
   }
 
-  private get base(): string {
-    const tenant = this.config.get<string>('microsoftGraph.tenant') || 'organizations';
-    return `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0`;
+  private get identity(): MicrosoftIdentity {
+    return new MicrosoftIdentity({
+      tenant: this.config.get<string>('microsoftGraph.tenant') || 'organizations',
+      clientId: this.config.get<string>('microsoftGraph.clientId') ?? '',
+      clientSecret: this.config.get<string>('microsoftGraph.clientSecret') ?? '',
+      redirectUri: this.config.get<string>('microsoftGraph.calendarRedirectUri') ?? '',
+      scopes: SCOPES,
+      prompt: 'select_account',
+    });
   }
 
   buildAuthorizeUrl(state: string): string {
-    const params = new URLSearchParams({
-      client_id: this.config.get<string>('microsoftGraph.clientId') ?? '',
-      redirect_uri: this.config.get<string>('microsoftGraph.calendarRedirectUri') ?? '',
-      response_type: 'code',
-      response_mode: 'query',
-      scope: SCOPES,
-      prompt: 'select_account',
-      state,
-    });
-    return `${this.base}/authorize?${params.toString()}`;
+    return this.identity.authorizeUrl(state);
   }
 
   async exchangeCodeForTokens(code: string): Promise<OAuthTokens> {
-    return this.token({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: this.config.get<string>('microsoftGraph.calendarRedirectUri') ?? '',
-    });
+    return toTokens(await this.identity.exchangeCode(code));
   }
 
   async refreshAccessToken(refreshToken: string): Promise<OAuthTokens> {
-    return this.token({ grant_type: 'refresh_token', refresh_token: refreshToken });
-  }
-
-  private async token(body: Record<string, string>): Promise<OAuthTokens> {
-    const res = await firstValueFrom(this.http.post(`${this.base}/token`, new URLSearchParams({
-      client_id: this.config.get<string>('microsoftGraph.clientId') ?? '',
-      client_secret: this.config.get<string>('microsoftGraph.clientSecret') ?? '',
-      scope: SCOPES,
-      ...body,
-    }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }));
-    return {
-      accessToken: res.data.access_token,
-      refreshToken: res.data.refresh_token,
-      expiresAt: new Date(Date.now() + Number(res.data.expires_in) * 1000).toISOString(),
-    };
+    const res = await this.identity.refresh(refreshToken);
+    return { ...toTokens(res), refreshToken: res.refresh_token ?? refreshToken };
   }
 
   /** Events overlapping [timeMin, timeMax), times returned in UTC. */
@@ -79,10 +56,12 @@ export class OutlookCalendarClient {
       $orderby: 'start/dateTime',
       $top: '250',
     });
-    const res = await firstValueFrom(this.http.get(`https://graph.microsoft.com/v1.0/me/calendarView?${params.toString()}`, {
+    const res = await requestJson<{ value?: unknown[] }>(`https://graph.microsoft.com/v1.0/me/calendarView?${params.toString()}`, {
+      method: 'GET',
       headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' },
-    }));
-    const items = (res.data.value ?? []) as Array<{
+      timeoutMs: 15_000,
+    });
+    const items = (res.value ?? []) as Array<{
       id: string; subject?: string; isAllDay?: boolean; isCancelled?: boolean; webLink?: string;
       start?: { dateTime?: string }; end?: { dateTime?: string }; location?: { displayName?: string };
     }>;
@@ -99,4 +78,8 @@ export class OutlookCalendarClient {
         location: e.location?.displayName || null,
       }));
   }
+}
+
+function toTokens(res: MicrosoftTokenResponse): OAuthTokens {
+  return { accessToken: res.access_token, refreshToken: res.refresh_token, expiresAt: expiresAtFrom(res) };
 }
