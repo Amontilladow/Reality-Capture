@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles and loosely typed HTTP/DB rows */
 import { Body, Controller, Get, INestApplication, Logger, Module, Param, Post, Query, Req, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
+import { globalGuardsSubset } from '../../global-guards';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -193,12 +194,10 @@ class PublicApiDouble {
       useFactory: (d: DatabaseService, s: any, a: any, r: SessionRevocationService, i: SessionInvalidationService) => new UsersService(d, s, a, r, i) },
     { provide: PublicApiService, inject: [ProjectsService], useFactory: (p: ProjectsService) => new PublicApiDouble(p) },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
-    // Same relative order as app.module.ts: JWT -> SessionFreshness -> ProjectIdFormat -> ProjectAccess -> Roles
+    // The fake JWT guard stands in for JwtAuthGuard; the rest keep app.module.ts's order.
     { provide: APP_GUARD, inject: [Reflector, SessionRevocationService], useFactory: (r: Reflector, s: SessionRevocationService) => new FakeJwtAuthGuard(r, s) },
-    { provide: APP_GUARD, useClass: SessionFreshnessGuard },
-    { provide: APP_GUARD, useClass: ProjectIdFormatGuard },
-    { provide: APP_GUARD, useClass: ProjectAccessGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    ...globalGuardsSubset([SessionFreshnessGuard, ProjectIdFormatGuard, ProjectAccessGuard, RolesGuard])
+      .map((guard) => ({ provide: APP_GUARD, useClass: guard })),
   ],
 })
 class TestModule {}
