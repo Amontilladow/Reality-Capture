@@ -73,3 +73,13 @@ def test_plausibility_window_covers_abu_dhabi(manifest):
     from pyproj import CRS
     x0, y0, x1, y1 = plausibility_window(manifest.crs["plausibility_window_lonlat"], CRS.from_epsg(32640))
     assert x0 < E0 < x1 and y0 < N0 < y1
+
+
+def test_similarity_affine_params_match_apply():
+    from shapely.affinity import affine_transform
+    from shapely.geometry import Point
+    from m4adm.crs import Similarity
+    sim = Similarity(scale=1.5, rotation_deg=30.0, tx=100.0, ty=-20.0, residuals=[], rms=0.0)
+    moved = affine_transform(Point(3.0, 4.0), sim.affine_params())
+    x, y = sim.apply(3.0, 4.0)
+    assert (round(moved.x, 9), round(moved.y, 9)) == (round(x, 9), round(y, 9))

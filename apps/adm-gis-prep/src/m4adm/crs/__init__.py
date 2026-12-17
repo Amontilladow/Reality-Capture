@@ -139,10 +139,15 @@ class Similarity:
     residuals: list[float]
     rms: float
 
-    def apply(self, x: float, y: float) -> tuple[float, float]:
+    def affine_params(self) -> list[float]:
+        """The transform as shapely.affinity.affine_transform's [a, b, d, e, xoff, yoff]."""
         t = math.radians(self.rotation_deg)
         c, s = math.cos(t) * self.scale, math.sin(t) * self.scale
-        return (c * x - s * y + self.tx, s * x + c * y + self.ty)
+        return [c, -s, s, c, self.tx, self.ty]
+
+    def apply(self, x: float, y: float) -> tuple[float, float]:
+        a, b, d, e, xoff, yoff = self.affine_params()
+        return (a * x + b * y + xoff, d * x + e * y + yoff)
 
     def as_dict(self) -> dict:
         return {"scale": self.scale, "rotation_deg": self.rotation_deg, "tx": self.tx, "ty": self.ty,

@@ -19,7 +19,7 @@ review: it is never described as approved, compliant or submission-ready.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from shapely.affinity import affine_transform
@@ -189,21 +189,16 @@ def _convert_in_workspace(source: Path, settings: ConversionSettings, manifest: 
     identifiers_missing = _identifiers_missing(settings)
     written = None
     if feats and not blockers:
-        local = {f.id: f.poly for f in feats}
-        if geo.status == georef_mod.APPLIED:
-            s = geo.similarity
-            import math
-            t = math.radians(s.rotation_deg)
-            a, b = s.scale * math.cos(t), s.scale * math.sin(t)
-            for f in feats:
-                if f.poly is not None:
-                    f.poly = affine_transform(f.poly, [a, -b, b, a, s.tx, s.ty])
-        written = write_target(ws.dir / "output" / out_name, feats, title_values(manifest, settings, stem), manifest,
-                               Path(settings.template_path) if settings.template_path else None,
-                               geo.status == georef_mod.APPLIED)
+        georeferenced = geo.status == georef_mod.APPLIED
+        target_feats = feats
+        if georeferenced:                     # the preview and features.json stay in local metres
+            params = geo.similarity.affine_params()
+            target_feats = [replace(f, poly=affine_transform(f.poly, params)) if f.poly is not None else f
+                            for f in feats]
+        written = write_target(ws.dir / "output" / out_name, target_feats, title_values(manifest, settings, stem),
+                               manifest, Path(settings.template_path) if settings.template_path else None,
+                               georeferenced)
         audit.record("target_written", **written)
-        for f in feats:                       # the preview and features.json stay in local metres
-            f.poly = local[f.id]
 
     validation = None
     if written and settings.validate_output:
