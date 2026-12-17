@@ -14,7 +14,7 @@ type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
 interface MeetingRow {
   id: string; companyId: string; projectId: string; title: string; description: string | null; hostId: string | null;
   roomName: string; joinCode: string; status: 'scheduled' | 'live' | 'ended' | 'cancelled';
-  scheduledFor: Date | null; startedAt: Date | null; endedAt: Date | null; createdAt: Date;
+  isStanding: boolean; scheduledFor: Date | null; startedAt: Date | null; endedAt: Date | null; createdAt: Date;
 }
 
 export interface JoinResult { serverUrl: string; token: string; roomName: string; meetingId: string; title: string; displayName: string; isHost: boolean }
@@ -71,8 +71,8 @@ export class MeetingsService {
     return {
       id: m.id, projectId: m.projectId, projectName: m.projectName ?? null, title: m.title, description: m.description,
       hostId: m.hostId, hostName: m.hostName ?? null, status: m.status, joinCode: formatJoinCode(m.joinCode),
-      scheduledFor: m.scheduledFor, startedAt: m.startedAt, endedAt: m.endedAt, createdAt: m.createdAt,
-      durationSeconds: m.startedAt ? Math.max(0, Math.round(((m.endedAt ? new Date(m.endedAt).getTime() : Date.now()) - new Date(m.startedAt).getTime()) / 1000)) : null,
+      isStanding: Boolean(m.isStanding), scheduledFor: m.scheduledFor, startedAt: m.startedAt, endedAt: m.endedAt, createdAt: m.createdAt,
+      durationSeconds: m.isStanding ? null : m.startedAt ? Math.max(0, Math.round(((m.endedAt ? new Date(m.endedAt).getTime() : Date.now()) - new Date(m.startedAt).getTime()) / 1000)) : null,
       participantCount: Number(m.participantCount ?? 0), liveCount: Number(m.liveCount ?? 0),
     };
   }
@@ -90,6 +90,26 @@ export class MeetingsService {
       VALUES (${u.companyId}, ${dto.projectId}, ${dto.title.trim()}, ${dto.description?.trim() || null}, ${u.id}, ${roomName}, ${makeJoinCode()}, ${scheduledFor})
       RETURNING *`);
     await this.audit(u.companyId, dto.projectId, u.id, 'meeting.created', row.id, { title: row.title, scheduledFor });
+    return this.view(row);
+  }
+
+  // The project's standing room: created on first use, then the same room every time. Anyone who can open the
+  // project can join; the creator and the all-projects roles run it. It never ends for good: ending it clears the room
+  // and closes its guest links, and it is ready again at once.
+  async projectRoom(u: Actor, projectId: string) {
+    await this.requireProject(u, projectId);
+    const [project] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT id, name FROM projects WHERE id = ${projectId} AND company_id = ${u.companyId}`);
+    if (!project) throw new NotFoundException('Project not found.');
+    const find = () => this.db.withTenant(u.companyId, (sql) => sql<MeetingRow[]>`SELECT * FROM meetings WHERE project_id = ${projectId} AND company_id = ${u.companyId} AND is_standing`);
+    let [row] = await find();
+    if (!row) {
+      await this.db.withTenant(u.companyId, (sql) => sql`
+        INSERT INTO meetings (company_id, project_id, title, host_id, room_name, join_code, is_standing)
+        VALUES (${u.companyId}, ${projectId}, ${`${project.name as string} project room`.slice(0, 200)}, ${u.id}, ${`m4os-${randomBytes(16).toString('hex')}`}, ${makeJoinCode()}, true)
+        ON CONFLICT (project_id) WHERE is_standing DO NOTHING`);
+      [row] = await find();
+      await this.audit(u.companyId, projectId, u.id, 'meeting.project_room_created', row.id, {});
+    }
     return this.view(row);
   }
 
@@ -157,15 +177,17 @@ export class MeetingsService {
     const m = await this.loadMeeting(u, id);
     if (!this.isHost(u, m)) throw new ForbiddenException('Only the host, or a manager, can end this meeting.');
     if (m.status === 'ended') return { id, status: 'ended' };
+    const standing = Boolean(m.isStanding);
     await this.db.withTenant(u.companyId, async (sql) => {
-      await sql`UPDATE meetings SET status = 'ended', ended_at = now(), started_at = COALESCE(started_at, now()) WHERE id = ${id} AND company_id = ${u.companyId}`;
+      if (standing) await sql`UPDATE meetings SET status = 'scheduled', started_at = NULL, ended_at = NULL WHERE id = ${id} AND company_id = ${u.companyId}`;
+      else await sql`UPDATE meetings SET status = 'ended', ended_at = now(), started_at = COALESCE(started_at, now()) WHERE id = ${id} AND company_id = ${u.companyId}`;
       await sql`UPDATE meeting_participants SET left_at = COALESCE(left_at, now()) WHERE meeting_id = ${id} AND company_id = ${u.companyId} AND joined_at IS NOT NULL`;
       // Every guest link of an ended meeting is closed at the same moment.
       await sql`UPDATE meeting_invitations SET revoked_at = COALESCE(revoked_at, now()), revoked_by = ${u.id} WHERE meeting_id = ${id} AND company_id = ${u.companyId}`;
     });
     await this.livekit.deleteRoom(m.roomName);
     await this.audit(u.companyId, m.projectId, u.id, 'meeting.ended', id, {});
-    return { id, status: 'ended' };
+    return { id, status: standing ? 'scheduled' : 'ended' };
   }
 
   async removeParticipant(u: Actor, id: string, participantId: string) {
@@ -312,7 +334,8 @@ export class MeetingsService {
         break;
       case 'room_finished':
         await this.db.withTenant(m.companyId, async (sql) => {
-          await sql`UPDATE meetings SET status = 'ended', ended_at = COALESCE(ended_at, now()), started_at = COALESCE(started_at, now()) WHERE id = ${m.id} AND status IN ('scheduled', 'live')`;
+          if (m.isStanding) await sql`UPDATE meetings SET status = 'scheduled', started_at = NULL, ended_at = NULL WHERE id = ${m.id}`;
+          else await sql`UPDATE meetings SET status = 'ended', ended_at = COALESCE(ended_at, now()), started_at = COALESCE(started_at, now()) WHERE id = ${m.id} AND status IN ('scheduled', 'live')`;
           await sql`UPDATE meeting_participants SET left_at = COALESCE(left_at, now()) WHERE meeting_id = ${m.id} AND joined_at IS NOT NULL`;
         });
         break;

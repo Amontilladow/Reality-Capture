@@ -25,3 +25,7 @@ export class GuestJoinDto {
 export class InviteMembersDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @IsUUID('all', { each: true }) userIds!: string[];
 }
+
+export class ProjectRoomDto {
+  @IsUUID() projectId!: string;
+}

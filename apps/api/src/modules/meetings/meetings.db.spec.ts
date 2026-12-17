@@ -190,4 +190,22 @@ d('Meetings (real database, RLS enforced)', () => {
     expect(g.userId).toBeNull();
     expect(g.projectId).toBe(projectA);
   });
+  it('project room: one standing room per project, same room every time, never ends for good, project-only', async () => {
+    const r1 = await svc.projectRoom(actor(u.host), projectA);
+    const r2 = await svc.projectRoom(actor(u.member), projectA);
+    expect(r2.id).toBe(r1.id);
+    expect(r1.isStanding).toBe(true);
+    await expect(svc.projectRoom(actor(u.outsider), projectA)).rejects.toBeInstanceOf(ForbiddenException);
+    const j = await svc.join(actor(u.member), r1.id);
+    expect(j.isHost).toBe(false);
+    const room = (await sql`SELECT room_name FROM meetings WHERE id = ${r1.id}`)[0].roomName as string;
+    await svc.handleWebhook({ event: 'participant_joined', room: { name: room }, participant: { identity: `u_${u.member}` } } as never);
+    expect((await svc.get(actor(u.host), r1.id)).status).toBe('live');
+    await svc.handleWebhook({ event: 'room_finished', room: { name: room } } as never);
+    expect((await svc.get(actor(u.host), r1.id)).status).toBe('scheduled');
+    expect((await svc.end(actor(u.host), r1.id)).status).toBe('scheduled');
+    await svc.join(actor(u.member), r1.id);
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM meetings WHERE project_id = ${projectA} AND is_standing`;
+    expect(n).toBe(1);
+  });
 });
