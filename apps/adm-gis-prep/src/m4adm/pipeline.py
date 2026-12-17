@@ -25,7 +25,8 @@ from m4adm import PROVISIONAL_LABEL, __version__
 from m4adm.adapters import DWGConverter, OfficialQC, OfficialTemplate, STATUS_UNAVAILABLE, dxf_size_blocker
 from m4adm.audit import AuditLog, utc_now
 from m4adm.classify import classify_layout
-from m4adm.crs import check_crs, extents_of, fit_similarity, georeference_entities, transform_entities
+from m4adm.crs import extents_of, fit_similarity, georeference_entities, transform_entities
+from m4adm.validate.crs import check_crs
 from m4adm.export import JobWorkspace, OutputSpec, atomic_save_doc, atomic_write_json, atomic_write_text, build_output
 from shapely.geometry import Polygon
 
