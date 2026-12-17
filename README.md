@@ -11,10 +11,10 @@ evidence → produce an auditable record
 
 **Current status:** actively implemented, not a v1.0 foundation-phase
 project. See [`engineering-review/CURRENT_STATUS.md`](engineering-review/CURRENT_STATUS.md)
-for the authoritative, source-verified status of every module, including
-what has and hasn't been browser/load-tested. This README gives the
-architecture and local-dev setup; that document is the one to trust for
-"is X actually built and does it actually work."
+for a source-verified status snapshot (dated 2026-09-28; it does not cover
+modules added since), including what had and hadn't been browser/load-tested.
+This README gives the architecture and local-dev setup. For anything newer
+than that snapshot, the code and CI are the reference.
 
 ## Current architecture
 
@@ -144,7 +144,7 @@ repository today.
 
 ## Known limitations
 
-See `engineering-review/CURRENT_STATUS.md` (current, verified) and
+See `engineering-review/CURRENT_STATUS.md` (verified snapshot, 2026-09-28) and
 `engineering-review/NEXT_STEPS.md` (prioritized follow-ups) for the full,
 current list. Headline items:
 - Presigned upload URLs don't enforce their declared size limits at the
