@@ -356,7 +356,7 @@ export class AuthService {
     try {
       await this.email.sendPasswordResetEmail(user.email as string, resetLink);
     } catch (err) {
-      this.logger.error(`Failed to send password reset email to ${user.email as string}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
