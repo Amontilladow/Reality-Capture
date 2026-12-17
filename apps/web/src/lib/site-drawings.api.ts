@@ -197,7 +197,7 @@ export const deleteSiteDrawing = (projectId: string, drawingId: string) =>
   apiDelete<{ message: string }>(`${base(projectId)}/${drawingId}`);
 
 export const bulkDeleteSiteDrawings = (projectId: string, drawingIds: string[]) =>
-  apiPost<{ deleted: number; failed: number }>(`${base(projectId)}/bulk-delete`, { ids: drawingIds });
+  apiPost<{ deleted: number; failed: number; failures: { id: string; reason: string }[] }>(`${base(projectId)}/bulk-delete`, { ids: drawingIds });
 
 export const listSiteDrawingRevisions = (projectId: string, drawingId: string) =>
   apiGet<SiteDrawingRevision[]>(`${base(projectId)}/${drawingId}/revisions`);
@@ -228,7 +228,7 @@ export const setSiteDrawingNotifyMe = (projectId: string, drawingId: string, not
 // just-imported batch), alongside -- not instead of -- the per-drawing
 // picker above.
 export const bulkSetSiteDrawingWorkflowStatus = (projectId: string, drawingIds: string[], workflowStatus: SiteDrawingWorkflowStatus, reason?: string) =>
-  apiPost<{ updated: number; failed: number }>(`${base(projectId)}/bulk-workflow-status`, { ids: drawingIds, workflowStatus, reason });
+  apiPost<{ updated: number; failed: number; failures: { id: string; reason: string }[] }>(`${base(projectId)}/bulk-workflow-status`, { ids: drawingIds, workflowStatus, reason });
 
 // A fresh short-lived (15 min) presigned URL; never cached/reused past
 // that window (brief section 9). Callers should fetch this right before

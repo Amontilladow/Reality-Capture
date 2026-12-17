@@ -4,7 +4,7 @@ import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawin
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
@@ -30,6 +30,10 @@ import type { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
+// A linked source (e.g. SharePoint) that stalls must not hold the request open
+// indefinitely; the caller's catch turns the abort into a 503.
+const SOURCE_FETCH_TIMEOUT_MS = 60_000;
+
 const DRAWING_MAX_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB: larger than the floor-plan drawings cap; real IFC/architectural PDF sets run bigger
 const DRAWING_ALLOWED_EXTENSIONS = new Set(['pdf']);
 
@@ -43,6 +47,8 @@ export interface SiteDrawingFilters {
   page?: number;
   perPage?: number;
 }
+
+export interface BulkFailure { id: string; reason: string }
 
 @Injectable()
 export class SiteDrawingsService {
@@ -436,18 +442,27 @@ export class SiteDrawingsService {
     void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
   }
 
-  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {
+  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number; failures: BulkFailure[] }> {
     let deleted = 0;
-    let failed = 0;
+    const failures: BulkFailure[] = [];
     for (const id of drawingIds) {
       try {
         await this.delete(companyId, projectId, id);
         deleted++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(this.bulkFailure('delete', id, err));
       }
     }
-    return { deleted, failed };
+    return { deleted, failed: failures.length, failures };
+  }
+
+  // One entry per failed id in a bulk operation. A refusal (403/404/400) is
+  // reported with its own message; anything else is a server fault, logged
+  // with its cause and reported generically.
+  private bulkFailure(operation: string, id: string, err: unknown): BulkFailure {
+    if (err instanceof HttpException) return { id, reason: err.message };
+    this.logger.error(`Bulk ${operation} failed for drawing ${id}: ${err instanceof Error ? err.message : String(err)}`);
+    return { id, reason: 'Unexpected error; see server logs.' };
   }
 
   async listRevisions(companyId: string, projectId: string, drawingId: string): Promise<SiteDrawingRevision[]> {
@@ -539,7 +554,7 @@ export class SiteDrawingsService {
           original = await this.storage.download(revision.storageKey);
         } else {
           const source = await this.getAuthorizedFileFromSource(companyId, projectId, revision);
-          const res = await fetch(source.url);
+          const res = await fetch(source.url, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
           if (!res.ok) throw new Error(`source responded ${res.status}`);
           original = Buffer.from(await res.arrayBuffer());
         }
@@ -623,7 +638,7 @@ export class SiteDrawingsService {
   // mirroring bulkDelete()'s own per-item fault isolation.
   async bulkSetWorkflowStatus(
     companyId: string, projectId: string, drawingIds: string[], status: SiteDrawingWorkflowStatus, userId?: string,
-  ): Promise<{ updated: number; failed: number }> {
+  ): Promise<{ updated: number; failed: number; failures: BulkFailure[] }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     const rows = await this.db.withTenant(companyId, sql => sql<{ id: string; currentRevisionId: string | null }[]>`
       SELECT id, current_revision_id FROM site_drawings WHERE project_id = ${projectId} AND id = ANY(${drawingIds})
@@ -634,23 +649,23 @@ export class SiteDrawingsService {
     // (and one grouped in-app item) however many drawings changed, while every drawing keeps its own event.
     const batchId = randomUUID();
     let updated = 0;
-    let failed = 0;
+    const failures: BulkFailure[] = [];
     for (const drawingId of drawingIds) {
       const revisionId = currentRevisionIdByDrawing.get(drawingId);
       if (!revisionId) {
-        failed++;
+        failures.push({ id: drawingId, reason: 'Drawing not found, or it has no current revision.' });
         continue;
       }
       try {
         await this.setWorkflowStatus(companyId, projectId, drawingId, revisionId, status, userId, batchId);
         updated++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(this.bulkFailure('workflow status change', drawingId, err));
       }
     }
     // Everything is committed: now (and only now) let the worker deliver this operation's events as one group.
     await this.afterDrawingChanges(companyId, batchId);
-    return { updated, failed };
+    return { updated, failed: failures.length, failures };
   }
 
   async getSourceHealth(companyId: string, projectId: string): Promise<SiteDrawingSourceHealth> {
