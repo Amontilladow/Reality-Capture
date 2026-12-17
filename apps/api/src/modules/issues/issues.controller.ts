@@ -4,6 +4,7 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { IssuesService } from './issues.service';
+import { IssueExportService } from './issue-export.service';
 import { CreateIssueDto } from './dto/create-issue.dto';
 import { UpdateIssueDto } from './dto/update-issue.dto';
 import { AddActivityDto } from './dto/add-activity.dto';
@@ -30,7 +31,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('projects/:projectId/issues')
 export class IssuesController {
-  constructor(private readonly svc: IssuesService) {}
+  constructor(private readonly svc: IssuesService, private readonly exports: IssueExportService) {}
 
   // Previously ungated: the owner's org-category matrix scopes issue
   // creation to Construction Team/Engineering Team/QAQC Team/Subcontractor
@@ -87,7 +88,7 @@ export class IssuesController {
     @Body() dto: BulkExportIssuesDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateBulkPdf(u.companyId, pid, dto.issueIds);
+    const { buffer, filename } = await this.exports.generateBulkPdf(u.companyId, pid, dto.issueIds);
     res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -100,7 +101,7 @@ export class IssuesController {
     @Body() dto: BulkExportIssuesDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateBulkXls(u.companyId, pid, dto.issueIds);
+    const { buffer, filename } = await this.exports.generateBulkXls(u.companyId, pid, dto.issueIds);
     res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -153,7 +154,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generatePdf(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generatePdf(u.companyId, pid, id);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -166,7 +167,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateXls(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generateXls(u.companyId, pid, id);
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${filename}"`,

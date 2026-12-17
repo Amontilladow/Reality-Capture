@@ -2,6 +2,7 @@ import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Res, Htt
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RfisService } from './rfis.service';
+import { RfiExportService } from './rfi-export.service';
 import { CreateRfiDto } from './dto/create-rfi.dto';
 import { UpdateRfiDto } from './dto/update-rfi.dto';
 import { RfiAttachmentUploadUrlDto } from './dto/rfi-attachment-upload-url.dto';
@@ -23,7 +24,7 @@ import { paginatedResponse } from '../../common/http/paginated-response';
 @ApiBearerAuth()
 @Controller('projects/:projectId/rfis')
 export class RfisController {
-  constructor(private readonly svc: RfisService) {}
+  constructor(private readonly svc: RfisService, private readonly exports: RfiExportService) {}
 
   // Previously ungated (any authenticated project member could create an
   // RFI): the owner's org-category matrix explicitly scopes RFI creation
@@ -81,7 +82,7 @@ export class RfisController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generatePdf(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generatePdf(u.companyId, pid, id);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -100,7 +101,7 @@ export class RfisController {
   @Get(':id/export-assets')
   @ApiOperation({ summary: "Get this RFI's project/organization logo images as base64, for the browser-side XLS export" })
   async getExportAssets(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getExportAssets(u.companyId, pid, id), error: null };
+    return { data: await this.exports.getExportAssets(u.companyId, pid, id), error: null };
   }
 
   @Patch(':id')
@@ -366,7 +367,7 @@ export class RfisController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateNoticeLetterPdf(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generateNoticeLetterPdf(u.companyId, pid, id);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
