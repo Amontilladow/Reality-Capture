@@ -71,6 +71,10 @@ export interface IncomingRevision {
 
   // null / blank = the source did not say; NEVER invented (stored as UNVERIFIED and flagged).
   revisionNumber: string | null;
+  // True when `revisionNumber` is only a hint (for example read from the file name because the drawing itself
+  // showed none). It is stored as given so a reviewer sees it, but it never makes the file the current revision
+  // of a drawing that already exists: that goes to review, exactly like a revision that could not be determined.
+  revisionUnconfirmed?: boolean;
   workflowStatus: SiteDrawingWorkflowStatus;
   sourceStatusRaw?: string | null;
   issueDate?: string | null;
@@ -263,11 +267,13 @@ async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<
       ? `${identity.reason} Verify this really is a new revision of drawing ${inc.drawingNumber}.`
       : label === UNVERIFIED_REVISION_NUMBER
         ? 'The revision of this file could not be determined. It is stored for review and was not made current.'
+        : inc.revisionUnconfirmed
+          ? `Revision "${label}" was only taken from the file name, so this file was not made current. Check the title block, then confirm it as a new revision.`
         : chronology !== 'incoming_newer'
           ? `Revision "${label}" could not be confirmed as newer than the current revision "${current?.revisionNumber ?? 'none'}"; verify the revision order.`
           : null;
 
-  if (chronology === 'incoming_newer' && identityOk && label !== UNVERIFIED_REVISION_NUMBER) {
+  if (chronology === 'incoming_newer' && identityOk && label !== UNVERIFIED_REVISION_NUMBER && !inc.revisionUnconfirmed) {
     const revisionId = await insertRevision(sql, inc, drawing.id, label, { supersedes: current?.id ?? null, extractionStatus: inc.extractionStatus, reviewNote: inc.reviewNote ?? null, isSuperseded: false });
     if (current) await sql`UPDATE site_drawing_revisions SET is_superseded = true, updated_at = now() WHERE id = ${current.id}`;
     await promote(sql, drawing.id, revisionId, inc.workflowStatus);

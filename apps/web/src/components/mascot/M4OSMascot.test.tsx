@@ -42,4 +42,14 @@ describe('M4OSMascot', () => {
     await user.click(screen.getByRole('button', { name: /open mujax assistant/i }));
     expect(screen.getByLabelText('Ask Mujax')).toBeDisabled();
   });
+
+  it('closes its panel when the phone menu closes (it lives in the menu)', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    const user = userEvent.setup();
+    const { rerender } = render(<MemoryRouter><M4OSMascot navOpen /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: /open mujax assistant/i }));
+    expect(screen.getByLabelText('Ask Mujax')).toBeInTheDocument();
+    rerender(<MemoryRouter><M4OSMascot navOpen={false} /></MemoryRouter>);
+    expect(screen.queryByLabelText('Ask Mujax')).toBeNull();
+  });
 });

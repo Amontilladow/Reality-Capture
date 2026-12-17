@@ -3,9 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { apiErrorMessage } from '../lib/api';
-import { createMeeting, findMeetingByCode, formatDuration, getMeetingsStatus, listMeetings, type Meeting } from '../lib/meetings.api';
+import { createMeeting, findMeetingByCode, formatDuration, getMeetingsStatus, listMeetings, openProjectRoom, type Meeting } from '../lib/meetings.api';
 
-// Communication & Meetings: the project's meeting space. Start or schedule a meeting, join one by code, and see
+// Huddle: the project's meeting space. Start or schedule a meeting, join one by code, and see
 // what is live, coming up and finished. The list only ever holds meetings of projects the signed-in person can open.
 const STATUS_LABEL: Record<Meeting['status'], string> = { scheduled: 'Scheduled', live: 'Live now', ended: 'Ended', cancelled: 'Cancelled' };
 
@@ -48,6 +48,12 @@ export default function MeetingsPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
 
+  const room = useMutation({
+    mutationFn: () => openProjectRoom(projectId),
+    onSuccess: (m) => { void qc.invalidateQueries({ queryKey: ['meetings', projectId] }); navigate(`/projects/${projectId}/meetings/${m.id}?join=1`); },
+    onError: (e) => setError(apiErrorMessage(e)),
+  });
+
   const status = useQuery({ queryKey: ['meetings-status'], queryFn: getMeetingsStatus, retry: false });
   const meetings = useQuery({ queryKey: ['meetings', projectId], queryFn: () => listMeetings({ projectId }), enabled: Boolean(projectId), refetchInterval: 15_000 });
 
@@ -72,22 +78,31 @@ export default function MeetingsPage() {
   });
 
   const groups = useMemo(() => {
-    const all = meetings.data ?? [];
+    const all = (meetings.data ?? []).filter((m) => !m.isStanding);
     const upcoming = all.filter((m) => m.status === 'scheduled').sort((a, b) => new Date(a.scheduledFor ?? a.createdAt).getTime() - new Date(b.scheduledFor ?? b.createdAt).getTime());
     return { live: all.filter((m) => m.status === 'live'), upcoming, past: all.filter((m) => m.status === 'ended' || m.status === 'cancelled') };
   }, [meetings.data]);
 
+  const roomLive = (meetings.data ?? []).find((m) => m.isStanding)?.liveCount ?? 0;
   const off = status.data && !status.data.configured;
 
   return (
     <div>
-      <PageHeader title="Communication & Meetings" subtitle="Video meetings for this project, with guests who need no account" />
+      <PageHeader title="Huddle" subtitle="Video meetings for this project, with guests who need no account" />
       <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
         {off && (
           <div className="panel p-4 text-sm text-warn" role="status">
             Video meetings are not switched on for this deployment yet. An administrator needs to connect the video server first. You can still prepare meetings below.
           </div>
         )}
+
+        <section className="panel p-4 space-y-4" aria-label="Project room">
+          <div>
+            <h2 className="text-sm font-medium text-ink-100">Project room</h2>
+            <p className="text-xs text-ink-500">One standing room for this project team. Open it any time, with no need to set up a meeting first. {roomLive > 0 ? `${roomLive} in the room now.` : 'Nobody is in it now.'}</p>
+          </div>
+          <button type="button" className="btn-primary !px-4 !py-2" disabled={room.isPending || Boolean(off)} onClick={() => room.mutate()}>Open project room</button>
+        </section>
 
         <div className="grid gap-4 md:grid-cols-2">
           <form className="panel p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate(true); }}>

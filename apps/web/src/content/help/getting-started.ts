@@ -17,7 +17,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     whenToUse: 'Start here on your first visit, or any time you want a refresher on how the platform fits together.',
     whoCanUse: 'Every signed-in user.',
     steps: [
-      'Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, My workspace, and at the bottom Help & training and Settings, which holds AI provider and Email integration) and, once you open a project, that project\'s own modules, grouped as Overview, Project, Reporting & insights, Reality capture, Engineering tools, AI assistant and My workspace.',
+      'Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, My workspace, and at the bottom Help & training and Settings, which holds AI provider and Email integration) and, once you open a project, that project\'s own modules, grouped as Overview, Project, Reporting & insights, Reality capture, Toolbox, AI assistant and My workspace.',
       'Browse this Help Centre by category on the left, or use the search box at the top to jump straight to an article.',
       'If you are new, read "Logging In", "Understanding Your Account", and "Navigating the Platform" next.',
     ],
@@ -123,7 +123,7 @@ export const gettingStartedArticles: HelpArticle[] = [
     category: 'getting-started',
     title: 'Navigating the platform',
     summary: 'How the left sidebar and top header work, on desktop and mobile.',
-    whatItDoes: 'The left sidebar is the main way to move around: company-wide sections when you\'re not inside a project, and that project\'s own modules once you are. Inside a project the sidebar is grouped: Overview; Project (Site drawings, Floor plans, Issues, QA/QC, RFIs, Snagging); Reporting & insights (Progress report, Reports, Risk, Calendar); Reality capture (BIM models, BuildLens captures, BuildLens timeline); Engineering tools (GIS preparation); AI assistant; and My workspace. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.',
+    whatItDoes: 'The left sidebar is the main way to move around: company-wide sections when you\'re not inside a project, and that project\'s own modules once you are. Inside a project the sidebar is grouped: Overview; Project (Site drawings, Floor plans, Issues, QA/QC, RFIs, Snagging); Reporting & insights (Progress report, Reports, Risk, Calendar); Reality capture (BIM models, BuildLens captures, BuildLens timeline); Toolbox (GIS preparation); AI assistant; and My workspace. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.',
     whoCanUse: 'Every signed-in user — which modules actually appear in a project depends on your access.',
     steps: [
       'On desktop, the sidebar is always visible on the left.',

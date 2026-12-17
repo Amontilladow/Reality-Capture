@@ -31,7 +31,8 @@ function make(opts: { rows?: unknown[][]; bypass?: unknown[]; canAccess?: boolea
     assertConfigured: jest.fn(() => { if (opts.configured === false) throw new ServiceUnavailableException('off'); }),
     createRoomToken: jest.fn(async () => 'jwt-token'), removeParticipant: jest.fn(async () => true), deleteRoom: jest.fn(async () => true),
   };
-  return { svc: new MeetingsService(db, access, livekit), db, access, livekit, statements };
+  const notifications: any = { create: jest.fn(async () => ({})) };
+  return { svc: new MeetingsService(db, access, livekit, notifications), db, access, livekit, notifications, statements };
 }
 
 describe('MeetingsService project authorization', () => {
@@ -223,5 +224,25 @@ describe('LivekitService', () => {
   it('rejects a webhook with a wrong signature', async () => {
     process.env.LIVEKIT_URL = 'wss://rtc.example.com'; process.env.LIVEKIT_API_KEY = 'devkey'; process.env.LIVEKIT_API_SECRET = 's'.repeat(40);
     await expect(new LivekitService().verifyWebhook('{"event":"room_finished"}', 'not-a-jwt')).rejects.toBeDefined();
+  });
+});
+
+describe('MeetingsService inviting colleagues', () => {
+  const other = '33333333-3333-4333-8333-333333333333';
+  const denied = '44444444-4444-4444-8444-444444444444';
+
+  it('notifies only people who can open the project, and reports the rest as skipped', async () => {
+    const r = make({ rows: [[meeting()], [{ id: other, companyRole: 'engineer' }, { id: denied, companyRole: 'engineer' }], [{ firstName: 'Sara', lastName: 'Khan' }], []] });
+    r.access.canAccessProject.mockImplementation(async (_c: string, uid: string) => uid !== denied);
+    const res = await r.svc.inviteMembers(MEMBER, 'm', [other, denied, MEMBER.id]);
+    expect(res).toEqual({ invited: 1, skippedUserIds: [denied] });
+    expect(r.notifications.create).toHaveBeenCalledTimes(1);
+    expect(r.notifications.create.mock.calls[0][1]).toMatchObject({ userId: other, resourceType: 'meeting', resourceId: 'm', type: 'meeting_invited' });
+  });
+
+  it('only the host or a manager may invite', async () => {
+    const r = make({ rows: [[meeting({ hostId: MANAGER.id })]] });
+    await expect(r.svc.inviteMembers(MEMBER, 'm', [other])).rejects.toBeInstanceOf(ForbiddenException);
+    expect(r.notifications.create).not.toHaveBeenCalled();
   });
 });

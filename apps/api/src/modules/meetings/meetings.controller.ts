@@ -5,7 +5,7 @@ import type { Request } from 'express';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { CreateInvitationDto, CreateMeetingDto, GuestJoinDto, JoinByCodeDto } from './dto/meetings.dto';
+import { CreateInvitationDto, InviteMembersDto, ProjectRoomDto, CreateMeetingDto, GuestJoinDto, JoinByCodeDto } from './dto/meetings.dto';
 import { LivekitService } from './livekit.service';
 import { MeetingsService } from './meetings.service';
 
@@ -29,6 +29,12 @@ export class MeetingsController {
     const okStatus = status && ['scheduled', 'live', 'ended', 'cancelled'].includes(status) ? status : undefined;
     const okProject = projectId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId) ? projectId : undefined;
     return { data: await this.svc.list(u, { projectId: okProject, status: okStatus, limit: limit ? Number(limit) || undefined : undefined }), error: null };
+  }
+
+  @Post('project-room')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async projectRoom(@CurrentUser() u: AuthenticatedUser, @Body() dto: ProjectRoomDto) {
+    return { data: await this.svc.projectRoom(u, dto.projectId), error: null };
   }
 
   @Post('join-by-code')
@@ -59,6 +65,12 @@ export class MeetingsController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async createInvitation(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateInvitationDto) {
     return { data: await this.svc.createInvitation(u, id, dto), error: null };
+  }
+
+  @Post(':id/invite-members')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async inviteMembers(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: InviteMembersDto) {
+    return { data: await this.svc.inviteMembers(u, id, dto.userIds), error: null };
   }
 
   @Delete(':id/invitations/:invitationId')
