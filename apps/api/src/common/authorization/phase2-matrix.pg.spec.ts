@@ -21,7 +21,7 @@ import { GlobalExceptionFilter } from '../filters/global-exception.filter';
 import { ProjectAccessService } from './project-access.service';
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 import { ProjectIdFormatGuard } from '../guards/project-id-format.guard';
-import { SessionFreshnessGuard } from '../guards/session-freshness.guard';
+import { SessionFreshnessGuard } from '../../modules/auth/session-freshness.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { ApiKeyAuthGuard } from '../guards/api-key-auth.guard';
 import { Roles, ROLES_KEY } from '../decorators/roles.decorator';

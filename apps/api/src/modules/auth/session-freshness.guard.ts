@@ -1,10 +1,10 @@
 import { Injectable, CanActivate, ExecutionContext, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { DatabaseService } from '../../database/database.service';
-import { ProjectAccessService } from '../authorization/project-access.service';
-import { SessionInvalidationService } from '../../modules/auth/session-invalidation.service';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { SessionInvalidationService } from './session-invalidation.service';
 
 export type SessionFreshnessMode = 'privileged' | 'all' | 'off';
 

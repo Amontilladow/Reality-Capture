@@ -71,7 +71,7 @@ import { TenancyGuard } from './common/guards/tenancy.guard';
 import { SubscriptionGuard } from './common/guards/subscription.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
-import { SessionFreshnessGuard } from './common/guards/session-freshness.guard';
+import { SessionFreshnessGuard } from './modules/auth/session-freshness.guard';
 import { SiteRoleRestrictionGuard } from './common/guards/site-role-restriction.guard';
 import { SubcontractorRfiAccessGuard } from './common/guards/subcontractor-rfi-access.guard';
 import { SectionSevenViewOnlyGuard } from './common/guards/section-seven-view-only.guard';
