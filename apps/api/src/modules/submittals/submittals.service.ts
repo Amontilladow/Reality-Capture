@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
@@ -14,7 +14,7 @@ export class SubmittalsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
-    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
   private async generateSubmittalNumber(companyId: string, projectId: string): Promise<string> {

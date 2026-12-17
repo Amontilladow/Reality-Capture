@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
@@ -60,7 +60,7 @@ export class RfisService {
     private readonly storage: StorageService,
     private readonly messaging: MessagingService,
     private readonly projectAuth: ProjectAuthorizationService,
-    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
   // Format: {ProjectCode}-{OrgCode}-RFI-{DisciplineCode}-{0001}, matching the

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority, type NotificationCategory } from '../notifications/notifications.service';
 
@@ -59,7 +59,7 @@ export class QaqcService {
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
   // Only NCR is risk-worthy (see risk.service.ts's RISK_WORTHY_NODE_TYPES);

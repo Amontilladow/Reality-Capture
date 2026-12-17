@@ -52,7 +52,7 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
     storage as unknown as StorageService,
     messaging as unknown as MessagingService,
     projectAuth,
-    risk && new RiskEntitySync(risk as unknown as RiskService),
+    risk ? new RiskEntitySync(risk as unknown as RiskService) : RiskEntitySync.disabled,
   );
   return { svc, calls, notifications, db };
 }
@@ -1023,6 +1023,7 @@ describe('RfisService', () => {
         storage as unknown as StorageService,
         {} as unknown as MessagingService,
         {} as unknown as ProjectAuthorizationService,
+        RiskEntitySync.disabled,
       );
       return { svc, query, getObjectSize, deleteIfExists };
     }
@@ -1115,6 +1116,7 @@ describe('RfisService', () => {
         storage as unknown as StorageService,
         {} as unknown as MessagingService,
         {} as unknown as ProjectAuthorizationService,
+        RiskEntitySync.disabled,
       );
       return { svc, query };
     }

@@ -1,4 +1,4 @@
-import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
@@ -23,7 +23,7 @@ export class SnaggingService {
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
   private async generateSnagNumber(companyId: string, projectId: string): Promise<string> {

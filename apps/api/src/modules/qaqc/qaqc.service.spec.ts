@@ -55,7 +55,7 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
     db as unknown as DatabaseService,
     notifications as unknown as NotificationsService,
     storage as unknown as StorageService,
-    withRisk ? new RiskEntitySync(risk as unknown as RiskService) : undefined,
+    withRisk ? new RiskEntitySync(risk as unknown as RiskService) : RiskEntitySync.disabled,
   );
   return { svc, calls, notifications, storage, risk, db };
 }

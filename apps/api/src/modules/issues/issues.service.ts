@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
@@ -40,14 +40,10 @@ export class IssuesService {
     private readonly aiClient: AiClientService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
-    // The collaborators below are always wired by IssuesModule; they are
-    // optional only so unit specs can build the service with the first
-    // four arguments. Without projectAuth/projectAccess the plain
-    // company-role and project_members checks apply.
-    @Optional() private readonly webhooks?: WebhooksService,
-    @Optional() private readonly projectAuth?: ProjectAuthorizationService,
-    @Optional() private readonly projectAccess?: ProjectAccessService,
+    private readonly riskSync: RiskEntitySync,
+    private readonly webhooks: WebhooksService,
+    private readonly projectAuth: ProjectAuthorizationService,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
 
   // ── Generate issue number ─────────────────────────────────────────────────
@@ -81,11 +77,7 @@ export class IssuesService {
   private async assertAssigneeIsProjectMember(companyId: string, projectId: string, assigneeId: string): Promise<void> {
     // Eligible = anyone the project-access policy admits to this project (all-projects roles, project
     // members, explicit grants), active only; see ProjectAccessService.listAssignableUsers().
-    const eligible = this.projectAccess
-      ? await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId)
-      : Boolean((await this.db.withTenant(companyId, sql => sql`
-          SELECT 1 FROM project_members WHERE project_id = ${projectId} AND user_id = ${assigneeId} AND company_id = ${companyId}
-        `))[0]);
+    const eligible = await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId);
     if (!eligible) {
       throw new BadRequestException({
         code: 'ASSIGNEE_NOT_PROJECT_MEMBER',
@@ -149,7 +141,7 @@ export class IssuesService {
       content: `Issue created: ${issueNumber}`,
     });
 
-    void this.webhooks?.emitEvent(companyId, 'issue.created', { issue });
+    void this.webhooks.emitEvent(companyId, 'issue.created', { issue });
 
     // Notify assignee if set
     if (dto.assignedTo && dto.assignedTo !== userId) {
@@ -431,7 +423,7 @@ export class IssuesService {
         fromValue: existing.status as string,
         toValue: dto.status,
       });
-      void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
+      void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
     }
@@ -660,7 +652,6 @@ export class IssuesService {
     if (weight >= COMPANY_ROLE_WEIGHT.engineering_manager) return true;
     if (ISSUE_OPERATIONAL_CLOSE_ROLES.includes(userRole)) return true;
     if (categoryCan(getOrgCategory(userRole as CompanyRole), 'issues_snags', 'close')) return true;
-    if (!this.projectAuth) return false;
     return this.projectAuth.hasProjectPermission(companyId, userRole, userId, projectId, 'manage_issues');
   }
 
@@ -969,7 +960,7 @@ export class IssuesService {
         category: 'issue', priority: toNotificationPriority(existing.priority as string | null), actionRequired: true,
       });
     }
-    void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
+    void this.webhooks.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
     await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
@@ -1021,7 +1012,7 @@ export class IssuesService {
         category: 'issue', priority: resolving ? 'normal' : toNotificationPriority(existing.priority as string | null), actionRequired: !resolving,
       });
     }
-    void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
+    void this.webhooks.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
     await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
@@ -1075,7 +1066,7 @@ export class IssuesService {
     });
 
     if (dto.status !== existing.status) {
-      void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
+      void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
     }

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { RiskService, RISK_WORTHY_NODE_TYPES } from './risk.service';
 import { errorMessage } from '../../common/exceptions/error-message';
 
@@ -11,15 +11,14 @@ export type RiskNodeType = typeof RISK_WORTHY_NODE_TYPES[number];
  *
  * Neither call may fail or slow down the write it follows beyond the awaited
  * recalculation: errors are logged and swallowed. `RiskEntitySync.disabled`
- * is the no-op instance services default to when built without the Risk
- * Engine (unit tests that construct a service directly).
+ * is a no-op instance for unit specs that build a service directly.
  */
 @Injectable()
 export class RiskEntitySync {
   static readonly disabled = new RiskEntitySync();
   private readonly logger = new Logger(RiskEntitySync.name);
 
-  constructor(@Optional() private readonly risk?: RiskService) {}
+  constructor(private readonly risk?: RiskService) {}
 
   async recalc(companyId: string, projectId: string, nodeType: RiskNodeType, entityId: string): Promise<void> {
     if (!this.risk) return;

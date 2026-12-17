@@ -3,6 +3,7 @@ import { SnaggingService } from './snagging.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { StorageService } from '../storage/storage.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 
 // The presigned PUT getAttachmentUploadUrl() hands out has no enforced size
 // limit; dto.sizeBytes there is only ever a declared value. Real
@@ -28,6 +29,7 @@ describe('SnaggingService attachment enforcement', () => {
         db as unknown as DatabaseService,
         {} as unknown as NotificationsService,
         storage as unknown as StorageService,
+        RiskEntitySync.disabled,
       );
       return { svc, getUploadUrl };
     }
@@ -94,6 +96,7 @@ describe('SnaggingService attachment enforcement', () => {
         db as unknown as DatabaseService,
         {} as unknown as NotificationsService,
         storage as unknown as StorageService,
+        RiskEntitySync.disabled,
       );
       return { svc, getObjectSize, deleteIfExists };
     }
@@ -151,6 +154,7 @@ describe('SnaggingService attachment enforcement', () => {
         db as unknown as DatabaseService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
       );
       return { svc, withTenant, findOneRow: wrongProject ? undefined : findOneRow };
     }
@@ -211,6 +215,7 @@ describe('SnaggingService attachment enforcement', () => {
         db as unknown as DatabaseService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
       );
       return { svc, withTenant };
     }
@@ -271,6 +276,7 @@ describe('SnaggingService create/update location project-scoping (H-1)', () => {
       db as unknown as DatabaseService,
       {} as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
     );
 
     await expect(svc.create(companyId, projectId, 'user-1', {
@@ -303,6 +309,7 @@ describe('SnaggingService create/update location project-scoping (H-1)', () => {
       db as unknown as DatabaseService,
       {} as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
     );
 
     await expect(svc.update(companyId, projectId, snagId, 'user-1', {

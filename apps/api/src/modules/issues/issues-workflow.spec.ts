@@ -6,6 +6,10 @@ import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
+import { webhooksStub } from '../../test-utils/webhooks-stub';
+import type { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 // Issue workflow directive: creator-only RESOLVED, automatic statuses, forward rules, role mapping.
 describe('Issue workflow', () => {
@@ -29,6 +33,11 @@ describe('Issue workflow', () => {
       {} as unknown as AiClientService,
       notifications as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
+      webhooksStub(),
+      // No project-level manage_issues grants in these scenarios.
+      { hasProjectPermission: async () => false } as unknown as ProjectAuthorizationService,
+      projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
     );
     return { svc, calls, notifications };
   }

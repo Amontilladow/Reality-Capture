@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateQaInspectionDto } from './dto/create-qa-inspection.dto';
@@ -12,7 +12,7 @@ export class QaService {
 
   constructor(
     private readonly db: DatabaseService,
-    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
   private async generateInspectionNumber(companyId: string, projectId: string): Promise<string> {

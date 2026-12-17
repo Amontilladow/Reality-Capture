@@ -7,6 +7,9 @@ import type { AiClientService } from '../ai-client/ai-client.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { StorageService } from '../storage/storage.service';
 import type { CreateIssueDto } from './dto/create-issue.dto';
+import { RiskEntitySync } from '../risk/risk-side-effects';
+import { webhooksStub } from '../../test-utils/webhooks-stub';
+import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 describe('IssuesService view-state / screenshot behavior', () => {
   const companyId = 'company-1';
@@ -32,6 +35,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
       aiClient as unknown as AiClientService,
       notifications as unknown as NotificationsService,
       storage as unknown as StorageService,
+      RiskEntitySync.disabled,
+      webhooksStub(),
+      new ProjectAuthorizationService(db as unknown as DatabaseService),
+      projectAccessFromMembers(db as unknown as DatabaseService),
     );
   }
 
@@ -139,6 +146,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         aiClient as unknown as AiClientService,
         notifications as unknown as NotificationsService,
         storage as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(db as unknown as DatabaseService),
+        projectAccessFromMembers(db as unknown as DatabaseService),
       );
       return { svc, calls, ingestIssue };
     }
@@ -219,6 +230,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.create('company-1', 'project-1', 'user-1', baseCreateDto)).rejects.toThrow(BadRequestException);
@@ -239,6 +254,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         { ingestIssue: jest.fn() } as unknown as AiClientService,
         { create: jest.fn() } as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.create('company-1', 'project-1', 'user-1', baseCreateDto)).resolves.toMatchObject({ id: 'issue-1' });
@@ -256,6 +275,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.update('company-1', 'project-1', 'issue-1', 'user-1', { assignedTo: 'user-outsider' }))
@@ -289,6 +312,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         notifications as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       // Caller ('user-1') is the issue's current assignee.
@@ -328,6 +355,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         { create: jest.fn() } as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer', { toUserId: 'user-new' }))
@@ -347,6 +378,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       // Caller is neither the current assignee ('user-1') nor the creator, and holds no admin role.
@@ -373,6 +408,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         { create: jest.fn() } as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-admin', 'company_admin', { toUserId: 'user-new' }))
@@ -395,6 +434,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         { create: jest.fn() } as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-1', 'site_engineer', { toUserId: 'user-outsider' }))
@@ -422,6 +465,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.close('company-1', 'project-1', 'issue-1', 'user-admin', 'engineering_manager');
@@ -448,6 +495,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer'))
@@ -477,9 +528,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
-        undefined, // risk
-        undefined, // webhooks
+        RiskEntitySync.disabled,
+        webhooksStub(),
         new ProjectAuthorizationService(db),
+        projectAccessFromMembers(db),
       );
 
       // 'site_engineer' alone (no company-wide title) would normally be
@@ -519,9 +571,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
-        undefined, // risk
-        undefined, // webhooks
+        RiskEntitySync.disabled,
+        webhooksStub(),
         new ProjectAuthorizationService(db),
+        projectAccessFromMembers(db),
       );
 
       await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-surveyor', 'site_engineer'))
@@ -544,6 +597,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-admin', 'company_admin'))
@@ -569,6 +626,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-admin', 'company_admin'))
@@ -588,6 +649,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       // Even a non-approver caller doesn't get a 403 here; closing an
@@ -616,6 +681,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.forceStatus('company-1', 'project-1', 'issue-1', 'user-1', { status: 'reopened' });
@@ -643,6 +712,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.forceStatus('company-1', 'project-1', 'issue-1', 'user-admin', { status: 'closed' }))
@@ -668,6 +741,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.forceStatus('company-1', 'project-1', 'issue-1', 'user-admin', { status: 'closed' });
@@ -697,6 +774,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.bulkClose('company-1', 'project-1', 'user-admin', 'company_admin', { issueIds: ['issue-1', 'issue-2'] });
@@ -720,6 +801,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.bulkClose('company-1', 'project-1', 'user-admin', 'company_admin', { issueIds: ['issue-1', 'issue-2'] });
@@ -734,6 +819,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.bulkClose('company-1', 'project-1', 'user-1', 'site_engineer', { issueIds: ['issue-1', 'issue-2', 'issue-3'] });
@@ -756,6 +845,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.bulkClose('company-1', 'project-1', 'user-admin', 'company_admin', { issueIds: ['issue-1'] });
@@ -772,6 +865,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.bulkClose('company-1', 'project-1', 'user-admin', 'company_admin', { issueIds: ['issue-9'] });
@@ -796,6 +893,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
     }
 
@@ -842,6 +943,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.broadcastReminder('company-1', 'project-1', 'user-1', { message: 'Please update your issues' });
@@ -867,6 +972,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.userReminder('company-1', 'project-1', 'user-1', { userId: 'user-b', message: 'Reminder' });
@@ -891,6 +1000,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(makeProjectOkDb()),
+        projectAccessFromMembers(makeProjectOkDb()),
       );
       await expect(svc.getAttachmentUploadUrl('company-1', 'project-1', {
         filename: 'malware.exe', sizeBytes: 1000,
@@ -903,6 +1016,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(makeProjectOkDb()),
+        projectAccessFromMembers(makeProjectOkDb()),
       );
       await expect(svc.getAttachmentUploadUrl('company-1', 'project-1', {
         filename: 'report.pdf', sizeBytes: 6 * 1024 * 1024,
@@ -917,6 +1034,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         { generateKey, getUploadUrl } as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(makeProjectOkDb()),
+        projectAccessFromMembers(makeProjectOkDb()),
       );
 
       const result = await svc.getAttachmentUploadUrl('company-1', 'project-1', { filename: 'report.pdf', sizeBytes: 1024 });
@@ -947,6 +1068,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         { getObjectSize } as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await svc.addAttachment('company-1', 'project-1', 'issue-1', 'user-1', {
@@ -975,6 +1100,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         { getObjectSize } as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
       await svc.addAttachment('company-1', 'project-1', 'issue-1', 'user-1', {
@@ -995,6 +1124,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         { getObjectSize, deleteIfExists } as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(db as unknown as DatabaseService),
+        projectAccessFromMembers(db as unknown as DatabaseService),
       );
 
       await expect(svc.addAttachment('company-1', 'project-1', 'issue-1', 'user-1', {
@@ -1012,6 +1145,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         { getObjectSize } as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(db as unknown as DatabaseService),
+        projectAccessFromMembers(db as unknown as DatabaseService),
       );
 
       await expect(svc.addAttachment('company-1', 'project-1', 'someone-elses-issue', 'user-1', {
@@ -1037,6 +1174,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
           {} as unknown as AiClientService,
           {} as unknown as NotificationsService,
           { getReadUrl } as unknown as StorageService,
+          RiskEntitySync.disabled,
+          webhooksStub(),
+          new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+          projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
         );
 
         const result = await svc.getActivities('company-1', 'project-1', 'issue-1');
@@ -1058,6 +1199,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
           {} as unknown as AiClientService,
           {} as unknown as NotificationsService,
           { getReadUrl } as unknown as StorageService,
+          RiskEntitySync.disabled,
+          webhooksStub(),
+          new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+          projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
         );
 
         const result = await svc.getActivities('company-1', 'project-1', 'issue-1');
@@ -1109,6 +1254,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         { create: jest.fn() } as unknown as NotificationsService,
         storage as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(db),
+        projectAccessFromMembers(db),
       );
     }
 
@@ -1203,6 +1352,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         notifications as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
       return { svc, calls, notifications };
     }
@@ -1257,6 +1410,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService(db as unknown as DatabaseService),
+        projectAccessFromMembers(db as unknown as DatabaseService),
       );
       jest.spyOn(svc, 'findOne').mockResolvedValue(issueRow as never);
       return { svc, db };
@@ -1301,6 +1458,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       const result = await svc.listPendingReminders('company-1', 'project-1', 'issue-1');
@@ -1315,6 +1476,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.cancelScheduledReminder('company-1', 'project-1', 'issue-1', 'reminder-1')).rejects.toThrow(NotFoundException);
@@ -1328,6 +1493,10 @@ describe('IssuesService view-state / screenshot behavior', () => {
         {} as unknown as AiClientService,
         {} as unknown as NotificationsService,
         {} as unknown as StorageService,
+        RiskEntitySync.disabled,
+        webhooksStub(),
+        new ProjectAuthorizationService({ withTenant } as unknown as DatabaseService),
+        projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
       await expect(svc.cancelScheduledReminder('company-1', 'project-1', 'issue-1', 'reminder-1')).resolves.toEqual({ message: 'Scheduled reminder cancelled.' });
@@ -1355,6 +1524,10 @@ describe('IssuesService create/update cross-resource project-scoping (H-1)', () 
       { ingestIssue: jest.fn() } as unknown as AiClientService,
       { create: jest.fn() } as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
+      webhooksStub(),
+      new ProjectAuthorizationService(db as unknown as DatabaseService),
+      projectAccessFromMembers(db as unknown as DatabaseService),
     );
   }
 
