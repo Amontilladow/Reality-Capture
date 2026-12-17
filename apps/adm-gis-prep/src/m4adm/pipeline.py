@@ -118,7 +118,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
     proposals_out: list = []
     mapping_decisions: list = []
     crs_summary = "not evaluated"
-    readable = copy
+    readable: Path | None = copy
     conversion: dict | None = None
     conv = DWGConverter.from_env()
     if ident.format == "DWG":

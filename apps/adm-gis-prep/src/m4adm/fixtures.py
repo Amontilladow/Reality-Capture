@@ -42,7 +42,7 @@ def new_doc(manifest: Manifest, categories: tuple[str, ...] = ("plot", "roads", 
         for i, tag in enumerate(block.insert_order):      # official template order
             b.add_attdef(tag, (0, -0.5 * (i + 1)), dxfattribs={"height": 0.3})
     tb = doc.blocks.new(TITLE_BLOCK)
-    for i, f in enumerate(manifest.title_block["fields"]):
+    for i, f in enumerate(manifest.required_title_block()["fields"]):
         tb.add_attdef(f["tag"], (0, -0.5 * (i + 1)), dxfattribs={"height": 0.3})
     return doc
 

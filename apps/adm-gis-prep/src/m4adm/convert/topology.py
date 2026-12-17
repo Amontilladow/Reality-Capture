@@ -65,15 +65,15 @@ def extend_windows(feats: list[GeneratedFeature], max_extend: float = 0.6) -> in
     for f in feats:
         if f.layer != "Window" or not f.exported:
             continue
-        near = [r for r in rooms if r.poly.distance(f.poly) <= max_extend]
+        near = [r for r in rooms if r.shape.distance(f.shape) <= max_extend]
         if not near:
             f.reasons.append(f"no room boundary within {max_extend} m: the window touches no space - review")
             continue
-        room = min(near, key=lambda r: r.poly.distance(f.poly))
+        room = min(near, key=lambda r: r.shape.distance(f.shape))
         changed = False
-        gap = room.poly.distance(f.poly)
+        gap = room.shape.distance(f.shape)
         if gap >= 1e-6:
-            poly = _extend_to(f.poly, room.poly.exterior, max_extend)
+            poly = _extend_to(f.shape, room.shape.exterior, max_extend)
             if poly is None:
                 f.reasons.append("room-side edge could not be extended to the room boundary - review")
                 continue
@@ -81,10 +81,10 @@ def extend_windows(feats: list[GeneratedFeature], max_extend: float = 0.6) -> in
             f.reasons.append(f"extended {gap:.3f} m to the boundary of {room.id} so it touches the space")
             changed = True
         if floor is not None:
-            out_gap = floor.poly.exterior.distance(f.poly)
-            if 1e-6 <= out_gap <= max_extend and len([r for r in rooms if r.poly.distance(f.poly) < 1e-6]) < 2:
-                poly = _extend_to(f.poly, floor.poly.exterior, max_extend)
-                if poly is not None and not any(poly.intersection(r.poly).area > 1e-6 for r in rooms):
+            out_gap = floor.shape.exterior.distance(f.shape)
+            if 1e-6 <= out_gap <= max_extend and len([r for r in rooms if r.shape.distance(f.shape) < 1e-6]) < 2:
+                poly = _extend_to(f.shape, floor.shape.exterior, max_extend)
+                if poly is not None and not any(poly.intersection(r.shape).area > 1e-6 for r in rooms):
                     f.poly = poly
                     f.reasons.append(f"extended {out_gap:.3f} m to the floor outline so it spans the wall")
                     changed = True
@@ -97,11 +97,11 @@ def extend_windows(feats: list[GeneratedFeature], max_extend: float = 0.6) -> in
 def snap_vertices(feats: list[GeneratedFeature], snap: float = 0.03) -> int:
     rooms = _rooms(feats) + [f for f in feats if f.exported and f.layer in ("Floor", "Unit", "BuildingOutline")]
     moved = 0
-    room_vertices = [(x, y) for r in rooms for x, y in r.poly.exterior.coords[:-1]]
+    room_vertices = [(x, y) for r in rooms for x, y in r.shape.exterior.coords[:-1]]
     for f in feats:
         if f.layer not in ("Door", "Window") or not f.exported:
             continue
-        coords = list(f.poly.exterior.coords)[:-1]
+        coords = list(f.shape.exterior.coords)[:-1]
         changed = False
         for k, (x, y) in enumerate(coords):
             best = min(room_vertices, key=lambda v: (v[0] - x) ** 2 + (v[1] - y) ** 2, default=None)
@@ -110,9 +110,9 @@ def snap_vertices(feats: list[GeneratedFeature], snap: float = 0.03) -> int:
                 changed = True
                 continue
             for r in rooms:
-                d = r.poly.exterior.distance(Point(x, y))
+                d = r.shape.exterior.distance(Point(x, y))
                 if 1e-9 < d <= snap:
-                    p = r.poly.exterior.interpolate(r.poly.exterior.project(Point(x, y)))
+                    p = r.shape.exterior.interpolate(r.shape.exterior.project(Point(x, y)))
                     coords[k] = (p.x, p.y)
                     changed = True
                     break
@@ -147,7 +147,7 @@ def cluster_vertices(feats: list[GeneratedFeature], tol: float = 0.015) -> int:
     from shapely import STRtree
 
     polys = [f for f in feats if f.exported and f.layer in SNAP_LAYERS]
-    verts = [(f, k, (x, y)) for f in polys for k, (x, y) in enumerate(f.poly.exterior.coords[:-1])]
+    verts = [(f, k, (x, y)) for f in polys for k, (x, y) in enumerate(f.shape.exterior.coords[:-1])]
     pts = [Point(v[2]) for v in verts]
     tree = STRtree(pts)
     target: dict[int, tuple[float, float]] = {}
@@ -163,7 +163,7 @@ def cluster_vertices(feats: list[GeneratedFeature], tol: float = 0.015) -> int:
     moved = 0
     by_feat: dict[str, list] = {}
     for i, (f, k, p) in enumerate(verts):
-        by_feat.setdefault(f.id, list(f.poly.exterior.coords)[:-1])
+        by_feat.setdefault(f.id, list(f.shape.exterior.coords)[:-1])
         if i in target and target[i] != p:
             by_feat[f.id][k] = target[i]
             moved += 1
@@ -179,12 +179,12 @@ def cluster_vertices(feats: list[GeneratedFeature], tol: float = 0.015) -> int:
 def insert_shared_vertices(feats: list[GeneratedFeature], tol: float = 1e-4) -> int:
     """Insert a vertex in an edge wherever another generated polygon has a vertex on it. Returns vertices added."""
     polys = [f for f in feats if f.exported and f.layer in SNAP_LAYERS]
-    all_vertices = [(f.id, (x, y)) for f in polys for x, y in f.poly.exterior.coords[:-1]]
+    all_vertices = [(f.id, (x, y)) for f in polys for x, y in f.shape.exterior.coords[:-1]]
     added = 0
     for f in polys:
-        ring = list(f.poly.exterior.coords)[:-1]
+        ring = list(f.shape.exterior.coords)[:-1]
         others = [v for fid, v in all_vertices if fid != f.id]
-        x0, y0, x1, y1 = f.poly.bounds
+        x0, y0, x1, y1 = f.shape.bounds
         others = [v for v in others if x0 - tol <= v[0] <= x1 + tol and y0 - tol <= v[1] <= y1 + tol]
         if not others:
             continue
@@ -214,22 +214,22 @@ def copy_outline_to_roof(feats: list[GeneratedFeature]) -> None:
     outline = next((f for f in feats if f.layer == "BuildingOutline" and f.exported), None)
     for f in feats:
         if f.layer == "BuildingRoof" and f.exported and outline is not None:
-            f.poly = outline.poly
+            f.poly = outline.shape
 
 
 def clip_openings(feats: list[GeneratedFeature]) -> int:
     """Doors and windows must not overlap rooms: the part inside a room is cut away (the room keeps its outline)."""
     from shapely.ops import unary_union
 
-    rooms = unary_union([r.poly for r in _rooms(feats)])
+    rooms = unary_union([r.shape for r in _rooms(feats)])
     clipped = 0
     for f in feats:
         if f.layer not in ("Door", "Window") or not f.exported:
             continue
-        inter = f.poly.intersection(rooms).area
+        inter = f.shape.intersection(rooms).area
         if inter <= 1e-6:
             continue
-        rest = f.poly.difference(rooms)
+        rest = f.shape.difference(rooms)
         parts = [g for g in getattr(rest, "geoms", [rest]) if isinstance(g, Polygon) and g.area > 0]
         kept = max(parts, key=lambda g: g.area).simplify(1e-5) if parts else None
         if kept is None or not kept.is_valid or kept.area < MIN_OPENING_AREA:
@@ -252,7 +252,7 @@ def drop_orphan_doors(feats: list[GeneratedFeature]) -> int:
     for f in feats:
         if f.layer != "Door" or not f.exported:
             continue
-        n = sum(1 for r in rooms if r.poly.distance(f.poly) < 0.05)
+        n = sum(1 for r in rooms if r.shape.distance(f.shape) < 0.05)
         if n >= 2 or (n == 1 and f.source_handles):
             continue
         f.status = NOT_GENERATED

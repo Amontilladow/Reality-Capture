@@ -111,7 +111,7 @@ def _convert_in_workspace(source: Path, settings: ConversionSettings, manifest: 
     ident = identify(copy)
     blockers: list[str] = []
     result_rows: dict[str, object] = {}
-    readable = copy
+    readable: Path | None = copy
     if ident.format == "DWG":
         conv = DWGConverter.from_env()
         if conv.status() == STATUS_UNAVAILABLE:
@@ -192,6 +192,7 @@ def _convert_in_workspace(source: Path, settings: ConversionSettings, manifest: 
         georeferenced = geo.status == georef_mod.APPLIED
         target_feats = feats
         if georeferenced:                     # the preview and features.json stay in local metres
+            assert geo.similarity is not None, "an applied georeference carries its fitted similarity"
             params = geo.similarity.affine_params()
             target_feats = [replace(f, poly=affine_transform(f.poly, params)) if f.poly is not None else f
                             for f in feats]

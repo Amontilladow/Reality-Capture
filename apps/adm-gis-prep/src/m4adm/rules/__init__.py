@@ -200,6 +200,18 @@ class Manifest(BaseModel):
         return self
 
     # ------------------------------------------------------------------ lookups
+    def required_title_block(self) -> dict[str, Any]:
+        """The single title block of a profile that has one (SDD); a clear error for one that does not."""
+        if self.title_block is None:
+            raise ValueError(f"profile {self.profile!r} defines no title_block")
+        return self.title_block
+
+    def required_title_blocks(self) -> dict[str, Any]:
+        """The title-block set of a profile that has one (BDMS); a clear error for one that does not."""
+        if self.title_blocks is None:
+            raise ValueError(f"profile {self.profile!r} defines no title_blocks")
+        return self.title_blocks
+
     @property
     def version(self) -> str:
         return str(self.spec["version"])

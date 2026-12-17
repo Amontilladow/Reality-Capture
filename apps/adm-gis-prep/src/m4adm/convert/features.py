@@ -58,6 +58,13 @@ class GeneratedFeature:
     def exported(self) -> bool:
         return self.status in EXPORTED_STATUSES and self.poly is not None
 
+    @property
+    def shape(self) -> Polygon:
+        """The polygon of a feature known to have one (every exported feature does)."""
+        if self.poly is None:
+            raise ValueError(f"feature {self.id} has no polygon")
+        return self.poly
+
     def as_dict(self) -> dict:
         return {
             "id": self.id, "layer": self.layer, "status": self.status, "reasons": self.reasons,

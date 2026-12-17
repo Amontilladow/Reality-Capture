@@ -101,7 +101,7 @@ def run_bdms_checks(records: list[EntityRecord], target: dict[str, str | None], 
 
 
 def _title_blocks(records, target, manifest: Manifest, stem: str, col: Collector) -> None:
-    cfg = manifest.title_blocks
+    cfg = manifest.required_title_blocks()
     on_title = [r for r in records if target.get(r.handle) == cfg["layer"] and r.dxftype == "INSERT"]
     for name in cfg["required"]:
         found = [r for r in on_title if (r.block_name or "").lower() == name.lower()]

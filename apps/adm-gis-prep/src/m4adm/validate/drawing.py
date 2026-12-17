@@ -194,7 +194,7 @@ def check_entity_roles(records: list[EntityRecord], target: dict[str, str | None
 
 
 def check_title(records: list[EntityRecord], target: dict[str, str | None], col: Collector) -> None:
-    tb = col.manifest.title_block
+    tb = col.manifest.required_title_block()
     tags = {f["tag"].upper() for f in tb["fields"]}
     candidates = [r for r in records if target.get(r.handle) == tb["layer"] and r.dxftype == "INSERT"
                   and tags & set(r.attribs_upper)]
