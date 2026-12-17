@@ -1,7 +1,8 @@
 import { Controller, Get, Post, Delete, Body, Param, Query, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { QaqcService, type QaqcRecordType } from './qaqc.service';
+import type { QaqcRecordType } from '@engineeringos/types';
+import { QaqcService } from './qaqc.service';
 import { CreateQaqcRecordDto } from './dto/create-qaqc-record.dto';
 import { RespondQaqcRecordDto } from './dto/respond-qaqc-record.dto';
 import { ConfirmQaqcRecordDto } from './dto/confirm-qaqc-record.dto';

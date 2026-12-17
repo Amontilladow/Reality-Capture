@@ -1,12 +1,9 @@
 import { apiGet, apiPatch, apiDelete, apiPost, apiDownloadPost } from './api';
-import type { RiskMatrixLevel, RiskDriver } from '@engineeringos/types';
-export { RISK_DRIVERS, RISK_DRIVER_LABELS, type RiskMatrixLevel, type RiskDriver } from '@engineeringos/types';
-
-export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
-export type RiskConfidenceLevel = 'HIGH' | 'MODERATE' | 'LOW';
-export type RiskTrend = 'NEW' | 'INCREASING' | 'STABLE' | 'DECREASING';
-// MONITORING/ACCEPTED/ESCALATED: see @engineeringos/types' identical comment on RiskStatus.
-export type RiskStatus = 'DETECTED' | 'ACTIVE' | 'MITIGATION_IN_PROGRESS' | 'MONITORING' | 'ACCEPTED' | 'ESCALATED' | 'RESOLVED' | 'CLOSED';
+import type { RiskMatrixLevel, RiskDriver, RiskLevel, RiskConfidenceLevel, RiskTrend, RiskStatus } from '@engineeringos/types';
+export {
+  RISK_DRIVERS, RISK_DRIVER_LABELS,
+  type RiskMatrixLevel, type RiskDriver, type RiskLevel, type RiskConfidenceLevel, type RiskTrend, type RiskStatus,
+} from '@engineeringos/types';
 
 export interface Risk {
   id: string;

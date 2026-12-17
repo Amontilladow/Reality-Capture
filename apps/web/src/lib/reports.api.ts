@@ -1,4 +1,5 @@
 import { apiGet } from './api';
+import type { QaqcRecordType } from '@engineeringos/types';
 
 // KPI dashboard payload for the project Reports page; built server-side by
 // GET /projects/:projectId/reports/kpis (backend ticket, built in parallel).
@@ -93,7 +94,7 @@ export interface ReportQaqcSummary {
 
 export interface ReportOpenQaqcRecord {
   id: string;
-  recordType: 'ncr' | 'sor' | 'wir' | 'mir';
+  recordType: QaqcRecordType;
   recordNumber?: string;
   subject: string;
   status: string;

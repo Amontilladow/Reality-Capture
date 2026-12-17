@@ -27,3 +27,4 @@ export * from './site-drawing.types';
 export * from './gis-prep.types';
 export * from './notification.types';
 export * from './qaqc-roles';
+export * from './mail.types';

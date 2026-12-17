@@ -20,14 +20,12 @@ import type { ConfirmQaqcRecordDto } from './dto/confirm-qaqc-record.dto';
 import type { QaqcAttachmentUploadUrlDto } from './dto/qaqc-attachment-upload-url.dto';
 import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
-import type { PaginationQuery } from '@engineeringos/types';
-import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
+import type { PaginationQuery, QaqcRecordType } from '@engineeringos/types';
+import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
-export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
-const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
 
 // NCR/SOR and WIR/MIR run the two-step close with the issuer/responder
 // roles SWAPPED, not the same roles for every type:

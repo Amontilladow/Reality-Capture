@@ -1,4 +1,5 @@
 import { createElement as h } from 'react';
+import type { QaqcRecordType } from '@engineeringos/types';
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, OK, registerBrandFonts } from '../../common/pdf/brand';
 
 // @react-pdf/renderer is ESM-only; this API compiles to CommonJS, so it is
@@ -9,7 +10,7 @@ import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, OK, registerBr
 // Brand colors and font registration: see common/pdf/brand.ts, the single
 // source of truth every PDF template in this app shares.
 
-const RECORD_TYPE_TITLE: Record<'ncr' | 'sor' | 'wir' | 'mir', string> = {
+const RECORD_TYPE_TITLE: Record<QaqcRecordType, string> = {
   ncr: 'NON-CONFORMANCE REPORT',
   sor: 'SITE OBSERVATION REPORT',
   wir: 'WORK INSPECTION REQUEST',
@@ -32,7 +33,7 @@ const STATUS_DISPLAY: Record<string, string> = {
 
 export interface QaqcPdfData {
   recordNumber: string;
-  recordType: 'ncr' | 'sor' | 'wir' | 'mir';
+  recordType: QaqcRecordType;
   status: string;
   priority: string;
   subject: string;

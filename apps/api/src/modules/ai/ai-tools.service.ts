@@ -10,6 +10,7 @@ import { DrawingsService } from '../drawings/drawings.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { QaqcService } from '../qaqc/qaqc.service';
+import type { QaqcRecordType } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
 import { QaService } from '../qa/qa.service';
@@ -125,7 +126,7 @@ export class AiToolsService {
 
   private async openQaqcRecords(
     ctx: AssistantContext,
-    recordType: 'ncr' | 'sor' | 'wir' | 'mir',
+    recordType: QaqcRecordType,
     tool: string,
     limit: number,
   ): Promise<ToolResult> {

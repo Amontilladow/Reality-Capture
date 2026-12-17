@@ -1,7 +1,8 @@
 import { http, apiGet, apiPost, apiPatch, apiDelete, apiDownload } from './api';
 import type { ApiResponse } from '@engineeringos/types';
 
-export type MailFolderRole = 'inbox' | 'sent' | 'drafts' | 'trash' | 'spam' | 'archive' | 'starred' | 'other';
+import type { MailFolderRole } from '@engineeringos/types';
+export type { MailFolderRole };
 export interface MailAccount { id: string; provider: 'microsoft' | 'imap'; email: string; label: string | null; status: 'connected' | 'authorization_required' | 'error'; lastUsedAt: string | null; createdAt: string }
 export interface MailFolder { id: string; name: string; role: MailFolderRole; unread: number; total: number }
 export interface MailAddress { name?: string; address: string }

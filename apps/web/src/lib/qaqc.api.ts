@@ -2,7 +2,8 @@ import axios from 'axios';
 import type { RfiDiscipline, RfiDocumentType } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './api';
 
-export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
+import type { QaqcRecordType } from '@engineeringos/types';
+export type { QaqcRecordType };
 export type QaqcPriority = 'critical' | 'high' | 'medium' | 'low';
 // Two-step close: 'open' (issued, awaiting a response) -> 'pending_confirmation'
 // (responded, awaiting QAQC's confirmation) -> 'closed' (QAQC confirmed,

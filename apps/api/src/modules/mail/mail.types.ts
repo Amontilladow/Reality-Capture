@@ -1,6 +1,7 @@
 export type MailProviderKind = 'microsoft' | 'imap';
 
-export type MailFolderRole = 'inbox' | 'sent' | 'drafts' | 'trash' | 'spam' | 'archive' | 'starred' | 'other';
+import type { MailFolderRole } from '@engineeringos/types';
+export type { MailFolderRole };
 
 export interface MailFolder {
   id: string;

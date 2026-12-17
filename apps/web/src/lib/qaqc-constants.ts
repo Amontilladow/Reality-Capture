@@ -2,7 +2,7 @@ import type { QaqcPriority, QaqcStatus, QaqcRecordType } from './qaqc.api';
 import { TONE_CLASS, PRIORITY_TONE, type StatusTone } from './status-tone';
 import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 
-export const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
+export { QAQC_RECORD_TYPES } from '@engineeringos/types';
 
 export const QAQC_PRIORITIES: QaqcPriority[] = ['critical', 'high', 'medium', 'low'];
 
