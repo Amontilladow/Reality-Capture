@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { createApiClient } from './api-client.js';
 
 // Phase 2 (session invalidation): the API now answers 401 TOKEN_STALE to an access token issued before a
 // role change or deactivation. This proves the desktop agent client's behaviour against a local stub
@@ -48,7 +49,6 @@ async function client() {
   refreshCalls = 0; ingestCalls = 0;
   const cfg = { serverUrl: base, accessToken: 'access-old', refreshToken: 'refresh-1', deviceId: 'd', screenshotIntervalMinutes: 5, idleThresholdSeconds: 60 };
   writeFileSync(join(dir, 'config.json'), JSON.stringify(cfg));
-  const { createApiClient } = await import('./api-client.js');
   return createApiClient(cfg);
 }
 

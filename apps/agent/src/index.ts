@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import axios from 'axios';
 import { enroll } from './enroll.js';
-import { loadConfig, QUEUE_PATH, isPrivateModeOn, setPrivateMode } from './config.js';
+import { loadConfig, queuePath, isPrivateModeOn, setPrivateMode } from './config.js';
 import { createApiClient } from './api-client.js';
 import { ActivityTracker } from './activity-tracker.js';
 import { flushQueue } from './flush.js';
@@ -39,12 +39,12 @@ async function runStart(): Promise<void> {
 
   const sampleTimer = setInterval(() => {
     tracker.sample(getActiveApplicationName, getIdleSeconds, () => new Date().toISOString(), isPrivateModeOn, getWindowTitle)
-      .then((closed) => { if (closed) enqueueActivity(QUEUE_PATH, toIngestItem(closed, config.deviceId)); })
+      .then((closed) => { if (closed) enqueueActivity(queuePath(), toIngestItem(closed, config.deviceId)); })
       .catch((err: Error) => console.warn('Activity sample failed:', err.message));
   }, SAMPLE_INTERVAL_MS);
 
   const flushTimer = setInterval(() => {
-    flushQueue(QUEUE_PATH, items => client.ingestActivities(items))
+    flushQueue(queuePath(), items => client.ingestActivities(items))
       .then((result) => {
         if (result) console.log(`Flushed activity: ${result.inserted} inserted, ${result.duplicates} duplicate, ${result.rejected} rejected.`);
       })
@@ -77,8 +77,8 @@ async function runStart(): Promise<void> {
     clearInterval(flushTimer);
     clearInterval(screenshotTimer);
     const closed = tracker.closeCurrent();
-    if (closed) enqueueActivity(QUEUE_PATH, toIngestItem(closed, config.deviceId));
-    flushQueue(QUEUE_PATH, items => client.ingestActivities(items))
+    if (closed) enqueueActivity(queuePath(), toIngestItem(closed, config.deviceId));
+    flushQueue(queuePath(), items => client.ingestActivities(items))
       .catch((err: Error) => console.warn('Final flush on shutdown failed (queued locally, will retry on next start):', err.message))
       .finally(() => process.exit(0));
   };
