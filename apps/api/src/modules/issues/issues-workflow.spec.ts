@@ -47,11 +47,26 @@ describe('Issue workflow', () => {
   });
 
   describe('automatic UNDER REVIEW', () => {
+    const opened = (fromStatus: string) => build(base, t => (t.includes("SET status = 'under_review'") ? [{ fromStatus }] : undefined));
+    const activities = (calls: Array<{ text: string; values: unknown[] }>) => calls.filter(c => c.text.includes('INSERT INTO issue_activities'));
+
     it('moves to under_review and logs when the assignee opens it', async () => {
-      const { svc, calls } = build(base, t => (t.includes("SET status = 'under_review'") ? [{ status: 'under_review' }] : undefined));
+      const { svc, calls } = opened('open');
       expect(await svc.markOpenedByAssignee('c', 'p', 'i1', 'assignee')).toBe(true);
-      const types = calls.filter(c => c.text.includes('INSERT INTO issue_activities')).map(c => c.values[2]);
-      expect(types).toEqual(['first_opened', 'status_change']);
+      expect(activities(calls).map(c => c.values[2])).toEqual(['first_opened', 'status_change']);
+    });
+    it('records the status the issue actually left, not always "open"', async () => {
+      const { svc, calls } = opened('assigned');
+      await svc.markOpenedByAssignee('c', 'p', 'i1', 'assignee');
+      const change = activities(calls).find(c => c.values[2] === 'status_change')!;
+      expect(change.values).toContain('assigned');
+      expect(change.values).not.toContain('open');
+    });
+    it('does not log first_opened again for a reopened issue', async () => {
+      const { svc, calls } = opened('reopened');
+      await svc.markOpenedByAssignee('c', 'p', 'i1', 'assignee');
+      expect(activities(calls).map(c => c.values[2])).toEqual(['status_change']);
+      expect(activities(calls)[0].values).toContain('reopened');
     });
     it('does nothing (no logs) when the conditional update matches no row, e.g. non-assignee or refresh', async () => {
       const { svc, calls } = build(base, t => (t.includes("SET status = 'under_review'") ? [] : undefined));

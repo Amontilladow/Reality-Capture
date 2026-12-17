@@ -983,20 +983,30 @@ export class IssuesService {
   // Called when someone opens the issue DETAIL (never from a list). Only the current assignee triggers it, and the
   // single conditional UPDATE means a refresh, a second tab or a re-open can never log the transition twice.
   async markOpenedByAssignee(companyId: string, projectId: string, issueId: string, viewerId: string): Promise<boolean> {
-    const moved = await this.db.withTenant(companyId, async (sql) => {
+    // The audit trail needs the status the issue actually left (open, assigned or reopened),
+    // so it is read in the same statement, under the row lock the UPDATE takes.
+    const fromStatus = await this.db.withTenant(companyId, async (sql) => {
       const [row] = await sql`
-        UPDATE issues SET status = 'under_review', updated_at = NOW()
-        WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
-          AND assigned_to = ${viewerId}::uuid
-          AND status IN ('open', 'assigned', 'reopened')
-        RETURNING status
+        WITH prev AS (
+          SELECT id, status FROM issues
+          WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
+            AND assigned_to = ${viewerId}::uuid
+            AND status IN ('open', 'assigned', 'reopened')
+          FOR UPDATE
+        )
+        UPDATE issues i SET status = 'under_review', updated_at = NOW()
+        FROM prev WHERE i.id = prev.id
+        RETURNING prev.status AS from_status
       `;
-      return row ? true : false;
+      return row ? (row.fromStatus as string) : null;
     });
-    if (!moved) return false;
-    await this.addActivity(companyId, projectId, issueId, viewerId, { activityType: 'first_opened' });
+    if (!fromStatus) return false;
+    // A reopened issue has been opened before; only the first open is recorded as such.
+    if (fromStatus !== 'reopened') {
+      await this.addActivity(companyId, projectId, issueId, viewerId, { activityType: 'first_opened' });
+    }
     await this.addActivity(companyId, projectId, issueId, viewerId, {
-      activityType: 'status_change', fromValue: 'open', toValue: 'under_review',
+      activityType: 'status_change', fromValue: fromStatus, toValue: 'under_review',
       content: 'Moved to Under Review automatically when the assignee opened the issue.',
     });
     await this.triggerRiskRecalc(companyId, projectId, issueId);
