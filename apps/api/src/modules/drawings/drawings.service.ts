@@ -8,6 +8,7 @@ import type { CreateDrawingDto } from './dto/create-drawing.dto';
 import type { LinkCaptureToDrawingDto } from './dto/link-capture.dto';
 import type { CreatePinDto } from './dto/create-pin.dto';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -67,7 +68,7 @@ export class DrawingsService {
   }
 
   async getUploadUrl(companyId: string, projectId: string, filename: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (!DRAWING_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: PDF.`);
@@ -78,7 +79,7 @@ export class DrawingsService {
   }
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateDrawingDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Real post-upload size enforcement: this endpoint never had a
     // client-declared size to check in the first place (getUploadUrl()
@@ -429,13 +430,4 @@ export class DrawingsService {
     if (!row) throw new NotFoundException('Capture not found.');
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // this controller has no @RequireProjectPermission gate either, and
-  // getUploadUrl/create both take a client-supplied projectId.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

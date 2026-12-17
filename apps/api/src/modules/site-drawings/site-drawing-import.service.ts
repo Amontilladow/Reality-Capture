@@ -12,6 +12,7 @@ import { claimDrawingNumber } from './drawing-number';
 import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 import type { ResolveReviewDto } from './dto/resolve-review.dto';
 import type { SplitAsNewDrawingDto } from './dto/split-as-new-drawing.dto';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 const BATCH_MAX_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB: "hundreds of PDF drawings" in one archive
 const BATCH_ALLOWED_EXTENSIONS = new Set(['zip', 'rar', 'pdf']);
@@ -69,7 +70,7 @@ export class SiteDrawingImportService {
   ) {}
 
   async getUploadUrl(companyId: string, projectId: string, filename: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (!BATCH_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: ZIP, RAR, PDF.`);
@@ -81,7 +82,7 @@ export class SiteDrawingImportService {
   }
 
   async createBatch(companyId: string, projectId: string, userId: string, input: { storageKey: string; originalFilename: string; sourceSystem: DocSource }): Promise<SiteDrawingImportBatch> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(input.storageKey, companyId, projectId, ['documents']);
@@ -284,12 +285,6 @@ export class SiteDrawingImportService {
     });
   }
 
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }
 
 interface ImportBatchRow {

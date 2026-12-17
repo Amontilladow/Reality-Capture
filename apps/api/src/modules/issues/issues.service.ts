@@ -30,6 +30,7 @@ import {
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
 // RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
@@ -156,7 +157,7 @@ export class IssuesService {
 
   // ── Create ────────────────────────────────────────────────────────────────
   async create(companyId: string, projectId: string, userId: string, dto: CreateIssueDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Real post-upload size enforcement for the optional BIM-viewer
     // screenshot; getScreenshotUploadUrl() below signs a max size but
@@ -464,7 +465,7 @@ export class IssuesService {
   // PUT URL, no DB row of its own. The resulting storageKey is passed
   // straight into create()'s screenshotStorageKey.
   async getScreenshotUploadUrl(companyId: string, projectId: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const key = this.storage.generateKey(companyId, projectId, 'issues', `${Date.now()}.png`);
     const url = await this.storage.getUploadUrl(key, 'image/png', ISSUE_SCREENSHOT_MAX_SIZE);
     return { ...url, storageKey: key };
@@ -1360,7 +1361,7 @@ export class IssuesService {
   // declared size, then hand back a presigned PUT URL. The client uploads
   // directly to storage; our API never sees the file bytes.
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: IssueAttachmentUploadUrlDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
     if (!ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
@@ -1837,14 +1838,4 @@ export class IssuesService {
     return { message: 'Scheduled reminder cancelled.' };
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // issues.controller.ts has no @RequireProjectPermission gate on create/
-  // screenshot-upload-url/attachments-upload-url, unlike rfis/snagging's
-  // equivalents.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

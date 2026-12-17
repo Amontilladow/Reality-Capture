@@ -8,6 +8,7 @@ import type { CreateDocumentDto } from './dto/create-document.dto';
 import type { LinkDocumentDto } from './dto/link-document.dto';
 import type { GenerateDocumentShareDto } from './dto/generate-document-share.dto';
 import type { PaginationQuery } from '@engineeringos/types';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 const DOCUMENT_MAX_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB: matches getUploadUrl()'s existing figure
 const DEFAULT_SHARE_EXPIRY_DAYS = 14;
@@ -37,7 +38,7 @@ export class DocumentsService {
   // photo/image upload needs to actually succeed with a correctly-signed
   // content type instead of a hardcoded PDF one.
   async getUploadUrl(companyId: string, projectId: string, filename: string, contentType?: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const effectiveType = contentType || 'application/pdf';
     if (!DOCUMENT_ALLOWED_MIME.has(effectiveType)) {
       throw new BadRequestException(`File type ${effectiveType} is not supported. Allowed: PDF, JPEG, PNG, WebP.`);
@@ -48,7 +49,7 @@ export class DocumentsService {
   }
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateDocumentDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // A document is either an internal storage-backed upload (storageKey
     // set, source 'internal'; the DB default when source is omitted) or a
@@ -343,13 +344,4 @@ export class DocumentsService {
     });
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // this controller has no @RequireProjectPermission gate either, and
-  // getUploadUrl/create both take a client-supplied projectId.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

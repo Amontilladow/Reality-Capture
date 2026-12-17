@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { AxiosError } from 'axios';
 import { DatabaseService } from '../../database/database.service';
 import { SharePointGraphClient } from './adapters/sharepoint-graph-client';
 import type { SharePointIntegrationConfig, SharePointProjectSiteConfig } from './adapters/sharepoint-integration-config.types';
 import type { ConnectSharePointDto } from './dto/connect-sharepoint.dto';
 import type { MapSharePointProjectSiteDto } from './dto/map-sharepoint-project-site.dto';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 export interface SharePointIntegrationStatus {
   connected: boolean;
@@ -107,7 +108,7 @@ export class SharePointIntegrationService {
   }
 
   async mapProjectSite(companyId: string, projectId: string, dto: MapSharePointProjectSiteDto): Promise<SharePointIntegrationStatus> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const config = await this.requireConnection(companyId);
 
     try {
@@ -166,12 +167,6 @@ export class SharePointIntegrationService {
     return row.config;
   }
 
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 
   private describeGraphError(err: unknown): string {
     if (err instanceof AxiosError) {

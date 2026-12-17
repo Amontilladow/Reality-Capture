@@ -7,6 +7,7 @@ import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
 import type { PaginationQuery, IfcParseJobData } from '@engineeringos/types';
 import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME } from '@engineeringos/types';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 // apps/ifc-service's processor assumes IFC SPF syntax unconditionally;
 // there is no NWD/RVT parsing path, so those are not accepted for upload
@@ -43,7 +44,7 @@ export class BimService {
   }
 
   async getModelUploadUrl(companyId: string, projectId: string, filename: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (!BIM_MODEL_ALLOWED_EXTENSIONS.has(ext)) {
@@ -62,7 +63,7 @@ export class BimService {
   }
 
   async registerModel(companyId: string, projectId: string, userId: string, dto: { name: string; storageKey: string; format?: string; ifcSchema?: string; originalFilename?: string }) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Real post-upload size enforcement: getModelUploadUrl() never had any
     // client-declared size to check in the first place (unlike captures),
@@ -131,15 +132,6 @@ export class BimService {
     return { deleted, failed };
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // this controller has no @RequireProjectPermission gate either, and
-  // getModelUploadUrl/registerModel both take a client-supplied projectId.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 
   // Queues (or re-queues) IFC parsing for a model. Orchestration only;
   // apps/ifc-service owns everything past this point. Each enqueue gets a

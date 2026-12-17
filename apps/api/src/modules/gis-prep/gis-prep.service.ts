@@ -9,6 +9,7 @@ import {
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertProfile } from './dto/gis-prep.dto';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 const ALLOWED_EXTENSIONS = new Set(['dxf', 'dwg']);
 
@@ -31,7 +32,7 @@ export class GisPrepService {
   ) {}
 
   async getUploadUrl(companyId: string, projectId: string, filename: string, declaredSizeBytes?: number) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (!ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: DXF, DWG.`);
@@ -52,7 +53,7 @@ export class GisPrepService {
   }
 
   async createJob(companyId: string, projectId: string, userId: string, input: { storageKey: string; originalFilename: string; settings: Record<string, unknown> }): Promise<GisPrepJob> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const profile = this.requireProfile(input.settings);
     // The key must be one this module issued for this company and project,
     // so a caller cannot point a job at another tenant's object.
@@ -169,12 +170,6 @@ export class GisPrepService {
     return { deleted, failed };
   }
 
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }
 
 export interface GisPrepJobRow {

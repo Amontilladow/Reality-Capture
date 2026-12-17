@@ -105,46 +105,32 @@ export class AiToolsService {
   }
 
   // NCR/SOR/WIR/MIR all live in qaqc_records (record_type discriminator);
-  // getOpenNcrs covers the one users actually ask the assistant about
-  // ("open NCRs"); QaqcService.findAll's recordType filter already supports
-  // sor/wir/mir the same way if those are ever needed here too.
+  // each assistant tool is the same open-records query for one record type.
   async getOpenNcrs(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
-    const page = await this.qaqc.findAll(ctx.companyId, ctx.projectId, { recordType: 'ncr', status: 'open', page: 1, perPage: limit });
-    return {
-      tool: 'getOpenNcrs', category: 'qaqc',
-      data: (page.data as Record<string, unknown>[]).map((r) => ({
-        recordNumber: r.recordNumber, subject: r.subject, priority: r.priority,
-        discipline: r.discipline, dueDate: r.dueDate, assignedToName: r.assignedToName,
-      })),
-    };
+    return this.openQaqcRecords(ctx, 'ncr', 'getOpenNcrs', limit);
   }
 
   async getOpenSors(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
-    const page = await this.qaqc.findAll(ctx.companyId, ctx.projectId, { recordType: 'sor', status: 'open', page: 1, perPage: limit });
-    return {
-      tool: 'getOpenSors', category: 'qaqc',
-      data: (page.data as Record<string, unknown>[]).map((r) => ({
-        recordNumber: r.recordNumber, subject: r.subject, priority: r.priority,
-        discipline: r.discipline, dueDate: r.dueDate, assignedToName: r.assignedToName,
-      })),
-    };
+    return this.openQaqcRecords(ctx, 'sor', 'getOpenSors', limit);
   }
 
   async getOpenWirs(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
-    const page = await this.qaqc.findAll(ctx.companyId, ctx.projectId, { recordType: 'wir', status: 'open', page: 1, perPage: limit });
-    return {
-      tool: 'getOpenWirs', category: 'qaqc',
-      data: (page.data as Record<string, unknown>[]).map((r) => ({
-        recordNumber: r.recordNumber, subject: r.subject, priority: r.priority,
-        discipline: r.discipline, dueDate: r.dueDate, assignedToName: r.assignedToName,
-      })),
-    };
+    return this.openQaqcRecords(ctx, 'wir', 'getOpenWirs', limit);
   }
 
   async getOpenMirs(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
-    const page = await this.qaqc.findAll(ctx.companyId, ctx.projectId, { recordType: 'mir', status: 'open', page: 1, perPage: limit });
+    return this.openQaqcRecords(ctx, 'mir', 'getOpenMirs', limit);
+  }
+
+  private async openQaqcRecords(
+    ctx: AssistantContext,
+    recordType: 'ncr' | 'sor' | 'wir' | 'mir',
+    tool: string,
+    limit: number,
+  ): Promise<ToolResult> {
+    const page = await this.qaqc.findAll(ctx.companyId, ctx.projectId, { recordType, status: 'open', page: 1, perPage: limit });
     return {
-      tool: 'getOpenMirs', category: 'qaqc',
+      tool, category: 'qaqc',
       data: (page.data as Record<string, unknown>[]).map((r) => ({
         recordNumber: r.recordNumber, subject: r.subject, priority: r.priority,
         discipline: r.discipline, dueDate: r.dueDate, assignedToName: r.assignedToName,

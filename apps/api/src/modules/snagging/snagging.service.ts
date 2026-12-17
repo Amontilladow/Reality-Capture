@@ -13,6 +13,7 @@ import type { SnagAttachmentUploadUrlDto } from './dto/snag-attachment-upload-ur
 import type { AddSnagAttachmentDto } from './dto/add-snag-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as SNAG_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { PaginationQuery } from '@engineeringos/types';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 @Injectable()
 export class SnaggingService {
@@ -510,7 +511,7 @@ export class SnaggingService {
   // size, then hand back a presigned PUT URL. The client uploads directly
   // to storage; our API never sees the file bytes.
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: SnagAttachmentUploadUrlDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
     if (!SNAG_ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
@@ -574,13 +575,4 @@ export class SnaggingService {
     });
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // snagging.controller.ts has no @RequireProjectPermission gate on the
-  // attachment-upload-url route, unlike update/delete/forceStatus.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

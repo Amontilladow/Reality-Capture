@@ -16,6 +16,7 @@ import type { CreateHotspotDto } from './dto/create-hotspot.dto';
 import type { SyncCapturesDto } from './dto/sync-captures.dto';
 import type { PaginationQuery } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
 
 // Max file sizes
 const MAX_SIZE_360   = 100 * 1024 * 1024; // 100 MB
@@ -43,7 +44,7 @@ export class CapturesService {
   // Client uploads directly to S3; our API never handles the binary data.
   // On completion, client calls registerCapture() to create the DB record.
   async getUploadUrl(companyId: string, projectId: string, dto: UploadUrlDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Validate file type
     if (!ALLOWED_MIME.has(dto.mimeType)) {
@@ -75,7 +76,7 @@ export class CapturesService {
 
   // ── Register capture after upload ─────────────────────────────────────────
   async register(companyId: string, projectId: string, userId: string, dto: RegisterCaptureDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // The presigned PUT this app hands out has no enforced size limit (see
     // StorageService.getUploadUrl's comment): a client can declare one
@@ -601,22 +602,6 @@ export class CapturesService {
       : MAX_SIZE_PHOTO;
   }
 
-  // Every capture-upload entry point takes a client-supplied projectId with
-  // no route-level guard verifying it belongs to the caller's company (see
-  // captures.controller.ts; unlike issues/rfis/snagging, nothing here is
-  // gated by @RequireProjectPermission). Without this, a request naming a
-  // foreign project's id would still insert a row (with the caller's own,
-  // correct company_id) that's an orphan under neither company's queries;
-  // not a cross-tenant data leak, but a real "upload against a project you
-  // have no relationship to" gap. This is deliberately just a company-
-  // ownership check, not a permission grant check: it must not change who is
-  // otherwise allowed to upload into a project they legitimately belong to.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 
   private async checkStorageLimit(companyId: string, additionalBytes: number): Promise<{ allowed: boolean; reason?: string }> {
     // HIGH SEVERITY: withTenant required. companies and company_subscriptions both
