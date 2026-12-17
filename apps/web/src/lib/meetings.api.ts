@@ -24,6 +24,7 @@ export const joinMeeting = (id: string) => apiPost<JoinResult>(`/meetings/${id}/
 export const endMeeting = (id: string) => apiPost<{ id: string; status: string }>(`/meetings/${id}/end`);
 export const removeMeetingParticipant = (id: string, participantId: string) => apiDelete<{ id: string; removed: boolean }>(`/meetings/${id}/participants/${participantId}`);
 export const createMeetingInvitation = (id: string, body: { expiresInHours: number; label?: string; maxUses?: number }) => apiPost<InvitationCreated>(`/meetings/${id}/invitations`, body);
+export const inviteMeetingMembers = (id: string, userIds: string[]) => apiPost<{ invited: number; skippedUserIds: string[] }>(`/meetings/${id}/invite-members`, { userIds });
 export const revokeMeetingInvitation = (id: string, invitationId: string) => apiDelete<{ id: string; revoked: boolean }>(`/meetings/${id}/invitations/${invitationId}`);
 
 export const getGuestInvitation = (token: string) => apiGet<GuestInvitationInfo>(`/public/meetings/${token}`);

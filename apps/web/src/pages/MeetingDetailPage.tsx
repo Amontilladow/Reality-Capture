@@ -4,8 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { JoinPanel } from '../components/meetings/JoinPanel';
 import { apiErrorMessage } from '../lib/api';
+import { getAssignableMembers } from '../lib/projects.api';
+import { useAuthStore } from '../store/auth.store';
 import {
-  createMeetingInvitation, endMeeting, formatDuration, getMeeting, guestMeetingUrl, joinMeeting, removeMeetingParticipant, revokeMeetingInvitation, type InvitationCreated,
+  createMeetingInvitation, endMeeting, inviteMeetingMembers, formatDuration, getMeeting, guestMeetingUrl, joinMeeting, removeMeetingParticipant, revokeMeetingInvitation, type InvitationCreated,
 } from '../lib/meetings.api';
 
 // One meeting: join it, and (for the host) invite guests, see who is in, remove people and end it.
@@ -19,6 +21,10 @@ export default function MeetingDetailPage() {
   const [fresh, setFresh] = useState<InvitationCreated | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const [pick, setPick] = useState<string[]>([]);
+  const [find, setFind] = useState('');
+  const [sent, setSent] = useState('');
+  const myId = useAuthStore((st) => st.user?.id);
 
   const meeting = useQuery({ queryKey: ['meeting', meetingId], queryFn: () => getMeeting(meetingId), enabled: Boolean(meetingId), refetchInterval: 10_000 });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['meeting', meetingId] }); void qc.invalidateQueries({ queryKey: ['meetings', projectId] }); };
@@ -26,6 +32,12 @@ export default function MeetingDetailPage() {
   const invite = useMutation({
     mutationFn: () => createMeetingInvitation(meetingId, { expiresInHours: hours, label: label.trim() || undefined }),
     onSuccess: (r) => { setFresh(r); setLabel(''); setError(''); setCopied(false); refresh(); },
+    onError: (e) => setError(apiErrorMessage(e)),
+  });
+  const people = useQuery({ queryKey: ['projects', projectId, 'assignable-members'], queryFn: () => getAssignableMembers(projectId), enabled: Boolean(projectId) && Boolean(meeting.data?.isHost) });
+  const invitePeople = useMutation({
+    mutationFn: () => inviteMeetingMembers(meetingId, pick),
+    onSuccess: (r) => { setSent(`${r.invited} ${r.invited === 1 ? 'colleague was' : 'colleagues were'} notified${r.skippedUserIds.length ? `; ${r.skippedUserIds.length} skipped (no access to this project)` : ''}.`); setPick([]); setError(''); refresh(); },
     onError: (e) => setError(apiErrorMessage(e)),
   });
   const revoke = useMutation({ mutationFn: (id: string) => revokeMeetingInvitation(meetingId, id), onSuccess: refresh, onError: (e) => setError(apiErrorMessage(e)) });
@@ -82,6 +94,32 @@ export default function MeetingDetailPage() {
       {m && (
         <div className="p-4 sm:p-6 max-w-2xl space-y-6">
           {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+
+          {m.isHost && open && (
+            <section className="panel p-4 space-y-4" aria-label="Invite colleagues">
+              <div>
+                <h2 className="text-sm font-medium text-ink-100">Invite colleagues</h2>
+                <p className="text-xs text-ink-500">Choose people who already work on this project. They get a notification, and an email if they have email alerts on, with a link to this meeting.</p>
+              </div>
+              <label className="field-label" htmlFor="p-find">Find a person</label>
+              <input id="p-find" className="field-input" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or email" />
+              <ul className="max-h-56 overflow-y-auto space-y-2" aria-label="Project people">
+                {(people.data ?? []).filter((p) => p.userId !== myId && `${p.firstName ?? ''} ${p.lastName ?? ''} ${p.email ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())).map((p) => (
+                  <li key={p.userId}>
+                    <label className="flex items-center gap-2 px-4 py-2 text-xs text-ink-100 cursor-pointer">
+                      <input type="checkbox" checked={pick.includes(p.userId)} onChange={(e) => setPick((cur) => (e.target.checked ? [...cur, p.userId] : cur.filter((x) => x !== p.userId)))} />
+                      <span className="min-w-0 truncate">{`${p.firstName ?? ''} ${p.lastName ?? ''}`.trim() || p.email} <span className="text-ink-500">{p.role ? `· ${p.role.replace(/_/g, ' ')}` : ''}</span></span>
+                    </label>
+                  </li>
+                ))}
+                {people.isSuccess && people.data.length === 0 && <li className="text-xs text-ink-500">No other people found on this project.</li>}
+              </ul>
+              <button type="button" className="btn-primary !px-4 !py-2" disabled={pick.length === 0 || invitePeople.isPending} onClick={() => invitePeople.mutate()}>
+                {pick.length > 0 ? `Notify ${pick.length} selected` : 'Notify selected'}
+              </button>
+              {sent && <p className="text-xs text-ink-500" role="status">{sent}</p>}
+            </section>
+          )}
 
           {m.isHost && open && (
             <section className="panel p-4 space-y-4" aria-label="Invite guests">

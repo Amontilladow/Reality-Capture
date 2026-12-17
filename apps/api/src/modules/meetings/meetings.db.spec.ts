@@ -13,6 +13,7 @@ d('Meetings (real database, RLS enforced)', () => {
   let sql: postgres.Sql;
   let svc: MeetingsService;
   const company = randomUUID(); const other = randomUUID();
+  const notified: Array<Record<string, unknown>> = [];
   const u = { host: randomUUID(), member: randomUUID(), outsider: randomUUID(), admin: randomUUID(), foreign: randomUUID() };
   let projectA: string; let projectB: string;
   const issued: Array<Record<string, unknown>> = [];
@@ -47,7 +48,7 @@ d('Meetings (real database, RLS enforced)', () => {
       createRoomToken: async (i: Record<string, unknown>) => { issued.push(i); return 'jwt'; },
       removeParticipant: async (_r: string, id: string) => { removed.push(id); return true; }, deleteRoom: async () => true,
     };
-    svc = new MeetingsService(db, access, livekit as never);
+    svc = new MeetingsService(db, access, livekit as never, { create: async (_c: string, i: Record<string, unknown>) => { notified.push(i); return {}; } } as never);
   });
   afterAll(async () => {
     try {
@@ -78,6 +79,15 @@ d('Meetings (real database, RLS enforced)', () => {
     await expect(svc.list(actor(u.outsider), { projectId: projectA })).rejects.toBeInstanceOf(ForbiddenException);
     expect((await svc.list(actor(u.member), { projectId: projectA, status: 'scheduled' })).length).toBe(1);
     expect(await svc.list(actor(u.member), { status: 'ended' })).toEqual([]);
+  });
+
+  it('invites only people who can open the project: member notified, outsider and other-company user skipped', async () => {
+    const res = await svc.inviteMembers(actor(u.host), meetingId, [u.member, u.outsider, u.foreign]);
+    expect(res.invited).toBe(1);
+    expect(res.skippedUserIds.sort()).toEqual([u.outsider, u.foreign].sort());
+    expect(notified.map((n) => n.userId)).toEqual([u.member]);
+    expect(notified[0]).toMatchObject({ resourceType: 'meeting', resourceId: meetingId, projectId: projectA });
+    await expect(svc.inviteMembers(actor(u.member), meetingId, [u.outsider])).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('another company sees nothing and gets 404, even with the exact id and code', async () => {
@@ -175,7 +185,7 @@ d('Meetings (real database, RLS enforced)', () => {
   it('every action left an audit row; a guest join has the project but no user id', async () => {
     const rows = await sql`SELECT DISTINCT action FROM audit_log WHERE company_id = ${company} AND resource_type = 'meeting'`;
     const actions = rows.map((r) => r.action as string).sort();
-    expect(actions).toEqual(['meeting.created', 'meeting.ended', 'meeting.guest_joined', 'meeting.invitation_created', 'meeting.invitation_revoked', 'meeting.joined', 'meeting.participant_removed']);
+    expect(actions).toEqual(['meeting.created', 'meeting.ended', 'meeting.guest_joined', 'meeting.invitation_created', 'meeting.invitation_revoked', 'meeting.joined', 'meeting.members_invited', 'meeting.participant_removed']);
     const [g] = await sql`SELECT user_id, project_id FROM audit_log WHERE company_id = ${company} AND action = 'meeting.guest_joined' LIMIT 1`;
     expect(g.userId).toBeNull();
     expect(g.projectId).toBe(projectA);

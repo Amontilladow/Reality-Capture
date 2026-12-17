@@ -22,6 +22,8 @@ export function notificationRoute(resourceType: string, projectId: string, resou
     case 'user_task': return `/projects/my-tasks?task=${resourceId}`;
     // A leave or IT request opens the Requests tab on that request (company-wide, no project needed).
     case 'request': return `/projects/requests?id=${resourceId}`;
+    // A meeting invitation opens that meeting's page; the API still checks project access.
+    case 'meeting': return `/meetings/${resourceId}`;
     default: return null;
   }
 }

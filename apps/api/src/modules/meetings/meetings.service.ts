@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import type { WebhookEvent } from 'livekit-server-sdk';
 import { DatabaseService } from '../../database/database.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { generateToken, hashToken, isTokenShape } from '../qr-links/qr-link-token';
 import { LivekitService } from './livekit.service';
@@ -37,6 +38,7 @@ export class MeetingsService {
     private readonly db: DatabaseService,
     private readonly access: ProjectAccessService,
     private readonly livekit: LivekitService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   status() { return { configured: this.livekit.isConfigured }; }
@@ -196,6 +198,37 @@ export class MeetingsService {
     await this.audit(u.companyId, m.projectId, u.id, 'meeting.invitation_created', id, { invitationId: row.id, expiresAt, maxUses: dto.maxUses ?? null });
     // The raw token is returned exactly once; only its hash is stored.
     return { id: row.id as string, token, path: `/m/${token}`, expiresAt: expiresAt.toISOString(), label: dto.label?.trim() || null };
+  }
+
+  // Notify chosen colleagues. Only people who already have access to the meeting's project are
+  // notified, so this can never widen access; everyone else is reported back as skipped.
+  async inviteMembers(u: Actor, id: string, userIds: string[]) {
+    const m = await this.loadMeeting(u, id);
+    if (!this.isHost(u, m)) throw new ForbiddenException('Only the host, or a manager, can invite colleagues.');
+    if (m.status === 'ended' || m.status === 'cancelled') throw new BadRequestException('This meeting has ended.');
+    const wanted = [...new Set(userIds)].filter((x) => x !== u.id);
+    const people = wanted.length
+      ? await this.db.withTenant(u.companyId, (sql) => sql`SELECT id, company_role FROM users WHERE id = ANY(${wanted}::uuid[]) AND company_id = ${u.companyId} AND is_active = true`)
+      : [];
+    const [host] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT first_name, last_name FROM users WHERE id = ${u.id} AND company_id = ${u.companyId}`);
+    const hostName = host ? `${host.firstName} ${host.lastName}`.trim() : 'A colleague';
+    const when = m.scheduledFor ? ` Scheduled for ${new Date(m.scheduledFor as Date).toUTCString()}.` : '';
+    const invited: string[] = [];
+    for (const p of people as Array<{ id: string; companyRole: string }>) {
+      if (!(await this.access.canAccessProject(u.companyId, p.id, p.companyRole, m.projectId as string))) continue;
+      try {
+        await this.notifications.create(u.companyId, {
+          userId: p.id, type: 'meeting_invited', title: `${hostName} invited you to a meeting`,
+          body: `${m.title}.${when} Open it from Communication & Meetings.`,
+          resourceType: 'meeting', resourceId: id, projectId: m.projectId as string, createdBy: u.id,
+          category: 'announcement', priority: 'normal',
+        });
+        invited.push(p.id);
+      } catch { /* one failed notification must not stop the others */ }
+    }
+    const skipped = wanted.filter((x) => !invited.includes(x));
+    await this.audit(u.companyId, m.projectId as string, u.id, 'meeting.members_invited', id, { invited: invited.length, skipped: skipped.length });
+    return { invited: invited.length, skippedUserIds: skipped };
   }
 
   async listInvitations(u: Actor, id: string) {
