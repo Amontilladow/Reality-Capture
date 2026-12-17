@@ -29,16 +29,16 @@ def get_client():
 async def init_collections():
     client = get_client()
     for name in COLLECTIONS:
-        try:
-            await client.get_collection(name)
-            logger.info(f"Collection {name!r} exists")
-        except Exception:
+        # A connection or auth failure must surface, not be mistaken for "missing".
+        if await client.collection_exists(name):
+            logger.info("Collection %r exists", name)
+        else:
             await client.create_collection(
                 collection_name=name,
                 vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
                 hnsw_config=HnswConfigDiff(m=16, ef_construct=200),
             )
-            logger.info(f"Collection {name!r} created")
+            logger.info("Collection %r created", name)
 
 async def upsert_vectors(collection: str, points: list):
     await get_client().upsert(collection_name=collection, points=points, wait=True)
