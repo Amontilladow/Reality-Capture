@@ -18,7 +18,7 @@ import { remindRfiDrawingUpdate } from '../lib/rfis.api';
 import { getRiskSummary, getTopRisks, downloadRiskPdf, type RiskLevel } from '../lib/risk.api';
 import { apiErrorMessage, apiDownload } from '../lib/api';
 import {
-  STATUS_LABELS, PRIORITY_LABELS, DISCIPLINE_LABELS, formatDateTime,
+  STATUS_LABELS, PRIORITY_LABELS, ISSUE_DISCIPLINE_LABELS, formatDateTime,
 } from '../lib/issue-constants';
 import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../lib/snagging-constants';
 import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../lib/qaqc-constants';
@@ -504,7 +504,7 @@ export default function ReportsPage() {
                     <BarChart title="Issues by priority" unit="issues" data={chartRows(kpis.issues.byPriority, PRIORITY_LABELS, 'natural')} focalKey="critical" focalTone="danger" />
                   </ChartCard>
                   <ChartCard title="By discipline">
-                    <BarChart title="Issues by discipline" unit="issues" data={chartRows(kpis.issues.byDiscipline, DISCIPLINE_LABELS, 'count')} />
+                    <BarChart title="Issues by discipline" unit="issues" data={chartRows(kpis.issues.byDiscipline, ISSUE_DISCIPLINE_LABELS, 'count')} />
                   </ChartCard>
                 </div>
               )}

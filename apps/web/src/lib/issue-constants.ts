@@ -1,6 +1,11 @@
 import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
-import type { IssueStatus, IssuePriority, IssueType, IssueDiscipline, IssueCategory, CompanyRole, OrgCategory, ProjectRole, ProjectPermission } from '@engineeringos/types';
+import type { IssueStatus, IssuePriority, CompanyRole, OrgCategory, ProjectRole, ProjectPermission } from '@engineeringos/types';
 import { TONE_CLASS, ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from './status-tone';
+
+// Shared with the API's PDF/XLS exports, so both say the same thing.
+export {
+  ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_DISCIPLINES, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORIES, ISSUE_CATEGORY_LABELS,
+} from '@engineeringos/types';
 
 export const PROJECT_PERMISSION_LABELS: Record<ProjectPermission, string> = {
   manage_team: 'Manage team',
@@ -287,10 +292,6 @@ export const ISSUE_STATUSES: IssueStatus[] = [
   'resolved', 'closed', 'reopened', 'void',
 ];
 export const ISSUE_PRIORITIES: IssuePriority[] = ['critical', 'high', 'medium', 'low'];
-export const ISSUE_TYPES: IssueType[] = [
-  'defect', 'punch_item', 'rfi', 'coordination_clash',
-  'safety_observation', 'quality_hold', 'inspection_point', 'general',
-];
 
 export const STATUS_LABELS: Record<IssueStatus, string> = {
   open: 'Open',
@@ -323,52 +324,10 @@ export const PRIORITY_BADGE_CLASS: Record<IssuePriority, string> = Object.fromEn
   Object.entries(ISSUE_PRIORITY_TONE).map(([priority, tone]) => [priority, TONE_CLASS[tone]]),
 ) as Record<IssuePriority, string>;
 
-export const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
-  defect: 'Defect',
-  punch_item: 'Punch item',
-  rfi: 'RFI',
-  coordination_clash: 'Coordination clash',
-  safety_observation: 'Safety observation',
-  quality_hold: 'Quality hold',
-  inspection_point: 'Inspection point',
-  general: 'General',
-};
 
-// ── Discipline (issue_discipline_enum, migration 021) ──────────────────────
-export const ISSUE_DISCIPLINES: IssueDiscipline[] = ['MEP', 'ARC', 'STR', 'CIV', 'ELE', 'INFRA', 'LANDSCAPE', 'OTHER'];
 
-export const DISCIPLINE_LABELS: Record<IssueDiscipline, string> = {
-  MEP: 'MEP',
-  ARC: 'Architectural',
-  STR: 'Structural',
-  CIV: 'Civil',
-  ELE: 'Electrical',
-  INFRA: 'Infrastructure',
-  LANDSCAPE: 'Landscape',
-  OTHER: 'Other',
-};
 
-// ── Category (issue_category_enum, migration 021): distinct axis from
-// IssueType above; both fields coexist on an issue. ───────────────────────
-export const ISSUE_CATEGORIES: IssueCategory[] = [
-  'design_issue', 'bim_modeling_issue', 'coordination_issue', 'clash_detection',
-  'constructability_issue', 'shop_drawing_issue', 'site_issue', 'rfi',
-  'client_comment', 'consultant_comment', 'other',
-];
 
-export const CATEGORY_LABELS: Record<IssueCategory, string> = {
-  design_issue: 'Design issue',
-  bim_modeling_issue: 'BIM Modeling Issue',
-  coordination_issue: 'Coordination issue',
-  clash_detection: 'Clash detection',
-  constructability_issue: 'Constructability issue',
-  shop_drawing_issue: 'Shop drawing issue',
-  site_issue: 'Site issue',
-  rfi: 'RFI',
-  client_comment: 'Client comment',
-  consultant_comment: 'Consultant comment',
-  other: 'Other',
-};
 
 // Statuses a user can hand-pick from a "move to next stage" perspective;
 // void is an admin/system state, not something surfaced as a normal action.

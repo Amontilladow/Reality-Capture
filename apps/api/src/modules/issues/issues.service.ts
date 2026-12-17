@@ -26,7 +26,8 @@ import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
-  type PaginationQuery, type CompanyRole, type IssueViewerActions,
+  ISSUE_TYPE_LABELS, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
+  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueType, type IssueDiscipline, type IssueCategory,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -35,23 +36,6 @@ import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects'
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { downloadOptionalAsset } from '../storage/download-optional-asset';
 
-// No shared label maps for these exist in @engineeringos/types (unlike RFI's
-// RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
-// own copies locally and the API can't import a frontend-only file, so these
-// are duplicated here, display-only, for the PDF/XLS export's benefit alone.
-const ISSUE_DISCIPLINE_LABELS: Record<string, string> = {
-  MEP: 'MEP', ARC: 'Architectural', STR: 'Structural', CIV: 'Civil',
-  ELE: 'Electrical', INFRA: 'Infrastructure', LANDSCAPE: 'Landscape', OTHER: 'Other',
-};
-const ISSUE_CATEGORY_LABELS: Record<string, string> = {
-  design_issue: 'Design Issue', bim_modeling_issue: 'BIM Modeling Issue', coordination_issue: 'Coordination Issue',
-  clash_detection: 'Clash Detection', constructability_issue: 'Constructability Issue', shop_drawing_issue: 'Shop Drawing Issue',
-  site_issue: 'Site Issue', rfi: 'RFI', client_comment: 'Client Comment', consultant_comment: 'Consultant Comment', other: 'Other',
-};
-const ISSUE_TYPE_LABELS: Record<string, string> = {
-  defect: 'Defect', punch_item: 'Punch Item', rfi: 'RFI', coordination_clash: 'Coordination Clash',
-  safety_observation: 'Safety Observation', quality_hold: 'Quality Hold', inspection_point: 'Inspection Point', general: 'General',
-};
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
 
@@ -1511,9 +1495,9 @@ export class IssuesService {
       title: issue.title as string,
       status: issue.status as string,
       priority: issue.priority as string,
-      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as string] ?? (issue.issueType as string),
-      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as string] : undefined,
-      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as string] : undefined,
+      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as IssueType] ?? (issue.issueType as string),
+      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as IssueDiscipline] : undefined,
+      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as IssueCategory] : undefined,
       description: issue.description as string | undefined,
       createdByName: issue.createdByName as string | undefined,
       createdAt: new Date(issue.createdAt as string).toLocaleDateString('en-GB'),
@@ -1578,9 +1562,9 @@ export class IssuesService {
       title: issue.title as string,
       status: issue.status as string,
       priority: issue.priority as string,
-      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as string] ?? (issue.issueType as string),
-      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as string] : undefined,
-      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as string] : undefined,
+      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as IssueType] ?? (issue.issueType as string),
+      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as IssueDiscipline] : undefined,
+      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as IssueCategory] : undefined,
       description: issue.description as string | undefined,
       createdByName: issue.createdByName as string | undefined,
       createdAt: new Date(issue.createdAt as string).toLocaleDateString('en-GB'),

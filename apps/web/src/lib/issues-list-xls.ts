@@ -1,7 +1,7 @@
 import type ExcelJS from 'exceljs';
 import type { IssueListItem } from './issues.api';
 import {
-  STATUS_LABELS, PRIORITY_LABELS, ISSUE_TYPE_LABELS, CATEGORY_LABELS, DISCIPLINE_LABELS,
+  STATUS_LABELS, PRIORITY_LABELS, ISSUE_TYPE_LABELS, ISSUE_CATEGORY_LABELS, ISSUE_DISCIPLINE_LABELS,
   formatDeadline, formatDateTime,
 } from './issue-constants';
 
@@ -14,8 +14,8 @@ const COLUMNS: Array<{ header: string; width: number; value: (i: IssueListItem) 
   { header: 'Status', width: 14, value: (i) => STATUS_LABELS[i.status] },
   { header: 'Priority', width: 12, value: (i) => PRIORITY_LABELS[i.priority] },
   { header: 'Type', width: 16, value: (i) => ISSUE_TYPE_LABELS[i.issueType] },
-  { header: 'Category', width: 18, value: (i) => (i.category ? CATEGORY_LABELS[i.category] : '') },
-  { header: 'Discipline', width: 18, value: (i) => (i.discipline ? DISCIPLINE_LABELS[i.discipline] : '') },
+  { header: 'Category', width: 18, value: (i) => (i.category ? ISSUE_CATEGORY_LABELS[i.category] : '') },
+  { header: 'Discipline', width: 18, value: (i) => (i.discipline ? ISSUE_DISCIPLINE_LABELS[i.discipline] : '') },
   { header: 'Assignee', width: 22, value: (i) => i.assignedToName ?? '' },
   { header: 'Location', width: 24, value: (i) => i.locationName ?? i.buildingName ?? '' },
   { header: 'Deadline', width: 16, value: (i) => (i.deadline ? formatDeadline(i.deadline) : '') },

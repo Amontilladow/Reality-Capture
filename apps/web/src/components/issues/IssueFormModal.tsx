@@ -11,7 +11,7 @@ import type { ProjectHierarchy } from '../../lib/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 import {
   ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_PRIORITIES, PRIORITY_LABELS,
-  ISSUE_DISCIPLINES, DISCIPLINE_LABELS, ISSUE_CATEGORIES, CATEGORY_LABELS,
+  ISSUE_DISCIPLINES, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORIES, ISSUE_CATEGORY_LABELS,
   PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS,
 } from '../../lib/issue-constants';
 import { apiErrorMessage } from '../../lib/api';
@@ -264,7 +264,7 @@ export function IssueFormModal({
             >
               <option value="" disabled>Select discipline…</option>
               {ISSUE_DISCIPLINES.map((d) => (
-                <option key={d} value={d}>{DISCIPLINE_LABELS[d]}</option>
+                <option key={d} value={d}>{ISSUE_DISCIPLINE_LABELS[d]}</option>
               ))}
             </Listbox>
           </div>
@@ -278,7 +278,7 @@ export function IssueFormModal({
             >
               <option value="">None</option>
               {ISSUE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
+                <option key={c} value={c}>{ISSUE_CATEGORY_LABELS[c]}</option>
               ))}
             </Listbox>
           </div>

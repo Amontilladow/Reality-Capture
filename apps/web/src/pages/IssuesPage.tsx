@@ -23,7 +23,7 @@ import { getAssignableMembers, getHierarchy, type ProjectHierarchy } from '../li
 import { useAuthStore } from '../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
-  ISSUE_STATUSES, ISSUE_PRIORITIES, DISCIPLINE_LABELS,
+  ISSUE_STATUSES, ISSUE_PRIORITIES, ISSUE_DISCIPLINE_LABELS,
   isOverdue, formatDeadline, formatDateTime, getDeadlineTimer, isIssueManager,
 } from '../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../lib/status-tone';
@@ -466,7 +466,7 @@ export default function IssuesPage() {
                 <label className="field-label" htmlFor="fDiscipline">Discipline</label>
                 <Listbox id="fDiscipline" className="field-input" value={discipline} onChange={(e) => setDiscipline(e.target.value)}>
                   <option value="">Any</option>
-                  {Object.entries(DISCIPLINE_LABELS).map(([code, label]) => (
+                  {Object.entries(ISSUE_DISCIPLINE_LABELS).map(([code, label]) => (
                     <option key={code} value={code}>{label}</option>
                   ))}
                 </Listbox>
@@ -1054,7 +1054,7 @@ function IssueRecordList({ label, issues, onOpen, selecting, selectedIds, onTogg
               issue.issueNumber ?? issue.id.slice(0, 8),
               issue.status === 'open' ? undefined : STATUS_LABELS[issue.status],
               PRIORITY_LABELS[issue.priority],
-              issue.discipline ? DISCIPLINE_LABELS[issue.discipline] : undefined,
+              issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline] : undefined,
               where,
             ].filter(Boolean).join(' · ')}
             due={timer.label}
@@ -1128,7 +1128,7 @@ function IssueRow({
         <span className="block text-sm font-semibold text-ink-100 line-clamp-2">{issue.title}</span>
         <span className="mt-0 flex items-center gap-2 text-xs text-ink-500 min-w-0">
           <span className="font-mono text-ink-300 shrink-0">{number}</span>
-          {issue.discipline && DISCIPLINE_LABELS[issue.discipline] && (<><span aria-hidden="true">·</span><span className="shrink-0">{DISCIPLINE_LABELS[issue.discipline]}</span></>)}
+          {issue.discipline && ISSUE_DISCIPLINE_LABELS[issue.discipline] && (<><span aria-hidden="true">·</span><span className="shrink-0">{ISSUE_DISCIPLINE_LABELS[issue.discipline]}</span></>)}
           {/* Location last, so it is what shortens when space runs out. */}
           {where && (<><span aria-hidden="true">·</span><PinIcon /><span className="truncate">{where}</span></>)}
         </span>

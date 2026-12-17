@@ -16,7 +16,7 @@ import { InlineRiskAssessment } from '../RiskIntelligenceSection';
 import { getAssignableMembers } from '../../lib/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
-  ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
+  ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
   getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
 } from '../../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
@@ -372,8 +372,8 @@ export function IssueDetail({
             <h1 className="text-2xl font-semibold tracking-tight text-ink-100 break-words">{issue.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-ink-300">
               {where && <span className="flex items-center gap-2"><PinIcon />{where}</span>}
-              {issue.discipline && DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{DISCIPLINE_LABELS[issue.discipline]}</span></>}
-              {issue.category && <><span className="text-ink-500" aria-hidden="true">·</span><span>{CATEGORY_LABELS[issue.category]}</span></>}
+              {issue.discipline && ISSUE_DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_DISCIPLINE_LABELS[issue.discipline]}</span></>}
+              {issue.category && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_CATEGORY_LABELS[issue.category]}</span></>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -737,7 +737,7 @@ export function IssueDetail({
               <DetailRow label="Assignee" value={issue.assignedToName ?? <span className="text-ink-500 font-normal">Not assigned</span>} />
               <DetailRow label="Due" value={<span className={timer.state === 'overdue' ? 'text-danger' : undefined}>{formatDeadline(issue.deadline)}</span>} />
               <DetailRow label="Type" value={ISSUE_TYPE_LABELS[issue.issueType]} />
-              {issue.category && <DetailRow label="Category" value={CATEGORY_LABELS[issue.category]} />}
+              {issue.category && <DetailRow label="Category" value={ISSUE_CATEGORY_LABELS[issue.category]} />}
               <DetailRow
                 label="Location"
                 value={

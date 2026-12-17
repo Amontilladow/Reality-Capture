@@ -21,7 +21,7 @@ import { timeAgo } from '../lib/format';
 const PER_PAGE = 25;
 const ADMIN_LOG_PER_PAGE = 10;
 
-const CATEGORY_LABELS: Record<NotificationCategory, string> = {
+const ISSUE_CATEGORY_LABELS: Record<NotificationCategory, string> = {
   drawing: 'Drawings', issue: 'Issues', ncr: 'NCR', sor: 'SOR', rfi: 'RFIs', submittal: 'Submittals',
   assignment: 'Assignments', approval: 'Approvals', deadline: 'Deadlines', announcement: 'Announcements',
   escalation: 'Escalations',
@@ -222,7 +222,7 @@ export default function NotificationsPage() {
                           type="checkbox" checked={preferencesQuery.data!.mutedCategories.includes(c)}
                           onChange={() => toggleMutedCategory(c)}
                         />
-                        {CATEGORY_LABELS[c]}
+                        {ISSUE_CATEGORY_LABELS[c]}
                       </label>
                     ))}
                   </div>
@@ -286,7 +286,7 @@ export default function NotificationsPage() {
           />
           <Listbox aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="field-input w-auto text-xs !py-2">
             <option value="">All categories</option>
-            {NOTIFICATION_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+            {NOTIFICATION_CATEGORIES.map((c) => <option key={c} value={c}>{ISSUE_CATEGORY_LABELS[c]}</option>)}
           </Listbox>
           <label className="flex items-center gap-2 text-xs text-ink-300">
             <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
@@ -330,7 +330,7 @@ export default function NotificationsPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`text-sm ${!n.readAt ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{n.title}</span>
                       <span className={`badge text-xs ${PRIORITY_BADGE[n.priority]}`}>{n.priority}</span>
-                      {n.category && <span className="badge bg-base-700 text-ink-500 text-xs">{CATEGORY_LABELS[n.category]}</span>}
+                      {n.category && <span className="badge bg-base-700 text-ink-500 text-xs">{ISSUE_CATEGORY_LABELS[n.category]}</span>}
                       {n.actionRequired && !n.acknowledgedAt && <span className="badge bg-warn/15 text-warn text-xs">Action required</span>}
                     </div>
                     {n.body && <div className="text-xs text-ink-500 mt-0">{n.body}</div>}
