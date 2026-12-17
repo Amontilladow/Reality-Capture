@@ -401,7 +401,7 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
       await clear(p);
       const unreadBefore = (await notifications.getUnreadCount(companyId, ids.b)).count;
       const res = await service.bulkSetWorkflowStatus(companyId, p, drs.map((x) => x.id), 'APPROVED', ids.actor);
-      expect(res).toEqual({ updated: 10, failed: 0 });
+      expect(res).toEqual({ updated: 10, failed: 0, failures: [] });
       const evs = await events(p, 'workflow_status_changed');
       expect(evs).toHaveLength(10);
       expect(new Set(evs.map((e) => e.batchId)).size).toBe(1);
