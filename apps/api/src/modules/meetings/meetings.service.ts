@@ -46,7 +46,7 @@ export class MeetingsService {
     try {
       await this.db.withTenant(companyId, (sql) => sql`
         INSERT INTO audit_log (company_id, project_id, user_id, action, resource_type, resource_id, metadata, source)
-        VALUES (${companyId}, ${projectId}, ${userId}, ${action}, 'meeting', ${resourceId}, ${JSON.stringify(metadata)}::jsonb, 'meetings')`);
+        VALUES (${companyId}, ${projectId}, ${userId}, ${action}, 'meeting', ${resourceId}, ${JSON.stringify(metadata)}::jsonb, 'api')`);
     } catch (e) { this.logger.warn(`audit write failed (${action}): ${(e as Error).message}`); }
   }
 
