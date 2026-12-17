@@ -46,6 +46,7 @@ from m4adm.convert.source import read_source, resolve_units
 from m4adm.convert.writer import write_target
 from m4adm.export import JobWorkspace, atomic_write_json, atomic_write_text
 from m4adm.io import identify, load_dxf, sha256_file
+from m4adm.models import JobInputError
 from m4adm.rules import Manifest, load_profile
 
 STATUS_BLOCKED = "Blocked: no draft could be generated"
@@ -84,7 +85,7 @@ def convert(source: Path, settings: ConversionSettings, jobs_root: Path, manifes
     manifest = manifest or load_profile(settings.profile)
     source = Path(source).resolve()
     if not source.is_file():
-        raise FileNotFoundError(source)
+        raise JobInputError(f"source drawing not found: {source}")
     ws = JobWorkspace(Path(jobs_root))
     audit = AuditLog(ws.dir / "audit.jsonl")
     try:

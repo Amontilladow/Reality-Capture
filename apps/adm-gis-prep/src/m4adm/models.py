@@ -7,6 +7,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
+class JobInputError(ValueError):
+    """A problem with the job's own input (drawing, profile, categories) that the engineer can fix.
+
+    Raised deliberately at input checks; package.build_package reports only these as a rejected input,
+    so an unexpected ValueError from deep inside the pipeline still surfaces as a failed run.
+    """
+
+
 class Severity(str, Enum):
     ERROR = "ERROR"      # definite violation of a rule
     WARNING = "WARNING"  # possible issue, needs engineer review

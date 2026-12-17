@@ -24,7 +24,7 @@ from pydantic import ValidationError
 from m4adm import PROVISIONAL_LABEL
 from m4adm.convert import convert
 from m4adm.convert.settings import ConversionSettings
-from m4adm.models import JobSettings
+from m4adm.models import JobInputError, JobSettings
 from m4adm.pipeline import prepare
 from m4adm.rules import PROFILES, Manifest, load_profile
 
@@ -66,7 +66,7 @@ def build_package(source: Path, settings: JobSettings | ConversionSettings, out_
                 result = convert(source, settings, Path(tmp) / "jobs", manifest)
             else:
                 result = prepare(source, settings, Path(tmp) / "jobs", manifest)
-        except (ValueError, FileNotFoundError) as exc:
+        except JobInputError as exc:
             raise InputRejected(str(exc)) from exc
         with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(result.job_dir.rglob("*")):

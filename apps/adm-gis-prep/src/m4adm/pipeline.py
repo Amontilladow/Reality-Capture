@@ -33,7 +33,7 @@ from m4adm.geometry import to_shape
 from m4adm.geometry.fixes import apply_fixes, propose
 from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.mapping import build_mapping, categories_of
-from m4adm.models import CRSSettings, Finding, JobSettings, Severity
+from m4adm.models import CRSSettings, Finding, JobInputError, JobSettings, Severity
 from m4adm.report import render_html
 from m4adm.rules import Manifest, load_profile
 from m4adm.validate import bdms
@@ -69,14 +69,14 @@ class JobResult:
 def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Manifest | None = None) -> JobResult:
     manifest = manifest or load_profile(settings.profile)
     if manifest.profile != settings.profile:
-        raise ValueError(f"manifest profile {manifest.profile!r} does not match job profile {settings.profile!r}")
+        raise JobInputError(f"manifest profile {manifest.profile!r} does not match job profile {settings.profile!r}")
     if settings.profile == "bdms_building" and [c.value for c in settings.categories] != ["building"]:
-        raise ValueError("the bdms_building profile takes exactly one category: building (one floor per file)")
+        raise JobInputError("the bdms_building profile takes exactly one category: building (one floor per file)")
     tol = settings.tolerances or manifest.tolerances
     categories = [c.value for c in settings.categories]
     source = Path(source).resolve()
     if not source.is_file():
-        raise FileNotFoundError(f"source drawing not found: {source}")
+        raise JobInputError(f"source drawing not found: {source}")
     ws = JobWorkspace(jobs_root)
     audit = AuditLog(ws.dir / "audit.jsonl")
     try:
