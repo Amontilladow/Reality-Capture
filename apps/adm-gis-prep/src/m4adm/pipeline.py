@@ -257,15 +257,15 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         # ---------------------------------------------------------------- fixes
         specs = {}
         for cat in categories:
-            for s in manifest.layers_for(cat):
-                specs.setdefault(s.name, s)
+            for spec in manifest.layers_for(cat):
+                specs.setdefault(spec.name, spec)
         proposals = propose(records, specs, mres.entity_target, tol, {})
         fres = apply_fixes(doc, proposals, settings.accepted_fixes, tol)
         changes.fixes = fres.applied
         for a in fres.applied:
             audit.record("fix_applied", **a)
-        for s in fres.skipped:
-            audit.record("fix_skipped", **s)
+        for skipped in fres.skipped:
+            audit.record("fix_skipped", **skipped)
         unknown_accept = [a for a in settings.accepted_fixes
                           if not a.startswith("all:") and a not in {p.id for p in proposals}]
         if unknown_accept:
@@ -471,13 +471,13 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         "outputs": [{"file": o["file"], "sha256": o["sha256"], "verified": o["verification"]["ok"]}
                     for o in outputs],
     }
-    d = ws.dir
-    atomic_write_json(d / "qc_report.json", report)
-    atomic_write_text(d / "qc_report.html", render_html(report))
-    atomic_write_json(d / "geometry_log.json", geometry_log)
-    atomic_write_json(d / "review_queue.json", report["review_queue"])
-    atomic_write_json(d / "processing_manifest.json", processing_manifest)
-    atomic_write_text(d / "README.txt", f"{PROVISIONAL_LABEL}\n\n{DISCLAIMER}\n\nStatus: {status}\n"
+    job_dir = ws.dir
+    atomic_write_json(job_dir / "qc_report.json", report)
+    atomic_write_text(job_dir / "qc_report.html", render_html(report))
+    atomic_write_json(job_dir / "geometry_log.json", geometry_log)
+    atomic_write_json(job_dir / "review_queue.json", report["review_queue"])
+    atomic_write_json(job_dir / "processing_manifest.json", processing_manifest)
+    atomic_write_text(job_dir / "README.txt", f"{PROVISIONAL_LABEL}\n\n{DISCLAIMER}\n\nStatus: {status}\n"
                       f"Specification version: {manifest.version}\nJob: {ws.job_id}\n")
     audit.record("job_completed", status=status, counts=report["status"]["counts"])
     final = ws.finalize()

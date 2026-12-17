@@ -63,10 +63,9 @@ def build_package(source: Path, settings: JobSettings | ConversionSettings, out_
                   manifest: Manifest | None = None) -> dict:
     """Run the job in a temporary directory and write the package (everything except input/ and work/ folders)."""
     manifest = manifest or load_profile(settings.profile)
-    kind = "conversion" if isinstance(settings, ConversionSettings) else "preparation"
     with tempfile.TemporaryDirectory(prefix="m4adm-") as tmp:
         try:
-            if kind == "conversion":
+            if isinstance(settings, ConversionSettings):
                 result = convert(source, settings, Path(tmp) / "jobs", manifest)
             else:
                 result = prepare(source, settings, Path(tmp) / "jobs", manifest)
@@ -77,6 +76,7 @@ def build_package(source: Path, settings: JobSettings | ConversionSettings, out_
                 rel = f.relative_to(result.job_dir)
                 if f.is_file() and not set(rel.parts[:-1]) & PACKAGE_EXCLUDE:
                     z.write(f, rel.as_posix())
+    kind = "conversion" if isinstance(settings, ConversionSettings) else "preparation"
     return {"job_id": result.job_id, "status": result.status, "label": PROVISIONAL_LABEL, "kind": kind}
 
 

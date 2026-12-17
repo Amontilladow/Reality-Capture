@@ -25,11 +25,12 @@ MAX_DEPTH = 8
 
 @dataclass
 class Prim:
-    kind: str                     # "line" | "area" | "text"
+    kind: str                     # "line" | "area" | "text" | "insert"
     layer: str                    # effective layer
     source_handle: str            # top-level model-space entity
     source_type: str
-    geom: object = None           # shapely LineString / Polygon (metres, local source frame)
+    geom: object = None           # line/area: shapely LineString / Polygon; insert: list of its part geometries
+                                  # (all in metres, local source frame); text: None
     text: str = ""
     at: tuple[float, float] | None = None
     block: str | None = None      # top-level block name, for INSERTs

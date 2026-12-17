@@ -26,13 +26,13 @@ class CRSStatus:
 def check_crs(settings: CRSSettings, extents: Extents | None, col: Collector) -> CRSStatus:
     m = col.manifest
     target = parse_crs(settings.target_crs)
-    allowed = [int(e) for e in m.crs.get("allowed_epsg", [m.crs["target_epsg"]])]
-    if not any(target.equals(CRS.from_epsg(e)) for e in allowed):
+    allowed_epsg = [int(e) for e in m.crs.get("allowed_epsg", [m.crs["target_epsg"]])]
+    if not any(target.equals(CRS.from_epsg(e)) for e in allowed_epsg):
         col.add(
             "ADM-CRS-001",
             f"Configured target CRS {settings.target_crs} is not an allowed CRS for this specification "
-            f"({', '.join(f'EPSG:{e}' for e in allowed)}; {m.crs['name']}).",
-            f"Set the target CRS to EPSG:{allowed[0]}" + (" (or the zone of the building)" if len(allowed) > 1 else "")
+            f"({', '.join(f'EPSG:{e}' for e in allowed_epsg)}; {m.crs['name']}).",
+            f"Set the target CRS to EPSG:{allowed_epsg[0]}" + (" (or the zone of the building)" if len(allowed_epsg) > 1 else "")
             + ".",
             blocking=True,
         )
@@ -72,7 +72,7 @@ def check_crs(settings: CRSSettings, extents: Extents | None, col: Collector) ->
             "or supply an explicit, verified transformation and confirm it (logged with before/after extents).",
             blocking=True,
         )
-    allowed = False
+    transformation_allowed = False
     if requested:
         if not (settings.confirm_transformation and settings.source_confirmed):
             col.add(
@@ -82,7 +82,7 @@ def check_crs(settings: CRSSettings, extents: Extents | None, col: Collector) ->
                 blocking=True,
             )
         else:
-            allowed = True
+            transformation_allowed = True
 
     if same:
         _plausibility(extents, target, col, declared=True)
@@ -92,7 +92,7 @@ def check_crs(settings: CRSSettings, extents: Extents | None, col: Collector) ->
     )
     if same and not settings.source_confirmed:
         summary += " (declaration not confirmed)"
-    return CRSStatus(source, target, same, requested, allowed, summary)
+    return CRSStatus(source, target, same, requested, transformation_allowed, summary)
 
 
 def _plausibility(extents: Extents | None, target: CRS, col: Collector, declared: bool) -> None:
