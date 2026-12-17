@@ -358,32 +358,7 @@ export class RfisService {
     const discipline = rfi.discipline as RfiDiscipline | undefined;
     const filename = `${(rfi.rfiNumber as string) ?? rfiId}.pdf`;
 
-    // Downloaded straight to a Buffer rather than a presigned URL; the
-    // template embeds it directly (see rfi-pdf.template.ts), no URL-expiry
-    // race since this all happens synchronously server-side. Both optional:
-    // a project with no logo/stamp set yet still renders a clean PDF.
-    const [logoBuffer, stampBuffer] = await Promise.all([
-      project?.logoStorageKey ? downloadOptionalAsset(this.storage, project.logoStorageKey as string, this.logger) : undefined,
-      project?.stampStorageKey ? downloadOptionalAsset(this.storage, project.stampStorageKey as string, this.logger) : undefined,
-    ]);
-
-    // Always all 5 slots, matching RfiDetailPage's own OrganizationSlotRow
-    // exactly; an unconfigured slot still shows up there (as a "No logo"
-    // placeholder), so silently dropping it here would make the export show
-    // less than what the live page shows, not just render it differently.
-    const orgsBySlot = new Map((organizations as Array<Record<string, unknown>>).map(o => [o.slot as string, o]));
-    const orgLogos = await Promise.all(
-      PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
-        const org = orgsBySlot.get(slot);
-        const key = org?.logoStorageKey as string | undefined;
-        const buffer = key ? await downloadOptionalAsset(this.storage, key, this.logger) : undefined;
-        return {
-          slot,
-          label: (org?.name as string | undefined) || PROJECT_ORGANIZATION_SLOT_LABELS[slot],
-          buffer,
-        };
-      }),
-    );
+    const { logoBuffer, stampBuffer, orgLogos } = await this.downloadBrandingAssets(project, organizations);
 
     // Image-type attachments (png/jpg/jpeg/gif/webp) get downloaded +
     // resized to an embeddable thumbnail in parallel with everything else
@@ -561,24 +536,40 @@ export class RfisService {
   // same downloadOptionalAsset(this.storage, key, this.logger) pattern
   // generatePdf() already uses; no CORS involved at all, since the
   // browser only ever talks to this same-origin API endpoint.
-  async getExportAssets(companyId: string, projectId: string, rfiId: string) {
-    const { project, organizations, attachmentRows } = await this.getPdfData(companyId, projectId, rfiId);
-
+  // The project logo and stamp plus one logo per organization slot, shared
+  // by the PDF and the XLS export. Downloaded straight to Buffers (no
+  // presigned-URL expiry race); each is optional, so a project with nothing
+  // set still exports cleanly. Always all five slots, matching
+  // RfiDetailPage's OrganizationSlotRow, which shows an unconfigured slot as
+  // a "No logo" placeholder rather than dropping it.
+  private async downloadBrandingAssets(project: Record<string, unknown> | undefined, organizations: unknown) {
     const [logoBuffer, stampBuffer] = await Promise.all([
       project?.logoStorageKey ? downloadOptionalAsset(this.storage, project.logoStorageKey as string, this.logger) : undefined,
       project?.stampStorageKey ? downloadOptionalAsset(this.storage, project.stampStorageKey as string, this.logger) : undefined,
     ]);
-
     const orgsBySlot = new Map((organizations as Array<Record<string, unknown>>).map(o => [o.slot as string, o]));
-    const orgAssets = await Promise.all(
+    const orgLogos = await Promise.all(
       PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
         const org = orgsBySlot.get(slot);
         const key = org?.logoStorageKey as string | undefined;
-        const buffer = key ? await downloadOptionalAsset(this.storage, key, this.logger) : undefined;
-        const asset = this.toImageAsset(buffer);
-        return { slot, base64: asset?.base64, mimeType: asset?.mimeType };
+        return {
+          slot,
+          label: (org?.name as string | undefined) || PROJECT_ORGANIZATION_SLOT_LABELS[slot],
+          buffer: key ? await downloadOptionalAsset(this.storage, key, this.logger) : undefined,
+        };
       }),
     );
+    return { logoBuffer, stampBuffer, orgLogos };
+  }
+
+  async getExportAssets(companyId: string, projectId: string, rfiId: string) {
+    const { project, organizations, attachmentRows } = await this.getPdfData(companyId, projectId, rfiId);
+
+    const { logoBuffer, stampBuffer, orgLogos } = await this.downloadBrandingAssets(project, organizations);
+    const orgAssets = orgLogos.map(({ slot, buffer }) => {
+      const asset = this.toImageAsset(buffer);
+      return { slot, base64: asset?.base64, mimeType: asset?.mimeType };
+    });
 
     // Same small-thumbnail treatment generatePdf() gives image-type query/
     // response attachments (see withImageBuffer() there): reuses the
