@@ -50,9 +50,10 @@ export class MailController {
     private readonly config: ConfigService,
   ) {}
 
-  private actor(u: AuthenticatedUser) {
-    if (u.pendingApproval) throw new ForbiddenException('Your account is awaiting approval.');
-    return { c: u.companyId, u: u.id };
+  // Mail accounts belong to one user: every route acts for the caller only.
+  private owner(user: AuthenticatedUser) {
+    if (user.pendingApproval) throw new ForbiddenException('Your account is awaiting approval.');
+    return { companyId: user.companyId, userId: user.id };
   }
 
   // Cheap probe for the web app's navigation: 404 (from MailEnabledGuard) while the feature flag is off.
@@ -63,14 +64,14 @@ export class MailController {
 
   @Get('accounts')
   async list(@CurrentUser() user: AuthenticatedUser) {
-    const { c, u } = this.actor(user);
-    return { data: await this.accounts.listForUser(c, u), error: null };
+    const { companyId, userId } = this.owner(user);
+    return { data: await this.accounts.listForUser(companyId, userId), error: null };
   }
 
   @Get('microsoft/authorize-url')
   authorizeUrl(@CurrentUser() user: AuthenticatedUser) {
-    const { c, u } = this.actor(user);
-    const state = signMailState(this.config.get<string>('jwt.accessSecret')!, c, u);
+    const { companyId, userId } = this.owner(user);
+    const state = signMailState(this.config.get<string>('jwt.accessSecret')!, companyId, userId);
     return { data: { url: this.ms.buildAuthorizeUrl(state) }, error: null };
   }
 
@@ -80,24 +81,24 @@ export class MailController {
   @Redirect()
   async callback(@Query('code') code?: string, @Query('state') state?: string, @Query('error') error?: string) {
     const front = this.config.get<string>('app.frontendUrl');
-    const to = (o: string) => ({ url: `${front}/mail?microsoft=${o}`, statusCode: HttpStatus.FOUND });
-    if (error || !code || !state) return to(error === 'access_denied' ? 'declined' : 'failed');
+    const redirectTo = (outcome: string) => ({ url: `${front}/mail?microsoft=${outcome}`, statusCode: HttpStatus.FOUND });
+    if (error || !code || !state) return redirectTo(error === 'access_denied' ? 'declined' : 'failed');
     try {
       const { companyId, userId } = verifyMailState(this.config.get<string>('jwt.accessSecret')!, state);
-      const t = await this.ms.exchangeCode(code);
+      const tokens = await this.ms.exchangeCode(code);
       await this.accounts.create(companyId, userId, {
-        provider: 'microsoft', email: t.email!, secret: t.accessToken, refreshToken: t.refreshToken, tokenExpiresAt: t.expiresAt, scopes: t.scopes,
+        provider: 'microsoft', email: tokens.email!, secret: tokens.accessToken, refreshToken: tokens.refreshToken, tokenExpiresAt: tokens.expiresAt, scopes: tokens.scopes,
       });
-      return to('connected');
+      return redirectTo('connected');
     } catch {
-      return to('failed');
+      return redirectTo('failed');
     }
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('accounts/imap')
   async addImap(@CurrentUser() user: AuthenticatedUser, @Body() dto: AddImapAccountDto) {
-    const { c, u } = this.actor(user);
+    const { companyId, userId } = this.owner(user);
     const cfg = { imapHost: dto.imapHost.trim().toLowerCase(), imapPort: dto.imapPort, smtpHost: dto.smtpHost.trim().toLowerCase(), smtpPort: dto.smtpPort, username: (dto.username ?? dto.email).trim() };
     // Google shows app passwords in four groups separated by spaces; the real password has none.
     const password = cfg.imapHost.endsWith('gmail.com') ? dto.password.replace(/\s+/g, '') : dto.password;
@@ -112,7 +113,7 @@ export class MailController {
     } catch (e) {
       throw this.signInError('SMTP', e);
     }
-    const id = await this.accounts.create(c, u, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: password });
+    const id = await this.accounts.create(companyId, userId, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: password });
     return { data: { id }, error: null };
   }
 
@@ -131,71 +132,71 @@ export class MailController {
 
   @Delete('accounts/:accountId')
   async remove(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string) {
-    const { c, u } = this.actor(user);
-    if (!(await this.accounts.remove(c, u, accountId))) throw new NotFoundException('Mail account not found.');
+    const { companyId, userId } = this.owner(user);
+    if (!(await this.accounts.remove(companyId, userId, accountId))) throw new NotFoundException('Mail account not found.');
     return { data: { disconnected: true }, error: null };
   }
 
   @Get('accounts/:accountId/folders')
-  async folders(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string) {
-    const { c, u } = this.actor(user);
-    return { data: await this.mail.run(c, u, id, (p) => p.listFolders()), error: null };
+  async folders(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string) {
+    const { companyId, userId } = this.owner(user);
+    return { data: await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.listFolders()), error: null };
   }
 
   @Get('accounts/:accountId/messages')
-  async messages(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Query() q: ListMessagesQueryDto) {
-    const { c, u } = this.actor(user);
-    const page = await this.mail.run(c, u, id, (p) => p.listMessages({
+  async messages(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Query() q: ListMessagesQueryDto) {
+    const { companyId, userId } = this.owner(user);
+    const page = await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.listMessages({
       folderId: q.folderId, search: q.search, unreadOnly: q.unread, starredOnly: q.starred, cursor: q.cursor, limit: q.limit ?? 25,
     }));
     return { data: page.messages, meta: { nextCursor: page.nextCursor }, error: null };
   }
 
   @Get('accounts/:accountId/messages/:messageId')
-  async message(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string) {
-    const { c, u } = this.actor(user);
-    return { data: await this.mail.run(c, u, id, (p) => p.getMessage(mid)), error: null };
+  async message(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string) {
+    const { companyId, userId } = this.owner(user);
+    return { data: await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.getMessage(messageId)), error: null };
   }
 
   @Get('accounts/:accountId/messages/:messageId/attachments/:attachmentId')
   async attachment(
-    @CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string,
-    @Param('attachmentId') aid: string, @Res() res: Response,
+    @CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string,
+    @Param('attachmentId') attachmentId: string, @Res() res: Response,
   ) {
-    const { c, u } = this.actor(user);
-    const a = await this.mail.run(c, u, id, (p) => p.getAttachment(mid, aid));
+    const { companyId, userId } = this.owner(user);
+    const attachment = await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.getAttachment(messageId, attachmentId));
     res.set({
-      'Content-Type': a.contentType || 'application/octet-stream',
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.name).replace(/['()]/g, escape)}`,
-      'Content-Length': String(a.content.length),
+      'Content-Type': attachment.contentType || 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.name).replace(/['()]/g, escape)}`,
+      'Content-Length': String(attachment.content.length),
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': 'sandbox',
       'Cache-Control': 'private, no-store',
     });
-    res.send(a.content);
+    res.send(attachment.content);
   }
 
   @Patch('accounts/:accountId/messages/:messageId')
-  async update(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string, @Body() dto: UpdateMessageDto) {
-    const { c, u } = this.actor(user);
-    await this.mail.run(c, u, id, async (p) => {
-      if (dto.isRead !== undefined) await p.setRead(mid, dto.isRead);
-      if (dto.isStarred !== undefined) await p.setStarred(mid, dto.isStarred);
+  async update(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string, @Body() dto: UpdateMessageDto) {
+    const { companyId, userId } = this.owner(user);
+    await this.mail.withAccount(companyId, userId, accountId, async (provider) => {
+      if (dto.isRead !== undefined) await provider.setRead(messageId, dto.isRead);
+      if (dto.isStarred !== undefined) await provider.setStarred(messageId, dto.isStarred);
     });
     return { data: { updated: true }, error: null };
   }
 
   @Post('accounts/:accountId/messages/:messageId/archive')
-  async archive(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string) {
-    const { c, u } = this.actor(user);
-    await this.mail.run(c, u, id, (p) => p.archive(mid));
+  async archive(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string) {
+    const { companyId, userId } = this.owner(user);
+    await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.archive(messageId));
     return { data: { archived: true }, error: null };
   }
 
   @Delete('accounts/:accountId/messages/:messageId')
-  async trash(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Param('messageId') mid: string) {
-    const { c, u } = this.actor(user);
-    await this.mail.run(c, u, id, (p) => p.trash(mid));
+  async trash(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Param('messageId') messageId: string) {
+    const { companyId, userId } = this.owner(user);
+    await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.trash(messageId));
     return { data: { trashed: true }, error: null };
   }
 
@@ -218,18 +219,18 @@ export class MailController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('accounts/:accountId/send')
   @UseInterceptors(FilesInterceptor('attachments', 10, { limits: { fileSize: MAX_FILE, files: 10 } }))
-  async send(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
-    const { c, u } = this.actor(user);
+  async send(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
+    const { companyId, userId } = this.owner(user);
     const input = await this.parseCompose(payload, files);
-    await this.mail.run(c, u, id, (p) => p.send(input));
+    await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.send(input));
     return { data: { sent: true }, error: null };
   }
 
   @Post('accounts/:accountId/drafts')
   @UseInterceptors(FilesInterceptor('attachments', 10, { limits: { fileSize: MAX_FILE, files: 10 } }))
-  async draft(@CurrentUser() user: AuthenticatedUser, @Param('accountId') id: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
-    const { c, u } = this.actor(user);
+  async draft(@CurrentUser() user: AuthenticatedUser, @Param('accountId') accountId: string, @Body('payload') payload: string, @UploadedFiles() files: UploadedAttachment[]) {
+    const { companyId, userId } = this.owner(user);
     const input = await this.parseCompose(payload, files);
-    return { data: await this.mail.run(c, u, id, (p) => p.saveDraft(input)), error: null };
+    return { data: await this.mail.withAccount(companyId, userId, accountId, (provider) => provider.saveDraft(input)), error: null };
   }
 }

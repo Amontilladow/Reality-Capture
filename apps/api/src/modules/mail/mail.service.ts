@@ -31,25 +31,25 @@ export class MailService {
    * Provider failures are mapped to a stable code with no provider body, and
    * never to 401 (the web client treats 401 as "log in again").
    */
-  async run<T>(companyId: string, userId: string, accountId: string, fn: (p: MailProvider) => Promise<T>): Promise<T> {
-    const a = await this.accounts.getOwned(companyId, userId, accountId);
+  async withAccount<T>(companyId: string, userId: string, accountId: string, fn: (provider: MailProvider) => Promise<T>): Promise<T> {
+    const account = await this.accounts.getOwned(companyId, userId, accountId);
     try {
-      const provider: MailProvider = a.provider === 'microsoft'
-        ? new GraphMailProvider(this.http, await this.accessToken(companyId, userId, a))
-        : new ImapMailProvider(a.config as ImapAccountConfig, a.email, a.secret);
+      const provider: MailProvider = account.provider === 'microsoft'
+        ? new GraphMailProvider(this.http, await this.accessToken(companyId, userId, account))
+        : new ImapMailProvider(account.config as ImapAccountConfig, account.email, account.secret);
       const result = await fn(provider);
       await this.accounts.touch(companyId, userId, accountId).catch(() => undefined);
       return result;
     } catch (e) {
       if (e instanceof HttpException) throw e;
       if (isOAuthAuthRejection(e)) {
-        await this.accounts.recordError(companyId, userId, accountId, a.provider === 'microsoft' ? 'invalid_grant' : 'auth_failed').catch(() => undefined);
+        await this.accounts.recordError(companyId, userId, accountId, account.provider === 'microsoft' ? 'invalid_grant' : 'auth_failed').catch(() => undefined);
         throw new HttpException({ code: 'MAIL_AUTHORIZATION_REQUIRED', message: 'This mail account needs to be reconnected.' }, 409);
       }
       const status = (e as { response?: { status?: number } })?.response?.status;
       // Codes and server status only: never the message text (it can echo mailbox names) or any secret.
-      const x = e as { code?: string; command?: string; responseStatus?: string; name?: string };
-      this.log.warn(`mail provider error account=${accountId} provider=${a.provider} status=${status ?? 'n/a'} name=${x.name ?? 'n/a'} code=${x.code ?? 'n/a'} command=${x.command ?? 'n/a'} imapStatus=${x.responseStatus ?? 'n/a'}`);
+      const failure = e as { code?: string; command?: string; responseStatus?: string; name?: string };
+      this.log.warn(`mail provider error account=${accountId} provider=${account.provider} status=${status ?? 'n/a'} name=${failure.name ?? 'n/a'} code=${failure.code ?? 'n/a'} command=${failure.command ?? 'n/a'} imapStatus=${failure.responseStatus ?? 'n/a'}`);
       await this.accounts.recordError(companyId, userId, accountId, 'provider_error').catch(() => undefined);
       throw new HttpException({ code: 'MAIL_PROVIDER_ERROR', message: 'The mail provider could not complete this request.' }, 502);
     }
