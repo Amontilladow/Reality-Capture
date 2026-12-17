@@ -117,18 +117,12 @@ services:
       dockerfile: apps/ai-service/Dockerfile
     restart: always
     depends_on:
-      - postgres
       - qdrant
     environment:
-      # Intentionally the owner/migrator credential, not app_user; this
-      # service's direct Postgres reads (progress/report routers) filter by
-      # company_id/project_id in application code rather than setting RLS's
-      # session var, so connecting as the RLS-subject app_user would make
-      # every one of those queries silently return nothing. ai-service's own
-      # lack of request-level tenant scoping is a separate, already-flagged
-      # concern (see its require_service_auth dependency in app/main.py),
-      # not something this migration's RLS fix addresses.
-      DATABASE_URL: postgresql://${DB_MIGRATOR_USER}:${DB_MIGRATOR_PASSWORD}@postgres:5432/engineeringos
+      # No DATABASE_URL: ai-service no longer reads Postgres. It used to get
+      # the owner/migrator credential (bypassing RLS) for its /progress
+      # router's direct SQL; that router was removed and apps/api owns all
+      # tenant-scoped reads.
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
