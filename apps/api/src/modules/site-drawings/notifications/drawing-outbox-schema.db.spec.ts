@@ -1,12 +1,12 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
-import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
-import { NotificationsService } from './notifications.service';
+import { SiteDrawingsService } from '../site-drawings.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { DrawingEventDispatchTrigger } from './drawing-event-dispatch-trigger.service';
-import { DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, resetDrawingOutboxSchemaCacheForTests } from '../../database/drawing-outbox-schema';
-import { recordDrawingChange, snapshotDrawing } from '../site-drawings/drawing-change-events';
-import { HealthController } from '../health/health.controller';
+import { DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, resetDrawingOutboxSchemaCacheForTests } from '../../../database/drawing-outbox-schema';
+import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
+import { HealthController } from '../../health/health.controller';
 
 // Migration 115 present / absent / partial, and the guarantee that the old direct-notification path is gone.
 // Opt-in against a DISPOSABLE database (migrations <= 108 + 114 + 115): DRAWING_DB_TEST_URL=postgres://...

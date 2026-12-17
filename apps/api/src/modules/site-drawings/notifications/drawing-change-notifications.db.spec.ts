@@ -1,15 +1,15 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
-import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
-import { resolveIncomingRevision } from '../site-drawings/drawing-identity';
-import { recordDrawingChange, snapshotDrawing } from '../site-drawings/drawing-change-events';
-import { NotificationsService } from './notifications.service';
+import { SiteDrawingsService } from '../site-drawings.service';
+import { resolveIncomingRevision } from '../drawing-identity';
+import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
-import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
-import { WhatsAppConsentService } from './whatsapp-consent.service';
-import { RevisionConflictsService } from '../site-drawings/revision-conflicts/revision-conflicts.service';
-import { WhatsAppSendError } from '../whatsapp/whatsapp.service';
-import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { NotificationWhatsAppProcessor } from '../../notifications/processors/notification-whatsapp.processor';
+import { WhatsAppConsentService } from '../../notifications/whatsapp-consent.service';
+import { RevisionConflictsService } from '../revision-conflicts/revision-conflicts.service';
+import { WhatsAppSendError } from '../../whatsapp/whatsapp.service';
+import { ProjectAccessService } from '../../../common/authorization/project-access.service';
 
 // Real-database acceptance tests for project drawing-change notifications.
 // Opt-in against a DISPOSABLE database that has migrations <= 108 + 114 + 115 applied:

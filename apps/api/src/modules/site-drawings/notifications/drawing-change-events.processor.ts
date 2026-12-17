@@ -1,8 +1,8 @@
 import { OnModuleInit, Logger } from '@nestjs/common';
 import { InjectQueue, Process, Processor } from '@nestjs/bull';
 import type { Job, Queue } from 'bull';
-import { DrawingChangeNotificationService } from '../drawing-change-notification.service';
-import { DRAWING_EVENTS_FLUSH_JOB, DRAWING_EVENTS_QUEUE, DRAWING_EVENTS_SWEEP_JOB, type DrawingEventsFlushJobData } from '../notification-whatsapp.constants';
+import { DrawingChangeNotificationService } from './drawing-change-notification.service';
+import { DRAWING_EVENTS_FLUSH_JOB, DRAWING_EVENTS_QUEUE, DRAWING_EVENTS_SWEEP_JOB, type DrawingEventsFlushJobData } from './drawing-events.constants';
 import { errorMessage } from '../../../common/exceptions/error-message';
 
 // Thin Bull wrapper: all logic (and all tests) live in DrawingChangeNotificationService.

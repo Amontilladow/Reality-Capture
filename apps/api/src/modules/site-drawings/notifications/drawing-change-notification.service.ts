@@ -2,14 +2,14 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
-import { DatabaseService } from '../../database/database.service';
-import { NotificationsService, type NotificationPriority } from './notifications.service';
-import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
+import { DatabaseService } from '../../../database/database.service';
+import { NotificationsService, type NotificationPriority } from '../../notifications/notifications.service';
+import { WhatsAppService } from '../../whatsapp/whatsapp.service';
+import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from '../../notifications/notification-whatsapp.constants';
 import { batchSummaryMessage, describeEvent, drawingLink, eventFooter, singleEventMessage, toTemplateParam, type DrawingEventView } from './drawing-change-messages';
-import { normalizeE164 } from './whatsapp-phone';
-import { inspectDrawingOutboxSchema } from '../../database/drawing-outbox-schema';
-import { errorMessage } from '../../common/exceptions/error-message';
+import { normalizeE164 } from '../../notifications/whatsapp-phone';
+import { inspectDrawingOutboxSchema } from '../../../database/drawing-outbox-schema';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 // ══════════════════════════════════════════════════════════════════════════
 // Turns COMMITTED drawing change events into notifications.

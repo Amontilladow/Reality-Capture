@@ -1,4 +1,4 @@
-import { workflowStatusLabel } from '../site-drawings/site-drawing-workflow';
+import { workflowStatusLabel } from '../site-drawing-workflow';
 import type { SiteDrawingWorkflowStatus } from '@engineeringos/types';
 
 // Wording for drawing-change notifications. Pure functions: no I/O, fully unit-tested.

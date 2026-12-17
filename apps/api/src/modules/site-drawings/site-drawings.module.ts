@@ -17,6 +17,11 @@ import { RevisionConflictsService } from './revision-conflicts/revision-conflict
 import { RevisionConflictsController } from './revision-conflicts/revision-conflicts.controller';
 import { AiClientModule } from '../ai-client/ai-client.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { DRAWING_EVENTS_QUEUE } from './notifications/drawing-events.constants';
+import { DrawingChangeNotificationService } from './notifications/drawing-change-notification.service';
+import { DrawingChangeEventsProcessor } from './notifications/drawing-change-events.processor';
+import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
+import { DrawingEventsAdminController } from './notifications/drawing-events-admin.controller';
 
 // Scope: the revisioned drawing register at /projects/:projectId/site-drawings:
 // revisions, workflow status, SharePoint sync and bulk import. The PDF plans
@@ -34,6 +39,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
         backoff: { type: 'exponential', delay: 10000 },
       },
     }),
+    // Drawing change outbox flush/sweep queue. The WhatsApp delivery queue it
+    // fans out to comes from NotificationsModule, with its retry options.
+    BullModule.registerQueue({ name: DRAWING_EVENTS_QUEUE }),
   ],
   // SiteDrawingImportController's routes are nested UNDER SiteDrawingsController's
   // own path ('projects/:projectId/site-drawings/import-batches' vs.
@@ -47,11 +55,12 @@ import { NotificationsModule } from '../notifications/notifications.module';
   // 500ing with `invalid input syntax for type uuid: "import-batches"`,
   // which is exactly SiteDrawingsController's :id handler choking on a
   // non-UUID "id".
-  controllers: [SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController],
+  controllers: [SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController],
   providers: [
     SiteDrawingsService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
     SharePointIntegrationService, SiteDrawingLocalAdapter, SiteDrawingSharePointAdapter,
     SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService,
+    DrawingChangeNotificationService, DrawingChangeEventsProcessor, DrawingEventDispatchTrigger,
   ],
   exports: [SiteDrawingsService],
 })

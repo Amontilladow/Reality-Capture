@@ -16,7 +16,7 @@ import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import { NotificationsService, type NotificationPriority } from '../notifications/notifications.service';
-import { DrawingEventDispatchTrigger } from '../notifications/drawing-event-dispatch-trigger.service';
+import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
 import { SIGNED_URL_TTL_SECONDS } from '../storage/signed-url-ttl';
 import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
 import { AiClientService } from '../ai-client/ai-client.service';

@@ -5,9 +5,7 @@ import { UpdateNotificationPreferencesDto } from './dto/update-notification-pref
 import { PushSubscriptionDto, PushUnsubscribeDto } from './dto/push-subscription.dto';
 import { WebPushService } from './web-push.service';
 import { WhatsAppConsentService } from './whatsapp-consent.service';
-import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { SetWhatsAppConsentDto } from './dto/whatsapp-consent.dto';
-import { NotFoundException } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
@@ -19,7 +17,7 @@ import { paginatedResponse } from '../../common/http/paginated-response';
 export class NotificationsController {
   constructor(
     private readonly svc: NotificationsService, private readonly webPush: WebPushService,
-    private readonly consent: WhatsAppConsentService, private readonly drawingEvents: DrawingChangeNotificationService,
+    private readonly consent: WhatsAppConsentService,
   ) {}
 
   @Get()
@@ -68,16 +66,6 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Opt in to (with a country-coded number) or out of WhatsApp drawing updates; opt-out is immediate' })
   async setWhatsAppConsent(@CurrentUser() u: AuthenticatedUser, @Body() dto: SetWhatsAppConsentDto) {
     return { data: await this.consent.set(u.companyId, u.id, { optIn: dto.optIn, phone: dto.phone, source: 'web_settings' }), error: null };
-  }
-
-  // Admin diagnosis: why did / didn't each project member get a given drawing change?
-  @Get('admin/drawing-events/:eventId')
-  @Roles('company_admin')
-  @ApiOperation({ summary: 'Admin: one drawing change event with every project member\u2019s in-app and WhatsApp outcome' })
-  async explainDrawingEvent(@CurrentUser() u: AuthenticatedUser, @Param('eventId') eventId: string) {
-    const result = await this.drawingEvents.explainEvent(u.companyId, eventId);
-    if (!result) throw new NotFoundException(`Drawing change event ${eventId} not found.`);
-    return { data: result, error: null };
   }
 
   @Patch(':id/acknowledge')
