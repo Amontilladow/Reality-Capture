@@ -9,6 +9,7 @@ import { listAllProjectCaptures } from '../lib/buildlens.api';
 import { bulkDeleteCaptures } from '../lib/captures.api';
 import { apiErrorMessage } from '../lib/api';
 import { getProject, getHierarchy, type ProjectHierarchy } from '../lib/projects.api';
+import { BuildingIcon, LevelIcon } from '../components/ui/icons';
 
 interface LocationSummary {
   locationId: string;
@@ -270,7 +271,7 @@ export default function BuildLensPage() {
                   className="w-full flex items-center gap-2 px-2 py-2 rounded text-sm hover:bg-base-700 text-left"
                 >
                   <Chevron open={openBuildings.has(building.id)} />
-                  <BuildingIcon className="w-4 h-4 text-blueprint shrink-0" />
+                  <BuildingIcon strokeWidth={1.6} className="w-4 h-4 text-blueprint shrink-0" />
                   <span className="font-medium truncate">{building.name}</span>
                 </button>
 
@@ -283,7 +284,7 @@ export default function BuildLensPage() {
                           className="w-full flex items-center gap-2 px-2 py-2 rounded text-sm hover:bg-base-700 text-left"
                         >
                           <Chevron open={openLevels.has(level.id)} />
-                          <LevelIcon className="w-3.5 h-3.5 text-ink-500 shrink-0" />
+                          <LevelIcon strokeWidth={1.6} className="w-3.5 h-3.5 text-ink-500 shrink-0" />
                           <span className="truncate">{level.name}</span>
                         </button>
 
@@ -381,21 +382,6 @@ function Chevron({ open }: { open: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={`w-3.5 h-3.5 shrink-0 text-ink-500 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function BuildingIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <rect x="4" y="3" width="16" height="18" rx="1" />
-      <path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2" strokeLinecap="round" />
-    </svg>
-  );
-}
-function LevelIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M3 12h18M3 12l4-4M3 12l4 4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

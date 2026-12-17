@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ProjectPhase } from '@engineeringos/types';
 import type { ProjectHierarchy } from '../lib/projects.api';
 import { PhaseEditor } from './PhaseEditor';
+import { BuildingIcon, LevelIcon, PlusIcon } from './ui/icons';
 
 export function HierarchyTree({
   buildings,
@@ -52,7 +53,7 @@ export function HierarchyTree({
               className="flex-1 flex items-center gap-2 px-2 py-2 rounded text-sm hover:bg-base-700 text-left min-w-0"
             >
               <Chevron open={openBuildings.has(building.id)} />
-              <BuildingIcon className="w-4 h-4 text-blueprint shrink-0" />
+              <BuildingIcon strokeWidth={1.6} className="w-4 h-4 text-blueprint shrink-0" />
               <span className="font-medium truncate">{building.name}</span>
             </button>
             {onAddLevel && (
@@ -89,7 +90,7 @@ export function HierarchyTree({
                       className="flex-1 flex items-center gap-2 px-2 py-2 rounded text-sm hover:bg-base-700 text-left min-w-0"
                     >
                       <Chevron open={openLevels.has(level.id)} />
-                      <LevelIcon className="w-3.5 h-3.5 text-ink-500 shrink-0" />
+                      <LevelIcon strokeWidth={1.6} className="w-3.5 h-3.5 text-ink-500 shrink-0" />
                       <span className="truncate">{level.name}</span>
                     </button>
                     {onAddLocation && (
@@ -148,28 +149,6 @@ function Chevron({ open }: { open: boolean }) {
       strokeWidth="2"
     >
       <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-    </svg>
-  );
-}
-function BuildingIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <rect x="4" y="3" width="16" height="18" rx="1" />
-      <path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2" strokeLinecap="round" />
-    </svg>
-  );
-}
-function LevelIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M3 12h18M3 12l4-4M3 12l4 4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

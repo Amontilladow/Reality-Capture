@@ -11,6 +11,7 @@ import { CaptureUploadModal } from '../components/CaptureUploadModal';
 import { getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures } from '../lib/captures.api';
 import { apiErrorMessage } from '../lib/api';
 import { getHierarchy } from '../lib/projects.api';
+import { ArrowLeftIcon, EditIcon, TrashIcon, UploadIcon } from '../components/ui/icons';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 // Base time between auto-advance steps at 1x. Scaled inversely by speed
@@ -330,7 +331,7 @@ export default function BuildLensTimelinePage() {
         actions={
           <>
             <Link to={`/projects/${projectId}/buildlens`} className="btn-ghost ">
-              <BackIcon className="w-3.5 h-3.5" /> All locations
+              <ArrowLeftIcon className="w-3.5 h-3.5" /> All locations
             </Link>
             <button onClick={() => setCompareMode((v) => !v)} className={compareMode ? 'btn-primary' : 'btn-secondary'}> <CompareIcon className="w-4 h-4" /> Compare
             </button>
@@ -343,7 +344,7 @@ export default function BuildLensTimelinePage() {
               </button>
             )}
             <button onClick={() => setUploadOpen(true)} className="btn-primary">
-              <UploadIcon className="w-4 h-4" /> Upload capture
+              <UploadIcon strokeWidth={1.6} className="w-4 h-4" /> Upload capture
             </button>
           </>
         }
@@ -593,26 +594,11 @@ function CompareView({
   );
 }
 
-function BackIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M19 12H5M11 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function CompareIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
       <path d="M8 3v18M16 3v18" strokeLinecap="round" />
       <path d="M3 8h3M3 16h3M18 8h3M18 16h3" strokeLinecap="round" />
-    </svg>
-  );
-}
-function UploadIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M12 16V4M7 9l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -627,21 +613,6 @@ function PauseIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="currentColor" stroke="none">
       <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
-    </svg>
-  );
-}
-function EditIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function TrashIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

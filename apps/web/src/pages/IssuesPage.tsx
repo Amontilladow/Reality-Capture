@@ -37,6 +37,7 @@ import { Menu } from '../components/ui/Menu';
 import { useDebouncedValue } from '../lib/use-debounced-value';
 import { StatTile } from '../components/ui/StatTile';
 import { invalidateProjectIssues, issueKeys } from '../lib/issue-queries';
+import { DotsIcon, SearchIcon } from '../components/ui/icons';
 
 type QuickFilter = 'all' | 'overdue' | 'critical' | 'mine';
 type View = QuickFilter | 'resolved';
@@ -387,7 +388,7 @@ export default function IssuesPage() {
               Filters button instead of a row of dropdowns. */}
           <div className="flex items-center gap-2 flex-wrap">
             <div className="relative w-full md:w-72">
-              <SearchIcon />
+              <SearchIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 pointer-events-none" strokeWidth={1.8} />
               <input
                 className="field-input !h-10 !pl-12"
                 placeholder="Search issues"
@@ -1174,13 +1175,6 @@ function Assignee({ name }: { name?: string }) {
   );
 }
 
-function SearchIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 pointer-events-none" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" strokeLinecap="round" />
-    </svg>
-  );
-}
 function FiltersIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -1195,12 +1189,4 @@ function PinIcon() {
     </svg>
   );
 }
-function DotsIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
-      <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-    </svg>
-  );
-}
-
 

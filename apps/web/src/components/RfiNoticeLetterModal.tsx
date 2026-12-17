@@ -13,6 +13,7 @@ import { formatDateTime } from '../lib/issue-constants';
 import { apiErrorMessage, apiDownload } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from './ui/Listbox';
+import { CheckIcon } from './ui/icons';
 
 const RECIPIENT_TITLE_PRESETS = ['Cost Controller', 'QS Engineer', 'Project Manager', 'Other'] as const;
 type RecipientTitlePreset = typeof RECIPIENT_TITLE_PRESETS[number];
@@ -133,7 +134,7 @@ export function RfiNoticeLetterModal({
 
         {isShared && letter?.sharedAt && (
           <p className="text-xs text-ok flex items-center gap-2">
-            <CheckIcon /> Shared {formatDateTime(letter.sharedAt)}
+            <CheckIcon className="w-3.5 h-3.5" strokeWidth={2.5} /> Shared {formatDateTime(letter.sharedAt)}
           </p>
         )}
 
@@ -220,10 +221,3 @@ export function RfiNoticeLetterModal({
   );
 }
 
-function CheckIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

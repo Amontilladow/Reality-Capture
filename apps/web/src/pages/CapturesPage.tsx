@@ -12,6 +12,7 @@ import { listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDelete
 import { getHierarchy, updateLocation, getProject, type ProjectHierarchy } from '../lib/projects.api';
 import { Input, SelectField } from '../components/ui/Field';
 import { apiErrorMessage } from '../lib/api';
+import { TrashIcon, UploadIcon } from '../components/ui/icons';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
 // internal name, same convention as RFI/Issues/QAQC) is the camera-location
@@ -472,26 +473,10 @@ function DrawingRow({
           className={`shrink-0 mr-2 ${active ? 'text-on-signal/70 hover:text-on-signal' : 'text-ink-500 hover:text-danger'}`}
           title="Delete drawing"
         >
-          <TrashIcon />
+          <TrashIcon className="w-3.5 h-3.5" />
         </button>
       )}
     </div>
   );
 }
 
-function TrashIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function UploadIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 16V4M7 9l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" strokeLinecap="round" />
-    </svg>
-  );
-}

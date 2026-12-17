@@ -33,6 +33,7 @@ import { getIssueSummary } from '../lib/issues.api';
 import { listCaptures } from '../lib/captures.api';
 import { useAuthStore } from '../store/auth.store';
 import { issueKeys } from '../lib/issue-queries';
+import { EditIcon, PlusIcon, SearchIcon } from '../components/ui/icons';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
 
@@ -379,13 +380,6 @@ function ProjectDetailsPanel({ project }: { project: Project }) {
   );
 }
 
-function EditIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function MailIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -403,24 +397,10 @@ function TeamIcon() {
     </svg>
   );
 }
-function SearchIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" strokeLinecap="round" />
-    </svg>
-  );
-}
 function ChevronDownIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function PlusIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 5v14M5 12h14" strokeLinecap="round" />
     </svg>
   );
 }

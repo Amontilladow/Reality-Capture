@@ -33,6 +33,7 @@ import { StatusBadge } from '../components/ui/Badge';
 import { apiErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
+import { CheckIcon } from '../components/ui/icons';
 
 // Warning-colored badge classes for the Cost/Time impact columns; uses
 // this codebase's `warn` token, same as RFI_WORKFLOW_STATUS_BADGE_CLASS's
@@ -427,7 +428,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                           <span className="text-ink-500">None</span>
                         ) : r.noticeLetterStatus === 'shared' ? (
                           <span className="inline-flex items-center gap-2 text-ok text-xs" title={`Shared ${formatDate(r.noticeLetterSharedAt)}`}>
-                            <CheckIcon /> {formatDate(r.noticeLetterSharedAt)}
+                            <CheckIcon className="w-3.5 h-3.5" strokeWidth={2.5} /> {formatDate(r.noticeLetterSharedAt)}
                           </span>
                         ) : readOnly ? (
                           <span className="text-ink-500">None</span>
@@ -475,10 +476,3 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   );
 }
 
-function CheckIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

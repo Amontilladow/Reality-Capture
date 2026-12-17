@@ -34,6 +34,7 @@ import type { SnagStatus } from '@engineeringos/types';
 import { Listbox } from './ui/Listbox';
 import { TakePhotoButton } from './ui/TakePhotoButton';
 import { formatBytes } from '../lib/format';
+import { PaperclipIcon } from './ui/icons';
 
 export function SnagDetail({
   projectId,
@@ -310,7 +311,7 @@ export function SnagDetail({
                     rel="noreferrer"
                     className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit"
                   >
-                    <PaperclipIcon />
+                    <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                     <span className="underline">{a.attachmentName}</span>
                     {a.attachmentSizeBytes != null && (
                       <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
@@ -318,7 +319,7 @@ export function SnagDetail({
                   </a>
                 ) : (
                   <div className="mt-2 flex items-center gap-2 text-xs text-ink-300 bg-base-700/40 rounded px-2 py-2 w-fit">
-                    <PaperclipIcon />
+                    <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                     <span>{a.attachmentName}</span>
                     {a.attachmentSizeBytes != null && (
                       <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
@@ -403,10 +404,3 @@ function snagActivityLabel(type: string, from?: string, to?: string): string {
 
 
 
-function PaperclipIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M21 12.5l-8.5 8.5a4 4 0 01-5.7-5.7L15.3 6.8a2.7 2.7 0 013.8 3.8L10.6 19a1.3 1.3 0 01-1.9-1.9l7.5-7.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

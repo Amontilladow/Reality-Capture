@@ -42,6 +42,7 @@ import { Menu, type MenuSection } from '../ui/Menu';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
+import { ChevronLeftIcon, DotsIcon, PaperclipIcon } from '../ui/icons';
 
 export function IssueDetail({
   projectId,
@@ -355,7 +356,7 @@ export function IssueDetail({
   return (
     <div className="px-6 pt-6 pb-10 space-y-6">
       <button onClick={onBack} className="flex items-center gap-2 text-xs text-ink-500 hover:text-ink-100 transition-colors">
-        <BackIcon /> Back to issues
+        <ChevronLeftIcon /> Back to issues
       </button>
 
       {/* Header: what the issue is and where, then the next step. */}
@@ -663,7 +664,7 @@ export function IssueDetail({
                   {a.attachmentName && (
                     a.attachmentReadUrl ? (
                       <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
-                        <PaperclipIcon />
+                        <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                         <span className="underline">{a.attachmentName}</span>
                         {a.attachmentSizeBytes != null && (
                           // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
@@ -674,7 +675,7 @@ export function IssueDetail({
                       // Defensive fallback: attachmentReadUrl absent: render name+size as plain,
                       // non-clickable text instead of a dead link.
                       <div className="mt-2 flex items-center gap-2 text-xs text-ink-300 bg-base-700/40 rounded px-2 py-2 w-fit">
-                        <PaperclipIcon />
+                        <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                         <span>{a.attachmentName}</span>
                         {a.attachmentSizeBytes != null && <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>}
                       </div>
@@ -896,14 +897,6 @@ function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; iss
   );
 }
 
-function BackIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function Icon({ d, className = 'w-5 h-5' }: { d: string; className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -913,18 +906,3 @@ function Icon({ d, className = 'w-5 h-5' }: { d: string; className?: string }) {
 }
 const ChevronIcon = ({ className = 'w-4 h-4 opacity-70' }: { className?: string }) => <Icon d="M6 9l6 6 6-6" className={className} />;
 const PinIcon = () => <Icon d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" className="w-5 h-5 text-ink-500 shrink-0" />;
-function DotsIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
-      <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-    </svg>
-  );
-}
-
-function PaperclipIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M21 12.5l-8.5 8.5a4 4 0 01-5.7-5.7L15.3 6.8a2.7 2.7 0 013.8 3.8L10.6 19a1.3 1.3 0 01-1.9-1.9l7.5-7.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

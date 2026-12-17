@@ -59,6 +59,7 @@ import { MobileFold } from '../components/ui/MobileFold';
 import { Listbox } from '../components/ui/Listbox';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 import { formatBytes } from '../lib/format';
+import { ChevronLeftIcon } from '../components/ui/icons';
 
 // Source-status sets mirroring rfis.service.ts's own (server-authoritative;
 // this only decides which action BUTTONS are worth showing; the backend
@@ -498,7 +499,7 @@ export default function RfiDetailPage() {
               to={`/projects/${projectId}/rfis/${rfi.raisedByOrganizationSlot === 'subcontractor' ? 'subcontractor' : 'main'}`}
               className="btn-ghost !px-2 !py-2 "
             >
-              <BackIcon /> Back to RFIs
+              <ChevronLeftIcon className="w-3.5 h-3.5" /> Back to RFIs
             </Link>
           </>
         }
@@ -1478,10 +1479,3 @@ function AttachmentSection({
 }
 
 
-function BackIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

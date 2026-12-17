@@ -8,6 +8,7 @@ import { getHierarchy } from '../lib/projects.api';
 import { useDocumentTitle } from '../lib/use-document-title';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { Listbox } from '../components/ui/Listbox';
+import { ArrowLeftIcon } from '../components/ui/icons';
 
 export default function Viewer360() {
   const { projectId, locationId } = useParams<{ projectId: string; locationId: string }>();
@@ -72,7 +73,7 @@ export default function Viewer360() {
       <div className="h-14 border-b border-base-600 bg-base-900/80 backdrop-blur px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-4 min-w-0">
           <button onClick={() => navigate(`/projects/${projectId}`)} aria-label="Back to project" className="text-ink-500 hover:text-ink-100 shrink-0">
-            <BackIcon />
+            <ArrowLeftIcon className="w-5 h-5" />
           </button>
           <div className="min-w-0">
             <div className="text-xs font-mono text-ink-500 truncate">{locationLabel ?? 'Reality capture'}</div>
@@ -117,10 +118,3 @@ export default function Viewer360() {
   );
 }
 
-function BackIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M19 12H5M11 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

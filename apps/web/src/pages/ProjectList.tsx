@@ -9,6 +9,7 @@ import { StatTile } from '../components/ui/StatTile';
 import { listProjects } from '../lib/projects.api';
 import { getSubscription } from '../lib/subscription.api';
 import { useAuthStore } from '../store/auth.store';
+import { PlusIcon } from '../components/ui/icons';
 
 export default function ProjectList() {
   const [createOpen, setCreateOpen] = useState(false);
@@ -115,10 +116,3 @@ export default function ProjectList() {
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-    </svg>
-  );
-}
