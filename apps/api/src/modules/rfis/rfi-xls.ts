@@ -1,33 +1,17 @@
 import ExcelJS from 'exceljs';
 import type { Rfi, Project, RfiImpactLevel } from '@engineeringos/types';
 import {
-  RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS,
+  RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, RFI_PRIORITY_LABELS, RFI_WORKFLOW_STATUS_LABELS,
   PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type RfiDocumentType, type ProjectOrganizationSlot,
 } from '@engineeringos/types';
-import { RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS, formatDate } from './constants/rfi-constants';
-import { apiGet } from './api/client';
-import { INK, MUTED, BORDER, SECTION_FILL, ACCENT, BLUEPRINT, FONT } from './xls-brand';
+import { INK_ARGB as INK, MUTED_ARGB as MUTED, BORDER_ARGB as BORDER, SECTION_FILL_ARGB as SECTION_FILL, SIGNAL_ARGB as ACCENT, BLUEPRINT_ARGB as BLUEPRINT, XLS_FONT as FONT } from '../../common/pdf/brand';
+import { richTextToPlain } from '../../common/export/rich-text';
+import { xlsRowBuilders } from '../../common/export/xls-rows';
 
-// question/answer are stored as HTML from the RichTextEditor (Phase 3);
-// converts Tiptap's StarterKit output (paragraphs, headings, lists,
-// bold/italic marks) to plain text with real line breaks for a static
-// spreadsheet cell, rather than leaking raw tags like "<p>...</p>". Mirrors
-// rfi-pdf.template.ts's richTextToPlain() exactly, duplicated rather than
-// shared since one lives in apps/api and the other in apps/web.
-function richTextToPlain(html: string): string {
-  return html
-    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function formatDate(iso?: string): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 // Phase 5 additions: organizations, upload stamps, and query/response
@@ -37,7 +21,8 @@ export interface RfiXlsOrganization {
   slot: ProjectOrganizationSlot;
   name?: string;
   orgRef?: string;
-  logoUrl?: string;
+  /** True when the organization has a logo configured, so a missing image is worth a warning. */
+  hasLogo?: boolean;
 }
 
 export interface RfiXlsUploadStamp {
@@ -74,9 +59,6 @@ export interface RfiXlsAuditEvent {
 // Excel silently substitutes its own default, same as any other font name
 // specified in a spreadsheet. Correct either way, no crash risk.
 
-const thin = { style: 'thin' as const, color: { argb: BORDER } };
-const gridBorder = { top: thin, bottom: thin, left: thin, right: thin };
-
 // Full row width is 8 columns (A, then 5 narrow org-logo columns B-F, then
 // the wide value column G, then a trailing thumbnail column H); see the
 // sheet.columns comment below for why the org columns sit right after A
@@ -88,18 +70,7 @@ const gridBorder = { top: thin, bottom: thin, left: thin, right: thin };
 // columns 2-6 unmerged so each of the 5 slots gets its own real cell.
 const FULL_WIDTH_END = 8;
 
-function sectionRow(sheet: ExcelJS.Worksheet, title: string) {
-  const row = sheet.addRow([title]);
-  sheet.mergeCells(row.number, 1, row.number, FULL_WIDTH_END);
-  row.height = 20;
-  row.eachCell({ includeEmpty: true }, (cell) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SECTION_FILL } };
-    cell.font = { bold: true, size: 9, color: { argb: BLUEPRINT }, name: FONT };
-    cell.alignment = { vertical: 'middle' };
-    cell.border = gridBorder;
-  });
-  return row;
-}
+const { gridBorder, sectionRow, textBlockRow, spacerRow } = xlsRowBuilders(FULL_WIDTH_END, { INK, BORDER, SECTION_FILL, BLUEPRINT, FONT });
 
 function fieldRow(sheet: ExcelJS.Worksheet, label: string, value: string) {
   const row = sheet.addRow([label]);
@@ -119,42 +90,13 @@ function fieldRow(sheet: ExcelJS.Worksheet, label: string, value: string) {
   return row;
 }
 
-// A merged full-width block for long free text (RFI title, query, response);
-// same "one big cell" treatment the PDF gives these sections.
-function textBlockRow(sheet: ExcelJS.Worksheet, text: string) {
-  const row = sheet.addRow([text]);
-  sheet.mergeCells(row.number, 1, row.number, FULL_WIDTH_END);
-  const lines = Math.max(1, Math.ceil(text.length / 95));
-  row.height = Math.max(20, lines * 14);
-  row.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { size: 10, color: { argb: INK }, name: FONT };
-    cell.alignment = { vertical: 'top', wrapText: true };
-    cell.border = gridBorder;
-  });
-  return row;
-}
-
-function spacerRow(sheet: ExcelJS.Worksheet) {
-  const row = sheet.addRow(['', '']);
-  row.height = 6;
-  return row;
-}
-
-// Project logo/stamp and each organization's logo used to be fetched with a
-// plain browser fetch() straight against their S3 presigned GET URLs. That
-// works for an <img src> (no CORS needed just to paint pixels) and works in
-// Node (fetch() there doesn't enforce CORS), but reading the response body
-// in a real browser strictly requires the bucket to send CORS headers for
-// this app's origin; easy to be missing in production even when local
-// MinIO's permissive default masks it in dev. Routed through this
-// same-origin backend endpoint instead (mirrors rfis.service.ts's
-// generatePdf(), which has never had this problem since it downloads via
-// the S3 SDK server-side, no browser/CORS involved at all).
-interface RfiExportImageAsset {
+// Images arrive base64-encoded from RfiExportService.buildExportAssets(), the same
+// payload the export-assets endpoint serves.
+export interface RfiExportImageAsset {
   base64: string;
   mimeType: string;
 }
-interface RfiExportAssets {
+export interface RfiExportAssets {
   logo?: RfiExportImageAsset;
   stamp?: RfiExportImageAsset;
   organizations: Array<{ slot: ProjectOrganizationSlot; base64?: string; mimeType?: string }>;
@@ -173,22 +115,8 @@ function isImageAttachment(filename: string): boolean {
   return IMAGE_ATTACHMENT_EXTENSIONS.has(ext);
 }
 
-async function fetchExportAssets(projectId: string, rfiId: string): Promise<RfiExportAssets | undefined> {
-  try {
-    return await apiGet<RfiExportAssets>(`/projects/${projectId}/rfis/${rfiId}/export-assets`);
-  } catch {
-    // A network blip or auth hiccup shouldn't take down the whole export;
-    // the caller decides whether/how to surface this as a warning (same
-    // rule the old per-image tryFetchImage() followed).
-    return undefined;
-  }
-}
-
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes.buffer;
+function base64ToBuffer(base64: string): Buffer {
+  return Buffer.from(base64, 'base64');
 }
 
 function extensionFromMimeType(mimeType?: string): 'png' | 'jpeg' {
@@ -216,7 +144,7 @@ function extensionFromMimeType(mimeType?: string): 'png' | 'jpeg' {
 function addPixelImage(
   sheet: ExcelJS.Worksheet,
   workbook: ExcelJS.Workbook,
-  buffer: ArrayBuffer,
+  buffer: Buffer,
   extension: 'png' | 'jpeg',
   col: number,
   row: number,
@@ -224,7 +152,7 @@ function addPixelImage(
   padPx = 3,
 ) {
   const EMU_PER_PX = 9525;
-  const imageId = workbook.addImage({ buffer, extension });
+  const imageId = workbook.addImage({ buffer: buffer as unknown as ExcelJS.Buffer, extension });
   const tl = { nativeCol: col, nativeColOff: padPx * EMU_PER_PX, nativeRow: row, nativeRowOff: padPx * EMU_PER_PX };
   const br = { nativeCol: col, nativeColOff: (padPx + sizePx) * EMU_PER_PX, nativeRow: row, nativeRowOff: (padPx + sizePx) * EMU_PER_PX };
   // exceljs's public TS types only describe the fractional {col, row} shape
@@ -235,7 +163,7 @@ function addPixelImage(
 }
 
 export interface RfiWorkbookResult {
-  buffer: ExcelJS.Buffer;
+  buffer: Buffer;
   warnings: string[];
 }
 
@@ -273,7 +201,7 @@ function attachmentListRows(
     const row = fieldRow(sheet, '', attachmentLabel(item));
     if (asset?.base64) {
       row.height = 24;
-      addPixelImage(sheet, workbook, base64ToArrayBuffer(asset.base64), extensionFromMimeType(asset.mimeType), 7, row.number - 1, THUMB_PX);
+      addPixelImage(sheet, workbook, base64ToBuffer(asset.base64), extensionFromMimeType(asset.mimeType), 7, row.number - 1, THUMB_PX);
     } else if (isImageAttachment(item.filename)) {
       // A raster-image attachment whose thumbnail didn't resolve; either
       // this one attachment's own S3 download failed, or the whole
@@ -285,6 +213,7 @@ function attachmentListRows(
 }
 
 export interface RfiWorkbookExtras {
+  assets?: RfiExportAssets;
   organizations?: RfiXlsOrganization[];
   queryStamp?: RfiXlsUploadStamp;
   answerStamp?: RfiXlsUploadStamp;
@@ -294,11 +223,9 @@ export interface RfiWorkbookExtras {
   auditEvents?: RfiXlsAuditEvent[];
 }
 
-// Split out from downloadRfiXls so the workbook itself (the part worth
-// testing) doesn't depend on DOM globals (document, URL.createObjectURL).
 // `extras` (Phase 5) is optional so every pre-Phase-5 caller/test keeps
 // working with the same two-argument call unchanged.
-export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras?: RfiWorkbookExtras): Promise<RfiWorkbookResult> {
+export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Partial<Project>, extras?: RfiWorkbookExtras): Promise<RfiWorkbookResult> {
   const discipline = rfi.discipline ? RFI_DISCIPLINE_LABELS[rfi.discipline] : '—';
   const disciplineDisplay = rfi.discipline === 'other' && rfi.disciplineOther
     ? `${discipline} — ${rfi.disciplineOther}`
@@ -313,15 +240,9 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
   // referenced before the project logo/stamp at the bottom.
   const warnings: string[] = [];
 
-  // Single same-origin call for every image this export needs (project
-  // logo/stamp + all 5 org logos), instead of one direct browser fetch()
-  // per image against S3 presigned URLs; see the comment on
-  // fetchExportAssets() above for why. `undefined` here means the whole
-  // request failed (network/auth); the per-image fallbacks below already
-  // treat "no asset for a slot/field that was actually configured" as a
-  // failure regardless of which of the two happened, so no separate
-  // whole-request branch is needed.
-  const exportAssets = await fetchExportAssets(rfi.projectId, rfi.id);
+  // `assets` undefined means the images could not be loaded at all; the
+  // per-image fallbacks below then warn for each configured one.
+  const exportAssets = extras?.assets;
   const exportAssetsBySlot = new Map((exportAssets?.organizations ?? []).map((o) => [o.slot, o]));
   const exportAssetsByAttachmentId = new Map((exportAssets?.attachments ?? []).map((a) => [a.id, a]));
 
@@ -454,8 +375,8 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
     const org = orgsBySlot.get(slot);
     const asset = exportAssetsBySlot.get(slot);
     if (asset?.base64) {
-      addPixelImage(sheet, workbook, base64ToArrayBuffer(asset.base64), extensionFromMimeType(asset.mimeType), col0, logoImageRow.number - 1, ICON_PX);
-    } else if (org?.logoUrl) {
+      addPixelImage(sheet, workbook, base64ToBuffer(asset.base64), extensionFromMimeType(asset.mimeType), col0, logoImageRow.number - 1, ICON_PX);
+    } else if (org?.hasLogo) {
       // A logo was configured (RfiDetailPage's OrganizationSlotRow shows
       // one on screen) but the backend couldn't resolve it; either this
       // slot's own S3 download failed, or the whole export-assets request
@@ -558,29 +479,17 @@ export async function buildRfiWorkbookBuffer(rfi: Rfi, project?: Project, extras
   // against a column's real declared width regardless (see addPixelImage's
   // own comment).
   if (exportAssets?.logo?.base64) {
-    addPixelImage(sheet, workbook, base64ToArrayBuffer(exportAssets.logo.base64), extensionFromMimeType(exportAssets.logo.mimeType), 6, 0, 36, 4);
-  } else if (project?.logoUrl) {
+    addPixelImage(sheet, workbook, base64ToBuffer(exportAssets.logo.base64), extensionFromMimeType(exportAssets.logo.mimeType), 6, 0, 36, 4);
+  } else if (project?.logoStorageKey) {
     warnings.push('Could not load the project logo, so it was left out of this export.');
   }
 
   if (exportAssets?.stamp?.base64) {
     const anchorRow = sheet.lastRow ? sheet.lastRow.number - 1 : 0;
-    addPixelImage(sheet, workbook, base64ToArrayBuffer(exportAssets.stamp.base64), extensionFromMimeType(exportAssets.stamp.mimeType), 6, anchorRow, 60, 4);
-  } else if (project?.stampUrl) {
+    addPixelImage(sheet, workbook, base64ToBuffer(exportAssets.stamp.base64), extensionFromMimeType(exportAssets.stamp.mimeType), 6, anchorRow, 60, 4);
+  } else if (project?.stampStorageKey) {
     warnings.push('Could not load the project stamp, so it was left out of this export.');
   }
 
-  return { buffer: await workbook.xlsx.writeBuffer(), warnings };
-}
-
-export async function downloadRfiXls(rfi: Rfi, project?: Project, extras?: RfiWorkbookExtras): Promise<string[]> {
-  const { buffer, warnings } = await buildRfiWorkbookBuffer(rfi, project, extras);
-  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${rfi.rfiNumber ?? rfi.id}.xlsx`;
-  a.click();
-  URL.revokeObjectURL(url);
-  return warnings;
+  return { buffer: Buffer.from(await workbook.xlsx.writeBuffer()), warnings };
 }

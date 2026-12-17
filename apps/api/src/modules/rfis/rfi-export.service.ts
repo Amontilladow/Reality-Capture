@@ -9,12 +9,14 @@ import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/
 import { isThumbnailImage, resizeAttachmentThumbnail } from '../../common/pdf/attachment-thumbnail';
 import {
   RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPE_LABELS, PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
-  type RfiDiscipline, type RfiDocumentType,
+  type Project, type ProjectOrganizationSlot, type Rfi, type RfiDiscipline, type RfiDocumentType,
 } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
+import { buildRfiWorkbookBuffer, type RfiExportAssets } from './rfi-xls';
 
 /**
  * RFI rendering: the PDF (with merged attachments), the notice-letter PDF
- * and the branding/attachment images the browser-side XLS export embeds.
+ * and the XLS workbook.
  * Kept apart from RfisService so the CRUD and workflow service does not
  * also carry rendering and image handling.
  */
@@ -46,24 +48,24 @@ export class RfiExportService {
     // Stakeholder free-text columns (client_name/lead_designer/etc.) and
     // location dropped from this SELECT; the PDF/XLS no longer render a
     // Stakeholders or standalone Project section (neither exists on the
-    // live RfiDetailPage; see rfi-pdf.template.ts / rfi-xls.ts), so nothing
+    // live RfiDetailPage), so nothing
     // downstream of this query reads them anymore.
     const [project] = await this.db.withTenant(companyId, sql => sql`
       SELECT name, code, org_code, logo_storage_key, stamp_storage_key
       FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
     `);
     const organizations = await this.db.withTenant(companyId, sql => sql`
-      SELECT slot, name, logo_storage_key
+      SELECT slot, name, org_ref, logo_storage_key
       FROM project_organizations
       WHERE project_id = ${projectId} AND company_id = ${companyId}
       ORDER BY slot
     `);
     // Filename + document type + storage_key: no presigned read URL
-    // needed (these aren't clickable links in a static generated document,
-    // see rfi-xls.ts), but storage_key is needed here so generatePdf() can
+    // needed (these aren't clickable links in a static generated document),
+    // but storage_key is needed here so generatePdf() can
     // download+embed image-type attachments directly as PDF thumbnails (see
     // rfi-pdf.template.ts's attachmentsBlock()). id is needed so
-    // getExportAssets() can key its returned thumbnails to the exact
+    // buildExportAssets() can key its returned thumbnails to the exact
     // attachment the browser already has (RfiAttachment.id): filename
     // alone isn't a safe key, two attachments can share a name.
     const attachmentRows = await this.db.withTenant(companyId, sql => sql`
@@ -228,8 +230,7 @@ export class RfiExportService {
   // PNG/JPEG magic-byte sniff: the only two types the org-logo/project-
   // logo/stamp upload flows accept (see ManageMembersModal's/OrganizationSlotRow's
   // <input accept="image/jpeg,image/png">), so no need for anything fancier.
-  // Defaults to JPEG when the signature doesn't match PNG, same fallback
-  // rfi-xls.ts's old tryFetchImage() used for a non-PNG content-type.
+  // Defaults to JPEG when the signature doesn't match PNG.
   private detectImageMimeType(buffer: Buffer): string {
     const isPng = buffer.length >= 8
       && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47
@@ -242,15 +243,6 @@ export class RfiExportService {
     return { base64: buffer.toString('base64'), mimeType: this.detectImageMimeType(buffer) };
   }
 
-  // Same-origin counterpart to generatePdf()'s image handling, for the XLS
-  // export (apps/web/src/lib/rfi-xls.ts): exceljs's workbook.addImage()
-  // needs raw image bytes, and fetching those straight from S3 presigned
-  // URLs in a browser fetch() requires the bucket to send CORS headers for
-  // the app's origin, which local MinIO's permissive default masks but a
-  // real production bucket may not have configured. This reuses the exact
-  // same downloadOptionalAsset(this.storage, key, this.logger) pattern
-  // generatePdf() already uses; no CORS involved at all, since the
-  // browser only ever talks to this same-origin API endpoint.
   // The project logo and stamp plus one logo per organization slot, shared
   // by the PDF and the XLS export. Downloaded straight to Buffers (no
   // presigned-URL expiry race); each is optional, so a project with nothing
@@ -277,9 +269,9 @@ export class RfiExportService {
     return { logoBuffer, stampBuffer, orgLogos };
   }
 
-  async getExportAssets(companyId: string, projectId: string, rfiId: string) {
-    const { project, organizations, attachmentRows } = await this.getPdfData(companyId, projectId, rfiId);
-
+  // Project logo/stamp, the organization logos and image-attachment
+  // thumbnails, base64-encoded, for the XLS export.
+  private async buildExportAssets({ project, organizations, attachmentRows }: Awaited<ReturnType<RfiExportService['getPdfData']>>): Promise<RfiExportAssets> {
     const { logoBuffer, stampBuffer, orgLogos } = await this.downloadBrandingAssets(project, organizations);
     const orgAssets = orgLogos.map(({ slot, buffer }) => {
       const asset = this.toImageAsset(buffer);
@@ -291,8 +283,7 @@ export class RfiExportService {
     // exact same isImageFilename()/resizeAttachmentImage() pair, just keyed
     // by attachment id instead of embedded directly into a PDF page. Only
     // image-type rows are worth the round trip; non-image attachments (pdf/
-    // doc/xls/zip) have no thumbnail either way and rfi-xls.ts already
-    // renders them as a plain text line.
+    // doc/xls/zip) have no thumbnail and are listed as plain text.
     const imageAttachmentRows = (attachmentRows as Array<Record<string, unknown>>)
       .filter((a) => isThumbnailImage(a.filename as string));
     const attachmentAssets = await Promise.all(
@@ -310,6 +301,44 @@ export class RfiExportService {
       organizations: orgAssets,
       attachments: attachmentAssets,
     };
+  }
+
+  async generateXls(companyId: string, projectId: string, rfiId: string): Promise<{ buffer: Buffer; filename: string; warnings: string[] }> {
+    const data = await this.getPdfData(companyId, projectId, rfiId);
+    const { rfi, project, organizations, attachmentRows, commentRows, auditRows } = data;
+    const assets = await this.buildExportAssets(data).catch((err: unknown) => {
+      this.logger.warn(`RFI ${rfiId} XLS images could not be loaded: ${errorMessage(err)}`);
+      return undefined;
+    });
+    const dateTime = (v: unknown) => new Date(v as string).toLocaleString('en-GB');
+    const attachments = (kind: 'query' | 'response') => (attachmentRows as Array<Record<string, unknown>>)
+      .filter((a) => (a.kind ?? 'query') === kind)
+      .map((a) => ({
+        id: a.id as string, filename: a.filename as string,
+        documentType: a.documentType as RfiDocumentType | undefined, documentTypeOther: a.documentTypeOther as string | undefined,
+      }));
+    const { buffer, warnings } = await buildRfiWorkbookBuffer(rfi as unknown as Rfi, project as Partial<Project> | undefined, {
+      assets,
+      organizations: (organizations as Array<Record<string, unknown>>)
+        .filter((o) => o.name || o.logoStorageKey)
+        .map((o) => ({ slot: o.slot as ProjectOrganizationSlot, name: o.name as string | undefined, orgRef: o.orgRef as string | undefined, hasLogo: Boolean(o.logoStorageKey) })),
+      queryStamp: rfi.queryStamp
+        ? { uploadedBy: rfi.createdByName as string | undefined, dateTime: dateTime(rfi.updatedAt), stamp: rfi.queryStamp as string }
+        : undefined,
+      answerStamp: rfi.answerStamp
+        ? { uploadedBy: rfi.answeredByName as string | undefined, dateTime: rfi.answeredAt ? dateTime(rfi.answeredAt) : undefined, stamp: rfi.answerStamp as string }
+        : undefined,
+      queryAttachments: attachments('query'),
+      responseAttachments: attachments('response'),
+      comments: (commentRows as Array<Record<string, unknown>>).map((c) => ({
+        userName: c.userName as string | undefined, organizationSlot: c.organizationSlot as string | undefined,
+        body: c.body as string, createdAt: dateTime(c.createdAt),
+      })),
+      auditEvents: (auditRows as Array<Record<string, unknown>>).map((a) => ({
+        action: a.action as string, userName: a.userName as string | undefined, occurredAt: dateTime(a.occurredAt),
+      })),
+    });
+    return { buffer, filename: `${(rfi.rfiNumber as string) ?? rfiId}.xlsx`, warnings };
   }
 
   // Much simpler than generatePdf() above; a notice letter has no

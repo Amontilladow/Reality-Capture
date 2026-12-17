@@ -6,7 +6,7 @@ import {
   RFI_DISCIPLINE_LABELS, RFI_IMPACT_LEVELS, RFI_IMPACT_LEVEL_LABELS, DRAWING_UPDATE_STATUS_LABELS,
   RFI_DOCUMENT_TYPES, RFI_DOCUMENT_TYPE_LABELS,
   PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
-  type RfiAttachmentKind, type RfiDocumentType, type ProjectOrganizationSlot, type RfiImpactLevel, type Rfi,
+  type RfiAttachmentKind, type RfiDocumentType, type ProjectOrganizationSlot, type RfiImpactLevel,
 } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { SaveButton } from '../../components/workspace/SaveButton';
@@ -39,7 +39,6 @@ import { RfiExternalAccessPanel } from '../../components/rfis/RfiExternalAccessP
 import { getProject, getMembers, getPermissionGrants, getOrganizations, uploadOrganizationLogo } from '../../lib/api/projects.api';
 import { getProjectActivity } from '../../lib/api/audit.api';
 // exceljs (~1 MB) is only needed when a user exports; loaded on demand below.
-import type { RfiWorkbookExtras } from '../../lib/rfi-xls';
 import {
   RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS,
   DRAWING_IMPACT_BADGE_CLASS,
@@ -47,7 +46,7 @@ import {
 import { getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime } from '../../lib/constants/issue-constants';
 import { RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage, apiDownload } from '../../lib/api/client';
+import { apiErrorMessage, apiDownload, exportWarnings } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { MobileFold } from '../../components/ui/MobileFold';
 import { useRfiImpactDraft, rfiImpactDraftToPayload } from '../../lib/rfi-impact-draft';
@@ -291,31 +290,8 @@ export default function RfiDetailPage() {
     setXlsWarning('');
     setXlsDownloading(true);
     try {
-      const extras: RfiWorkbookExtras = {
-        organizations: (organizationsQuery.data ?? [])
-          .filter((o) => o.name || o.logoUrl)
-          .map((o) => ({ slot: o.slot, name: o.name, orgRef: o.orgRef, logoUrl: o.logoUrl })),
-        queryStamp: rfi.queryStamp
-          ? { uploadedBy: rfi.createdByName, dateTime: formatDateTime(rfi.updatedAt), stamp: rfi.queryStamp }
-          : undefined,
-        answerStamp: rfi.answerStamp
-          ? { uploadedBy: rfi.answeredByName, dateTime: formatDateTime(rfi.answeredAt), stamp: rfi.answerStamp }
-          : undefined,
-        queryAttachments: queryAttachments.map((a) => ({
-          id: a.id, filename: a.filename, documentType: a.documentType, documentTypeOther: a.documentTypeOther,
-        })),
-        responseAttachments: responseAttachments.map((a) => ({
-          id: a.id, filename: a.filename, documentType: a.documentType, documentTypeOther: a.documentTypeOther,
-        })),
-        comments: (commentsQuery.data ?? []).map((c) => ({
-          userName: c.userName, organizationSlot: c.organizationSlot, body: c.body, createdAt: formatDateTime(c.createdAt),
-        })),
-        auditEvents: rfiAudit.map((a) => ({
-          action: a.action, userName: a.userName, occurredAt: formatDateTime(a.occurredAt),
-        })),
-      };
-      const { downloadRfiXls } = await import('../../lib/rfi-xls');
-      const warnings = await downloadRfiXls(rfi as unknown as Rfi, projectQuery.data, extras);
+      const headers = await apiDownload(`/projects/${projectId}/rfis/${rfi.id}/xls`, `${rfi.rfiNumber ?? rfi.id}.xlsx`);
+      const warnings = exportWarnings(headers);
       if (warnings.length > 0) setXlsWarning(warnings.join(' '));
     } catch (err) {
       setXlsError(apiErrorMessage(err));

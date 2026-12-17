@@ -70,10 +70,8 @@ export class RfisController {
     return { data: await this.svc.findOne(u.companyId, pid, id, u.id), error: null };
   }
 
-  // The one binary-response endpoint in this API; every other controller
-  // returns the standard { data, error } JSON envelope. StreamableFile +
-  // a passthrough Response (for the dynamic filename) is NestJS's standard
-  // way to do this, not a workaround.
+  // Binary responses: StreamableFile + a passthrough Response for the
+  // dynamic filename, NestJS's standard way to return a file.
   @Get(':id/pdf')
   @ApiOperation({ summary: 'Download this RFI as a formatted PDF' })
   async downloadPdf(
@@ -90,18 +88,24 @@ export class RfisController {
     return new StreamableFile(buffer);
   }
 
-  // Same-origin counterpart to :id/pdf's server-side image fetch, for the
-  // browser-side XLS export (apps/web/src/lib/rfi-xls.ts). Returns the
-  // project logo/stamp and each of the 5 organization logos as base64 so
-  // the browser never has to fetch() an S3 presigned URL directly (which
-  // requires bucket CORS headers the browser strictly enforces, unlike
-  // Node's fetch() or a plain <img src>). No @RequireProjectPermission;
-  // same as :id and :id/pdf above, gated only by the global auth guard +
-  // this RFI's own company/project scoping.
-  @Get(':id/export-assets')
-  @ApiOperation({ summary: "Get this RFI's project/organization logo images as base64, for the browser-side XLS export" })
-  async getExportAssets(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.exports.getExportAssets(u.companyId, pid, id), error: null };
+  // Warnings (an image that could not be embedded) travel in a header so
+  // the response body stays the workbook itself.
+  @Get(':id/xls')
+  @ApiOperation({ summary: 'Download this RFI as a formatted Excel workbook' })
+  async downloadXls(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('projectId') pid: string,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { buffer, filename, warnings } = await this.exports.generateXls(u.companyId, pid, id);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Access-Control-Expose-Headers': 'X-Export-Warnings',
+      ...(warnings.length > 0 ? { 'X-Export-Warnings': encodeURIComponent(JSON.stringify(warnings)) } : {}),
+    });
+    return new StreamableFile(buffer);
   }
 
   @Patch(':id')

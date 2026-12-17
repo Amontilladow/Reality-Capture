@@ -22,30 +22,13 @@ export const RFI_STATUS_BADGE_CLASS: Record<RfiStatus, string> = Object.fromEntr
 // 'open'/'answered') and RFIs that have moved through the new state machine
 // ('draft'/'submitted'/'under_review'/'awaiting_clarification'/'responded'/
 // 'rejected'/'cancelled') with one consistent badge lookup.
-export const RFI_WORKFLOW_STATUS_LABELS: Record<RfiWorkflowStatus, string> = {
-  draft: 'Draft',
-  open: 'Open',
-  submitted: 'Submitted',
-  under_review: 'Under review',
-  awaiting_clarification: 'Awaiting clarification',
-  responded: 'Responded',
-  answered: 'Answered',
-  closed: 'Closed',
-  rejected: 'Rejected',
-  cancelled: 'Cancelled',
-  void: 'Void',
-};
+export { RFI_WORKFLOW_STATUS_LABELS } from '@engineeringos/types';
 
 export const RFI_WORKFLOW_STATUS_BADGE_CLASS: Record<RfiWorkflowStatus, string> = Object.fromEntries(
   Object.entries(RFI_WORKFLOW_STATUS_TONE).map(([status, tone]) => [status, TONE_CLASS[tone]]),
 ) as Record<RfiWorkflowStatus, string>;
 
-export const RFI_PRIORITY_LABELS: Record<RfiPriority, string> = {
-  critical: 'Critical',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
-};
+export { RFI_PRIORITY_LABELS } from '@engineeringos/types';
 
 export const RFI_PRIORITY_BADGE_CLASS: Record<RfiPriority, string> = Object.fromEntries(
   Object.entries(RFI_PRIORITY_TONE).map(([priority, tone]) => [priority, TONE_CLASS[tone]]),

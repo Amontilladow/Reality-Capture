@@ -1,6 +1,7 @@
 import { createElement as h } from 'react';
-import { RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, type RfiDocumentType, type RfiImpactLevel } from '@engineeringos/types';
+import { RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, RFI_PRIORITY_LABELS, RFI_WORKFLOW_STATUS_LABELS, type RfiDocumentType, type RfiImpactLevel } from '@engineeringos/types';
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandFonts } from '../../common/pdf/brand';
+import { richTextToPlain } from '../../common/export/rich-text';
 
 // question/answer are stored as HTML from the RichTextEditor (Phase 3);
 // this is a static generated document, not a browser, so there's no HTML
@@ -9,28 +10,13 @@ import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandF
 // this editor doesn't produce) to plain text with real line breaks, rather
 // than leaking raw tags like "<p>...</p>" into the PDF. Pre-Phase-3 rows
 // with plain text (no tags at all) pass through unchanged.
-// status/priority arrive as raw lowercase DB enum values ('critical',
-// 'open'): there's no shared label map for these outside apps/web's own
-// rfi-constants.ts, so a plain capitalize is used here rather than either
-// importing a frontend-only file into the API or duplicating its full
-// label table for what's purely a display nicety.
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
+// status/priority arrive as raw DB enum values; labelled with the shared
+// maps, falling back to the raw value for anything unmapped.
+function statusLabel(value: string): string {
+  return (RFI_WORKFLOW_STATUS_LABELS as Record<string, string>)[value] ?? value;
 }
-
-function richTextToPlain(html: string): string {
-  return html
-    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function priorityLabel(value: string): string {
+  return (RFI_PRIORITY_LABELS as Record<string, string>)[value] ?? value;
 }
 
 // @react-pdf/renderer is ESM-only ("type": "module" in its package.json);
@@ -296,7 +282,7 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
               h(Text, { style: styles.rfiNumber }, data.rfiNumber),
             ),
           ),
-          h(Text, { style: styles.badge }, `${capitalize(data.status)} · ${capitalize(data.priority)}`),
+          h(Text, { style: styles.badge }, `${statusLabel(data.status)} · ${priorityLabel(data.priority)}`),
         ),
 
         // Always all 5 organization slots (Phase 5), alongside the single
@@ -321,7 +307,7 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
           h(View, { style: styles.row },
             field('RFI Number', data.rfiNumber),
             field('Discipline', disciplineDisplay),
-            field('Priority', capitalize(data.priority)),
+            field('Priority', priorityLabel(data.priority)),
           ),
           h(View, { style: styles.row },
             field('Assigned To', data.assignedToName),

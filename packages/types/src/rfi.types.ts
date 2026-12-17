@@ -6,6 +6,13 @@ export type RfiLegacyStatus = 'open' | 'answered' | 'closed' | 'void';
 export type RfiStatus = RfiLegacyStatus;
 export type RfiPriority = 'critical' | 'high' | 'medium' | 'low';
 
+export const RFI_PRIORITY_LABELS: Record<RfiPriority, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
+
 // Full enterprise workflow vocabulary (Phase 1). 'open' and 'answered' are
 // the legacy names for the same lifecycle positions as 'submitted' and
 // 'responded' respectively; new workflow endpoints (rfis.service.ts
@@ -31,8 +38,8 @@ export const RFI_WORKFLOW_STATUS_LABELS: Record<RfiWorkflowStatus, string> = {
   draft: 'Draft',
   open: 'Open',
   submitted: 'Submitted',
-  under_review: 'Under Review',
-  awaiting_clarification: 'Awaiting Clarification',
+  under_review: 'Under review',
+  awaiting_clarification: 'Awaiting clarification',
   responded: 'Responded',
   answered: 'Answered',
   closed: 'Closed',

@@ -176,9 +176,24 @@ function saveBlob(blob: Blob, filename: string): void {
 // endpoints require the same auth header everything else already gets;
 // unlike the S3 downloads elsewhere in this app (those are presigned URLs
 // with their own auth baked in and don't need this).
-export async function apiDownload(url: string, filename: string): Promise<void> {
+// Resolves to the response headers, for exports that report side notes
+// (see exportWarnings) alongside the file.
+export async function apiDownload(url: string, filename: string): Promise<Record<string, unknown>> {
   const res = await http.get(url, { responseType: 'blob' });
   saveBlob(res.data as Blob, filename);
+  return res.headers as Record<string, unknown>;
+}
+
+/** Warnings an export sent in X-Export-Warnings (URI-encoded JSON array), e.g. an image it could not embed. */
+export function exportWarnings(headers: Record<string, unknown>): string[] {
+  const raw = headers['x-export-warnings'];
+  if (typeof raw !== 'string' || !raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(decodeURIComponent(raw));
+    return Array.isArray(parsed) ? parsed.filter((w): w is string => typeof w === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 // Fetches a binary response into memory (for in-page preview) without saving it.
