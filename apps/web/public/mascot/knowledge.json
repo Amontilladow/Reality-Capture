@@ -638,7 +638,7 @@
       "id": "gis-prep",
       "name": "GIS preparation",
       "path": "/projects/:projectId/gis-prep",
-      "group": "Engineering tools",
+      "group": "Toolbox",
       "needs_project": true,
       "purpose": "Engineering tool open to project users: convert an architectural floor plan (DXF or DWG) into a GIS submission draft, or check an existing GIS drawing.",
       "keywords": [
@@ -655,7 +655,7 @@
       "id": "scan",
       "name": "Scan & Share",
       "path": "/projects/:projectId/scan",
-      "group": "Engineering tools",
+      "group": "Toolbox",
       "needs_project": true,
       "purpose": "Smart scan and share: turn photos of paper pages into one clean PDF on your device, then share it by link or QR code. It can also read QR codes.",
       "keywords": [
@@ -675,7 +675,7 @@
       "id": "script",
       "name": "Script reader",
       "path": "/projects/:projectId/script",
-      "group": "Engineering tools",
+      "group": "Toolbox",
       "needs_project": true,
       "purpose": "A teleprompter for meetings and recordings: write or paste your script, start the prompter and it scrolls on screen while you speak.",
       "keywords": [
@@ -1282,7 +1282,7 @@
         "script reader",
         "access"
       ],
-      "answer": "The engineering tools (GIS preparation, Scan & Share and Script reader) are open to every project user. Open a project and find them under Engineering tools.",
+      "answer": "The Toolbox tools (GIS preparation, Scan & Share and Script reader) are open to every project user. Open a project and find them under Toolbox.",
       "page": "gis-prep",
       "source": "manual"
     },
@@ -2388,7 +2388,7 @@
       ],
       "summary": "Turn photos of paper pages into one clean PDF and share it.",
       "steps": [
-        "Open the project's Scan & Share page under Engineering tools.",
+        "Open the project's Scan & Share page under Toolbox.",
         "Choose Live scan or Take photo, or Upload photos you already have. Lay each page flat in good light.",
         "If a page edge was missed, use Adjust corners and drag the four corners to the page.",
         "Rotate or reorder pages if needed, then choose Download PDF.",
@@ -2417,7 +2417,7 @@
       ],
       "summary": "Write your script and have it scroll on screen while you speak.",
       "steps": [
-        "Open the project's Script reader page under Engineering tools.",
+        "Open the project's Script reader page under Toolbox.",
         "Type or paste your script, give it a title and choose Save.",
         "Choose Start prompter. On desktop Chrome or Edge it floats over other windows, so drag it under your camera.",
         "Press Space to play or pause, and the up and down arrows to change the speed."
@@ -2447,7 +2447,7 @@
       "what_it_does": "M4OS is where your company runs its construction and engineering projects: reality captures, floor plans, issues, snagging, RFIs, submittals, transmittals, QA inspections, documents, progress reports, and risk tracking all live in one place, organized by project.",
       "who_can_use": "Every signed-in user.",
       "steps": [
-        "Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, My workspace, and at the bottom Help & training and Settings, which holds AI provider and Email integration) and, once you open a project, that project's own modules, grouped as Overview, Project, Reporting & insights, Reality capture, Engineering tools, AI assistant and My workspace.",
+        "Use the left sidebar to move between company-wide areas (Projects, Messages, Workforce, My workspace, and at the bottom Help & training and Settings, which holds AI provider and Email integration) and, once you open a project, that project's own modules, grouped as Overview, Project, Reporting & insights, Reality capture, Toolbox, AI assistant and My workspace.",
         "Browse this Help Centre by category on the left, or use the search box at the top to jump straight to an article.",
         "If you are new, read \"Logging In\", \"Understanding Your Account\", and \"Navigating the Platform\" next."
       ]
@@ -2621,7 +2621,7 @@
         "how do i navigate the platform"
       ],
       "summary": "How the left sidebar and top header work, on desktop and mobile.",
-      "what_it_does": "The left sidebar is the main way to move around: company-wide sections when you're not inside a project, and that project's own modules once you are. Inside a project the sidebar is grouped: Overview; Project (Site drawings, Floor plans, Issues, QA/QC, RFIs, Snagging); Reporting & insights (Progress report, Reports, Risk, Calendar); Reality capture (BIM models, BuildLens captures, BuildLens timeline); Engineering tools (GIS preparation); AI assistant; and My workspace. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.",
+      "what_it_does": "The left sidebar is the main way to move around: company-wide sections when you're not inside a project, and that project's own modules once you are. Inside a project the sidebar is grouped: Overview; Project (Site drawings, Floor plans, Issues, QA/QC, RFIs, Snagging); Reporting & insights (Progress report, Reports, Risk, Calendar); Reality capture (BIM models, BuildLens captures, BuildLens timeline); Toolbox (GIS preparation); AI assistant; and My workspace. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.",
       "who_can_use": "Every signed-in user — which modules actually appear in a project depends on your access.",
       "steps": [
         "On desktop, the sidebar is always visible on the left.",
@@ -3412,7 +3412,7 @@
       "summary": "Upload a DXF, choose the profile, run the job and read the QC report.",
       "what_it_does": "A job checks one DXF against a profile (\"DRM BDMS 4.1 building floor\" or \"ADM SDD planning v1.18.2\") and lists errors, warnings and open decisions.",
       "steps": [
-        "Open the project, expand \"Engineering tools\" and select \"GIS preparation\".",
+        "Open the project, expand \"Toolbox\" and select \"GIS preparation\".",
         "Under \"New job\", choose \"Check an existing GIS drawing\" (or \"Convert architectural floor plan → DRM BDMS draft\" for a floor plan).",
         "Drop the DXF file. The page confirms \"DXF detected.\"",
         "Choose the profile and fill in Zone name, Sector, Plot, Building, Floor and Contractor.",

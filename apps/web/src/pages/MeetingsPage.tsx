@@ -5,7 +5,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { apiErrorMessage } from '../lib/api';
 import { createMeeting, findMeetingByCode, formatDuration, getMeetingsStatus, listMeetings, type Meeting } from '../lib/meetings.api';
 
-// Communication & Meetings: the project's meeting space. Start or schedule a meeting, join one by code, and see
+// Huddle: the project's meeting space. Start or schedule a meeting, join one by code, and see
 // what is live, coming up and finished. The list only ever holds meetings of projects the signed-in person can open.
 const STATUS_LABEL: Record<Meeting['status'], string> = { scheduled: 'Scheduled', live: 'Live now', ended: 'Ended', cancelled: 'Cancelled' };
 
@@ -81,7 +81,7 @@ export default function MeetingsPage() {
 
   return (
     <div>
-      <PageHeader title="Communication & Meetings" subtitle="Video meetings for this project, with guests who need no account" />
+      <PageHeader title="Huddle" subtitle="Video meetings for this project, with guests who need no account" />
       <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
         {off && (
           <div className="panel p-4 text-sm text-warn" role="status">

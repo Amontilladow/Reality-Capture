@@ -6,7 +6,7 @@ export interface NavGroup { anim?: Animation; id: string; heading?: string; icon
 
 // Navigation visibility for owner-only areas. This is presentation only: the API re-authorises every request
 // (PlatformOwnerGuard answers 404 to anyone else), so a stale or wrong value here can never grant access.
-//  - Engineering tools (GIS preparation) are shown to the Platform Owner, or to everyone if the owner has switched
+//  - Toolbox (GIS preparation) are shown to the Platform Owner, or to everyone if the owner has switched
 //    ENGINEERING_TOOLS_PUBLIC on; the tool itself is untouched.
 //  - The Private Vault entry is drawn for the Platform Owner only.
 export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; engineeringToolsPublic: boolean } | undefined, ownerGroup: NavGroup): NavGroup[] {

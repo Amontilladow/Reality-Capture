@@ -172,15 +172,16 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'engineering-library', items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook }, SHARE_NAV_ITEM] },
   {
     id: 'engineering-tools',
-    heading: 'Engineering tools',
+    heading: 'Toolbox',
     icon: IconGlobe,
     anim: aTool,
     items: [
       { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
-      { to: 'meetings', label: 'Communication & Meetings', icon: IconMeetings },
+      { to: 'meetings', label: 'Huddle', icon: IconMeetings },
       { to: 'remote-desktop', label: 'Remote desktop', icon: IconRemote },
+      SHARE_NAV_ITEM,
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },

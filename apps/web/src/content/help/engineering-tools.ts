@@ -1,6 +1,6 @@
 import type { HelpArticle } from './types';
 
-// "Engineering tools" > GIS preparation. Verified against GisPrepPage.tsx,
+// "Toolbox" > GIS preparation. Verified against GisPrepPage.tsx,
 // modules/gis-prep and apps/adm-gis-prep, and by running a job in the
 // application with a synthetic DXF (a deliberately faulty file, status
 // "Blocked", 22 errors / 1 warning / 4 decisions).
@@ -36,7 +36,7 @@ export const engineeringToolsArticles: HelpArticle[] = [
     whatItDoes: 'A job checks one DXF against a profile ("DRM BDMS 4.1 building floor" or "ADM SDD planning v1.18.2") and lists errors, warnings and open decisions.',
     screenshots: [{ file: 'gis-detail.jpg', alt: 'A GIS job report with the QC summary in official QC terms', caption: 'The job report: tool status, downloadable package and the summary in official QC terms.' }],
     steps: [
-      'Open the project, expand "Engineering tools" and select "GIS preparation".',
+      'Open the project, expand "Toolbox" and select "GIS preparation".',
       'Under "New job", choose "Check an existing GIS drawing" (or "Convert architectural floor plan → DRM BDMS draft" for a floor plan).',
       'Drop the DXF file. The page confirms "DXF detected."',
       'Choose the profile and fill in Zone name, Sector, Plot, Building, Floor and Contractor.',
