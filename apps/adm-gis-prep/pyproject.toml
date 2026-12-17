@@ -22,6 +22,7 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest==9.1.1", "httpx==0.28.1"]
 tools = ["xlrd==2.0.1"]   # only for scripts/extract_drm_codelists.py
+desktop = ["pywebview==5.4.0"]   # the m4adm ui window and the PyInstaller desktop build
 
 [project.scripts]
 m4adm = "m4adm.cli:main"

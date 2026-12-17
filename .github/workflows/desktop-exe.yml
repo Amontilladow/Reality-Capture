@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -r requirements.txt . pyinstaller==6.16.0 pywebview==5.4.0
+        run: pip install -r requirements.txt ".[desktop]" pyinstaller==6.16.0
       - name: Build m4adm.exe
         run: pyinstaller packaging/m4adm.spec --noconfirm --log-level WARN
       - name: Test m4adm.exe (version, then a real conversion with the packaged program)

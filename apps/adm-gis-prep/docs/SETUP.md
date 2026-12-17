@@ -14,7 +14,7 @@ cd apps/adm-gis-prep
 python -m venv .venv
 # Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e .
+pip install -e ".[desktop]"     # add ,test for the test suite: ".[desktop,test]"
 m4adm --version
 ```
 
