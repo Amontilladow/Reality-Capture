@@ -33,6 +33,7 @@ import { ProjectAccessService } from '../../common/authorization/project-access.
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { downloadOptionalAsset } from '../storage/download-optional-asset';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
 // RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
@@ -1490,7 +1491,7 @@ export class IssuesService {
       const filename = a.attachmentName as string;
       const storageKey = a.attachmentUrl as string;
       const imageBuffer = this.isImageFilename(filename)
-        ? await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined)
+        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw))
         : undefined;
       return { filename, imageBuffer };
     }));
@@ -1500,7 +1501,7 @@ export class IssuesService {
       const filename = row.attachmentName as string;
       const storageKey = row.attachmentUrl as string | undefined;
       const imageBuffer = storageKey
-        ? await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined)
+        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw))
         : undefined;
       return { filename, imageBuffer };
     }));
@@ -1555,7 +1556,7 @@ export class IssuesService {
       const storageKey = a.attachmentUrl as string;
       const ext = this.getFileExtension(filename);
       if (!this.isImageFilename(filename)) return { filename };
-      const imageBuffer = await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined);
+      const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw));
       return { filename, imageBuffer, imageExtension: (ext === 'png' ? 'png' : 'jpeg') as 'png' | 'jpeg' };
     }));
 
@@ -1568,7 +1569,7 @@ export class IssuesService {
       const filename = row.attachmentName as string;
       const storageKey = row.attachmentUrl as string | undefined;
       if (!storageKey) return { filename };
-      const imageBuffer = await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined);
+      const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw));
       return { filename, imageBuffer, imageExtension: 'jpeg' as const };
     }));
 

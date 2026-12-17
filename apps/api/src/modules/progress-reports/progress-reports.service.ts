@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
@@ -7,6 +7,7 @@ import { CapturesService } from '../captures/captures.service';
 import { BimService } from '../bim/bim.service';
 import { renderProgressReportPdf, type ProgressReportPdfData, type ProgressReportPdfIssueRow } from './progress-report-pdf.template';
 import type { GenerateProgressReportShareDto } from './dto/generate-progress-report-share.dto';
+import { downloadOptionalAsset } from '../storage/download-optional-asset';
 
 const DEFAULT_EXPIRY_DAYS = 14;
 // A printed/viewed report with hundreds of thumbnails stops being a quick
@@ -72,6 +73,7 @@ export interface ProgressReportData {
  */
 @Injectable()
 export class ProgressReportsService {
+  private readonly logger = new Logger(ProgressReportsService.name);
   constructor(
     private readonly db: DatabaseService,
     private readonly config: ConfigService,
@@ -281,7 +283,7 @@ export class ProgressReportsService {
 
     const capturesWithBuffers = await Promise.all(data.captures.map(async (c) => {
       const key = captureKeys.get(c.id);
-      const imageBuffer = key ? await this.storage.download(key).catch(() => undefined) : undefined;
+      const imageBuffer = key ? await downloadOptionalAsset(this.storage, key, this.logger) : undefined;
       return { title: c.title, locationName: c.locationName, capturedAt: c.capturedAt, imageBuffer };
     }));
 

@@ -27,6 +27,7 @@ import {
 } from '@engineeringos/types';
 import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { downloadOptionalAsset } from '../storage/download-optional-asset';
 
 // ── Workflow state machine (Phase 1) ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
@@ -367,8 +368,8 @@ export class RfisService {
     // race since this all happens synchronously server-side. Both optional:
     // a project with no logo/stamp set yet still renders a clean PDF.
     const [logoBuffer, stampBuffer] = await Promise.all([
-      project?.logoStorageKey ? this.storage.download(project.logoStorageKey as string).catch(() => undefined) : undefined,
-      project?.stampStorageKey ? this.storage.download(project.stampStorageKey as string).catch(() => undefined) : undefined,
+      project?.logoStorageKey ? downloadOptionalAsset(this.storage, project.logoStorageKey as string, this.logger) : undefined,
+      project?.stampStorageKey ? downloadOptionalAsset(this.storage, project.stampStorageKey as string, this.logger) : undefined,
     ]);
 
     // Always all 5 slots, matching RfiDetailPage's own OrganizationSlotRow
@@ -380,7 +381,7 @@ export class RfisService {
       PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
         const org = orgsBySlot.get(slot);
         const key = org?.logoStorageKey as string | undefined;
-        const buffer = key ? await this.storage.download(key).catch(() => undefined) : undefined;
+        const buffer = key ? await downloadOptionalAsset(this.storage, key, this.logger) : undefined;
         return {
           slot,
           label: (org?.name as string | undefined) || PROJECT_ORGANIZATION_SLOT_LABELS[slot],
@@ -400,7 +401,7 @@ export class RfisService {
       const filename = a.filename as string;
       const storageKey = a.storageKey as string | undefined;
       const imageBuffer = storageKey && this.isImageFilename(filename)
-        ? await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined)
+        ? await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw))
         : undefined;
       return {
         filename,
@@ -562,15 +563,15 @@ export class RfisService {
   // URLs in a browser fetch() requires the bucket to send CORS headers for
   // the app's origin, which local MinIO's permissive default masks but a
   // real production bucket may not have configured. This reuses the exact
-  // same this.storage.download(key).catch(() => undefined) pattern
+  // same downloadOptionalAsset(this.storage, key, this.logger) pattern
   // generatePdf() already uses; no CORS involved at all, since the
   // browser only ever talks to this same-origin API endpoint.
   async getExportAssets(companyId: string, projectId: string, rfiId: string) {
     const { project, organizations, attachmentRows } = await this.getPdfData(companyId, projectId, rfiId);
 
     const [logoBuffer, stampBuffer] = await Promise.all([
-      project?.logoStorageKey ? this.storage.download(project.logoStorageKey as string).catch(() => undefined) : undefined,
-      project?.stampStorageKey ? this.storage.download(project.stampStorageKey as string).catch(() => undefined) : undefined,
+      project?.logoStorageKey ? downloadOptionalAsset(this.storage, project.logoStorageKey as string, this.logger) : undefined,
+      project?.stampStorageKey ? downloadOptionalAsset(this.storage, project.stampStorageKey as string, this.logger) : undefined,
     ]);
 
     const orgsBySlot = new Map((organizations as Array<Record<string, unknown>>).map(o => [o.slot as string, o]));
@@ -578,7 +579,7 @@ export class RfisService {
       PROJECT_ORGANIZATION_SLOTS.map(async (slot) => {
         const org = orgsBySlot.get(slot);
         const key = org?.logoStorageKey as string | undefined;
-        const buffer = key ? await this.storage.download(key).catch(() => undefined) : undefined;
+        const buffer = key ? await downloadOptionalAsset(this.storage, key, this.logger) : undefined;
         const asset = this.toImageAsset(buffer);
         return { slot, base64: asset?.base64, mimeType: asset?.mimeType };
       }),
@@ -596,9 +597,7 @@ export class RfisService {
     const attachmentAssets = await Promise.all(
       imageAttachmentRows.map(async (a) => {
         const storageKey = a.storageKey as string;
-        const buffer = await this.storage.download(storageKey)
-          .then((raw) => this.resizeAttachmentImage(raw))
-          .catch(() => undefined);
+        const buffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, (raw) => this.resizeAttachmentImage(raw));
         const asset = this.toImageAsset(buffer);
         return { id: a.id as string, base64: asset?.base64, mimeType: asset?.mimeType };
       }),
@@ -1593,10 +1592,10 @@ export class RfisService {
     `);
 
     // Never blocks on missing branding: same
-    // this.storage.download(key).catch(() => undefined) convention as
+    // downloadOptionalAsset(this.storage, key, this.logger) convention as
     // generatePdf() above.
     const logoBuffer = project?.logoStorageKey
-      ? await this.storage.download(project.logoStorageKey as string).catch(() => undefined)
+      ? await downloadOptionalAsset(this.storage, project.logoStorageKey as string, this.logger)
       : undefined;
 
     const buffer = await renderNoticeLetterPdf({

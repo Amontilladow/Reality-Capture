@@ -64,7 +64,7 @@ export interface RfiPdfAttachmentItem {
   documentTypeOther?: string;
   // Set only for raster-image attachments (.png/.jpg/.jpeg/.gif/.webp) whose
   // download+resize succeeded server-side (see rfis.service.ts's
-  // generatePdf(): same storage.download(key).catch(() => undefined)
+  // generatePdf(): same downloadOptionalAsset() (logged, left out on failure)
   // convention as the logo/stamp/org-logo buffers above). Undefined means
   // either a non-image attachment (pdf/docx/dwg/etc.) or an image whose
   // fetch failed; both fall back to the plain text line only.
