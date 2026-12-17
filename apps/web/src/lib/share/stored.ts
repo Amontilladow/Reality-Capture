@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { http, API_BASE } from '../api';
 import {
   MANIFEST_INDEX, PART_RECORDS, RECORD_BYTES, TAG_BYTES, type ShareKeys,
@@ -26,16 +25,6 @@ export async function listMyShares(): Promise<{ shares: StoredShareRow[]; usage:
 
 export async function deleteMyShare(id: string): Promise<void> {
   await http.delete(`/share/my/${id}`);
-}
-
-/** API error text for display ("You have 2.0 GB of stored-share space left ..."). */
-export function storedErrorMessage(err: unknown): string {
-  if (axios.isAxiosError(err)) {
-    const d = err.response?.data as { error?: { message?: string }; message?: string | string[] } | undefined;
-    const m = d?.error?.message ?? d?.message;
-    if (m) return Array.isArray(m) ? m.join(' ') : m;
-  }
-  return err instanceof Error ? err.message : 'Something went wrong.';
 }
 
 async function putWithRetry(url: string, body: Bytes, signal?: AbortSignal) {
