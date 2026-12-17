@@ -34,7 +34,7 @@ from m4adm.geometry import to_shape
 from m4adm.geometry.fixes import apply_fixes, propose
 from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.mapping import build_mapping, categories_of
-from m4adm.models import CRSSettings, Finding, JobInputError, JobSettings, Severity
+from m4adm.models import CRSSettings, Evidence, Finding, JobInputError, JobSettings, Severity
 from m4adm.report import render_html
 from m4adm.rules import Manifest, load_profile
 from m4adm.validate import bdms
@@ -395,11 +395,11 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
                  unchanged=src_unchanged)
 
     findings = col.findings
-    counts = Counter(f.severity.value for f in findings)
+    counts = Counter(f.severity for f in findings)
     blocking = [f for f in findings if f.blocking]
-    if counts.get("ERROR") or blocking:
+    if counts.get(Severity.ERROR) or blocking:
         status = STATUS_BLOCKED
-    elif counts.get("WARNING") or report_unresolved or proposals_out:
+    elif counts.get(Severity.WARNING) or report_unresolved or proposals_out:
         status = STATUS_BLOCKED_STRICT if settings.strict else STATUS_WARNINGS
     else:
         status = STATUS_READY
@@ -422,8 +422,8 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
             "label": status,
             "official_qc": OfficialQC.STATUS_LABEL["NOT_PERFORMED"],
             "official_qc_tool": STATUS_UNAVAILABLE,
-            "counts": {"ERROR": counts.get("ERROR", 0), "WARNING": counts.get("WARNING", 0),
-                       "INFO": counts.get("INFO", 0), "blocking": len(blocking),
+            "counts": {"ERROR": counts.get(Severity.ERROR, 0), "WARNING": counts.get(Severity.WARNING, 0),
+                       "INFO": counts.get(Severity.INFO, 0), "blocking": len(blocking),
                        "unresolved_layers": len(report_unresolved), "open_fix_proposals": len(proposals_out)},
         },
         "crs": {"summary": crs_summary, "settings": settings.crs.model_dump(mode="json"),
@@ -454,7 +454,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         + [{"handle": None, "reason": f"removed by the DXF reader (still in the source): {m}"}
            for m in changes.reader_removed],
         "unresolved": [f.model_dump(mode="json") for f in _sorted(findings)
-                       if f.severity == Severity.ERROR or f.evidence.value == "USER_DECISION_REQUIRED"],
+                       if f.severity == Severity.ERROR or f.evidence == Evidence.USER_DECISION_REQUIRED],
     }
     processing_manifest = {
         "label": PROVISIONAL_LABEL,
@@ -552,8 +552,8 @@ def _qc_summary(findings: list[Finding]) -> list[dict]:
 
 
 def _sorted(findings: list[Finding]) -> list[Finding]:
-    order = {"ERROR": 0, "WARNING": 1, "INFO": 2}
-    return sorted(findings, key=lambda f: (order[f.severity.value], not f.blocking, f.rule_id, f.handle or ""))
+    order = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.INFO: 2}
+    return sorted(findings, key=lambda f: (order[f.severity], not f.blocking, f.rule_id, f.handle or ""))
 
 
 def _append_index(root: Path, entry: dict) -> None:

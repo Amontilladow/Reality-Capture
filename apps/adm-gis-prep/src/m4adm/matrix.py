@@ -5,6 +5,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from m4adm.models import Evidence
 from m4adm.rules import Manifest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -91,7 +92,7 @@ def render_matrix(manifest: Manifest, tests_dir: Path | None = None) -> str:
             "Rules not fully verifiable today (evidence PENDING_OFFICIAL_CONFIRMATION, implementation PARTIAL / "
             "INTERFACE_ONLY / NOT_IMPLEMENTED):", ""]
     for r in manifest.rules:
-        if r.evidence.value == "PENDING_OFFICIAL_CONFIRMATION" or r.implementation != "IMPLEMENTED":
+        if r.evidence == Evidence.PENDING_OFFICIAL_CONFIRMATION or r.implementation != "IMPLEMENTED":
             out.append(f"- **{r.id}** {_esc(r.title)} - {r.implementation}. {_esc(r.limitation or '')}")
     out.append("")
     return "\n".join(out)
