@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { DRAWING_EVENTS_FLUSH_JOB, DRAWING_EVENTS_QUEUE, type DrawingEventsFlushJobData } from './notification-whatsapp.constants';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Called by drawing operations AFTER their transaction has committed. It only asks the worker to look at the
 // outbox; the events themselves are already durable. If Redis is down the call fails quietly and the
@@ -18,7 +19,7 @@ export class DrawingEventDispatchTrigger {
         attempts: 5, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: true, removeOnFail: 100,
       });
     } catch (err) {
-      this.logger.warn(`Could not queue the drawing-event flush (the sweeper will pick the events up): ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Could not queue the drawing-event flush (the sweeper will pick the events up): ${errorMessage(err)}`);
     }
   }
 }

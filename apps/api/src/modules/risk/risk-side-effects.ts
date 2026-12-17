@@ -1,10 +1,11 @@
 import type { Logger } from '@nestjs/common';
 import type { RiskService } from './risk.service';
 import { RISK_WORTHY_NODE_TYPES } from './risk.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 type RiskNodeType = typeof RISK_WORTHY_NODE_TYPES[number];
 
-const describe = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const describe = (err: unknown) => (errorMessage(err));
 
 /**
  * Event-driven incremental risk recalculation, fired after any write that can

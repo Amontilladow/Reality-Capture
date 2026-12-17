@@ -6,6 +6,7 @@ import { AiClientService, type DrawingExtractionResult } from '../../ai-client/a
 import { extractTitleBlockFields, extractTitleBlockFieldsFromCells } from './title-block-extractor';
 import { buildPseudoTableFromTextRuns, type TextRun } from './text-run-structure';
 import { applyFieldVerification, extractSupplementaryRevisionFromHistoryTable, fillMissingFieldsFromSupplementarySources } from './verification';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 const logger = new Logger('extractDrawingFields');
 
@@ -169,11 +170,11 @@ export async function extractDrawingFieldsFromUrl(
         fields = deepMatched?.fields ?? null;
         logExtractionOutcome(label, deepMatched ? `${deepMatched.path}-deep` : 'none-deep', fields);
       } catch (err) {
-        logger.warn(`Deep-OCR fallback failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+        logger.warn(`Deep-OCR fallback failed for "${label}": ${errorMessage(err)}`);
       }
     }
   } catch (err) {
-    logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn(`Drawing structure extraction failed for "${label}": ${errorMessage(err)}`);
   }
 
   return { fields, pageCount };
@@ -198,7 +199,7 @@ export async function extractDrawingFields(
     const readUrl = await storage.getReadUrl(storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingAiExtraction);
     return await extractDrawingFieldsFromUrl(aiClient, companyId, projectId, readUrl, label);
   } catch (err) {
-    logger.warn(`Drawing structure extraction failed for "${label}": ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn(`Drawing structure extraction failed for "${label}": ${errorMessage(err)}`);
     return { fields: null, pageCount: null };
   }
 }

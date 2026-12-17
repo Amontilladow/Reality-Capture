@@ -12,6 +12,7 @@ import { AiClientService } from '../ai-client/ai-client.service';
 import { AiUsageService } from '../ai/ai-usage.service';
 import { BimService } from '../bim/bim.service';
 import { renderReportsPdf, type ReportsPdfSectionData } from './reports-pdf.template';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class ReportsService {
@@ -200,7 +201,7 @@ export class ReportsService {
       }
       return parsed;
     } catch (err) {
-      console.warn(`[ReportsService.generateAiBriefing] AI reports briefing generation failed: ${err instanceof Error ? err.message : String(err)}`);
+      console.warn(`[ReportsService.generateAiBriefing] AI reports briefing generation failed: ${errorMessage(err)}`);
       return { unavailable: true, reason: 'AI briefing is not available right now.' };
     }
   }

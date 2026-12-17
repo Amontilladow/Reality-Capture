@@ -3,6 +3,7 @@ import { InjectQueue, Process, Processor } from '@nestjs/bull';
 import type { Job, Queue } from 'bull';
 import { DrawingChangeNotificationService } from '../drawing-change-notification.service';
 import { DRAWING_EVENTS_FLUSH_JOB, DRAWING_EVENTS_QUEUE, DRAWING_EVENTS_SWEEP_JOB, type DrawingEventsFlushJobData } from '../notification-whatsapp.constants';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 // Thin Bull wrapper: all logic (and all tests) live in DrawingChangeNotificationService.
 //   flush : an operation just committed; process its events now (one batch, or the unbatched ones).
@@ -22,7 +23,7 @@ export class DrawingChangeEventsProcessor implements OnModuleInit {
     try {
       await this.queue.add(DRAWING_EVENTS_SWEEP_JOB, {}, { repeat: { every: 60_000 }, jobId: 'drawing-events-sweep', removeOnComplete: true, removeOnFail: true });
     } catch (err) {
-      this.logger.warn(`Could not schedule the drawing-event sweeper: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Could not schedule the drawing-event sweeper: ${errorMessage(err)}`);
     }
   }
 

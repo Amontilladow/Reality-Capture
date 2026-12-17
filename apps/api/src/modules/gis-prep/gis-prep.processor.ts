@@ -7,6 +7,7 @@ import type { GisPrepCounts, GisPrepJobStatus, GisPrepOutputFile } from '@engine
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { storedSettings, type GisPrepQueueJob } from './gis-prep.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // A full drawing run (reading, checks, writing one DXF per dataset/floor)
 // can take minutes on large drawings. Kept comfortably ABOVE the GIS
@@ -116,7 +117,7 @@ export class GisPrepProcessor {
         `;
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       this.logger.warn(`GIS preparation job ${jobId} failed: ${message}`);
       await this.db.withTenant(companyId, sql => sql`
         UPDATE gis_prep_jobs SET status = 'FAILED', error_message = ${message.slice(0, 2000)}, finished_at = now() WHERE id = ${jobId}

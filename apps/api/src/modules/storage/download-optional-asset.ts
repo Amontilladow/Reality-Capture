@@ -1,5 +1,6 @@
 import type { Logger } from '@nestjs/common';
 import type { StorageService } from './storage.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 /**
  * Loads an optional asset for a generated document (logo, stamp, photo). A
@@ -17,7 +18,7 @@ export async function downloadOptionalAsset(
     const raw = await storage.download(key);
     return transform ? await transform(raw) : raw;
   } catch (err) {
-    logger.warn(`Document asset ${key} left out: ${err instanceof Error ? err.message : String(err)}`);
+    logger.warn(`Document asset ${key} left out: ${errorMessage(err)}`);
     return undefined;
   }
 }

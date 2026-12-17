@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { IfcImporter } from '@thatopen/fragments';
 import * as path from 'path';
+import { errorMessage } from '../common/error-message';
 
 @Injectable()
 export class IfcFragmentsService {
@@ -21,7 +22,7 @@ export class IfcFragmentsService {
       // the model's data (hierarchy/properties/quantities/etc.) is still
       // valuable without a viewer-ready geometry file. The processor
       // decides whether to treat this as a warning or a hard failure.
-      this.logger.error(`Fragments generation failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(`Fragments generation failed: ${errorMessage(error)}`);
       throw error;
     }
   }

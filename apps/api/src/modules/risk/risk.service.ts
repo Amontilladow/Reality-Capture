@@ -9,6 +9,7 @@ import { ScoringService } from './scoring.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { AiUsageService } from '../ai/ai-usage.service';
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Only NCR is risk-worthy among the four QAQC record types; SOR/WIR/MIR
 // are deliberately excluded (see qaqc.service.ts's own comment on the
@@ -1197,7 +1198,7 @@ export class RiskService {
       const { narrative } = await this.aiClient.generateRiskBriefing(companyId, projectId, context);
       return { narrative };
     } catch (err) {
-      this.logger.warn(`AI briefing generation failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`AI briefing generation failed: ${errorMessage(err)}`);
       return { unavailable: true, reason: 'AI briefing is not available right now.' };
     }
   }
@@ -1216,7 +1217,7 @@ export class RiskService {
       const { narrative } = await this.aiClient.explainRisk(companyId, projectId, context);
       return { narrative };
     } catch (err) {
-      this.logger.warn(`AI risk explanation failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`AI risk explanation failed: ${errorMessage(err)}`);
       return { unavailable: true, reason: 'AI explanation is not available right now.' };
     }
   }

@@ -14,6 +14,7 @@ import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
 import { QaService } from '../qa/qa.service';
 import { summarizeDrawingActivity, type DrawingVersionRow } from './drawing-activity';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface ToolResult {
   tool: string;
@@ -378,7 +379,7 @@ export class AiToolsService {
         data: result.results.map((r) => ({ type: r.resource_type, id: r.resource_id, score: r.score, preview: r.text_preview })),
       };
     } catch (err) {
-      this.logger.warn(`searchProjectDocuments failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`searchProjectDocuments failed: ${errorMessage(err)}`);
       return { tool: 'searchProjectDocuments', category: 'document', data: [] };
     }
   }

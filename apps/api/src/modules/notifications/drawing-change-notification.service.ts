@@ -9,6 +9,7 @@ import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type Notif
 import { batchSummaryMessage, describeEvent, drawingLink, eventFooter, singleEventMessage, toTemplateParam, type DrawingEventView } from './drawing-change-messages';
 import { normalizeE164 } from './whatsapp-phone';
 import { inspectDrawingOutboxSchema } from '../site-drawings/drawing-outbox-schema';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // ══════════════════════════════════════════════════════════════════════════
 // Turns COMMITTED drawing change events into notifications.
@@ -105,7 +106,7 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
         `);
       } catch (err) {
         summary.failedProjects++;
-        const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+        const message = (errorMessage(err)).slice(0, 500);
         this.logger.warn(`Drawing change events for project ${projectId} failed (will retry): ${message}`);
         await this.db.withTenant(companyId, sql => sql`
           UPDATE drawing_change_events SET status = 'failed', last_error = ${message} WHERE id = ANY(${events.map((e) => e.id)})
@@ -232,7 +233,7 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
       // A stable jobId means "enqueue" is idempotent too.
       await this.whatsappQueue.add(NOTIFICATION_WHATSAPP_JOB_NAME, { companyId, deliveryId }, { jobId: `wa-${deliveryId}` });
     } catch (err) {
-      this.logger.warn(`Could not enqueue WhatsApp delivery ${deliveryId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Could not enqueue WhatsApp delivery ${deliveryId}: ${errorMessage(err)}`);
       return null; // row stays 'pending'; the sweeper re-queues it
     }
     return inserted ? deliveryId : null;
@@ -270,7 +271,7 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
   // Startup diagnostic only: log (never crash, never migrate) when migration 115 is not in place.
   async onApplicationBootstrap(): Promise<void> {
     try { await this.outboxSchemaReady(); } catch (err) {
-      this.logger.warn(`Could not inspect the drawing notification schema at startup: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Could not inspect the drawing notification schema at startup: ${errorMessage(err)}`);
     }
   }
 

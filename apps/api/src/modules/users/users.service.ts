@@ -12,6 +12,7 @@ import { PaymentRequiredException } from '../../common/exceptions/payment-requir
 import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import { COMPANY_ROLE_WEIGHT, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class UsersService {
@@ -300,7 +301,7 @@ export class UsersService {
         emailStatus = receipt.accepted.length > 0 ? 'sent' : 'failed';
       } catch (err) {
         emailStatus = 'failed';
-        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${errorMessage(err)}`);
       }
     }
     return { resetLink, expiresAt: expiresAt.toISOString(), emailStatus };

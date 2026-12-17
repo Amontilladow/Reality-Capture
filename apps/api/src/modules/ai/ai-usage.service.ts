@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import type { AiRoleLimit } from '../../config/ai.config';
 import { DatabaseService } from '../../database/database.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface UsageCheckResult {
   allowed: boolean;
@@ -116,7 +117,7 @@ export class AiUsageService implements OnModuleDestroy {
         ${entry.blockReason ?? null}, ${entry.errorMessage ?? null}, ${entry.aiMode ?? null}
       )
     `).catch((err: unknown) => {
-      this.logger.warn(`Failed to write ai_usage_log: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to write ai_usage_log: ${errorMessage(err)}`);
     });
   }
 }

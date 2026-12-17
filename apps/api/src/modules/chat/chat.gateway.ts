@@ -17,6 +17,7 @@ import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { JwtPayload, AuthenticatedUser } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // NOTE (scaling): single-instance deployment only. Socket.io rooms live in
 // this process's memory; there is no Redis (or other) adapter wired in, so
@@ -139,7 +140,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       `);
       for (const d of dms) client.join(`dm:${d.id}`);
     } catch (err) {
-      this.logger.warn(`Rejected chat socket connection: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Rejected chat socket connection: ${errorMessage(err)}`);
       client.disconnect();
     }
   }

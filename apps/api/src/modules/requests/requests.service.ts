@@ -9,6 +9,7 @@ import {
   ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError, TEAMS,
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
 } from './request-rules';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 type Actor = { id: string; email: string; companyId: string; companyRole: string; firstName?: string; lastName?: string };
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -347,7 +348,7 @@ export class RequestsService {
           category: 'deadline', priority: n.kind === 'action' ? 'high' : 'normal', actionRequired: n.kind === 'action',
         });
       } catch (err) {
-        this.logger.warn(`Request notification failed for ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Request notification failed for ${userId}: ${errorMessage(err)}`);
       }
     }
   }

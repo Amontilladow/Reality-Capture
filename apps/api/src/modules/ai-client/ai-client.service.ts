@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface IngestCapturePayload {
   id: string;
@@ -293,7 +294,7 @@ export class AiClientService {
   private logDown(context: string, err: unknown): void {
     // Deliberately a warning, not an error; a down/slow AI service is an
     // operational concern, not a defect in the request that triggered it.
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     this.logger.warn(`AI service call failed (${context}): ${message}`);
   }
 }

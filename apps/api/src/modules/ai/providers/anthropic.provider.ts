@@ -6,6 +6,7 @@ import type {
   ToolDefinition, SelectToolsResult, StreamChunk,
 } from './ai-provider.interface';
 import { AI_MAX_RETRIES, AI_REQUEST_TIMEOUT_MS } from './ai-provider.interface';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 @Injectable()
 export class AnthropicProvider implements AIProvider {
@@ -77,7 +78,7 @@ export class AnthropicProvider implements AIProvider {
       const answer = (block?.text ?? '').trim().toUpperCase();
       return { inDomain: answer.startsWith('ALLOW') };
     } catch (err) {
-      this.logger.warn(`classifyRequest failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyRequest failed, defaulting to blocked: ${errorMessage(err)}`);
       return { inDomain: false, reason: 'classification_unavailable' };
     }
   }
@@ -101,7 +102,7 @@ export class AnthropicProvider implements AIProvider {
       const calls = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
       return { toolCalls: calls.map((c) => ({ name: c.name })) };
     } catch (err) {
-      this.logger.warn(`selectTools failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`selectTools failed: ${errorMessage(err)}`);
       return { toolCalls: [], failed: true };
     }
   }
@@ -115,7 +116,7 @@ export class AnthropicProvider implements AIProvider {
       await this.client.messages.create({ model: this.model, ...this.extraParams(), max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] });
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      return { ok: false, error: errorMessage(err) };
     }
   }
 }

@@ -5,6 +5,7 @@ import type { Server, Socket } from 'socket.io';
 import { DatabaseService } from '../../database/database.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import type { JwtPayload } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Master spec section 4/8: "real-time notifications... without requiring a
 // page refresh". Mirrors ChatGateway's own connection/auth pattern exactly
@@ -56,7 +57,7 @@ export class NotificationsGateway implements OnGatewayConnection {
 
       client.join(`user:${payload.sub}`);
     } catch (err) {
-      this.logger.warn(`Rejected notifications socket connection: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Rejected notifications socket connection: ${errorMessage(err)}`);
       client.disconnect();
     }
   }

@@ -29,6 +29,7 @@ import type { CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import type { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // A linked source (e.g. SharePoint) that stalls must not hold the request open
 // indefinitely; the caller's catch turns the abort into a 503.
@@ -461,7 +462,7 @@ export class SiteDrawingsService {
   // with its cause and reported generically.
   private bulkFailure(operation: string, id: string, err: unknown): BulkFailure {
     if (err instanceof HttpException) return { id, reason: err.message };
-    this.logger.error(`Bulk ${operation} failed for drawing ${id}: ${err instanceof Error ? err.message : String(err)}`);
+    this.logger.error(`Bulk ${operation} failed for drawing ${id}: ${errorMessage(err)}`);
     return { id, reason: 'Unexpected error; see server logs.' };
   }
 
@@ -561,7 +562,7 @@ export class SiteDrawingsService {
         const copy = await buildSupersededViewingCopy(original, { drawingNumber: drawing?.drawingNumber ?? '', revisionNumber: revision.revisionNumber });
         await this.storage.upload(copyKey, copy, 'application/pdf');
       } catch (err) {
-        this.logger.warn(`Superseded viewing copy for revision ${revision.id} failed: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Superseded viewing copy for revision ${revision.id} failed: ${errorMessage(err)}`);
         throw new ServiceUnavailableException('The watermarked view of this superseded revision could not be prepared, so it is not shown. Try again, or open the current revision.');
       }
     }

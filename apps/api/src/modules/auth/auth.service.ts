@@ -12,6 +12,7 @@ import type { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import type { SelfSignupDto } from './dto/self-signup.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { AuthTokens, JwtPayload, AuthenticatedUser, CompanyRole } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class AuthService {
@@ -356,7 +357,7 @@ export class AuthService {
     try {
       await this.email.sendPasswordResetEmail(user.email as string, resetLink);
     } catch (err) {
-      this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${errorMessage(err)}`);
     }
   }
 

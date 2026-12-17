@@ -14,6 +14,7 @@ import { isConfidentExtraction } from './extraction/title-block-extractor';
 import { extractDrawingFields } from './extraction/extract-drawing-fields';
 import { rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionOutcome } from './drawing-identity';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Outcomes of one file, as decided by the central drawing-identity resolver
 // (drawing-identity.ts). A file never decides on its own whether a drawing
@@ -308,7 +309,7 @@ export class SiteDrawingImportProcessor {
   }
 
   private describeError(err: unknown): string {
-    return err instanceof Error ? err.message : String(err);
+    return errorMessage(err);
   }
 
   // Phase 7 (auditability): one structured line per successfully-processed

@@ -4,6 +4,7 @@ import { RiskService } from '../risk/risk.service';
 import type { CreateQaInspectionDto } from './dto/create-qa-inspection.dto';
 import type { UpdateQaInspectionDto } from './dto/update-qa-inspection.dto';
 import { getOrgCategory, type PaginationQuery, type CompanyRole } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 const OUTCOMES = new Set(['passed', 'passed_with_exceptions', 'failed']);
 
@@ -32,7 +33,7 @@ export class QaService {
     try {
       await this.risk.removeEntityNode(companyId, 'qa_inspection', inspectionId);
     } catch (err) {
-      this.logger.warn(`Risk node removal failed for inspection ${inspectionId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Risk node removal failed for inspection ${inspectionId}: ${errorMessage(err)}`);
     }
   }
 
