@@ -45,7 +45,7 @@ async def search_vectors(collection, query_vector, company_id, project_id=None, 
     # AsyncQdrantClient.search() was removed in qdrant-client 1.19 in favor of
     # query_points(), which wraps results in a QueryResponse (.points) instead
     # of returning the list directly. Confirmed by hand: the old .search()
-    # call raised AttributeError, which the /assistant endpoint's
+    # call raised AttributeError, which a caller's
     # asyncio.gather(..., return_exceptions=True) silently swallowed per
     # collection: surfacing as an empty "no context found" answer instead
     # of a visible error.

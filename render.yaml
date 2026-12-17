@@ -319,7 +319,7 @@ services:
       sizeGB: 5
 
   # ── AI assistant / RAG service ──────────────────────────────────────────
-  # Private service ONLY; /assistant, /search, /ingest trust whatever
+  # Private service ONLY; /search, /ingest, /report, /risk trust whatever
   # company_id/project_id is in the request body with no authentication of
   # their own. engineeringos-api is what enforces "only your own company's
   # data" before ever calling this. A public URL here would let anyone
@@ -337,20 +337,15 @@ services:
         sync: false
       - key: PORT
         value: 8001
-      - key: DATABASE_URL
-        fromDatabase:
-          name: engineeringos-db
-          property: connectionString
+      # No DATABASE_URL: this service never touches Postgres. Its last
+      # direct-SQL router (/progress, which trusted a caller-supplied
+      # company_id) was removed; apps/api owns all tenant-scoped reads.
       - key: QDRANT_URL
         value: http://engineeringos-qdrant:6333
       - key: QDRANT_API_KEY
         value: ""
-      # Switched from anthropic to custom_openai_compatible so the AI
-      # Assistant (/assistant, this service) routes through the same
-      # third-party gateway as apps/api's Reports/Risk AI briefings;
-      # previously ANTHROPIC_API_KEY was never actually set here (see the
-      # old comment this replaced), so /assistant had been failing closed
-      # in production this whole time, same gap as apps/api.
+      # custom_openai_compatible so this service's Reports/Risk briefing
+      # prose routes through the same third-party gateway as apps/api.
       - key: DEFAULT_LLM_PROVIDER
         value: custom_openai_compatible
       - key: CUSTOM_OPENAI_BASE_URL

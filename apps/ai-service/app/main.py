@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import search, assistant, progress, change_detection, reports, ingest, risk, drawing_extraction, gis_prep
+from app.routers import search, reports, ingest, risk, drawing_extraction, gis_prep
 from app.knowledge.vector_store import init_collections
 
 logging.basicConfig(level=logging.INFO)
@@ -44,9 +44,6 @@ async def require_service_auth(x_internal_service_secret: str = Header(default="
 _auth = [Depends(require_service_auth)]
 
 app.include_router(search.router,           prefix="/search",           tags=["search"],        dependencies=_auth)
-app.include_router(assistant.router,        prefix="/assistant",        tags=["assistant"],      dependencies=_auth)
-app.include_router(progress.router,         prefix="/progress",         tags=["progress"],       dependencies=_auth)
-app.include_router(change_detection.router, prefix="/change-detection", tags=["change-detection"], dependencies=_auth)
 app.include_router(reports.router,          prefix="/report",           tags=["reports"],        dependencies=_auth)
 app.include_router(ingest.router,           prefix="/ingest",           tags=["ingestion"],      dependencies=_auth)
 app.include_router(risk.router,             prefix="/risk",             tags=["risk"],           dependencies=_auth)
