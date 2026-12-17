@@ -56,7 +56,7 @@ export default function MeetingDetailPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Communication & Meetings', to: `/projects/${projectId}/meetings` }, { label: m?.title ?? 'Meeting' }]}
+        breadcrumbs={[{ label: 'Huddle', to: `/projects/${projectId}/meetings` }, { label: m?.title ?? 'Meeting' }]}
         title={m?.title ?? 'Meeting'}
         subtitle={m ? `${m.status === 'live' ? 'Live now' : m.status === 'scheduled' ? 'Not started' : 'Ended'} · code ${m.joinCode}` : undefined}
       />
