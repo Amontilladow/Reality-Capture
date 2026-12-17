@@ -23,12 +23,13 @@ import { getAssignableMembers, getHierarchy, type ProjectHierarchy } from '../li
 import { useAuthStore } from '../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
-  ISSUE_STATUSES, ISSUE_PRIORITIES, ISSUE_TYPE_LABELS, DISCIPLINE_LABELS, CATEGORY_LABELS,
+  ISSUE_STATUSES, ISSUE_PRIORITIES, DISCIPLINE_LABELS,
   isOverdue, formatDeadline, formatDateTime, getDeadlineTimer, isIssueManager,
 } from '../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../lib/status-tone';
 import { StatusBadge } from '../components/ui/Badge';
 import { apiErrorMessage } from '../lib/api';
+import { downloadIssuesListXls } from '../lib/issues-list-xls';
 import { Listbox } from '../components/ui/Listbox';
 import { DESKTOP_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { RecordList, RecordRow } from '../components/ui/RecordRow';
@@ -269,7 +270,7 @@ export default function IssuesPage() {
   }
 
   function handleExport() {
-    exportIssuesToExcel(filteredIssues);
+    downloadIssuesListXls(filteredIssues).catch((err) => setBulkDownloadError(apiErrorMessage(err)));
   }
 
   if (!projectId) return null;
@@ -650,32 +651,6 @@ export default function IssuesPage() {
       />
     </>
   );
-}
-
-// ── Excel export (client-side, SheetJS) ─────────────────────────────────
-// Phase 7: xlsx is a large dependency that every user previously paid for in
-// the main bundle on every page load, even if they never export. Dynamic
-// import moves that cost to the moment a user actually clicks "Export".
-async function exportIssuesToExcel(issues: IssueListItem[]) {
-  const XLSX = await import('xlsx');
-  const rows = issues.map((i) => ({
-    'Issue #': i.issueNumber ?? i.id,
-    Title: i.title,
-    Status: STATUS_LABELS[i.status],
-    Priority: PRIORITY_LABELS[i.priority],
-    Type: ISSUE_TYPE_LABELS[i.issueType],
-    Category: i.category ? CATEGORY_LABELS[i.category] : '',
-    Discipline: i.discipline ? DISCIPLINE_LABELS[i.discipline] : '',
-    Assignee: i.assignedToName ?? '',
-    Location: i.locationName ?? i.buildingName ?? '',
-    Deadline: i.deadline ? formatDeadline(i.deadline) : '',
-    Created: formatDateTime(i.createdAt),
-    Closed: i.closedAt ? formatDateTime(i.closedAt) : '',
-  }));
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Issues');
-  XLSX.writeFile(workbook, `issues-export-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 // ── Manager-only dashboard ────────────────────────────────────────────────
