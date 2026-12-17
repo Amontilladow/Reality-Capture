@@ -620,8 +620,31 @@ def whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
     the old ocr.py's whole-page behavior exactly, kept only as a safety
     net, never the first thing tried."""
     binary = _binarize_for_ocr(gray)
-    text = pytesseract.image_to_string(binary)
+    # One Tesseract pass: the text is rebuilt from the same word data the
+    # confidence comes from, instead of a second full-page image_to_string run.
     data = pytesseract.image_to_data(binary, output_type=pytesseract.Output.DICT)
     confidences = [int(c) for c in data['conf'] if c is not None and int(c) >= 0]
     confidence = (sum(confidences) / len(confidences) / 100.0) if confidences else 0.0
-    return text, confidence
+    return _text_from_ocr_data(data), confidence
+
+
+def _text_from_ocr_data(data: dict) -> str:
+    """Rebuild page text from image_to_data output in Tesseract's reading order:
+    words joined by spaces, lines by newlines, paragraphs and blocks by a blank line."""
+    paragraphs: list[list[str]] = []
+    current_para = None
+    current_line = None
+    for i, word in enumerate(data['text']):
+        if not word or not word.strip():
+            continue
+        para = (data['block_num'][i], data['par_num'][i])
+        line = (*para, data['line_num'][i])
+        if para != current_para:
+            paragraphs.append([])
+            current_para, current_line = para, None
+        if line != current_line:
+            paragraphs[-1].append(word.strip())
+            current_line = line
+        else:
+            paragraphs[-1][-1] += ' ' + word.strip()
+    return '\n\n'.join('\n'.join(lines) for lines in paragraphs)

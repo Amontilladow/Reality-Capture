@@ -492,3 +492,27 @@ class TestEndToEndAgainstRealFixtures:
                 matches.append(combined)
         assert len(matches) == 1
         assert 'Rev:' in matches[0] and 'A' in matches[0]
+
+
+class TestWholePageOcrSinglePass:
+    DATA = {
+        'text': ['', 'DRAWING', 'NO.', 'A-101', '', 'REV', 'C', 'SCALE', '1:100'],
+        'conf': ['-1', '90', '80', '70', '-1', '60', '50', '40', '30'],
+        'block_num': [1, 1, 1, 1, 1, 1, 1, 2, 2],
+        'par_num': [1, 1, 1, 1, 1, 1, 1, 1, 1],
+        'line_num': [1, 1, 1, 1, 2, 2, 2, 1, 1],
+    }
+
+    def test_rebuilds_lines_and_blocks_in_reading_order(self):
+        from app.services.drawing_vision import _text_from_ocr_data
+        assert _text_from_ocr_data(self.DATA) == 'DRAWING NO. A-101\nREV C\n\nSCALE 1:100'
+
+    def test_runs_tesseract_once_and_averages_word_confidence(self, monkeypatch):
+        import app.services.drawing_vision as dv
+        calls = []
+        monkeypatch.setattr(dv.pytesseract, 'image_to_data', lambda img, output_type: calls.append('data') or self.DATA)
+        monkeypatch.setattr(dv.pytesseract, 'image_to_string', lambda img: calls.append('string') or '')
+        text, confidence = dv.whole_page_ocr(np.full((20, 20), 255, np.uint8))
+        assert calls == ['data']
+        assert text.startswith('DRAWING NO. A-101')
+        assert confidence == pytest.approx(0.6)
