@@ -33,6 +33,7 @@ import { useProjectContext } from './useProjectContext';
 import { CurvedGlassPanel } from './CurvedGlassPanel';
 import { AppBackdrop } from './AppBackdrop';
 import { ChatWidget } from '../chat/ChatWidget';
+import { M4OSMascot } from '../mascot/M4OSMascot';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow';
 import { LogoMark } from '../ui/LogoMark';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -178,6 +179,8 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
+      { to: 'meetings', label: 'Communication & Meetings', icon: IconMeetings },
+      { to: 'remote-desktop', label: 'Remote desktop', icon: IconRemote },
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
@@ -312,7 +315,9 @@ export function AppShell() {
         }`}
       >
         <CurvedGlassPanel className="h-full">
-          <div className="h-full flex flex-col px-6 pt-6 pb-4">
+          {/* The whole column scrolls when the window is short, and the menu keeps a usable minimum (min-h-64) instead of
+              being squeezed to nothing by the rows pinned below it; on a tall window the menu takes the spare room. */}
+          <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-4">
             <div className="flex items-center gap-2">
               <LogoMark className="w-8 h-8" />
               <div className="flex-1 min-w-0 text-eyebrow font-medium uppercase tracking-[0.16em] whitespace-nowrap truncate">
@@ -343,7 +348,7 @@ export function AppShell() {
             )}
             <div className="nav-label">Menu</div>
 
-            <nav aria-label="Main" className="nav-scroll flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-4">
+            <nav aria-label="Main" className="nav-scroll flex-1 min-h-64 overflow-y-auto -mx-2 px-2 pb-4">
               {inProject && params.projectId ? (
                 <NavTree groups={effectiveProjectNavGroups} basePath={`/projects/${params.projectId}`} />
               ) : (
@@ -353,7 +358,7 @@ export function AppShell() {
 
             <HelpCard />
 
-            <div className="pt-2">
+            <div className="pt-2 shrink-0">
               <NavTree groups={[settingsGroup]} basePath="/projects" />
               <div className="flex items-center gap-2">
                 <WithAnimatedIcon animation={aLogOut} interaction="hover-replay">
@@ -388,6 +393,7 @@ export function AppShell() {
       />
 
       <GlobalSearch />
+      <M4OSMascot />
       <ChatWidget />
       <OnboardingFlow />
     </div>
@@ -704,10 +710,26 @@ function IconScan({ className }: { className?: string }) {
   );
 }
 
+function IconMeetings({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="6" width="12" height="12" rx="2" /><path d="M15 10.5l6-3v9l-6-3" />
+    </svg>
+  );
+}
+
 function IconScript({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 12h8M8 15h5" />
+    </svg>
+  );
+}
+
+function IconRemote({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" />
     </svg>
   );
 }

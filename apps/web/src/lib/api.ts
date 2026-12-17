@@ -16,12 +16,28 @@ export const http = axios.create({
   withCredentials: true,
 });
 
+// Ordinary JSON requests give up after 60 s instead of leaving a screen hanging on a dead connection.
+// Uploads (FormData/Blob bodies) and downloads (blob/arraybuffer) can legitimately take far longer, and
+// a call that sets its own timeout keeps it; those are left without one here.
+export const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+
+export function needsDefaultTimeout(config: Pick<AxiosRequestConfig, 'timeout' | 'data' | 'responseType'>): boolean {
+  if (config.timeout) return false;
+  if (config.responseType && config.responseType !== 'json' && config.responseType !== 'text') return false;
+  const body = config.data;
+  if (typeof FormData !== 'undefined' && body instanceof FormData) return false;
+  if (typeof Blob !== 'undefined' && body instanceof Blob) return false;
+  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return false;
+  return true;
+}
+
 http.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
   if (token) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${token}`;
   }
+  if (needsDefaultTimeout(config)) config.timeout = DEFAULT_REQUEST_TIMEOUT_MS;
   return config;
 });
 

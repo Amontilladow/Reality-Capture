@@ -15,6 +15,7 @@ import {
 import { notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 const PER_PAGE = 25;
 const ADMIN_LOG_PER_PAGE = 10;
@@ -51,6 +52,7 @@ export default function NotificationsPage() {
   const isCompanyAdmin = currentUser?.companyRole === 'company_admin' || currentUser?.companyRole === 'super_admin';
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [category, setCategory] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -61,11 +63,11 @@ export default function NotificationsPage() {
     const t = setTimeout(() => setSearch(searchInput), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [search, category, unreadOnly]);
+  useEffect(() => { setPage(1); }, [debouncedSearch, category, unreadOnly]);
 
   const listQuery = useQuery({
-    queryKey: ['notifications-history', search, category, unreadOnly, page],
-    queryFn: () => listNotifications({ search: search || undefined, category: category || undefined, unreadOnly: unreadOnly || undefined, page, perPage: PER_PAGE }),
+    queryKey: ['notifications-history', debouncedSearch, category, unreadOnly, page],
+    queryFn: () => listNotifications({ search: debouncedSearch || undefined, category: category || undefined, unreadOnly: unreadOnly || undefined, page, perPage: PER_PAGE }),
   });
 
   const markReadMutation = useMutation({

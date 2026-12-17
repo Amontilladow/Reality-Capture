@@ -133,6 +133,18 @@ export const ROLE_GUIDE_SLUGS: Record<CompanyRole, string[]> = {
   bim_coordinator: [
     'understanding-documents', 'uploading-a-document', 'opening-reports',
   ],
+  technical_coordinator: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  architectural_bim_coordinator: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  mechanical_engineer_general: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
+  senior_mechanical_engineer_general: [
+    'understanding-documents', 'uploading-a-document', 'opening-reports',
+  ],
   materials_engineer: [
     'understanding-documents', 'uploading-a-document', 'opening-reports',
   ],

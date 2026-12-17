@@ -4,10 +4,12 @@
 // builds the link for). Issues deep-link to the record itself; the other
 // types land on their list page. null = no page to open.
 export function notificationRoute(resourceType: string, projectId: string, resourceId: string): string | null {
+  // Personal tasks and company-wide requests need no project; every other record page lives inside one.
+  if (!projectId && resourceType !== 'user_task' && resourceType !== 'request') return null;
   switch (resourceType) {
     case 'issue': return `/projects/${projectId}/issues?issueId=${resourceId}`;
-    case 'rfi': return `/projects/${projectId}/rfis`;
-    case 'snag_item': return `/projects/${projectId}/snagging`;
+    case 'rfi': return `/projects/${projectId}/rfis/${resourceId}`;
+    case 'snag_item': return `/projects/${projectId}/snagging?snagId=${resourceId}`;
     case 'qaqc_record': return `/projects/${projectId}/qaqc`;
     case 'submittal': return `/projects/${projectId}/submittals`;
     // A drawing change opens that drawing (the register's detail drawer, which shows its revision history);
