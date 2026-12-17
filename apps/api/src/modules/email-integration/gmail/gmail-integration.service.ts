@@ -1,4 +1,5 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { isOAuthAuthRejection } from '../../../common/net/oauth-auth-rejection';
 import { ConfigService } from '@nestjs/config';
 import type { EmailIntegrationStatus } from '@engineeringos/types';
 import { EmailTokenStore } from '../email-token-store.service';
@@ -7,6 +8,7 @@ import { signEmailOAuthState, verifyEmailOAuthState } from '../oauth-state.util'
 import type { OutgoingMessage, SendResult } from '../email-integration.types';
 
 const PROVIDER = 'google' as const;
+const PROVIDER_UNAVAILABLE = 'Google could not be reached. Try again in a few minutes.';
 
 // Mirrors OutlookIntegrationService (Phase 3C) exactly; same shape, same
 // EmailTokenStore composition, same testConnection()/ensureFreshAccessToken()
@@ -56,13 +58,15 @@ export class GmailIntegrationService {
       await this.tokenStore.updateAfterRefresh(companyId, userId, PROVIDER, refreshed);
       await this.tokenStore.touchLastUsed(companyId, userId, PROVIDER);
       return { ok: true };
-    } catch {
-      // Google's token endpoint returns 400 invalid_grant for a
-      // revoked/expired refresh token; same simplified interpretation
-      // as Outlook's client (the HTTP layer doesn't parse the specific
-      // error code out today), treated as "needs reconnect."
-      await this.tokenStore.recordError(companyId, userId, PROVIDER, 'invalid_grant');
-      return { ok: false, error: 'This connection is no longer valid. Please reconnect.' };
+    } catch (e) {
+      // Only a real grant rejection (400 invalid_grant, 401) means "reconnect";
+      // a timeout or Google outage is recorded as a provider error instead.
+      if (isOAuthAuthRejection(e)) {
+        await this.tokenStore.recordError(companyId, userId, PROVIDER, 'invalid_grant');
+        return { ok: false, error: 'This connection is no longer valid. Please reconnect.' };
+      }
+      await this.tokenStore.recordError(companyId, userId, PROVIDER, 'provider_error');
+      return { ok: false, error: PROVIDER_UNAVAILABLE };
     }
   }
 
@@ -78,9 +82,15 @@ export class GmailIntegrationService {
       const refreshed = await this.client.refreshAccessToken(connection.refreshToken);
       await this.tokenStore.updateAfterRefresh(companyId, userId, PROVIDER, refreshed);
       return refreshed.accessToken;
-    } catch {
-      await this.tokenStore.recordError(companyId, userId, PROVIDER, 'invalid_grant');
-      return null;
+    } catch (e) {
+      // null means "reconnect needed"; a transient failure throws instead so
+      // the caller reports a retryable error, not a dead connection.
+      if (isOAuthAuthRejection(e)) {
+        await this.tokenStore.recordError(companyId, userId, PROVIDER, 'invalid_grant');
+        return null;
+      }
+      await this.tokenStore.recordError(companyId, userId, PROVIDER, 'provider_error');
+      throw new ServiceUnavailableException(PROVIDER_UNAVAILABLE);
     }
   }
 

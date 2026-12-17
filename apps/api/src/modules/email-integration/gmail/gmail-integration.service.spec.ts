@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { GmailIntegrationService } from './gmail-integration.service';
 import type { GmailClient } from './gmail-client';
@@ -134,5 +135,41 @@ describe('GmailIntegrationService.ensureFreshAccessToken', () => {
     const token = await svc.ensureFreshAccessToken(companyId, userId);
     expect(token).toBe('fresh');
     expect(tokenStore.updateAfterRefresh).toHaveBeenCalled();
+  });
+});
+
+describe('GmailIntegrationService refresh failure classification', () => {
+  const httpError = (status: number, data?: unknown) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+  const expired = () => ({ userId, connectedEmail: 'user@gmail.com', accessToken: 'stale', refreshToken: 'refresh-1', tokenExpiresAt: new Date(Date.now() - 60_000).toISOString() });
+
+  it('treats the token endpoint\'s 400 invalid_grant as reconnect-required', async () => {
+    const { svc, tokenStore } = makeService(
+      { refreshAccessToken: jest.fn().mockRejectedValue(httpError(400, { error: 'invalid_grant' })) },
+      { getDecrypted: jest.fn().mockResolvedValue(expired()) },
+    );
+    expect(await svc.ensureFreshAccessToken(companyId, userId)).toBeNull();
+    expect(tokenStore.recordError).toHaveBeenCalledWith(companyId, userId, 'google', 'invalid_grant');
+  });
+
+  it('does not tell the user to reconnect when the provider is down', async () => {
+    const { svc, tokenStore } = makeService(
+      { refreshAccessToken: jest.fn().mockRejectedValue(httpError(503, { error: 'temporarily_unavailable' })) },
+      { getDecrypted: jest.fn().mockResolvedValue(expired()) },
+    );
+    await expect(svc.ensureFreshAccessToken(companyId, userId)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(tokenStore.recordError).toHaveBeenCalledWith(companyId, userId, 'google', 'provider_error');
+    expect(tokenStore.recordError).not.toHaveBeenCalledWith(companyId, userId, 'google', 'invalid_grant');
+  });
+
+  it('reports a timeout from testConnection as retryable, not as a dead connection', async () => {
+    const { svc, tokenStore } = makeService(
+      { refreshAccessToken: jest.fn().mockRejectedValue(Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' })) },
+      { getDecrypted: jest.fn().mockResolvedValue(expired()) },
+    );
+    const result = await svc.testConnection(companyId, userId);
+    expect(result.ok).toBe(false);
+    expect(result.error).not.toMatch(/reconnect/i);
+    expect(tokenStore.recordError).toHaveBeenCalledWith(companyId, userId, 'google', 'provider_error');
   });
 });

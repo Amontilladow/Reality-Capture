@@ -5,11 +5,7 @@ import { MailMicrosoftClient } from './mail-microsoft.client';
 import { GraphMailProvider } from './providers/graph-mail.provider';
 import { ImapMailProvider } from './providers/imap-mail.provider';
 import type { ImapAccountConfig, MailProvider } from './mail.types';
-
-const isAuthError = (e: unknown): boolean => {
-  const err = e as { response?: { status?: number }; responseStatus?: string; authenticationFailed?: boolean; code?: string };
-  return err?.response?.status === 401 || err?.authenticationFailed === true || err?.code === 'EAUTH' || /invalid_grant/.test(String((e as Error)?.message));
-};
+import { isOAuthAuthRejection } from '../../common/net/oauth-auth-rejection';
 
 @Injectable()
 export class MailService {
@@ -46,7 +42,7 @@ export class MailService {
       return result;
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      if (isAuthError(e)) {
+      if (isOAuthAuthRejection(e)) {
         await this.accounts.recordError(companyId, userId, accountId, a.provider === 'microsoft' ? 'invalid_grant' : 'auth_failed').catch(() => undefined);
         throw new HttpException({ code: 'MAIL_AUTHORIZATION_REQUIRED', message: 'This mail account needs to be reconnected.' }, 409);
       }
