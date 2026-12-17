@@ -127,7 +127,6 @@ export function M4OSMascot() {
 
   function go(path: string) { navigate(path); setOpen(false); }
 
-  const rtl = /[\u0600-\u06ff]/.test(answer?.text || '');
 
   return (
     <div className="m4os-mascot-root fixed right-4 bottom-36 md:bottom-20 z-40 flex flex-col items-end" data-testid="m4os-mascot">
@@ -136,7 +135,7 @@ export function M4OSMascot() {
           <div className="flex items-center justify-between">
             <div className="min-w-0">
               <div className="text-sm font-medium text-ink-100">Mujax</div>
-              <div className="text-xs text-ink-500">M4OS guide · English / العربية</div>
+              <div className="text-xs text-ink-500">M4OS guide</div>
             </div>
             <button type="button" className="btn-ghost" onClick={() => setOpen(false)} aria-label="Close Mujax panel">×</button>
           </div>
@@ -153,7 +152,7 @@ export function M4OSMascot() {
             <button type="submit" className="btn-primary" disabled={!mascot || asking || !question.trim()}>{asking ? '…' : 'Ask'}</button>
           </form>
           {answer && (
-            <div className="max-h-64 overflow-y-auto border border-base-600 p-2 text-xs text-ink-100 flex flex-col gap-2" dir={rtl ? 'rtl' : 'auto'} data-testid="mujax-answer">
+            <div className="max-h-64 overflow-y-auto border border-base-600 p-2 text-xs text-ink-100 flex flex-col gap-2" data-testid="mujax-answer">
               {answer.title && <strong>{answer.title}</strong>}
               <p>{answer.text}</p>
               {answer.steps && answer.steps.length > 0 && <ol className="list-decimal ps-4 flex flex-col gap-2">{answer.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>}

@@ -23,14 +23,14 @@ describe('Mujax matcher', () => {
     expect(r.id).toBe('glossary-ncr');
   });
 
-  it('understands Arabic questions and greetings', async () => {
+  it('is English only: Arabic input gets the English fallback and no Arabic text is ever returned', async () => {
     const { mascot } = make();
-    const hello = await mascot.ask('مرحبا');
-    expect(hello.kind).toBe('greeting');
-    expect(hello.text).toMatch(/[؀-ۿ]/);
-    const where = await mascot.ask('أين أجد الرسومات', { projectId: 'p1' });
-    expect(where.kind).toBe('page');
-    expect(where.id).toBe('site-drawings');
+    for (const q of ['مرحبا', 'أين أجد الرسومات']) {
+      const r = await mascot.ask(q, { projectId: 'p1' });
+      expect(r.text).not.toMatch(/[؀-ۿ]/);
+      expect(r.text.length).toBeGreaterThan(0);
+    }
+    expect(JSON.stringify(knowledge)).not.toMatch(/[؀-ۿ]/);
   });
 
   it('never shows unfilled template placeholders', async () => {
@@ -96,7 +96,7 @@ describe('Mujax matcher', () => {
   it('finds the right entry for most of its own published questions', async () => {
     const { mascot } = make();
     let ok = 0; let total = 0;
-    for (const f of knowledge.flows) for (const v of f.variants.filter((x: string) => !/[؀-ۿ]/.test(x))) {
+    for (const f of knowledge.flows) for (const v of f.variants) {
       total += 1;
       const r = await mascot.ask(v, { projectId: 'p1', isAdmin: true });
       if (r.id === f.id || (r.page && r.page === f.page)) ok += 1;
