@@ -1,9 +1,9 @@
-import { Injectable, Logger, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateSnagItemDto } from './dto/create-snag-item.dto';
 import type { UpdateSnagItemDto } from './dto/update-snag-item.dto';
 import type { AddSnagActivityDto } from './dto/add-snag-activity.dto';
@@ -14,32 +14,17 @@ import type { AddSnagAttachmentDto } from './dto/add-snag-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as SNAG_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { PaginationQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
-import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 @Injectable()
 export class SnaggingService {
-  private readonly logger = new Logger(SnaggingService.name);
 
   constructor(
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    // @Optional(): see RfisService's identical comment on its own
-    // constructor; keeps the existing snagging.service.spec.ts call sites
-    // (which construct SnaggingService with the pre-existing 3-arg list)
-    // working unchanged; SnaggingModule registers RiskModule as a real
-    // provider, so production always gets a live instance here.
-    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
-
-  private triggerRiskRecalc(companyId: string, projectId: string, snagId: string): Promise<void> {
-    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'snag_item', snagId);
-  }
-
-  private triggerRiskRemoval(companyId: string, snagId: string): Promise<void> {
-    return removeRiskQuietly(this.risk, this.logger, companyId, 'snag_item', snagId);
-  }
 
   // withTenant required for the projects lookup: projects carries the tenant_isolation
   // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
@@ -127,7 +112,7 @@ export class SnaggingService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, snag.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snag.id as string);
     return snag;
   }
 
@@ -224,7 +209,7 @@ export class SnaggingService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, snagId);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snagId);
     return updated;
   }
 
@@ -238,7 +223,7 @@ export class SnaggingService {
       DELETE FROM snag_items WHERE id = ${snagId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`Snag item ${snagId} not found.`);
-    await this.triggerRiskRemoval(companyId, snagId);
+    await this.riskSync.remove(companyId, 'snag_item', snagId);
     return { message: 'Snag item deleted.' };
   }
 
@@ -246,7 +231,7 @@ export class SnaggingService {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM snag_items WHERE id = ANY(${snagIds}::uuid[]) AND project_id = ${projectId} AND company_id = ${companyId}
     `);
-    await Promise.all(snagIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(snagIds.map(id => this.riskSync.remove(companyId, 'snag_item', id)));
     return { deleted: result.count, failed: snagIds.length - result.count };
   }
 
@@ -449,7 +434,7 @@ export class SnaggingService {
       toValue: 'verified',
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, snagId);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snagId);
     return updated;
   }
 
@@ -486,7 +471,7 @@ export class SnaggingService {
       toValue: dto.status,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, snagId);
+    await this.riskSync.recalc(companyId, projectId, 'snag_item', snagId);
     return updated;
   }
 

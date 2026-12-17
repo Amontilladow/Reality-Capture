@@ -3,13 +3,12 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateDrawingDto } from './dto/create-drawing.dto';
 import type { LinkCaptureToDrawingDto } from './dto/link-capture.dto';
 import type { CreatePinDto } from './dto/create-pin.dto';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
-import { removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
@@ -28,18 +27,8 @@ export class DrawingsService {
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
     private readonly issues: IssuesService,
-    // @Optional(): same rationale as RfisService's own optional RiskService
-    // (keeps the many existing drawings.service.spec.ts call sites, built
-    // before this dependency existed, constructing this service unchanged).
-    // This module never had a create/update-side risk trigger either --
-    // a drawing only ever entered the risk graph via the full-project
-    // recalculation -- so this is solely for cleanup on delete() below.
-    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
-
-  private triggerRiskRemoval(companyId: string, drawingId: string): Promise<void> {
-    return removeRiskQuietly(this.risk, this.logger, companyId, 'drawing', drawingId);
-  }
 
   // All pins across every drawing in a project, for linking FROM the BIM
   // viewer side (pick an existing pin to attach to the element you're
@@ -187,7 +176,7 @@ export class DrawingsService {
 
     const keys = [result.drawing?.storageKey, result.drawing?.thumbnailKey].filter((k): k is string => Boolean(k));
     void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
-    await this.triggerRiskRemoval(companyId, drawingId);
+    await this.riskSync.remove(companyId, 'drawing', drawingId);
   }
 
   async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {

@@ -5,7 +5,7 @@ import { AiClientService } from '../ai-client/ai-client.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { renderIssuePdf } from './issue-pdf.template';
 import { buildIssueWorkbookBuffer, type IssueXlsData } from './issue-xls';
@@ -30,7 +30,6 @@ import {
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
-import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { downloadOptionalAsset } from '../storage/download-optional-asset';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
@@ -48,12 +47,7 @@ export class IssuesService {
     private readonly aiClient: AiClientService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    // @Optional(): see RfisService's identical comment on its own
-    // constructor; keeps the many existing issues.service.spec.ts call
-    // sites (which construct IssuesService with the pre-existing 4-arg
-    // list) working unchanged; IssuesModule registers RiskModule as a real
-    // provider, so production always gets a live instance here.
-    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
     // @Optional(): same rationale as `risk` above; keeps every existing
     // issues.service.spec.ts call site (built against the pre-F3 arg list)
     // working unchanged.
@@ -65,14 +59,6 @@ export class IssuesService {
     // @Optional(): same rationale; when absent (older unit tests) the original project_members check applies.
     @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
-
-  private triggerRiskRecalc(companyId: string, projectId: string, issueId: string): Promise<void> {
-    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'issue', issueId);
-  }
-
-  private triggerRiskRemoval(companyId: string, issueId: string): Promise<void> {
-    return removeRiskQuietly(this.risk, this.logger, companyId, 'issue', issueId);
-  }
 
   // ── Generate issue number ─────────────────────────────────────────────────
   // Sequential per (project, discipline): {projectCode}-{disciplineCode}-{0001}.
@@ -213,7 +199,7 @@ export class IssuesService {
       discipline: issue.discipline as string | null,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, issue.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issue.id as string);
     return issue;
   }
 
@@ -510,7 +496,7 @@ export class IssuesService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -567,7 +553,7 @@ export class IssuesService {
       captureId: evidenceCaptureId,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -587,7 +573,7 @@ export class IssuesService {
     if (result.count === 0) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
-    await this.triggerRiskRemoval(companyId, issueId);
+    await this.riskSync.remove(companyId, 'issue', issueId);
     return { message: `Issue ${issue.issueNumber as string} deleted.` };
   }
 
@@ -967,7 +953,7 @@ export class IssuesService {
       activityType: 'status_change', fromValue: fromStatus, toValue: 'under_review',
       content: 'Moved to Under Review automatically when the assignee opened the issue.',
     });
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return true;
   }
 
@@ -1025,7 +1011,7 @@ export class IssuesService {
       });
     }
     void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -1077,7 +1063,7 @@ export class IssuesService {
       });
     }
     void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -1136,7 +1122,7 @@ export class IssuesService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -1198,7 +1184,7 @@ export class IssuesService {
     // in-progress transaction's writes are invisible to a second, separate
     // connection/transaction until it commits).
     for (const issueId of result.issueIds) {
-      await this.triggerRiskRecalc(companyId, projectId, issueId);
+      await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     }
     return result;
   }

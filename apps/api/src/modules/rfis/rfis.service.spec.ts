@@ -6,6 +6,7 @@ import type { NotificationsService } from '../notifications/notifications.servic
 import type { StorageService } from '../storage/storage.service';
 import type { MessagingService } from '../messaging/messaging.service';
 import type { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
 
 // Generic tagged-template mock for this.db.withTenant's `sql` callback;
@@ -50,7 +51,7 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
     storage as unknown as StorageService,
     messaging as unknown as MessagingService,
     projectAuth,
-    risk as unknown as RiskService | undefined,
+    risk && new RiskEntitySync(risk as unknown as RiskService),
   );
   return { svc, calls, notifications, db };
 }

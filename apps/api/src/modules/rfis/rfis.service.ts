@@ -4,7 +4,7 @@ import { NotificationsService, toNotificationPriority } from '../notifications/n
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { MessagingService } from '../messaging/messaging.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { renderRfiPdf } from './rfi-pdf.template';
 import { renderNoticeLetterPdf } from './rfi-notice-letter-pdf.template';
@@ -25,7 +25,6 @@ import {
   PROJECT_ORGANIZATION_SLOT_LABELS, PROJECT_ORGANIZATION_SLOTS,
   type PaginationQuery, type RfiDiscipline, type RfiImpactLevel, type RfiDocumentType,
 } from '@engineeringos/types';
-import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { downloadOptionalAsset } from '../storage/download-optional-asset';
 
@@ -67,22 +66,8 @@ export class RfisService {
     private readonly storage: StorageService,
     private readonly messaging: MessagingService,
     private readonly projectAuth: ProjectAuthorizationService,
-    // @Optional(): RfisModule registers RiskModule as a real provider, so
-    // production always gets a live instance here; this stays optional
-    // purely so the many existing rfis.service.spec.ts call sites that
-    // construct RfisService directly with the pre-existing 4-arg list keep
-    // working unchanged (they get undefined here, and triggerRiskRecalc()
-    // below is a no-op whenever that's the case).
-    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
-
-  private triggerRiskRecalc(companyId: string, projectId: string, rfiId: string): Promise<void> {
-    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'rfi', rfiId);
-  }
-
-  private triggerRiskRemoval(companyId: string, rfiId: string): Promise<void> {
-    return removeRiskQuietly(this.risk, this.logger, companyId, 'rfi', rfiId);
-  }
 
   // withTenant required for the projects lookup: projects carries the tenant_isolation
   // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
@@ -181,7 +166,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfi.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfi.id as string);
     return rfi;
   }
 
@@ -607,7 +592,7 @@ export class RfisService {
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -618,7 +603,7 @@ export class RfisService {
       DELETE FROM rfis WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`RFI ${rfiId} not found.`);
-    await this.triggerRiskRemoval(companyId, rfiId);
+    await this.riskSync.remove(companyId, 'rfi', rfiId);
     return { message: 'RFI deleted.' };
   }
 
@@ -629,7 +614,7 @@ export class RfisService {
     // Fired for every requested id, not just the ones result.count confirms
     // were actually found: removeEntityNode() is a no-op for an id that
     // never had a risk node, so there's nothing to gate on here.
-    await Promise.all(rfiIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(rfiIds.map(id => this.riskSync.remove(companyId, 'rfi', id)));
     return { deleted: result.count, failed: rfiIds.length - result.count };
   }
 
@@ -754,7 +739,7 @@ export class RfisService {
       newValue: true,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -781,7 +766,7 @@ export class RfisService {
       newValue: false,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -1292,7 +1277,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -1356,7 +1341,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 
@@ -1398,7 +1383,7 @@ export class RfisService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, rfiId);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
     return updated;
   }
 

@@ -10,7 +10,7 @@ function qaqcNotificationCategory(recordType: QaqcRecordType): NotificationCateg
 }
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import { renderQaqcPdf } from './qaqc-pdf.template';
@@ -23,7 +23,6 @@ import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
 import type { PaginationQuery, QaqcRecordType } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
-import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 
@@ -60,19 +59,14 @@ export class QaqcService {
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    // @Optional(): same rationale as RfisService's own optional RiskService;
-    // QaqcModule registers RiskModule as a real provider in production;
-    // this stays optional purely so qaqc.service.spec.ts's existing
-    // call sites (constructed with the pre-RiskService arg list) keep
-    // working unchanged.
-    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
 
   // Only NCR is risk-worthy (see risk.service.ts's RISK_WORTHY_NODE_TYPES);
   // SOR/WIR/MIR never feed the Risk Engine.
   private async triggerRiskRecalc(companyId: string, projectId: string, nodeType: QaqcRecordType, qaqcId: string): Promise<void> {
     if (nodeType !== 'ncr') return;
-    await recalcRiskQuietly(this.risk, this.logger, companyId, projectId, nodeType, qaqcId);
+    await this.riskSync.recalc(companyId, projectId, nodeType, qaqcId);
   }
 
   // Scoped per (project, record_type): each of NCR/SOR/WIR/MIR gets its
@@ -446,7 +440,7 @@ export class QaqcService {
     // is a no-op for a SOR/WIR/MIR id (it never had an 'ncr' risk node to
     // begin with), so there's no need to look up recordType first just to
     // decide whether to call it.
-    await removeRiskQuietly(this.risk, this.logger, companyId, 'ncr', qaqcId);
+    await this.riskSync.remove(companyId, 'ncr', qaqcId);
     return { message: 'QAQC record deleted.' };
   }
 

@@ -8,11 +8,12 @@ import { SignalsService } from './signals.service';
 import { ScoringService } from './scoring.service';
 import { RiskService } from './risk.service';
 import { RiskController } from './risk.controller';
+import { RiskEntitySync } from './risk-side-effects';
 
 @Module({
   imports: [DatabaseModule, AiClientModule, AiUsageModule],
   controllers: [RiskController],
-  providers: [RiskGraphService, RelationshipExtractionService, SignalsService, ScoringService, RiskService],
-  exports: [RiskGraphService, RiskService],
+  providers: [RiskGraphService, RelationshipExtractionService, SignalsService, ScoringService, RiskService, RiskEntitySync],
+  exports: [RiskGraphService, RiskService, RiskEntitySync],
 })
 export class RiskModule {}

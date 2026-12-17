@@ -1,36 +1,21 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateSubmittalDto } from './dto/create-submittal.dto';
 import type { UpdateSubmittalDto } from './dto/update-submittal.dto';
 import type { PaginationQuery } from '@engineeringos/types';
-import { recalcRiskQuietly, removeRiskQuietly } from '../risk/risk-side-effects';
 
 const REVIEW_OUTCOMES = new Set(['approved', 'approved_as_noted', 'revise_and_resubmit', 'rejected']);
 
 @Injectable()
 export class SubmittalsService {
-  private readonly logger = new Logger(SubmittalsService.name);
 
   constructor(
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
-    // @Optional(): SubmittalsModule registers RiskModule as a real provider,
-    // so production always gets a live instance here; this stays optional
-    // purely so existing test call sites constructing SubmittalsService
-    // directly keep working unchanged (see rfis.service.ts's identical
-    // reasoning for its own `risk` dependency).
-    @Optional() private readonly risk?: RiskService,
+    @Optional() private readonly riskSync: RiskEntitySync = RiskEntitySync.disabled,
   ) {}
-
-  private triggerRiskRecalc(companyId: string, projectId: string, submittalId: string): Promise<void> {
-    return recalcRiskQuietly(this.risk, this.logger, companyId, projectId, 'submittal', submittalId);
-  }
-
-  private triggerRiskRemoval(companyId: string, submittalId: string): Promise<void> {
-    return removeRiskQuietly(this.risk, this.logger, companyId, 'submittal', submittalId);
-  }
 
   // withTenant required for the projects lookup: projects carries the tenant_isolation
   // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
@@ -75,7 +60,7 @@ export class SubmittalsService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, submittal.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'submittal', submittal.id as string);
     return submittal;
   }
 
@@ -156,7 +141,7 @@ export class SubmittalsService {
       WHERE id = ${submittalId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
-    await this.triggerRiskRecalc(companyId, projectId, submittalId);
+    await this.riskSync.recalc(companyId, projectId, 'submittal', submittalId);
     return updated;
   }
 
@@ -169,7 +154,7 @@ export class SubmittalsService {
       DELETE FROM submittals WHERE id = ${submittalId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`Submittal ${submittalId} not found.`);
-    await this.triggerRiskRemoval(companyId, submittalId);
+    await this.riskSync.remove(companyId, 'submittal', submittalId);
     return { message: 'Submittal deleted.' };
   }
 
@@ -177,7 +162,7 @@ export class SubmittalsService {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM submittals WHERE id = ANY(${submittalIds}::uuid[]) AND project_id = ${projectId} AND company_id = ${companyId}
     `);
-    await Promise.all(submittalIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(submittalIds.map(id => this.riskSync.remove(companyId, 'submittal', id)));
     return { deleted: result.count, failed: submittalIds.length - result.count };
   }
 

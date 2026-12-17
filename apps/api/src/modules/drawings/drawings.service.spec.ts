@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import type { IssuesService } from '../issues/issues.service';
 import type { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 
 describe('DrawingsService pin page_number', () => {
   const companyId = 'company-1';
@@ -309,7 +310,7 @@ describe('DrawingsService H-1: same-company cross-project access is rejected', (
   }
 
   function makeSvc(db: DatabaseService, storage: Partial<StorageService> = {}, risk?: { removeEntityNode: jest.Mock }) {
-    return new DrawingsService(db, storage as unknown as StorageService, {} as unknown as IssuesService, risk as unknown as RiskService | undefined);
+    return new DrawingsService(db, storage as unknown as StorageService, {} as unknown as IssuesService, risk && new RiskEntitySync(risk as unknown as RiskService));
   }
 
   it('findOne: succeeds under the real project, rejects the same drawingId under another project', async () => {
