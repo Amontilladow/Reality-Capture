@@ -1,14 +1,14 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
-import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequireCategoryAction } from '../../../common/decorators/require-category-action.decorator';
+import { RequireProjectPermission } from '../../../common/decorators/require-project-permission.decorator';
 import { SiteDrawingImportService } from './site-drawing-import.service';
-import { GetImportBatchUploadUrlDto, CreateImportBatchDto } from './dto/create-import-batch.dto';
-import { ResolveReviewDto } from './dto/resolve-review.dto';
-import { ConfirmAsRevisionDto } from './dto/confirm-as-revision.dto';
-import { SplitAsNewDrawingDto } from './dto/split-as-new-drawing.dto';
+import { GetImportBatchUploadUrlDto, CreateImportBatchDto } from '../dto/create-import-batch.dto';
+import { ResolveReviewDto } from '../dto/resolve-review.dto';
+import { ConfirmAsRevisionDto } from '../dto/confirm-as-revision.dto';
+import { SplitAsNewDrawingDto } from '../dto/split-as-new-drawing.dto';
 
 // Bulk ZIP/PDF ingestion (brief Phase 2): same permission convention as
 // SiteDrawingsController: reads ungated, mutations gated by the existing

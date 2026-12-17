@@ -1,27 +1,27 @@
 import { createHash } from 'crypto';
 import type { ExtractedDrawingFields } from '@engineeringos/types';
 import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
-import type { DatabaseService } from '../../database/database.service';
-import type { StorageService } from '../storage/storage.service';
-import type { AiClientService, DrawingExtractionResult } from '../ai-client/ai-client.service';
-import type { SiteDrawingsService } from './site-drawings.service';
-import * as zipExtraction from './extraction/zip-extraction.util';
-import * as rarExtraction from './extraction/rar-extraction.util';
-import * as extractDrawingFieldsModule from './extraction/extract-drawing-fields';
-import { resolveIncomingRevision } from './drawing-identity';
+import type { DatabaseService } from '../../../database/database.service';
+import type { StorageService } from '../../storage/storage.service';
+import type { AiClientService, DrawingExtractionResult } from '../../ai-client/ai-client.service';
+import type { SiteDrawingsService } from '../site-drawings.service';
+import * as zipExtraction from '../extraction/zip-extraction.util';
+import * as rarExtraction from '../extraction/rar-extraction.util';
+import * as extractDrawingFieldsModule from '../extraction/extract-drawing-fields';
+import { resolveIncomingRevision } from '../drawing-identity';
 
 // Identity and revision decisions live in the central resolver (drawing-identity.ts) and are proven against a
 // real database in drawing-identity.db.spec.ts. Here it is stubbed: these tests cover what the PROCESSOR does
 // around it (extraction, hashing, what it hands the resolver, orphan cleanup, batch accounting, notification).
-jest.mock('./drawing-identity', () => ({ resolveIncomingRevision: jest.fn() }));
+jest.mock('../drawing-identity', () => ({ resolveIncomingRevision: jest.fn() }));
 const resolverResult = (o: Record<string, unknown> = {}) => ({
   outcome: 'created', drawingId: 'drawing-1', revisionId: 'revision-1', currentRevisionId: 'revision-1', currentRevisionNumber: 'A',
   storedRevisionNumber: 'A', supersededRevisionId: null, uploadedFileUnused: false, reason: 'ok', ...o,
 });
 const lastResolverInput = () => (resolveIncomingRevision as jest.Mock).mock.calls.at(-1)![1] as Record<string, unknown>;
 
-jest.mock('./extraction/zip-extraction.util');
-jest.mock('./extraction/rar-extraction.util');
+jest.mock('../extraction/zip-extraction.util');
+jest.mock('../extraction/rar-extraction.util');
 
 type WithTenantCallback = (sql: unknown) => unknown;
 

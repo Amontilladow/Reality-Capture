@@ -1,11 +1,11 @@
 import { SiteDrawingSyncService } from './site-drawing-sync.service';
-import { resolveIncomingRevision } from './drawing-identity';
+import { resolveIncomingRevision } from '../drawing-identity';
 
-jest.mock('./drawing-identity', () => ({ resolveIncomingRevision: jest.fn() }));
-import type { DatabaseService } from '../../database/database.service';
-import type { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
-import type { SiteDrawingsService } from './site-drawings.service';
-import type { DrawingSourceAdapter, DiscoveredDrawing } from './adapters/drawing-source-adapter.interface';
+jest.mock('../drawing-identity', () => ({ resolveIncomingRevision: jest.fn() }));
+import type { DatabaseService } from '../../../database/database.service';
+import type { SiteDrawingAdapterRegistry } from '../adapters/site-drawing-adapter-registry';
+import type { SiteDrawingsService } from '../site-drawings.service';
+import type { DrawingSourceAdapter, DiscoveredDrawing } from '../adapters/drawing-source-adapter.interface';
 
 type WithTenantCallback = (sql: unknown) => unknown;
 

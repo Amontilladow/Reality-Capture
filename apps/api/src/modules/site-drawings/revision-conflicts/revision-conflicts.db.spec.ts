@@ -1,7 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID, createHash } from 'crypto';
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
+import { SiteDrawingImportProcessor } from '../import/site-drawing-import.processor';
 import { RevisionConflictsService } from './revision-conflicts.service';
 import { RevisionConflictsController } from './revision-conflicts.controller';
 

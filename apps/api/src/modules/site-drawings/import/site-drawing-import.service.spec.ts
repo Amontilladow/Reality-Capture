@@ -1,8 +1,8 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import type { Queue } from 'bull';
 import { SiteDrawingImportService } from './site-drawing-import.service';
-import type { DatabaseService } from '../../database/database.service';
-import type { StorageService } from '../storage/storage.service';
+import type { DatabaseService } from '../../../database/database.service';
+import type { StorageService } from '../../storage/storage.service';
 
 type WithTenantCallback = (sql: unknown) => unknown;
 

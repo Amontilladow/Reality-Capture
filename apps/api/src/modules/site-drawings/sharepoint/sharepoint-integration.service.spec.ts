@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SharePointIntegrationService } from './sharepoint-integration.service';
-import type { DatabaseService } from '../../database/database.service';
-import type { SharePointGraphClient } from './adapters/sharepoint-graph-client';
+import type { DatabaseService } from '../../../database/database.service';
+import type { SharePointGraphClient } from '../adapters/sharepoint-graph-client';
 
 const companyId = 'company-1';
 const projectId = 'project-1';

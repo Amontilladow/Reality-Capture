@@ -1,16 +1,16 @@
 import type { ExtractedDrawingFields } from '@engineeringos/types';
 import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
-import type { DatabaseService } from '../../database/database.service';
-import type { StorageService } from '../storage/storage.service';
-import type { AiClientService, DrawingExtractionResult } from '../ai-client/ai-client.service';
-import type { SiteDrawingsService } from './site-drawings.service';
-import * as zipExtraction from './extraction/zip-extraction.util';
-import { resolveIncomingRevision } from './drawing-identity';
+import type { DatabaseService } from '../../../database/database.service';
+import type { StorageService } from '../../storage/storage.service';
+import type { AiClientService, DrawingExtractionResult } from '../../ai-client/ai-client.service';
+import type { SiteDrawingsService } from '../site-drawings.service';
+import * as zipExtraction from '../extraction/zip-extraction.util';
+import { resolveIncomingRevision } from '../drawing-identity';
 
-jest.mock('./extraction/zip-extraction.util');
+jest.mock('../extraction/zip-extraction.util');
 // The central resolver is stubbed (its decisions are proven against a real database in drawing-identity.db.spec.ts);
 // this file proves what the processor HANDS it for each file of the ZIP.
-jest.mock('./drawing-identity', () => ({
+jest.mock('../drawing-identity', () => ({
   UNVERIFIED_REVISION_NUMBER: 'UNVERIFIED',
   resolveIncomingRevision: jest.fn(async () => ({ outcome: 'created', drawingId: 'd', revisionId: 'r', uploadedFileUnused: false, reason: 'ok' })),
 }));

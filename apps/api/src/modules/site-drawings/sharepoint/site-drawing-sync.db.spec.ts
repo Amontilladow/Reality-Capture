@@ -1,8 +1,8 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingSyncService } from './site-drawing-sync.service';
-import { SiteDrawingsService } from './site-drawings.service';
-import type { DiscoveredDrawing } from './adapters/drawing-source-adapter.interface';
+import { SiteDrawingsService } from '../site-drawings.service';
+import type { DiscoveredDrawing } from '../adapters/drawing-source-adapter.interface';
 
 // Real-database integration tests for the sync service's interaction with the
 // "a drawing number is unique per project, regardless of revision" rule.

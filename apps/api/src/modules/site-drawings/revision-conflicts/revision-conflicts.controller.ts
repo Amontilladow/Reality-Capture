@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequireCategoryAction } from '../../../common/decorators/require-category-action.decorator';
 import { RevisionConflictsService } from './revision-conflicts.service';
-import { ResolveRevisionConflictDto } from './dto/resolve-revision-conflict.dto';
+import { ResolveRevisionConflictDto } from '../dto/resolve-revision-conflict.dto';
 
 // Registered BEFORE SiteDrawingsController (its GET ':id' would swallow this path).
 // Reads follow the module's rule (project-scoped, ungated); a decision needs the same

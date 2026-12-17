@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DatabaseService } from '../../database/database.service';
-import { resolveIncomingRevision } from './drawing-identity';
-import type { ResolveRevisionConflictDto } from './dto/resolve-revision-conflict.dto';
+import { DatabaseService } from '../../../database/database.service';
+import { resolveIncomingRevision } from '../drawing-identity';
+import type { ResolveRevisionConflictDto } from '../dto/resolve-revision-conflict.dto';
 
 export interface RevisionConflictItem {
   id: string; projectId: string; drawingId: string; drawingNumber: string; drawingTitle: string;

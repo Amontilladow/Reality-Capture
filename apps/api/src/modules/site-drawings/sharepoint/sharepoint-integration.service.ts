@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AxiosError } from 'axios';
-import { DatabaseService } from '../../database/database.service';
-import { SharePointGraphClient } from './adapters/sharepoint-graph-client';
-import type { SharePointIntegrationConfig, SharePointProjectSiteConfig } from './adapters/sharepoint-integration-config.types';
-import type { ConnectSharePointDto } from './dto/connect-sharepoint.dto';
-import type { MapSharePointProjectSiteDto } from './dto/map-sharepoint-project-site.dto';
-import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { DatabaseService } from '../../../database/database.service';
+import { SharePointGraphClient } from '../adapters/sharepoint-graph-client';
+import type { SharePointIntegrationConfig, SharePointProjectSiteConfig } from '../adapters/sharepoint-integration-config.types';
+import type { ConnectSharePointDto } from '../dto/connect-sharepoint.dto';
+import type { MapSharePointProjectSiteDto } from '../dto/map-sharepoint-project-site.dto';
+import { assertProjectInCompany } from '../../../database/assert-project-in-company';
 
 export interface SharePointIntegrationStatus {
   connected: boolean;

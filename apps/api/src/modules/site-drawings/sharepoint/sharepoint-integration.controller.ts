@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Put } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
 import { SharePointIntegrationService } from './sharepoint-integration.service';
-import { ConnectSharePointDto } from './dto/connect-sharepoint.dto';
-import { MapSharePointProjectSiteDto } from './dto/map-sharepoint-project-site.dto';
+import { ConnectSharePointDto } from '../dto/connect-sharepoint.dto';
+import { MapSharePointProjectSiteDto } from '../dto/map-sharepoint-project-site.dto';
 
 // Company-wide (not per-project) SharePoint connection admin; gated by
 // CompanyRole via RolesGuard, same mechanism ApiKeysController uses for

@@ -7,7 +7,7 @@ import { RequireCategoryAction } from '../../common/decorators/require-category-
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingSyncService } from './site-drawing-sync.service';
+import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
 import { ExtractSiteDrawingFieldsDto } from './dto/extract-fields.dto';
 import { RegisterSiteDrawingDto } from './dto/register-drawing.dto';

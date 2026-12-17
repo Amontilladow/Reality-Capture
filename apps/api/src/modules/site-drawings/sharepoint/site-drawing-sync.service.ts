@@ -1,14 +1,14 @@
 import { randomUUID } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
-import { resolveIncomingRevision } from './drawing-identity';
+import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
+import { resolveIncomingRevision } from '../drawing-identity';
 import { Cron } from '@nestjs/schedule';
 import type { SiteDrawingSourceProvider, SiteDrawingWorkflowStatus } from '@engineeringos/types';
-import { DatabaseService } from '../../database/database.service';
-import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
-import type { DiscoveredDrawing } from './adapters/drawing-source-adapter.interface';
-import { fallbackMapSourceStatus } from './site-drawing-workflow';
-import { SiteDrawingsService } from './site-drawings.service';
+import { DatabaseService } from '../../../database/database.service';
+import { SiteDrawingAdapterRegistry } from '../adapters/site-drawing-adapter-registry';
+import type { DiscoveredDrawing } from '../adapters/drawing-source-adapter.interface';
+import { fallbackMapSourceStatus } from '../site-drawing-workflow';
+import { SiteDrawingsService } from '../site-drawings.service';
 
 export interface SiteDrawingSyncOutcome {
   status: 'SUCCESS' | 'FAILED';

@@ -5,14 +5,14 @@ import type { Queue } from 'bull';
 import type {
   DocSource, SiteDrawingImportBatch, SiteDrawingImportBatchStatus, SiteDrawingRevision, SiteDrawingReviewQueueItem, ExtractedDrawingFields,
 } from '@engineeringos/types';
-import { DatabaseService } from '../../database/database.service';
-import { StorageService } from '../storage/storage.service';
-import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { claimDrawingNumber } from './drawing-number';
-import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
-import type { ResolveReviewDto } from './dto/resolve-review.dto';
-import type { SplitAsNewDrawingDto } from './dto/split-as-new-drawing.dto';
-import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { DatabaseService } from '../../../database/database.service';
+import { StorageService } from '../../storage/storage.service';
+import { assertStorageKeyOwnedBy } from '../../storage/storage-ownership';
+import { claimDrawingNumber } from '../drawing-number';
+import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
+import type { ResolveReviewDto } from '../dto/resolve-review.dto';
+import type { SplitAsNewDrawingDto } from '../dto/split-as-new-drawing.dto';
+import { assertProjectInCompany } from '../../../database/assert-project-in-company';
 
 const BATCH_MAX_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB: "hundreds of PDF drawings" in one archive
 const BATCH_ALLOWED_EXTENSIONS = new Set(['zip', 'rar', 'pdf']);

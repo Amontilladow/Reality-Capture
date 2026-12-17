@@ -3,19 +3,19 @@ import { Process, Processor } from '@nestjs/bull';
 import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
 import type { DocSource, ExtractedDrawingFields } from '@engineeringos/types';
-import { DatabaseService } from '../../database/database.service';
-import { StorageService } from '../storage/storage.service';
-import { AiClientService } from '../ai-client/ai-client.service';
-import { SiteDrawingsService } from './site-drawings.service';
+import { DatabaseService } from '../../../database/database.service';
+import { StorageService } from '../../storage/storage.service';
+import { AiClientService } from '../../ai-client/ai-client.service';
+import { SiteDrawingsService } from '../site-drawings.service';
 import type { SiteDrawingImportJob } from './site-drawing-import.service';
-import { extractPdfEntriesFromZip, type ExtractedZipEntry } from './extraction/zip-extraction.util';
-import { extractPdfEntriesFromRar } from './extraction/rar-extraction.util';
-import { isConfidentExtraction } from './extraction/title-block-extractor';
-import { extractDrawingFields } from './extraction/extract-drawing-fields';
-import { revisionFromFilename } from './extraction/filename-revision';
-import { rethrowAsDuplicateDrawingNumber } from './drawing-number';
-import { resolveIncomingRevision, type ResolutionOutcome } from './drawing-identity';
-import { errorMessage } from '../../common/exceptions/error-message';
+import { extractPdfEntriesFromZip, type ExtractedZipEntry } from '../extraction/zip-extraction.util';
+import { extractPdfEntriesFromRar } from '../extraction/rar-extraction.util';
+import { isConfidentExtraction } from '../extraction/title-block-extractor';
+import { extractDrawingFields } from '../extraction/extract-drawing-fields';
+import { revisionFromFilename } from '../extraction/filename-revision';
+import { rethrowAsDuplicateDrawingNumber } from '../drawing-number';
+import { resolveIncomingRevision, type ResolutionOutcome } from '../drawing-identity';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 // Outcomes of one file, as decided by the central drawing-identity resolver
 // (drawing-identity.ts). A file never decides on its own whether a drawing

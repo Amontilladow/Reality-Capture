@@ -1,8 +1,8 @@
 import postgres from 'postgres';
 import { randomUUID, createHash } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
-import { SiteDrawingSyncService } from './site-drawing-sync.service';
+import { SiteDrawingImportProcessor } from './import/site-drawing-import.processor';
+import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { resolveIncomingRevision } from './drawing-identity';
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 

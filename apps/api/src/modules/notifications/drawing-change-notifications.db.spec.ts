@@ -7,7 +7,7 @@ import { NotificationsService } from './notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
 import { WhatsAppConsentService } from './whatsapp-consent.service';
-import { RevisionConflictsService } from '../site-drawings/revision-conflicts.service';
+import { RevisionConflictsService } from '../site-drawings/revision-conflicts/revision-conflicts.service';
 import { WhatsAppSendError } from '../whatsapp/whatsapp.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
