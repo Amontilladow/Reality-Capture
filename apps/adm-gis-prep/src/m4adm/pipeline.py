@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from m4adm import PROVISIONAL_LABEL, __version__
-from m4adm.adapters import DWGConverter, OfficialQC, OfficialTemplate, STATUS_UNAVAILABLE, dxf_size_blocker
+from m4adm.adapters import DWGConverter, OfficialQC, OfficialTemplate, STATUS_UNAVAILABLE
 from m4adm.audit import AuditLog, utc_now
 from m4adm.classify import classify_layout
 from m4adm.crs import extents_of, fit_similarity, georeference_entities, transform_entities
@@ -32,6 +32,8 @@ from shapely.geometry import Polygon
 
 from m4adm.geometry import to_shape
 from m4adm.geometry.fixes import apply_fixes, propose
+from m4adm.intake import (CONVERSION_FAILED, NO_CONVERTER, TOO_BIG, UNSUPPORTED, open_readable,
+                          run_in_workspace)
 from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.mapping import build_mapping, categories_of
 from m4adm.models import Category, CRSSettings, Evidence, Finding, JobInputError, JobSettings, Severity
@@ -89,15 +91,8 @@ def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Mani
     source = Path(source).resolve()
     if not source.is_file():
         raise JobInputError(f"source drawing not found: {source}")
-    ws = JobWorkspace(jobs_root)
-    audit = AuditLog(ws.dir / "audit.jsonl")
-    try:
-        result = _prepare_in_workspace(source, settings, manifest, tol, categories, ws, audit)
-    except Exception as exc:
-        audit.record("job_failed", error=f"{type(exc).__name__}: {exc}")
-        ws.fail(exc)
-        raise
-    return result
+    return run_in_workspace(
+        jobs_root, lambda ws, audit: _prepare_in_workspace(source, settings, manifest, tol, categories, ws, audit))
 
 
 def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[Category],
@@ -119,44 +114,27 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
     proposals_out: list = []
     mapping_decisions: list = []
     crs_summary = "not evaluated"
-    readable: Path | None = copy
-    conversion: dict | None = None
     conv = DWGConverter.from_env()
-    if ident.format == "DWG":
-        if conv.status() == STATUS_UNAVAILABLE:
-            col.add("M4-IN-001", f"Input is DWG ({ident.release}); no DWG converter is installed.",
-                    "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter "
-                    "(set M4ADM_ODA_CONVERTER) or LibreDWG dwg2dxf (set M4ADM_DWG2DXF), then re-run.", blocking=True)
-            readable = None
-        else:
-            try:
-                readable = conv.to_dxf(copy, ws.dir / "work")
-                conv_ident = identify(readable)
-                if not conv_ident.format.startswith("DXF"):
-                    raise RuntimeError(f"converter output is {conv_ident.format}, not DXF")
-                conversion = {"converter": conv.describe(), "kind": conv.kind, "dxf": str(readable.relative_to(ws.dir)),
-                              "dxf_sha256": conv_ident.sha256, "dxf_version": conv_ident.version_code}
-                audit.record("dwg_converted", **conversion)
-                col.add("M4-IN-001", f"DWG input ({ident.release}) was converted to DXF with {conv.describe()} before "
-                        "checking.", "Conversion fidelity on this installation is validated by the reference test "
-                        "(DWG vs AutoCAD DXF of the same drawing); keep the original DWG as the master.",
-                        severity=Severity.INFO, converter=conversion)
-            except RuntimeError as exc:
-                col.add("M4-IN-001", f"DWG conversion failed: {exc}",
-                        "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF) and upload the DXF.",
-                        blocking=True)
-                audit.record("dwg_conversion_failed", error=str(exc))
-                readable = None
-    # Any DXF, ASCII or binary, is read as is: `readable` stays the intake copy.
-    elif ident.format == "UNKNOWN":
+    intake = open_readable(copy, ident, ws, audit, conv)
+    readable, conversion = intake.readable, intake.conversion
+    if conversion is not None:
+        col.add("M4-IN-001", f"DWG input ({ident.release}) was converted to DXF with {conversion['converter']} before "
+                "checking.", "Conversion fidelity on this installation is validated by the reference test "
+                "(DWG vs AutoCAD DXF of the same drawing); keep the original DWG as the master.",
+                severity=Severity.INFO, converter=conversion)
+    if intake.problem == NO_CONVERTER:
+        col.add("M4-IN-001", f"Input is DWG ({ident.release}); no DWG converter is installed.",
+                "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter "
+                "(set M4ADM_ODA_CONVERTER) or LibreDWG dwg2dxf (set M4ADM_DWG2DXF), then re-run.", blocking=True)
+    elif intake.problem == CONVERSION_FAILED:
+        col.add("M4-IN-001", f"DWG conversion failed: {intake.detail}",
+                "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF) and upload the DXF.", blocking=True)
+    elif intake.problem == UNSUPPORTED:
         col.add("M4-IN-001", "Input is not a recognised DXF or DWG file.",
                 "Upload an AutoCAD DXF export of the drawing.", blocking=True)
-        readable = None
-    if readable is not None and (too_big := dxf_size_blocker(readable)):
-        col.add("M4-IN-001", too_big, "Use the desktop tool (m4adm ui) for this drawing, or upload a smaller one.",
+    elif intake.problem == TOO_BIG:
+        col.add("M4-IN-001", intake.detail, "Use the desktop tool (m4adm ui) for this drawing, or upload a smaller one.",
                 blocking=True)
-        audit.record("dxf_too_large", error=too_big)
-        readable = None
     max_code = manifest.output.get("max_version_code")
     min_code = manifest.output.get("min_version_code")
     if ident.version_code and max_code and ident.version_code > max_code:

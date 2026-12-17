@@ -25,7 +25,6 @@ from pathlib import Path
 from shapely.affinity import affine_transform
 
 from m4adm import PROVISIONAL_LABEL, __version__
-from m4adm.adapters import STATUS_UNAVAILABLE, DWGConverter, dxf_size_blocker
 from m4adm.audit import AuditLog, utc_now
 from m4adm.convert import georef as georef_mod
 from m4adm.convert import topology
@@ -45,6 +44,7 @@ from m4adm.convert.settings import ConversionSettings
 from m4adm.convert.source import read_source, resolve_units
 from m4adm.convert.writer import write_target
 from m4adm.export import JobWorkspace, atomic_write_json, atomic_write_text
+from m4adm.intake import CONVERSION_FAILED, NO_CONVERTER, TOO_BIG, UNSUPPORTED, open_readable, run_in_workspace
 from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.models import Category, CRSSettings, JobInputError, JobSettings
 from m4adm.pipeline import prepare
@@ -87,17 +87,13 @@ def convert(source: Path, settings: ConversionSettings, jobs_root: Path, manifes
     source = Path(source).resolve()
     if not source.is_file():
         raise JobInputError(f"source drawing not found: {source}")
-    ws = JobWorkspace(Path(jobs_root))
-    audit = AuditLog(ws.dir / "audit.jsonl")
-    try:
+    def body(ws: JobWorkspace, audit: AuditLog) -> ConversionResult:
         result = _convert_in_workspace(source, settings, manifest, ws, audit)
-    except Exception as exc:
-        audit.record("job_failed", error=f"{type(exc).__name__}: {exc}")
-        ws.fail(exc)
-        raise
-    ws.finalize()
-    result.job_dir = ws.final_dir
-    return result
+        ws.finalize()
+        result.job_dir = ws.final_dir
+        return result
+
+    return run_in_workspace(Path(jobs_root), body)
 
 
 def _convert_in_workspace(source: Path, settings: ConversionSettings, manifest: Manifest, ws: JobWorkspace, audit: AuditLog
@@ -111,28 +107,18 @@ def _convert_in_workspace(source: Path, settings: ConversionSettings, manifest: 
     ident = identify(copy)
     blockers: list[str] = []
     result_rows: dict[str, object] = {}
-    readable: Path | None = copy
-    if ident.format == "DWG":
-        conv = DWGConverter.from_env()
-        if conv.status() == STATUS_UNAVAILABLE:
-            blockers.append("Input is DWG and no DWG converter is installed. Save it as DXF in AutoCAD "
-                            "(SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter / LibreDWG.")
-            readable = None
-        else:
-            try:
-                readable = conv.to_dxf(copy, ws.dir / "work")
-                audit.record("dwg_converted", converter=conv.describe())
-            except RuntimeError as exc:
-                blockers.append(f"The DWG could not be converted to DXF: {exc}")
-                readable = None
-    elif not ident.format.startswith("DXF"):
-        blockers.append(f"Unsupported input format: {ident.format}. Supported: DXF (any release ezdxf reads), "
+    intake = open_readable(copy, ident, ws, audit)
+    readable = intake.readable
+    if intake.problem == NO_CONVERTER:
+        blockers.append("Input is DWG and no DWG converter is installed. Save it as DXF in AutoCAD "
+                        "(SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter / LibreDWG.")
+    elif intake.problem == CONVERSION_FAILED:
+        blockers.append(f"The DWG could not be converted to DXF: {intake.detail}")
+    elif intake.problem == UNSUPPORTED:
+        blockers.append(f"Unsupported input format: {intake.detail}. Supported: DXF (any release ezdxf reads), "
                         "DWG through an installed converter.")
-        readable = None
-
-    if readable is not None and (too_big := dxf_size_blocker(readable)):
-        blockers.append(too_big)
-        readable = None
+    elif intake.problem == TOO_BIG:
+        blockers.append(intake.detail)
 
     det = None
     feats: list[GeneratedFeature] = []
