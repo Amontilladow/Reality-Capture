@@ -56,6 +56,12 @@ export class StorageService {
   // signature mismatch; breaking every upload that isn't precisely that
   // many bytes. Real max-size enforcement belongs in a bucket lifecycle
   // rule or a post-upload check, not the signature.
+  //
+  // ContentType is NOT enforced either: with this client's config the
+  // presigned URL's only signed header is `host`, so the browser's PUT may
+  // send any Content-Type and the object is stored with whatever it sent.
+  // Treat `contentType` as a default, never as a guarantee; downloads that
+  // must be inert go through getDownloadUrl()'s ResponseContentType.
   async getUploadUrl(key: string, contentType: string, _maxSizeBytes?: number): Promise<{ uploadUrl: string; storageKey: string }> {
     const command = new PutObjectCommand({
       Bucket: this.bucket,

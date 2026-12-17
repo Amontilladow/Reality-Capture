@@ -39,10 +39,10 @@ export async function uploadDocumentFile(
   file: File,
   meta: Omit<CreateDocumentPayload, 'storageKey' | 'source'>,
 ): Promise<Document> {
-  // The same content type must be sent to both calls; the upload-url call
-  // signs it into the presigned PUT (see StorageService.getUploadUrl()'s
-  // ContentType), so the PUT below has to send back exactly what was signed
-  // or the request fails/mismatches. A hardcoded 'application/pdf' fallback
+  // Send the same content type to both calls so the server records the real
+  // type. The presigned PUT does not sign Content-Type (see
+  // StorageService.getUploadUrl()), so a mismatch would not fail the upload,
+  // but the stored object keeps whatever type the PUT sends. A hardcoded 'application/pdf' fallback
   // here previously meant every upload signed as a PDF regardless of the
   // real file type; fine for actual PDFs, silently wrong for report-
   // attachment photos/images.
