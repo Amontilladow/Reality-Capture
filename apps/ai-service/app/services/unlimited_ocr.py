@@ -25,7 +25,7 @@ import numpy as np
 from PIL import Image
 
 from app.config import Settings, settings
-from app.services.drawing_vision import TextRun
+from app.services.ocr_text import TextRun
 
 logger = logging.getLogger(__name__)
 

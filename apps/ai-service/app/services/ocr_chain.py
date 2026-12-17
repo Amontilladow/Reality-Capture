@@ -1,18 +1,16 @@
 """The deep-OCR tier as an ordered chain: Indra first, then (only if configured) Unlimited OCR.
 
 Each engine is tried only when the one before it produced nothing or failed, so a broken or
-empty engine never blocks the next one. Both functions never raise."""
+empty engine never blocks the next one. Both functions never raise: an engine error is
+logged and treated as no result."""
 from __future__ import annotations
 
 import logging
 
 import numpy as np
 
-from app.services.drawing_vision import (
-    TextRun,
-    indra_ocr_cropped_image,
-    indra_whole_page_ocr,
-)
+from app.services.indra_engine import indra_ocr_cropped_image, indra_whole_page_ocr
+from app.services.ocr_text import TextRun
 from app.services.unlimited_ocr import (
     is_configured,
     unlimited_ocr_cropped_image,

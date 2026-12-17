@@ -4,9 +4,10 @@ import json
 import httpx
 import numpy as np
 import pytest
+
 from app.config import Settings
 from app.services import ocr_chain, unlimited_ocr
-from app.services.drawing_vision import TextRun
+from app.services.ocr_text import TextRun
 
 GRAY = np.full((90, 300), 255, dtype=np.uint8)
 

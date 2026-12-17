@@ -32,23 +32,22 @@ import numpy as np
 import pypdfium2 as pdfium
 import pytest
 
-from app.services import drawing_vision
+from app.services import indra_engine
 from app.services.drawing_vision import (
     MAX_GRID_DETECTION_LONG_SIDE_PX,
-    GridRegion,
     RASTERIZE_DPI,
+    GridRegion,
     TextRun,
     detect_title_block_candidates,
     grid_detection_scale,
-    indra_ocr_cropped_image,
-    indra_whole_page_ocr,
     native_text_runs_in_region,
-    tesseract_ocr_cropped_image,
     pdf_rect_to_pixel_run,
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
+    tesseract_ocr_cropped_image,
 )
+from app.services.indra_engine import indra_ocr_cropped_image, indra_whole_page_ocr
 
 FIXTURES_DIR = pathlib.Path(__file__).parent / 'fixtures'
 OFFICIAL_SCALE = RASTERIZE_DPI / 72
@@ -259,7 +258,7 @@ class FakeIndraConverter:
 class TestDeepOcrFallbackTier:
     def test_indra_ocr_cropped_image_maps_lines_into_text_runs_at_the_right_offset(self, monkeypatch):
         fake = FakeIndraConverter([FakeIndraLine([10.0, 20.0, 110.0, 40.0], 'S-101', 0.97)])
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: fake)
 
         crop = np.zeros((50, 150), dtype=np.uint8)
         runs = indra_ocr_cropped_image(crop, offset_left=500, offset_top=300)
@@ -270,11 +269,11 @@ class TestDeepOcrFallbackTier:
 
     def test_indra_ocr_cropped_image_drops_blank_lines(self, monkeypatch):
         fake = FakeIndraConverter([FakeIndraLine([0.0, 0.0, 10.0, 10.0], '   ', 0.9)])
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: fake)
         assert indra_ocr_cropped_image(np.zeros((10, 10), np.uint8), 0, 0) == []
 
     def test_indra_ocr_cropped_image_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: None)
         assert indra_ocr_cropped_image(np.zeros((10, 10), np.uint8), 0, 0) == []
 
     def test_indra_whole_page_ocr_averages_confidence_on_a_zero_to_one_scale(self, monkeypatch):
@@ -282,13 +281,13 @@ class TestDeepOcrFallbackTier:
             FakeIndraLine([0.0, 0.0, 10.0, 10.0], 'Drawing No: S-101', 0.9),
             FakeIndraLine([0.0, 20.0, 10.0, 30.0], 'Rev: C', 0.7),
         ])
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: fake)
         text, confidence = indra_whole_page_ocr(np.zeros((40, 10), np.uint8))
         assert text == 'Drawing No: S-101\nRev: C'
         assert confidence == pytest.approx(0.8)  # matches tesseract_whole_page_ocr()'s own 0-1 contract, not TextRun.conf's 0-100 one
 
     def test_indra_whole_page_ocr_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: None)
         assert indra_whole_page_ocr(np.zeros((10, 10), np.uint8)) == ('', 0.0)
 
     def test_load_indra_caches_a_failure_and_never_retries_it_within_the_same_process(self, monkeypatch):
@@ -297,8 +296,8 @@ class TestDeepOcrFallbackTier:
         # only ever logged once per process, matching this module's
         # "degrade gracefully, never crash the request" discipline for an
         # optional capability.
-        monkeypatch.setattr(drawing_vision, '_indra_converter', None)
-        monkeypatch.setattr(drawing_vision, '_indra_load_failed', False)
+        monkeypatch.setattr(indra_engine, '_indra_converter', None)
+        monkeypatch.setattr(indra_engine, '_indra_load_failed', False)
         calls = {'n': 0}
 
         def fail_to_import():
@@ -314,8 +313,8 @@ class TestDeepOcrFallbackTier:
             return real_import(name, *args, **kwargs)
 
         monkeypatch.setattr(builtins, '__import__', fake_import)
-        assert drawing_vision._load_indra() is None
-        assert drawing_vision._load_indra() is None
+        assert indra_engine._load_indra() is None
+        assert indra_engine._load_indra() is None
         assert calls['n'] == 1  # the second call hit the cached failure, not a second import attempt
 
 

@@ -164,16 +164,9 @@ def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtra
         if text.strip():
             native_runs.append(pdf_rect_to_pixel_run(text, rect, page_height_pt, official_scale))
 
-    # Real incident, confirmed in production: rendering the WHOLE page at
-    # a fixed 300 DPI OOM'd this service's 512MB container on a large
-    # (A1/A0-class) real engineering drawing sheet. This ONE render, at a
-    # resolution capped regardless of the real sheet's size (see
-    # grid_detection_scale()'s own comment), is the only full-page bitmap
-    # this endpoint ever holds in memory -- used for BOTH grid detection
-    # and, if truly needed, the whole-page-OCR last resort below. Native
-    # text extraction above needed no rasterization at all (vector data);
-    # a region actually needing OCR gets its own small, fresh, full-
-    # resolution crop-render further down, never sliced from this array.
+    # The only full-page bitmap this endpoint holds, at the capped detection scale (see
+    # MAX_GRID_DETECTION_LONG_SIDE_PX). It serves grid detection and the whole-page OCR
+    # last resort; regions needing OCR get their own crop render below.
     detection_scale = grid_detection_scale(page_width_pt, page_height_pt, official_scale)
     detection_bitmap = page.render(scale=detection_scale, grayscale=True)
     detection_gray = render_page_to_grayscale(detection_bitmap.to_pil())
@@ -182,11 +175,7 @@ def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtra
         detection_gray, detection_gray.shape[1], detection_gray.shape[0], detection_scale,
     )
     candidates = [rescale_region(c, detection_scale, official_scale) for c in candidates_at_detection_scale]
-    # Fallback source, tried only after every vision-based candidate above
-    # (appended, never prepended): finds the title block by its own
-    # label text when its border is pixel-connected to another, unrelated
-    # bordered table on the same sheet -- see this function's own
-    # docstring for the real incident this covers.
+    # Label-text candidates go last: tried only after every grid candidate.
     candidates += detect_title_block_region_from_native_text(native_runs)
 
     crop_ocr_fn = deep_ocr_cropped_image if req.deep_ocr else tesseract_ocr_cropped_image

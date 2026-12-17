@@ -1,190 +1,51 @@
 """
-Site Drawing Hub, Drawing Intelligence Engine replacement: the multi-stage
-extraction pipeline's actual page-vision work (stages 1-4 of the brief:
-ingestion/validation, native text, layout/title-block detection, targeted
-OCR). Structured extraction/normalization and field-level verification
-(stages 5-6) stay in apps/api/.../extraction, which already owns the
-title-block regex/matching engine and the revision-governance rules this
-must never touch -- this module's only job is to hand that engine
-accurate, correctly-SCOPED candidate text, however the page produced it.
+Page vision for drawing extraction: native text, title-block region detection and
+targeted OCR. apps/api owns field matching, row/column reconstruction and revision
+rules; this module only hands it correctly scoped candidate text.
 
-Library choices, both deliberate:
+Libraries: pypdfium2 renders pages and reads the text layer (PyMuPDF is excluded for
+its AGPL licence, see requirements.txt); OpenCV finds grid lines; Tesseract reads small
+region crops, with whole-page OCR kept as the last resort.
 
-- pypdfium2 (Apache-2.0/BSD; Google's PDFium, the same engine Chrome uses)
-  for BOTH native text extraction and page rasterization, replacing
-  pdf2image/poppler-utils (no longer needed once pypdfium2 renders pages
-  itself) and explicitly NOT PyMuPDF. This codebase already has a
-  deliberate, documented rejection of PyMuPDF (see requirements.txt's own
-  comment): it's AGPL-3.0/commercial dual-licensed, and RealityCapture is
-  a commercial SaaS product without a paid Artifex license. Using it
-  would risk AGPL's network-use clause extending to this whole codebase.
-  pypdfium2 gives the same native-text + rendering capability under a
-  license with no such risk.
-- opencv-python-headless (Apache-2.0) for title-block GRID detection
-  (long horizontal/vertical line structures), never for OCR itself --
-  that stays pytesseract, now invoked only on a small cropped region
-  instead of the whole page (brief: "do not use whole-page OCR as the
-  primary extraction strategy").
-
-Core design: a title block is, geometrically, almost always a bordered
-grid somewhere on the page -- the same thing pdf-parse's draw-operator
-table detection looked for on the Node side, now found from PIXELS
-instead (catches a grid that isn't built from the specific vector draw
-operators pdf-parse recognizes, e.g. a scanned page with no vector data
-at all). Detecting the title block's REGION (a bounding box), not its
-exact internal row/column lines, is deliberately as far as this module
-goes: once a region is found, every native text run or OCR word whose
-own bounding box falls inside it is handed to apps/api, which already
-owns a proven row/column reconstruction algorithm (extraction/
-ocr-structure.ts, generalized by this same engineering effort to accept
-either source) and the title-block field-matching engine built on top of
-it. Rebuilding that matching logic here in Python would duplicate it in
-two languages, drifting them apart over time -- the opposite of "small,
-isolated, reversible" changes.
-
-Multiple candidate grid regions are common (the title block AND a
-separate small revision-history table are both bordered grids -- the
-exact shape that previously produced a false revision match of "Date",
-see ocr.py's git history / apps/api's title-block-extractor.ts comment
-on isPlausibleRevision). This module does not try to be certain which
-one is the real title block: it ranks candidates by a cheap heuristic
-(closer to a page edge, larger) and returns ALL of them in that order.
-apps/api tries each in turn with its own validation (does the region's
-text contain a plausible drawing number at all?) until one succeeds --
-the exact same "null falls through to the next thing" pattern already
-used throughout that engine, now extended one level further.
+A title block is almost always a bordered grid, so candidates are grid regions found
+from pixels (which also works on scans with no text layer). Several are common: a
+revision table is a grid too. They are returned ranked (near a page edge, then larger)
+and apps/api tries each until one holds a plausible drawing number.
 """
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Literal
 
 import cv2
 import numpy as np
 import pytesseract
 from PIL import Image
 
+from app.services.ocr_text import TextRun
+
 logger = logging.getLogger(__name__)
 
-# Matches ocr.py's own prior constant exactly (300 DPI: the commonly cited
-# floor for Tesseract to reliably segment small title-block text). This
-# stays the API's own contracted coordinate space (every region/run this
-# service reports is in THIS scale) even though, below, the actual pixel
-# array used for grid DETECTION is deliberately rendered smaller on a
-# large sheet -- see grid_detection_scale()'s own comment.
+# The API's coordinate space: every region and run is reported at 300 DPI, the usual
+# floor for Tesseract on small title-block text. Grid detection may render smaller
+# (see MAX_GRID_DETECTION_LONG_SIDE_PX).
 RASTERIZE_DPI = 300
 
-# Real incident, confirmed in production right after this pipeline first
-# shipped: rendering a WHOLE page at a fixed 300 DPI, then holding
-# several same-sized intermediate arrays alive at once for grid
-# detection (binary/horiz/vert/grid/dilated), spiked memory enough to OOM
-# this service's 512MB container on a real uploaded drawing within
-# seconds of the request arriving. Standard engineering drawing sheet
-# sizes (A1, A0, ANSI D/E) are MUCH larger than the A3 fixtures this was
-# validated against -- at 300 DPI, an A0 sheet's single grayscale array
-# alone is ~140MB, and grid detection briefly holds several of those.
-# Capping the LONGEST side of the array used for grid detection bounds
-# that cost regardless of the real sheet's size, while native text
-# extraction (vector data, not pixels) and a per-region OCR crop (small
-# regardless of the sheet's overall size) are unaffected -- see
-# grid_detection_scale() and tesseract_ocr_cropped_image() below.
+# Memory bound: a whole A0 sheet at 300 DPI is ~140 MB per grayscale array, and grid
+# detection holds several, which ran the 512 MB container out of memory. The array used
+# for grid detection is capped on its longest side; native text and per-region OCR crops
+# (rendered on their own, see region_crop_margins_pt) do not depend on sheet size.
 MAX_GRID_DETECTION_LONG_SIDE_PX = 2200
 
-# A detected grid-line blob physically smaller than this is noise -- a
-# single stray ruled line, a dimension tick mark, part of a hatching
-# pattern -- not a real title-block-sized grid. Expressed in INCHES, not
-# a fixed pixel count, because the array handed to detect_title_block_
-# candidates() can now be rendered at different effective resolutions
-# depending on the page's real size (see MAX_GRID_DETECTION_LONG_SIDE_PX
-# above) -- a fixed pixel threshold calibrated for 300 DPI would reject
-# genuine grids on a downscaled large sheet. Empirically generous (a
-# real title block is rarely under half an inch in either dimension)
-# specifically so this never rejects a genuinely small title block;
-# false candidates are filtered by apps/api's own "does this contain a
-# plausible drawing number" check downstream, which is a far more
-# reliable filter than a size guess could ever be on its own.
+# Smaller blobs are noise (stray lines, ticks, hatching), not a title block. In inches so
+# the limit holds at any detection resolution; deliberately generous, since apps/api's
+# drawing-number check filters false candidates.
 MIN_CANDIDATE_WIDTH_INCHES = 0.5
 MIN_CANDIDATE_HEIGHT_INCHES = 0.2
 
-# Real incident, confirmed against an actual uploaded drawing: on a large
-# sheet whose own outer border frame is drawn close enough to a title
-# block to touch it, RETR_EXTERNAL's single-contour-per-connected-blob
-# behavior merges the two into one contour covering nearly the whole
-# page, hiding the real (much smaller) title block entirely. A title
-# block this large is never genuine, so any contour -- at any nesting
-# depth -- covering more than this fraction of the page is treated as a
-# border/frame, not a candidate; detect_title_block_candidates() instead
-# descends into it for the smaller grid structure nested inside.
+# A contour covering more than this share of the page is the sheet border (which can
+# touch the title block and swallow it), never a candidate: detection descends into it.
 OVERSIZED_CANDIDATE_AREA_FRACTION = 0.5
-
-RunMethod = Literal['native', 'ocr']
-
-# Deep-OCR fallback tier (indra_ocr_cropped_image/indra_whole_page_ocr
-# below): a second, slower, more accurate CPU OCR engine (datalab-to/indra),
-# tried only when the fast pytesseract-based pass above already ran and
-# apps/api's own plausibility check (does this region contain a real
-# drawing number?) found nothing usable in its result -- never the first
-# thing tried, for the same reason whole-page OCR isn't: it costs real
-# time and, here, real resident memory this 512MB container does not have
-# to spare on every request. Indra's own first-class features (rotation/
-# skew correction, handwriting) are exactly what pytesseract above lacks,
-# so this is aimed squarely at old/degraded scans and hand-annotated
-# revision tables -- the cases the fast path was never going to recover
-# regardless of how the title-block region was cropped or binarized.
-_indra_converter = None
-_indra_load_failed = False
-
-
-def _load_indra():
-    """Lazily loads and caches ONE Indra OCR converter for this process's
-    whole lifetime -- never at import time or service startup, only on the
-    first actual deep-OCR request, so the common case (every request that
-    never needs this tier) pays nothing for it, not even the model's own
-    resident memory. Returns None (logging once, not on every call) if the
-    package or its model weights can't be loaded at all, so a deep-OCR
-    request degrades to "no better result" rather than crashing the whole
-    extraction request -- same "never guess, never throw past a missing
-    optional capability" discipline as the rest of this module.
-
-    math=False: a title block or revision-history table never contains
-    mathematical notation, and skipping it shrinks both the model download
-    and the loaded model's own memory footprint for no loss of accuracy on
-    what this tier is actually used for. threads=1 matches this
-    container's own OMP_NUM_THREADS/MKL_NUM_THREADS=1 discipline (see the
-    Dockerfile): on a 0.5 CPU container, more worker threads than the
-    container can ever actually run concurrently only adds memory and
-    context-switch cost, never real throughput."""
-    global _indra_converter, _indra_load_failed
-    if _indra_converter is not None or _indra_load_failed:
-        return _indra_converter
-    try:
-        import indra_ocr
-        _indra_converter = indra_ocr.load(threads=1, math=False)
-    except Exception:
-        logger.exception("deep-OCR fallback: could not load indra-ocr; this tier will be skipped")
-        _indra_load_failed = True
-    return _indra_converter
-
-
-@dataclass
-class TextRun:
-    """One recognized run of text and its pixel-space bounding box, at
-    RASTERIZE_DPI, origin top-left -- the same coordinate convention
-    OcrWord used in ai-service's OLD ocr.py, kept identical on purpose so
-    apps/api's existing (now generalized) row/column reconstruction
-    doesn't need a second coordinate system to understand.
-    `method` records whether THIS run came from the PDF's own text layer
-    or from a targeted OCR pass on a small crop -- apps/api's per-field
-    verification stage (Verified/Unverified/Missing) uses this as one of
-    the signals behind each field's stored "extraction method" evidence."""
-    text: str
-    left: int
-    top: int
-    width: int
-    height: int
-    conf: float
-    method: RunMethod
 
 
 @dataclass
@@ -197,39 +58,21 @@ class GridRegion:
 
 
 def _binarize(gray: np.ndarray) -> np.ndarray:
-    """Otsu threshold, inverted (text/lines become white on black) -- the
-    shape cv2's morphology operations below expect. Same adaptive-to-
-    the-image approach as the old ocr.py's hand-rolled Otsu implementation
-    (kept here via cv2's own equivalent now that opencv is a dependency
-    for grid detection anyway, rather than keeping two separate
-    binarization implementations for the two different things that now
-    both need one)."""
+    """Inverted Otsu threshold (lines white on black), the input cv2 morphology expects."""
     _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
     return binary
 
 
 def grid_detection_scale(page_width_pt: float, page_height_pt: float, official_scale: float) -> float:
-    """The scale (pixels per PDF point) used to render the page for grid
-    DETECTION only -- bounded so the resulting array's longer side never
-    exceeds MAX_GRID_DETECTION_LONG_SIDE_PX, regardless of how large the
-    real sheet is (a title block's own region, once found, is converted
-    back to `official_scale` via rescale_region() below -- nothing
-    downstream ever sees this lower-resolution space). Never larger than
-    `official_scale` itself: a genuinely small page (A4, letter) renders
-    at the same resolution it always did, this only ever scales DOWN."""
+    """Pixels per point for grid detection: official_scale, capped so the longer side
+    stays within MAX_GRID_DETECTION_LONG_SIDE_PX. Only ever scales down."""
     longer_side_pt = max(page_width_pt, page_height_pt)
     capped_scale = MAX_GRID_DETECTION_LONG_SIDE_PX / longer_side_pt
     return min(official_scale, capped_scale)
 
 
 def rescale_region(region: GridRegion, from_scale: float, to_scale: float) -> GridRegion:
-    """Converts a region found in one pixel scale into another -- pure
-    arithmetic, no re-rendering. Used to bring a region detected on the
-    deliberately-downscaled grid-detection array (see
-    grid_detection_scale()) back into the API's official RASTERIZE_DPI-
-    based coordinate space, where every native text run is already
-    computed and where apps/api expects every reported coordinate to
-    live."""
+    """The same region in another pixel scale (e.g. detection scale back to official_scale)."""
     ratio = to_scale / from_scale
     return GridRegion(
         left=round(region.left * ratio), top=round(region.top * ratio),
@@ -239,31 +82,16 @@ def rescale_region(region: GridRegion, from_scale: float, to_scale: float) -> Gr
 
 def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height: int, scale: float) -> list[GridRegion]:
     """
-    Finds every bordered-grid-shaped region on the page from pixel data
-    alone (morphological line detection: open with a long horizontal
-    kernel to keep only long horizontal strokes, same with a vertical
-    kernel, OR them together, dilate slightly to merge a grid's own
-    border+internal lines into one solid blob per grid, then take each
-    blob's bounding box). Confirmed by hand against four synthetic
-    fixtures covering a bottom-right corner title block, a full-width
-    bottom strip layout, a title block with no native text at all (a
-    scanned page), and a second grid elsewhere on the page (a revision-
-    history mini-table) that must be found too, not merged with or
-    mistaken for the real title block -- both are returned as separate
-    candidates, ranked, and it's the CALLER's job (apps/api, which also
-    has the drawing-number-plausibility check this module deliberately
-    doesn't) to pick the one that's actually the title block.
+    Every bordered-grid region on the page, from pixels alone, best guess first.
 
-    `scale` is whatever pixels-per-point `gray` was actually rendered at
-    (see grid_detection_scale()) -- used only to convert
-    MIN_CANDIDATE_WIDTH_INCHES/HEIGHT_INCHES into the right pixel count
-    for THIS array's own resolution, never assumed to be RASTERIZE_DPI.
+    Long horizontal and vertical strokes are kept by morphological opening,
+    combined and dilated so each grid becomes one blob, and each blob's box is a
+    candidate. A revision table and the title block come back as separate
+    candidates; apps/api picks the one holding a plausible drawing number.
 
-    Ranked by a cheap heuristic only (distance from the nearest page
-    edge, then size): title blocks are drawn near an edge/corner in
-    virtually every real convention, but this is a tie-breaking ORDER
-    HINT, never a hard filter -- every candidate found is returned, so a
-    genuinely unusual layout still gets tried, just later.
+    `scale` is the resolution `gray` was rendered at (see grid_detection_scale),
+    used only to convert the minimum candidate size to pixels. Order: nearest a
+    page edge, then largest. Nothing is filtered by position.
     """
     min_width_px = MIN_CANDIDATE_WIDTH_INCHES * 72 * scale
     min_height_px = MIN_CANDIDATE_HEIGHT_INCHES * 72 * scale
@@ -298,22 +126,13 @@ def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height
         return cw * ch > OVERSIZED_CANDIDATE_AREA_FRACTION * page_area
 
     def resolve(idxs: list[int], under_rejected_ancestor: bool) -> list[tuple[int, int, int, int]]:
-        """Returns final candidate boxes for one sibling group. An
-        oversized contour (the sheet border, or -- one level further in
-        -- the blank interior area it encloses) is never itself a
-        candidate; its own children are resolved recursively instead,
-        each nested oversized ancestor peeled off in turn. Everything
-        else is a leaf.
+        """Candidate boxes for one sibling group of contours.
 
-        At the top level (`under_rejected_ancestor` False), an ordinary
-        page's leaves ARE its final candidates, taken as-is: this must
-        reproduce RETR_EXTERNAL's old exact boxes for the common,
-        nothing-rejected case. Only leaves found one level INSIDE a
-        rejected ancestor get re-merged into their own local mask --
-        confined to just that one sibling group, never the whole page --
-        so a real grid's own fragmented lines recombine into one region
-        without chain-reacting into unrelated content elsewhere on the
-        page.
+        An oversized contour (sheet border, or its blank interior) is never a
+        candidate; its children are resolved instead. Top-level leaves are kept
+        as they are. Leaves inside a rejected ancestor are re-merged within their
+        own group only, so a grid's fragmented lines recombine without pulling in
+        unrelated content.
         """
         results: list[tuple[int, int, int, int]] = []
         leaves: list[int] = []
@@ -336,15 +155,8 @@ def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height
             merged_contours, _ = cv2.findContours(merged, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             for contour in merged_contours:
                 x, y, cw, ch = cv2.boundingRect(contour)
-                # A real title block's own fragmented lines re-merge into
-                # one compact region (the common case this re-merge step
-                # exists for). Content spread broadly across an entire
-                # sheet -- dimension lines, hatching, many unrelated
-                # detail boxes -- can instead re-merge back into another
-                # implausibly huge blob; that's never a title block
-                # either, so it's dropped here rather than kept as a
-                # candidate (there is no smaller structure left to
-                # descend into post-merge, unlike the original contour).
+                # Sheet-wide content (dimensions, hatching) can re-merge into another
+                # huge blob; that is never a title block.
                 if cw * ch > OVERSIZED_CANDIDATE_AREA_FRACTION * page_area:
                     continue
                 results.append((x, y, cw, ch))
@@ -374,33 +186,16 @@ def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height
 # title block itself.
 TITLE_BLOCK_TEXT_ANCHORS = ('drawing no', 'dwg no', 'drawing number', 'drawing title')
 
-# How far (pixels, at whatever scale native_runs was computed in -- always
-# official_scale/RASTERIZE_DPI in practice, since that's the only space
-# native text runs are ever reported in) a label's own value and the rest
-# of its title block's cells can plausibly sit from the label text itself.
-# Generous on purpose: this is a FALLBACK, tried only after
-# detect_title_block_candidates() already failed to produce a usable
-# candidate, so a wide net here costs nothing but a slightly larger
-# native-text lookup region.
+# How far (official pixels) a title block's cells can sit from its label. Generous: this
+# fallback runs only after grid detection found nothing usable.
 TEXT_ANCHOR_PADDING_PX = round(4 * RASTERIZE_DPI)
 
 
 def detect_title_block_region_from_native_text(native_runs: list[TextRun]) -> list[GridRegion]:
-    """A fallback candidate source, independent of
-    detect_title_block_candidates()'s pixel/contour approach entirely:
-    finds the title block by its own distinctive label text instead of
-    its border lines.
+    """Title-block regions found from their label text rather than border lines.
 
-    Real incident, confirmed against an actual uploaded drawing: on a
-    real, dense engineering-drawing sheet, a title block's own border can
-    be pixel-connected -- via a shared line, not just a shared corner --
-    to an entirely different, legitimately separate bordered table
-    elsewhere on the sheet (e.g. a reference-drawings list). Vision-based
-    contour detection cannot distinguish "one grid" from "two grids that
-    happen to share a line" from pixel data alone, however the contours
-    are grouped; this sidesteps that ambiguity completely by anchoring on
-    text content, which has no such ambiguity.
-    """
+    A fallback for sheets where the title block's border shares a line with another
+    table, which contour detection cannot separate."""
     anchors = [
         run for run in native_runs
         if any(keyword in run.text.strip().lower() for keyword in TITLE_BLOCK_TEXT_ANCHORS)
@@ -441,16 +236,10 @@ def detect_title_block_region_from_native_text(native_runs: list[TextRun]) -> li
 def native_text_runs_in_region(
     native_runs: list[TextRun], region: GridRegion, tolerance_px: int = 6,
 ) -> list[TextRun]:
-    """Every already-extracted native text run whose bounding box falls
-    inside `region` (with a small tolerance -- a run's own box can sit a
-    few pixels outside a detected grid's outer border without actually
-    belonging to a different field). Deliberately simple containment,
-    not a fuzzy/partial-overlap rule: a run straddling a region's edge is
-    much more likely to be unrelated text that merely runs close to the
-    title block than a genuine field value, so excluding it is the safer
-    default -- exactly how this engagement has treated every other
-    "ambiguous evidence" case (never guess; fall through to the next
-    tier instead)."""
+    """Native runs whose box lies inside `region`, give or take `tolerance_px`.
+
+    Plain containment: a run straddling the edge is more likely nearby unrelated text
+    than a field value, so it is left out."""
     return [
         run for run in native_runs
         if run.left >= region.left - tolerance_px
@@ -461,25 +250,10 @@ def native_text_runs_in_region(
 
 
 def tesseract_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
-    """Targeted OCR on an ALREADY-CROPPED small image -- a region's own
-    crop, rendered fresh and directly at full RASTERIZE_DPI by the
-    caller (this service's own router, via pypdfium2's own crop-render:
-    see drawing_extraction.py) rather than sliced out of one already-held
-    whole-page array. This is deliberate: re-rendering
-    just a region's own small bounding box costs the same small amount of
-    memory regardless of how large the overall page is, where slicing a
-    crop out of a full-page array requires holding that whole array in
-    memory first -- exactly the real OOM this service hit in production
-    on a large (A1/A0-class) sheet. Never the whole page; this is the
-    only place pytesseract is invoked outside of the genuine last-resort
-    whole-page fallback the router keeps separate (brief: "do not use
-    whole-page OCR as the primary extraction strategy").
+    """Tesseract on one region's crop; runs offset back into page pixels.
 
-    `offset_left`/`offset_top` are this crop's own top-left corner in the
-    API's official pixel space (RASTERIZE_DPI-based) -- added back to
-    every recognized word's local-to-the-crop coordinates so every
-    returned TextRun still reports an absolute page position, exactly as
-    before."""
+    The caller renders the crop on its own at RASTERIZE_DPI (see
+    region_crop_margins_pt), so memory does not grow with the sheet size."""
     crop = _binarize_for_ocr(gray_crop)
     data = pytesseract.image_to_data(crop, output_type=pytesseract.Output.DICT)
     runs: list[TextRun] = []
@@ -498,56 +272,8 @@ def tesseract_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_
     return runs
 
 
-def indra_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
-    """The deep-OCR tier's equivalent of tesseract_ocr_cropped_image() above -- same
-    signature, same already-cropped-and-rendered-by-the-caller contract, so
-    the router can swap engines for a retried request without touching
-    anything else about how a region is found or rendered. Returns []
-    (never raises) if Indra couldn't be loaded at all (see _load_indra()),
-    so a deep-OCR request that can't actually get a better engine falls
-    through exactly like a region that OCR'd to nothing always has.
-
-    Deliberately skips this module's own _binarize_for_ocr(): Indra's own
-    recognizer is trained end-to-end on real scans (its own stated job is
-    rotated/skewed/light-on-dark real-world pages), and handing it an
-    already-hard-thresholded Otsu image -- tuned for Tesseract's own
-    expectations -- risks throwing away exactly the faint, uneven
-    handwritten or old-scan ink this tier exists to recover."""
-    conv = _load_indra()
-    if conv is None:
-        return []
-    page = conv.ocr(gray_crop)
-    return [
-        TextRun(
-            text=line.text.strip(),
-            left=offset_left + round(line.box[0]), top=offset_top + round(line.box[1]),
-            width=round(line.box[2] - line.box[0]), height=round(line.box[3] - line.box[1]),
-            conf=round(line.conf * 100, 1),  # Indra reports 0-1; rescaled to this module's existing 0-100 convention (see pdf_rect_to_pixel_run's own comment)
-            method='ocr',
-        )
-        for line in page.lines
-        if line.text.strip()
-    ]
-
-
-def indra_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
-    """The deep-OCR tier's equivalent of tesseract_whole_page_ocr() above -- same
-    last-resort, whole-page contract. Returns ('', 0.0), never raises, if
-    Indra couldn't be loaded."""
-    conv = _load_indra()
-    if conv is None:
-        return '', 0.0
-    page = conv.ocr(gray)
-    if not page.lines:
-        return '', 0.0
-    confidence = sum(line.conf for line in page.lines) / len(page.lines)
-    return page.text, confidence
-
-
 def _binarize_for_ocr(gray_crop: np.ndarray) -> np.ndarray:
-    """Otsu binarization tuned for Tesseract's own input expectations
-    (black text on white, the opposite polarity from the INVERTED
-    binary _binarize() above uses for line-structure detection)."""
+    """Otsu threshold, black text on white: what Tesseract expects (the opposite of _binarize)."""
     _, binary = cv2.threshold(gray_crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     return binary
 
@@ -559,22 +285,12 @@ def render_page_to_grayscale(pil_image: Image.Image) -> np.ndarray:
 def region_crop_margins_pt(
     region: GridRegion, official_scale: float, page_width_pt: float, page_height_pt: float, padding_px: int = 10,
 ) -> tuple[tuple[float, float, float, float], int, int]:
-    """Pure geometry: converts one region (in the API's official pixel
-    space, origin top-left) into the (left, bottom, right, top) MARGIN
-    AMOUNTS pypdfium2's own page.render(crop=...) expects, in PDF POINT
-    units -- so the router can re-render just that region's own small
-    area at full resolution instead of holding a full-page bitmap, no
-    matter how large the real page is (see tesseract_ocr_cropped_image()'s own
-    comment on why this is the actual OOM fix).
+    """The crop margins (left, bottom, right, top) in points that pypdfium2's
+    render(crop=...) needs to render just `region`, plus the crop's top-left corner in
+    official pixels for offsetting OCR results.
 
-    Padding is added on every side (so a word right at a region's own
-    detected border isn't clipped mid-character) and clamped to the
-    page's own edges -- pypdfium2 does not support a negative crop
-    margin. Returns the margins alongside this crop's own top-left
-    corner, STILL in the official pixel space (`offset_left`/
-    `offset_top`): the caller adds these back to every OCR'd word's
-    crop-local coordinates so the result stays in one consistent,
-    absolute coordinate system regardless of how it was rendered."""
+    Padding keeps edge characters whole and is clamped to the page, since pypdfium2
+    rejects negative margins."""
     page_width_px = page_width_pt * official_scale
     page_height_px = page_height_pt * official_scale
 
@@ -594,14 +310,8 @@ def region_crop_margins_pt(
 def pdf_rect_to_pixel_run(
     text: str, rect: tuple[float, float, float, float], page_height_pt: float, scale: float,
 ) -> TextRun:
-    """Converts one native-text rect from pypdfium2's own coordinate
-    convention (PDF points, origin BOTTOM-left: (left, bottom, right,
-    top)) into this module's pixel-space, origin TOP-left convention, at
-    the same `scale` the page was rasterized at -- so a native run and an
-    OCR run from the same page always land in one consistent coordinate
-    system, regardless of which produced them. Confirmed by hand against
-    a real pypdfium2 textpage: get_rect() returns exactly this (left,
-    bottom, right, top) order, not (left, top, right, bottom)."""
+    """A native text rect from pypdfium2 (points, origin bottom-left, ordered left,
+    bottom, right, top) as a TextRun in pixels, origin top-left, at `scale`."""
     left, bottom, right, top = rect
     return TextRun(
         text=text.strip(),
@@ -609,16 +319,13 @@ def pdf_rect_to_pixel_run(
         top=round((page_height_pt - top) * scale),
         width=round((right - left) * scale),
         height=round((top - bottom) * scale),
-        conf=100.0,  # the PDF's own text layer; not a recognition guess, so this is reported at Tesseract's max-confidence scale for a consistent 0-100 comparison, never averaged together with a real OCR confidence as if it were one.
+        conf=100.0,  # the PDF's own text layer, not a recognition guess
         method='native',
     )
 
 
 def tesseract_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
-    """The genuine last resort: used only when native text AND every
-    detected region (native or targeted-OCR) came back empty. Mirrors
-    the old ocr.py's whole-page behavior exactly, kept only as a safety
-    net, never the first thing tried."""
+    """Last resort when native text and every region came back empty: (text, confidence 0-1)."""
     binary = _binarize_for_ocr(gray)
     # One Tesseract pass: the text is rebuilt from the same word data the
     # confidence comes from, instead of a second full-page image_to_string run.
