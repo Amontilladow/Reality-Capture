@@ -1,6 +1,12 @@
 # Architecture and limitations
 
-## Pipeline
+There are two workflows. **Convert** (`m4adm.convert`, the primary one) turns an architectural
+floor plan into a draft DRM BDMS building-floor GIS drawing: inspect the source, generate
+features, review, transform coordinates, export, then run the preparation checks below on the
+draft. **Prepare** (`m4adm.pipeline`) checks and packages a drawing that is already in GIS
+layers; it is the pipeline drawn here.
+
+## Pipeline (prepare)
 
 ```
 source.dxf (read-only)
@@ -45,13 +51,16 @@ report     qc_report.json/html · processing_manifest.json · geometry_log.json 
 | `geometry` | Shapely conversion, exact arc densification; `geometry.fixes` holds the opt-in fix proposals and their application |
 | `mapping` | Layer index, mapping decisions, name hints |
 | `rules` | Manifest schema (pydantic), loader, consistency validation |
-| `validate` | `Collector`; `filename`, `drawing`, `features` checks |
+| `validate` | `Collector`; `filename`, `drawing`, `features` checks, and `bdms` for the BDMS building profile |
 | `export` | Job workspace, atomic writes, dataset outputs, verification |
 | `report` | HTML report template |
 | `audit` | Append-only JSONL with fsync |
 | `adapters` | DWG converter (ODA), official template comparison, official QC (interface only) |
 | `jobs` | Run history, export package, attaching official QC output |
 | `ui` | FastAPI app and templates (127.0.0.1) |
+| `convert` | CAD-to-GIS conversion: source inspection, feature generation, rooms, topology, georeferencing, writer, reference comparison and its report |
+| `package` | Headless entry point used by the AI service: runs prepare or convert and zips the job (exit 2 = rejected input, 3 = out of memory) |
+| `service` | Private internal HTTP service for the platform API (shared-secret header, stateless per request) |
 | `cli`, `pipeline`, `matrix`, `fixtures` | Entry points, orchestration, generated compliance matrix, synthetic data |
 
 ## Rules engine
