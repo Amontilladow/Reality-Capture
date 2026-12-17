@@ -96,6 +96,7 @@ const USERS: Record<string, { id: string; companyId: string; role: string }> = {
   project_director: { id: U('0b'), companyId: A, role: 'project_director' },
   bim_manager: { id: U('0c'), companyId: A, role: 'bim_manager' },
   company_admin_B: { id: UB, companyId: B, role: 'company_admin' },
+  super_admin_B: { id: 'b0000000-0000-4000-8000-000000000001', companyId: B, role: 'super_admin' },
 };
 const SIX = ['super_admin', 'chairman', 'general_manager', 'engineering_manager', 'operations_manager', 'company_admin'];
 const NOT_APPROVED = ['technical_director', 'project_director', 'bim_manager'];
@@ -762,37 +763,39 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
         expect(await validate(plainToInstance(CreateApiKeyDto, { name: 'k', projectIds: [P.A1] }))).toHaveLength(0);
       });
       it('HTTP: missing or empty projectIds -> 400, nothing created', async () => {
-        expect((await createKey('company_admin', { name: 'k' })).status).toBe(400);
-        expect((await createKey('company_admin', { name: 'k', projectIds: [] })).status).toBe(400);
-        expect((await createKey('company_admin', { name: 'k', projectIds: ['nope'] })).status).toBe(400);
-        expect((await createKey('company_admin', { name: 'k', projectIds: [P.A1], scopes: ['x'] })).status).toBe(400);
+        expect((await createKey('super_admin', { name: 'k' })).status).toBe(400);
+        expect((await createKey('super_admin', { name: 'k', projectIds: [] })).status).toBe(400);
+        expect((await createKey('super_admin', { name: 'k', projectIds: ['nope'] })).status).toBe(400);
+        expect((await createKey('super_admin', { name: 'k', projectIds: [P.A1], scopes: ['x'] })).status).toBe(400);
         expect((await admin`SELECT count(*)::int AS n FROM api_keys`)[0].n).toBe(0);
       });
-      it('only company_admin (or higher) may create keys', async () => {
-        const r = await createKey('project_member', { name: 'k', projectIds: [P.A1] }); expect(r.status).toBe(403);
+      it('only super_admin may create keys (API keys became super-admin only in #281)', async () => {
+        expect((await createKey('project_member', { name: 'k', projectIds: [P.A1] })).status).toBe(403);
+        expect((await createKey('company_admin', { name: 'k', projectIds: [P.A1] })).status).toBe(403);
+        expect((await admin`SELECT count(*)::int AS n FROM api_keys`)[0].n).toBe(0);
       });
       it('valid request -> 201, secret returned once, key stored scoped with exactly those projects', async () => {
-        const r = await createKey('company_admin', { name: 'k1', projectIds: [P.A1, P.A2] });
+        const r = await createKey('super_admin', { name: 'k1', projectIds: [P.A1, P.A2] });
         expect(r.status).toBe(201); expect(r.body.data.apiKey).toMatch(/^rc_live_/);
         const row = (await admin`SELECT project_access FROM api_keys WHERE name = 'k1'`)[0];
         expect(row.project_access).toBe('scoped');
         const ps = (await admin`SELECT project_id FROM api_key_projects WHERE api_key_id = ${r.body.data.id} ORDER BY project_id`).map((x) => x.project_id);
         expect(ps).toEqual([P.A1, P.A2].sort());
-        const listed = await call('GET', '/api-keys', { user: 'company_admin' });
+        const listed = await call('GET', '/api-keys', { user: 'super_admin' });
         expect(JSON.stringify(listed.body)).not.toContain(r.body.data.apiKey);
         expect(listed.body.data[0].projectAccess).toBe('scoped');
       });
       it('cross-company project assignment is rejected (400 INVALID_PROJECTS) and nothing is created', async () => {
-        const r = await createKey('company_admin', { name: 'x', projectIds: [P.B1] }); expect(r.status).toBe(400); expect(r.code).toBe('INVALID_PROJECTS');
-        const mixed = await createKey('company_admin', { name: 'y', projectIds: [P.A1, P.B1] }); expect(mixed.status).toBe(400);
+        const r = await createKey('super_admin', { name: 'x', projectIds: [P.B1] }); expect(r.status).toBe(400); expect(r.code).toBe('INVALID_PROJECTS');
+        const mixed = await createKey('super_admin', { name: 'y', projectIds: [P.A1, P.B1] }); expect(mixed.status).toBe(400);
         expect((await admin`SELECT count(*)::int AS n FROM api_keys`)[0].n).toBe(0);
         expect((await admin`SELECT count(*)::int AS n FROM api_key_projects`)[0].n).toBe(0);
       });
       it('company B cannot assign company A projects either', async () => {
-        expect((await createKey('company_admin_B', { name: 'z', projectIds: [P.A1] })).status).toBe(400);
+        expect((await createKey('super_admin_B', { name: 'z', projectIds: [P.A1] })).status).toBe(400);
       });
       it('invalid UUID in DELETE /api-keys/:id is a 400, not a database error', async () => {
-        expect((await call('DELETE', '/api-keys/not-a-uuid', { user: 'company_admin' })).status).toBe(400);
+        expect((await call('DELETE', '/api-keys/not-a-uuid', { user: 'super_admin' })).status).toBe(400);
       });
     });
 
@@ -862,7 +865,7 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       it('conversion: PUT /api-keys/:id/projects makes it scoped; the same secret keeps working but only for those projects', async () => {
         cfg['app.apiKeyProjectScopeMode'] = 'enforce';
         const id = await adminKeyId('legacy-A');
-        const r = await call('PUT', `/api-keys/${id}/projects`, { user: 'company_admin', body: { projectIds: [P.A2] } });
+        const r = await call('PUT', `/api-keys/${id}/projects`, { user: 'super_admin', body: { projectIds: [P.A2] } });
         expect(r.status).toBe(200); expect(r.body.data.projectAccess).toBe('scoped');
         expect((await keyGet(secret, `/projects/${P.A2}/issues`)).status).toBe(200);
         expect((await keyGet(secret, `/projects/${P.A1}/issues`)).status).toBe(403);
@@ -870,26 +873,26 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       });
       it('conversion: re-assigning replaces the list (not appends)', async () => {
         const id = await adminKeyId('legacy-A');
-        await call('PUT', `/api-keys/${id}/projects`, { user: 'company_admin', body: { projectIds: [P.A1, P.A2] } });
-        await call('PUT', `/api-keys/${id}/projects`, { user: 'company_admin', body: { projectIds: [P.A3] } });
+        await call('PUT', `/api-keys/${id}/projects`, { user: 'super_admin', body: { projectIds: [P.A1, P.A2] } });
+        await call('PUT', `/api-keys/${id}/projects`, { user: 'super_admin', body: { projectIds: [P.A3] } });
         expect((await admin`SELECT project_id FROM api_key_projects WHERE api_key_id = ${id}`).map((x) => x.project_id)).toEqual([P.A3]);
       });
       it('conversion rejects empty list, malformed ids and cross-company projects, leaving the key unchanged', async () => {
         const id = await adminKeyId('legacy-A');
         for (const body of [{ projectIds: [] }, { projectIds: ['x'] }, { projectIds: [P.B1] }, { projectIds: [P.A1, P.B1] }]) {
-          expect((await call('PUT', `/api-keys/${id}/projects`, { user: 'company_admin', body })).status).toBe(400);
+          expect((await call('PUT', `/api-keys/${id}/projects`, { user: 'super_admin', body })).status).toBe(400);
         }
         expect((await admin`SELECT project_access FROM api_keys WHERE id = ${id}`)[0].project_access).toBe('legacy_all');
         expect((await admin`SELECT count(*)::int AS n FROM api_key_projects WHERE api_key_id = ${id}`)[0].n).toBe(0);
       });
       it('conversion by another company admin or a non-admin is refused', async () => {
         const id = await adminKeyId('legacy-A');
-        expect((await call('PUT', `/api-keys/${id}/projects`, { user: 'company_admin_B', body: { projectIds: [P.B1] } })).status).toBe(404);
+        expect((await call('PUT', `/api-keys/${id}/projects`, { user: 'super_admin_B', body: { projectIds: [P.B1] } })).status).toBe(404);
         expect((await call('PUT', `/api-keys/${id}/projects`, { user: 'project_member', body: { projectIds: [P.A1] } })).status).toBe(403);
-        expect((await call('PUT', `/api-keys/not-a-uuid/projects`, { user: 'company_admin', body: { projectIds: [P.A1] } })).status).toBe(400);
+        expect((await call('PUT', `/api-keys/not-a-uuid/projects`, { user: 'super_admin', body: { projectIds: [P.A1] } })).status).toBe(400);
       });
       it('list shows legacy keys as legacy_all with no projects', async () => {
-        const l = await call('GET', '/api-keys', { user: 'company_admin' });
+        const l = await call('GET', '/api-keys', { user: 'super_admin' });
         const row = l.body.data.find((k: any) => k.name === 'legacy-A'); expect(row.projectAccess).toBe('legacy_all'); expect(row.projectIds).toEqual([]);
       });
     });
@@ -898,14 +901,14 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       it('revocation: key stops working at once; converting a revoked key is refused', async () => {
         const k = await newKey(A, U('06'), 'rv', [P.A1]);
         expect((await keyGet(k.apiKey, `/projects/${P.A1}/issues`)).status).toBe(200);
-        expect((await call('DELETE', `/api-keys/${k.id}`, { user: 'company_admin' })).status).toBe(200);
+        expect((await call('DELETE', `/api-keys/${k.id}`, { user: 'super_admin' })).status).toBe(200);
         const r = await keyGet(k.apiKey, `/projects/${P.A1}/issues`); expect(r.status).toBe(401); expect(r.code).toBe('API_KEY_INVALID');
-        expect((await call('PUT', `/api-keys/${k.id}/projects`, { user: 'company_admin', body: { projectIds: [P.A2] } })).status).toBe(404);
-        expect((await call('DELETE', `/api-keys/${k.id}`, { user: 'company_admin' })).status).toBe(404);
+        expect((await call('PUT', `/api-keys/${k.id}/projects`, { user: 'super_admin', body: { projectIds: [P.A2] } })).status).toBe(404);
+        expect((await call('DELETE', `/api-keys/${k.id}`, { user: 'super_admin' })).status).toBe(404);
       });
       it('revoking a legacy key works the same', async () => {
         const secret = await addLegacyKey(A, U('06'), 'rc_live_legacy_rv', 'legacy-rv');
-        await call('DELETE', `/api-keys/${await adminKeyId('legacy-rv')}`, { user: 'company_admin' });
+        await call('DELETE', `/api-keys/${await adminKeyId('legacy-rv')}`, { user: 'super_admin' });
         expect((await keyGet(secret, '/projects')).status).toBe(401);
       });
       it('EXPIRY: API keys have no expiry in the data model (no expires_at column); revocation is the only end-of-life', async () => {
