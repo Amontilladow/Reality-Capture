@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
-import type { InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult } from '../email-integration.types';
+import type { EmailProviderClient, InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult } from '../email-integration.types';
 
 // Thin wrapper over the Microsoft identity platform v2.0 OAuth endpoints and
 // (once sending lands in a later stage) Microsoft Graph's /sendMail;
@@ -35,7 +35,7 @@ interface MicrosoftTokenResponse {
 }
 
 @Injectable()
-export class MicrosoftGraphClient {
+export class MicrosoftGraphClient implements EmailProviderClient {
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,

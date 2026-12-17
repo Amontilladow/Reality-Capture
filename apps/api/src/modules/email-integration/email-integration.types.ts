@@ -8,7 +8,7 @@ export interface ProviderTokens {
   accessToken: string;
   // Absent on a refresh response for some providers (Google only issues a
   // new refresh token on the initial grant, same as the existing Calendar
-  // integration's GoogleTokens): only required on the very first connect.
+  // integration's OAuthTokens): only required on the very first connect.
   refreshToken?: string;
   expiresAt: string; // ISO timestamp
   // Exactly what the provider granted, space-separated; not what was

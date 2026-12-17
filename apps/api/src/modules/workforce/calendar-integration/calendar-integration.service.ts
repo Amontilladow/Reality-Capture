@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, Optional, BadRequestException } from '@n
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../../database/database.service';
 import { CredentialEncryptionService, type EncryptedCredential } from '../../../common/crypto/credential-encryption.service';
-import { GoogleCalendarClient, type CalendarEventSummary, type ExternalCalendarEvent, type GoogleTokens } from './google-calendar-client';
+import { GoogleCalendarClient, type CalendarEventSummary, type ExternalCalendarEvent, type OAuthTokens } from './google-calendar-client';
 import { OutlookCalendarClient } from './outlook-calendar-client';
 import { CalDavClient, CalDavError, type CalDavConfig } from './caldav-client';
 import { SsrfBlockedError, validateUrlShape } from '../../../common/net/ssrf-guard';
@@ -17,8 +17,8 @@ export type CalendarProvider = typeof CALENDAR_PROVIDERS[number];
 interface ProviderClient {
   isConfigured(): boolean;
   buildAuthorizeUrl(state: string): string;
-  exchangeCodeForTokens(code: string): Promise<GoogleTokens>;
-  refreshAccessToken(refreshToken: string): Promise<GoogleTokens>;
+  exchangeCodeForTokens(code: string): Promise<OAuthTokens>;
+  refreshAccessToken(refreshToken: string): Promise<OAuthTokens>;
   listEventsInRange(accessToken: string, timeMin: string, timeMax: string): Promise<ExternalCalendarEvent[]>;
 }
 

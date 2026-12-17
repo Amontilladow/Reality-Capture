@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
-import type { GoogleTokens } from './google-calendar-client';
+import type { OAuthTokens } from './google-calendar-client';
 import type { ExternalCalendarEvent } from './google-calendar-client';
 
 // Read-only Outlook (Microsoft 365) calendar over Microsoft Graph, on the
@@ -44,7 +44,7 @@ export class OutlookCalendarClient {
     return `${this.base}/authorize?${params.toString()}`;
   }
 
-  async exchangeCodeForTokens(code: string): Promise<GoogleTokens> {
+  async exchangeCodeForTokens(code: string): Promise<OAuthTokens> {
     return this.token({
       grant_type: 'authorization_code',
       code,
@@ -52,11 +52,11 @@ export class OutlookCalendarClient {
     });
   }
 
-  async refreshAccessToken(refreshToken: string): Promise<GoogleTokens> {
+  async refreshAccessToken(refreshToken: string): Promise<OAuthTokens> {
     return this.token({ grant_type: 'refresh_token', refresh_token: refreshToken });
   }
 
-  private async token(body: Record<string, string>): Promise<GoogleTokens> {
+  private async token(body: Record<string, string>): Promise<OAuthTokens> {
     const res = await firstValueFrom(this.http.post(`${this.base}/token`, new URLSearchParams({
       client_id: this.config.get<string>('microsoftGraph.clientId') ?? '',
       client_secret: this.config.get<string>('microsoftGraph.clientSecret') ?? '',

@@ -3,7 +3,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { randomUUID } from 'crypto';
-import type { InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult } from '../email-integration.types';
+import type { EmailProviderClient, InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult } from '../email-integration.types';
 
 // Thin wrapper over Google's OAuth token endpoint, same "raw HTTP client,
 // no vendor SDK" convention as GoogleCalendarClient (workforce/
@@ -35,7 +35,7 @@ interface GoogleTokenResponse {
 }
 
 @Injectable()
-export class GmailClient {
+export class GmailClient implements EmailProviderClient {
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,

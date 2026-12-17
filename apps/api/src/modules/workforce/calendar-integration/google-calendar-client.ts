@@ -3,7 +3,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 
-export interface GoogleTokens {
+export interface OAuthTokens {
   accessToken: string;
   refreshToken?: string; // absent on a refresh response: Google only issues a new refresh token on the initial grant
   expiresAt: string;
@@ -65,7 +65,7 @@ export class GoogleCalendarClient {
     return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
   }
 
-  async exchangeCodeForTokens(code: string): Promise<GoogleTokens> {
+  async exchangeCodeForTokens(code: string): Promise<OAuthTokens> {
     const clientId = this.config.get<string>('googleCalendar.clientId');
     const clientSecret = this.config.get<string>('googleCalendar.clientSecret');
     const redirectUri = this.config.get<string>('googleCalendar.redirectUri');
@@ -81,7 +81,7 @@ export class GoogleCalendarClient {
     return this.toTokens(res.data);
   }
 
-  async refreshAccessToken(refreshToken: string): Promise<GoogleTokens> {
+  async refreshAccessToken(refreshToken: string): Promise<OAuthTokens> {
     const clientId = this.config.get<string>('googleCalendar.clientId');
     const clientSecret = this.config.get<string>('googleCalendar.clientSecret');
 
@@ -137,7 +137,7 @@ export class GoogleCalendarClient {
       }));
   }
 
-  private toTokens(data: { access_token: string; refresh_token?: string; expires_in: number }): GoogleTokens {
+  private toTokens(data: { access_token: string; refresh_token?: string; expires_in: number }): OAuthTokens {
     return {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
