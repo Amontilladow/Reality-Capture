@@ -37,6 +37,10 @@ _one_at_a_time = asyncio.Semaphore(1)
 
 
 RSS_POLL_S = 0.1
+# m4adm.package's exit codes and message; it runs in its own virtualenv, so they are
+# mirrored here rather than imported (see that module's docstring).
+EXIT_REJECTED = 2
+EXIT_TOO_BIG = 3
 TOO_BIG = ("The drawing needs more memory than this server allows. "
            "Run it with the desktop tool (m4adm ui) instead.")
 
@@ -106,11 +110,12 @@ async def prepare(drawing: UploadFile = File(...), settings_json: str = Form(...
             raise HTTPException(422, TOO_BIG)
 
         message = stderr.decode("utf-8", "replace").strip()[-1000:]
-        if proc.returncode in (2, 3):              # input rejected / over the memory cap: retrying cannot help
+        # Retrying cannot help either of these, so they are the engineer's to act on.
+        if proc.returncode == EXIT_TOO_BIG:
+            raise HTTPException(422, TOO_BIG)
+        if proc.returncode == EXIT_REJECTED:
             raise HTTPException(422, message or "The drawing was rejected.")
         if proc.returncode != 0:
-            if "MemoryError" in message:
-                raise HTTPException(422, TOO_BIG)
             logger.warning("GIS preparation process failed (exit %s): %s", proc.returncode, message)
             raise HTTPException(500, f"GIS preparation failed: {message or f'exit code {proc.returncode}'}")
 
