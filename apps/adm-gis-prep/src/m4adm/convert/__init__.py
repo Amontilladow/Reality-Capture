@@ -46,7 +46,6 @@ from m4adm.convert.source import read_source, resolve_units
 from m4adm.convert.writer import write_target
 from m4adm.export import JobWorkspace, atomic_write_json, atomic_write_text
 from m4adm.io import identify, load_dxf, sha256_file
-from m4adm.jobs import load_report
 from m4adm.models import CRSSettings, JobInputError, JobSettings
 from m4adm.pipeline import prepare
 from m4adm.rules import Manifest, load_profile
@@ -303,7 +302,7 @@ def _validate(draft: Path, settings: ConversionSettings, manifest: Manifest, geo
                                      target_crs=settings.crs.target_crs),
                      units_confirmed_metres=True)
     res = prepare(draft, js, root, manifest)
-    rep = load_report(res.job_dir)
+    rep = res.report
     return {"status": res.status, "counts": rep["status"]["counts"], "job": res.job_id,
             "qc_style_summary": rep.get("qc_style_summary", []),
             "report": str(Path("validation") / res.job_id / "qc_report.html"),

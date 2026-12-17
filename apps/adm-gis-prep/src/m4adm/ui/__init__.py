@@ -201,11 +201,11 @@ def create_app(workspace: Path) -> FastAPI:
             )
         except ValueError as exc:
             return _back(f"Settings are invalid: {exc}")
-        return _prepare_and_redirect(settings, source)
+        return await _prepare_and_redirect(settings, source)
 
-    def _prepare_and_redirect(settings: JobSettings, source: Path):
+    async def _prepare_and_redirect(settings: JobSettings, source: Path):
         try:
-            res = prepare(source, settings, jobs_root, manifests[settings.profile])
+            res = await run_in_threadpool(prepare, source, settings, jobs_root, manifests[settings.profile])
         except Exception as exc:
             return _back(f"Processing failed ({type(exc).__name__}: {exc}). No output was produced; "
                          "the failed job folder is kept for diagnosis.")
@@ -239,7 +239,7 @@ def create_app(workspace: Path) -> FastAPI:
         src = Path(report["source"]["original_path"])
         copy = job_path / report["source"]["path"]
         source = src if src.exists() and sha256_file(src) == report["source"]["sha256_before"] else copy
-        return _prepare_and_redirect(settings, source)
+        return await _prepare_and_redirect(settings, source)
 
     @app.post("/jobs/{job_id}/export")
     def do_export(job_id: str, by: str = Form(""), acknowledge: str = Form("")):
@@ -304,6 +304,7 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.post("/convert")
     async def do_convert(
+        request: Request,
         drawing: UploadFile | None = File(None),
         existing: str = Form(""),
         zone_name: str = Form(""), sector_number: str = Form(""), plot_number: str = Form(""),
@@ -321,9 +322,10 @@ def create_app(workspace: Path) -> FastAPI:
         control_points: str = Form(""), confirm_transformation: str = Form(""),
     ):
         def back(message: str) -> RedirectResponse:
-            return RedirectResponse(f"/convert?error={quote(message)}", status_code=303)
+            return _back(message, "/convert")
 
-        remember({k: v for k, v in locals().items() if k in REMEMBERED})
+        form = await request.form()   # already parsed for the parameters above; Starlette caches it
+        remember({k: str(form.get(k, "")) for k in REMEMBERED})
         source = await store_source(drawing, existing)
         if isinstance(source, str):
             return back(source)
@@ -407,5 +409,6 @@ def parse_control_points(text: str) -> list | str:
     return pairs
 
 
-def _back(message: str) -> RedirectResponse:
-    return RedirectResponse(f"/?error={quote(message)}", status_code=303)
+def _back(message: str, page: str = "/") -> RedirectResponse:
+    """Back to a form page with the error shown on it."""
+    return RedirectResponse(f"{page}?error={quote(message)}", status_code=303)

@@ -17,7 +17,7 @@ import json
 import os
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,16 @@ DISCLAIMER = (
     "Internal preliminary QC by the M4 ADM GIS preparation tool. This is NOT official ADM QC, approval or "
     "acceptance. Run the official ADM QC tool and submit through ADM channels; ADM decides acceptance."
 )
+
+
+@dataclass
+class ChangeLog:
+    """What the job changed, for processing_manifest.json's "modified" list and the audit trail."""
+    layer_mapping: list[dict[str, Any]] = field(default_factory=list)
+    fixes: list[dict[str, Any]] = field(default_factory=list)
+    transformation: list[dict[str, Any]] = field(default_factory=list)
+    outputs: list[dict[str, Any]] = field(default_factory=list)
+    reader_removed: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -102,16 +112,15 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
     audit.record("format_identified", **ident.as_dict())
 
     col = Collector(manifest)
-    changes: dict[str, list] = {"layer_mapping": [], "fixes": [], "transformation": [], "outputs": [],
-                               "reader_removed": []}
+    changes = ChangeLog()
     outputs: list[dict] = []
     proposals_out: list = []
     mapping_decisions: list = []
     crs_summary = "not evaluated"
     readable = copy
     conversion: dict | None = None
+    conv = DWGConverter.from_env()
     if ident.format == "DWG":
-        conv = DWGConverter.from_env()
         if conv.status() == STATUS_UNAVAILABLE:
             col.add("M4-IN-001", f"Input is DWG ({ident.release}); no DWG converter is installed.",
                     "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter "
@@ -157,7 +166,6 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
                 f"requires {min_code} or later. The prepared file is written in R2010 (AC1024).",
                 "Keep the R2010 output.")
 
-    report: dict[str, Any] = {}
     if readable is not None:
         loaded = load_dxf(readable)
         doc = loaded.doc
@@ -171,7 +179,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
                 col.add("ADM-CAP-010", f"Reader could not keep an object and left it out of the prepared files: {msg}",
                         "Fix the object in the source drawing (restore the block definition or remove the "
                         "reference), export again and re-run. The source file still contains it.")
-                changes["reader_removed"].append(msg)
+                changes.reader_removed.append(msg)
                 audit.record("reader_removed_entity", message=msg)
             else:
                 kind = re.sub(r"invalid key .+? in ", "invalid key … in ", re.sub(r"#[0-9A-Fa-f]+", "#…", msg))
@@ -213,12 +221,12 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
             r = by_handle[h]
             if tgt and r.layer != tgt:
                 r.entity.dxf.layer = tgt
-                changes["layer_mapping"].append({"handle": h, "from": r.layer, "to": tgt,
+                changes.layer_mapping.append({"handle": h, "from": r.layer, "to": tgt,
                                                  "basis": mres.entity_status[h]})
-        if changes["layer_mapping"]:
-            audit.record("layers_mapped", count=len(changes["layer_mapping"]),
+        if changes.layer_mapping:
+            audit.record("layers_mapped", count=len(changes.layer_mapping),
                          summary=dict(Counter(f"{c['from']} -> {c['to']} ({c['basis']})"
-                                              for c in changes["layer_mapping"])))
+                                              for c in changes.layer_mapping)))
 
         # ---------------------------------------------------------------- CRS
         in_scope = [r for r in records if mres.entity_target.get(r.handle)]
@@ -236,7 +244,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         if crs_status.transformation_allowed and not georeferenced:
             try:
                 tlog = transform_entities([r.entity for r in in_scope], settings.crs)
-                changes["transformation"].append(tlog.__dict__)
+                changes.transformation.append(tlog.__dict__)
                 audit.record("coordinates_transformed", **tlog.__dict__)
                 crs_summary = f"transformed with '{tlog.pipeline}' (confirmed by engineer)"
             except ValueError as exc:
@@ -252,7 +260,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
                 specs.setdefault(s.name, s)
         proposals = propose(records, specs, mres.entity_target, tol, {})
         fres = apply_fixes(doc, proposals, settings.accepted_fixes, tol)
-        changes["fixes"] = fres.applied
+        changes.fixes = fres.applied
         for a in fres.applied:
             audit.record("fix_applied", **a)
         for s in fres.skipped:
@@ -365,12 +373,12 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         release = (f"AutoCAD {manifest.output['max_autocad_release']} or earlier" if manifest.output.get(
             "max_autocad_release") else f"AutoCAD {manifest.output.get('min_autocad_release', '')} or later")
         col.add("ADM-FMT-001", f"Prepared files are DXF (R2010/AC1024). The specification requires DWG ({release}); "
-                f"DWG converter status: {DWGConverter.from_env().status()}.",
+                f"DWG converter status: {conv.status()}.",
                 "Convert each prepared DXF to DWG (AutoCAD 2010 format) in AutoCAD or ODA File Converter before "
                 "running the official QC tool, then rename .dxf to .dwg with the same stem.", severity=Severity.INFO)
         col.add("ADM-NAME-009", "Output file names use the validated ADM stem with the .dxf extension of the format "
                 "actually produced.", "After conversion to DWG the extension must be .dwg.", severity=Severity.INFO)
-        changes["outputs"] = [{"file": o["file"], "changes": o["changes"]} for o in outputs]
+        changes.outputs = [{"file": o["file"], "changes": o["changes"]} for o in outputs]
         rejected = sorted(extra)
         report_unresolved = [d for d in mapping_decisions if d.status == "UNRESOLVED"]
     else:
@@ -429,21 +437,21 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         "qc_style_summary": _qc_summary(findings),
         "strict_mode": settings.strict,
         "checks_not_applicable": dict(col.not_applicable),
-        "changes": changes,
+        "changes": asdict(changes),
         "outputs": outputs,
         "integrations": {
-            "dwg_converter": DWGConverter.from_env().status(),
+            "dwg_converter": conv.status(),
             "official_template": template_cmp,
             "official_qc": STATUS_UNAVAILABLE,
         },
         "limitations": _limitations(manifest),
     }
     geometry_log = {
-        "modified": changes["layer_mapping"] + changes["fixes"] + changes["transformation"],
+        "modified": changes.layer_mapping + changes.fixes + changes.transformation,
         "rejected_from_adm_files": [{"handle": h, "reason": "not mapped to an ADM layer of the selected categories; "
                                      "kept in the additional file"} for h in rejected]
         + [{"handle": None, "reason": f"removed by the DXF reader (still in the source): {m}"}
-           for m in changes["reader_removed"]],
+           for m in changes.reader_removed],
         "unresolved": [f.model_dump(mode="json") for f in _sorted(findings)
                        if f.severity == Severity.ERROR or f.evidence.value == "USER_DECISION_REQUIRED"],
     }
@@ -488,7 +496,7 @@ def _output_stem(manifest: Manifest, settings: JobSettings, token: str) -> str:
     return stem if validate_stem(stem, Collector(manifest)) else f"INVALID-NAME_{token}"
 
 
-def _georeference(settings: JobSettings, in_scope, col: Collector, changes: dict, audit: AuditLog
+def _georeference(settings: JobSettings, in_scope, col: Collector, changes: ChangeLog, audit: AuditLog
                   ) -> tuple[bool, CRSSettings]:
     """Fit and (only when confirmed and within tolerance) apply control-point georeferencing."""
     c = settings.crs
@@ -519,7 +527,7 @@ def _georeference(settings: JobSettings, in_scope, col: Collector, changes: dict
         audit.record("transformation_blocked", reason=str(exc))
         return False, c
     entry = {**tlog.__dict__, "fit": sim.as_dict(), "control_points": c.control_points}
-    changes["transformation"].append(entry)
+    changes.transformation.append(entry)
     audit.record("coordinates_georeferenced", **entry)
     return True, CRSSettings(source_crs=c.target_crs, source_confirmed=True, target_crs=c.target_crs)
 
