@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { http } from '../../lib/api';
@@ -64,7 +65,9 @@ function BoltArt({ expression, outfit, move }: { expression: Expression; outfit:
   );
 }
 
-export function M4OSMascot() {
+/** Docked in the left menu: it is shown with the menu and goes away with it.
+ *  On phones the menu is a drawer, so `navOpen` closes the panel when the drawer closes. */
+export function M4OSMascot({ navOpen = true }: { navOpen?: boolean }) {
   const user = useAuthStore((state) => state.user);
   const { projectId } = useParams<{ projectId?: string }>();
   const location = useLocation();
@@ -107,6 +110,12 @@ export function M4OSMascot() {
     return () => window.removeEventListener('m4os:mascot-state', onMascotState);
   }, []);
 
+  useEffect(() => {
+    if (navOpen) return;
+    const desktop = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches;
+    if (!desktop) setOpen(false);
+  }, [navOpen]);
+
   async function askMujax() {
     const text = question.trim();
     if (!text || !mascot) return;
@@ -129,9 +138,9 @@ export function M4OSMascot() {
 
 
   return (
-    <div className="m4os-mascot-root fixed right-4 bottom-36 md:bottom-20 z-40 flex flex-col items-end" data-testid="m4os-mascot">
-      {open && (
-        <section className="panel tick-frame bg-base-800 w-80 max-w-[calc(100vw-2rem)] mb-2 p-4 flex flex-col gap-2 shadow-xl" aria-label="Mujax assistant">
+    <div className="m4os-mascot-root mb-2 shrink-0" data-testid="m4os-mascot">
+      {open && createPortal(
+        <section className="panel tick-frame bg-base-800 fixed z-[60] bottom-4 left-4 right-4 md:right-auto md:left-[20.5rem] md:w-80 p-4 flex flex-col gap-2 shadow-xl" aria-label="Mujax assistant">
           <div className="flex items-center justify-between">
             <div className="min-w-0">
               <div className="text-sm font-medium text-ink-100">Mujax</div>
@@ -164,9 +173,10 @@ export function M4OSMascot() {
               </div>
             </div>
           )}
-        </section>
+        </section>,
+        document.body,
       )}
-      <button type="button" className="m4os-mascot-trigger panel bg-base-800 flex items-center gap-2 p-2 pe-4 rounded-full shadow-xl" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? 'Close Mujax assistant' : 'Open Mujax assistant'}>
+      <button type="button" className="m4os-mascot-trigger panel bg-base-800 w-full flex items-center gap-2 p-2 pe-4 rounded-full" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? 'Close Mujax assistant' : 'Open Mujax assistant'}>
         <span className="m4os-mascot-avatar"><BoltArt expression={expression} outfit="none" move="idle" /></span>
         <span className="flex flex-col text-start"><strong className="text-xs text-ink-100">Mujax</strong><small className="text-xs text-ink-500 capitalize">{state}</small></span>
       </button>
