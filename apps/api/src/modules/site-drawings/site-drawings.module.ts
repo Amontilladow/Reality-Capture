@@ -18,6 +18,10 @@ import { RevisionConflictsController } from './revision-conflicts/revision-confl
 import { AiClientModule } from '../ai-client/ai-client.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
+// Scope: the revisioned drawing register at /projects/:projectId/site-drawings:
+// revisions, workflow status, SharePoint sync and bulk import. The PDF plans
+// used as viewer backgrounds for captures and pins are the sibling drawings
+// module.
 @Module({
   imports: [
     HttpModule,
