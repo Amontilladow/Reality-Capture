@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RFI_DISCIPLINE_LABELS, RFI_DOCUMENT_TYPES, RFI_DOCUMENT_TYPE_LABELS, type RfiDocumentType } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SaveButton } from '../components/workspace/SaveButton';
-import { InlineRiskAssessment } from '../components/RiskIntelligenceSection';
+import { InlineRiskAssessment } from '../components/risk/RiskIntelligenceSection';
 import {
   getQaqcRecord, respondToQaqcRecord, confirmQaqcRecord,
   getQaqcAttachments, uploadQaqcAttachment, deleteQaqcAttachment, deleteQaqcRecord,

@@ -9,7 +9,7 @@ import {
 } from '../lib/webhooks.api';
 import { apiErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
-import { SignupLinkSection } from '../components/SignupLinkSection';
+import { SignupLinkSection } from '../components/projects/SignupLinkSection';
 
 function SecretReveal({ label, secret }: { label: string; secret: string }) {
   const [copied, setCopied] = useState(false);

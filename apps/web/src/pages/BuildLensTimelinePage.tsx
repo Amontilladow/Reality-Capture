@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Capture, Hotspot, Location } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
 import { ThreeJsViewer } from '../components/viewer/ThreeJsViewer';
-import { CaptureUploadModal } from '../components/CaptureUploadModal';
+import { CaptureUploadModal } from '../components/captures/CaptureUploadModal';
 import { getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures } from '../lib/captures.api';
 import { apiErrorMessage } from '../lib/api';
 import { getHierarchy } from '../lib/projects.api';

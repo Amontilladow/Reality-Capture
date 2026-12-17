@@ -13,7 +13,7 @@ import {
   NOTIFICATION_CATEGORIES, type Notification, type NotificationCategory,
 } from '../lib/notifications.api';
 import { notificationRoute } from '@engineeringos/types';
-import { PushNotificationsCard } from '../components/PushNotificationsCard';
+import { PushNotificationsCard } from '../components/notifications/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 import { useDebouncedValue } from '../lib/use-debounced-value';
 import { timeAgo } from '../lib/format';

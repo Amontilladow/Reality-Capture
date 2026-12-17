@@ -8,8 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/use-page';
-import { QaInspectionFormModal } from '../components/QaInspectionFormModal';
-import { QaInspectionDetailModal } from '../components/QaInspectionDetailModal';
+import { QaInspectionFormModal } from '../components/qaqc/QaInspectionFormModal';
+import { QaInspectionDetailModal } from '../components/qaqc/QaInspectionDetailModal';
 import { listInspections, getQaSummary, bulkDeleteInspections } from '../lib/qa.api';
 import { getProject, getMembers } from '../lib/projects.api';
 import {

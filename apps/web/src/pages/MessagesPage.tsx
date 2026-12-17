@@ -9,7 +9,7 @@ import {
 } from '../lib/messaging.api';
 import { listUsers, type CompanyUser } from '../lib/users.api';
 import { listProjects } from '../lib/projects.api';
-import { EmailHistoryList } from '../components/EmailHistoryList';
+import { EmailHistoryList } from '../components/email/EmailHistoryList';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
 import { timeAgo } from '../lib/format';

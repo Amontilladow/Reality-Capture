@@ -8,8 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/use-page';
-import { SnagItemFormModal } from '../components/SnagItemFormModal';
-import { SnagDetail } from '../components/SnagDetail';
+import { SnagItemFormModal } from '../components/snagging/SnagItemFormModal';
+import { SnagDetail } from '../components/snagging/SnagDetail';
 import { listSnagItems, getSnagSummary, bulkDeleteSnagItems, type SnagListItem } from '../lib/snagging.api';
 import { getProject, getMembers, getHierarchy, type ProjectHierarchy } from '../lib/projects.api';
 import {

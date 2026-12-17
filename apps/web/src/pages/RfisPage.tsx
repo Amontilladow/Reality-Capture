@@ -14,9 +14,9 @@ import {
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/use-page';
-import { RfiFormModal } from '../components/RfiFormModal';
-import { RfiNoticeLetterModal } from '../components/RfiNoticeLetterModal';
-import { UploadRfiModal } from '../components/UploadRfiModal';
+import { RfiFormModal } from '../components/rfis/RfiFormModal';
+import { RfiNoticeLetterModal } from '../components/rfis/RfiNoticeLetterModal';
+import { UploadRfiModal } from '../components/rfis/UploadRfiModal';
 import {
   listRfis, getRfiSummary, updateRfi, markRfiDrawingApplied, markRfiDrawingNotApplied,
   markRfiDrawingSentToSite, markRfiDrawingNotSentToSite, remindRfiDrawingUpdate, bulkDeleteRfis,

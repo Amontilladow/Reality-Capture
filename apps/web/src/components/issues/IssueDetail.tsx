@@ -9,10 +9,10 @@ import {
   type IssueDetailItem,
 } from '../../lib/issues.api';
 import { listCaptures } from '../../lib/captures.api';
-import { CaptureGrid } from '../CaptureGrid';
-import { EmailComposerModal } from '../EmailComposerModal';
-import { EmailHistoryList } from '../EmailHistoryList';
-import { InlineRiskAssessment } from '../RiskIntelligenceSection';
+import { CaptureGrid } from '../captures/CaptureGrid';
+import { EmailComposerModal } from '../email/EmailComposerModal';
+import { EmailHistoryList } from '../email/EmailHistoryList';
+import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
 import { getAssignableMembers } from '../../lib/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,

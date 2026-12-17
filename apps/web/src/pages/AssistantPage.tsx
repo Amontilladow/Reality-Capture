@@ -5,9 +5,9 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { askAssistantStream, getAssistantQuota, type AssistantMessage, type AskAssistantResponse } from '../lib/assistant.api';
 import { getProject, getAssignableMembers, getHierarchy } from '../lib/projects.api';
 import { apiErrorMessage } from '../lib/api';
-import { RfiFormModal } from '../components/RfiFormModal';
+import { RfiFormModal } from '../components/rfis/RfiFormModal';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
-import { SnagItemFormModal } from '../components/SnagItemFormModal';
+import { SnagItemFormModal } from '../components/snagging/SnagItemFormModal';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 

@@ -9,7 +9,7 @@ import { RFI_DISCIPLINES, RFI_DISCIPLINE_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/use-page';
-import { QaqcFormModal } from '../components/QaqcFormModal';
+import { QaqcFormModal } from '../components/qaqc/QaqcFormModal';
 import { listQaqcRecords, bulkDeleteQaqcRecords, type QaqcRecordType } from '../lib/qaqc.api';
 import { getProject, getMembers } from '../lib/projects.api';
 import {

@@ -7,8 +7,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/use-page';
-import { TransmittalFormModal } from '../components/TransmittalFormModal';
-import { TransmittalDetailModal } from '../components/TransmittalDetailModal';
+import { TransmittalFormModal } from '../components/transmittals/TransmittalFormModal';
+import { TransmittalDetailModal } from '../components/transmittals/TransmittalDetailModal';
 import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals } from '../lib/transmittals.api';
 import { getProject } from '../lib/projects.api';
 import {

@@ -11,7 +11,7 @@ import { listCaptures, uploadCapture } from '../../lib/captures.api';
 import { updateLocation, archiveLocation, convertPinToSnag, type ProjectMember } from '../../lib/projects.api';
 import { updateIssue } from '../../lib/issues.api';
 import { updateSnagItem } from '../../lib/snagging.api';
-import { CaptureGrid } from '../CaptureGrid';
+import { CaptureGrid } from '../captures/CaptureGrid';
 import { ElementSearch } from '../bim-viewer/ElementSearch';
 import type { BimElementDetail } from '../../lib/bim.api';
 import { apiErrorMessage } from '../../lib/api';

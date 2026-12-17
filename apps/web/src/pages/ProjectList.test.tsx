@@ -7,9 +7,9 @@ import { useAuthStore } from '../store/auth.store';
 
 vi.mock('../lib/projects.api', () => ({ listProjects: vi.fn(async () => ({ data: [], meta: {} })) }));
 vi.mock('../lib/subscription.api', () => ({ getSubscription: vi.fn(async () => ({})) }));
-vi.mock('../components/SubscriptionBanner', () => ({ SubscriptionBanner: () => null }));
-vi.mock('../components/CompanyExecutiveBriefing', () => ({ CompanyExecutiveBriefing: () => null }));
-vi.mock('../components/CreateProjectModal', () => ({ CreateProjectModal: () => null }));
+vi.mock('../components/billing/SubscriptionBanner', () => ({ SubscriptionBanner: () => null }));
+vi.mock('../components/overview/CompanyExecutiveBriefing', () => ({ CompanyExecutiveBriefing: () => null }));
+vi.mock('../components/projects/CreateProjectModal', () => ({ CreateProjectModal: () => null }));
 
 function renderPage() {
   return render(

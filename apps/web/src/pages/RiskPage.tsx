@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { RiskIntelligenceSection } from '../components/RiskIntelligenceSection';
+import { RiskIntelligenceSection } from '../components/risk/RiskIntelligenceSection';
 import { DashCanvas } from '../components/dash/Dash';
 import { getProject } from '../lib/projects.api';
 

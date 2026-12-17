@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { BimModelUploadModal } from '../components/BimModelUploadModal';
+import { BimModelUploadModal } from '../components/bim-viewer/BimModelUploadModal';
 import { listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel } from '../lib/bim.api';
 import { apiErrorMessage } from '../lib/api';
 

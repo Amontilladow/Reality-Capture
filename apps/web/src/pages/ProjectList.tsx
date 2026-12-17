@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { ProjectCard } from '../components/ProjectCard';
-import { CreateProjectModal } from '../components/CreateProjectModal';
-import { SubscriptionBanner } from '../components/SubscriptionBanner';
-import { CompanyExecutiveBriefing } from '../components/CompanyExecutiveBriefing';
+import { ProjectCard } from '../components/projects/ProjectCard';
+import { CreateProjectModal } from '../components/projects/CreateProjectModal';
+import { SubscriptionBanner } from '../components/billing/SubscriptionBanner';
+import { CompanyExecutiveBriefing } from '../components/overview/CompanyExecutiveBriefing';
 import { StatTile } from '../components/ui/StatTile';
 import { listProjects } from '../lib/projects.api';
 import { getSubscription } from '../lib/subscription.api';

@@ -23,10 +23,10 @@ import aReject from 'react-useanimations/lib/xOctagon';
 import aReopen from 'react-useanimations/lib/rotateCcw';
 import aDownload from 'react-useanimations/lib/download';
 import aPaperclip from 'react-useanimations/lib/paperclip';
-import { EmailComposerModal } from '../components/EmailComposerModal';
-import { EmailHistoryList } from '../components/EmailHistoryList';
+import { EmailComposerModal } from '../components/email/EmailComposerModal';
+import { EmailHistoryList } from '../components/email/EmailHistoryList';
 import { RichTextEditor, isRichTextEmpty } from '../components/ui/RichTextEditor';
-import { InlineRiskAssessment } from '../components/RiskIntelligenceSection';
+import { InlineRiskAssessment } from '../components/risk/RiskIntelligenceSection';
 import {
   getRfi, updateRfi, submitRfi, requestClarification, respondToRfi, closeRfi, reopenRfi,
   submitRfiForReview, decideRfiReview,
