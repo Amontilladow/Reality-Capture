@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 @lru_cache(maxsize=1)
 def _get_model():
     from sentence_transformers import SentenceTransformer
-    logger.info(f"Loading embedding model: {settings.embedding_model}")
+    logger.info("Loading embedding model: %s", settings.embedding_model)
     return SentenceTransformer(settings.embedding_model)
 
 def embed(text: str) -> list:

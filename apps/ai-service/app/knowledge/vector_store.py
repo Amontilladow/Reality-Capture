@@ -1,4 +1,5 @@
 import logging
+from typing import Literal, get_args
 
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
@@ -14,7 +15,8 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 VECTOR_SIZE = 384
-COLLECTIONS = ["captures", "documents", "issues", "timeline", "bim_elements"]
+CollectionName = Literal["captures", "documents", "issues", "timeline", "bim_elements"]
+COLLECTIONS: list[str] = list(get_args(CollectionName))
 _client = None
 
 def get_client():
@@ -40,10 +42,13 @@ async def init_collections():
             )
             logger.info("Collection %r created", name)
 
-async def upsert_vectors(collection: str, points: list):
+async def upsert_vectors(collection: str, points: list) -> None:
     await get_client().upsert(collection_name=collection, points=points, wait=True)
 
-async def search_vectors(collection, query_vector, company_id, project_id=None, limit=10, score_threshold=0.35):
+async def search_vectors(
+    collection: str, query_vector: list[float], company_id: str, project_id: str | None = None,
+    limit: int = 10, score_threshold: float = 0.35,
+) -> list[dict]:
     must = [FieldCondition(key="company_id", match=MatchValue(value=company_id))]
     if project_id:
         must.append(FieldCondition(key="project_id", match=MatchValue(value=project_id)))

@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.knowledge.ingestion import delete_resource, ingest_capture, ingest_issue
+from app.knowledge.vector_store import CollectionName
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -18,7 +19,7 @@ router = APIRouter()
 class IngestCaptureReq(BaseModel):
     id: str; company_id: str; project_id: str
     title: str | None = None; description: str | None = None; ai_description: str | None = None
-    ai_tags: list = []; capture_type: str | None = None; phase: str | None = None
+    ai_tags: list[str] = []; capture_type: str | None = None; phase: str | None = None
     captured_at: str | None = None; location_name: str | None = None
 
 class IngestIssueReq(BaseModel):
@@ -28,7 +29,7 @@ class IngestIssueReq(BaseModel):
     location_name: str | None = None; element_name: str | None = None
 
 class DeleteReq(BaseModel):
-    collection: str; resource_id: str; company_id: str
+    collection: CollectionName; resource_id: str; company_id: str
     project_id: str | None = None
 
 @router.post("/capture")

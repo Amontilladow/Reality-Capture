@@ -30,7 +30,7 @@ async def ingest_capture(capture: dict):
             "location_name": capture.get("location_name"), "text_preview": text[:300],
         },
     )])
-    logger.info(f"Ingested capture {capture['id']}")
+    logger.info("Ingested capture %s", capture["id"])
 
 async def ingest_document_chunks(document: dict, content: str):
     CHUNK, OVERLAP = 512, 50
@@ -53,7 +53,7 @@ async def ingest_document_chunks(document: dict, content: str):
         for i, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
     ]
     await upsert_vectors("documents", points)
-    logger.info(f"Ingested document {document['id']} ({len(chunks)} chunks)")
+    logger.info("Ingested document %s (%d chunks)", document["id"], len(chunks))
 
 async def ingest_issue(issue: dict):
     text = " ".join(filter(None, [

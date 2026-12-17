@@ -53,3 +53,16 @@ def test_delete_cannot_reach_another_company_with_the_same_resource_id(store):
 def test_init_collections_is_idempotent(store):
     asyncio.run(vs.init_collections())
     assert ids(asyncio.run(vs.search_vectors("issues", VEC, "acme"))) == [1, 2]
+
+
+def test_search_endpoint_rejects_unknown_collections_and_bad_limits(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    monkeypatch.setattr("app.main.settings.internal_service_secret", "s")
+    client = TestClient(app)
+    headers = {"X-Internal-Service-Secret": "s"}
+    base = {"query": "rebar", "company_id": "acme"}
+    assert client.post("/search/", json={**base, "collections": ["secrets"]}, headers=headers).status_code == 422
+    assert client.post("/search/", json={**base, "limit": 0}, headers=headers).status_code == 422

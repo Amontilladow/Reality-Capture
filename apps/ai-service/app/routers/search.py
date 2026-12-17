@@ -2,10 +2,10 @@ import asyncio
 import logging
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.knowledge.embeddings import aembed
-from app.knowledge.vector_store import search_vectors
+from app.knowledge.vector_store import COLLECTIONS, CollectionName, search_vectors
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -14,15 +14,15 @@ class SearchRequest(BaseModel):
     query: str
     company_id: str
     project_id: str | None = None
-    collections: list | None = None
-    limit: int = 10
+    collections: list[CollectionName] | None = None
+    limit: int = Field(default=10, ge=1, le=50)
 
 @router.post("/")
 async def search(req: SearchRequest):
     if not req.query.strip():
         return {"query": req.query, "total": 0, "results": []}
     qv = await aembed(req.query)
-    cols = req.collections or ["captures", "documents", "issues", "timeline", "bim_elements"]
+    cols = req.collections or COLLECTIONS
     raw = await asyncio.gather(*[
         search_vectors(c, qv, req.company_id, req.project_id, req.limit)
         for c in cols
@@ -30,7 +30,7 @@ async def search(req: SearchRequest):
     all_results = []
     for col, res in zip(cols, raw):
         if isinstance(res, Exception):
-            logger.warning(f"Search failed for {col}: {res}")
+            logger.warning("Search failed for %s: %s", col, res)
             continue
         for r in res:
             all_results.append({
