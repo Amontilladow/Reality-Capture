@@ -147,6 +147,13 @@ export class NotificationsController {
     await this.mobilePush.setEnabled(u.companyId, u.id, u.companyRole, id, dto.enabled);
   }
 
+  @Post('mobile-devices/:id/allow')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Company admin: allow a phone that an administrator removed to enrol again' })
+  async allowMobileDevice(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
+    await this.mobilePush.allowAgain(u.companyId, u.companyRole, id);
+  }
+
   @Delete('mobile-devices/:id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Remove a phone: it stops receiving push immediately' })

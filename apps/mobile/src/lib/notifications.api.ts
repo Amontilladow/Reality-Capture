@@ -36,6 +36,8 @@ export interface MobilePushDevice {
   lastSeenAt: string | null;
   lastSuccessAt: string | null;
   lastError: string | null;
+  revokedAt: string | null;
+  revokedByAdmin: boolean;
 }
 
 export const listNotifications = (query: { page?: number; perPage?: number; unreadOnly?: boolean }) =>
@@ -49,10 +51,11 @@ export const updatePreferences = (patch: Partial<NotificationPreferences>) =>
   apiPatch<NotificationPreferences>('/notifications/preferences', patch);
 
 export const getMobilePushConfig = () => apiGet<{ android: boolean; ios: boolean }>('/notifications/mobile-devices/config');
-export const registerMobileDevice = (body: { installationId: string; platform: 'android' | 'ios'; token: string; deviceName?: string; appVersion?: string }) =>
+export const registerMobileDevice = (body: { installationId: string; platform: 'android' | 'ios'; token: string; deviceName?: string; appVersion?: string; explicit?: boolean }) =>
   apiPost<MobilePushDevice>('/notifications/mobile-devices', body);
 export const unregisterMobileDevice = (installationId: string) =>
   http.delete('/notifications/mobile-devices/installation', { data: { installationId } });
 export const listMobileDevices = () => apiGet<MobilePushDevice[]>('/notifications/mobile-devices');
 export const setMobileDeviceEnabled = (id: string, enabled: boolean) => http.patch(`/notifications/mobile-devices/${id}/enabled`, { enabled });
 export const revokeMobileDevice = (id: string) => http.delete(`/notifications/mobile-devices/${id}`);
+export const allowMobileDevice = (id: string) => http.post(`/notifications/mobile-devices/${id}/allow`);

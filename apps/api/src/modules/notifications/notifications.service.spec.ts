@@ -284,7 +284,7 @@ describe('NotificationsService', () => {
 describe('NotificationsService phone/browser push', () => {
   const flush = () => new Promise((r) => setImmediate(r));
 
-  function make(prefs: unknown, opts: { mobile?: { isConfigured: () => boolean; sendToUser: jest.Mock }; webConfigured?: boolean } = {}) {
+  function make(prefs: unknown, opts: { mobile?: { isConfigured: () => boolean; deliver: jest.Mock }; webConfigured?: boolean; queueFails?: boolean } = {}) {
     const withTenant = jest.fn((_c: string, cb: (sql: unknown) => unknown) => cb((strings: TemplateStringsArray) => {
       const q = strings.join('?');
       if (q.includes('INSERT INTO notifications')) return Promise.resolve([{ id: 'notif-1' }]);
@@ -293,19 +293,27 @@ describe('NotificationsService phone/browser push', () => {
     }));
     const db = { withTenant } as unknown as DatabaseService;
     const webPush = { isConfigured: () => opts.webConfigured ?? true, sendToUser: jest.fn().mockResolvedValue(1) };
+    const emailQueue = { add: opts.queueFails ? jest.fn().mockRejectedValue(new Error('redis down')) : jest.fn().mockResolvedValue(undefined) };
     const svc = new NotificationsService(
       db, { emitToUser: jest.fn() } as unknown as NotificationsGateway,
       { isConfigured: () => false } as unknown as WhatsAppService,
-      { add: jest.fn() } as never, { add: jest.fn() } as never, webPush as never, opts.mobile as never,
+      emailQueue as never, { add: jest.fn() } as never, webPush as never, opts.mobile as never,
     );
-    return { svc, webPush };
+    return { svc, webPush, emailQueue };
   }
 
   it('pushes the notification to the person\'s devices, with the record it opens', async () => {
     const { svc, webPush } = make({});
     await svc.create('company-1', { userId: 'user-1', type: 'site_drawing_added', title: 'New drawing A-101', category: 'drawing', resourceType: 'site_drawing', resourceId: 'd1', projectId: 'p1' });
     await flush();
-    expect(webPush.sendToUser).toHaveBeenCalledWith('company-1', 'user-1', expect.objectContaining({ id: 'notif-1', resourceType: 'site_drawing', projectId: 'p1' }));
+    expect(webPush.sendToUser).toHaveBeenCalledWith('company-1', 'user-1', expect.objectContaining({ id: 'notif-1', resourceType: 'site_drawing', projectId: 'p1' }), 'generic');
+  });
+
+  it('Web Push gets the person\'s explicit preview choice', async () => {
+    const { svc, webPush } = make({ notifications: { mobilePushPreview: 'title' } });
+    await svc.create('company-1', { userId: 'user-1', type: 't', title: 'x' });
+    await flush();
+    expect(webPush.sendToUser).toHaveBeenCalledWith('company-1', 'user-1', expect.anything(), 'title');
   });
 
   it('does not push a category the person muted, unless it is critical', async () => {
@@ -318,35 +326,57 @@ describe('NotificationsService phone/browser push', () => {
     expect(webPush.sendToUser).toHaveBeenCalledTimes(1);
   });
 
-  // SIMULATED: MobilePushService is a mock here; this proves wiring and rules, not device delivery.
-  const mobileMock = () => ({ isConfigured: () => true, sendToUser: jest.fn().mockResolvedValue(1) });
+  // SIMULATED: MobilePushService and the queue are mocks here; this proves wiring and rules, not device delivery.
+  const mobileMock = () => ({ isConfigured: () => true, deliver: jest.fn().mockResolvedValue({ sent: 1, skipped: 0, invalid: 0, retryable: 0, failed: 0 }) });
+  const jobsOf = (q: { add: jest.Mock }) => q.add.mock.calls.filter((c) => c[0] === 'mobile-push');
 
-  it('also sends to native phones, alongside Web Push, honouring the lock-screen preview setting', async () => {
+  it('queues a durable native push job carrying only ids (never the title, body or preview)', async () => {
     const mobile = mobileMock();
-    const { svc, webPush } = make({ notifications: { mobilePushPreview: 'generic' } }, { mobile });
-    await svc.create('company-1', { userId: 'user-1', type: 't', title: 'x', category: 'issue', resourceType: 'issue', resourceId: 'i1', projectId: 'p1' });
+    const { svc, webPush, emailQueue } = make({ notifications: { mobilePushPreview: 'full' } }, { mobile });
+    await svc.create('company-1', { userId: 'user-1', type: 't', title: 'Secret title', body: 'Secret body', category: 'issue', resourceType: 'issue', resourceId: 'i1', projectId: 'p1' });
     await flush();
     expect(webPush.sendToUser).toHaveBeenCalledTimes(1);
-    expect(mobile.sendToUser).toHaveBeenCalledWith('company-1', 'user-1', expect.objectContaining({ id: 'notif-1', resourceId: 'i1' }), 'generic');
+    const jobs = jobsOf(emailQueue);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0][1]).toEqual({ companyId: 'company-1', userId: 'user-1', notificationId: 'notif-1' });
+    expect(JSON.stringify(jobs[0])).not.toContain('Secret');
+    expect(mobile.deliver).not.toHaveBeenCalled();
   });
 
   it('native push follows the same mute rule and the same critical override', async () => {
     const mobile = mobileMock();
-    const { svc } = make({ notifications: { mutedCategories: ['issue'] } }, { mobile });
+    const { svc, emailQueue } = make({ notifications: { mutedCategories: ['issue'] } }, { mobile });
     await svc.create('company-1', { userId: 'user-1', type: 't', title: 'x', category: 'issue' });
     await flush();
-    expect(mobile.sendToUser).not.toHaveBeenCalled();
+    expect(jobsOf(emailQueue)).toHaveLength(0);
     await svc.create('company-1', { userId: 'user-1', type: 't', title: 'x', category: 'issue', priority: 'critical' });
     await flush();
-    expect(mobile.sendToUser).toHaveBeenCalledTimes(1);
+    expect(jobsOf(emailQueue)).toHaveLength(1);
+  });
+
+  it('when the queue is unavailable, delivers inline with the person\'s preview instead of losing the push', async () => {
+    const mobile = mobileMock();
+    const { svc } = make({ notifications: { mobilePushPreview: 'title' } }, { mobile, queueFails: true });
+    await svc.create('company-1', { userId: 'user-1', type: 't', title: 'x' });
+    await flush();
+    expect(mobile.deliver).toHaveBeenCalledWith('company-1', 'user-1', expect.objectContaining({ id: 'notif-1' }), 'title', 2);
   });
 
   it('works for native-only deployments, and a native failure never breaks creating the notification', async () => {
-    const mobile = { isConfigured: () => true, sendToUser: jest.fn().mockRejectedValue(new Error('boom')) };
-    const { svc, webPush } = make({}, { mobile, webConfigured: false });
+    const mobile = { isConfigured: () => true, deliver: jest.fn().mockRejectedValue(new Error('boom')) };
+    const { svc, webPush } = make({}, { mobile, webConfigured: false, queueFails: true });
     await expect(svc.create('company-1', { userId: 'user-1', type: 't', title: 'x' })).resolves.toMatchObject({ id: 'notif-1' });
     await flush();
     expect(webPush.sendToUser).not.toHaveBeenCalled();
-    expect(mobile.sendToUser).toHaveBeenCalledTimes(1);
+    expect(mobile.deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Web Push failure never blocks the native job', async () => {
+    const mobile = mobileMock();
+    const { svc, webPush, emailQueue } = make({}, { mobile });
+    webPush.sendToUser.mockRejectedValue(new Error('push service down'));
+    await svc.create('company-1', { userId: 'user-1', type: 't', title: 'x' });
+    await flush();
+    expect(jobsOf(emailQueue)).toHaveLength(1);
   });
 });

@@ -12,8 +12,17 @@ BEGIN;
 -- lets the server ask Google/Apple to wake that one install; it is not a
 -- credential for the person's M4OS account. `installation_id` is a random id
 -- the app generates once per install, so a refreshed token replaces the old
--- row instead of piling up. A revoked row is kept (revoked_at) so a lost
--- phone that is still signed in cannot silently re-register itself.
+-- row instead of piling up.
+--
+-- Lifecycle (see docs/mobile-native-push.md):
+--   * switching push off, or signing out, DELETES the row (nothing to keep);
+--   * a phone removed by its own user from another device is kept as a revoked
+--     row (revoked_by_admin = false): automatic registration is refused, but the
+--     person can explicitly turn notifications on again for that phone;
+--   * a phone revoked by a company admin is kept as a revoked row with
+--     revoked_by_admin = true and its token_fingerprint: it cannot register again,
+--     under any installation id or account of the company, until an admin
+--     clicks Allow again. The token itself is blanked on revoke.
 -- ══════════════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS mobile_push_devices (
@@ -23,11 +32,16 @@ CREATE TABLE IF NOT EXISTS mobile_push_devices (
   installation_id  VARCHAR(100) NOT NULL,
   platform         VARCHAR(10) NOT NULL CHECK (platform IN ('android', 'ios')),
   token            TEXT        NOT NULL,
+  -- SHA-256 of the token: lets an admin revocation keep blocking a phone after its token is blanked.
+  token_fingerprint CHAR(64)   NOT NULL,
   device_name      VARCHAR(255),
   app_version      VARCHAR(50),
   enabled          BOOLEAN     NOT NULL DEFAULT true,
   revoked_at       TIMESTAMPTZ,
   revoked_by       UUID REFERENCES users(id),
+  revoked_by_admin BOOLEAN     NOT NULL DEFAULT false,
+  -- The last notification handed to this device: a retried or repeated delivery of the same notification is skipped.
+  last_notification_id UUID,
   last_seen_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_success_at  TIMESTAMPTZ,
   last_error       VARCHAR(255),
@@ -37,6 +51,7 @@ CREATE TABLE IF NOT EXISTS mobile_push_devices (
 
 -- A token belongs to exactly one account at a time (shared phones).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_mobile_push_devices_token ON mobile_push_devices(token) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_mobile_push_devices_fingerprint_revoked ON mobile_push_devices(token_fingerprint) WHERE revoked_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_mobile_push_devices_user ON mobile_push_devices(user_id);
 CREATE INDEX IF NOT EXISTS idx_mobile_push_devices_company ON mobile_push_devices(company_id);
 

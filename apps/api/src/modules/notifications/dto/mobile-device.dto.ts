@@ -10,6 +10,8 @@ export class RegisterMobileDeviceDto {
   @IsString() @IsNotEmpty() @MaxLength(4096) token: string;
   @IsOptional() @IsString() @MaxLength(255) deviceName?: string;
   @IsOptional() @IsString() @MaxLength(50) appVersion?: string;
+  // true only when the person has just switched notifications on themselves: lets a phone they removed enrol again.
+  @IsOptional() @IsBoolean() explicit?: boolean;
 }
 
 export class UnregisterMobileDeviceDto {

@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/auth.store';
 import { logout as apiLogout } from '../lib/auth.api';
 import { useSyncQueue } from '../hooks/useSyncQueue';
 import {
-  getPreferences, updatePreferences, listMobileDevices, revokeMobileDevice,
+  getPreferences, updatePreferences, listMobileDevices, revokeMobileDevice, allowMobileDevice,
   type MobilePushDevice, type MobilePushPreview,
 } from '../lib/notifications.api';
 import { currentPushStatus, disablePush, enablePush, getInstallationId, setPushOptOut, type PushStatus } from '../lib/push/registration';
@@ -46,20 +46,23 @@ export default function ProfileScreen() {
   const [pushError, setPushError] = useState<string | null>(null);
 
   const loadPush = useCallback(async () => {
-    setPushStatus(await currentPushStatus());
+    setPushStatus(user ? await currentPushStatus(user.id) : 'off');
     setThisInstall(await getInstallationId());
     getPreferences().then((p) => setPreview(p.mobilePushPreview ?? 'generic')).catch(() => {});
     listMobileDevices().then(setDevices).catch(() => {});
-  }, []);
+  }, [user]);
   useEffect(() => { loadPush(); }, [loadPush]);
 
   async function togglePush(on: boolean) {
     setPushError(null);
+    if (!user) return;
     if (!on) {
-      await setPushOptOut(true);
+      await setPushOptOut(user.id, true);
       await disablePush();
     } else {
-      const status = await enablePush({ askPermission: true });
+      // The person turning it on is the one action allowed to re-enrol a phone they removed earlier.
+      const status = await enablePush({ userId: user.id, askPermission: true, explicit: true });
+      if (status === 'blocked') setPushError('An administrator blocked this phone. Ask an administrator to allow it again.');
       if (status === 'denied') setPushError('Notifications are blocked for M4OS in your phone settings.');
       if (status === 'unavailable') setPushError('Phone notifications are not set up for this company yet.');
       if (status === 'unsupported') setPushError('Phone notifications need a real phone, not an emulator.');
@@ -73,10 +76,22 @@ export default function ProfileScreen() {
   }
 
   function removeDevice(d: MobilePushDevice) {
-    Alert.alert('Remove this phone?', `${d.deviceName ?? 'This phone'} will stop receiving M4OS notifications.`, [
+    const here = d.installationId === thisInstall;
+    Alert.alert('Remove this phone?', `${d.deviceName ?? 'This phone'} will stop receiving M4OS notifications.${here ? ' You can switch it on again at any time.' : ''}`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => { await revokeMobileDevice(d.id).catch(() => setPushError('Could not remove the phone.')); loadPush(); } },
+      { text: 'Remove', style: 'destructive', onPress: async () => {
+        // This phone: switch it off locally and delete its server entry; it can be switched on again later.
+        // Another phone: mark it removed on the server, so it cannot quietly re-register itself.
+        if (here && user) { await setPushOptOut(user.id, true); await disablePush(); }
+        else await revokeMobileDevice(d.id).catch(() => setPushError('Could not remove the phone.'));
+        loadPush();
+      } },
     ]);
+  }
+
+  async function allowAgain(d: MobilePushDevice) {
+    await allowMobileDevice(d.id).catch(() => setPushError('Could not allow the phone again.'));
+    loadPush();
   }
 
   return (
@@ -106,6 +121,8 @@ export default function ProfileScreen() {
             <Text style={styles.rowLabel}>Notify this phone</Text>
             <Switch value={pushStatus === 'on'} onValueChange={togglePush} disabled={pushStatus === 'unsupported'} />
           </View>
+          {pushStatus === 'removed' && <Text style={styles.deviceMeta}>This phone was removed from your account. Switch on to use it again.</Text>}
+          {pushStatus === 'blocked' && <Text style={styles.errorText}>An administrator blocked this phone. Ask an administrator to allow it again.</Text>}
           {pushStatus === 'denied' && (
             <Pressable onPress={() => Linking.openSettings()}><Text style={styles.link}>Allow notifications in phone settings</Text></Pressable>
           )}
@@ -123,9 +140,11 @@ export default function ProfileScreen() {
             <View key={d.id} style={styles.deviceRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.deviceName}>{d.deviceName ?? (d.platform === 'ios' ? 'iPhone' : 'Android phone')}{d.installationId === thisInstall ? ' (this phone)' : ''}</Text>
-                <Text style={styles.deviceMeta}>{d.platform}{d.enabled ? '' : ' · off'}{d.lastError ? ' · last delivery failed' : ''}</Text>
+                <Text style={styles.deviceMeta}>{d.platform}{d.revokedAt ? (d.revokedByAdmin ? ' · blocked by an administrator' : ' · removed') : d.enabled ? '' : ' · off'}{d.lastError ? ' · last delivery failed' : ''}</Text>
               </View>
-              <Pressable onPress={() => removeDevice(d)} hitSlop={8}><Text style={styles.removeText}>Remove</Text></Pressable>
+              {d.revokedAt
+                ? (d.revokedByAdmin ? <Pressable onPress={() => allowAgain(d)} hitSlop={8}><Text style={styles.link}>Allow again</Text></Pressable> : null)
+                : <Pressable onPress={() => removeDevice(d)} hitSlop={8}><Text style={styles.removeText}>Remove</Text></Pressable>}
             </View>
           ))}
         </View>

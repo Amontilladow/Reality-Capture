@@ -4,8 +4,9 @@ import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { WebPushService } from './web-push.service';
+import { WebPushService, type PushNotificationInput } from './web-push.service';
 import { MobilePushService, type MobilePushPreview } from './mobile-push.service';
+import { NOTIFICATION_MOBILE_PUSH_JOB_NAME, type NotificationMobilePushJobData } from './notification-mobile-push.constants';
 import { NOTIFICATION_EMAIL_QUEUE, NOTIFICATION_EMAIL_JOB_NAME, type NotificationEmailJobData } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import type { PaginationQuery } from '@engineeringos/types';
@@ -110,7 +111,7 @@ export class NotificationsService {
     private readonly db: DatabaseService,
     private readonly gateway: NotificationsGateway,
     private readonly whatsapp: WhatsAppService,
-    @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData>,
+    @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData | NotificationMobilePushJobData>,
     @InjectQueue(NOTIFICATION_WHATSAPP_QUEUE) private readonly whatsappQueue: Queue<NotificationWhatsAppJobData>,
     // Optional so the many specs that build this service by hand keep
     // working unchanged; always provided by NotificationsModule.
@@ -192,14 +193,26 @@ export class NotificationsService {
         projectId: input.projectId ?? null,
         priority,
       };
-      // Web Push and native phone push coexist; neither throws, and a failure
-      // in one never blocks the other.
+      // Web Push and native phone push coexist; neither throws, and a failure in one never blocks the other.
+      // Both honour the same lock-screen preview (default: nothing about the notification is shown).
       await Promise.all([
-        webOn ? this.webPush!.sendToUser(companyId, input.userId, payload) : Promise.resolve(0),
-        mobileOn ? this.mobilePush!.sendToUser(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(0),
+        webOn ? this.webPush!.sendToUser(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(0),
+        mobileOn ? this.enqueueMobilePush(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(),
       ]);
     } catch (err) {
       this.logger.warn(`Push notification for user ${input.userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Native phone push runs as a named job on the existing delivery queue, so a provider outage is retried durably
+  // with backoff instead of being lost. If the queue itself is unavailable, one inline attempt is made instead.
+  private async enqueueMobilePush(companyId: string, userId: string, payload: PushNotificationInput, preview: MobilePushPreview): Promise<void> {
+    try {
+      const data: NotificationMobilePushJobData = { companyId, userId, notificationId: payload.id };
+      await this.emailQueue.add(NOTIFICATION_MOBILE_PUSH_JOB_NAME, data);
+    } catch (err) {
+      this.logger.warn(`Mobile push queue unavailable for user ${userId} (${err instanceof Error ? err.message : String(err)}); sending inline.`);
+      await this.mobilePush!.deliver(companyId, userId, payload, preview, 2);
     }
   }
 

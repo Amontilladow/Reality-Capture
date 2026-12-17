@@ -7,7 +7,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
 import { useAuthStore } from '../store/auth.store';
 import { usePushStore } from '../store/push.store';
-import { usePushNotifications } from '../hooks/usePushNotifications';
+import { usePushNotifications, usePushTaps } from '../hooks/usePushNotifications';
 import { openTarget } from '../lib/push/openTarget';
 import { navigationRef } from './ref';
 import { markNotificationRead } from '../lib/notifications.api';
@@ -199,6 +199,8 @@ export function RootNavigator() {
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  usePushTaps();
 
   useEffect(() => {
     registerBackgroundSync().catch(() => {});
