@@ -80,7 +80,7 @@ async function runQueue(): Promise<{ processed: number; succeeded: number; faile
         idempotencyKey: item.id,
         captureType: item.captureType,
         locationId: item.locationId,
-        phase: (item.phase as any) ?? undefined,
+        phase: item.phase ?? undefined,
         title: item.title,
         description: item.description,
         capturedAt: item.capturedAt,

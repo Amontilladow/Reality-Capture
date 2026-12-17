@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { PROJECT_PHASES, type ProjectPhase } from '@engineeringos/types';
 
 export type QueueStatus = 'pending' | 'uploading' | 'uploaded' | 'failed';
 
@@ -7,7 +8,7 @@ export interface QueuedCapture {
   projectId: string;
   locationId: string | null;
   captureType: 'photo_360' | 'photo_standard' | 'video';
-  phase: string | null;
+  phase: ProjectPhase | null;
   title: string | null;
   description: string | null;
   localFileUri: string; // file:// path in the app's document directory
@@ -61,13 +62,19 @@ export function initDatabase() {
   `);
 }
 
+// A phase read back from SQLite; anything not in the current list is dropped
+// rather than sent to the API, which would reject it.
+function toProjectPhase(value: unknown): ProjectPhase | null {
+  return (PROJECT_PHASES as readonly unknown[]).includes(value) ? (value as ProjectPhase) : null;
+}
+
 function rowToQueuedCapture(row: any): QueuedCapture {
   return {
     id: row.id,
     projectId: row.project_id,
     locationId: row.location_id,
     captureType: row.capture_type,
-    phase: row.phase,
+    phase: toProjectPhase(row.phase),
     title: row.title,
     description: row.description,
     localFileUri: row.local_file_uri,
