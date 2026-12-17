@@ -5,7 +5,7 @@ import pytest
 
 from m4adm.models import Metadata, Severity
 from m4adm.validate import Collector
-from m4adm.validate.filename import build_stem, validate_filename, validate_metadata, validate_stem
+from m4adm.validate.sdd_filename import build_stem, validate_filename, validate_metadata, validate_stem
 
 
 def _ids(col):

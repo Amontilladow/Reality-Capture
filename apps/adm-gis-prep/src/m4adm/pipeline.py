@@ -46,7 +46,7 @@ from m4adm.validate.features import (
     associate_and_check_details, index_source_features, check_cross_layer_snapping, check_feature_geometry,
     check_layer_topology, check_services, tobeclipped_handles,
 )
-from m4adm.validate.filename import build_stem, validate_metadata, validate_stem
+from m4adm.validate.sdd_filename import build_stem, validate_metadata, validate_stem
 
 STATUS_READY = "Ready for review"
 STATUS_WARNINGS = "Prepared with warnings"
@@ -81,8 +81,9 @@ def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Mani
     manifest = manifest or load_profile(settings.profile)
     if manifest.profile != settings.profile:
         raise JobInputError(f"manifest profile {manifest.profile!r} does not match job profile {settings.profile!r}")
-    if settings.profile == "bdms_building" and settings.categories != [Category.building]:
-        raise JobInputError("the bdms_building profile takes exactly one category: building (one floor per file)")
+    if len(manifest.all_categories) == 1 and settings.categories != manifest.all_categories:
+        raise JobInputError(f"the {manifest.profile} profile takes exactly one category: "
+                            f"{manifest.all_categories[0]}")
     tol = settings.tolerances or manifest.tolerances
     categories = list(settings.categories)
     source = Path(source).resolve()
@@ -283,7 +284,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
         del records, in_scope, pts
         origin = fres.origin
         target2 = {r.handle: mres.entity_target.get(origin.get(r.handle, r.handle)) for r in records2}
-        is_bdms = manifest.profile == "bdms_building"
+        is_bdms = manifest.is_bdms
         if not is_bdms:
             for cat in categories:
                 stem = build_stem(settings.metadata, manifest.categories[cat].file_token)
@@ -488,7 +489,7 @@ def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifes
 
 
 def _output_stem(manifest: Manifest, settings: JobSettings, token: str) -> str:
-    if manifest.profile == "bdms_building":
+    if manifest.is_bdms:
         stem = bdms.build_bdms_stem(settings.metadata)
         if not bdms.validate_bdms_stem(stem, Collector(manifest)):
             stem = "INVALID-NAME_floor"
@@ -564,7 +565,7 @@ def _append_index(root: Path, entry: dict) -> None:
 
 
 def _limitations(manifest: Manifest) -> list[str]:
-    if manifest.profile == "bdms_building":
+    if manifest.is_bdms:
         return [
             "Output is DXF R2010 (AC1024). DWG output needs AutoCAD or ODA File Converter (not bundled/tested).",
             "The official QC tool (DRM_CPDQC_V2.3.fas) runs only inside AutoCAD and is not emulated; its rules were "

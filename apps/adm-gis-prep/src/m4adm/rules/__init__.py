@@ -19,11 +19,13 @@ from m4adm.models import Category, Evidence, Severity, Tolerances
 
 DEFAULT_SPEC_VERSION = "1.18.2"
 # Profile name -> manifest file. Each profile is a complete, versioned rule set.
+SDD_PROFILE = "sdd_planning"      # ADM SDD Plot/Roads/Services v1.18.2
+BDMS_PROFILE = "bdms_building"    # DRM BDMS 4.1, one building floor per file
 PROFILES = {
-    "sdd_planning": "adm_v1.18.2.yaml",
-    "bdms_building": "drm_bdms_v4.1.yaml",
+    SDD_PROFILE: "adm_v1.18.2.yaml",
+    BDMS_PROFILE: "drm_bdms_v4.1.yaml",
 }
-DEFAULT_PROFILE = "sdd_planning"
+DEFAULT_PROFILE = SDD_PROFILE
 
 
 def rules_dir() -> Path:
@@ -233,6 +235,15 @@ class Manifest(BaseModel):
             return self.rule_index[rule_id]
         except KeyError as exc:  # a check referencing a rule that is not in the manifest is a bug
             raise KeyError(f"rule {rule_id} is not defined in manifest {self.version}") from exc
+
+    @property
+    def is_bdms(self) -> bool:
+        return self.profile == BDMS_PROFILE
+
+    @property
+    def all_categories(self) -> list[Category]:
+        """The categories this profile defines; a profile with a single one needs no category choice."""
+        return [Category(c) for c in self.categories]
 
     def layers_for(self, category: Category) -> list[LayerSpec]:
         return self.categories[category].layers

@@ -27,7 +27,7 @@ from m4adm.jobs import (
 from m4adm.mapping import EXCLUDE
 from m4adm.models import JobSettings
 from m4adm.pipeline import prepare
-from m4adm.rules import PROFILES, load_profile
+from m4adm.rules import BDMS_PROFILE, DEFAULT_PROFILE, PROFILES, load_profile
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]")
@@ -62,7 +62,7 @@ def create_app(workspace: Path) -> FastAPI:
     uploads.mkdir(parents=True, exist_ok=True)
     jobs_root.mkdir(parents=True, exist_ok=True)
     manifests = {name: load_profile(name) for name in PROFILES}
-    manifest = manifests["sdd_planning"]
+    manifest = manifests[DEFAULT_PROFILE]
     app = FastAPI(title="M4 ADM GIS Preparation", docs_url=None, redoc_url=None)
 
     def ctx(request: Request, **kw):
@@ -150,7 +150,7 @@ def create_app(workspace: Path) -> FastAPI:
         tol_coincidence: str = Form(""),
         tol_snap_search: str = Form(""),
         tol_arc_sagitta: str = Form(""),
-        profile: str = Form("sdd_planning"),
+        profile: str = Form(DEFAULT_PROFILE),
         strict: str = Form(""),
         zone_name: str = Form(""),
         sector_number: str = Form(""),
@@ -163,8 +163,8 @@ def create_app(workspace: Path) -> FastAPI:
     ):
         if profile not in manifests:
             return _back(f"Unknown profile {profile!r}.")
-        if profile == "bdms_building":
-            category = ["building"]
+        if len(manifests[profile].all_categories) == 1:
+            category = [c.value for c in manifests[profile].all_categories]
         source = await store_source(drawing, existing)
         if isinstance(source, str):
             return _back(source)
@@ -216,7 +216,7 @@ def create_app(workspace: Path) -> FastAPI:
         job_path = get_job(job_id)
         report = load_report(job_path)
         findings = [f for f in report["findings"] if not sev or f["severity"] == sev]
-        manifest = manifests[report["spec"].get("profile", "sdd_planning")]
+        manifest = manifests[report["spec"].get("profile", DEFAULT_PROFILE)]
         adm_layers = sorted({l.name for c in report["job"]["categories"] for l in manifest.layers_for(c)})
         exports = sorted(p.name for p in (job_path / "export").glob("*.zip")) if (job_path / "export").exists() else []
         return TEMPLATES.TemplateResponse(request, "job.html", ctx(
@@ -285,7 +285,7 @@ def create_app(workspace: Path) -> FastAPI:
         except (ValueError, FileNotFoundError):
             raise HTTPException(404, f"conversion {job_id} not found or not complete") from None
 
-    bdms = manifests["bdms_building"]
+    bdms = manifests[BDMS_PROFILE]
 
     @app.get("/convert", response_class=HTMLResponse)
     def convert_form(request: Request, error: str | None = None):
@@ -375,7 +375,7 @@ def create_app(workspace: Path) -> FastAPI:
         return serve_job_file(conversion_dir(job_id), path, {".html": "text/html", ".svg": "image/svg+xml"})
 
     @app.get("/rules", response_class=HTMLResponse)
-    def rules(request: Request, profile: str = "sdd_planning"):
+    def rules(request: Request, profile: str = DEFAULT_PROFILE):
         if profile not in manifests:
             raise HTTPException(404, "unknown profile")
         return TEMPLATES.TemplateResponse(request, "rules.html", ctx(request, m=manifests[profile],
