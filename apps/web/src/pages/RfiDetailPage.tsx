@@ -6,9 +6,7 @@ import {
   RFI_DISCIPLINE_LABELS, RFI_IMPACT_LEVELS, RFI_IMPACT_LEVEL_LABELS, DRAWING_UPDATE_STATUS_LABELS,
   RFI_DOCUMENT_TYPES, RFI_DOCUMENT_TYPE_LABELS,
   PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
-  RFI_EXTERNAL_ACCESS_ACTIONS, RFI_EXTERNAL_ACCESS_ACTION_LABELS,
   type RfiAttachmentKind, type RfiDocumentType, type ProjectOrganizationSlot, type RfiImpactLevel, type Rfi,
-  type RfiExternalAccessAction,
 } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SaveButton } from '../components/workspace/SaveButton';
@@ -17,8 +15,6 @@ import aMail from 'react-useanimations/lib/mail';
 import aTrash from 'react-useanimations/lib/trash2';
 import aSave from 'react-useanimations/lib/save';
 import aSend from 'react-useanimations/lib/send';
-import aLink from 'react-useanimations/lib/link';
-import aCopy from 'react-useanimations/lib/copy';
 import aHelp from 'react-useanimations/lib/messageSquare';
 import aReply from 'react-useanimations/lib/cornerUpLeft';
 import aNext from 'react-useanimations/lib/arrowRightCircle';
@@ -39,9 +35,7 @@ import {
   getRfiComments, addRfiComment, getRfiAttachments, uploadRfiAttachment, deleteRfiAttachment, deleteRfi,
   type RfiAttachment,
 } from '../lib/rfis.api';
-import {
-  generateRfiExternalAccess, listRfiExternalAccess, revokeRfiExternalAccess,
-} from '../lib/rfi-external-access.api';
+import { RfiExternalAccessPanel } from '../components/rfis/RfiExternalAccessPanel';
 import { getProject, getMembers, getPermissionGrants, getOrganizations, uploadOrganizationLogo } from '../lib/projects.api';
 import { getProjectActivity } from '../lib/audit.api';
 // exceljs (~1 MB) is only needed when a user exports; loaded on demand below.
@@ -56,6 +50,7 @@ import { StatusBadge } from '../components/ui/Badge';
 import { apiErrorMessage, apiDownload } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import { MobileFold } from '../components/ui/MobileFold';
+import { useRfiImpactDraft, rfiImpactDraftToPayload } from '../lib/rfi-impact-draft';
 import { Listbox } from '../components/ui/Listbox';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 import { formatBytes } from '../lib/format';
@@ -75,18 +70,7 @@ export default function RfiDetailPage() {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
 
-  const [questionDraft, setQuestionDraft] = useState('');
   const [answerDraft, setAnswerDraft] = useState('');
-  const [costImpactLevel, setCostImpactLevel] = useState<RfiImpactLevel>('no');
-  const [costImpactAmount, setCostImpactAmount] = useState('');
-  const [costImpactCurrency, setCostImpactCurrency] = useState('');
-  const [costImpactDescription, setCostImpactDescription] = useState('');
-  const [timeImpactLevel, setTimeImpactLevel] = useState<RfiImpactLevel>('no');
-  const [timeImpactDays, setTimeImpactDays] = useState('');
-  const [timeImpactDescription, setTimeImpactDescription] = useState('');
-  const [drawingImpactLevel, setDrawingImpactLevel] = useState<RfiImpactLevel>('no');
-  const [drawingImpactDescription, setDrawingImpactDescription] = useState('');
-  const [drawingUpdateOwnerId, setDrawingUpdateOwnerId] = useState('');
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
   const [clarifyOpen, setClarifyOpen] = useState(false);
   const [clarifyReason, setClarifyReason] = useState('');
@@ -103,11 +87,6 @@ export default function RfiDetailPage() {
   const [closingOrgSlot, setClosingOrgSlot] = useState<ProjectOrganizationSlot | ''>('');
 
   // External access ("send for external response/review"): link generation form.
-  const [extAction, setExtAction] = useState<RfiExternalAccessAction>('respond');
-  const [extSlot, setExtSlot] = useState<ProjectOrganizationSlot>('ldc');
-  const [extEmail, setExtEmail] = useState('');
-  const [extName, setExtName] = useState('');
-  const [extGeneratedUrl, setExtGeneratedUrl] = useState('');
 
   const rfiQuery = useQuery({
     queryKey: ['rfi', projectId, rfiId],
@@ -147,12 +126,6 @@ export default function RfiDetailPage() {
     enabled: Boolean(projectId && rfiId),
   });
 
-  const externalAccessQuery = useQuery({
-    queryKey: ['rfi-external-access', projectId, rfiId],
-    queryFn: () => listRfiExternalAccess(projectId!, rfiId!),
-    enabled: Boolean(projectId && rfiId),
-  });
-
   // Same queryKey OrganizationSlotRow uses below: react-query shares the
   // one cached fetch between the two subscribers, so this doesn't add a
   // second network request. Needed here (not just inside OrganizationSlotRow)
@@ -176,21 +149,11 @@ export default function RfiDetailPage() {
   });
 
   const rfi = rfiQuery.data;
+  const { draft, setField } = useRfiImpactDraft(rfi);
 
   useEffect(() => {
     if (rfi) {
-      setQuestionDraft(rfi.question ?? '');
       setAnswerDraft(rfi.answer ?? '');
-      setCostImpactLevel(rfi.costImpactLevel);
-      setCostImpactAmount(rfi.costImpactAmount != null ? String(rfi.costImpactAmount) : '');
-      setCostImpactCurrency(rfi.costImpactCurrency ?? '');
-      setCostImpactDescription(rfi.costImpactDescription ?? '');
-      setTimeImpactLevel(rfi.timeImpactLevel);
-      setTimeImpactDays(rfi.timeImpactDays != null ? String(rfi.timeImpactDays) : '');
-      setTimeImpactDescription(rfi.timeImpactDescription ?? '');
-      setDrawingImpactLevel(rfi.drawingImpactLevel ?? 'no');
-      setDrawingImpactDescription(rfi.drawingImpactDescription ?? '');
-      setDrawingUpdateOwnerId(rfi.drawingUpdateOwnerId ?? '');
     }
   }, [rfi]);
 
@@ -210,19 +173,7 @@ export default function RfiDetailPage() {
   // canEditQuery gate and there's no reason to force two separate saves
   // for what's conceptually one editable record.
   const saveDraftMutation = useMutation({
-    mutationFn: () => updateRfi(projectId!, rfiId!, {
-      question: questionDraft,
-      costImpactLevel,
-      costImpactAmount: costImpactAmount.trim() ? Number(costImpactAmount) : undefined,
-      costImpactCurrency: costImpactCurrency.trim() || undefined,
-      costImpactDescription: costImpactDescription.trim() || undefined,
-      timeImpactLevel,
-      timeImpactDays: timeImpactDays.trim() ? Number(timeImpactDays) : undefined,
-      timeImpactDescription: timeImpactDescription.trim() || undefined,
-      drawingImpactLevel,
-      drawingImpactDescription: drawingImpactDescription.trim() || undefined,
-      drawingUpdateOwnerId: drawingImpactLevel !== 'no' ? drawingUpdateOwnerId || undefined : undefined,
-    }),
+    mutationFn: () => updateRfi(projectId!, rfiId!, rfiImpactDraftToPayload(draft)),
     onSuccess: invalidateAll,
   });
 
@@ -294,24 +245,6 @@ export default function RfiDetailPage() {
       setReviewRejectComment('');
       invalidateAll();
     },
-  });
-
-  const generateExternalAccessMutation = useMutation({
-    mutationFn: () => generateRfiExternalAccess(projectId!, rfiId!, {
-      organizationSlot: extSlot,
-      action: extAction,
-      recipientEmail: extEmail.trim(),
-      recipientName: extName.trim() || undefined,
-    }),
-    onSuccess: (result) => {
-      setExtGeneratedUrl(result.externalUrl);
-      queryClient.invalidateQueries({ queryKey: ['rfi-external-access', projectId, rfiId] });
-    },
-  });
-
-  const revokeExternalAccessMutation = useMutation({
-    mutationFn: (accessId: string) => revokeRfiExternalAccess(projectId!, rfiId!, accessId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rfi-external-access', projectId, rfiId] }),
   });
 
   const commentMutation = useMutation({
@@ -639,43 +572,43 @@ export default function RfiDetailPage() {
               <>
                 <ImpactEditor
                   title="Cost impact"
-                  level={costImpactLevel}
-                  onLevelChange={setCostImpactLevel}
-                  amount={costImpactAmount}
-                  onAmountChange={setCostImpactAmount}
-                  currency={costImpactCurrency}
-                  onCurrencyChange={setCostImpactCurrency}
-                  description={costImpactDescription}
-                  onDescriptionChange={setCostImpactDescription}
+                  level={draft.costImpactLevel}
+                  onLevelChange={(value) => setField('costImpactLevel', value)}
+                  amount={draft.costImpactAmount}
+                  onAmountChange={(value) => setField('costImpactAmount', value)}
+                  currency={draft.costImpactCurrency}
+                  onCurrencyChange={(value) => setField('costImpactCurrency', value)}
+                  description={draft.costImpactDescription}
+                  onDescriptionChange={(value) => setField('costImpactDescription', value)}
                 />
                 <ImpactEditor
                   title="Time impact"
-                  level={timeImpactLevel}
-                  onLevelChange={setTimeImpactLevel}
-                  days={timeImpactDays}
-                  onDaysChange={setTimeImpactDays}
-                  description={timeImpactDescription}
-                  onDescriptionChange={setTimeImpactDescription}
+                  level={draft.timeImpactLevel}
+                  onLevelChange={(value) => setField('timeImpactLevel', value)}
+                  days={draft.timeImpactDays}
+                  onDaysChange={(value) => setField('timeImpactDays', value)}
+                  description={draft.timeImpactDescription}
+                  onDescriptionChange={(value) => setField('timeImpactDescription', value)}
                 />
                 <div>
                   <ImpactEditor
                     title="Drawing/model updated"
-                    level={drawingImpactLevel}
-                    onLevelChange={setDrawingImpactLevel}
-                    description={drawingImpactDescription}
-                    onDescriptionChange={setDrawingImpactDescription}
+                    level={draft.drawingImpactLevel}
+                    onLevelChange={(value) => setField('drawingImpactLevel', value)}
+                    description={draft.drawingImpactDescription}
+                    onDescriptionChange={(value) => setField('drawingImpactDescription', value)}
                     labels={DRAWING_UPDATE_STATUS_LABELS}
                   />
                   {/* Only meaningfully shown once level isn't 'no', per the
                       ticket; defaults to whoever assigned_to is already set
                       to the first time impact is raised, editable from there. */}
-                  {drawingImpactLevel !== 'no' && (
+                  {draft.drawingImpactLevel !== 'no' && (
                     <div className="mt-2">
                       <div className="text-xs text-ink-500 mb-2">Drawing update owner</div>
                       <Listbox aria-label="Drawing update owner"
                         className="field-input !py-2 text-xs w-full"
-                        value={drawingUpdateOwnerId}
-                        onChange={(e) => setDrawingUpdateOwnerId(e.target.value)}
+                        value={draft.drawingUpdateOwnerId}
+                        onChange={(e) => setField('drawingUpdateOwnerId', e.target.value)}
                       >
                         <option value="">Unassigned</option>
                         {(membersQuery.data ?? []).map((m) => (
@@ -741,8 +674,8 @@ export default function RfiDetailPage() {
             )}
           </div>
           <RichTextEditor
-            value={questionDraft}
-            onChange={setQuestionDraft}
+            value={draft.question}
+            onChange={(value) => setField('question', value)}
             readOnly={!canEditQuery}
             placeholder="Describe the question that needs a formal answer…"
           />
@@ -862,127 +795,7 @@ export default function RfiDetailPage() {
             uses (real transactional delivery is out of scope). */}
         {canManageExternalAccess && (
           <MobileFold title="External access" summary="Share this RFI with someone outside the platform">
-          <section className="panel tick-frame p-6 space-y-4">
-            <div className="field-label !mb-0">External access</div>
-            <p className="text-xs text-ink-500">
-              Generate a link for a stakeholder with no M4OS account (e.g. the Lead Design
-              Consultant, PMC, or Client) to respond to, review, or comment on this one RFI.
-            </p>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Action</div>
-                <Listbox aria-label="External access action"
-                  className="field-input !py-2 text-xs"
-                  value={extAction}
-                  onChange={(e) => {
-                    const action = e.target.value as RfiExternalAccessAction;
-                    setExtAction(action);
-                    setExtSlot(action === 'review' ? 'client' : 'ldc');
-                  }}
-                >
-                  {RFI_EXTERNAL_ACCESS_ACTIONS.map((a) => (
-                    <option key={a} value={a}>{RFI_EXTERNAL_ACCESS_ACTION_LABELS[a]}</option>
-                  ))}
-                </Listbox>
-              </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Organization</div>
-                <Listbox aria-label="Organization slot"
-                  className="field-input !py-2 text-xs"
-                  value={extSlot}
-                  onChange={(e) => {
-                    const slot = e.target.value as ProjectOrganizationSlot;
-                    setExtSlot(slot);
-                    const org = (organizationsQuery.data ?? []).find((o) => o.slot === slot);
-                    setExtEmail(org?.contactEmail ?? '');
-                    setExtName(org?.contactName ?? '');
-                  }}
-                >
-                  {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
-                  ))}
-                </Listbox>
-              </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Recipient email</div>
-                <input
-                  type="email"
-                  className="field-input !py-2 text-xs"
-                  placeholder="name@company.com"
-                  value={extEmail}
-                  onChange={(e) => setExtEmail(e.target.value)}
-                />
-              </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Recipient name (optional)</div>
-                <input
-                  className="field-input !py-2 text-xs"
-                  placeholder="Jane Doe"
-                  value={extName}
-                  onChange={(e) => setExtName(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <AnimatedButton animation={aLink}
-              onClick={() => generateExternalAccessMutation.mutate()}
-              disabled={!extEmail.trim() || generateExternalAccessMutation.isPending}
-              className="btn-primary !px-4 !py-2 "
-            >
-              {generateExternalAccessMutation.isPending ? 'Generating…' : 'Generate link'}
-            </AnimatedButton>
-            {generateExternalAccessMutation.isError && (
-              <p className="field-error">{apiErrorMessage(generateExternalAccessMutation.error)}</p>
-            )}
-            {extGeneratedUrl && (
-              <div className="flex items-center gap-2">
-                <input readOnly className="field-input !py-2 text-xs font-mono" value={extGeneratedUrl} onFocus={(e) => e.target.select()} />
-                <AnimatedButton animation={aCopy}
-                  onClick={() => navigator.clipboard.writeText(extGeneratedUrl)}
-                  className="btn-secondary !px-4 !py-2 shrink-0"
-                >
-                  Copy
-                </AnimatedButton>
-              </div>
-            )}
-            {extGeneratedUrl && (
-              <p className="text-xs text-ink-500">
-                No email is sent automatically. Copy this link and paste it into an email or message to the recipient.
-              </p>
-            )}
-
-            <div className="pt-2 border-t border-base-600 space-y-2">
-              {(externalAccessQuery.data ?? []).length === 0 && (
-                <p className="text-xs text-ink-500">No external access links generated yet.</p>
-              )}
-              {(externalAccessQuery.data ?? []).map((a) => {
-                const isRevoked = Boolean(a.revokedAt);
-                const isExpired = !isRevoked && new Date(a.expiresAt) <= new Date();
-                const statusLabel = isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Active';
-                const statusClass = isRevoked || isExpired ? 'bg-base-700 text-ink-500' : 'bg-ok/15 text-ok';
-                return (
-                  <div key={a.id} className="flex items-center gap-2 text-xs flex-wrap bg-base-700/40 rounded px-4 py-2">
-                    <span className={`badge ${statusClass}`}>{statusLabel}</span>
-                    <span className="badge bg-base-600 text-ink-500">{PROJECT_ORGANIZATION_SLOT_LABELS[a.organizationSlot]}</span>
-                    <span className="text-ink-300">{RFI_EXTERNAL_ACCESS_ACTION_LABELS[a.action]}</span>
-                    <span className="text-ink-500">{a.recipientEmail}</span>
-                    <span className="ml-auto text-ink-500">Expires {formatDateTime(a.expiresAt)}</span>
-                    {!isRevoked && !isExpired && (
-                      <button
-                        onClick={() => revokeExternalAccessMutation.mutate(a.id)}
-                        disabled={revokeExternalAccessMutation.isPending}
-                        className="text-danger hover:text-danger/80"
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              {revokeExternalAccessMutation.isError && <p className="field-error">{apiErrorMessage(revokeExternalAccessMutation.error)}</p>}
-            </div>
-          </section>
+          <RfiExternalAccessPanel projectId={projectId!} rfiId={rfiId!} organizations={organizationsQuery.data ?? []} />
           </MobileFold>
         )}
 
