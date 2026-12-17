@@ -17,6 +17,7 @@ import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { JwtPayload, AuthenticatedUser } from '@engineeringos/types';
+import { isAllowedSocketOrigin } from '../../config/allowed-origins';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 // NOTE (scaling): single-instance deployment only. Socket.io rooms live in
@@ -26,14 +27,6 @@ import { errorMessage } from '../../common/exceptions/error-message';
 // matches current deployment shape, but if the API is ever scaled out
 // behind a load balancer, a socket.io-redis (or similar) adapter is
 // required for chat:message broadcasts to reach every connected client.
-
-// Same allow-list as the REST API's CORS (main.ts). Read per handshake, not
-// at decoration time, so it sees ALLOWED_ORIGINS however it was loaded.
-function isAllowedOrigin(origin: string | undefined): boolean {
-  if (!origin) return true; // non-browser clients (mobile app) send no Origin
-  const allowed = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173').split(',').map(o => o.trim());
-  return allowed.includes(origin);
-}
 
 // Stored on client.data alongside the user, so every event can re-check
 // the session; a socket outlives the access token it connected with.
@@ -45,7 +38,7 @@ interface ChatSocketSession {
 
 @Injectable()
 @WebSocketGateway({
-  cors: { origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, isAllowedOrigin(origin)), credentials: true },
+  cors: { origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, isAllowedSocketOrigin(origin)), credentials: true },
   namespace: '/chat',
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit {

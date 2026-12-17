@@ -152,7 +152,7 @@ export class SubscriptionService {
 
   private assertAllowedReturnUrl(returnUrl: string): void {
     const allowedOrigins = new Set(
-      [this.config.get<string>('app.frontendUrl'), ...this.config.get<string>('ALLOWED_ORIGINS', '').split(',')]
+      [this.config.get<string>('app.frontendUrl'), ...(this.config.get<string[]>('app.allowedOrigins') ?? [])]
         .map(o => o?.trim())
         .filter((o): o is string => !!o)
         .map(o => { try { return new URL(o).origin; } catch { return null; } })

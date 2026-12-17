@@ -1,5 +1,6 @@
 // apps/api/src/config/app.config.ts
 import { registerAs } from '@nestjs/config';
+import { parseAllowedOrigins } from './allowed-origins';
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -38,7 +39,7 @@ export function rolloutMode<T extends string>(envVar: string, allowed: readonly 
 export default registerAs('app', () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: parseInt(process.env.PORT ?? '3000', 10),
-  allowedOrigins: process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173',
+  allowedOrigins: parseAllowedOrigins(),
   apiUrl: process.env.API_URL ?? 'http://localhost:3000',
   frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
   aiServiceUrl: process.env.AI_SERVICE_URL ?? 'http://localhost:8001',

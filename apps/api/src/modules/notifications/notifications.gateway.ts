@@ -5,6 +5,7 @@ import type { Server, Socket } from 'socket.io';
 import { DatabaseService } from '../../database/database.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import type { JwtPayload } from '@engineeringos/types';
+import { isAllowedSocketOrigin } from '../../config/allowed-origins';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 // Master spec section 4/8: "real-time notifications... without requiring a
@@ -19,15 +20,10 @@ import { errorMessage } from '../../common/exceptions/error-message';
 // after the DB write; a client with no open socket simply never gets the
 // event and falls back to the existing 30s poll, so a dropped/missed push
 // is never a lost notification, only a delayed one.
-function isAllowedOrigin(origin: string | undefined): boolean {
-  if (!origin) return true;
-  const allowed = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173').split(',').map(o => o.trim());
-  return allowed.includes(origin);
-}
 
 @Injectable()
 @WebSocketGateway({
-  cors: { origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, isAllowedOrigin(origin)), credentials: true },
+  cors: { origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, isAllowedSocketOrigin(origin)), credentials: true },
   namespace: '/notifications',
 })
 export class NotificationsGateway implements OnGatewayConnection {
