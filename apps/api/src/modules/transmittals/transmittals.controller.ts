@@ -8,6 +8,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('transmittals')
 @ApiBearerAuth()
@@ -32,7 +33,7 @@ export class TransmittalsController {
     @Query() query: PaginationQuery & { status?: string; purpose?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')

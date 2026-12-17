@@ -53,7 +53,7 @@ export class CapturesController {
     @Query() query: PaginationQuery & { locationId?: string; levelId?: string; buildingId?: string; phase?: string; captureType?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get(':id')
@@ -124,6 +124,7 @@ export class CapturesController {
 
 // Mobile sync endpoint: separate controller path (not under /projects/:id)
 import { Controller as Ctrl2 } from '@nestjs/common';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('captures')
 @ApiBearerAuth()

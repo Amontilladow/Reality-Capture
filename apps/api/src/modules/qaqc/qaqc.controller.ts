@@ -14,6 +14,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireExactRoles } from '../../common/decorators/require-exact-roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { QAQC_ISSUE_OR_RESPOND_ROLES, QAQC_ANY_CONFIRM_ROLES } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 // Role lists per §2 of the brief; membership checks (RequireExactRoles),
 // never @Roles()'s weight threshold. See exact-roles.guard.ts's own
@@ -81,7 +82,7 @@ export class QaqcController {
     @Query() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')

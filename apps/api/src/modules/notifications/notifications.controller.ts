@@ -11,6 +11,7 @@ import { NotFoundException } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('notifications')
 @ApiBearerAuth()
@@ -28,11 +29,7 @@ export class NotificationsController {
     @Query() query: PaginationQuery & { unreadOnly?: boolean; category?: string; search?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, u.id, query);
-    return {
-      data: result.data,
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result);
   }
 
   @Get('unread-count')
@@ -134,11 +131,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Admin: list this company’s email notification delivery log' })
   async listEmailDeliveries(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.svc.listEmailDeliveries(u.companyId, query);
-    return {
-      data: result.data,
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result);
   }
 
   @Get('admin/whatsapp-deliveries')
@@ -146,10 +139,6 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Admin: list this company’s WhatsApp notification delivery log' })
   async listWhatsAppDeliveries(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.svc.listWhatsAppDeliveries(u.companyId, query);
-    return {
-      data: result.data,
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result);
   }
 }

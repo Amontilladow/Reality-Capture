@@ -18,6 +18,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser, PaginationQuery, ProjectPermission } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('projects')
 @ApiBearerAuth()
@@ -29,7 +30,7 @@ export class ProjectsController {
   @ApiOperation({ summary: 'List all projects for the company' })
   async findAll(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.projects.findAll(u.companyId, query, { userId: u.id, companyRole: u.companyRole });
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Post()

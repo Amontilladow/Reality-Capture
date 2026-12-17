@@ -58,7 +58,7 @@ export class IssuesController {
     @Query() query: PaginationQuery & { status?: string; priority?: string; overdue?: boolean; myIssues?: boolean },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, { ...query, userId: u.id });
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')
@@ -110,7 +110,7 @@ export class IssuesController {
   @ApiOperation({ summary: 'List sent reminders, most recent first' })
   async listReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query() query: PaginationQuery) {
     const result = await this.svc.listReminders(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Post('reminders/broadcast')
@@ -353,6 +353,7 @@ export class ElementIssuesController {
 // resourceType/resourceId (no projectId), so this is what resolves a
 // notification into a real "/projects/:projectId/issues" link.
 import { Controller as Ctrl3 } from '@nestjs/common';
+import { paginatedResponse } from '../../common/http/paginated-response';
 @ApiTags('issues')
 @ApiBearerAuth()
 @Ctrl3('issues')

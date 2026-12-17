@@ -12,6 +12,7 @@ import { RequireFeature } from '../../common/decorators/require-feature.decorato
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('bim')
 @ApiBearerAuth()
@@ -108,7 +109,7 @@ export class BimController {
     @Query() query: PaginationQuery & { modelId?: string; ifcType?: string; levelId?: string },
   ) {
     const result = await this.svc.getElements(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('elements/:eid')

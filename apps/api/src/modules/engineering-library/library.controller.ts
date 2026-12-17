@@ -10,6 +10,7 @@ import {
   AddLibraryVersionDto, CreateLibraryCategoryDto, LibraryUploadUrlDto, ListLibraryQueryDto,
   RegisterLibraryDocumentDto, UpdateLibraryDocumentDto,
 } from './dto/library.dto';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 // Engineering Library. Team routes are open to authorized project team members (checked in LibraryService and
 // again by tenant RLS). Routes marked @PlatformOwnerOnly() are exclusive to the verified Platform Owner: no
@@ -47,7 +48,7 @@ export class LibraryController {
   @Get('documents')
   async list(@CurrentUser() u: AuthenticatedUser, @Query() q: ListLibraryQueryDto) {
     const r = await this.svc.list(u, q, await this.owner.isPlatformOwner(u));
-    return { data: r.data, meta: { page: r.page, perPage: r.perPage, total: r.total, totalPages: r.totalPages }, error: null };
+    return paginatedResponse(r);
   }
 
   @Get('documents/:id')

@@ -6,6 +6,7 @@ import { ApiKeyAuthGuard } from '../../common/guards/api-key-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentApiKey, type ApiKeyContext } from '../../common/decorators/current-api-key.decorator';
 import type { PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 // Read-only, API-key-authenticated surface for external integrations (F3).
 // @Public() so the global JwtAuthGuard/TenancyGuard/RolesGuard/
@@ -27,7 +28,7 @@ export class PublicApiController {
     // Phase 2: a scoped key sees only its own projects; a legacy key is governed by API_KEY_PROJECT_SCOPE_MODE.
     const allowed = await this.scope.allowedProjectIds(key, 'GET /public-api/projects');
     const result = await this.svc.listProjects(key.companyId, query, allowed);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('projects/:projectId/captures')
@@ -35,7 +36,7 @@ export class PublicApiController {
   async listCaptures(@CurrentApiKey() key: ApiKeyContext, @Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PaginationQuery) {
     await this.scope.assertProjectAllowed(key, projectId, 'GET /public-api/projects/:projectId/captures');
     const result = await this.svc.listCaptures(key.companyId, projectId, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('projects/:projectId/issues')
@@ -43,7 +44,7 @@ export class PublicApiController {
   async listIssues(@CurrentApiKey() key: ApiKeyContext, @Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PaginationQuery) {
     await this.scope.assertProjectAllowed(key, projectId, 'GET /public-api/projects/:projectId/issues');
     const result = await this.svc.listIssues(key.companyId, projectId, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('projects/:projectId/progress')

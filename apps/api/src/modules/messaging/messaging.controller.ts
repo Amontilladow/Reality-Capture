@@ -6,6 +6,7 @@ import { CreateMessageDto } from './dto/create-message.dto';
 import { ReplyMessageDto } from './dto/reply-message.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('messages')
 @ApiBearerAuth()
@@ -20,22 +21,14 @@ export class MessagingController {
   @ApiOperation({ summary: 'List threads where the current user is a recipient (one row per thread)' })
   async inbox(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.svc.getInbox(u.companyId, u.id, query);
-    return {
-      data: result.data,
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result);
   }
 
   @Get('sent')
   @ApiOperation({ summary: 'List threads the current user started (one row per thread)' })
   async sent(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.svc.getSent(u.companyId, u.id, query);
-    return {
-      data: result.data,
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result);
   }
 
   @Get('unread-count')

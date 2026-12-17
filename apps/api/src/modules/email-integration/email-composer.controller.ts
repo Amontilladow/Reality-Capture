@@ -5,6 +5,7 @@ import { SendEmailDto } from './dto/send-email.dto';
 import { EmailAttachmentUploadUrlDto } from './dto/email-attachment-upload-url.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('email-messages')
 @ApiBearerAuth()
@@ -26,7 +27,7 @@ export class EmailComposerController {
     @Query() query: PaginationQuery & { relatedRecordType?: string; relatedRecordId?: string },
   ) {
     const result = await this.svc.listMessages(u.companyId, u.id, u.companyRole, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Post()

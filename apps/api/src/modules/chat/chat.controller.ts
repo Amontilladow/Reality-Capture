@@ -4,6 +4,7 @@ import { ChatService } from './chat.service';
 import { MarkChatReadDto } from './dto/mark-chat-read.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 // ── Project channel history ────────────────────────────────────────────────
 // Nested under projects/:projectId/chat, matching how other project-scoped
@@ -22,11 +23,7 @@ export class ProjectChatController {
     @Query() query: PaginationQuery,
   ) {
     const result = await this.svc.getProjectChannelHistory(u.companyId, u.id, u.companyRole, projectId, query);
-    return {
-      data: result.data,
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result);
   }
 }
 
@@ -63,11 +60,7 @@ export class ChatController {
     // totalPages) every paginated endpoint in this codebase returns, with no
     // room for extra business fields; the frontend chat.api.ts client was
     // already built against this exact { channelId, messages } data shape.
-    return {
-      data: { channelId: result.channelId, messages: result.data },
-      meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages },
-      error: null,
-    };
+    return paginatedResponse(result, { channelId: result.channelId, messages: result.data });
   }
 
   @Patch('read')

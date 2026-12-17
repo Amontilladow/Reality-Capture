@@ -9,6 +9,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -20,7 +21,7 @@ export class UsersController {
   @ApiOperation({ summary: 'List all users in the company' })
   async findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.users.findAll(user.companyId, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get(':id')

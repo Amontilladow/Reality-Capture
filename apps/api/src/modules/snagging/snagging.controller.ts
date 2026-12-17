@@ -14,6 +14,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('snagging')
 @ApiBearerAuth()
@@ -41,7 +42,7 @@ export class SnaggingController {
     @Query() query: PaginationQuery & { status?: string; priority?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')

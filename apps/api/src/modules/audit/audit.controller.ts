@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AllProjectsRoleGuard } from '../../common/guards/all-projects-role.guard';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('audit')
 @ApiBearerAuth()
@@ -72,6 +73,5 @@ export class AuditController {
 // Same list envelope as every other paginated endpoint: total and totalPages
 // from the COUNT(*) OVER() column, which is then dropped from each row.
 function listEnvelope<T extends { fullCount?: unknown }>(p: { data: T[]; page: number; perPage: number; total: number; totalPages: number }) {
-  const data = p.data.map(({ fullCount: _fullCount, ...row }) => row);
-  return { data, meta: { page: p.page, perPage: p.perPage, total: p.total, totalPages: p.totalPages }, error: null };
+  return paginatedResponse(p, p.data.map(({ fullCount: _fullCount, ...row }) => row));
 }
