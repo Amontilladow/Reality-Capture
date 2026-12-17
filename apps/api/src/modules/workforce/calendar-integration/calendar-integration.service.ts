@@ -328,6 +328,16 @@ export class CalendarIntegrationService {
 
   // 60s safety margin against a token expiring mid-request rather than
   // racing the exact expiry instant.
+  /** Every provider with whether this deployment offers it and the caller's connection status. */
+  async listConnections(companyId: string, userId: string) {
+    const configured = this.configuredProviders();
+    return Promise.all(CALENDAR_PROVIDERS.map(async (provider) => ({
+      provider,
+      configured: configured[provider],
+      ...(await this.getStatus(companyId, userId, provider)),
+    })));
+  }
+
   private async ensureFreshAccessToken(companyId: string, integration: IntegrationRow, provider: CalendarProvider = 'google_calendar'): Promise<string> {
     const expiresAt = new Date(integration.tokenExpiresAt);
     if (expiresAt.getTime() > Date.now() + 60_000) {
