@@ -1,4 +1,5 @@
 import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { insertedColumns } from '../../test-utils/sql-columns';
 import { IssuesService } from './issues.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { DatabaseService } from '../../database/database.service';
@@ -299,10 +300,9 @@ describe('IssuesService view-state / screenshot behavior', () => {
 
       const activityCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
       expect(activityCall).toBeDefined();
-      // values = [issueId, companyId, activityType, content, fromValue, toValue, captureId, userId]
-      expect(activityCall!.values[2]).toBe('forward');
-      expect(activityCall!.values[4]).toBe('user-1');
-      expect(activityCall!.values[5]).toBe('user-new');
+      expect(insertedColumns(activityCall!).activity_type).toBe('forward');
+      expect(insertedColumns(activityCall!).from_value).toBe('user-1');
+      expect(insertedColumns(activityCall!).to_value).toBe('user-new');
 
       expect(notifications.create).toHaveBeenCalledWith('company-1', expect.objectContaining({
         userId: 'user-new', type: 'issue_assigned',
@@ -430,10 +430,9 @@ describe('IssuesService view-state / screenshot behavior', () => {
       const updateCall = calls.find(c => c.text.includes('UPDATE issues SET') && c.text.includes('closed_by'));
       expect(updateCall).toBeDefined();
       const activityCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
-      expect(activityCall!.values[2]).toBe('status_change');
-      expect(activityCall!.values[5]).toBe('closed');
-      // AddActivityDto field order: activityType, content, fromValue, toValue, captureId
-      expect(activityCall!.values[6]).toBe('capture-1');
+      expect(insertedColumns(activityCall!).activity_type).toBe('status_change');
+      expect(insertedColumns(activityCall!).to_value).toBe('closed');
+      expect(insertedColumns(activityCall!).capture_id).toBe('capture-1');
     });
 
     it("rejects closing when the caller is not a permitted approver, even when they created the issue -- self-closing one's own work is no longer allowed", async () => {
@@ -623,9 +622,9 @@ describe('IssuesService view-state / screenshot behavior', () => {
 
       expect(result.status).toBe('reopened');
       const activityCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
-      expect(activityCall!.values[2]).toBe('status_force');
-      expect(activityCall!.values[4]).toBe('closed');    // fromValue
-      expect(activityCall!.values[5]).toBe('reopened');  // toValue
+      expect(insertedColumns(activityCall!).activity_type).toBe('status_force');
+      expect(insertedColumns(activityCall!).from_value).toBe('closed');
+      expect(insertedColumns(activityCall!).to_value).toBe('reopened');
     });
 
     it('rejects forcing status to closed when no evidence capture has been attached (F5)', async () => {
@@ -674,7 +673,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       const result = await svc.forceStatus('company-1', 'project-1', 'issue-1', 'user-admin', { status: 'closed' });
       expect(result.status).toBe('closed');
       const activityCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
-      expect(activityCall!.values[6]).toBe('capture-5'); // captureId
+      expect(insertedColumns(activityCall!).capture_id).toBe('capture-5');
     });
   });
 

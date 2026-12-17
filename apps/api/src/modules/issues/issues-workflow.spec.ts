@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { insertedColumns } from '../../test-utils/sql-columns';
 import { IssuesService } from './issues.service';
 import { ISSUE_OPERATIONAL_CLOSE_ROLES, categoryCan, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import type { DatabaseService } from '../../database/database.service';
@@ -53,19 +54,19 @@ describe('Issue workflow', () => {
     it('moves to under_review and logs when the assignee opens it', async () => {
       const { svc, calls } = opened('open');
       expect(await svc.markOpenedByAssignee('c', 'p', 'i1', 'assignee')).toBe(true);
-      expect(activities(calls).map(c => c.values[2])).toEqual(['first_opened', 'status_change']);
+      expect(activities(calls).map(c => insertedColumns(c).activity_type)).toEqual(['first_opened', 'status_change']);
     });
     it('records the status the issue actually left, not always "open"', async () => {
       const { svc, calls } = opened('assigned');
       await svc.markOpenedByAssignee('c', 'p', 'i1', 'assignee');
-      const change = activities(calls).find(c => c.values[2] === 'status_change')!;
+      const change = activities(calls).find(c => insertedColumns(c).activity_type === 'status_change')!;
       expect(change.values).toContain('assigned');
       expect(change.values).not.toContain('open');
     });
     it('does not log first_opened again for a reopened issue', async () => {
       const { svc, calls } = opened('reopened');
       await svc.markOpenedByAssignee('c', 'p', 'i1', 'assignee');
-      expect(activities(calls).map(c => c.values[2])).toEqual(['status_change']);
+      expect(activities(calls).map(c => insertedColumns(c).activity_type)).toEqual(['status_change']);
       expect(activities(calls)[0].values).toContain('reopened');
     });
     it('does nothing (no logs) when the conditional update matches no row, e.g. non-assignee or refresh', async () => {
