@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
+import { apiErrorMessage } from '../../lib/api';
 import { getProject } from '../../lib/projects.api';
 import { listUsers, type CompanyUser } from '../../lib/users.api';
 import {
@@ -49,6 +50,10 @@ export function ChatWidget() {
   const [activeChannel, setActiveChannel] = useState<ActiveChannel | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
+  // Incremented on every openChannel(); a history response that resolves after
+  // the user moved to another channel is discarded instead of overwriting it.
+  const openRequestRef = useRef(0);
   const [draft, setDraft] = useState('');
 
   const activeChannelRef = useRef<ActiveChannel | null>(null);
@@ -148,19 +153,25 @@ export function ChatWidget() {
     channel: ActiveChannel,
     loadMessages: () => Promise<{ channelId: string; messages: ChatMessage[] }>,
   ) {
+    const request = ++openRequestRef.current;
     setDirectoryOpen(false);
     setActiveChannel(channel);
     setView('conversation');
     setMessages([]);
+    setMessagesError(null);
     setMessagesLoading(true);
-    let resolvedChannelId = channel.channelId;
+    let resolvedChannelId: string;
     try {
       const { channelId, messages } = await loadMessages();
+      if (request !== openRequestRef.current) return; // superseded by a later openChannel()
       resolvedChannelId = channelId;
       setActiveChannel((current) => (current ? { ...current, channelId } : current));
       setMessages(messages);
+    } catch (err) {
+      if (request === openRequestRef.current) setMessagesError(apiErrorMessage(err));
+      return;
     } finally {
-      setMessagesLoading(false);
+      if (request === openRequestRef.current) setMessagesLoading(false);
     }
     // Fire right after history load resolves, for both channel kinds, so
     // the room is always fresh; including a DM channel created moments
@@ -203,6 +214,7 @@ export function ChatWidget() {
   }
 
   function backToList() {
+    openRequestRef.current++; // drop any history load still in flight
     setView('list');
     setActiveChannel(null);
     setMessages([]);
@@ -314,7 +326,8 @@ export function ChatWidget() {
             <>
               <div className="overflow-y-auto flex-1 px-4 py-2 space-y-2">
                 {messagesLoading && <p className="text-sm text-ink-500 py-4 text-center">Loading messages…</p>}
-                {!messagesLoading && messages.length === 0 && (
+                {messagesError && <p role="alert" className="text-sm text-danger py-4 text-center">Could not load messages: {messagesError}</p>}
+                {!messagesLoading && !messagesError && messages.length === 0 && (
                   <p className="text-sm text-ink-500 py-4 text-center">No messages yet. Say hello.</p>
                 )}
                 {messages.map((m) => {
