@@ -1,6 +1,6 @@
 import axios from 'axios';
 import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy } from '@engineeringos/types';
-import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete } from './client';
+import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete, type MessageResponse } from './client';
 
 export function listProjects(query?: PaginationQuery) {
   return apiGetWithMeta<Project[]>('/projects', { params: query });
@@ -225,7 +225,7 @@ export function addMember(projectId: string, payload: { userId: string; role: st
 }
 
 export function removeMember(projectId: string, userId: string) {
-  return apiDelete<void>(`/projects/${projectId}/members/${userId}`);
+  return apiDelete<MessageResponse>(`/projects/${projectId}/members/${userId}`);
 }
 
 export interface PermissionGrant {
@@ -249,7 +249,7 @@ export function grantPermission(projectId: string, payload: { userId: string; pe
 }
 
 export function revokePermission(projectId: string, userId: string, permission: string) {
-  return apiDelete<void>(`/projects/${projectId}/permission-grants/${userId}/${permission}`);
+  return apiDelete<MessageResponse>(`/projects/${projectId}/permission-grants/${userId}/${permission}`);
 }
 
 // Invite a person and, in the same action, record which party they represent on this project. The slot is a

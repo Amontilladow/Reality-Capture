@@ -1,4 +1,4 @@
-import { apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
+import { apiGetWithMeta, apiPost, apiPatch, apiDelete, type MessageResponse } from './client';
 
 export interface CompanyUser {
   id: string;
@@ -41,11 +41,11 @@ export function approveUserRole(userId: string, companyRole: string) {
 // Soft delete: sets is_active = false and revokes sessions server-side.
 // Also frees the seat: subscription seat counting only counts is_active users.
 export function deactivateUser(userId: string) {
-  return apiDelete<void>(`/users/${userId}`);
+  return apiDelete<MessageResponse>(`/users/${userId}`);
 }
 
 export function cancelInvitation(userId: string) {
-  return apiDelete<void>(`/users/${userId}/invitation`);
+  return apiDelete<MessageResponse>(`/users/${userId}/invitation`);
 }
 
 export interface AdminResetPasswordResult {

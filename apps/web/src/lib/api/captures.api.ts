@@ -3,7 +3,7 @@ import type {
   UploadUrlRequest, UploadUrlResponse, RegisterCaptureDto,
 } from '@engineeringos/types';
 import axios from 'axios';
-import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
+import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, type MessageResponse } from './client';
 
 export function listCaptures(
   projectId: string,
@@ -32,7 +32,7 @@ export function updateCapture(projectId: string, captureId: string, payload: Par
 }
 
 export function deleteCapture(projectId: string, captureId: string) {
-  return apiDelete<void>(`/projects/${projectId}/captures/${captureId}`);
+  return apiDelete<MessageResponse>(`/projects/${projectId}/captures/${captureId}`);
 }
 
 export function bulkDeleteCaptures(projectId: string, captureIds: string[]) {
@@ -56,7 +56,7 @@ export function updateHotspot(projectId: string, captureId: string, hotspotId: s
 }
 
 export function deleteHotspot(projectId: string, captureId: string, hotspotId: string) {
-  return apiDelete<void>(`/projects/${projectId}/captures/${captureId}/hotspots/${hotspotId}`);
+  return apiDelete<MessageResponse>(`/projects/${projectId}/captures/${captureId}/hotspots/${hotspotId}`);
 }
 
 /**

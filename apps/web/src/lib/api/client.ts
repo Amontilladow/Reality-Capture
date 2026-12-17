@@ -154,6 +154,9 @@ export async function apiPut<T>(url: string, body?: unknown, config?: AxiosReque
   const res = await http.put<ApiResponse<T>>(url, body, config);
   return res.data.data;
 }
+/** Body of endpoints that only confirm an action, e.g. most DELETEs. */
+export interface MessageResponse { message: string }
+
 export async function apiDelete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
   const res = await http.delete<ApiResponse<T>>(url, config);
   return res.data.data;
