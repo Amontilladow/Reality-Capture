@@ -1,4 +1,4 @@
-import { http, API_BASE } from '../api';
+import { http, API_BASE } from '../api/client';
 import {
   MANIFEST_INDEX, PART_RECORDS, RECORD_BYTES, TAG_BYTES, type ShareKeys,
   type Bytes, decryptRecord, encryptRecord, encryptedSize, partCount,

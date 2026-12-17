@@ -6,9 +6,9 @@ import type { Capture } from '@engineeringos/types';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CaptureLightbox } from './CaptureLightbox';
-import { CAPTURE_STATUS_LABELS } from '../../lib/capture-constants';
-import { bulkDeleteCaptures } from '../../lib/captures.api';
-import { apiErrorMessage } from '../../lib/api';
+import { CAPTURE_STATUS_LABELS } from '../../lib/constants/capture-constants';
+import { bulkDeleteCaptures } from '../../lib/api/captures.api';
+import { apiErrorMessage } from '../../lib/api/client';
 
 const TYPE_LABEL: Record<string, string> = {
   photo_360: '360°',

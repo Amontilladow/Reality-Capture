@@ -10,10 +10,10 @@ import {
   getMembers, addMember, removeMember, getPermissionGrants, grantPermission, revokePermission,
   getOrganizations, upsertOrganization, uploadOrganizationLogo, type ProjectOrganization,
   getOrganizationMembers, addOrganizationMember, removeOrganizationMember, inviteToProject, bulkAddMembers, bulkSetOrganization, type ProjectOrganizationMember,
-} from '../../lib/projects.api';
-import { listUsers, approveUserRole, deactivateUser, cancelInvitation, adminResetPassword, type AdminResetPasswordResult } from '../../lib/users.api';
-import { apiErrorMessage } from '../../lib/api';
-import { COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../../lib/issue-constants';
+} from '../../lib/api/projects.api';
+import { listUsers, approveUserRole, deactivateUser, cancelInvitation, adminResetPassword, type AdminResetPasswordResult } from '../../lib/api/users.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { COMPANY_ROLE_LABELS, PROJECT_PERMISSION_LABELS } from '../../lib/constants/issue-constants';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../ui/Listbox';
 import { CategoryRolePicker } from '../ui/CategoryRolePicker';

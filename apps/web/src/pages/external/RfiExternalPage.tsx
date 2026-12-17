@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PROJECT_ORGANIZATION_SLOT_LABELS, RFI_DISCIPLINE_LABELS } from '@engineeringos/types';
 import {
   getRfiExternalDetail, respondRfiExternal, reviewRfiExternal, commentRfiExternal,
-} from '../../lib/rfi-external-access.api';
-import { apiErrorMessage } from '../../lib/api';
-import { formatDateTime, formatDeadline } from '../../lib/issue-constants';
-import { useDocumentTitle } from '../../lib/use-document-title';
+} from '../../lib/api/rfi-external-access.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { formatDateTime, formatDeadline } from '../../lib/constants/issue-constants';
+import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { LogoMark, Wordmark } from '../../components/ui/LogoMark';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 

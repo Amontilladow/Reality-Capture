@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SnagPriority } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { createSnagItem, updateSnagItem, type SnagListItem } from '../../lib/snagging.api';
-import type { ProjectMember, ProjectHierarchy } from '../../lib/projects.api';
-import { SNAG_PRIORITIES, SNAG_PRIORITY_LABELS } from '../../lib/snagging-constants';
-import { apiErrorMessage } from '../../lib/api';
+import { createSnagItem, updateSnagItem, type SnagListItem } from '../../lib/api/snagging.api';
+import type { ProjectMember, ProjectHierarchy } from '../../lib/api/projects.api';
+import { SNAG_PRIORITIES, SNAG_PRIORITY_LABELS } from '../../lib/constants/snagging-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 import { Listbox } from '../ui/Listbox';
 

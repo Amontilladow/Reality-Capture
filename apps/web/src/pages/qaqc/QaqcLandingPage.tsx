@@ -1,9 +1,9 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getProject } from '../../lib/projects.api';
-import { getQaqcSummary, type QaqcRecordType, type QaqcSummary } from '../../lib/qaqc.api';
-import { QAQC_RECORD_TYPES, QAQC_RECORD_TYPE_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/qaqc-constants';
+import { getProject } from '../../lib/api/projects.api';
+import { getQaqcSummary, type QaqcRecordType, type QaqcSummary } from '../../lib/api/qaqc.api';
+import { QAQC_RECORD_TYPES, QAQC_RECORD_TYPE_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
 
 const RECORD_TYPE_DESCRIPTION: Record<QaqcRecordType, string> = {
   ncr: 'Formally record and track a quality non-conformance through to close-out.',

@@ -9,10 +9,10 @@ import type { StatusTone } from '../../lib/status-tone';
 import {
   getOutlookStatus, getOutlookAuthorizeUrl, testOutlookConnection, disconnectOutlook,
   getGmailStatus, getGmailAuthorizeUrl, testGmailConnection, disconnectGmail,
-} from '../../lib/email-integration.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/email-integration.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { AddAccountModal } from '../../components/mail/AddAccountModal';
-import { getMailStatus, listMailAccounts, removeMailAccount } from '../../lib/mail.api';
+import { getMailStatus, listMailAccounts, removeMailAccount } from '../../lib/api/mail.api';
 import type { EmailIntegrationStatus, EmailIntegrationStatusValue } from '@engineeringos/types';
 
 // Phase 3C/3D: both providers are now fully wired (connect/status/test/

@@ -5,7 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { TaskFormModal } from '../components/workspace/TaskFormModal';
 import { StatusBadge } from '../components/ui/Badge';
-import { listMyTasks, updateMyTask, getWorkspace, type UserTask, type RankedItem } from '../lib/workspace.api';
+import { listMyTasks, updateMyTask, getWorkspace, type UserTask, type RankedItem } from '../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, dueLabel } from '../lib/record-links';
 import { buildMyDay, buildImportant, buildPlanned, PLANNED_GROUP_LABEL, type DayEntry } from '../lib/my-day';
 import { usePreferences, useToday, useInvalidateWorkspace } from '../components/command-center/hooks';

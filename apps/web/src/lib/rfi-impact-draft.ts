@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { Rfi, RfiImpactLevel } from '@engineeringos/types';
-import type { UpdateRfiPayload } from './rfis.api';
+import type { UpdateRfiPayload } from './api/rfis.api';
 
 export interface RfiImpactDraft {
   question: string;

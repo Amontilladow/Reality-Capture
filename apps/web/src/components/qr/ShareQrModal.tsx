@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
-import { createQrLink, listQrLinks, qrLinkUrl, revokeQrLink, type QrAccessMode, type QrEntityType, type QrLinkCreated } from '../../lib/qr-links.api';
+import { createQrLink, listQrLinks, qrLinkUrl, revokeQrLink, type QrAccessMode, type QrEntityType, type QrLinkCreated } from '../../lib/api/qr-links.api';
 import { qrToCanvas, qrToSvg } from '../../lib/qr-image';
 
 // "Share with QR": makes a link to one drawing or document, shows it as a QR code with the M4OS mark in the

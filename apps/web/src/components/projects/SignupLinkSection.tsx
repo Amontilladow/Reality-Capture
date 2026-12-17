@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getSignupCode, regenerateSignupCode } from '../../lib/tenancy.api';
-import { apiErrorMessage } from '../../lib/api';
+import { getSignupCode, regenerateSignupCode } from '../../lib/api/tenancy.api';
+import { apiErrorMessage } from '../../lib/api/client';
 
 // The company's sign-up link: anyone who opens it can request an account
 // in this company (clients, PMC, consultants, contractors, staff). They

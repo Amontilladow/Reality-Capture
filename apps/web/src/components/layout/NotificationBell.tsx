@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listNotifications, getUnreadCount, markNotificationRead, markAllNotificationsRead,
   lookupIssueProject, markNotificationGroupRead, type Notification,
-} from '../../lib/notifications.api';
+} from '../../lib/api/notifications.api';
 import { subscribeToNotificationSocket, getNotificationSocketSnapshot } from '../../lib/notification-socket';
 import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';

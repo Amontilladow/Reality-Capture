@@ -11,11 +11,11 @@ import {
   lookupIssueProject, getNotificationPreferences, updateNotificationPreferences,
   listEmailDeliveries, listWhatsAppDeliveries, markNotificationGroupRead,
   NOTIFICATION_CATEGORIES, type Notification, type NotificationCategory,
-} from '../lib/notifications.api';
+} from '../lib/api/notifications.api';
 import { notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/notifications/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
-import { useDebouncedValue } from '../lib/use-debounced-value';
+import { useDebouncedValue } from '../lib/hooks/use-debounced-value';
 import { timeAgo } from '../lib/format';
 
 const PER_PAGE = 25;

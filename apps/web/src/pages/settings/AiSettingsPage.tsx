@@ -4,8 +4,8 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import {
   getAiConnectionStatus, connectAiProvider, testAiConnection, disconnectAiProvider,
   BYO_AI_PROVIDERS, BYO_AI_PROVIDER_LABELS, type ByoAiProvider,
-} from '../../lib/ai-connections.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/ai-connections.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 
 // Spec sections 5-8: Mode A "RealityCapture AI" (platform-provided, the

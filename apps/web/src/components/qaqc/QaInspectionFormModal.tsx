@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { createInspection } from '../../lib/qa.api';
-import type { ProjectMember } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
+import { createInspection } from '../../lib/api/qa.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 
 export function QaInspectionFormModal({

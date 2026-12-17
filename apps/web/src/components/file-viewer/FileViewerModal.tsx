@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 import { SiteDrawingPdfViewer } from '../site-drawings/SiteDrawingPdfViewer';
 import { detectFileKind, KIND_LABEL, MAX_PREVIEW_BYTES, type FileKind } from './fileKind';
 import { fetchFileBytes, FileTooLargeError } from './fetchFile';

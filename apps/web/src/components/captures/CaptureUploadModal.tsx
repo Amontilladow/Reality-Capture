@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { CaptureType, Location, ProjectPhase } from '@engineeringos/types';
 import { PROJECT_PHASES, PROJECT_PHASE_LABELS } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { uploadCapture } from '../../lib/captures.api';
-import { apiErrorMessage } from '../../lib/api';
+import { uploadCapture } from '../../lib/api/captures.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { UploadIcon } from '../ui/icons';
 

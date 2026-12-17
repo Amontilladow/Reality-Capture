@@ -11,30 +11,30 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
 import { IssueDetail } from '../../components/issues/IssueDetail';
 import {
   listIssues, getIssueSummary, bulkCloseIssues, bulkDeleteIssues, bulkDownloadIssuesPdf, bulkDownloadIssuesXls, downloadIssuePdf, downloadIssueXls,
   listReminders, broadcastReminder, sendUserReminder, warnUser,
   type IssueListItem, type IssueDetailItem,
-} from '../../lib/issues.api';
-import { getAssignableMembers, getHierarchy, type ProjectHierarchy } from '../../lib/projects.api';
+} from '../../lib/api/issues.api';
+import { getAssignableMembers, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_STATUSES, ISSUE_PRIORITIES, ISSUE_DISCIPLINE_LABELS,
   isOverdue, formatDeadline, formatDateTime, getDeadlineTimer, isIssueManager,
-} from '../../lib/issue-constants';
+} from '../../lib/constants/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { downloadIssuesListXls } from '../../lib/issues-list-xls';
 import { Listbox } from '../../components/ui/Listbox';
-import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/hooks/use-media-query';
 import { RecordList, RecordRow } from '../../components/ui/RecordRow';
 import { Menu } from '../../components/ui/Menu';
-import { useDebouncedValue } from '../../lib/use-debounced-value';
+import { useDebouncedValue } from '../../lib/hooks/use-debounced-value';
 import { StatTile } from '../../components/ui/StatTile';
 import { invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 import { DotsIcon, SearchIcon } from '../../components/ui/icons';

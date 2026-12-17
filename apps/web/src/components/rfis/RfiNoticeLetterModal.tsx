@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Project } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import type { ProjectMember } from '../../lib/projects.api';
-import type { RfiListItem } from '../../lib/rfis.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { RfiListItem } from '../../lib/api/rfis.api';
 import {
   getRfiLetter, saveRfiLetter, shareRfiLetter, buildDefaultLetterBody, formatMemberRole,
-} from '../../lib/rfi-letters.api';
-import { formatDateTime } from '../../lib/issue-constants';
-import { apiErrorMessage, apiDownload } from '../../lib/api';
+} from '../../lib/api/rfi-letters.api';
+import { formatDateTime } from '../../lib/constants/issue-constants';
+import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../ui/Listbox';
 import { CheckIcon } from '../ui/icons';

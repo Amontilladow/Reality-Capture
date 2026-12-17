@@ -11,19 +11,19 @@ import { HelpLink } from '../../components/help/HelpLink';
 import { StatTile } from '../../components/ui/StatTile';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { MobileFold } from '../../components/ui/MobileFold';
-import { getReportKpis, getReportsBriefing } from '../../lib/reports.api';
-import { getProject } from '../../lib/projects.api';
-import { listDocuments, uploadDocumentFile } from '../../lib/documents.api';
-import { remindRfiDrawingUpdate } from '../../lib/rfis.api';
-import { getRiskSummary, getTopRisks, downloadRiskPdf, type RiskLevel } from '../../lib/risk.api';
-import { apiErrorMessage, apiDownload } from '../../lib/api';
+import { getReportKpis, getReportsBriefing } from '../../lib/api/reports.api';
+import { getProject } from '../../lib/api/projects.api';
+import { listDocuments, uploadDocumentFile } from '../../lib/api/documents.api';
+import { remindRfiDrawingUpdate } from '../../lib/api/rfis.api';
+import { getRiskSummary, getTopRisks, downloadRiskPdf, type RiskLevel } from '../../lib/api/risk.api';
+import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import {
   STATUS_LABELS, PRIORITY_LABELS, ISSUE_DISCIPLINE_LABELS, formatDateTime,
-} from '../../lib/issue-constants';
-import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../../lib/snagging-constants';
-import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/qaqc-constants';
-import type { QaqcStatus, QaqcRecordType } from '../../lib/qaqc.api';
-import { useThemeColors, type ThemeColors } from '../../lib/use-theme-colors';
+} from '../../lib/constants/issue-constants';
+import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../../lib/constants/snagging-constants';
+import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
+import type { QaqcStatus, QaqcRecordType } from '../../lib/api/qaqc.api';
+import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
 import { StatusBadge } from '../../components/ui/Badge';
 import {
   buildSignals, deriveOverallStatus, buildConclusion,

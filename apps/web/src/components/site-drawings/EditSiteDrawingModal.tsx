@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { apiErrorMessage } from '../../lib/api';
-import { updateSiteDrawing, checkSiteDrawingNumberExists, type SiteDrawingWithCurrentRevision } from '../../lib/site-drawings.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { updateSiteDrawing, checkSiteDrawingNumberExists, type SiteDrawingWithCurrentRevision } from '../../lib/api/site-drawings.api';
 
 // The write-access gap the user hit directly: once a drawing has left the
 // Review Queue (or was never flagged for review at all), there was no way

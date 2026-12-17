@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { apiErrorMessage } from '../../lib/api';
-import { createDocumentShare, listDocumentShares, revokeDocumentShare } from '../../lib/documents.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { createDocumentShare, listDocumentShares, revokeDocumentShare } from '../../lib/api/documents.api';
 
 // Mirrors ProgressReportPage.tsx's own ShareModal pattern exactly: a form to
 // generate a link, a readonly URL + Copy button on success, and a list of

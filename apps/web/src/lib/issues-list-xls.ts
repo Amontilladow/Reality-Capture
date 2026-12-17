@@ -1,9 +1,9 @@
 import type ExcelJS from 'exceljs';
-import type { IssueListItem } from './issues.api';
+import type { IssueListItem } from './api/issues.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS, ISSUE_TYPE_LABELS, ISSUE_CATEGORY_LABELS, ISSUE_DISCIPLINE_LABELS,
   formatDeadline, formatDateTime,
-} from './issue-constants';
+} from './constants/issue-constants';
 
 // Issues-list "Export" (one row per issue). exceljs is imported on demand so
 // users who never export don't pay for it in the main bundle; it is the same

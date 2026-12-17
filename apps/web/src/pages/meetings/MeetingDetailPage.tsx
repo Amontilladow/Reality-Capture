@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { JoinPanel } from '../../components/meetings/JoinPanel';
-import { apiErrorMessage } from '../../lib/api';
-import { getAssignableMembers } from '../../lib/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getAssignableMembers } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import {
   createMeetingInvitation, endMeeting, inviteMeetingMembers, formatDuration, getMeeting, guestMeetingUrl, joinMeeting, removeMeetingParticipant, revokeMeetingInvitation, type InvitationCreated,
-} from '../../lib/meetings.api';
+} from '../../lib/api/meetings.api';
 
 // One meeting: join it, and (for the host) invite guests, see who is in, remove people and end it.
 export default function MeetingDetailPage() {

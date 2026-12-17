@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { useAuthStore } from '../store/auth.store';
-import { refreshAccessToken } from './api';
+import { refreshAccessToken } from './api/client';
 
 // One Socket.io connection per gateway namespace (/chat, /notifications),
 // authenticated with the current access token. It connects when the first

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { listApiKeys, createApiKey, revokeApiKey, setApiKeyProjects, type ApiKey } from '../../lib/api-keys.api';
-import { listProjects } from '../../lib/projects.api';
+import { listApiKeys, createApiKey, revokeApiKey, setApiKeyProjects, type ApiKey } from '../../lib/api/api-keys.api';
+import { listProjects } from '../../lib/api/projects.api';
 import {
   listWebhookEndpoints, createWebhookEndpoint, deleteWebhookEndpoint, setWebhookActive,
   listWebhookDeliveries, WEBHOOK_EVENT_TYPES, type WebhookEndpoint,
-} from '../../lib/webhooks.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/webhooks.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { SignupLinkSection } from '../../components/projects/SignupLinkSection';
 

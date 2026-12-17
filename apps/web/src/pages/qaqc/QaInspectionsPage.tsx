@@ -7,15 +7,15 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { QaInspectionFormModal } from '../../components/qaqc/QaInspectionFormModal';
 import { QaInspectionDetailModal } from '../../components/qaqc/QaInspectionDetailModal';
-import { listInspections, getQaSummary, bulkDeleteInspections } from '../../lib/qa.api';
-import { getProject, getMembers } from '../../lib/projects.api';
+import { listInspections, getQaSummary, bulkDeleteInspections } from '../../lib/api/qa.api';
+import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   QA_STATUSES, QA_STATUS_LABELS, QA_STATUS_BADGE_CLASS, formatDate,
-} from '../../lib/qa-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/qa-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 
 export default function QaInspectionsPage() {

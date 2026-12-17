@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getCompanySummary, type CompanyProjectSummary } from '../../lib/reports.api';
+import { getCompanySummary, type CompanyProjectSummary } from '../../lib/api/reports.api';
 import { StatusBadge } from '../ui/Badge';
 import { SectionHeader } from '../ui/SectionHeader';
 import {

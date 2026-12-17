@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { apiErrorMessage } from '../../lib/api';
-import { listProjects } from '../../lib/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { listProjects } from '../../lib/api/projects.api';
 import {
   getSharePointStatus, connectSharePoint, disconnectSharePoint, mapSharePointProjectSite, unmapSharePointProjectSite,
   type SharePointProjectSiteConfig,
-} from '../../lib/sharepoint-integration.api';
-import { triggerSiteDrawingSync } from '../../lib/site-drawings.api';
+} from '../../lib/api/sharepoint-integration.api';
+import { triggerSiteDrawingSync } from '../../lib/api/site-drawings.api';
 import { Listbox } from '../../components/ui/Listbox';
 
 const STATUS_QUERY_KEY = ['sharepoint-integration-status'];

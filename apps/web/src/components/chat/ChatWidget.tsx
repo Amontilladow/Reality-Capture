@@ -3,13 +3,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
-import { apiErrorMessage } from '../../lib/api';
-import { getProject } from '../../lib/projects.api';
-import { listUsers, type CompanyUser } from '../../lib/users.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getProject } from '../../lib/api/projects.api';
+import { listUsers, type CompanyUser } from '../../lib/api/users.api';
 import {
   listProjectChatMessages, listDmThreads, listDmMessages, markChatRead,
   type ChatMessage, type ChatDmThread,
-} from '../../lib/chat.api';
+} from '../../lib/api/chat.api';
 import { subscribeToChatSocket, getChatSocketSnapshot } from '../../lib/chat-socket';
 
 // Floating live-chat widget: a persistent launcher button + compact panel

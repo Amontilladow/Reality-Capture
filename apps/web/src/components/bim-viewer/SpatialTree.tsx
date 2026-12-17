@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { BimSpatialNode } from '../../lib/bim.api';
+import type { BimSpatialNode } from '../../lib/api/bim.api';
 
 interface TreeNode extends BimSpatialNode {
   children: TreeNode[];

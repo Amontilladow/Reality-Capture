@@ -7,18 +7,18 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { SnagItemFormModal } from '../../components/snagging/SnagItemFormModal';
 import { SnagDetail } from '../../components/snagging/SnagDetail';
-import { listSnagItems, getSnagSummary, bulkDeleteSnagItems, type SnagListItem } from '../../lib/snagging.api';
-import { getProject, getMembers, getHierarchy, type ProjectHierarchy } from '../../lib/projects.api';
+import { listSnagItems, getSnagSummary, bulkDeleteSnagItems, type SnagListItem } from '../../lib/api/snagging.api';
+import { getProject, getMembers, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import {
   SNAG_STATUSES, SNAG_STATUS_LABELS,
   SNAG_PRIORITY_LABELS, isSnagOverdue, formatDate,
-} from '../../lib/snagging-constants';
+} from '../../lib/constants/snagging-constants';
 import { SNAG_STATUS_TONE, SNAG_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 
 export default function SnaggingPage() {

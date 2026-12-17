@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { IssueDashboard } from './IssuesPage';
-import type { IssueListItem } from '../../lib/issues.api';
+import type { IssueListItem } from '../../lib/api/issues.api';
 
 const issue = (over: Partial<IssueListItem>) => ({
   id: 'i1', status: 'open', priority: 'medium', createdBy: 'u1', createdByName: 'Ibrahim Thittummal',

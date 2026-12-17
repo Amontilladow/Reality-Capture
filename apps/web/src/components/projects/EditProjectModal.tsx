@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Project, ProjectPhase, ProjectStatus } from '@engineeringos/types';
 import { PROJECT_PHASES, PROJECT_PHASE_LABELS } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { updateProject, uploadProjectBranding } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
+import { updateProject, uploadProjectBranding } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 
 interface EditProjectForm {

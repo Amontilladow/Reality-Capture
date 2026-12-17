@@ -10,8 +10,8 @@ import { useAuthStore } from '../../store/auth.store';
 const chat = vi.hoisted(() => ({
   listProjectChatMessages: vi.fn(), listDmThreads: vi.fn(), listDmMessages: vi.fn(), markChatRead: vi.fn(), getChatUnreadCount: vi.fn(),
 }));
-vi.mock('../../lib/chat.api', async (orig) => ({ ...(await orig<typeof import('../../lib/chat.api')>()), ...chat }));
-vi.mock('../../lib/users.api', async (orig) => ({ ...(await orig<typeof import('../../lib/users.api')>()), listUsers: vi.fn().mockResolvedValue({ data: [] }) }));
+vi.mock('../../lib/api/chat.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/chat.api')>()), ...chat }));
+vi.mock('../../lib/api/users.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/users.api')>()), listUsers: vi.fn().mockResolvedValue({ data: [] }) }));
 vi.mock('../../lib/chat-socket', () => ({ subscribeToChatSocket: () => () => undefined, getChatSocketSnapshot: () => null }));
 
 const msg = (id: string, channelId: string, body: string) => ({ id, channelType: 'dm' as const, channelId, fromUserId: 'u-other', fromUserName: 'Other', body, createdAt: '2026-12-17T10:00:00Z' });

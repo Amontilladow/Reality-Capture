@@ -3,11 +3,11 @@ import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../../store/confirm.store';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { updateTransmittal, deleteTransmittal, type TransmittalListItem } from '../../lib/transmittals.api';
+import { updateTransmittal, deleteTransmittal, type TransmittalListItem } from '../../lib/api/transmittals.api';
 import {
   TRANSMITTAL_STATUS_LABELS, TRANSMITTAL_STATUS_BADGE_CLASS, TRANSMITTAL_PURPOSE_LABELS, formatDate,
-} from '../../lib/transmittal-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/transmittal-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 
 export function TransmittalDetailModal({
   open, onClose, projectId, transmittal,

@@ -7,21 +7,21 @@ import {
   forwardIssue, submitCorrectiveAction, verifyIssue, uploadIssueAttachment, downloadIssuePdf, downloadIssueXls,
   scheduleIssueReminder, listPendingIssueReminders, cancelIssueReminder, getIssueEvidence,
   type IssueDetailItem,
-} from '../../lib/issues.api';
-import { listCaptures } from '../../lib/captures.api';
+} from '../../lib/api/issues.api';
+import { listCaptures } from '../../lib/api/captures.api';
 import { CaptureGrid } from '../captures/CaptureGrid';
 import { EmailComposerModal } from '../email/EmailComposerModal';
 import { EmailHistoryList } from '../email/EmailHistoryList';
 import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
-import { getAssignableMembers } from '../../lib/projects.api';
+import { getAssignableMembers } from '../../lib/api/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
   getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
-} from '../../lib/issue-constants';
+} from '../../lib/constants/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Collapsible } from '../ui/Collapsible';
 import { AnimatedButton, WithAnimatedIcon } from '../ui/AnimatedIcon';
 import aEdit from 'react-useanimations/lib/edit';

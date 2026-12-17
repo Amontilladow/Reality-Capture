@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
-import { apiErrorMessage } from '../../lib/api';
-import { fetchQrFileBlob, openQrLink, publicQrFileUrl } from '../../lib/qr-links.api';
-import { useDocumentTitle } from '../../lib/use-document-title';
+import { apiErrorMessage } from '../../lib/api/client';
+import { fetchQrFileBlob, openQrLink, publicQrFileUrl } from '../../lib/api/qr-links.api';
+import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { LogoMark, Wordmark } from '../../components/ui/LogoMark';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 

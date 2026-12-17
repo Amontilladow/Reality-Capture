@@ -3,18 +3,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole, CompanyRole } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { HelpLink } from '../help/HelpLink';
-import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/issues.api';
-import { uploadCapture } from '../../lib/captures.api';
+import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/api/issues.api';
+import { uploadCapture } from '../../lib/api/captures.api';
 import type { CameraVector } from '../bim-viewer/BimViewer';
-import type { ProjectMember } from '../../lib/projects.api';
-import type { ProjectHierarchy } from '../../lib/projects.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 import {
   ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_PRIORITIES, PRIORITY_LABELS,
   ISSUE_DISCIPLINES, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORIES, ISSUE_CATEGORY_LABELS,
   PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS,
-} from '../../lib/issue-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/issue-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useToastStore } from '../../store/toast.store';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';

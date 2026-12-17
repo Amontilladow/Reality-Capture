@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TransmittalPurpose } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { createTransmittal } from '../../lib/transmittals.api';
-import { TRANSMITTAL_PURPOSES, TRANSMITTAL_PURPOSE_LABELS } from '../../lib/transmittal-constants';
-import { apiErrorMessage } from '../../lib/api';
+import { createTransmittal } from '../../lib/api/transmittals.api';
+import { TRANSMITTAL_PURPOSES, TRANSMITTAL_PURPOSE_LABELS } from '../../lib/constants/transmittal-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 
 export function TransmittalFormModal({

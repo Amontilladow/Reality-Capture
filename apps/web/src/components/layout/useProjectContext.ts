@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { listProjects, getProject, getMembers, getOrganizationMembers } from '../../lib/projects.api';
-import { PROJECT_ROLE_LABELS } from '../../lib/issue-constants';
+import { listProjects, getProject, getMembers, getOrganizationMembers } from '../../lib/api/projects.api';
+import { PROJECT_ROLE_LABELS } from '../../lib/constants/issue-constants';
 import { PROJECT_ORGANIZATION_SLOT_LABELS } from '@engineeringos/types';
 import type { ProjectRole } from '@engineeringos/types';
 import { useAuthStore } from '../../store/auth.store';

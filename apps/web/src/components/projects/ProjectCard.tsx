@@ -3,7 +3,7 @@ import type { Project } from '@engineeringos/types';
 import { PROJECT_PHASE_LABELS } from '@engineeringos/types';
 import { StatusBadge } from '../ui/Badge';
 import { PROJECT_STATUS_TONE } from '../../lib/status-tone';
-import { formatDeadline } from '../../lib/issue-constants';
+import { formatDeadline } from '../../lib/constants/issue-constants';
 
 const STATUS_LABELS: Record<Project['status'], string> = {
   active: 'Active',

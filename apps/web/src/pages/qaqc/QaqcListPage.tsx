@@ -8,16 +8,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RFI_DISCIPLINES, RFI_DISCIPLINE_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { QaqcFormModal } from '../../components/qaqc/QaqcFormModal';
-import { listQaqcRecords, bulkDeleteQaqcRecords, type QaqcRecordType } from '../../lib/qaqc.api';
-import { getProject, getMembers } from '../../lib/projects.api';
+import { listQaqcRecords, bulkDeleteQaqcRecords, type QaqcRecordType } from '../../lib/api/qaqc.api';
+import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   QAQC_PRIORITIES, QAQC_PRIORITY_LABELS, QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS,
   isQaqcOverdue, formatDate, QAQC_ISSUE_ROLES_BY_TYPE, QAQC_STATUS_TONE, QAQC_PRIORITY_TONE,
-} from '../../lib/qaqc-constants';
+} from '../../lib/constants/qaqc-constants';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 

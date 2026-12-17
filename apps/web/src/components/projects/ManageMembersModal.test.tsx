@@ -13,7 +13,7 @@ const bulkAddMembers = vi.fn(async () => ({ added: 2, alreadyMembers: 0, organiz
 const bulkSetOrganization = vi.fn(async () => ({ updated: 1, slot: 'client' }));
 const inviteToProject = vi.fn(async () => ({ id: 'u2', email: 'new@x.co', invitationToken: 'tok', userId: 'u2', organizationSlot: 'main_contractor' as const }));
 
-vi.mock('../../lib/projects.api', () => ({
+vi.mock('../../lib/api/projects.api', () => ({
   getMembers: async () => [{ id: 'm1', userId: 'u1', role: 'viewer', firstName: 'Ali', lastName: 'Rateb', email: 'ali@x.co' }],
   addMember: vi.fn(), removeMember: vi.fn(),
   bulkAddMembers: (p: string, b: unknown) => (bulkAddMembers as unknown as (...x: unknown[]) => unknown)(p, b),
@@ -25,7 +25,7 @@ vi.mock('../../lib/projects.api', () => ({
   removeOrganizationMember: vi.fn(),
   inviteToProject: (...a: unknown[]) => (inviteToProject as unknown as (...x: unknown[]) => unknown)(...a),
 }));
-vi.mock('../../lib/users.api', () => ({
+vi.mock('../../lib/api/users.api', () => ({
   listUsers: async () => ({ data: [
     { id: 'u1', email: 'ali@x.co', firstName: 'Ali', lastName: 'Rateb', companyRole: 'client_representative' },
     { id: 'u3', email: 'sara@x.co', firstName: 'Sara', lastName: 'Kamel', companyRole: 'bim_coordinator' },
@@ -36,7 +36,7 @@ vi.mock('../../lib/users.api', () => ({
   adminResetPassword: (id: string) => (adminResetPassword as unknown as (x: string) => unknown)(id),
   cancelInvitation: (id: string) => (cancelInvitation as unknown as (x: string) => unknown)(id),
 }));
-vi.mock('../../lib/api', () => ({ apiErrorMessage: () => 'error' }));
+vi.mock('../../lib/api/client', () => ({ apiErrorMessage: () => 'error' }));
 vi.mock('./SignupLinkSection', () => ({ SignupLinkSection: () => null }));
 
 import { ManageMembersModal } from './ManageMembersModal';

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SubmittalPriority } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { createSubmittal } from '../../lib/submittals.api';
-import type { ProjectMember } from '../../lib/projects.api';
-import { SUBMITTAL_PRIORITIES, SUBMITTAL_PRIORITY_LABELS } from '../../lib/submittal-constants';
-import { apiErrorMessage } from '../../lib/api';
+import { createSubmittal } from '../../lib/api/submittals.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import { SUBMITTAL_PRIORITIES, SUBMITTAL_PRIORITY_LABELS } from '../../lib/constants/submittal-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 
 export function SubmittalFormModal({

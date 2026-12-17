@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/hooks/use-media-query';
 
 // Building blocks for the dashboard canvas used by the Risk and Reports
 // pages: a soft gradient page, oversized rounded cards, thin oversized

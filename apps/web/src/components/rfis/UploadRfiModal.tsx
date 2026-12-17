@@ -4,8 +4,8 @@ import type { RfiDiscipline } from '@engineeringos/types';
 import { RFI_DISCIPLINES, RFI_DISCIPLINE_LABELS, RFI_ORIGINS, RFI_ORIGIN_LABELS } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { RichTextEditor, isRichTextEmpty } from '../ui/RichTextEditor';
-import { createRfi, uploadRfiAttachment } from '../../lib/rfis.api';
-import { apiErrorMessage } from '../../lib/api';
+import { createRfi, uploadRfiAttachment } from '../../lib/api/rfis.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 

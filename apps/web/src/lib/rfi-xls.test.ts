@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import type { Rfi, RfiWorkflowStatus } from '@engineeringos/types';
 
 // No export assets: the workbook is built from the RFI alone.
-vi.mock('./api', () => ({ apiGet: vi.fn().mockRejectedValue(new Error('offline')) }));
+vi.mock('./api/client', () => ({ apiGet: vi.fn().mockRejectedValue(new Error('offline')) }));
 
 import { buildRfiWorkbookBuffer } from './rfi-xls';
 

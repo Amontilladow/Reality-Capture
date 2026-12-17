@@ -5,8 +5,8 @@ import {
   PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS,
   type RfiDocumentType, type ProjectOrganizationSlot,
 } from '@engineeringos/types';
-import { RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS, formatDate } from './rfi-constants';
-import { apiGet } from './api';
+import { RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS, formatDate } from './constants/rfi-constants';
+import { apiGet } from './api/client';
 import { INK, MUTED, BORDER, SECTION_FILL, ACCENT, BLUEPRINT, FONT } from './xls-brand';
 
 // question/answer are stored as HTML from the RichTextEditor (Phase 3);

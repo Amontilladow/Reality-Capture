@@ -1,12 +1,12 @@
 import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Capture, ProjectPhase } from '@engineeringos/types';
 import { PROJECT_PHASES, PROJECT_PHASE_LABELS } from '@engineeringos/types';
-import { updateCapture, deleteCapture } from '../../lib/captures.api';
-import { apiErrorMessage } from '../../lib/api';
+import { updateCapture, deleteCapture } from '../../lib/api/captures.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { EditIcon, TrashIcon } from '../ui/icons';
 

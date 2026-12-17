@@ -7,8 +7,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { BimModelUploadModal } from '../../components/bim-viewer/BimModelUploadModal';
-import { listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel } from '../../lib/bim.api';
-import { apiErrorMessage } from '../../lib/api';
+import { listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel } from '../../lib/api/bim.api';
+import { apiErrorMessage } from '../../lib/api/client';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',

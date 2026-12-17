@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listInbox, getUnreadMessageCount, markThreadRead, snippetOf, type ThreadSummary,
-} from '../../lib/messaging.api';
-import { getChatUnreadCount } from '../../lib/chat.api';
+} from '../../lib/api/messaging.api';
+import { getChatUnreadCount } from '../../lib/api/chat.api';
 import { setChatPanelOpen } from '../../lib/chat-panel';
 import { EmailLauncherButton } from '../ui/EmailLauncherButton';
 import { ChatIcon, HeaderIconButton } from './HeaderIconButton';

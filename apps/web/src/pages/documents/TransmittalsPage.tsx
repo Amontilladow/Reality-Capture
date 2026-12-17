@@ -6,16 +6,16 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { TransmittalFormModal } from '../../components/transmittals/TransmittalFormModal';
 import { TransmittalDetailModal } from '../../components/transmittals/TransmittalDetailModal';
-import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals } from '../../lib/transmittals.api';
-import { getProject } from '../../lib/projects.api';
+import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals } from '../../lib/api/transmittals.api';
+import { getProject } from '../../lib/api/projects.api';
 import {
   TRANSMITTAL_STATUSES, TRANSMITTAL_STATUS_LABELS, TRANSMITTAL_STATUS_BADGE_CLASS,
   TRANSMITTAL_PURPOSE_LABELS, formatDate,
-} from '../../lib/transmittal-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/transmittal-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 
 export default function TransmittalsPage() {

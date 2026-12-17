@@ -1,8 +1,8 @@
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { createProject, type CreateProjectPayload } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
+import { createProject, type CreateProjectPayload } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
 
 export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();

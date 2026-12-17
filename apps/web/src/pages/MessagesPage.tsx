@@ -6,9 +6,9 @@ import { Modal } from '../components/ui/Modal';
 import {
   listInbox, listSent, getThread, sendMessage, replyToThread, markThreadRead,
   snippetOf, type ThreadSummary,
-} from '../lib/messaging.api';
-import { listUsers, type CompanyUser } from '../lib/users.api';
-import { listProjects } from '../lib/projects.api';
+} from '../lib/api/messaging.api';
+import { listUsers, type CompanyUser } from '../lib/api/users.api';
+import { listProjects } from '../lib/api/projects.api';
 import { EmailHistoryList } from '../components/email/EmailHistoryList';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';

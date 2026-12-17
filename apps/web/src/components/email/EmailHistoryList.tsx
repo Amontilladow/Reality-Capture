@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
-import { listEmailMessages, type EmailRelatedRecordType } from '../../lib/email-integration.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { listEmailMessages, type EmailRelatedRecordType } from '../../lib/api/email-integration.api';
 
 const PROVIDER_LABEL: Record<string, string> = { microsoft: 'Outlook', google: 'Gmail' };
 

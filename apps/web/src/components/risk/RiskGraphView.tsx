@@ -5,9 +5,9 @@ import { select } from 'd3-selection';
 import { drag, type D3DragEvent } from 'd3-drag';
 import { zoom, zoomIdentity, type D3ZoomEvent } from 'd3-zoom';
 import { Modal } from '../ui/Modal';
-import { apiErrorMessage } from '../../lib/api';
-import { getRiskGraph, getGraphNodeDetail, type RiskGraphNode, type RiskLevel } from '../../lib/risk.api';
-import { useThemeColors, type ThemeColors } from '../../lib/use-theme-colors';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getRiskGraph, getGraphNodeDetail, type RiskGraphNode, type RiskLevel } from '../../lib/api/risk.api';
+import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
 import { Listbox } from '../ui/Listbox';
 
 function riskLevelColors(colors: ThemeColors): Record<RiskLevel, string> {

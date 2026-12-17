@@ -3,15 +3,15 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { DocumentUploadModal } from '../../components/documents/DocumentUploadModal';
 import { DocumentShareModal } from '../../components/documents/DocumentShareModal';
-import { getDocument, listDocuments } from '../../lib/documents.api';
-import { apiErrorMessage } from '../../lib/api';
+import { getDocument, listDocuments } from '../../lib/api/documents.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { FileViewerModal, type FileViewerSource } from '../../components/file-viewer/FileViewerModal';
 import { nameWithExtension } from '../../components/file-viewer/fileKind';
-import { getProject } from '../../lib/projects.api';
-import { DOC_TYPES, DOC_TYPE_LABELS, DOC_SOURCE_LABELS } from '../../lib/document-constants';
+import { getProject } from '../../lib/api/projects.api';
+import { DOC_TYPES, DOC_TYPE_LABELS, DOC_SOURCE_LABELS } from '../../lib/constants/document-constants';
 import { Listbox } from '../../components/ui/Listbox';
 
 export default function DocumentsPage() {

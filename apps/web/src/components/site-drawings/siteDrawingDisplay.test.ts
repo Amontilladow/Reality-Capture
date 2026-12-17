@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { siteDrawingOverlay, WORKFLOW_STATUS_LABELS, isValidForSiteUse, needsApprovalWarning } from './siteDrawingDisplay';
-import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/site-drawings.api';
+import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/api/site-drawings.api';
 
 // The PDF viewer's on-canvas status stamp (brief: "system-generated digital
 // status overlays... without modifying the original consultant-issued

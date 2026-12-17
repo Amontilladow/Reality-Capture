@@ -2,7 +2,7 @@ import { Loading } from '../../components/ui/AnimatedIcon';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { listSaved, unsaveItem, type SavedItem } from '../../lib/workspace.api';
+import { listSaved, unsaveItem, type SavedItem } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL } from '../../lib/record-links';
 
 // Bookmarks: records the user wants to come back to. Saving copies only a

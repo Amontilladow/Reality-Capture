@@ -20,15 +20,15 @@ import {
   getQaqcAttachments, uploadQaqcAttachment, deleteQaqcAttachment, deleteQaqcRecord,
   getQaqcCaptures, linkQaqcCapture,
   type QaqcAttachment, type QaqcAttachmentKind, type QaqcRecordType, type QaqcLinkedCapture,
-} from '../../lib/qaqc.api';
-import { uploadCapture } from '../../lib/captures.api';
-import { getProject } from '../../lib/projects.api';
+} from '../../lib/api/qaqc.api';
+import { uploadCapture } from '../../lib/api/captures.api';
+import { getProject } from '../../lib/api/projects.api';
 import {
   QAQC_STATUS_LABELS, QAQC_PRIORITY_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS, QAQC_ISSUE_ROLES_BY_TYPE, QAQC_RESPOND_ROLES_BY_TYPE, QAQC_CONFIRM_ROLES_BY_TYPE,
   QAQC_STATUS_TONE, QAQC_PRIORITY_TONE, formatDate, formatDateTime,
-} from '../../lib/qaqc-constants';
+} from '../../lib/constants/qaqc-constants';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage, apiDownload } from '../../lib/api';
+import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { TakePhotoButton } from '../../components/ui/TakePhotoButton';

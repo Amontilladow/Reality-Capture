@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ProjectPhase } from '@engineeringos/types';
-import type { ProjectHierarchy } from '../../lib/projects.api';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { PhaseEditor } from '../projects/PhaseEditor';
 import { BuildingIcon, LevelIcon, PlusIcon } from '../ui/icons';
 

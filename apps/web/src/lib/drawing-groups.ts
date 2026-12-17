@@ -5,8 +5,8 @@
  * Everything runs client-side against the one listDrawings() fetch.
  */
 import { useMemo } from 'react';
-import type { Drawing } from './drawings.api';
-import type { ProjectHierarchy } from './projects.api';
+import type { Drawing } from './api/drawings.api';
+import type { ProjectHierarchy } from './api/projects.api';
 
 type Level = ProjectHierarchy['levels'][number];
 

@@ -10,8 +10,8 @@ const doc = (over: Record<string, unknown> = {}) => ({
 });
 const state = { isOwner: false, docs: [doc()] };
 
-vi.mock('../../lib/platform-owner.api', () => ({ getPlatformOwnerStatus: () => Promise.resolve({ isOwner: state.isOwner, engineeringToolsPublic: false }) }));
-vi.mock('../../lib/library.api', () => ({
+vi.mock('../../lib/api/platform-owner.api', () => ({ getPlatformOwnerStatus: () => Promise.resolve({ isOwner: state.isOwner, engineeringToolsPublic: false }) }));
+vi.mock('../../lib/api/library.api', () => ({
   listLibraryCategories: () => Promise.resolve([{ id: 'c1', slug: 'codes', name: 'Codes & Standards', sortOrder: 0, isSystem: true, documentCount: 1 }]),
   getLibraryUsage: () => Promise.resolve({ documents: 1, deletedDocuments: 0, bytesUsed: 2048, maxFileBytes: 200 * 1024 * 1024 }),
   listLibraryDocuments: () => Promise.resolve({ data: state.docs, meta: { page: 1, perPage: 25, total: state.docs.length, totalPages: 1 } }),

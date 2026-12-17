@@ -5,20 +5,20 @@ import { Pagination } from '../../components/ui/Pagination';
 import { Modal } from '../../components/ui/Modal';
 import { Listbox } from '../../components/ui/Listbox';
 import { NamePrompt } from '../../components/ui/NamePrompt';
-import { usePage } from '../../lib/use-page';
-import { apiErrorMessage } from '../../lib/api';
+import { usePage } from '../../lib/hooks/use-page';
+import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
-import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
+import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
 import { formatBytes } from '../../lib/format';
 import {
   createLibraryCategory, deleteLibraryDocument, downloadLibraryDocument, eraseLibraryDocument, getLibraryDocument, getLibraryDocumentUrl, getLibraryHistory,
   getLibraryUsage, listLibraryCategories, listLibraryDocuments, restoreLibraryDocument, updateLibraryDocument, uploadLibraryDocument,
   uploadLibraryVersion, type LibraryDocument,
-} from '../../lib/library.api';
+} from '../../lib/api/library.api';
 import { FileViewerModal, type FileViewerSource } from '../../components/file-viewer/FileViewerModal';
 import { detectFileKind } from '../../components/file-viewer/fileKind';
 import { ShareQrModal } from '../../components/qr/ShareQrModal';
-import { useDebouncedValue } from '../../lib/use-debounced-value';
+import { useDebouncedValue } from '../../lib/hooks/use-debounced-value';
 
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.rtf,.odt,.ods,.odp,.epub,.png,.jpg,.jpeg,.webp,.gif,.dwg,.dxf,.ifc,.zip';
 const parseTags = (s: string) => s.split(',').map((t) => t.trim()).filter(Boolean);

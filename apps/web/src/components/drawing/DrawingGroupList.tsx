@@ -1,4 +1,4 @@
-import type { Drawing } from '../../lib/drawings.api';
+import type { Drawing } from '../../lib/api/drawings.api';
 import type { GroupedDrawings } from '../../lib/drawing-groups';
 import { TrashIcon } from '../ui/icons';
 

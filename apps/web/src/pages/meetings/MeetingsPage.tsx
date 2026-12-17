@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { apiErrorMessage } from '../../lib/api';
-import { createMeeting, findMeetingByCode, formatDuration, getMeetingsStatus, listMeetings, openProjectRoom, type Meeting } from '../../lib/meetings.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { createMeeting, findMeetingByCode, formatDuration, getMeetingsStatus, listMeetings, openProjectRoom, type Meeting } from '../../lib/api/meetings.api';
 
 // Huddle: the project's meeting space. Start or schedule a meeting, join one by code, and see
 // what is live, coming up and finished. The list only ever holds meetings of projects the signed-in person can open.

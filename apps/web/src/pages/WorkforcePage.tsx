@@ -8,7 +8,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
 import { PageHeader } from '../components/layout/PageHeader';
-import { useThemeColors, type ThemeColors } from '../lib/use-theme-colors';
+import { useThemeColors, type ThemeColors } from '../lib/hooks/use-theme-colors';
 import {
   getMyActivitySummary, getMyProductivityScore, getWorkforcePrivacySettings, attributeActivity,
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,
@@ -16,10 +16,10 @@ import {
   setMyShiftPreference, getMyShiftPreferences, assignShift, getMyShifts, getCompanyShifts,
   requestAbsence, getMyAbsences, listCompanyAbsences, decideAbsence,
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
-} from '../lib/workforce.api';
-import { listProjects } from '../lib/projects.api';
-import { listUsers } from '../lib/users.api';
-import { apiErrorMessage } from '../lib/api';
+} from '../lib/api/workforce.api';
+import { listProjects } from '../lib/api/projects.api';
+import { listUsers } from '../lib/api/users.api';
+import { apiErrorMessage } from '../lib/api/client';
 import { useAuthStore } from '../store/auth.store';
 import {
   MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS, ABSENCE_TYPES,

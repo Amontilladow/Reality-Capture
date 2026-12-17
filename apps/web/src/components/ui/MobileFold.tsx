@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
-import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/hooks/use-media-query';
 
 // On a phone, a long report or detail section folds down to one row: its
 // title plus a one-line summary, opened on tap. On desktop the section

@@ -1,0 +1,88 @@
+import type { QaqcPriority, QaqcStatus, QaqcRecordType } from '../api/qaqc.api';
+import { TONE_CLASS, PRIORITY_TONE, type StatusTone } from '../status-tone';
+import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
+
+export { QAQC_RECORD_TYPES } from '@engineeringos/types';
+
+export const QAQC_PRIORITIES: QaqcPriority[] = ['critical', 'high', 'medium', 'low'];
+
+export const QAQC_PRIORITY_LABELS: Record<QaqcPriority, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
+
+export const QAQC_PRIORITY_TONE: Record<QaqcPriority, StatusTone> = PRIORITY_TONE;
+
+export const QAQC_STATUS_LABELS: Record<QaqcStatus, string> = {
+  open: 'Open',
+  pending_confirmation: 'Pending confirmation',
+  closed: 'Closed',
+  reopened: 'Reopened',
+};
+
+export const QAQC_STATUS_TONE: Record<QaqcStatus, StatusTone> = {
+  open: 'danger',
+  pending_confirmation: 'progress',
+  closed: 'neutral',
+  reopened: 'warning',
+};
+
+export const QAQC_STATUS_BADGE_CLASS: Record<QaqcStatus, string> = Object.fromEntries(
+  Object.entries(QAQC_STATUS_TONE).map(([status, tone]) => [status, TONE_CLASS[tone]]),
+) as Record<QaqcStatus, string>;
+
+export const QAQC_RECORD_TYPE_LABELS: Record<QaqcRecordType, string> = {
+  ncr: 'Non-Conformance Report',
+  sor: 'Site Observation Report',
+  wir: 'Work Inspection Request',
+  mir: 'Material Inspection Request',
+};
+
+export const QAQC_RECORD_TYPE_SHORT_LABELS: Record<QaqcRecordType, string> = {
+  ncr: 'NCR',
+  sor: 'SOR',
+  wir: 'WIR',
+  mir: 'MIR',
+};
+
+export function isQaqcOverdue(dueDate: string | undefined, status: QaqcStatus): boolean {
+  if (!dueDate) return false;
+  if (status === 'closed') return false;
+  return new Date(dueDate).getTime() < Date.now();
+}
+
+export function formatDate(iso?: string): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export function formatDateTime(iso?: string): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+// Role-list (membership, not weight) constants mirroring the backend's own
+// ISSUE_ROLES_BY_TYPE/RESPOND_ROLES_BY_TYPE/CONFIRM_ROLES in qaqc.service.ts/
+// qaqc.controller.ts; client-side visual-only gating for the create/
+// respond/confirm actions. The server is the real enforcement; this only
+// decides which buttons are worth showing.
+//
+// NCR/SOR and WIR/MIR swap issuer/responder roles; a WIR/MIR *is* the
+// construction team's own request for QAQC to inspect, so for those two
+// types QAQC responds (performs the inspection) instead of issuing, and
+// the construction team issues instead of responding. Confirm never
+// swaps: QAQC-in-charge confirms every record type.
+// The same rules the server enforces (packages/types/src/qaqc-roles.ts),
+// with admins added since they may always act.
+const withAdmins = (m: Record<QaqcRecordType, readonly string[]>) => ({
+  ncr: [...m.ncr, ...QAQC_ADMIN_ROLES], sor: [...m.sor, ...QAQC_ADMIN_ROLES],
+  wir: [...m.wir, ...QAQC_ADMIN_ROLES], mir: [...m.mir, ...QAQC_ADMIN_ROLES],
+});
+export const QAQC_ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = withAdmins(QAQC_ISSUE_ROLES);
+export const QAQC_RESPOND_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = withAdmins(QAQC_RESPOND_ROLES);
+// NCR/SOR: the contractor's QA/QC; WIR/MIR: also the supervision consultant.
+export const QAQC_CONFIRM_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = withAdmins(QAQC_CONFIRM_ROLES_BY_KIND);

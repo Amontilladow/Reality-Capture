@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
-import { getSignature, removeSignature, saveSignature } from '../../lib/requests.api';
+import { getSignature, removeSignature, saveSignature } from '../../lib/api/requests.api';
 
 // The signature is shrunk in the browser so it stays small; it is placed on a form only when its owner approves.
 async function toSignatureDataUrl(file: File): Promise<string> {

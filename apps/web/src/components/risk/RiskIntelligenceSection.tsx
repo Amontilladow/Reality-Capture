@@ -19,9 +19,9 @@ import {
   DEFAULT_REGISTER_FILTERS, attentionRank, disciplineLabel, dueDateTone, formatDueDate, isOpenRiskStatus, isOverdue, ownerNameMap, riskRef,
   type RegisterFilters,
 } from './riskDisplay';
-import { apiErrorMessage } from '../../lib/api';
-import { getProject, getMembers, type ProjectMember } from '../../lib/projects.api';
-import { useThemeColors, type ThemeColors } from '../../lib/use-theme-colors';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getProject, getMembers, type ProjectMember } from '../../lib/api/projects.api';
+import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
 import {
   recalculateRisk, getRiskSummary, getTopRisks, getEmergingRisks, getRiskByDiscipline,
   getRiskClusters, getRiskDataAvailability, listRisks, getRisk, getRiskChain, getRiskEvidence, getRiskHistory,
@@ -29,7 +29,7 @@ import {
   setHumanAssessment, setHumanAssessmentByEntity, setMatrixOverride, getRiskByEntity, assignRiskOwner, setRiskDueDate,
   getMatrixDiscrepancies, getRiskHeatmap, getRiskMovement, RISK_DRIVERS, RISK_DRIVER_LABELS, deleteRisk, bulkDeleteRisks,
   type Risk, type RiskLevel, type RiskStatus, type RiskMatrixLevel, type RiskDriver, type RiskMatrixDiscrepancy,
-} from '../../lib/risk.api';
+} from '../../lib/api/risk.api';
 import { Listbox } from '../ui/Listbox';
 import { timeAgo } from '../../lib/format';
 

@@ -9,13 +9,13 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { StatTile } from '../../components/ui/StatTile';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
-import { getProject } from '../../lib/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getProject } from '../../lib/api/projects.api';
 import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
   revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
   type SiteDrawingFilters, type SiteDrawingWorkflowStatus,
-} from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
 import {
   WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, DOCUMENT_CLASSIFICATION_LABELS, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning,
 } from '../../components/site-drawings/siteDrawingDisplay';

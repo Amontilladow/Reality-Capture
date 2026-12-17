@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Drawing } from './drawings.api';
-import type { ProjectHierarchy } from './projects.api';
+import type { Drawing } from './api/drawings.api';
+import type { ProjectHierarchy } from './api/projects.api';
 import { filterDrawings, groupDrawingsByLocation, locateDrawings, sortedLevels } from './drawing-groups';
 
 const level = (id: string, levelOrder: number) => ({ id, name: id, levelOrder, locations: [] });

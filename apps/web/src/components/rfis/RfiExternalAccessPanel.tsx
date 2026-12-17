@@ -7,10 +7,10 @@ import {
 } from '@engineeringos/types';
 import aLink from 'react-useanimations/lib/link';
 import aCopy from 'react-useanimations/lib/copy';
-import { generateRfiExternalAccess, listRfiExternalAccess, revokeRfiExternalAccess } from '../../lib/rfi-external-access.api';
-import type { ProjectOrganization } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
-import { formatDateTime } from '../../lib/issue-constants';
+import { generateRfiExternalAccess, listRfiExternalAccess, revokeRfiExternalAccess } from '../../lib/api/rfi-external-access.api';
+import type { ProjectOrganization } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { formatDateTime } from '../../lib/constants/issue-constants';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import { Listbox } from '../ui/Listbox';
 

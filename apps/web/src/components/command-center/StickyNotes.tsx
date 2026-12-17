@@ -4,8 +4,8 @@ import { Modal } from '../ui/Modal';
 import {
   listMyTasks, createMyTask, updateMyTask, deleteMyTask,
   type NoteColor, type UserTask, type UserTaskInput,
-} from '../../lib/workspace.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/workspace.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { CARD_H, CARD_W, DECK_HEIGHT, DECK_TOP, MAX_IN_DECK, cardPose, fanStep } from './deck-layout';
 

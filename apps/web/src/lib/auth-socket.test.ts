@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ioMock = vi.hoisted(() => vi.fn());
 vi.mock('socket.io-client', () => ({ io: ioMock }));
-vi.mock('./api', () => ({ refreshAccessToken: vi.fn() }));
+vi.mock('./api/client', () => ({ refreshAccessToken: vi.fn() }));
 
 import { useAuthStore } from '../store/auth.store';
 import { createAuthSocket } from './auth-socket';

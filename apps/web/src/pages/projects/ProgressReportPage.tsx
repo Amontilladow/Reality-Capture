@@ -7,13 +7,13 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { Modal } from '../../components/ui/Modal';
 import { StatTile } from '../../components/ui/StatTile';
 import { SectionHeader } from '../../components/ui/SectionHeader';
-import { getProject, getHierarchy } from '../../lib/projects.api';
+import { getProject, getHierarchy } from '../../lib/api/projects.api';
 import {
   getProgressReport, downloadProgressReportPdf, createProgressReportShare,
   listProgressReportShares, revokeProgressReportShare,
   type ProgressReportFilters, type ProgressReportIssueRow, type ProgressReport,
-} from '../../lib/progress-reports.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/progress-reports.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 
 function isoDateDaysAgo(days: number): string {

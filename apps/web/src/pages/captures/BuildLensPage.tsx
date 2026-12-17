@@ -5,10 +5,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { listAllProjectCaptures } from '../../lib/buildlens.api';
-import { bulkDeleteCaptures } from '../../lib/captures.api';
-import { apiErrorMessage } from '../../lib/api';
-import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/projects.api';
+import { listAllProjectCaptures } from '../../lib/api/buildlens.api';
+import { bulkDeleteCaptures } from '../../lib/api/captures.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 
 interface LocationSummary {

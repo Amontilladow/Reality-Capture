@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { disablePush, enablePush, getPushPublicKey, getPushState, type PushState } from '../../lib/push';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 
 // "Notifications on this device": switches phone/browser push on or off
 // for the device being used. Hidden entirely while push isn't set up on

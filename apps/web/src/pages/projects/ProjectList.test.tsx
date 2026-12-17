@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProjectList from './ProjectList';
 import { useAuthStore } from '../../store/auth.store';
 
-vi.mock('../../lib/projects.api', () => ({ listProjects: vi.fn(async () => ({ data: [], meta: {} })) }));
-vi.mock('../../lib/subscription.api', () => ({ getSubscription: vi.fn(async () => ({})) }));
+vi.mock('../../lib/api/projects.api', () => ({ listProjects: vi.fn(async () => ({ data: [], meta: {} })) }));
+vi.mock('../../lib/api/subscription.api', () => ({ getSubscription: vi.fn(async () => ({})) }));
 vi.mock('../../components/billing/SubscriptionBanner', () => ({ SubscriptionBanner: () => null }));
 vi.mock('../../components/overview/CompanyExecutiveBriefing', () => ({ CompanyExecutiveBriefing: () => null }));
 vi.mock('../../components/projects/CreateProjectModal', () => ({ CreateProjectModal: () => null }));

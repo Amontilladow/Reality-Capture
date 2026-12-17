@@ -1,4 +1,4 @@
-import type { Notification } from './notifications.api';
+import type { Notification } from './api/notifications.api';
 
 /** One row in the notification list: a single notification, or the collapsed rows of one bulk operation. */
 export type NotificationListItem =

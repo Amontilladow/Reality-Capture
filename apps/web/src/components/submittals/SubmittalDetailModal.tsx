@@ -6,13 +6,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { EmailComposerModal } from '../email/EmailComposerModal';
 import { EmailHistoryList } from '../email/EmailHistoryList';
-import { updateSubmittal, deleteSubmittal, type SubmittalListItem } from '../../lib/submittals.api';
+import { updateSubmittal, deleteSubmittal, type SubmittalListItem } from '../../lib/api/submittals.api';
 import {
   SUBMITTAL_STATUS_LABELS, SUBMITTAL_STATUS_BADGE_CLASS,
   SUBMITTAL_PRIORITY_LABELS, SUBMITTAL_PRIORITY_BADGE_CLASS,
   REVIEW_OUTCOMES, formatDate,
-} from '../../lib/submittal-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/submittal-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
 
 export function SubmittalDetailModal({

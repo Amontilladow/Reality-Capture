@@ -34,20 +34,20 @@ import {
   remindRfiDrawingUpdate,
   getRfiComments, addRfiComment, getRfiAttachments, uploadRfiAttachment, deleteRfiAttachment, deleteRfi,
   type RfiAttachment,
-} from '../../lib/rfis.api';
+} from '../../lib/api/rfis.api';
 import { RfiExternalAccessPanel } from '../../components/rfis/RfiExternalAccessPanel';
-import { getProject, getMembers, getPermissionGrants, getOrganizations, uploadOrganizationLogo } from '../../lib/projects.api';
-import { getProjectActivity } from '../../lib/audit.api';
+import { getProject, getMembers, getPermissionGrants, getOrganizations, uploadOrganizationLogo } from '../../lib/api/projects.api';
+import { getProjectActivity } from '../../lib/api/audit.api';
 // exceljs (~1 MB) is only needed when a user exports; loaded on demand below.
 import type { RfiWorkbookExtras } from '../../lib/rfi-xls';
 import {
   RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS,
   DRAWING_IMPACT_BADGE_CLASS,
-} from '../../lib/rfi-constants';
-import { getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime } from '../../lib/issue-constants';
+} from '../../lib/constants/rfi-constants';
+import { getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime } from '../../lib/constants/issue-constants';
 import { RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage, apiDownload } from '../../lib/api';
+import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { MobileFold } from '../../components/ui/MobileFold';
 import { useRfiImpactDraft, rfiImpactDraftToPayload } from '../../lib/rfi-impact-draft';

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DocType } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
-import { uploadDocumentFile, createDocument } from '../../lib/documents.api';
-import { DOC_TYPES, DOC_TYPE_LABELS } from '../../lib/document-constants';
-import { apiErrorMessage } from '../../lib/api';
+import { uploadDocumentFile, createDocument } from '../../lib/api/documents.api';
+import { DOC_TYPES, DOC_TYPE_LABELS } from '../../lib/constants/document-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 

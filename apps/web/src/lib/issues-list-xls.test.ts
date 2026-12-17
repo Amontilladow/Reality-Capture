@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import ExcelJS from 'exceljs';
 
-vi.mock('./api', () => ({ apiGet: vi.fn(), http: {} }));
+vi.mock('./api/client', () => ({ apiGet: vi.fn(), http: {} }));
 
-import type { IssueListItem } from './issues.api';
+import type { IssueListItem } from './api/issues.api';
 import { buildIssuesListWorkbookBuffer } from './issues-list-xls';
-import { STATUS_LABELS, PRIORITY_LABELS } from './issue-constants';
+import { STATUS_LABELS, PRIORITY_LABELS } from './constants/issue-constants';
 
 const issue = (over: Partial<IssueListItem>) => ({
   id: 'i-1', issueNumber: 'ISS-001', title: 'Cracked slab', status: 'open', priority: 'high',

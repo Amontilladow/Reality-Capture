@@ -1,9 +1,9 @@
 import { RecordList, RecordRow } from '../ui/RecordRow';
 import { splitRiskTitle } from '../../lib/risk-title';
 import { useEffect, useMemo, useState } from 'react';
-import { useThemeColors } from '../../lib/use-theme-colors';
-import type { ProjectMember } from '../../lib/projects.api';
-import type { Risk, RiskLevel, RiskStatus } from '../../lib/risk.api';
+import { useThemeColors } from '../../lib/hooks/use-theme-colors';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { Risk, RiskLevel, RiskStatus } from '../../lib/api/risk.api';
 import {
   applyRegisterFilters, DEFAULT_REGISTER_FILTERS, disciplineLabel, dueDateTone, formatDueDate,
   hasActiveFilters, riskRef, sortRegister, RISK_DISCIPLINE_LABELS,

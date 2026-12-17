@@ -5,14 +5,14 @@ import type { EmailProvider } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { Input, Textarea } from '../ui/Field';
 import { Alert } from '../ui/Alert';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   getOutlookStatus, getGmailStatus,
-} from '../../lib/email-integration.api';
+} from '../../lib/api/email-integration.api';
 import {
   sendEmail, uploadEmailAttachment,
   type EmailAttachmentInput, type EmailRelatedRecordType,
-} from '../../lib/email-integration.api';
+} from '../../lib/api/email-integration.api';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 

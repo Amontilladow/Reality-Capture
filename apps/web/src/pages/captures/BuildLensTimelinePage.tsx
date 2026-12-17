@@ -8,9 +8,9 @@ import type { Capture, Hotspot, Location } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
 import { CaptureUploadModal } from '../../components/captures/CaptureUploadModal';
-import { getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures } from '../../lib/captures.api';
-import { apiErrorMessage } from '../../lib/api';
-import { getHierarchy } from '../../lib/projects.api';
+import { getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures } from '../../lib/api/captures.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { getHierarchy } from '../../lib/api/projects.api';
 import { ArrowLeftIcon, EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;

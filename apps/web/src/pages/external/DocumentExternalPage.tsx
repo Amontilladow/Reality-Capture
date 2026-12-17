@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getDocumentByToken } from '../../lib/documents.api';
-import { apiErrorMessage } from '../../lib/api';
-import { useDocumentTitle } from '../../lib/use-document-title';
-import { DOC_TYPE_LABELS } from '../../lib/document-constants';
+import { getDocumentByToken } from '../../lib/api/documents.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { useDocumentTitle } from '../../lib/hooks/use-document-title';
+import { DOC_TYPE_LABELS } from '../../lib/constants/document-constants';
 import { LogoMark, Wordmark } from '../../components/ui/LogoMark';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { FileViewerModal, type FileViewerSource } from '../../components/file-viewer/FileViewerModal';

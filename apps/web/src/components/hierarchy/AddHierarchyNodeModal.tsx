@@ -1,8 +1,8 @@
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { createBuilding, createLevel, createLocation } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
+import { createBuilding, createLevel, createLocation } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
 
 type Kind = 'building' | 'level' | 'location';
 

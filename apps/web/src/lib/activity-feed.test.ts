@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupActivity } from './activity-feed';
-import type { AuditEntry } from './audit.api';
+import type { AuditEntry } from './api/audit.api';
 
 const entry = (id: number, action: string, resourceType: string, userName = 'Sam Okafor', resourceLabel?: string): AuditEntry => ({
   id, userName, action, resourceType, resourceLabel, occurredAt: new Date(Date.now() - id * 60_000).toISOString(),

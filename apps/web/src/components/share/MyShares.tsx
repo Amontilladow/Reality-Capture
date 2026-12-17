@@ -3,7 +3,7 @@ import { Button } from '../ui/Button';
 import { ProgressBar } from './FileRow';
 import { formatBytes } from '../../lib/format';
 import { deleteMyShare, listMyShares, type StoredShareRow, type StoredUsage } from '../../lib/share/stored';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { savedLinks } from '../../lib/share/saved-links';
 
 export function MyShares({ refreshKey }: { refreshKey: number }) {

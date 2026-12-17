@@ -17,8 +17,8 @@ import {
   getSnagItem, updateSnagItem, deleteSnagItem, getSnagActivities, addSnagComment,
   forwardSnag, forceSnagStatus, uploadSnagAttachment, verifySnagItem,
   type SnagListItem,
-} from '../../lib/snagging.api';
-import { getMembers } from '../../lib/projects.api';
+} from '../../lib/api/snagging.api';
+import { getMembers } from '../../lib/api/projects.api';
 import { EmailComposerModal } from '../email/EmailComposerModal';
 import { EmailHistoryList } from '../email/EmailHistoryList';
 import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
@@ -26,10 +26,10 @@ import { useAuthStore } from '../../store/auth.store';
 import {
   SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS,
   SNAG_STATUSES, getSnagDeadlineTimer, TIMER_BADGE_CLASS, isSnagManager, formatDate, formatDateTime,
-} from '../../lib/snagging-constants';
+} from '../../lib/constants/snagging-constants';
 import { SNAG_STATUS_TONE, SNAG_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import type { SnagStatus } from '@engineeringos/types';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';

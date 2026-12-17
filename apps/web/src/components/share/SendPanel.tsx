@@ -7,7 +7,7 @@ import { buildShareLink, deriveKeys, randomId } from '../../lib/share/crypto';
 import { formatBytes } from '../../lib/format';
 import { LiveSender, type ReceiverView } from '../../lib/share/live';
 import { STORED_MAX_BYTES, STORED_TTL_DAYS, deleteMyShare, uploadStored } from '../../lib/share/stored';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { savedLinks } from '../../lib/share/saved-links';
 
 type Upload =

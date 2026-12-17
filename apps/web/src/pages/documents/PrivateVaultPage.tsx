@@ -4,12 +4,12 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { Modal } from '../../components/ui/Modal';
 import { Listbox } from '../../components/ui/Listbox';
 import { NamePrompt } from '../../components/ui/NamePrompt';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import {
   browseVault, createVaultFolder, deleteVaultFile, deleteVaultFolder, downloadVaultFile, getVaultAudit, getVaultFileUrl, getVaultUsage,
   listVaultFolders, updateVaultFile, updateVaultFolder, uploadVaultFile, type VaultFile, type VaultFolder,
-} from '../../lib/vault.api';
+} from '../../lib/api/vault.api';
 import { formatBytes } from '../../lib/format';
 import { FileViewerModal, type FileViewerSource } from '../../components/file-viewer/FileViewerModal';
 import { detectFileKind } from '../../components/file-viewer/fileKind';

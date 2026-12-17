@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SignatureCard } from './SignatureUpload';
 import { Listbox } from '../ui/Listbox';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
-import { listProjects } from '../../lib/projects.api';
-import { listUsers } from '../../lib/users.api';
+import { listProjects } from '../../lib/api/projects.api';
+import { listUsers } from '../../lib/api/users.api';
 import {
   getEmployeeProfile, getProjectDirectors, getRequestMeta, getRoleHolders, saveEmployeeProfile,
   setProjectDirectors, setRoleHolders, type EmployeeProfile,
-} from '../../lib/requests.api';
+} from '../../lib/api/requests.api';
 
 export function RequestsSettings({ isAdmin }: { isAdmin: boolean }) {
   const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });

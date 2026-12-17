@@ -3,8 +3,8 @@ import { useDropzone, type FileRejection } from 'react-dropzone';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
-import { apiErrorMessage } from '../../lib/api';
-import { uploadImportBatch, type DocSource, type SiteDrawingImportBatch } from '../../lib/site-drawings.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { uploadImportBatch, type DocSource, type SiteDrawingImportBatch } from '../../lib/api/site-drawings.api';
 import { sourceProviderLabel } from './siteDrawingDisplay';
 
 // Where a bulk-imported package actually came from (brief section 2:

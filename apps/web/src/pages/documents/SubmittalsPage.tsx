@@ -6,17 +6,17 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { SubmittalFormModal } from '../../components/submittals/SubmittalFormModal';
 import { SubmittalDetailModal } from '../../components/submittals/SubmittalDetailModal';
-import { listSubmittals, getSubmittalSummary, bulkDeleteSubmittals, type SubmittalListItem } from '../../lib/submittals.api';
-import { getProject, getMembers } from '../../lib/projects.api';
+import { listSubmittals, getSubmittalSummary, bulkDeleteSubmittals, type SubmittalListItem } from '../../lib/api/submittals.api';
+import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   SUBMITTAL_STATUSES, SUBMITTAL_STATUS_LABELS, SUBMITTAL_STATUS_BADGE_CLASS,
   SUBMITTAL_PRIORITY_LABELS, SUBMITTAL_PRIORITY_BADGE_CLASS,
   isSubmittalOverdue, formatDate,
-} from '../../lib/submittal-constants';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/constants/submittal-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
 
 export default function SubmittalsPage() {

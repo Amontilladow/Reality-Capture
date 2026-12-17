@@ -8,11 +8,11 @@ import { PropertyPanel } from '../../components/bim-viewer/PropertyPanel';
 import { ProgressPanel } from '../../components/bim-viewer/ProgressPanel';
 import { ElementSearch } from '../../components/bim-viewer/ElementSearch';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
-import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getElementStatusMap, CONSTRUCTION_STATUS_COLORS, type BimElementDetail } from '../../lib/bim.api';
-import { getAssignableMembers, getHierarchy } from '../../lib/projects.api';
-import { uploadIssueScreenshot } from '../../lib/issues.api';
+import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getElementStatusMap, CONSTRUCTION_STATUS_COLORS, type BimElementDetail } from '../../lib/api/bim.api';
+import { getAssignableMembers, getHierarchy } from '../../lib/api/projects.api';
+import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import type { CameraVector } from '../../components/bim-viewer/BimViewer';
-import { useDocumentTitle } from '../../lib/use-document-title';
+import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 
 export default function BimViewerPage() {

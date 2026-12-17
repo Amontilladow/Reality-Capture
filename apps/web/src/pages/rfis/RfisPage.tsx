@@ -13,7 +13,7 @@ import {
 } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
-import { usePage } from '../../lib/use-page';
+import { usePage } from '../../lib/hooks/use-page';
 import { RfiFormModal } from '../../components/rfis/RfiFormModal';
 import { RfiNoticeLetterModal } from '../../components/rfis/RfiNoticeLetterModal';
 import { UploadRfiModal } from '../../components/rfis/UploadRfiModal';
@@ -21,16 +21,16 @@ import {
   listRfis, getRfiSummary, updateRfi, markRfiDrawingApplied, markRfiDrawingNotApplied,
   markRfiDrawingSentToSite, markRfiDrawingNotSentToSite, remindRfiDrawingUpdate, bulkDeleteRfis,
   type RfiListItem,
-} from '../../lib/rfis.api';
-import { getProject, getMembers } from '../../lib/projects.api';
+} from '../../lib/api/rfis.api';
+import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   RFI_STATUS_LABELS, RFI_WORKFLOW_STATUS_LABELS,
   RFI_PRIORITY_LABELS, isRfiOverdue, formatDate,
-} from '../../lib/rfi-constants';
-import { getDeadlineTimer, TIMER_BADGE_CLASS } from '../../lib/issue-constants';
+} from '../../lib/constants/rfi-constants';
+import { getDeadlineTimer, TIMER_BADGE_CLASS } from '../../lib/constants/issue-constants';
 import { RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { CheckIcon } from '../../components/ui/icons';

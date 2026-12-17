@@ -5,8 +5,8 @@ import { useAgenda, useToday } from './hooks';
 import {
   listTodayDeferrals, deferTodayItem, undoTodayDeferral,
   type AgendaCategory, type AgendaItem, type TodayDeferral,
-} from '../../lib/workspace.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/workspace.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 
 // "Today board": each item of the day (meetings, tasks, inspections,

@@ -6,7 +6,7 @@ import { AgendaList } from '../../components/command-center/AgendaList';
 import { TaskFormModal } from '../../components/workspace/TaskFormModal';
 import { usePreferences, useToday, useAgenda, dayMarks } from '../../components/command-center/hooks';
 import { addDays, monthRange, weekOf, fmt } from '../../components/command-center/time';
-import { CALENDAR_PROVIDER_LABEL, type AgendaCategory, type AgendaItem } from '../../lib/workspace.api';
+import { CALENDAR_PROVIDER_LABEL, type AgendaCategory, type AgendaItem } from '../../lib/api/workspace.api';
 import { ConnectCalendar } from '../../components/workspace/ConnectCalendar';
 import { TodayBoard } from '../../components/command-center/TodayBoard';
 import { StickyNotes } from '../../components/command-center/StickyNotes';

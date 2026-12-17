@@ -1,8 +1,8 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getProject, getMembers } from '../../lib/projects.api';
-import { getRfiSummary } from '../../lib/rfis.api';
+import { getProject, getMembers } from '../../lib/api/projects.api';
+import { getRfiSummary } from '../../lib/api/rfis.api';
 import { useAuthStore } from '../../store/auth.store';
 
 // The moment someone clicks "RFIs" they get two clearly-labeled windows;

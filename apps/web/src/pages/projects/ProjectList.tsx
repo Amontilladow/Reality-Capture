@@ -6,8 +6,8 @@ import { CreateProjectModal } from '../../components/projects/CreateProjectModal
 import { SubscriptionBanner } from '../../components/billing/SubscriptionBanner';
 import { CompanyExecutiveBriefing } from '../../components/overview/CompanyExecutiveBriefing';
 import { StatTile } from '../../components/ui/StatTile';
-import { listProjects } from '../../lib/projects.api';
-import { getSubscription } from '../../lib/subscription.api';
+import { listProjects } from '../../lib/api/projects.api';
+import { getSubscription } from '../../lib/api/subscription.api';
 import { useAuthStore } from '../../store/auth.store';
 import { PlusIcon } from '../../components/ui/icons';
 

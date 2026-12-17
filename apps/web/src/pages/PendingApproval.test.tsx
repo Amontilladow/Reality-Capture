@@ -7,8 +7,8 @@ import { useAuthStore } from '../store/auth.store';
 
 let me = { pendingApproval: true, companyRole: 'client_representative', requestedCompanyRole: 'bim_coordinator' };
 const refreshAccessToken = vi.fn(async () => 'new-token');
-vi.mock('../lib/auth.api', () => ({ fetchMe: vi.fn(async () => me), logout: vi.fn() }));
-vi.mock('../lib/api', () => ({ refreshAccessToken: () => refreshAccessToken() }));
+vi.mock('../lib/api/auth.api', () => ({ fetchMe: vi.fn(async () => me), logout: vi.fn() }));
+vi.mock('../lib/api/client', () => ({ refreshAccessToken: () => refreshAccessToken() }));
 
 function renderPage() {
   return render(

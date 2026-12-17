@@ -7,10 +7,10 @@ import {
 import { Modal } from '../ui/Modal';
 import { HelpLink } from '../help/HelpLink';
 import { RichTextEditor, isRichTextEmpty } from '../ui/RichTextEditor';
-import { createRfi, uploadRfiAttachment } from '../../lib/rfis.api';
-import type { ProjectMember } from '../../lib/projects.api';
-import { RFI_PRIORITIES, RFI_PRIORITY_LABELS } from '../../lib/rfi-constants';
-import { apiErrorMessage } from '../../lib/api';
+import { createRfi, uploadRfiAttachment } from '../../lib/api/rfis.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import { RFI_PRIORITIES, RFI_PRIORITY_LABELS } from '../../lib/constants/rfi-constants';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 
