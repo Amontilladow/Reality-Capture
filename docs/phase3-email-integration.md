@@ -246,7 +246,7 @@ test with a real account):
 **Files added**: `apps/api/src/config/microsoft-graph.config.ts`,
 `apps/api/src/modules/email-integration/outlook/` (client, service,
 controller, module, DTO, tests), `apps/web/src/lib/email-integration.api.ts`,
-`apps/web/src/pages/EmailSettingsPage.tsx` (new `SETTINGS → EMAIL
+`apps/web/src/pages/settings/EmailSettingsPage.tsx` (new `SETTINGS → EMAIL
 INTEGRATION` route and nav entry, both providers shown per the brief;
 Gmail's card is visually present but not yet functional, see Phase 3D),
 `apps/api/.env.example` (documented, unset by default).
@@ -513,7 +513,7 @@ environment limitation as 3E.
   this API (e.g. `RfisController.findAll`). 2 new tests (membership gate,
   filter pass-through); 553/553 total.
 - **Frontend**: `EmailHistoryList` (new,
-  `apps/web/src/components/EmailHistoryList.tsx`); a read-only list
+  `apps/web/src/components/email/EmailHistoryList.tsx`); a read-only list
   showing status/provider/timestamp/subject/sender/recipients/initiating
   user/attachment filenames (never content) for each message, plus the
   failure reason on a failed send. Embedded inline, filtered to that
