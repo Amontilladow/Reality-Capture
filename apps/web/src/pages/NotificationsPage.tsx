@@ -222,6 +222,22 @@ export default function NotificationsPage() {
                 </div>
                 <div>
                   <div className="text-xs text-ink-500 mb-2">
+                    Lock screen and phone notifications show (applies to browser and phone push):
+                  </div>
+                  <div className="flex items-center gap-4 flex-wrap">
+                    {([['generic', 'Hidden: "You have a new notification."'], ['title', 'Title only'], ['full', 'Full text']] as const).map(([value, label]) => (
+                      <label key={value} className="flex items-center gap-2 text-xs text-ink-300">
+                        <input
+                          type="radio" name="push-preview" checked={(preferencesQuery.data.mobilePushPreview ?? 'generic') === value}
+                          onChange={() => updatePreferencesMutation.mutate({ mobilePushPreview: value })}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-ink-500 mb-2">
                     Muted categories (critical notifications still come through regardless):
                   </div>
                   <div className="flex items-center gap-4 flex-wrap">

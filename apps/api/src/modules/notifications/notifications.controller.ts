@@ -4,6 +4,8 @@ import { NotificationsService, type NotificationCategory } from './notifications
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 import { PushSubscriptionDto, PushUnsubscribeDto } from './dto/push-subscription.dto';
 import { WebPushService } from './web-push.service';
+import { MobilePushService } from './mobile-push.service';
+import { RegisterMobileDeviceDto, UnregisterMobileDeviceDto, SetMobileDeviceEnabledDto } from './dto/mobile-device.dto';
 import { WhatsAppConsentService } from './whatsapp-consent.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { SetWhatsAppConsentDto } from './dto/whatsapp-consent.dto';
@@ -17,7 +19,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @Controller('notifications')
 export class NotificationsController {
   constructor(
-    private readonly svc: NotificationsService, private readonly webPush: WebPushService,
+    private readonly svc: NotificationsService, private readonly webPush: WebPushService, private readonly mobilePush: MobilePushService,
     private readonly consent: WhatsAppConsentService, private readonly drawingEvents: DrawingChangeNotificationService,
   ) {}
 
@@ -110,6 +112,53 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Turn off phone/browser notifications for this device' })
   async unsubscribePush(@CurrentUser() u: AuthenticatedUser, @Body() dto: PushUnsubscribeDto) {
     await this.webPush.unsubscribe(u.companyId, u.id, dto.endpoint);
+  }
+
+  // ── Native phone push (Android FCM / iOS APNs) ───────────────────────
+  @Get('mobile-devices/config')
+  @ApiOperation({ summary: 'Which phone platforms can receive native push on this deployment' })
+  mobileConfig() {
+    return { data: this.mobilePush.config(), error: null };
+  }
+
+  @Post('mobile-devices')
+  @ApiOperation({ summary: 'Register (or refresh the token of) this phone for native push' })
+  async registerMobileDevice(@CurrentUser() u: AuthenticatedUser, @Body() dto: RegisterMobileDeviceDto) {
+    return { data: await this.mobilePush.register(u.companyId, u.id, dto), error: null };
+  }
+
+  @Delete('mobile-devices/installation')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Stop native push to this phone for this account (logout / account switch)' })
+  async unregisterMobileDevice(@CurrentUser() u: AuthenticatedUser, @Body() dto: UnregisterMobileDeviceDto) {
+    await this.mobilePush.unregister(u.companyId, u.id, dto.installationId);
+  }
+
+  @Get('mobile-devices')
+  @ApiOperation({ summary: 'List your registered phones (company admins see every phone in the company)' })
+  async listMobileDevices(@CurrentUser() u: AuthenticatedUser) {
+    return { data: await this.mobilePush.list(u.companyId, u.id, u.companyRole), error: null };
+  }
+
+  @Patch('mobile-devices/:id/enabled')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Switch native push on or off for one phone' })
+  async setMobileDeviceEnabled(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: SetMobileDeviceEnabledDto) {
+    await this.mobilePush.setEnabled(u.companyId, u.id, u.companyRole, id, dto.enabled);
+  }
+
+  @Post('mobile-devices/:id/allow')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Company admin: allow a phone that an administrator removed to enrol again' })
+  async allowMobileDevice(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
+    await this.mobilePush.allowAgain(u.companyId, u.companyRole, id);
+  }
+
+  @Delete('mobile-devices/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Remove a phone: it stops receiving push immediately' })
+  async revokeMobileDevice(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
+    await this.mobilePush.revoke(u.companyId, u.id, u.companyRole, id);
   }
 
   @Get('preferences')

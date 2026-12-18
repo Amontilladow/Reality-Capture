@@ -54,10 +54,14 @@ export function lookupIssueProject(issueId: string) {
 
 // Phase 4: per-user email/WhatsApp channel preferences, stored server-side
 // on the user's own profile (no company-wide default to fetch separately).
+// What a phone or browser lock screen shows: generic text only (default), the title, or the full text.
+export type PushPreview = 'generic' | 'title' | 'full';
+
 export interface NotificationPreferences {
   emailEnabled: boolean;
   whatsappEnabled: boolean;
   mutedCategories: NotificationCategory[];
+  mobilePushPreview: PushPreview;
 }
 
 export function getNotificationPreferences() {

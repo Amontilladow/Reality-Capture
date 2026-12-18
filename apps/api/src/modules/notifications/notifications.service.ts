@@ -4,7 +4,9 @@ import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { WebPushService } from './web-push.service';
+import { WebPushService, type PushNotificationInput } from './web-push.service';
+import { MobilePushService, type MobilePushPreview } from './mobile-push.service';
+import { NOTIFICATION_MOBILE_PUSH_JOB_NAME, type NotificationMobilePushJobData } from './notification-mobile-push.constants';
 import { NOTIFICATION_EMAIL_QUEUE, NOTIFICATION_EMAIL_JOB_NAME, type NotificationEmailJobData } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import type { PaginationQuery } from '@engineeringos/types';
@@ -54,12 +56,15 @@ export interface NotificationPreferences {
   emailEnabled: boolean;
   whatsappEnabled: boolean;
   mutedCategories: NotificationCategory[];
+  // What a phone's lock screen may show. Default 'generic' reveals nothing; the person may choose more.
+  mobilePushPreview: MobilePushPreview;
 }
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   emailEnabled: true,
   whatsappEnabled: false,
   mutedCategories: [],
+  mobilePushPreview: 'generic',
 };
 
 function parsePreferences(raw: unknown): NotificationPreferences {
@@ -68,6 +73,8 @@ function parsePreferences(raw: unknown): NotificationPreferences {
     emailEnabled: stored.emailEnabled ?? DEFAULT_NOTIFICATION_PREFERENCES.emailEnabled,
     whatsappEnabled: stored.whatsappEnabled ?? DEFAULT_NOTIFICATION_PREFERENCES.whatsappEnabled,
     mutedCategories: stored.mutedCategories ?? DEFAULT_NOTIFICATION_PREFERENCES.mutedCategories,
+    mobilePushPreview: (['generic', 'title', 'full'] as const).includes(stored.mobilePushPreview as MobilePushPreview)
+      ? stored.mobilePushPreview as MobilePushPreview : DEFAULT_NOTIFICATION_PREFERENCES.mobilePushPreview,
   };
 }
 
@@ -104,11 +111,12 @@ export class NotificationsService {
     private readonly db: DatabaseService,
     private readonly gateway: NotificationsGateway,
     private readonly whatsapp: WhatsAppService,
-    @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData>,
+    @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData | NotificationMobilePushJobData>,
     @InjectQueue(NOTIFICATION_WHATSAPP_QUEUE) private readonly whatsappQueue: Queue<NotificationWhatsAppJobData>,
     // Optional so the many specs that build this service by hand keep
     // working unchanged; always provided by NotificationsModule.
     @Optional() private readonly webPush?: WebPushService,
+    @Optional() private readonly mobilePush?: MobilePushService,
   ) {}
 
   // Called synchronously from other services (e.g. IssuesService on
@@ -167,13 +175,16 @@ export class NotificationsService {
   private async pushToDevices(
     companyId: string, row: Record<string, unknown>, input: CreateNotificationInput, priority: NotificationPriority,
   ): Promise<void> {
-    if (!this.webPush?.isConfigured()) return;
+    const webOn = this.webPush?.isConfigured() ?? false;
+    const mobileOn = this.mobilePush?.isConfigured() ?? false;
+    if (!webOn && !mobileOn) return;
     try {
-      if (priority !== 'critical' && input.category) {
-        const prefs = await this.getPreferences(companyId, input.userId);
-        if (prefs.mutedCategories.includes(input.category)) return;
-      }
-      await this.webPush.sendToUser(companyId, input.userId, {
+      // One preferences read serves both channels: muted categories skip both,
+      // 'critical' always goes through, and the lock-screen preview setting
+      // only applies to phones.
+      const prefs = await this.getPreferences(companyId, input.userId);
+      if (priority !== 'critical' && input.category && prefs.mutedCategories.includes(input.category)) return;
+      const payload = {
         id: String(row.id),
         title: input.title,
         body: input.body ?? null,
@@ -181,9 +192,27 @@ export class NotificationsService {
         resourceId: input.resourceId ?? null,
         projectId: input.projectId ?? null,
         priority,
-      });
+      };
+      // Web Push and native phone push coexist; neither throws, and a failure in one never blocks the other.
+      // Both honour the same lock-screen preview (default: nothing about the notification is shown).
+      await Promise.all([
+        webOn ? this.webPush!.sendToUser(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(0),
+        mobileOn ? this.enqueueMobilePush(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(),
+      ]);
     } catch (err) {
       this.logger.warn(`Push notification for user ${input.userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Native phone push runs as a named job on the existing delivery queue, so a provider outage is retried durably
+  // with backoff instead of being lost. If the queue itself is unavailable, one inline attempt is made instead.
+  private async enqueueMobilePush(companyId: string, userId: string, payload: PushNotificationInput, preview: MobilePushPreview): Promise<void> {
+    try {
+      const data: NotificationMobilePushJobData = { companyId, userId, notificationId: payload.id };
+      await this.emailQueue.add(NOTIFICATION_MOBILE_PUSH_JOB_NAME, data);
+    } catch (err) {
+      this.logger.warn(`Mobile push queue unavailable for user ${userId} (${err instanceof Error ? err.message : String(err)}); sending inline.`);
+      await this.mobilePush!.deliver(companyId, userId, payload, preview, 2);
     }
   }
 
@@ -200,6 +229,7 @@ export class NotificationsService {
       emailEnabled: patch.emailEnabled ?? current.emailEnabled,
       whatsappEnabled: patch.whatsappEnabled ?? current.whatsappEnabled,
       mutedCategories: patch.mutedCategories ?? current.mutedCategories,
+      mobilePushPreview: patch.mobilePushPreview ?? current.mobilePushPreview,
     };
     await this.db.withTenant(companyId, (sql) => {
       // sql.json(), not JSON.stringify() -- see webhooks.service.ts's
