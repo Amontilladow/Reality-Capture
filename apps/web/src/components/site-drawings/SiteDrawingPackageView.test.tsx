@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within, configure } from '@testing-
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SiteDrawingPackageSummary } from '@engineeringos/types';
+import { emptyPackageReason } from '@engineeringos/types';
 import { SiteDrawingPackageView, statusBreakdown } from './SiteDrawingPackageView';
 
 // CI runs the web suite roughly 3x slower than a laptop, and testing-library's default 1 s wait for async
@@ -123,9 +124,10 @@ describe('SiteDrawingPackageView', () => {
   });
 
   it('an empty-status package (upload still processing) is labelled, not given an invented status', async () => {
-    api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg({ drawingCount: 0, matchedCount: 0, overallStatus: 'EMPTY', statusCounts: {}, batchStatus: 'PROCESSING' })], total: 1, metadataAvailable: true });
+    api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg({ drawingCount: 0, matchedCount: 0, overallStatus: 'EMPTY', statusCounts: {}, batchStatus: 'PROCESSING', batchCounts: { fileCount: 3, createdCount: 0, revisionCount: 0, skippedCount: 0, errorCount: 0 } })], total: 1, metadataAvailable: true });
     renderIt();
     expect(await screen.findByText('No drawings yet')).toBeInTheDocument();
+    expect(screen.getByTestId('empty-package-reason')).toHaveTextContent('still being processed');
     expect(screen.getByText('Import processing')).toBeInTheDocument();
   });
 });
@@ -133,5 +135,17 @@ describe('SiteDrawingPackageView', () => {
 describe('statusBreakdown', () => {
   it('lists the largest group first and skips zero counts', () => {
     expect(statusBreakdown({ UNDER_REVIEW: 1, APPROVED: 4, REJECTED: 0 })).toBe('4 × Code A – Approved · 1 × Code UR – Under review');
+  });
+});
+
+describe('emptyPackageReason', () => {
+  const base = { drawingCount: 0, batchStatus: 'COMPLETED' };
+  it('explains an upload that only added revisions to earlier drawings', () => {
+    expect(emptyPackageReason({ ...base, batchCounts: { fileCount: 14, createdCount: 0, revisionCount: 14, skippedCount: 0, errorCount: 0 } }))
+      .toContain('14 new revisions of drawings first registered in earlier uploads');
+  });
+  it('mentions skipped and failed files, and is silent when the package has drawings', () => {
+    expect(emptyPackageReason({ ...base, batchCounts: { fileCount: 5, createdCount: 0, revisionCount: 0, skippedCount: 2, errorCount: 3 } })).toContain('2 files skipped');
+    expect(emptyPackageReason({ drawingCount: 4, batchStatus: 'COMPLETED' })).toBeNull();
   });
 });
