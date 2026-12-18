@@ -2,7 +2,8 @@ import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, 
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthenticatedUser, SiteDrawingWorkflowStatus } from '@engineeringos/types';
-import { canDeleteDrawingByRole } from '@engineeringos/types';
+import { canDeleteDrawingByRole, canEditDrawingDetailsByRole } from '@engineeringos/types';
+import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
@@ -38,6 +39,7 @@ export class SiteDrawingsController {
     private readonly svc: SiteDrawingsService,
     private readonly sync: SiteDrawingSyncService,
     private readonly projectAuth: ProjectAuthorizationService,
+    private readonly orgPerm: OrgCategoryPermissionService,
   ) {}
 
   // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
@@ -47,6 +49,17 @@ export class SiteDrawingsController {
     if (canDeleteDrawingByRole(u.companyRole)) return;
     if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
     throw new ForbiddenException({ code: 'INSUFFICIENT_PROJECT_PERMISSION', message: "This project requires the 'manage_project_records' permission." });
+  }
+
+  // Correcting a drawing's register details: the Construction Team, Technical Coordinator and Technical Manager
+  // (and the admins) by company role, OR anyone the Drawings category's 'edit' action or a 'manage_project_records'
+  // grant already allowed. Replaces the route-level @RequireCategoryAction so those extra roles can pass; nobody
+  // who could edit before loses access. The site-role restriction exempts exactly this route (see that guard).
+  private async assertCanEditDrawingDetails(u: AuthenticatedUser, projectId: string): Promise<void> {
+    if (canEditDrawingDetailsByRole(u.companyRole)) return;
+    if (await this.orgPerm.canPerformAction(u, projectId, 'drawings', 'edit')) return;
+    if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
+    throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: "Your organizational category does not have 'edit' access to this module." });
   }
 
   @Post('sync')
@@ -208,9 +221,9 @@ export class SiteDrawingsController {
   // deleteOrgMapping above ('edit', not 'create': this isn't adding a new
   // record).
   @Patch(':id')
-  @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
-  @ApiOperation({ summary: 'Correct a drawing\'s number, title, and/or current revision number' })
+  @ApiOperation({ summary: 'Correct a drawing\'s number, title, current revision, discipline, originator, zone, level and/or subcontractor' })
   async updateDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateSiteDrawingDto) {
+    await this.assertCanEditDrawingDetails(u, pid);
     return { data: await this.svc.updateDrawing(u.companyId, pid, id, dto), error: null };
   }
 

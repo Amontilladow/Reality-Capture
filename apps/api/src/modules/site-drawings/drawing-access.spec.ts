@@ -1,14 +1,14 @@
 import { ForbiddenException } from '@nestjs/common';
-import { canDeleteDrawingByRole, canDownloadDrawingPdfByRole, getOrgCategory } from '@engineeringos/types';
+import { canDeleteDrawingByRole, canDownloadDrawingPdfByRole, canEditDrawingDetailsByRole, parseDisciplineFromDrawingNumber, getOrgCategory } from '@engineeringos/types';
 import type { AuthenticatedUser, CompanyRole } from '@engineeringos/types';
 import { SiteDrawingsController } from './site-drawings.controller';
 
 const user = (companyRole: CompanyRole) => ({ id: 'u1', companyId: 'c1', companyRole }) as AuthenticatedUser;
 
-function make(hasGrant: boolean) {
-  const svc = { delete: jest.fn().mockResolvedValue(undefined), bulkDelete: jest.fn().mockResolvedValue({ deleted: 2, failed: 0 }) };
+function make(hasGrant: boolean, viaCategory = false) {
+  const svc = { updateDrawing: jest.fn().mockResolvedValue({ id: 'd1' }), delete: jest.fn().mockResolvedValue(undefined), bulkDelete: jest.fn().mockResolvedValue({ deleted: 2, failed: 0 }) };
   const projectAuth = { hasProjectPermission: jest.fn().mockResolvedValue(hasGrant) };
-  const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never);
+  const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never, { canPerformAction: jest.fn().mockResolvedValue(viaCategory) } as never);
   return { ctrl, svc, projectAuth };
 }
 
@@ -59,4 +59,33 @@ describe('who is offered Download PDF', () => {
   it('not offered to roles outside those groups', () => {
     for (const role of ['qa_qc_manager', 'client_representative', 'bim_coordinator'] as CompanyRole[]) expect(canDownloadDrawingPdfByRole(role)).toBe(false);
   });
+});
+
+describe('who may correct a drawing\'s register details (PATCH)', () => {
+  it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer', 'project_manager'] as CompanyRole[])('%s may, with no grant', async (role) => {
+    const { ctrl, svc } = make(false);
+    await ctrl.updateDrawing(user(role), 'p1', 'd1', { discipline: 'CW', originator: 'A B' } as never);
+    expect(svc.updateDrawing).toHaveBeenCalledWith('c1', 'p1', 'd1', { discipline: 'CW', originator: 'A B' });
+    expect(canEditDrawingDetailsByRole(role)).toBe(true);
+  });
+  it('existing paths still work: the Drawings category edit action, or a manage_project_records grant', async () => {
+    await make(false, true).ctrl.updateDrawing(user('bim_coordinator'), 'p1', 'd1', {} as never);
+    await make(true, false).ctrl.updateDrawing(user('bim_coordinator'), 'p1', 'd1', {} as never);
+  });
+  it('anyone else is refused and nothing is written', async () => {
+    for (const role of ['bim_coordinator', 'qa_qc_manager', 'client_representative'] as CompanyRole[]) {
+      const { ctrl, svc } = make(false, false);
+      await expect(ctrl.updateDrawing(user(role), 'p1', 'd1', {} as never)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(svc.updateDrawing).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe('discipline from the drawing number', () => {
+  it.each([
+    ['P0059-K00555-M4C-XXXX-XX-SD-CW-000004', 'CW'],
+    ['P0059-K00555-M4C-RV06-00-SD-ST-000001', 'ST'],
+    ['p0059-k00555-m4c-xxxx-xx-sd-mep-000002', 'MEP'],
+  ])('%s -> %s', (n, d) => expect(parseDisciplineFromDrawingNumber(n)).toBe(d));
+  it.each(['PR-169', 'A-101', '', 'P0059-SD-000004', 'P0059-XX-SDX-CW-1'])('"%s" has none (never guessed)', (n) => expect(parseDisciplineFromDrawingNumber(n)).toBeUndefined());
 });

@@ -23,6 +23,12 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
   const [drawingNumber, setDrawingNumber] = useState(prefill?.drawingNumber ?? drawing.drawingNumber);
   const [drawingTitle, setDrawingTitle] = useState(prefill?.drawingTitle ?? drawing.drawingTitle);
   const [revisionNumber, setRevisionNumber] = useState(prefill?.revisionNumber ?? drawing.currentRevision?.revisionNumber ?? '');
+  // The register's other columns. Only the ones actually changed are sent.
+  const [discipline, setDiscipline] = useState(drawing.discipline ?? '');
+  const [originator, setOriginator] = useState(drawing.originator ?? '');
+  const [buildingOrZone, setBuildingOrZone] = useState(drawing.buildingOrZone ?? '');
+  const [floorOrLevel, setFloorOrLevel] = useState(drawing.floorOrLevel ?? '');
+  const [responsibleSubcontractor, setResponsibleSubcontractor] = useState(drawing.responsibleSubcontractor ?? '');
 
   // A drawing number must be unique in this register -- same live,
   // debounced check as the Register modal, excluding this drawing's own
@@ -45,6 +51,11 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
       drawingNumber: drawingNumber.trim(),
       drawingTitle: drawingTitle.trim(),
       ...(drawing.currentRevision ? { revisionNumber: revisionNumber.trim() } : {}),
+      ...(discipline.trim() !== (drawing.discipline ?? '') ? { discipline: discipline.trim() } : {}),
+      ...(originator.trim() !== (drawing.originator ?? '') ? { originator: originator.trim() } : {}),
+      ...(buildingOrZone.trim() !== (drawing.buildingOrZone ?? '') ? { buildingOrZone: buildingOrZone.trim() } : {}),
+      ...(floorOrLevel.trim() !== (drawing.floorOrLevel ?? '') ? { floorOrLevel: floorOrLevel.trim() } : {}),
+      ...(responsibleSubcontractor.trim() !== (drawing.responsibleSubcontractor ?? '') ? { responsibleSubcontractor: responsibleSubcontractor.trim() } : {}),
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawing.id] });
@@ -92,6 +103,28 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
             <input id="edit-revision-number" className="field-input" value={revisionNumber} onChange={(e) => setRevisionNumber(e.target.value)} />
           </div>
         )}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="field-label" htmlFor="edit-discipline">Discipline</label>
+            <input id="edit-discipline" className="field-input" value={discipline} onChange={(e) => setDiscipline(e.target.value)} placeholder="e.g. CW, ST" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="edit-originator">Originator</label>
+            <input id="edit-originator" className="field-input" value={originator} onChange={(e) => setOriginator(e.target.value)} />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="edit-zone">Building / zone</label>
+            <input id="edit-zone" className="field-input" value={buildingOrZone} onChange={(e) => setBuildingOrZone(e.target.value)} />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="edit-level">Floor / level</label>
+            <input id="edit-level" className="field-input" value={floorOrLevel} onChange={(e) => setFloorOrLevel(e.target.value)} />
+          </div>
+          <div className="col-span-2">
+            <label className="field-label" htmlFor="edit-subcontractor">Responsible subcontractor</label>
+            <input id="edit-subcontractor" className="field-input" value={responsibleSubcontractor} onChange={(e) => setResponsibleSubcontractor(e.target.value)} />
+          </div>
+        </div>
         {mutation.isError && <p className="field-error">{apiErrorMessage(mutation.error)}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="btn-ghost">Cancel</button>
