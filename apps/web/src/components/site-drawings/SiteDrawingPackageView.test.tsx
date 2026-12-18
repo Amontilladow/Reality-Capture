@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, configure } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SiteDrawingPackageSummary } from '@engineeringos/types';
 import { SiteDrawingPackageView, statusBreakdown } from './SiteDrawingPackageView';
+
+// CI runs the web suite roughly 3x slower than a laptop, and testing-library's default 1 s wait for async
+// queries is too tight there. Every async find in this file waits up to 8 s instead (a pass is still instant).
+configure({ asyncUtilTimeout: 8000 });
 
 const api = vi.hoisted(() => ({
   listSiteDrawingPackages: vi.fn(), listPackageDrawings: vi.fn(), listPackageCategories: vi.fn(),
