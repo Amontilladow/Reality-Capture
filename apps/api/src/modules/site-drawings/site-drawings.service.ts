@@ -287,6 +287,19 @@ export class SiteDrawingsService {
     });
   }
 
+  // The package view shows the SAME rows the flat register shows, so it loads them through the same query and
+  // mapping. Read-only; returns the drawings in the order of `ids` (ids not in this project are dropped).
+  async getDrawingsWithCurrentRevision(companyId: string, projectId: string, ids: string[]): Promise<SiteDrawingWithCurrentRevision[]> {
+    await this.assertProjectBelongsToCompany(companyId, projectId);
+    if (ids.length === 0) return [];
+    const rows = await this.db.withTenant(companyId, (sql) => this.loadDrawingRows(sql, projectId, ids));
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [{ ...toSiteDrawing(row), currentRevision: row.revisionId ? toSiteDrawingRevisionFromJoin(row) : null }] : [];
+    });
+  }
+
   private loadDrawingRows(sql: TransactionSql, projectId: string, ids: string[]) {
     return sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
       SELECT d.*, (SELECT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') FROM users u WHERE u.id = d.created_by) AS created_by_name,

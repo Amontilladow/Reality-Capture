@@ -25,6 +25,7 @@ import { ImportActivityModal } from '../components/site-drawings/ImportActivityM
 import { OrgMappingsModal } from '../components/site-drawings/OrgMappingsModal';
 import { SiteDrawingDetailDrawer } from '../components/site-drawings/SiteDrawingDetailDrawer';
 import { Listbox } from '../components/ui/Listbox';
+import { SiteDrawingPackageView } from '../components/site-drawings/SiteDrawingPackageView';
 import { useAuthStore } from '../store/auth.store';
 import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
 
@@ -32,6 +33,13 @@ const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
   search: '', discipline: '', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined,
 };
+
+// The hub opens on the package view (one card per upload); the original flat register stays one click away.
+type HubView = 'packages' | 'flat';
+const VIEW_KEY = 'm4os.siteDrawingHub.view';
+function readView(): HubView {
+  try { return localStorage.getItem(VIEW_KEY) === 'flat' ? 'flat' : 'packages'; } catch { return 'packages'; }
+}
 
 export default function SiteDrawingHubPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -55,6 +63,13 @@ export default function SiteDrawingHubPage() {
   // select mode there is no way at all to enter bulk-select on a phone --
   // the same gap already found and fixed on the Issues list.
   const [mobileSelecting, setMobileSelecting] = useState(false);
+  const [view, setViewState] = useState<HubView>(readView);
+  function setView(next: HubView) {
+    setViewState(next);
+    setSelectedIds(new Set());
+    setMobileSelecting(false);
+    try { localStorage.setItem(VIEW_KEY, next); } catch { /* storage unavailable: the choice just is not remembered */ }
+  }
 
   // Search is server-side (brief section 10: indexed queries, not a
   // client-side filter over a fully fetched register): debounced so
@@ -75,7 +90,7 @@ export default function SiteDrawingHubPage() {
   const listQuery = useQuery({
     queryKey: ['site-drawings', projectId, filters, page],
     queryFn: () => listSiteDrawings(projectId!, { ...filters, page, perPage: PER_PAGE }),
-    enabled: Boolean(projectId),
+    enabled: Boolean(projectId) && view === 'flat',
   });
 
   // Reconnect revalidation (brief section 8): on coming back online, check
@@ -181,7 +196,7 @@ export default function SiteDrawingHubPage() {
         subtitle="Discover, open and verify the latest valid construction drawings."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {drawings.length > 0 && (
+            {view === 'flat' && drawings.length > 0 && (
               <button
                 onClick={() => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); }}
                 className="btn-secondary md:hidden"
@@ -228,6 +243,19 @@ export default function SiteDrawingHubPage() {
           </div>
         )}
 
+        <div className="flex items-center gap-2" role="group" aria-label="Hub view">
+          <button type="button" aria-pressed={view === 'packages'} onClick={() => setView('packages')}
+            className={`btn-secondary !px-4 !py-2 ${view === 'packages' ? '!bg-blueprint/20 !text-blueprint' : ''}`}>Packages</button>
+          <button type="button" aria-pressed={view === 'flat'} onClick={() => setView('flat')}
+            className={`btn-secondary !px-4 !py-2 ${view === 'flat' ? '!bg-blueprint/20 !text-blueprint' : ''}`}>All drawings</button>
+        </div>
+
+        {view === 'packages' && (
+          <SiteDrawingPackageView projectId={projectId} disciplines={filterOptionsQuery.data?.disciplines ?? []} onOpenDrawing={setSelectedDrawingId} />
+        )}
+
+        {view === 'flat' && (
+        <>
         <div className="panel p-4 flex items-center gap-2 flex-wrap">
           <input
             type="text" placeholder="Search drawing number, title…" value={searchInput}
@@ -450,6 +478,8 @@ export default function SiteDrawingHubPage() {
               </div>
             )}
           </>
+        )}
+        </>
         )}
       </div>
 
