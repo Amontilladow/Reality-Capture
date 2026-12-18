@@ -26,6 +26,7 @@ import {
   needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay,
 } from './siteDrawingDisplay';
 import { useAuthStore } from '../../store/auth.store';
+import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
 
 // Status controls are shown to any signed-in viewer; there's no
 // company-role -> OrgCategory mapping on the frontend to gate them with
@@ -102,6 +103,31 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       onClose();
     },
   });
+
+  // Save the CURRENT revision as a PDF file. Offered to the Construction Team, Technical Coordinator and Technical
+  // Manager; the API refuses it for superseded revisions and writes an audit entry for every download.
+  const [pdfBusy, setPdfBusy] = useState(false);
+  async function downloadPdf(rev: SiteDrawingRevision) {
+    setViewerError('');
+    setPdfBusy(true);
+    try {
+      const { url } = await getSiteDrawingDownloadUrl(projectId, rev.id, 'download');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blobUrl = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${drawing?.drawingNumber ?? 'drawing'}_Rev-${rev.revisionNumber}.pdf`.replace(/[^\w.-]+/g, '_');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+    } catch (err) {
+      setViewerError(apiErrorMessage(err));
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   async function openViewer(rev: SiteDrawingRevision) {
     setViewerError('');
@@ -290,6 +316,11 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                       {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
+                      {!revision.isSuperseded && user && canDownloadDrawingPdfByRole(user.companyRole) && (
+                        <button type="button" onClick={() => downloadPdf(revision)} disabled={pdfBusy} className="btn-secondary !px-2 !py-2">
+                          {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
+                        </button>
+                      )}
                       {!revision.isSuperseded && (
                         <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !px-2 !py-2">Share with QR</button>
                       )}

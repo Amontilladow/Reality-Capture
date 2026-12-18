@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthenticatedUser, SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { canDeleteDrawingByRole } from '@engineeringos/types';
+import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
-import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingSyncService } from './site-drawing-sync.service';
@@ -36,7 +37,17 @@ export class SiteDrawingsController {
   constructor(
     private readonly svc: SiteDrawingsService,
     private readonly sync: SiteDrawingSyncService,
+    private readonly projectAuth: ProjectAuthorizationService,
   ) {}
+
+  // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
+  // (super admin, the project's Project Lead, or a 'manage_project_records' grant). Replaces the route-level
+  // @RequireProjectPermission, which could not express the role; every other global guard still runs first.
+  private async assertCanDeleteDrawings(u: AuthenticatedUser, projectId: string): Promise<void> {
+    if (canDeleteDrawingByRole(u.companyRole)) return;
+    if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
+    throw new ForbiddenException({ code: 'INSUFFICIENT_PROJECT_PERMISSION', message: "This project requires the 'manage_project_records' permission." });
+  }
 
   @Post('sync')
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
@@ -209,17 +220,17 @@ export class SiteDrawingsController {
   // 'drawings' category has no 'delete' action) same as every other
   // module's record-delete route.
   @Delete(':id')
-  @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Delete a drawing and its entire revision history' })
   async deleteDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
+    await this.assertCanDeleteDrawings(u, pid);
     await this.svc.delete(u.companyId, pid, id);
     return { data: { message: 'Drawing deleted.' }, error: null };
   }
 
   @Post('bulk-delete')
-  @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Delete multiple drawings (and their revision histories) at once' })
   async bulkDeleteDrawings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
+    await this.assertCanDeleteDrawings(u, pid);
     return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
   }
 

@@ -24,6 +24,7 @@ export * from './workforce.types';
 export * from './risk.types';
 export * from './email-integration.types';
 export * from './site-drawing.types';
+export * from './site-drawing-access';
 export * from './gis-prep.types';
 export * from './notification.types';
 export * from './qaqc-roles';
