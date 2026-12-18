@@ -414,6 +414,8 @@ export interface SiteDrawingPackageSummary {
   uploadedAt?: string;
   sourceSystem?: string;
   batchStatus?: string;
+  // The upload's own counters, so a package that owns no drawings can say why (see emptyPackageReason).
+  batchCounts?: { fileCount: number; createdCount: number; revisionCount: number; skippedCount: number; errorCount: number };
   disciplines: string[];
   // Honest roll-up: the single shared status, or 'MIXED'. statusCounts always shows every status present.
   overallStatus: SiteDrawingPackageStatus;
@@ -439,4 +441,20 @@ export function rollUpPackageStatus(counts: Partial<Record<SiteDrawingWorkflowSt
   const present = (Object.entries(counts) as [SiteDrawingWorkflowStatus, number][]).filter(([, n]) => n > 0);
   if (present.length === 0) return 'EMPTY';
   return present.length === 1 ? present[0][0] : 'MIXED';
+}
+
+// Plain-language reason a package lists no drawings. A package owns the drawings whose FIRST revision came from
+// that upload, so an upload that only added revisions to drawings registered earlier (or only skipped / failed
+// files) owns none, even though it did something. Returns null when the package has drawings.
+export function emptyPackageReason(p: Pick<SiteDrawingPackageSummary, 'drawingCount' | 'batchStatus' | 'batchCounts'>): string | null {
+  if (p.drawingCount > 0) return null;
+  const c = p.batchCounts;
+  if (!c) return 'No drawings are registered from this upload.';
+  if (p.batchStatus === 'PENDING' || p.batchStatus === 'PROCESSING') return 'This upload is still being processed.';
+  const parts: string[] = [];
+  if (c.revisionCount > 0) parts.push(`${c.revisionCount} new revision${c.revisionCount === 1 ? '' : 's'} of drawings first registered in earlier uploads (shown in those packages)`);
+  if (c.skippedCount > 0) parts.push(`${c.skippedCount} file${c.skippedCount === 1 ? '' : 's'} skipped as duplicates or unsupported`);
+  if (c.errorCount > 0) parts.push(`${c.errorCount} file${c.errorCount === 1 ? '' : 's'} failed`);
+  if (parts.length === 0) return `This upload (${c.fileCount} file${c.fileCount === 1 ? '' : 's'}) registered no drawings.`;
+  return `This upload added no new drawings: ${parts.join('; ')}.`;
 }
