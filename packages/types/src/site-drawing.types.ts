@@ -472,6 +472,7 @@ export interface SiteDrawingBulkStatusResult {
   applied: boolean;
   counts: { requested: number; updated: number; wouldUpdate: number; unchanged: number; excluded: number };
   drawings: SiteDrawingBulkStatusDrawingResult[];
+}
 
 // Plain-language reason a package lists no drawings. A package owns the drawings whose FIRST revision came from
 // that upload, so an upload that only added revisions to drawings registered earlier (or only skipped / failed
