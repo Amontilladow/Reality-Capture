@@ -5,6 +5,7 @@
   },
   "build": {
     "development": {
+      "pnpm": "11.15.1",
       "developmentClient": true,
       "distribution": "internal",
       "android": { "buildType": "apk" },
@@ -14,6 +15,7 @@
       }
     },
     "preview": {
+      "pnpm": "11.15.1",
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
@@ -22,6 +24,7 @@
       }
     },
     "production": {
+      "pnpm": "11.15.1",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
