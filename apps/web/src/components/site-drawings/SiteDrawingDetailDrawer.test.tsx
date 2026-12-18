@@ -84,7 +84,7 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
 
   describe('Download PDF button (current revision only)', () => {
     const asRole = (companyRole: string) => useAuthStore.setState({ user: { id: 'u1', companyId: 'c', companyRole } as never });
-    it.each(['technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer'])('is offered to %s', async (role) => {
+    it.each(['super_admin', 'technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer'])('is offered to %s', async (role) => {
       asRole(role);
       renderIt();
       expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeInTheDocument();

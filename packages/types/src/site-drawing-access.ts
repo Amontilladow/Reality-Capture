@@ -11,7 +11,7 @@ export const DRAWING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = ['technical_
 
 // Download the CURRENT revision as a PDF file: the whole Construction Team category, the Technical Coordinator
 // and the Technical Manager. Superseded revisions stay view-only and watermarked for everyone (enforced by the API).
-export const DRAWING_PDF_DOWNLOAD_COMPANY_ROLES: readonly CompanyRole[] = ['technical_coordinator', 'technical_manager'];
+export const DRAWING_PDF_DOWNLOAD_COMPANY_ROLES: readonly CompanyRole[] = ['super_admin', 'technical_coordinator', 'technical_manager'];
 
 export function canDeleteDrawingByRole(role: CompanyRole): boolean {
   return DRAWING_DELETE_COMPANY_ROLES.includes(role);
