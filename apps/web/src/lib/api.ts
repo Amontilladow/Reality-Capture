@@ -94,19 +94,39 @@ export async function refreshAccessToken(): Promise<string | null> {
 // a page reload. Call once at startup; safe to call when there's no cookie
 // at all (a logged-out visitor): it just resolves with null and
 // ProtectedRoute sends them to /login as before.
+// Re-reads the signed-in person from the server and updates the saved copy when their role, name or approval
+// state changed (an admin may have changed their position since they signed in). Failures are ignored: the saved
+// copy stays until the next attempt. Returns true when the saved copy changed.
+export async function refreshCurrentUser(): Promise<boolean> {
+  const stored = useAuthStore.getState().user;
+  if (!stored || !useAuthStore.getState().accessToken) return false;
+  try {
+    const me = await apiGet<{
+      id: string; companyId: string; companyRole: typeof stored.companyRole;
+      firstName: string; lastName: string; pendingApproval: boolean;
+    }>('/auth/me');
+    if (me.id !== stored.id) return false;
+    const next = {
+      ...stored,
+      companyId: me.companyId, companyRole: me.companyRole,
+      firstName: me.firstName, lastName: me.lastName, pendingApproval: me.pendingApproval,
+    };
+    const changed = (Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== stored[k]);
+    if (changed) useAuthStore.getState().setUser(next);
+    return changed;
+  } catch {
+    return false;
+  }
+}
+
 export async function bootstrapSession(): Promise<void> {
   const token = await refreshAccessToken();
-  // The stored user carries a pendingApproval flag written at sign-up. If it still says pending, ask the server: an
-  // admin may have approved this person since, and the flag would otherwise keep them on the waiting screen forever.
+  // The stored user is a copy saved at sign-in. If it still says pending, ask the server and wait: an admin may have
+  // approved this person since, and the flag would otherwise keep them on the waiting screen forever. For everyone
+  // else the same check runs in the background so a changed role or name shows up without signing out.
   const stored = useAuthStore.getState().user;
-  if (token && stored?.pendingApproval) {
-    try {
-      const me = await apiGet<{ pendingApproval: boolean; companyRole: typeof stored.companyRole }>('/auth/me');
-      if (!me.pendingApproval) useAuthStore.getState().setUser({ ...stored, companyRole: me.companyRole, pendingApproval: false });
-    } catch {
-      /* stay on the waiting screen; it keeps checking */
-    }
-  }
+  if (token && stored?.pendingApproval) await refreshCurrentUser();
+  else if (token) void refreshCurrentUser();
   useAuthStore.getState().setHydrated();
 }
 
