@@ -103,7 +103,7 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
             <input id="edit-revision-number" className="field-input" value={revisionNumber} onChange={(e) => setRevisionNumber(e.target.value)} />
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="field-label" htmlFor="edit-discipline">Discipline</label>
             <input id="edit-discipline" className="field-input" value={discipline} onChange={(e) => setDiscipline(e.target.value)} placeholder="e.g. CW, ST" />
