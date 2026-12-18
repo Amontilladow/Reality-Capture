@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete, apiDownload } from './api';
+import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete, apiDownload, apiDownloadPost } from './api';
 import type {
   SiteDrawingWithCurrentRevision, SiteDrawingRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth,
@@ -197,6 +197,10 @@ export interface UpdateSiteDrawingInput {
 // while it's still pending in the Review Queue).
 export const updateSiteDrawing = (projectId: string, drawingId: string, input: UpdateSiteDrawingInput) =>
   apiPatch<SiteDrawingWithCurrentRevision>(`${base(projectId)}/${drawingId}`, input);
+
+// The current revision of each selected drawing, as one ZIP of stamped PDFs (same people as the single Download PDF).
+export const bulkDownloadSiteDrawings = (projectId: string, drawingIds: string[]) =>
+  apiDownloadPost(`${base(projectId)}/bulk-download`, { ids: drawingIds }, `drawings_${new Date().toISOString().slice(0, 10)}.zip`);
 
 export const deleteSiteDrawing = (projectId: string, drawingId: string) =>
   apiDelete<{ message: string }>(`${base(projectId)}/${drawingId}`);

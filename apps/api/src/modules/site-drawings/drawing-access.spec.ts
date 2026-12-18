@@ -6,7 +6,7 @@ import { SiteDrawingsController } from './site-drawings.controller';
 const user = (companyRole: CompanyRole) => ({ id: 'u1', companyId: 'c1', companyRole }) as AuthenticatedUser;
 
 function make(hasGrant: boolean, viaCategory = false) {
-  const svc = { updateDrawing: jest.fn().mockResolvedValue({ id: 'd1' }), delete: jest.fn().mockResolvedValue(undefined), bulkDelete: jest.fn().mockResolvedValue({ deleted: 2, failed: 0 }) };
+  const svc = { bulkDownloadCurrent: jest.fn().mockResolvedValue({ buffer: Buffer.from('zip'), filename: 'drawings_x.zip', included: 1, skipped: 0 }), updateDrawing: jest.fn().mockResolvedValue({ id: 'd1' }), delete: jest.fn().mockResolvedValue(undefined), bulkDelete: jest.fn().mockResolvedValue({ deleted: 2, failed: 0 }) };
   const projectAuth = { hasProjectPermission: jest.fn().mockResolvedValue(hasGrant) };
   const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never, { canPerformAction: jest.fn().mockResolvedValue(viaCategory) } as never);
   return { ctrl, svc, projectAuth };
@@ -88,4 +88,18 @@ describe('discipline from the drawing number', () => {
     ['p0059-k00555-m4c-xxxx-xx-sd-mep-000002', 'MEP'],
   ])('%s -> %s', (n, d) => expect(parseDisciplineFromDrawingNumber(n)).toBe(d));
   it.each(['PR-169', 'A-101', '', 'P0059-SD-000004', 'P0059-XX-SDX-CW-1'])('"%s" has none (never guessed)', (n) => expect(parseDisciplineFromDrawingNumber(n)).toBeUndefined());
+});
+
+describe('who may bulk-download drawing PDFs (POST bulk-download)', () => {
+  const res = () => ({ set: jest.fn() }) as never;
+  it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer'] as CompanyRole[])('%s may', async (role) => {
+    const { ctrl, svc } = make(false);
+    await ctrl.bulkDownload(user(role), 'p1', { ids: ['a'] } as never, res());
+    expect(svc.bulkDownloadCurrent).toHaveBeenCalledWith('c1', 'p1', 'u1', ['a']);
+  });
+  it.each(['bim_coordinator', 'qa_qc_manager', 'client_representative'] as CompanyRole[])('%s may not, and nothing is read', async (role) => {
+    const { ctrl, svc } = make(true, true); // even with a project grant: bulk download follows the download role set
+    await expect(ctrl.bulkDownload(user(role), 'p1', { ids: ['a'] } as never, res())).rejects.toBeInstanceOf(ForbiddenException);
+    expect(svc.bulkDownloadCurrent).not.toHaveBeenCalled();
+  });
 });

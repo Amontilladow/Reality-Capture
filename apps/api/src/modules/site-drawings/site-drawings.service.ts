@@ -4,6 +4,7 @@ import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawin
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
 import { buildStampedDownloadCopy } from './drawing-stamp';
+import JSZip from 'jszip';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import type {
@@ -611,6 +612,55 @@ export class SiteDrawingsService {
     return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };
   }
 
+  // Bulk download from the register: the CURRENT revision of each selected drawing, each exactly as a single
+  // "Download PDF" would hand it out (stamped copy, access audited per file), in one ZIP. The caller's role is
+  // checked by the controller. Limits keep one request from exhausting memory: at most BULK_DOWNLOAD_MAX_DRAWINGS
+  // drawings and BULK_DOWNLOAD_MAX_BYTES in total; anything left out is listed in NOT_INCLUDED.txt, never silently dropped.
+  async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[]): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
+    await this.assertProjectBelongsToCompany(companyId, projectId);
+    const unique = Array.from(new Set(ids));
+    if (unique.length === 0) throw new BadRequestException('Select at least one drawing.');
+    if (unique.length > BULK_DOWNLOAD_MAX_DRAWINGS) throw new BadRequestException(`Select at most ${BULK_DOWNLOAD_MAX_DRAWINGS} drawings per download.`);
+    const rows = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingNumber: string; revisionId: string | null; revisionNumber: string | null }[]>`
+      SELECT d.id, d.drawing_number, r.id AS revision_id, r.revision_number
+      FROM site_drawings d LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
+      WHERE d.project_id = ${projectId} AND d.id = ANY(${unique}::uuid[])
+    `);
+    const byId = new Map(rows.map(r => [r.id, r]));
+    const zip = new JSZip();
+    const skipped: string[] = [];
+    const usedNames = new Set<string>();
+    let total = 0;
+    for (const id of unique) {
+      const row = byId.get(id);
+      if (!row) { skipped.push(`${id}: drawing not found in this project`); continue; }
+      const label = `${row.drawingNumber}${row.revisionNumber ? ` Rev ${row.revisionNumber}` : ''}`;
+      if (!row.revisionId) { skipped.push(`${label}: no revision on file`); continue; }
+      try {
+        const { url } = await this.getAuthorizedDownloadUrl(companyId, projectId, userId, row.revisionId, 'download');
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`storage responded ${res.status}`);
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (total + bytes.length > BULK_DOWNLOAD_MAX_BYTES) { skipped.push(`${label}: skipped, the download would exceed ${Math.round(BULK_DOWNLOAD_MAX_BYTES / 1024 / 1024)} MB. Download it on its own.`); continue; }
+        total += bytes.length;
+        const base = `${row.drawingNumber}${row.revisionNumber ? `_Rev-${row.revisionNumber}` : ''}`.replace(/[^A-Za-z0-9._ -]+/g, '_');
+        let name = `${base}.pdf`;
+        for (let n = 2; usedNames.has(name.toLowerCase()); n += 1) name = `${base} (${n}).pdf`;
+        usedNames.add(name.toLowerCase());
+        zip.file(name, bytes);
+      } catch (err) {
+        skipped.push(`${label}: ${err instanceof ForbiddenException || err instanceof NotFoundException ? (err as Error).message : 'could not be prepared, try again'}`);
+      }
+    }
+    const included = Object.keys(zip.files).length;
+    if (skipped.length) zip.file('NOT_INCLUDED.txt', `These selected drawings are not in this ZIP:\r\n\r\n${skipped.join('\r\n')}\r\n`);
+    if (included === 0 && skipped.length) throw new BadRequestException(`Nothing could be downloaded: ${skipped.join('; ')}`);
+    // PDFs are already compressed: store them as they are.
+    const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
+    const stamp = new Date().toISOString().slice(0, 10);
+    return { buffer, filename: `drawings_${stamp}.zip`, included, skipped: skipped.length };
+  }
+
   // The "not stored locally" branch above: resolves the revision's own
   // drawing (for its sourceProvider + sourceFileId) and asks that
   // provider's adapter for a short-lived URL to the file itself
@@ -1010,6 +1060,9 @@ interface SiteDrawingOrgMappingRow {
   id: string; companyId: string; projectId: string; pattern: string; organizationName: string;
   role: SiteDrawingOrgMappingRole; createdBy: string; createdAt: string;
 }
+
+const BULK_DOWNLOAD_MAX_DRAWINGS = 25;
+const BULK_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024;
 
 function toOrgMapping(row: SiteDrawingOrgMappingRow): SiteDrawingOrgMapping {
   return {
