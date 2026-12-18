@@ -11,7 +11,7 @@ configure({ asyncUtilTimeout: 8000 });
 
 const api = vi.hoisted(() => ({
   listSiteDrawingPackages: vi.fn(), listPackageDrawings: vi.fn(), listPackageCategories: vi.fn(),
-  createPackageCategory: vi.fn(), setPackageDetails: vi.fn(),
+  createPackageCategory: vi.fn(), setPackageDetails: vi.fn(), previewBulkStatus: vi.fn(), applyBulkStatus: vi.fn(),
 }));
 vi.mock('../../lib/site-drawing-packages.api', () => api);
 
@@ -133,5 +133,49 @@ describe('SiteDrawingPackageView', () => {
 describe('statusBreakdown', () => {
   it('lists the largest group first and skips zero counts', () => {
     expect(statusBreakdown({ UNDER_REVIEW: 1, APPROVED: 4, REJECTED: 0 })).toBe('4 × Code A – Approved · 1 × Code UR – Under review');
+  });
+});
+
+describe('SiteDrawingPackageView bulk selection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.listPackageCategories.mockResolvedValue([]);
+    api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg()], total: 1, metadataAvailable: false });
+    api.listPackageDrawings.mockResolvedValue({ drawings: [drawing('d1', 'COL-001', 'UNDER_REVIEW'), drawing('d2', 'COL-002', 'UNDER_REVIEW')], total: 2 });
+    api.previewBulkStatus.mockResolvedValue({
+      operationId: 'op', targetStatus: 'APPROVED', mode: 'ALL_OR_NOTHING', dryRun: true, applied: false,
+      counts: { requested: 1, updated: 0, wouldUpdate: 1, unchanged: 0, excluded: 0 }, drawings: [{ drawingId: 'd1', drawingNumber: 'COL-001', outcome: 'WOULD_UPDATE' }],
+    });
+  });
+
+  it('selecting a drawing shows the bulk bar; choosing a status opens a preview for exactly the selected drawing', async () => {
+    renderIt();
+    fireEvent.click(await screen.findByRole('button', { name: /Columns Package/ }));
+    fireEvent.click(await screen.findByLabelText('Select drawing COL-001'));
+    expect(screen.getByTestId('package-bulk-bar')).toHaveTextContent('1 drawing selected');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Set status for selected packages and drawings' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Code A – Approved' }));
+    await waitFor(() => expect(api.previewBulkStatus).toHaveBeenCalledWith('p1', { drawingIds: ['d1'], packageKeys: [], workflowStatus: 'APPROVED' }));
+    expect(api.applyBulkStatus).not.toHaveBeenCalled();
+  });
+
+  it('selecting a whole package sends its key (all drawings, including other pages) and ticks its rows', async () => {
+    renderIt();
+    fireEvent.click(await screen.findByLabelText(/Select all 5 drawings in package Columns Package/));
+    expect(screen.getByTestId('package-bulk-bar')).toHaveTextContent('1 package selected');
+    fireEvent.click(screen.getByRole('button', { name: /Columns Package/ }));
+    const row = await screen.findByLabelText('Select drawing COL-002');
+    expect(row).toBeChecked();
+    expect(row).toBeDisabled();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Set status for selected packages and drawings' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Code A – Approved' }));
+    await waitFor(() => expect(api.previewBulkStatus).toHaveBeenCalledWith('p1', { drawingIds: [], packageKeys: ['b1'], workflowStatus: 'APPROVED' }));
+  });
+
+  it('an empty package offers no selection box', async () => {
+    api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg({ drawingCount: 0, matchedCount: 0, overallStatus: 'EMPTY', statusCounts: {} })], total: 1, metadataAvailable: false });
+    renderIt();
+    await screen.findByRole('region', { name: 'Package Columns Package' });
+    expect(screen.queryByLabelText(/Select all/)).not.toBeInTheDocument();
   });
 });
