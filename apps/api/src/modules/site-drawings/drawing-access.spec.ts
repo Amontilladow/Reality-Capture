@@ -50,6 +50,7 @@ describe('who is offered Download PDF', () => {
     expect(canDownloadDrawingPdfByRole('technical_coordinator')).toBe(true);
     expect(canDownloadDrawingPdfByRole('technical_manager')).toBe(true);
     expect(canDownloadDrawingPdfByRole('super_admin')).toBe(true);
+    expect(canDownloadDrawingPdfByRole('company_admin')).toBe(true);
     for (const role of ['project_director', 'project_manager', 'construction_manager', 'planning_engineer', 'project_engineer', 'noc_engineer'] as CompanyRole[]) {
       expect(getOrgCategory(role)).toBe('construction_team');
       expect(canDownloadDrawingPdfByRole(role)).toBe(true);
