@@ -58,6 +58,22 @@ export function initDatabase() {
 
     CREATE INDEX IF NOT EXISTS idx_queued_captures_status ON queued_captures(status);
     CREATE INDEX IF NOT EXISTS idx_queued_captures_project ON queued_captures(project_id);
+
+    CREATE TABLE IF NOT EXISTS queued_issues (
+      id TEXT PRIMARY KEY NOT NULL,
+      project_id TEXT NOT NULL,
+      body_json TEXT NOT NULL,
+      photo_uris_json TEXT NOT NULL DEFAULT '[]',
+      photos_uploaded INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      remote_issue_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_queued_issues_status ON queued_issues(status);
   `);
 }
 
@@ -143,4 +159,74 @@ export function countByStatus(): Record<QueueStatus, number> {
   const counts: Record<QueueStatus, number> = { pending: 0, uploading: 0, uploaded: 0, failed: 0 };
   for (const r of rows) counts[r.status] = r.n;
   return counts;
+}
+
+// ── Issues raised on the phone, waiting to be sent ─────────────────────────────────────────────────────────
+
+export interface QueuedIssue {
+  id: string;
+  projectId: string;
+  body: Record<string, unknown>; // the request body for POST /projects/:id/issues
+  photoUris: string[]; // permanent file:// copies in app storage
+  photosUploaded: number; // how many of photoUris are already attached to the remote issue
+  status: QueueStatus;
+  attempts: number;
+  lastError: string | null;
+  remoteIssueId: string | null; // set the moment the server confirms the issue exists
+  createdAt: string;
+  updatedAt: string;
+}
+
+function rowToQueuedIssue(row: any): QueuedIssue {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    body: JSON.parse(row.body_json),
+    photoUris: JSON.parse(row.photo_uris_json),
+    photosUploaded: row.photos_uploaded,
+    status: row.status,
+    attempts: row.attempts,
+    lastError: row.last_error,
+    remoteIssueId: row.remote_issue_id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function insertQueuedIssue(item: Pick<QueuedIssue, 'id' | 'projectId' | 'body' | 'photoUris'>) {
+  const now = new Date().toISOString();
+  db.runSync(
+    `INSERT INTO queued_issues (id, project_id, body_json, photo_uris_json, status, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?)`,
+    [item.id, item.projectId, JSON.stringify(item.body), JSON.stringify(item.photoUris), 'pending', now, now],
+  );
+}
+
+export function listQueuedIssues(status?: QueueStatus): QueuedIssue[] {
+  const rows = status
+    ? db.getAllSync(`SELECT * FROM queued_issues WHERE status = ? ORDER BY created_at`, [status])
+    : db.getAllSync(`SELECT * FROM queued_issues ORDER BY created_at DESC`);
+  return rows.map(rowToQueuedIssue);
+}
+
+export function updateQueuedIssue(
+  id: string,
+  patch: { status?: QueueStatus; lastError?: string | null; remoteIssueId?: string; photosUploaded?: number; incrementAttempts?: boolean },
+) {
+  const now = new Date().toISOString();
+  db.runSync(
+    `UPDATE queued_issues SET
+       status = COALESCE(?, status),
+       last_error = ?,
+       remote_issue_id = COALESCE(?, remote_issue_id),
+       photos_uploaded = COALESCE(?, photos_uploaded),
+       attempts = attempts + ?,
+       updated_at = ?
+     WHERE id = ?`,
+    [patch.status ?? null, patch.lastError ?? null, patch.remoteIssueId ?? null, patch.photosUploaded ?? null, patch.incrementAttempts ? 1 : 0, now, id],
+  );
+}
+
+export function deleteQueuedIssue(id: string) {
+  db.runSync(`DELETE FROM queued_issues WHERE id = ?`, [id]);
 }

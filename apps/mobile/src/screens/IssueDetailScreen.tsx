@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { IssueActivity } from '@engineeringos/types';
 import { colors } from '../theme/colors';
 import { Button } from '../components/Button';
+import { apiErrorMessage } from '../lib/api';
 import { getIssue, getIssueActivities, type IssueDetail } from '../lib/issues.api';
 import { classifyRecordError, RECORD_FAILURE_TEXT, type RecordFailure } from '../lib/push/recordErrors';
-import type { NotificationsStackParamList } from '../navigation/RootNavigator';
+import { addIssueComment } from '../lib/issues.api';
+import { TextField } from '../components/TextField';
 
-type Props = NativeStackScreenProps<NotificationsStackParamList, 'IssueDetail'>;
+// Used from the Today, Issues and Alerts stacks: each registers it as 'IssueDetail' with these params.
+type Props = NativeStackScreenProps<{ IssueDetail: { projectId: string; issueId: string } }, 'IssueDetail'>;
 
 const label = (v?: string | null) => (v ? v.replace(/_/g, ' ') : '—');
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -22,6 +25,8 @@ export default function IssueDetailScreen({ route, navigation }: Props) {
   const [failure, setFailure] = useState<RecordFailure | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [comment, setComment] = useState('');
+  const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -38,6 +43,21 @@ export default function IssueDetailScreen({ route, navigation }: Props) {
 
   async function onRefresh() { setRefreshing(true); await load(); setRefreshing(false); }
 
+  async function sendComment() {
+    const text = comment.trim();
+    if (!text) return;
+    setSending(true);
+    try {
+      await addIssueComment(projectId, issueId, text);
+      setComment('');
+      await load();
+    } catch (e) {
+      Alert.alert('Comment not sent', apiErrorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
   if (loading) return <View style={styles.center}><ActivityIndicator color={colors.blueprint} /></View>;
 
   if (failure || !issue) {
@@ -48,7 +68,7 @@ export default function IssueDetailScreen({ route, navigation }: Props) {
         <Text style={styles.failBody}>{t.body}</Text>
         <View style={styles.failActions}>
           {(failure === 'offline' || failure === 'error') && <Button label="Try again" onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }} />}
-          <Button label="Back to notifications" variant="secondary" onPress={() => navigation.popToTop()} />
+          <Button label="Back" variant="secondary" onPress={() => navigation.goBack()} />
         </View>
       </View>
     );
@@ -89,7 +109,11 @@ export default function IssueDetailScreen({ route, navigation }: Props) {
           </View>
         ))}
       </Section>
-      <Text style={styles.footnote}>To change or comment on this issue, use the M4OS website for now.</Text>
+      <Section title="Add a comment">
+        <TextField label="Comment" value={comment} onChangeText={setComment} placeholder="Update, question or instruction" multiline style={{ minHeight: 70, textAlignVertical: 'top' }} />
+        <Button label="Send comment" onPress={sendComment} loading={sending} disabled={!comment.trim()} />
+      </Section>
+      <Text style={styles.footnote}>To change status, assign or close this issue, use the M4OS website for now.</Text>
     </ScrollView>
   );
 }
