@@ -492,3 +492,66 @@ class TestEndToEndAgainstRealFixtures:
                 matches.append(combined)
         assert len(matches) == 1
         assert 'Rev:' in matches[0] and 'A' in matches[0]
+
+
+class TestCropRenderCap:
+    def test_a_normal_title_block_crop_keeps_the_official_scale(self):
+        from app.services.drawing_vision import crop_render_scale
+        assert crop_render_scale(3000, 1200, OFFICIAL_SCALE) == OFFICIAL_SCALE
+
+    def test_an_oversized_crop_is_scaled_down_to_the_pixel_cap(self):
+        from app.services.drawing_vision import MAX_CROP_RENDER_PIXELS, crop_render_scale
+        w, h = 9933, 7000  # half an A0 sheet at 300 DPI
+        scale = crop_render_scale(w, h, OFFICIAL_SCALE)
+        ratio = scale / OFFICIAL_SCALE
+        assert scale < OFFICIAL_SCALE
+        assert (w * ratio) * (h * ratio) <= MAX_CROP_RENDER_PIXELS * 1.001
+
+    def test_runs_from_a_downscaled_crop_map_back_to_official_space(self):
+        from app.services.drawing_vision import TextRun, runs_to_official_space
+        run = TextRun(text='A', left=10, top=20, width=5, height=4, conf=90.0, method='ocr')
+        [mapped] = runs_to_official_space([run], 2.0, 100, 200)
+        assert (mapped.left, mapped.top, mapped.width, mapped.height) == (120, 240, 10, 8)
+        assert mapped.text == 'A' and mapped.conf == 90.0 and mapped.method == 'ocr'
+
+
+class TestRouterReleasesPdfium:
+    @pytest.mark.parametrize('name', ['scanned_no_native_text.pdf', 'large_a0_sheet.pdf', 'native_bottom_right.pdf'])
+    def test_extracts_from_fixture_and_closes_the_document(self, name):
+        import pypdfium2 as pdfium
+        from app.routers.drawing_extraction import DrawingExtractionRequest, _extract_from_document
+        pdf = pdfium.PdfDocument(str(FIXTURES_DIR / name))
+        try:
+            req = DrawingExtractionRequest(company_id='c', project_id='p', pdf_url='http://unused', page=1)
+            result = _extract_from_document(req, pdf, len(pdf))
+            assert result.page_count == len(pdf)
+            assert result.regions or result.whole_page_native_text or result.whole_page_ocr_text is not None
+        finally:
+            pdf.close()
+
+
+def test_grid_detection_leaves_no_reference_cycle_holding_its_arrays():
+    """Regression: a self-referencing recursive closure kept every large
+    intermediate array alive until the cyclic GC ran, which caused a
+    production OOM on large sheets."""
+    import gc
+    gray, scale = gray_for_large_a0_sheet()
+    gc.collect()
+    gc.disable()
+    gc.set_debug(gc.DEBUG_SAVEALL)
+    try:
+        detect_title_block_candidates(gray, gray.shape[1], gray.shape[0], scale)
+        gc.collect()
+        leaked = [o for o in gc.garbage if isinstance(o, (np.ndarray, tuple)) and any(isinstance(x, np.ndarray) for x in (o if isinstance(o, tuple) else (o,)))]
+        assert leaked == []
+    finally:
+        gc.set_debug(0)
+        gc.garbage.clear()
+        gc.enable()
+
+
+def gray_for_large_a0_sheet():
+    pdf, page = load_fixture_page('large_a0_sheet.pdf')
+    w, h = page.get_size()
+    scale = grid_detection_scale(w, h, OFFICIAL_SCALE)
+    return gray_for_page_at_scale(page, scale), scale

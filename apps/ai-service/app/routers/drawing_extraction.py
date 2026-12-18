@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.services.drawing_vision import (
     RASTERIZE_DPI,
+    crop_render_scale,
     detect_title_block_candidates,
     detect_title_block_region_from_native_text,
     grid_detection_scale,
@@ -18,6 +19,7 @@ from app.services.drawing_vision import (
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
+    runs_to_official_space,
     whole_page_ocr,
 )
 
@@ -117,18 +119,38 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
             logger.warning("drawing-extraction: failed to fetch PDF for project %s: %s", req.project_id, err)
             raise HTTPException(status_code=502, detail=f"could not fetch the PDF: {err}") from err
 
+    pdf_bytes = resp.content
+    del resp
     try:
-        pdf = pdfium.PdfDocument(resp.content)
+        pdf = pdfium.PdfDocument(pdf_bytes)
         page_count = len(pdf)
     except Exception as err:  # pypdfium2 raises PdfiumError for a corrupt/non-PDF file
         logger.warning("drawing-extraction: failed to open PDF for project %s: %s", req.project_id, err)
         raise HTTPException(status_code=422, detail=f"could not open the PDF: {err}") from err
 
+    # PDFium's native memory (document, page, text page, bitmaps) is not
+    # tracked by Python's garbage collector, so waiting for finalizers lets
+    # it pile up across back-to-back requests. Close everything explicitly.
+    try:
+        return _extract_from_document(req, pdf, page_count)
+    finally:
+        pdf.close()
+        del pdf_bytes
+
+
+def _extract_from_document(req: DrawingExtractionRequest, pdf: pdfium.PdfDocument, page_count: int) -> DrawingExtractionResponse:
     page_index = req.page - 1
     if page_index < 0 or page_index >= page_count:
         raise HTTPException(status_code=422, detail=f"page {req.page} does not exist in this {page_count}-page PDF")
 
     page = pdf[page_index]
+    try:
+        return _extract_from_page(req, page, page_count)
+    finally:
+        page.close()
+
+
+def _extract_from_page(req: DrawingExtractionRequest, page: pdfium.PdfPage, page_count: int) -> DrawingExtractionResponse:
     rotation = page.get_rotation()
     page_width_pt, page_height_pt = page.get_size()
 
@@ -149,6 +171,7 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         text = textpage.get_text_bounded(*rect)
         if text.strip():
             native_runs.append(pdf_rect_to_pixel_run(text, rect, page_height_pt, official_scale))
+    textpage.close()
 
     # Real incident, confirmed in production: rendering the WHOLE page at
     # a fixed 300 DPI OOM'd this service's 512MB container on a large
@@ -163,6 +186,7 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
     detection_scale = grid_detection_scale(page_width_pt, page_height_pt, official_scale)
     detection_bitmap = page.render(scale=detection_scale, grayscale=True)
     detection_gray = render_page_to_grayscale(detection_bitmap.to_pil())
+    detection_bitmap.close()
 
     candidates_at_detection_scale = detect_title_block_candidates(
         detection_gray, detection_gray.shape[1], detection_gray.shape[0], detection_scale,
@@ -183,9 +207,20 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         runs = native_text_runs_in_region(native_runs, region)
         if not runs:
             crop_margins, offset_left, offset_top = region_crop_margins_pt(region, official_scale, page_width_pt, page_height_pt)
-            crop_bitmap = page.render(scale=official_scale, grayscale=True, crop=crop_margins)
+            left_pt, bottom_pt, right_pt, top_pt = crop_margins
+            render_scale = crop_render_scale(
+                (page_width_pt - left_pt - right_pt) * official_scale,
+                (page_height_pt - top_pt - bottom_pt) * official_scale,
+                official_scale,
+            )
+            crop_bitmap = page.render(scale=render_scale, grayscale=True, crop=crop_margins)
             crop_gray = render_page_to_grayscale(crop_bitmap.to_pil())
-            runs = crop_ocr_fn(crop_gray, offset_left, offset_top)
+            crop_bitmap.close()
+            if render_scale == official_scale:
+                runs = crop_ocr_fn(crop_gray, offset_left, offset_top)
+            else:
+                runs = runs_to_official_space(crop_ocr_fn(crop_gray, 0, 0), official_scale / render_scale, offset_left, offset_top)
+            del crop_gray
             if req.deep_ocr and runs:
                 deep_ocr_used = True
         regions.append(RegionWire(

@@ -56,6 +56,7 @@ used throughout that engine, now extended one level further.
 """
 from __future__ import annotations
 
+import math
 import logging
 from dataclasses import dataclass
 from typing import Literal
@@ -90,6 +91,16 @@ RASTERIZE_DPI = 300
 # regardless of the sheet's overall size) are unaffected -- see
 # grid_detection_scale() and ocr_cropped_image() below.
 MAX_GRID_DETECTION_LONG_SIDE_PX = 2200
+
+# Upper bound on one title-block crop's pixel count when it is re-rendered
+# for OCR. A candidate may cover up to OVERSIZED_CANDIDATE_AREA_FRACTION of
+# the page, and on an A0 sheet at RASTERIZE_DPI that is ~70 million pixels:
+# the bitmap, its PIL view, the grayscale array and the binarized copy
+# together exceeded this service's 512 MB limit in production (OOM kill on
+# a burst of /drawings/extract-structured requests). 12 MP keeps every crop
+# around 12 MB per copy; a real title block is far smaller and still renders
+# at full RASTERIZE_DPI, so only an oversized candidate is ever downscaled.
+MAX_CROP_RENDER_PIXELS = 12_000_000
 
 # A detected grid-line blob physically smaller than this is noise -- a
 # single stray ruled line, a dimension tick mark, part of a hatching
@@ -351,7 +362,17 @@ def detect_title_block_candidates(gray: np.ndarray, page_width: int, page_height
 
         return results
 
-    boxes = resolve(children_by_parent.get(-1, []), under_rejected_ancestor=False)
+    try:
+        boxes = resolve(children_by_parent.get(-1, []), under_rejected_ancestor=False)
+    finally:
+        # resolve() is recursive, so its closure refers to itself: a reference
+        # cycle that keeps `dilated`, `contours` and every other array this
+        # function built alive until Python's cyclic GC happens to run --
+        # which it schedules by object count, not bytes, so on large sheets
+        # several hundred MB piled up between collections (production OOM,
+        # 512 MB limit). Clearing the name breaks the cycle so they are
+        # freed immediately on return.
+        resolve = None  # noqa: F841
     candidates: list[GridRegion] = []
     for x, y, cw, ch in boxes:
         if cw < min_width_px or ch < min_height_px:
@@ -554,6 +575,31 @@ def _binarize_for_ocr(gray_crop: np.ndarray) -> np.ndarray:
 
 def render_page_to_grayscale(pil_image: Image.Image) -> np.ndarray:
     return np.asarray(pil_image.convert('L'), dtype=np.uint8)
+
+
+def crop_render_scale(crop_width_px: float, crop_height_px: float, official_scale: float) -> float:
+    """The scale (pixels per PDF point) to render one crop at: the official
+    scale, unless that would exceed MAX_CROP_RENDER_PIXELS, in which case it
+    is reduced just enough to fit. Never upscales."""
+    area = max(1.0, crop_width_px * crop_height_px)
+    if area <= MAX_CROP_RENDER_PIXELS:
+        return official_scale
+    return official_scale * math.sqrt(MAX_CROP_RENDER_PIXELS / area)
+
+
+def runs_to_official_space(runs: list[TextRun], ratio: float, offset_left: int, offset_top: int) -> list[TextRun]:
+    """Maps runs recognized in a crop rendered at a reduced scale (crop-local
+    coordinates, `ratio` = official_scale / render_scale) back into the
+    API's official, absolute pixel space."""
+    return [
+        TextRun(
+            text=r.text,
+            left=offset_left + round(r.left * ratio), top=offset_top + round(r.top * ratio),
+            width=round(r.width * ratio), height=round(r.height * ratio),
+            conf=r.conf, method=r.method,
+        )
+        for r in runs
+    ]
 
 
 def region_crop_margins_pt(

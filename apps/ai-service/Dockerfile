@@ -32,9 +32,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr t
 # which they can't see is cgroup-limited here, each thread carries its own
 # BLAS workspace, so left unbounded this wastes both memory and CPU time
 # to context-switching between threads it was never going to get to run.
+# MALLOC_ARENA_MAX=2: glibc otherwise creates up to 8 malloc arenas per core
+# and rarely returns freed memory from them, so one large request leaves the
+# process permanently ~300 MB bigger (seen in Render metrics as a step from
+# ~170 MB to ~470 MB that never came back down before the OOM kill).
 ENV OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
-    TOKENIZERS_PARALLELISM=false
+    TOKENIZERS_PARALLELISM=false \
+    MALLOC_ARENA_MAX=2
 # Build context is the repository root (render.yaml dockerContext "."), so
 # the GIS Preparation engine (apps/adm-gis-prep) can be installed alongside.
 COPY apps/ai-service/requirements.txt .
