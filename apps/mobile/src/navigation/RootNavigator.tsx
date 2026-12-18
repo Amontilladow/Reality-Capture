@@ -25,6 +25,9 @@ import Viewer360Screen from '../screens/Viewer360Screen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import IssueDetailScreen from '../screens/IssueDetailScreen';
 import RecordWebScreen from '../screens/RecordWebScreen';
+import TodayScreen from '../screens/TodayScreen';
+import IssuesScreen from '../screens/IssuesScreen';
+import IssueCreateScreen from '../screens/IssueCreateScreen';
 
 export type ProjectsStackParamList = {
   ProjectsList: undefined;
@@ -41,12 +44,16 @@ export type ProjectsStackParamList = {
   Viewer360: { projectId: string; locationId: string };
 };
 
-export type HistoryStackParamList = {
-  History: undefined;
+export type TodayStackParamList = {
+  Today: undefined;
+  IssueDetail: { projectId: string; issueId: string };
+  RecordWeb: { path: string };
 };
 
-export type SyncStackParamList = {
-  Sync: undefined;
+export type IssuesStackParamList = {
+  IssuesList: undefined;
+  IssueCreate: { projectId: string; projectName: string };
+  IssueDetail: { projectId: string; issueId: string };
 };
 
 export type NotificationsStackParamList = {
@@ -57,11 +64,13 @@ export type NotificationsStackParamList = {
 
 export type ProfileStackParamList = {
   Profile: undefined;
+  History: undefined;
+  Sync: undefined;
 };
 
 const ProjectsStack = createNativeStackNavigator<ProjectsStackParamList>();
-const HistoryStack = createNativeStackNavigator<HistoryStackParamList>();
-const SyncStack = createNativeStackNavigator<SyncStackParamList>();
+const TodayStack = createNativeStackNavigator<TodayStackParamList>();
+const IssuesStack = createNativeStackNavigator<IssuesStackParamList>();
 const NotificationsStack = createNativeStackNavigator<NotificationsStackParamList>();
 const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 const Tabs = createBottomTabNavigator();
@@ -97,19 +106,23 @@ function ProjectsStackNavigator() {
   );
 }
 
-function HistoryStackNavigator() {
+function TodayStackNavigator() {
   return (
-    <HistoryStack.Navigator screenOptions={screenOptions}>
-      <HistoryStack.Screen name="History" component={CaptureHistoryScreen} options={{ title: 'Capture History' }} />
-    </HistoryStack.Navigator>
+    <TodayStack.Navigator screenOptions={screenOptions}>
+      <TodayStack.Screen name="Today" component={TodayScreen} options={{ title: 'Today' }} />
+      <TodayStack.Screen name="IssueDetail" component={IssueDetailScreen} options={{ title: 'Issue' }} />
+      <TodayStack.Screen name="RecordWeb" component={RecordWebScreen} options={{ title: 'Record' }} />
+    </TodayStack.Navigator>
   );
 }
 
-function SyncStackNavigator() {
+function IssuesStackNavigator() {
   return (
-    <SyncStack.Navigator screenOptions={screenOptions}>
-      <SyncStack.Screen name="Sync" component={SyncStatusScreen} options={{ title: 'Sync Status' }} />
-    </SyncStack.Navigator>
+    <IssuesStack.Navigator screenOptions={screenOptions}>
+      <IssuesStack.Screen name="IssuesList" component={IssuesScreen} options={{ title: 'Issues' }} />
+      <IssuesStack.Screen name="IssueCreate" component={IssueCreateScreen} options={{ title: 'Raise issue' }} />
+      <IssuesStack.Screen name="IssueDetail" component={IssueDetailScreen} options={{ title: 'Issue' }} />
+    </IssuesStack.Navigator>
   );
 }
 
@@ -127,6 +140,8 @@ function ProfileStackNavigator() {
   return (
     <ProfileStack.Navigator screenOptions={screenOptions}>
       <ProfileStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+      <ProfileStack.Screen name="History" component={CaptureHistoryScreen} options={{ title: 'Capture History' }} />
+      <ProfileStack.Screen name="Sync" component={SyncStatusScreen} options={{ title: 'Sync Status' }} />
     </ProfileStack.Navigator>
   );
 }
@@ -154,14 +169,14 @@ function MainTabs() {
         tabBarInactiveTintColor: colors.ink500,
       }}
     >
-      <Tabs.Screen name="ProjectsTab" component={ProjectsStackNavigator} options={{ title: 'Projects' }} />
+      <Tabs.Screen name="TodayTab" component={TodayStackNavigator} options={{ title: 'Today' }} />
+      <Tabs.Screen name="IssuesTab" component={IssuesStackNavigator} options={{ title: 'Issues' }} />
+      <Tabs.Screen name="ProjectsTab" component={ProjectsStackNavigator} options={{ title: 'Capture' }} />
       <Tabs.Screen
         name="NotificationsTab"
         component={NotificationsStackNavigator}
         options={{ title: 'Alerts', tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined }}
       />
-      <Tabs.Screen name="HistoryTab" component={HistoryStackNavigator} options={{ title: 'History' }} />
-      <Tabs.Screen name="SyncTab" component={SyncStackNavigator} options={{ title: 'Sync' }} />
       <Tabs.Screen name="ProfileTab" component={ProfileStackNavigator} options={{ title: 'Profile' }} />
     </Tabs.Navigator>
   );

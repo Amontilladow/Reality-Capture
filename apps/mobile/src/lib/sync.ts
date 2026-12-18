@@ -4,6 +4,7 @@ import NetInfo from '@react-native-community/netinfo';
 import * as FileSystem from 'expo-file-system';
 import { SYNC_TASK_NAME, MAX_UPLOAD_RETRIES } from './config';
 import { listQueuedCaptures, updateQueueStatus, deleteQueuedCapture, type QueuedCapture } from './db';
+import { processIssueQueue } from './issues/issueQueue';
 import { uploadLocalFile } from './captures.api';
 import { useAuthStore } from '../store/auth.store';
 
@@ -88,7 +89,9 @@ export async function processQueue(): Promise<{ processed: number; succeeded: nu
       }
     }
 
-    const result = { processed: candidates.length, succeeded, failed };
+    // Issues raised on the phone go after captures, in the same serial pass.
+    const issues = await processIssueQueue();
+    const result = { processed: candidates.length + issues.processed, succeeded: succeeded + issues.succeeded, failed: failed + issues.failed };
     listeners.forEach((l) => l(result));
     return result;
   } finally {

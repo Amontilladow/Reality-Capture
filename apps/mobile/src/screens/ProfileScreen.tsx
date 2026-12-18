@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { colors } from '../theme/colors';
 import { Button } from '../components/Button';
 import { useAuthStore } from '../store/auth.store';
@@ -22,6 +23,7 @@ export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const clear = useAuthStore((s) => s.clear);
+  const navigation = useNavigation<{ navigate: (screen: 'History' | 'Sync') => void }>();
   const { counts } = useSyncQueue();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -149,6 +151,9 @@ export default function ProfileScreen() {
           ))}
         </View>
 
+        <Button label="Capture history" variant="secondary" onPress={() => navigation.navigate('History')} style={styles.navButton} />
+        <Button label={`Sync status${counts.pending + counts.failed > 0 ? ` (${counts.pending + counts.failed} waiting)` : ''}`} variant="secondary" onPress={() => navigation.navigate('Sync')} style={styles.navButton} />
+
         <Button
           label={loggingOut ? 'Signing out…' : 'Sign out'}
           variant="danger"
@@ -192,5 +197,6 @@ const styles = StyleSheet.create({
   deviceName: { color: colors.ink100, fontSize: 13 },
   deviceMeta: { color: colors.ink500, fontSize: 11, marginTop: 2 },
   removeText: { color: colors.danger, fontSize: 12 },
+  navButton: { marginTop: 12, alignSelf: 'stretch' },
   logoutButton: { marginTop: 32, alignSelf: 'stretch' },
 });
