@@ -370,11 +370,41 @@ describe('SiteDrawingsService', () => {
         expect(storage.getReadUrl).not.toHaveBeenCalled();
       });
 
-      it('a CURRENT revision still gets its original, un-watermarked file', async () => {
+      it('a CURRENT revision VIEW still gets its original, un-watermarked file', async () => {
         const { svc, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([]), single([])]);
-        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
         expect(result).toMatchObject({ isSuperseded: false, watermarked: false, expiresInSeconds: 300 });
         expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
+      });
+
+      describe('DOWNLOAD of a current revision is a stamped copy', () => {
+        const currentRow = { ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED', documentClassification: 'NONE' };
+        it('writes a stamped copy, serves it, and never signs the original', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(await realPdf());
+          (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
+          const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+          expect(result).toMatchObject({ isSuperseded: false, expiresInSeconds: 300 });
+          const upload = (storage as unknown as { upload: jest.Mock }).upload;
+          expect(upload).toHaveBeenCalledWith(expect.stringMatching(/\/derived\/project-1\/download-revision-1-.*approved.*\.pdf$/), expect.any(Buffer), 'application/pdf');
+          expect(storage.getReadUrl).not.toHaveBeenCalledWith('orig/key.pdf', expect.anything());
+        });
+        it('fails closed (503) when the PDF cannot be stamped: the unstamped original is NOT served', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(Buffer.from('%PDF-1.7 truncated garbage'));
+          (storage as unknown as { upload: jest.Mock }).upload = jest.fn();
+          await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download')).rejects.toThrow(ServiceUnavailableException);
+          expect(storage.getReadUrl).not.toHaveBeenCalled();
+        });
+        it('a file that is not a PDF at all is handed out as it is', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(Buffer.from('DWG-binary'));
+          await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+          expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
+        });
       });
     });
 

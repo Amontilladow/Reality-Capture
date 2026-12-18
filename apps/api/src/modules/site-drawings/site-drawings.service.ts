@@ -3,6 +3,7 @@ import type { TransactionSql } from 'postgres';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
+import { buildStampedDownloadCopy } from './drawing-stamp';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import type {
@@ -10,6 +11,7 @@ import type {
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
+import { siteDrawingOverlay } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -522,9 +524,11 @@ export class SiteDrawingsService {
     // produced the request fails; it never falls back to the unmarked original.
     const { url, expiresInSeconds } = revision.isSuperseded
       ? await this.getSupersededViewingCopyUrl(companyId, projectId, revision)
-      : revision.storageKey
-        ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
-        : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+      : purpose === 'download'
+        ? await this.getStampedDownloadUrl(companyId, projectId, revision)
+        : revision.storageKey
+          ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
+          : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
 
     await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : revision.isSuperseded ? 'site_drawing.viewed_superseded' : 'site_drawing.viewed');
     return { url, expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded, watermarked: revision.isSuperseded };
@@ -555,6 +559,48 @@ export class SiteDrawingsService {
       }
     }
     return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingSupersededCopy), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingSupersededCopy };
+  }
+
+  // A DOWNLOAD of a current revision is a generated copy carrying the same status stamp the viewer shows, plus the
+  // download date. The stored original is only read. The copy is cached per (revision, file content, status, day).
+  // A PDF that cannot be stamped fails the request; it never falls back to the unstamped original. A file that is
+  // not a PDF at all cannot carry the stamp and is handed out as it is.
+  private async getStampedDownloadUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow): Promise<{ url: string; expiresInSeconds: number }> {
+    const overlay = siteDrawingOverlay({ workflowStatus: revision.workflowStatus, isSuperseded: false, documentClassification: revision.documentClassification });
+    const today = new Date();
+    const day = today.toISOString().slice(0, 10);
+    const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
+    const statusKey = overlay.label.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
+    const copyKey = `${companyId}/derived/${projectId}/download-${revision.id}-${fingerprint}-${statusKey}-${day}.pdf`;
+    if ((await this.storage.getObjectSize(copyKey)) !== null) {
+      return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };
+    }
+    let original: Buffer;
+    try {
+      if (revision.storageKey) {
+        original = await this.storage.download(revision.storageKey);
+      } else {
+        const source = await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+        const res = await fetch(source.url);
+        if (!res.ok) throw new Error(`source responded ${res.status}`);
+        original = Buffer.from(await res.arrayBuffer());
+      }
+    } catch {
+      throw new ServiceUnavailableException('The drawing file could not be retrieved for download. Try again.');
+    }
+    if (original.subarray(0, 5).toString('latin1') !== '%PDF-') {
+      // Not a PDF: nothing to stamp. Same file the viewer would get.
+      return revision.storageKey
+        ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
+        : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+    }
+    try {
+      const stamped = await buildStampedDownloadCopy(original, overlay, today);
+      await this.storage.upload(copyKey, stamped, 'application/pdf');
+    } catch {
+      throw new ServiceUnavailableException('The stamped copy of this drawing could not be prepared, so it is not downloaded. Try again.');
+    }
+    return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };
   }
 
   // The "not stored locally" branch above: resolves the revision's own

@@ -196,7 +196,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     keywords: ['revision history', 'add revision', 'open pdf', 'notify me', 'audit trail', 're-extract', 'edit', 'download'],
     whatItDoes:
       'The drawing window shows the current revision and status, a Viewer tab with the PDF, and a "Revision history" tab listing every revision with its status and a "Current revision" or "Superseded" badge.',
-    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": Technical Coordinator, or manage_project_records (or Project Lead). "Download PDF" (current revision only): Construction Team, Technical Coordinator and Technical Manager.',
+    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": Technical Coordinator, or manage_project_records (or Project Lead). "Download PDF" (current revision only): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin. The downloaded file carries the same status stamp as the viewer, plus the download date; the original in storage is unchanged.',
     screenshots: [
       {
         file: 'sdh-detail.jpg',
