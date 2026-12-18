@@ -20,3 +20,19 @@ export function canDeleteDrawingByRole(role: CompanyRole): boolean {
 export function canDownloadDrawingPdfByRole(role: CompanyRole): boolean {
   return DRAWING_PDF_DOWNLOAD_COMPANY_ROLES.includes(role) || getOrgCategory(role) === 'construction_team';
 }
+
+// Who may correct a drawing's register details (number, title, revision, discipline, originator, zone, level,
+// subcontractor): the same people who may download its PDF. The existing project-level paths (the Drawings
+// category's 'edit' action, a 'manage_project_records' grant, Project Lead) keep working exactly as before.
+export function canEditDrawingDetailsByRole(role: CompanyRole): boolean {
+  return canDownloadDrawingPdfByRole(role);
+}
+
+// The discipline code is the segment right after the "SD" (shop drawing) segment of the drawing number:
+//   P0059-K00555-M4C-XXXX-XX-SD-CW-000004  -> CW
+//   P0059-K00555-M4C-RV06-00-SD-ST-000001  -> ST
+// Returns undefined when the number does not follow that pattern (never guessed).
+export function parseDisciplineFromDrawingNumber(drawingNumber: string | null | undefined): string | undefined {
+  const m = /(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)/i.exec((drawingNumber ?? '').trim());
+  return m ? m[1].toUpperCase() : undefined;
+}

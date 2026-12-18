@@ -111,4 +111,14 @@ describe('SiteRoleRestrictionGuard', () => {
       guard.canActivate(makeContext({ user: unrestricted, method: 'PATCH', path: '/api/v1/projects/p1', params: { projectId: 'p1' } })),
     ).resolves.toBe(true);
   });
+
+  it('lets a construction_manager correct a drawing\'s details (PATCH site-drawings/:id) and nothing else on that module', async () => {
+    const { guard } = makeGuard(false, true);
+    const ctx = (method: string, path: string) => makeContext({ user: restrictedUser, method, path, params: { projectId: 'p1' } });
+    await expect(guard.canActivate(ctx('PATCH', '/api/v1/projects/p1/site-drawings/d1'))).resolves.toBe(true);
+    for (const [m, p] of [['DELETE', '/api/v1/projects/p1/site-drawings/d1'], ['POST', '/api/v1/projects/p1/site-drawings'],
+      ['PATCH', '/api/v1/projects/p1/site-drawings/d1/revisions/r1/workflow-status'], ['POST', '/api/v1/projects/p1/site-drawings/bulk-delete']]) {
+      await expect(guard.canActivate(ctx(m, p))).rejects.toBeInstanceOf(ForbiddenException);
+    }
+  });
 });

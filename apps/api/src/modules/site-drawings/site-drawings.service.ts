@@ -11,7 +11,7 @@ import type {
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
-import { siteDrawingOverlay } from '@engineeringos/types';
+import { siteDrawingOverlay, parseDisciplineFromDrawingNumber } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -288,7 +288,8 @@ export class SiteDrawingsService {
 
   private loadDrawingRows(sql: TransactionSql, projectId: string, ids: string[]) {
     return sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
-      SELECT d.*, r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
+      SELECT d.*, (SELECT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') FROM users u WHERE u.id = d.created_by) AS created_by_name,
+             r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
              r.source_status_raw, r.issue_date, r.source_modified_at, r.last_verified_at, r.content_hash,
              r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
              r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
@@ -307,7 +308,7 @@ export class SiteDrawingsService {
   async getFilterOptions(companyId: string, projectId: string) {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     return this.db.withTenant(companyId, sql => sql<{ discipline: string | null; buildingOrZone: string | null; floorOrLevel: string | null; responsibleSubcontractor: string | null }[]>`
-      SELECT DISTINCT discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
+      SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
     `).then((rows) => ({
       disciplines: Array.from(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))).sort(),
       buildingsOrZones: Array.from(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))).sort(),
@@ -341,10 +342,10 @@ export class SiteDrawingsService {
     const registerRows: SiteDrawingRegisterRow[] = rows.map((row) => ({
       drawingNumber: row.drawingNumber,
       drawingTitle: row.drawingTitle,
-      discipline: row.discipline ?? undefined,
+      discipline: row.discipline ?? parseDisciplineFromDrawingNumber(row.drawingNumber),
       buildingOrZone: row.buildingOrZone ?? undefined,
       floorOrLevel: row.floorOrLevel ?? undefined,
-      originator: row.originator ?? undefined,
+      originator: row.originator ?? row.createdByName ?? undefined,
       responsibleSubcontractor: row.responsibleSubcontractor ?? undefined,
       revisionNumber: row.revisionId ? row.revisionNumber : undefined,
       workflowStatus: row.currentWorkflowStatus,
@@ -386,7 +387,8 @@ export class SiteDrawingsService {
   // COALESCE keeps every omitted field exactly as it was, same pattern
   // resolveReview() itself uses.
   async updateDrawing(companyId: string, projectId: string, drawingId: string, dto: UpdateSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
-    if (dto.drawingNumber === undefined && dto.drawingTitle === undefined && dto.revisionNumber === undefined) {
+    const meta = (['discipline', 'originator', 'buildingOrZone', 'floorOrLevel', 'responsibleSubcontractor'] as const).filter(k => dto[k] !== undefined);
+    if (dto.drawingNumber === undefined && dto.drawingTitle === undefined && dto.revisionNumber === undefined && meta.length === 0) {
       throw new BadRequestException('Provide at least one field to update.');
     }
     await this.assertProjectBelongsToCompany(companyId, projectId);
@@ -398,7 +400,13 @@ export class SiteDrawingsService {
       const [updated] = await sql<SiteDrawingRow[]>`
         UPDATE site_drawings SET
           drawing_number = COALESCE(${dto.drawingNumber ?? null}, drawing_number),
-          drawing_title = COALESCE(${dto.drawingTitle ?? null}, drawing_title)
+          drawing_title = COALESCE(${dto.drawingTitle ?? null}, drawing_title),
+          discipline = CASE WHEN ${dto.discipline !== undefined} THEN ${(dto.discipline ?? '').trim() || null} ELSE discipline END,
+          originator = CASE WHEN ${dto.originator !== undefined} THEN ${(dto.originator ?? '').trim() || null} ELSE originator END,
+          building_or_zone = CASE WHEN ${dto.buildingOrZone !== undefined} THEN ${(dto.buildingOrZone ?? '').trim() || null} ELSE building_or_zone END,
+          floor_or_level = CASE WHEN ${dto.floorOrLevel !== undefined} THEN ${(dto.floorOrLevel ?? '').trim() || null} ELSE floor_or_level END,
+          responsible_subcontractor = CASE WHEN ${dto.responsibleSubcontractor !== undefined} THEN ${(dto.responsibleSubcontractor ?? '').trim() || null} ELSE responsible_subcontractor END,
+          updated_at = now()
         WHERE id = ${drawingId} RETURNING *
       `;
 
@@ -963,6 +971,7 @@ interface SiteDrawingRow {
   sourceProvider: SiteDrawing['sourceProvider']; sourceFileId: string; sourceWebUrl: string | null;
   currentRevisionId: string | null; currentWorkflowStatus: SiteDrawingWorkflowStatus; currentIsSuperseded: boolean;
   createdBy: string | null; createdAt: string; updatedAt: string;
+  createdByName?: string | null; // only on rows loaded for the register list
 }
 
 interface SiteDrawingRevisionRow {
@@ -1016,8 +1025,8 @@ function toResolution(r: ResolutionResult): SiteDrawingResolution {
 function toSiteDrawing(row: SiteDrawingRow): SiteDrawing {
   return {
     id: row.id, companyId: row.companyId, projectId: row.projectId, drawingNumber: row.drawingNumber,
-    drawingTitle: row.drawingTitle, discipline: row.discipline ?? undefined, buildingOrZone: row.buildingOrZone ?? undefined,
-    floorOrLevel: row.floorOrLevel ?? undefined, originator: row.originator ?? undefined,
+    drawingTitle: row.drawingTitle, discipline: row.discipline ?? parseDisciplineFromDrawingNumber(row.drawingNumber), buildingOrZone: row.buildingOrZone ?? undefined,
+    floorOrLevel: row.floorOrLevel ?? undefined, originator: row.originator ?? row.createdByName ?? undefined,
     responsibleSubcontractor: row.responsibleSubcontractor ?? undefined,
     sourceProvider: row.sourceProvider, sourceFileId: row.sourceFileId,
     sourceWebUrl: row.sourceWebUrl ?? undefined, currentRevisionId: row.currentRevisionId ?? undefined,

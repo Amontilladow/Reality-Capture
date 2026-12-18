@@ -186,6 +186,11 @@ export interface UpdateSiteDrawingInput {
   drawingNumber?: string;
   drawingTitle?: string;
   revisionNumber?: string;
+  discipline?: string;
+  originator?: string;
+  buildingOrZone?: string;
+  floorOrLevel?: string;
+  responsibleSubcontractor?: string;
 }
 // Corrects a drawing already sitting plainly in the register -- the gap
 // resolveReview() doesn't cover (that flow only ever sees a revision
