@@ -443,6 +443,37 @@ export function rollUpPackageStatus(counts: Partial<Record<SiteDrawingWorkflowSt
   return present.length === 1 ? present[0][0] : 'MIXED';
 }
 
+// ── Safe bulk status (PR 2) ─────────────────────────────────────────────────
+// A bulk status change is validated drawing by drawing. Each drawing ends up in exactly one outcome and every
+// exclusion carries a code and a plain-language reason, so nothing is skipped silently.
+export type SiteDrawingBulkStatusMode = 'ALL_OR_NOTHING' | 'ELIGIBLE_ONLY';
+export type SiteDrawingBulkStatusOutcome = 'UPDATED' | 'WOULD_UPDATE' | 'UNCHANGED' | 'EXCLUDED';
+export type SiteDrawingBulkExclusionCode =
+  | 'NOT_FOUND' | 'NO_CURRENT_REVISION' | 'SUPERSEDED_REVISION' | 'WITHDRAWN_OR_SUPERSEDED_DRAWING'
+  | 'EXTRACTION_NEEDS_REVIEW' | 'EXTRACTION_CONFLICT' | 'OPEN_REVISION_CONFLICT';
+
+export interface SiteDrawingBulkStatusDrawingResult {
+  drawingId: string;
+  drawingNumber?: string;
+  drawingTitle?: string;
+  revision?: string;
+  fromStatus?: SiteDrawingWorkflowStatus;
+  outcome: SiteDrawingBulkStatusOutcome;
+  code?: SiteDrawingBulkExclusionCode;
+  reason?: string;
+}
+
+export interface SiteDrawingBulkStatusResult {
+  operationId: string;
+  targetStatus: SiteDrawingWorkflowStatus;
+  mode: SiteDrawingBulkStatusMode;
+  dryRun: boolean;
+  // True only when changes were written. A dry run, or an ALL_OR_NOTHING request that had exclusions, is false.
+  applied: boolean;
+  counts: { requested: number; updated: number; wouldUpdate: number; unchanged: number; excluded: number };
+  drawings: SiteDrawingBulkStatusDrawingResult[];
+}
+
 // Plain-language reason a package lists no drawings. A package owns the drawings whose FIRST revision came from
 // that upload, so an upload that only added revisions to drawings registered earlier (or only skipped / failed
 // files) owns none, even though it did something. Returns null when the package has drawings.

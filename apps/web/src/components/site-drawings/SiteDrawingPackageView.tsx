@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/site-drawings.api';
@@ -9,6 +9,7 @@ import { apiErrorMessage } from '../../lib/api';
 import { StatusBadge } from '../ui/Badge';
 import { Listbox } from '../ui/Listbox';
 import { Modal } from '../ui/Modal';
+import { BulkStatusDialog } from './BulkStatusDialog';
 import { WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, formatDate, needsApprovalWarning } from './siteDrawingDisplay';
 
 const PACKAGES_PER_PAGE = 15;
@@ -38,6 +39,13 @@ export function SiteDrawingPackageView({
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<SiteDrawingPackageSummary | null>(null);
+  // Selection for the bulk status change: drawings picked one by one, and whole packages (all their drawings,
+  // including ones on other pages of the package).
+  const [selDrawings, setSelDrawings] = useState<Set<string>>(new Set());
+  const [selPackages, setSelPackages] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<{ drawingIds: string[]; packageKeys: string[]; status: SiteDrawingWorkflowStatus } | null>(null);
+  const flip = <T,>(set: Set<T>, v: T) => { const n = new Set(set); if (n.has(v)) n.delete(v); else n.add(v); return n; };
+  const clearSelection = useCallback(() => { setSelDrawings(new Set()); setSelPackages(new Set()); }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setFilters((f) => ({ ...f, search: searchInput })), 300);
@@ -66,6 +74,24 @@ export function SiteDrawingPackageView({
 
   return (
     <div className="space-y-4" data-testid="package-view">
+      {(selDrawings.size > 0 || selPackages.size > 0) && (
+        <div className="flex items-center gap-2 tick-frame panel px-4 py-2 flex-wrap" data-testid="package-bulk-bar">
+          <span className="text-sm font-medium">
+            {[selPackages.size > 0 ? `${selPackages.size} package${selPackages.size === 1 ? '' : 's'}` : '', selDrawings.size > 0 ? `${selDrawings.size} drawing${selDrawings.size === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ')} selected
+          </span>
+          <span className="text-xs text-ink-500 ml-auto">Set status:</span>
+          <Listbox aria-label="Set status for selected packages and drawings" value="" className="field-input w-auto text-xs !py-2"
+            onChange={(e) => {
+              const status = e.target.value as SiteDrawingWorkflowStatus;
+              if (status) setBulk({ drawingIds: [...selDrawings], packageKeys: [...selPackages], status });
+            }}>
+            <option value="" hidden>Choose a status…</option>
+            {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
+          </Listbox>
+          <button onClick={clearSelection} className="btn-ghost !px-2 !py-2">Clear</button>
+        </div>
+      )}
+
       <div className="panel p-4 flex items-center gap-2 flex-wrap">
         <input
           type="text" placeholder="Search drawing number, title, package…" aria-label="Search packages and drawings" value={searchInput}
@@ -120,6 +146,8 @@ export function SiteDrawingPackageView({
               <PackageCard
                 key={pkg.key} projectId={projectId} pkg={pkg} filters={filters} open={expanded.has(pkg.key)} onToggle={() => toggle(pkg.key)}
                 onOpenDrawing={onOpenDrawing} onEdit={canEditDetails && pkg.importBatchId ? () => setEditing(pkg) : undefined}
+                packageSelected={selPackages.has(pkg.key)} onTogglePackage={() => setSelPackages((s) => flip(s, pkg.key))}
+                selectedDrawings={selDrawings} onToggleDrawing={(id) => setSelDrawings((s) => flip(s, id))}
               />
             ))}
           </div>
@@ -135,16 +163,18 @@ export function SiteDrawingPackageView({
         </>
       )}
 
+      {bulk && <BulkStatusDialog projectId={projectId} {...bulk} onClose={() => setBulk(null)} onDone={clearSelection} />}
       {editing && <PackageDetailsDialog projectId={projectId} pkg={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
 function PackageCard({
-  projectId, pkg, filters, open, onToggle, onOpenDrawing, onEdit,
+  projectId, pkg, filters, open, onToggle, onOpenDrawing, onEdit, packageSelected, onTogglePackage, selectedDrawings, onToggleDrawing,
 }: {
   projectId: string; pkg: SiteDrawingPackageSummary; filters: PackageFilters; open: boolean;
   onToggle: () => void; onOpenDrawing: (id: string) => void; onEdit?: () => void;
+  packageSelected: boolean; onTogglePackage: () => void; selectedDrawings: Set<string>; onToggleDrawing: (id: string) => void;
 }) {
   const breakdown = statusBreakdown(pkg.statusCounts);
   const countLabel = pkg.matchedCount !== pkg.drawingCount
@@ -154,6 +184,12 @@ function PackageCard({
   return (
     <section className="panel tick-frame overflow-hidden" aria-label={`Package ${pkg.name}`}>
       <div className="flex items-start gap-2 p-4">
+        {pkg.drawingCount > 0 && (
+          <input
+            type="checkbox" className="mt-2 shrink-0" checked={packageSelected} onChange={onTogglePackage}
+            aria-label={`Select all ${pkg.drawingCount} drawings in package ${pkg.name}`}
+          />
+        )}
         <button
           type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId}
           className="flex-1 min-w-0 text-left space-y-2"
@@ -177,7 +213,7 @@ function PackageCard({
       </div>
       {open && (
         <div id={panelId} className="border-t border-base-600">
-          <PackageDrawings projectId={projectId} pkgKey={pkg.key} filters={filters} onOpenDrawing={onOpenDrawing} />
+          <PackageDrawings projectId={projectId} pkgKey={pkg.key} filters={filters} onOpenDrawing={onOpenDrawing} packageSelected={packageSelected} selectedDrawings={selectedDrawings} onToggleDrawing={onToggleDrawing} />
         </div>
       )}
     </section>
@@ -185,8 +221,11 @@ function PackageCard({
 }
 
 function PackageDrawings({
-  projectId, pkgKey, filters, onOpenDrawing,
-}: { projectId: string; pkgKey: string; filters: PackageFilters; onOpenDrawing: (id: string) => void }) {
+  projectId, pkgKey, filters, onOpenDrawing, packageSelected, selectedDrawings, onToggleDrawing,
+}: {
+  projectId: string; pkgKey: string; filters: PackageFilters; onOpenDrawing: (id: string) => void;
+  packageSelected: boolean; selectedDrawings: Set<string>; onToggleDrawing: (id: string) => void;
+}) {
   const [page, setPage] = useState(1);
   useEffect(() => { setPage(1); }, [filters]);
   const q = useQuery({
@@ -207,8 +246,13 @@ function PackageDrawings({
     <div>
       <ul className="divide-y divide-base-700/60">
         {drawings.map((d) => (
-          <li key={d.id}>
-            <button type="button" onClick={() => onOpenDrawing(d.id)} className="w-full text-left px-4 py-2 hover:bg-base-700 flex flex-col md:flex-row md:items-center gap-2">
+          <li key={d.id} className="flex items-center gap-2 pl-4">
+            <input
+              type="checkbox" className="shrink-0" checked={packageSelected || selectedDrawings.has(d.id)} disabled={packageSelected}
+              onChange={() => onToggleDrawing(d.id)} aria-label={`Select drawing ${d.drawingNumber}`}
+              title={packageSelected ? 'Included because the whole package is selected' : undefined}
+            />
+            <button type="button" onClick={() => onOpenDrawing(d.id)} className="flex-1 min-w-0 text-left px-4 py-2 hover:bg-base-700 flex flex-col md:flex-row md:items-center gap-2">
               <span className="font-mono text-xs text-ink-500 md:w-72 shrink-0 break-all">{d.drawingNumber}</span>
               <span className="text-sm text-ink-100 flex-1 min-w-0 break-words">{d.drawingTitle}</span>
               <span className="text-xs text-ink-300 shrink-0">{d.discipline ?? '—'} · Rev {d.currentRevision?.revisionNumber ?? '—'}</span>

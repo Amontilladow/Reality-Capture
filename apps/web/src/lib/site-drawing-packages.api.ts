@@ -1,6 +1,7 @@
 import { apiGetWithMeta, apiGet, apiPost, apiPut } from './api';
 import type {
   SiteDrawingPackageSummary, SiteDrawingPackageCategory, SiteDrawingWithCurrentRevision,
+  SiteDrawingWorkflowStatus, SiteDrawingBulkStatusMode, SiteDrawingBulkStatusResult,
 } from '@engineeringos/types';
 export type { SiteDrawingPackageSummary, SiteDrawingPackageCategory, SiteDrawingPackageStatus } from '@engineeringos/types';
 
@@ -30,3 +31,14 @@ export const createPackageCategory = (projectId: string, name: string, groupName
   apiPost<SiteDrawingPackageCategory>(`${base(projectId)}/categories`, { name, groupName });
 export const setPackageDetails = (projectId: string, batchId: string, input: { name?: string | null; categoryId?: string | null }) =>
   apiPut<{ name: string | null; categoryId: string | null }>(`${base(projectId)}/by-batch/${batchId}`, input);
+
+// Safe bulk status (atomic, validated per drawing, audited per drawing). Preview writes nothing.
+export interface BulkStatusRequest {
+  drawingIds?: string[]; packageKeys?: string[]; workflowStatus: SiteDrawingWorkflowStatus;
+  mode?: SiteDrawingBulkStatusMode; reason?: string;
+}
+const bulkBase = (projectId: string) => `/projects/${projectId}/site-drawing-bulk-status`;
+export const previewBulkStatus = (projectId: string, body: BulkStatusRequest) =>
+  apiPost<SiteDrawingBulkStatusResult>(`${bulkBase(projectId)}/preview`, body);
+export const applyBulkStatus = (projectId: string, body: BulkStatusRequest) =>
+  apiPost<SiteDrawingBulkStatusResult>(`${bulkBase(projectId)}/apply`, body);

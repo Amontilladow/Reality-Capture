@@ -95,6 +95,22 @@ export class SiteDrawingPackagesService {
     });
   }
 
+  // Every drawing of the named packages (their representative drawing ids, exactly the rows the package view
+  // lists), for the bulk status change. Read-only.
+  async drawingIdsForPackages(companyId: string, projectId: string, keys: string[]): Promise<string[]> {
+    for (const k of keys) {
+      if (k !== SITE_DRAWING_UNGROUPED_PACKAGE_KEY && !UUID_RE.test(k)) throw new BadRequestException(`Invalid package key "${k.slice(0, 40)}".`);
+    }
+    await this.assertProject(companyId, projectId);
+    return this.db.withTenant(companyId, async (sql) => {
+      const { packages } = await this.loadModel(sql, projectId, null);
+      const wanted = new Set(keys);
+      const found = packages.filter((p) => wanted.has(p.key));
+      if (found.length !== wanted.size) throw new NotFoundException('One of the selected packages was not found in this project.');
+      return found.flatMap((p) => p.drawings.map((g) => g.representative.id));
+    });
+  }
+
   async listPackageDrawings(
     companyId: string, projectId: string, key: string, filters: PackageViewFilters, page = 1, perPage = 100,
   ): Promise<{ drawings: SiteDrawingWithCurrentRevision[]; total: number; packageName: string }> {
