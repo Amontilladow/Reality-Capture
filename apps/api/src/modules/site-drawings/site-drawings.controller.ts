@@ -2,7 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, 
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthenticatedUser, SiteDrawingWorkflowStatus } from '@engineeringos/types';
-import { canDeleteDrawingByRole, canEditDrawingDetailsByRole } from '@engineeringos/types';
+import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
 import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -19,6 +19,7 @@ import { SetSiteDrawingWorkflowStatusDto } from './dto/set-workflow-status.dto';
 import { BulkSetSiteDrawingWorkflowStatusDto } from './dto/bulk-set-workflow-status.dto';
 import { SetSiteDrawingNotifyMeDto } from './dto/set-notify-me.dto';
 import { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
+import { BulkDownloadSiteDrawingsDto } from './dto/bulk-download.dto';
 import { StartOfflinePackageDto, CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import { TriggerSiteDrawingSyncDto } from './dto/trigger-sync.dto';
 
@@ -238,6 +239,19 @@ export class SiteDrawingsController {
     await this.assertCanDeleteDrawings(u, pid);
     await this.svc.delete(u.companyId, pid, id);
     return { data: { message: 'Drawing deleted.' }, error: null };
+  }
+
+  // Several drawings' current-revision PDFs in one ZIP, picked straight from the register. Same people as the
+  // single "Download PDF" button; each file is the stamped copy and each access is audited.
+  @Post('bulk-download')
+  @ApiOperation({ summary: 'Download the current revision of several drawings as one ZIP of stamped PDFs' })
+  async bulkDownload(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDownloadSiteDrawingsDto, @Res({ passthrough: true }) res: Response) {
+    if (!canDownloadDrawingPdfByRole(u.companyRole)) {
+      throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
+    }
+    const { buffer, filename } = await this.svc.bulkDownloadCurrent(u.companyId, pid, u.id, dto.ids);
+    res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
+    return new StreamableFile(buffer);
   }
 
   @Post('bulk-delete')

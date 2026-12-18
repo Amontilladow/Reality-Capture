@@ -13,7 +13,7 @@ import { apiErrorMessage } from '../lib/api';
 import { getProject } from '../lib/projects.api';
 import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
-  revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
+  revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkDownloadSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
   type SiteDrawingFilters, type SiteDrawingWorkflowStatus,
 } from '../lib/site-drawings.api';
 import {
@@ -25,6 +25,8 @@ import { ImportActivityModal } from '../components/site-drawings/ImportActivityM
 import { OrgMappingsModal } from '../components/site-drawings/OrgMappingsModal';
 import { SiteDrawingDetailDrawer } from '../components/site-drawings/SiteDrawingDetailDrawer';
 import { Listbox } from '../components/ui/Listbox';
+import { useAuthStore } from '../store/auth.store';
+import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
@@ -106,6 +108,27 @@ export default function SiteDrawingHubPage() {
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const drawings = listQuery.data?.data ?? [];
   const allSelected = drawings.length > 0 && drawings.every((d) => selectedIds.has(d.id));
+
+  // Bulk PDF download: offered to the same people as the single "Download PDF" button. The server checks again.
+  const user = useAuthStore((st) => st.user);
+  const canBulkDownload = Boolean(user && canDownloadDrawingPdfByRole(user.companyRole));
+  const [bulkDownloadError, setBulkDownloadError] = useState<string | null>(null);
+  const bulkDownloadMutation = useMutation({
+    mutationFn: () => bulkDownloadSiteDrawings(projectId!, [...selectedIds]),
+    onMutate: () => setBulkDownloadError(null),
+    onError: async (err) => {
+      // The error body of a file download arrives as a Blob; read the server's message out of it when there is one.
+      const data = (err as { response?: { data?: unknown } })?.response?.data;
+      if (data instanceof Blob) {
+        try {
+          const body = JSON.parse(await data.text());
+          setBulkDownloadError(body?.error?.message ?? body?.message ?? 'The download failed.');
+          return;
+        } catch { /* fall through */ }
+      }
+      setBulkDownloadError(apiErrorMessage(err));
+    },
+  });
 
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteSiteDrawings(projectId!, [...selectedIds]),
@@ -272,6 +295,16 @@ export default function SiteDrawingHubPage() {
                   <option value="" hidden>{bulkStatusMutation.isPending ? 'Updating…' : 'Choose a status…'}</option>
                   {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
                 </Listbox>
+                {canBulkDownload && (
+                  <AnimatedButton animation={aDownload} interaction="hover"
+                    onClick={() => bulkDownloadMutation.mutate()}
+                    disabled={bulkDownloadMutation.isPending || selectedIds.size > 25}
+                    title={selectedIds.size > 25 ? 'Select at most 25 drawings per download' : 'Download the current revision of each selected drawing as one ZIP of stamped PDFs'}
+                    className="btn-secondary !px-4 !py-2 text-sm"
+                  >
+                    {bulkDownloadMutation.isPending ? 'Preparing ZIP…' : 'Download PDFs (ZIP)'}
+                  </AnimatedButton>
+                )}
                 <AnimatedButton animation={aTrash} interaction="hover"
                   onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} drawing(s) and their entire revision history? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
                   disabled={bulkDeleteMutation.isPending}
@@ -280,6 +313,7 @@ export default function SiteDrawingHubPage() {
                   {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
                 </AnimatedButton>
                 {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
+                {bulkDownloadError && <span className="text-xs text-danger">{bulkDownloadError}</span>}
                 {bulkStatusMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkStatusMutation.error)}</span>}
               </div>
             )}

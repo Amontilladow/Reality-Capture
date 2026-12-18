@@ -121,4 +121,11 @@ describe('SiteRoleRestrictionGuard', () => {
       await expect(guard.canActivate(ctx(m, p))).rejects.toBeInstanceOf(ForbiddenException);
     }
   });
+
+  it('lets a construction_manager POST the bulk PDF download, but not other POSTs on site-drawings', async () => {
+    const { guard } = makeGuard(false, true);
+    const ctx = (path: string) => makeContext({ user: restrictedUser, method: 'POST', path, params: { projectId: 'p1' } });
+    await expect(guard.canActivate(ctx('/api/v1/projects/p1/site-drawings/bulk-download'))).resolves.toBe(true);
+    await expect(guard.canActivate(ctx('/api/v1/projects/p1/site-drawings/bulk-workflow-status'))).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });
