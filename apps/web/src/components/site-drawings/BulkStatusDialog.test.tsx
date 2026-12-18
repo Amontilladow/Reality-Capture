@@ -5,6 +5,8 @@ import type { SiteDrawingBulkStatusResult } from '@engineeringos/types';
 import { BulkStatusDialog } from './BulkStatusDialog';
 
 configure({ asyncUtilTimeout: 8000 });
+// Multi-step userEvent flows took just over the 5 s default on a slow CI runner (5.1 s); give these specs headroom.
+vi.setConfig({ testTimeout: 20000 });
 
 const api = vi.hoisted(() => ({ previewBulkStatus: vi.fn(), applyBulkStatus: vi.fn() }));
 vi.mock('../../lib/site-drawing-packages.api', () => api);

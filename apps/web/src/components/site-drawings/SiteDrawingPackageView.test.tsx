@@ -9,6 +9,8 @@ import { SiteDrawingPackageView, statusBreakdown } from './SiteDrawingPackageVie
 // CI runs the web suite roughly 3x slower than a laptop, and testing-library's default 1 s wait for async
 // queries is too tight there. Every async find in this file waits up to 8 s instead (a pass is still instant).
 configure({ asyncUtilTimeout: 8000 });
+// Multi-step userEvent flows took just over the 5 s default on a slow CI runner (5.1 s); give these specs headroom.
+vi.setConfig({ testTimeout: 20000 });
 
 const api = vi.hoisted(() => ({
   listSiteDrawingPackages: vi.fn(), listPackageDrawings: vi.fn(), listPackageCategories: vi.fn(),
