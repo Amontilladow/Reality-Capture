@@ -23,7 +23,8 @@ export const DEFAULT_PACKAGE_CATEGORIES: ReadonlyArray<{ groupName: string; name
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-interface BatchRow { id: string; originalFilename: string; createdAt: Date; sourceSystem: string; status: string; uploaderName: string | null }
+interface BatchRow { id: string; originalFilename: string; createdAt: Date; sourceSystem: string; status: string; uploaderName: string | null;
+  fileCount: number; createdCount: number; revisionCount: number; skippedCount: number; errorCount: number }
 interface CategoryRow { id: string; name: string; groupName: string; sortOrder: number; isActive: boolean }
 
 // Read-side package view. NOTHING here writes to site_drawings, site_drawing_revisions or the import batch
@@ -54,6 +55,7 @@ export class SiteDrawingPackagesService {
       ORDER BY r.drawing_id, r.created_at, r.id`;
     const batches = await sql<BatchRow[]>`
       SELECT b.id, b.original_filename, b.created_at, b.source_system, b.status,
+             b.file_count, b.created_count, b.revision_count, b.skipped_count, b.error_count,
              NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS uploader_name
       FROM site_drawing_import_batches b LEFT JOIN users u ON u.id = b.uploaded_by
       WHERE b.project_id = ${projectId}`;

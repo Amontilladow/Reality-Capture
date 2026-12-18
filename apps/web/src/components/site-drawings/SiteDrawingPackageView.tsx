@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import type { SiteDrawingPackageSummary, SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/site-drawings.api';
 import {
   listSiteDrawingPackages, listPackageDrawings, listPackageCategories, createPackageCategory, setPackageDetails, type PackageFilters,
@@ -206,6 +206,7 @@ function PackageCard({
             {pkg.uploadedAt && <span>Uploaded {formatDate(pkg.uploadedAt)}{pkg.uploadedByName ? ` by ${pkg.uploadedByName}` : ''}</span>}
             {pkg.batchStatus && pkg.batchStatus !== 'COMPLETED' && <span>Import {pkg.batchStatus.toLowerCase()}</span>}
           </div>
+          {emptyPackageReason(pkg) && <div className="text-xs text-ink-300" data-testid="empty-package-reason">{emptyPackageReason(pkg)}</div>}
           {breakdown && <div className="text-xs text-ink-300" data-testid="status-breakdown">{breakdown}</div>}
         </button>
         {onEdit && <button type="button" onClick={onEdit} className="btn-ghost !px-2 !py-2 shrink-0">Edit</button>}

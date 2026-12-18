@@ -18,6 +18,7 @@ export interface BatchInfo {
   sourceSystem: string;
   status: string;
   uploaderName: string | null;
+  fileCount?: number; createdCount?: number; revisionCount?: number; skippedCount?: number; errorCount?: number;
 }
 export interface PackageMeta { name: string | null; categoryId: string | null; categoryName: string | null; categoryGroup: string | null }
 
@@ -132,6 +133,10 @@ export function summarisePackage(pkg: PackageGroup, matched: LogicalDrawing[]): 
     uploadedAt: date ? date.toISOString() : undefined,
     sourceSystem: pkg.batch?.sourceSystem,
     batchStatus: pkg.batch?.status,
+    batchCounts: pkg.batch ? {
+      fileCount: pkg.batch.fileCount ?? 0, createdCount: pkg.batch.createdCount ?? 0, revisionCount: pkg.batch.revisionCount ?? 0,
+      skippedCount: pkg.batch.skippedCount ?? 0, errorCount: pkg.batch.errorCount ?? 0,
+    } : undefined,
     disciplines,
     overallStatus: rollUpPackageStatus(statusCounts),
     statusCounts,
