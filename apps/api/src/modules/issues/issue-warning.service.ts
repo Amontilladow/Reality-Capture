@@ -51,7 +51,7 @@ export class IssueWarningService {
       FROM issues
       WHERE deadline IS NOT NULL
         AND deadline < NOW()
-        AND status NOT IN ('closed', 'void')
+        AND status NOT IN ('resolved', 'closed', 'void')
     `);
 
     let warned = 0;
