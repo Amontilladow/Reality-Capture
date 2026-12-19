@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, captureTabs } from '../components/layout/PageTabs';
 import { listAllProjectCaptures } from '../lib/buildlens.api';
 import { bulkDeleteCaptures } from '../lib/captures.api';
 import { apiErrorMessage } from '../lib/api';
@@ -188,8 +189,9 @@ export default function BuildLensPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
-        title="BuildLens"
+        title="Timeline"
         actions={
           <div className="flex items-center gap-2">
             {!isEmpty && !isLoading && (

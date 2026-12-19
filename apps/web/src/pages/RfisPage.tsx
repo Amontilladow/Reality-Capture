@@ -12,6 +12,7 @@ import {
   type RfiImpactLevel,
 } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, rfiTabs } from '../components/layout/PageTabs';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { RfiFormModal } from '../components/RfiFormModal';
@@ -171,7 +172,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'RFIs', to: `/projects/${projectId}/rfis` }, { label: view === 'main' ? "Main Contractor's" : "Subcontractor's" }]}
+        tabs={<PageTabs label="RFI registers" tabs={rfiTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title={view === 'main' ? "Main Contractor's RFIs" : "Subcontractor's RFIs"}
         actions={

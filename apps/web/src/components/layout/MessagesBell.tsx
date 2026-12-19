@@ -6,6 +6,7 @@ import {
   listInbox, getUnreadMessageCount, markThreadRead, snippetOf, type ThreadSummary,
 } from '../../lib/messaging.api';
 import { getChatUnreadCount } from '../../lib/chat.api';
+import { getMailStatus } from '../../lib/mail.api';
 import { setChatPanelOpen } from '../../lib/chatPanel';
 import { EmailLauncherButton } from '../ui/EmailLauncherButton';
 import { ChatIcon, HeaderIconButton } from './HeaderIconButton';
@@ -46,6 +47,10 @@ export function MessagesBell({ buttonClassName = '' }: { buttonClassName?: strin
     queryFn: getChatUnreadCount,
     refetchInterval: 30_000,
   });
+
+  // The Mail Centre's email sits in the same Inbox (user test 19 Dec 2026:
+  // Messages and Mail next to the bells), shown while it is on.
+  const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
 
   const listQuery = useQuery({
     queryKey: ['messages-inbox-preview'],
@@ -88,7 +93,7 @@ export function MessagesBell({ buttonClassName = '' }: { buttonClassName?: strin
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div style={menuStyle} className="fixed top-16 inset-x-4 md:inset-x-auto z-50 md:w-80 max-h-[32rem] tick-frame panel !bg-base-800 overflow-hidden flex flex-col shadow-xl">
             <div className="flex items-center justify-between px-4 py-2 border-b border-base-600 shrink-0">
-              <span className="text-sm font-semibold text-ink-100">Messages</span>
+              <span className="text-sm font-semibold text-ink-100">Inbox</span>
               <button
                 onClick={() => {
                   setOpen(false);
@@ -96,7 +101,7 @@ export function MessagesBell({ buttonClassName = '' }: { buttonClassName?: strin
                 }}
                 className="text-xs text-blueprint hover:text-blueprint-hover"
               >
-                View all
+                Open inbox
               </button>
             </div>
             <div className="overflow-y-auto flex-1">
@@ -135,6 +140,16 @@ export function MessagesBell({ buttonClassName = '' }: { buttonClassName?: strin
                 <span className="flex-1">Team chat</span>
                 {chatUnread > 0 && <span className="text-xs font-semibold text-ink-100 tabular-nums">{chatUnread} new</span>}
               </button>
+              {mailStatus.data?.enabled && (
+                <button
+                  type="button"
+                  onClick={() => { setOpen(false); navigate('/mail'); }}
+                  className="w-full flex items-center gap-2 px-4 py-2 text-sm text-ink-300 text-left hover:bg-base-700 hover:text-ink-100 transition-colors"
+                >
+                  <ChatIcon className="w-4 h-4 shrink-0" />
+                  <span className="flex-1">Email in M4OS</span>
+                </button>
+              )}
               <EmailLauncherButton variant="row" />
             </div>
           </div>

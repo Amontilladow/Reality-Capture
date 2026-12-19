@@ -81,6 +81,19 @@ describe('SiteDrawingPackageView', () => {
     expect(api.listPackageDrawings).toHaveBeenCalledWith('p1', 'b1', expect.anything(), 1, 100);
   });
 
+  // The search box settles 300 ms after the page opens. It used to replace the
+  // filters then even with nothing typed, which reloaded the packages and left
+  // a package opened in that window stuck on "Loading drawings…" (seen in CI).
+  it('a package opened before the search box settles stays open and loads', async () => {
+    api.listPackageDrawings.mockResolvedValue({ drawings: [drawing('d1', 'COL-001', 'APPROVED')], total: 1 });
+    renderIt();
+    const card = await screen.findByRole('region', { name: 'Package Columns Package' });
+    fireEvent.click(within(card).getByRole('button', { name: /Columns Package/ }));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(await within(card).findByText('COL-001')).toBeInTheDocument();
+    expect(api.listSiteDrawingPackages).toHaveBeenCalledTimes(1);
+  });
+
   it('says how many drawings match when a filter narrows a package', async () => {
     api.listSiteDrawingPackages.mockResolvedValue({ packages: [pkg({ matchedCount: 2, overallStatus: 'MIXED', statusCounts: { APPROVED: 3, REJECTED: 2 } })], total: 1, metadataAvailable: true });
     renderIt();

@@ -7,6 +7,8 @@ import { buildShareLink, deriveKeys, formatBytes, randomId } from '../../lib/sha
 import { LiveSender, type ReceiverView } from '../../lib/share/live';
 import { STORED_MAX_BYTES, STORED_TTL_DAYS, deleteMyShare, storedErrorMessage, uploadStored } from '../../lib/share/stored';
 import { savedLinks } from '../../lib/share/saved-links';
+import { shareHandoff } from '../../lib/share/handoff';
+import { qrToCanvas } from '../../lib/qr-image';
 
 type Upload =
   | { state: 'off'; reason?: string }
@@ -27,6 +29,23 @@ export function SendPanel({ signedIn, onStoredChange }: { signedIn: boolean; onS
   const shareId = useRef('');
 
   useEffect(() => () => { sender.current?.stop(); abort.current?.abort(); }, []);
+
+  // A PDF handed over by Scan & Share starts at once (user test 19 Dec
+  // 2026: Scan & Share had no share step).
+  useEffect(() => {
+    const handed = shareHandoff.take();
+    if (handed?.length) void start(handed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The link as a QR code, so someone on site can scan it from this screen.
+  const [qr, setQr] = useState('');
+  useEffect(() => {
+    if (!link) { setQr(''); return; }
+    let live = true;
+    qrToCanvas(link, 512).then((c) => { if (live) setQr(c.toDataURL('image/png')); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [link]);
 
   // Warn before leaving while a live transfer or an upload is in progress.
   useEffect(() => {
@@ -132,6 +151,7 @@ export function SendPanel({ signedIn, onStoredChange }: { signedIn: boolean; onS
           className="flex-1 min-w-0 rounded-md border border-base-600 bg-base-900 px-4 py-2 font-mono text-xs text-ink-100" />
         <Button onClick={() => void copy()}>{copied ? 'Copied' : 'Copy link'}</Button>
       </div>
+      {qr && <img src={qr} alt="QR code for the share link" className="w-40 h-40 bg-white self-center" />}
 
       {upload.state === 'uploading' && (
         <div className="flex flex-col gap-2">

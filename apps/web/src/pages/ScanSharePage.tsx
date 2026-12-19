@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../components/layout/PageHeader';
+import { shareHandoff } from '../lib/share/handoff';
 import { TakePhotoButton } from '../components/ui/TakePhotoButton';
 import { QrReaderModal } from '../components/qr/QrReaderModal';
 import { LiveScanModal, type LiveCapture } from '../components/scan/LiveScanModal';
@@ -65,6 +67,7 @@ function scaleQuad(c: CornerPoints, kx: number, ky: number): CornerPoints {
 }
 
 export default function ScanSharePage() {
+  const navigate = useNavigate();
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [working, setWorking] = useState('');
@@ -250,7 +253,10 @@ export default function ScanSharePage() {
     pages.forEach((p) => refreshThumb(p, filter, p.turns));
   };
 
-  const exportPdf = async () => {
+  // share: false downloads the PDF; true hands it to M4OS Share, which makes
+  // a link and a QR code for it (user test 19 Dec 2026: the "Share" in the
+  // name had no step behind it).
+  const exportPdf = async (share = false) => {
     setError('');
     setNotice('');
     try {
@@ -264,6 +270,11 @@ export default function ScanSharePage() {
       }
       const name = safeFileName(fileName);
       const pdf = buildJpegPdf(out, { title: name.replace(/\.pdf$/i, '') });
+      if (share) {
+        shareHandoff.put([new File([pdf as BlobPart], name, { type: 'application/pdf' })]);
+        navigate('/projects/share');
+        return;
+      }
       download(new Blob([pdf as BlobPart], { type: 'application/pdf' }), name);
       setNotice(`${name} downloaded (${out.length} page${out.length === 1 ? '' : 's'}, ${(pdf.length / 1_048_576).toFixed(1)} MB).`);
     } catch (err) {
@@ -279,11 +290,16 @@ export default function ScanSharePage() {
     <div>
       <PageHeader
         title="Scan & Share"
-        subtitle="Photos become a clean PDF on this device"
+        subtitle="Photos become a clean PDF, to download or share as a link and QR code"
         actions={pages.length > 0 ? (
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void exportPdf()}>
-            Download PDF ({pages.length})
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary" disabled={busy} onClick={() => void exportPdf()}>
+              Download PDF ({pages.length})
+            </button>
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => void exportPdf(true)}>
+              Share as a link
+            </button>
+          </div>
         ) : undefined}
       />
       <div className="p-4 sm:p-6 space-y-4">
@@ -318,7 +334,7 @@ export default function ScanSharePage() {
           <div className="panel p-6 text-sm text-ink-300 space-y-2">
             <p className="font-medium text-ink-100">No pages yet</p>
             <p className="text-xs text-ink-500">
-              Photos are processed on this device and are not uploaded. Take a photo of a drawing, form or letter, or upload photos from your gallery. M4OS finds the page edges, straightens it,
+              Photos are processed on this device and are not uploaded unless you choose Share as a link. Take a photo of a drawing, form or letter, or upload photos from your gallery. M4OS finds the page edges, straightens it,
               removes shadows and lets you pick a look: Auto, Colour, Grey or Black &amp; white.
             </p>
           </div>
