@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { PageTabs, drawingTabs } from '../components/layout/PageTabs';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { StatTile } from '../components/ui/StatTile';
 import { StatusBadge } from '../components/ui/Badge';
@@ -192,7 +191,6 @@ export default function SiteDrawingHubPage() {
   return (
     <>
       <PageHeader
-        tabs={<PageTabs label="Drawings" tabs={drawingTabs(projectId ?? '')} />}
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: projectQuery.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: 'Site drawings' }]}
         title="Site drawing hub"
         subtitle="Discover, open and verify the latest valid construction drawings."

@@ -9,10 +9,17 @@ export interface NavGroup { anim?: Animation; id: string; heading?: string; icon
 //  - Toolbox (GIS preparation) are shown to the Platform Owner, or to everyone if the owner has switched
 //    ENGINEERING_TOOLS_PUBLIC on; the tool itself is untouched.
 //  - The Private Vault entry is drawn for the Platform Owner only.
+// Toolbox items everyone sees, whatever the owner's engineering-tools setting.
+export const OPEN_TOOLBOX_ITEMS = new Set(['share']);
+
 export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; engineeringToolsPublic: boolean } | undefined, ownerGroup: NavGroup): NavGroup[] {
   const isOwner = status?.isOwner === true;
   const toolsVisible = isOwner || status?.engineeringToolsPublic === true;
-  const visible = groups.filter((g) => g.id !== 'engineering-tools' || toolsVisible);
+  // Share files sits in Toolbox (Moe, 19 Dec 2026) but is for everyone, so
+  // when the tools are owner-only the Toolbox keeps just the open items.
+  const visible = groups
+    .map((g) => (g.id === 'engineering-tools' && !toolsVisible ? { ...g, items: g.items.filter((i) => OPEN_TOOLBOX_ITEMS.has(i.to)) } : g))
+    .filter((g) => g.id !== 'engineering-tools' || g.items.length > 0);
   return isOwner
     ? [...visible, ownerGroup]
     : visible;

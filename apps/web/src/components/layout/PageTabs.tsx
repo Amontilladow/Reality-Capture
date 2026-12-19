@@ -31,8 +31,9 @@ export const reportTabs = (pid: string): PageTab[] => [
   { to: `/projects/${pid}/reports`, label: 'Analytics' },
   { to: `/projects/${pid}/risk`, label: 'Risk' },
 ];
-export const drawingTabs = (pid: string): PageTab[] => [
-  { to: `/projects/${pid}/site-drawings`, label: 'Site drawings' },
+// Issues are pinned on the floor plans, so the two are one page (Moe, 19 Dec 2026).
+export const issueTabs = (pid: string): PageTab[] => [
+  { to: `/projects/${pid}/issues`, label: 'Issues' },
   { to: `/projects/${pid}/drawings`, label: 'Floor plans' },
 ];
 export const captureTabs = (pid: string): PageTab[] => [

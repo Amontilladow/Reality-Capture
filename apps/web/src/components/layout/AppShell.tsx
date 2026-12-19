@@ -103,14 +103,10 @@ const MY_WORKSPACE_GROUP: NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   { id: 'workspace', items: [{ to: '', label: 'Projects', icon: IconGrid, end: true, anim: aGrid }] },
   TEAM_GROUP,
-  {
-    id: 'files',
-    heading: 'Files',
-    icon: IconLibrary,
-    anim: aBook,
-    items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary }, SHARE_NAV_ITEM],
-  },
+  // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
+  { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
+  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [SHARE_NAV_ITEM] },
 ];
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
@@ -140,14 +136,16 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
   // Drawings, Site capture and Reports are one row each; the pages under
   // them are tabs at the top of the page (PageTabs; user test 19 Dec 2026).
-  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack, anim: aGrid, alsoActive: ['drawings'] }] },
+  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack, anim: aGrid }] },
+  // Issues and Floor plans together, out of Quality (Moe, 19 Dec 2026):
+  // issues are pinned on the floor plans, so they are one page with tabs.
+  { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, anim: aGrid, alsoActive: ['drawings'] }] },
   {
     id: 'project',
     heading: 'Quality',
     icon: IconFlag,
     anim: aGrid,
     items: [
-      { to: 'issues', label: 'Issues', icon: IconFlag },
       { to: 'snagging', label: 'Snagging', icon: IconTag },
       { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
@@ -158,13 +156,8 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   // plays back each location's captures over time, "bim" holds the models.
   { id: 'reality-capture', items: [{ to: 'captures', label: 'Site capture', icon: IconCamera, anim: aAperture, alsoActive: ['bim', 'buildlens'] }] },
   { id: 'reporting', items: [{ to: 'progress-report', label: 'Reports', icon: IconTrending, anim: aTrending, alsoActive: ['reports', 'risk'] }] },
-  {
-    id: 'files',
-    heading: 'Files',
-    icon: IconLibrary,
-    anim: aBook,
-    items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary }, SHARE_NAV_ITEM],
-  },
+  // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
+  { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   { ...TEAM_GROUP, items: [...TEAM_GROUP.items, { to: 'meetings', label: 'Huddle', icon: IconMeetings }] },
   MY_WORKSPACE_GROUP,
   {
@@ -177,6 +170,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
       { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
+      SHARE_NAV_ITEM,
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
