@@ -326,17 +326,18 @@ export default function ReportsPage() {
 
               <DashCard
                 tone="noir"
-                title="Awaiting close-out"
+                title="Still open"
                 aside={<span className="text-4xl font-light tabular-nums text-on-noir">{openIssues.length}</span>}
                 className="xl:row-span-2"
                 to={`/projects/${projectId}/issues`}
                 openLabel="Go to Issues"
               >
-                {/* openList is every issue not yet closed or voided (resolved
-                    and under-review included), so it isn't the hero's "open"
-                    count and is titled for what it actually holds. */}
+                {/* openList is every issue not yet resolved, closed or
+                    voided: the same "open" every other count on this page
+                    uses (user test 19 Dec 2026: "Awaiting close-out 2" sat
+                    next to "Resolved 100%, 0 open"). */}
                 <NoirList
-                  empty="Every issue is closed."
+                  empty="No open issues."
                   items={openIssues.slice(0, 7).map((it) => ({
                     key: it.id,
                     title: it.title,

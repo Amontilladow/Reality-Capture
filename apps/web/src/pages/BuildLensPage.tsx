@@ -160,6 +160,7 @@ export default function BuildLensPage() {
   }, [summaryByLocation, claimedLocationIds, sortMode]);
 
   const isLoading = capturesQuery.isLoading || hierarchyQuery.isLoading;
+  const unlinkedCount = (capturesQuery.data ?? []).filter((c) => !c.locationId).length;
   const isEmpty =
     capturesQuery.isSuccess && hierarchyQuery.isSuccess &&
     prunedBuildings.length === 0 && unassigned.length === 0;
@@ -255,6 +256,14 @@ export default function BuildLensPage() {
           </div>
         )}
 
+        {/* Photos attached to issues have no location, so they never appear
+            here while the project's capture count includes them (user test
+            19 Dec 2026: 3 captures on Projects, 0 here). Say so. */}
+        {!isLoading && unlinkedCount > 0 && (
+          <p className="text-xs text-ink-500" data-testid="buildlens-unlinked-note">
+            {unlinkedCount} {unlinkedCount === 1 ? 'capture is' : 'captures are'} not linked to a location (for example, photos attached to issues), so {unlinkedCount === 1 ? 'it is' : 'they are'} not shown here.
+          </p>
+        )}
         {isEmpty && (
           <div className="panel p-8 text-center text-sm text-ink-500">
             No location has any captures yet. Upload a 360° photo, photo, or video to a location to build its timeline.

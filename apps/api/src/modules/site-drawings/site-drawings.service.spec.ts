@@ -786,14 +786,31 @@ describe('SiteDrawingsService', () => {
             member('c-old', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentRevisionLabel: '00' }),
           ],
           [{ recentRevisionActivity: '5' }],
+          [{ pendingReview: '0' }],
         ]),
       ]);
 
       const stats = await svc.getDashboardStats(companyId, projectId);
 
       expect(stats).toEqual({
-        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
+        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5, pendingReview: 0,
       });
+    });
+
+    // User test 19 Dec 2026: a revision conflict sat in the Review Queue while
+    // the dashboard said 0 requiring attention.
+    it('counts revisions waiting in the Review Queue as requiring attention', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        multi([
+          [member('a', 'k1', { currentWorkflowStatus: 'APPROVED' })],
+          [{ recentRevisionActivity: '1' }],
+          [{ pendingReview: '1' }],
+        ]),
+      ]);
+      const stats = await svc.getDashboardStats(companyId, projectId);
+      expect(stats.requiringAttention).toBe(1);
+      expect(stats.pendingReview).toBe(1);
     });
   });
 });

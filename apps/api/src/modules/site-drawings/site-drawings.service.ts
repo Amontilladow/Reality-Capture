@@ -917,7 +917,7 @@ export class SiteDrawingsService {
   // second full client-side scan of whatever page happens to be loaded.
   async getDashboardStats(companyId: string, projectId: string): Promise<{
     total: number; currentAuthorized: number; superseded: number; underReview: number;
-    newlyReceived: number; requiringAttention: number; recentRevisionActivity: number;
+    newlyReceived: number; requiringAttention: number; recentRevisionActivity: number; pendingReview: number;
   }> {
     await this.assertProjectBelongsToCompany(companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
@@ -935,8 +935,19 @@ export class SiteDrawingsService {
         SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions
         WHERE project_id = ${projectId} AND created_at > now() - interval '7 days'
       `;
+      // Revisions waiting in the Review Queue (a value to check, or a
+      // conflict such as two different files for one revision) need a
+      // person, so they count as requiring attention too (user test 19 Dec
+      // 2026: one conflict in the queue, 0 requiring attention here).
+      const [{ pendingReview }] = await sql<{ pendingReview: string }[]>`
+        SELECT count(*) AS "pendingReview" FROM site_drawing_revisions
+        WHERE project_id = ${projectId} AND extraction_status IN ('NEEDS_REVIEW', 'CONFLICT')
+      `;
       return {
-        ...counts, recentRevisionActivity: Number(recentRevisionActivity),
+        ...counts,
+        requiringAttention: counts.requiringAttention + Number(pendingReview),
+        pendingReview: Number(pendingReview),
+        recentRevisionActivity: Number(recentRevisionActivity),
       };
     });
   }

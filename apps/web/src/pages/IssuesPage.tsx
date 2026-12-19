@@ -739,7 +739,9 @@ export function IssueDashboard({
 }) {
   const queryClient = useQueryClient();
   const kpis = useMemo(() => computeUserKpis(dashboardIssues), [dashboardIssues]);
-  const completion = summary && summary.total > 0 ? Math.round((summary.closed / summary.total) * 100) : 0;
+  // Verified (resolved) and signed-off (closed) issues are both finished work
+  // (user test 19 Dec 2026: "Completion 0%" with 2 of 2 issues resolved).
+  const completion = summary && summary.total > 0 ? Math.round(((summary.resolved + summary.closed) / summary.total) * 100) : 0;
 
   const [warnedUserId, setWarnedUserId] = useState<string | null>(null);
   const warnMutation = useMutation({
@@ -783,10 +785,11 @@ export function IssueDashboard({
 
   return (
     <div className="p-6 space-y-6">
-      <p className="text-xs text-ink-500">
-        Per-user KPIs and the breakdowns below are computed from the {dashboardIssues.length} most recent issues
-        (backend list endpoint caps at 100 per page, so projects with more issues than that won’t be fully represented here).
-      </p>
+      {dashboardIssues.length >= 100 && (
+        <p className="text-xs text-ink-500">
+          The people and breakdowns below cover the {dashboardIssues.length} most recent issues.
+        </p>
+      )}
 
       {/* Stat tiles */}
       {summary && (
