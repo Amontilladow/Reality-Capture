@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { BuildingsService } from './buildings.service';
 import { CreateBuildingDto } from './dto/create-building.dto';
@@ -8,6 +8,8 @@ import { CreateLocationDto } from './dto/create-location.dto';
 import { UpdateLocationDto } from './dto/update-location.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
+import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { canDeleteBuildingByRole } from '@engineeringos/types';
 import type { AuthenticatedUser } from '@engineeringos/types';
 
 // Phase 6 security fix: every mutating route in this controller previously
@@ -30,7 +32,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('projects/:projectId')
 export class BuildingsController {
-  constructor(private readonly svc: BuildingsService) {}
+  constructor(private readonly svc: BuildingsService, private readonly projectAuth: ProjectAuthorizationService) {}
 
   @Post('buildings')
   @RequireProjectPermission('manage_project_records')
@@ -43,6 +45,17 @@ export class BuildingsController {
   @RequireProjectPermission('manage_project_records')
   async updateBuilding(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('bid') bid: string, @Body() dto: UpdateBuildingDto) {
     return { data: await this.svc.updateBuilding(u.companyId, pid, bid, dto), error: null };
+  }
+
+  @Delete('buildings/:bid')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete a building that nothing else uses (409 when captures, issues, drawings etc. still reference it)' })
+  async deleteBuilding(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('bid') bid: string) {
+    // Allowed: the named company roles, or anyone who could already manage project records (Project Lead / grant).
+    const allowed = canDeleteBuildingByRole(u.companyRole as never)
+      || await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, pid, 'manage_project_records');
+    if (!allowed) throw new ForbiddenException('You do not have permission to delete buildings in this project.');
+    return { data: await this.svc.deleteBuilding(u.companyId, pid, u.id, bid), error: null };
   }
 
   @Post('buildings/:bid/levels')

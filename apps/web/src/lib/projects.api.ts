@@ -260,3 +260,7 @@ export function inviteToProject(projectId: string, payload: { email: string; org
   return apiPost<{ id?: string; email?: string; invitationToken?: string; userId: string | null; organizationSlot: ProjectOrganizationSlot | null; message?: string }>(
     `/projects/${projectId}/invitations`, payload);
 }
+
+export function deleteBuilding(projectId: string, buildingId: string) {
+  return apiDelete<{ id: string; deleted: boolean }>(`/projects/${projectId}/buildings/${buildingId}`);
+}

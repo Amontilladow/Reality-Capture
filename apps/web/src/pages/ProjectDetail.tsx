@@ -28,10 +28,11 @@ import { getCommandCenter } from '../lib/workspace.api';
 import { openGlobalSearch } from '../lib/global-search';
 import { useProjectBriefing } from '../components/overview/useProjectBriefing';
 import { useRecentActivity, bimSummary } from '../components/overview/overview-data';
-import { getProject, getHierarchy, getMembers, updateBuilding } from '../lib/projects.api';
+import { getProject, getHierarchy, getMembers, updateBuilding, deleteBuilding } from '../lib/projects.api';
 import { getIssueSummary } from '../lib/issues.api';
 import { listCaptures } from '../lib/captures.api';
 import { useAuthStore } from '../store/auth.store';
+import { canDeleteBuildingByRole } from '@engineeringos/types';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
 
@@ -101,6 +102,14 @@ export default function ProjectDetail() {
     mutationFn: ({ buildingId, phase }: { buildingId: string; phase: ProjectPhase | '' }) =>
       updateBuilding(projectId!, buildingId, { phase: phase || undefined }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] }),
+  });
+
+  const [buildingDeleteError, setBuildingDeleteError] = useState<string | null>(null);
+  const canDeleteBuilding = Boolean(currentUser) && (canDeleteBuildingByRole(currentUser!.companyRole as never) || myProjectRole === 'project_lead');
+  const deleteBuildingMutation = useMutation({
+    mutationFn: (buildingId: string) => deleteBuilding(projectId!, buildingId),
+    onSuccess: () => { setBuildingDeleteError(null); queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] }); },
+    onError: (e: unknown) => setBuildingDeleteError(e instanceof Error ? e.message : 'The building could not be deleted.'),
   });
 
   const hierarchyQuery = useQuery({
@@ -258,6 +267,7 @@ export default function ProjectDetail() {
                   </button>
                 </div>
                 {hierarchyQuery.isLoading && <div className="text-sm text-ink-500 py-4">Loading…</div>}
+                {buildingDeleteError && <div role="alert" className="text-xs text-red-400 pb-2">{buildingDeleteError}</div>}
                 {hierarchyQuery.data && (
                   <HierarchyTree
                     buildings={hierarchyQuery.data}
@@ -267,6 +277,9 @@ export default function ProjectDetail() {
                     onAddLocation={(buildingId, levelId) => setNodeModal({ kind: 'location', buildingId, levelId })}
                     onSetBuildingPhase={(buildingId, phase) => buildingPhaseMutation.mutate({ buildingId, phase })}
                     buildingPhaseSaving={buildingPhaseMutation.isPending}
+                    onDeleteBuilding={canDeleteBuilding ? (id, name) => {
+                      if (window.confirm(`Delete building "${name}"? This cannot be undone. It is refused if captures, issues or drawings still use it.`)) deleteBuildingMutation.mutate(id);
+                    } : undefined}
                   />
                 )}
               </div>

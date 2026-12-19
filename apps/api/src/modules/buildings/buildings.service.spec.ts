@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { BuildingsService } from './buildings.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { IssuesService } from '../issues/issues.service';
@@ -219,5 +219,52 @@ describe('BuildingsService project-scoping (H-1)', () => {
         title: 'Pin A', description: 'A pin', locationId,
       });
     });
+  });
+});
+
+describe('BuildingsService.deleteBuilding', () => {
+  function make(tx: jest.Mock) {
+    const db = { withTenant: (_c: string, fn: (s: unknown) => unknown) => fn(tx) };
+    return new BuildingsService(db as never, {} as never, {} as never);
+  }
+  function sqlMock(rows: unknown[][]) {
+    const calls: unknown[] = [];
+    const fn: any = jest.fn((first: unknown) => (Array.isArray(first) && 'raw' in first ? (calls.push(1), Promise.resolve(rows.shift() ?? [])) : first));
+    fn.json = (v: unknown) => v;
+    return fn as jest.Mock;
+  }
+
+  const rowsUsed = (m: jest.Mock) => m.mock.calls.filter((c) => Array.isArray(c[0]) && 'raw' in c[0]).length;
+
+  it('404s for a building outside the project', async () => {
+    const svc = make(sqlMock([[]]));
+    await expect(svc.deleteBuilding('c', 'p', 'u', 'b')).rejects.toThrow(NotFoundException);
+  });
+
+  it('refuses with 409 when records still use the hierarchy and deletes nothing', async () => {
+    const tx = sqlMock([
+      [{ id: 'b', name: 'M19D' }],
+      [{ id: 'l1' }],
+      [{ id: 'loc1' }],
+      [{ tbl: 'captures', col: 'location_id', ref: 'locations' }],
+      [{ n: 3 }],
+    ]);
+    const svc = make(tx);
+    await expect(svc.deleteBuilding('c', 'p', 'u', 'b')).rejects.toThrow(ConflictException);
+    expect(rowsUsed(tx)).toBe(5);
+  });
+
+  it('deletes an empty building and writes an audit row', async () => {
+    const tx = sqlMock([
+      [{ id: 'b', name: 'M19D' }],
+      [{ id: 'l1' }],
+      [{ id: 'loc1' }],
+      [{ tbl: 'levels', col: 'building_id', ref: 'buildings' }, { tbl: 'locations', col: 'level_id', ref: 'levels' }, { tbl: 'captures', col: 'location_id', ref: 'locations' }],
+      [{ n: 0 }],
+      [], [],
+    ]);
+    const svc = make(tx);
+    await expect(svc.deleteBuilding('c', 'p', 'u', 'b')).resolves.toEqual({ id: 'b', deleted: true });
+    expect(rowsUsed(tx)).toBe(7);
   });
 });
