@@ -20,6 +20,7 @@ import type { RespondToRfiDto } from './dto/respond-to-rfi.dto';
 import type { AddRfiCommentDto } from './dto/add-rfi-comment.dto';
 import type { DecideReviewDto } from './dto/decide-review.dto';
 import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dto';
+import { numericCounts } from '../../common/numeric-counts';
 import {
   RFI_DISCIPLINE_LABELS, RFI_DISCIPLINE_CODES, RFI_DOCUMENT_TYPE_LABELS,
   PROJECT_ORGANIZATION_SLOT_LABELS, PROJECT_ORGANIZATION_SLOTS,
@@ -720,7 +721,7 @@ export class RfisService {
           OR (${view ?? null} = 'main' AND raised_by_organization_slot != 'subcontractor'))
         AND (${isolateToViewer} = false OR created_by = ${viewerId ?? null}::uuid)
     `);
-    return summary;
+    return numericCounts(summary);
   }
 
   // ── Reports KPI breakdown (drawing-impact rollup) ──────────────────────────

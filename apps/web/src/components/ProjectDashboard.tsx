@@ -57,7 +57,7 @@ export function BimProcessing({ projectId, brief }: { projectId: string; brief: 
       {models.length === 0 ? (
         <p className="text-sm text-ink-500">No BIM models uploaded yet.</p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="stat-grid">
           {(['ready', 'processing', 'pending', 'failed'] as const).map((status) => (
             <StatTile key={status} label={PROCESSING_STATUS_LABELS[status]} value={counts[status] ?? 0} tone={PROCESSING_STATUS_TONE[status]} />
           ))}

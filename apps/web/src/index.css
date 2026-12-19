@@ -640,6 +640,39 @@
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   }
 
+  /* A set of number tiles. Each tile is at least 7rem wide and the last row
+     stretches to fill the width, so on a phone no tile sits alone beside
+     empty space and no label has to wrap (user test 19 Dec 2026). */
+  .stat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .stat-grid > * {
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+
+  /* A row of chips, tabs or quick buttons: one line that scrolls sideways on a
+     phone instead of wrapping onto two or three rows (user test 19 Dec 2026).
+     On a wide screen everything usually fits, so nothing scrolls. */
+  .chip-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .chip-row > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   /* Tiptap ProseMirror content area (RichTextEditor.tsx) -- matches
      .field-input's typography/colors since it lives inside that same
      bordered shell, just without re-declaring the border/background there. */

@@ -484,7 +484,7 @@ export default function ReportsPage() {
                 ], 'issues')}
               </p>
 
-              <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Total" value={kpis.issues.summary.total} />
                 <StatTile label="Open" value={kpis.issues.summary.open} />
                 <StatTile label="In progress" value={kpis.issues.summary.inProgress} />
@@ -551,7 +551,7 @@ export default function ReportsPage() {
                 ], 'snag items')}
               </p>
 
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Total" value={kpis.snagging.summary.total} />
                 <StatTile label="Open" value={kpis.snagging.summary.open} />
                 <StatTile label="Fixed" value={kpis.snagging.summary.fixed} />
@@ -618,7 +618,7 @@ export default function ReportsPage() {
                 ], 'RFIs')}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Total" value={kpis.rfis.summary.total} />
                 <StatTile label="Open" value={kpis.rfis.summary.open} />
                 <StatTile label="Overdue" value={kpis.rfis.summary.overdue} tone="danger" />
@@ -724,7 +724,7 @@ export default function ReportsPage() {
                 ], 'QA/QC records')}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Pending confirmation" value={kpis.qaqc.summary.pendingConfirmation} />
                 <StatTile label="Critical" value={kpis.qaqc.summary.critical} tone="danger" />
                 <StatTile label="Overdue" value={kpis.qaqc.summary.overdue} tone="danger" />

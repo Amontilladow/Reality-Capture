@@ -204,7 +204,7 @@ export default function WorkforcePage() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="stat-grid">
                   <StatTile label="Tracked time" value={formatHm(summary.totalSeconds)} />
                   <StatTile label="Productivity score" value={scoreValue !== undefined ? scoreValue.toFixed(2) : '—'} tone="signal" />
                   {factors && <StatTile label="Utilization" value={pct(factors.utilization)} />}
@@ -226,7 +226,7 @@ export default function WorkforcePage() {
                       <span className="text-ink-300 tabular-nums">{pct(factors.productivityRatio)} productive</span>
                     </div>
                     <ProductivityBar factors={factors} />
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="stat-grid">
                       <StatTile label="Productive" value={formatHm(factors.productiveSeconds)} tone="ok" />
                       <StatTile label="Neutral" value={formatHm(factors.neutralSeconds)} />
                       <StatTile label="Unproductive" value={formatHm(factors.unproductiveSeconds)} tone="danger" />
@@ -1041,8 +1041,8 @@ function AbsenceRequestsAdmin() {
 
 function StatTile({ label, value, tone }: { label: string; value: string; tone?: 'signal' | 'ok' | 'danger' | 'warn' }) {
   return (
-    <div className="panel p-4 text-left">
-      <div className="text-xs text-ink-500 mb-0 font-medium">{label}</div>
+    <div className="panel p-4 text-left min-w-0">
+      <div className="text-xs text-ink-500 mb-0 font-medium whitespace-nowrap truncate" title={label}>{label}</div>
       <div className={`text-xl font-semibold tabular-nums ${tone ? STAT_TILE_TONE_CLASS[tone] : 'text-ink-100'}`}>{value}</div>
     </div>
   );

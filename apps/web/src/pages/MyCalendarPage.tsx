@@ -82,7 +82,7 @@ export default function MyCalendarPage() {
                   className={`h-8 px-4 rounded-full text-xs font-medium capitalize ${view === v ? 'bg-ink-100 text-base-950' : 'text-ink-300 hover:text-ink-100'}`}>{v}</button>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2" aria-label="Show">
+            <div className="chip-row" aria-label="Show">
               {FILTERS.filter((f) => f.key !== 'meetings' || agenda.data?.meetingsAvailable).map((f) => (
                 <button key={f.key} type="button" aria-pressed={!hidden.has(f.key)} onClick={() => toggleFilter(f.key)}
                   className={`h-8 px-4 rounded-full text-xs font-medium border flex items-center gap-2 ${hidden.has(f.key) ? 'border-ink-100/10 text-ink-500 line-through' : 'border-ink-100/20 text-ink-100'}`}>

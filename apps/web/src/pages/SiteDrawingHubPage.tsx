@@ -231,7 +231,7 @@ export default function SiteDrawingHubPage() {
         {dashboardStatsQuery.data && (
           <div className="space-y-2">
             <SectionHeader title="Register overview" tone="teal" />
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            <div className="stat-grid">
               <StatTile label="Total drawings" value={dashboardStatsQuery.data.total} />
               <StatTile label="Current authorized" value={dashboardStatsQuery.data.currentAuthorized} tone="ok" />
               <StatTile label="Superseded" value={dashboardStatsQuery.data.superseded} />

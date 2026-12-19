@@ -30,6 +30,7 @@ import {
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { numericCounts } from '../../common/numeric-counts';
 
 // No shared label maps for these exist in @engineeringos/types (unlike RFI's
 // RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
@@ -917,7 +918,7 @@ export class IssuesService {
       FROM issues
       WHERE project_id = ${projectId} AND company_id = ${companyId}
     `);
-    return summary;
+    return numericCounts(summary);
   }
 
   // ── Reports KPI breakdown ────────────────────────────────────────────────

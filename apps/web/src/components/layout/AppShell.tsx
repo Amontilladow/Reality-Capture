@@ -33,7 +33,7 @@ import { AppBackdrop } from './AppBackdrop';
 import { ChatWidget } from '../chat/ChatWidget';
 import { M4OSMascot } from '../mascot/M4OSMascot';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow';
-import { LogoMark } from '../ui/LogoMark';
+import { LogoMark, Wordmark } from '../ui/LogoMark';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { clearAllOfflinePackages } from '../../lib/site-drawings-offline';
 
@@ -279,7 +279,9 @@ export function AppShell() {
           <IconMenu className="w-5 h-5" />
         </button>
         <LogoMark className="w-8 h-8" />
-        <div className="text-base font-semibold tracking-tight flex-1 truncate">Reality Capture</div>
+        {/* The app's name, short enough to show whole beside the bells on a
+            phone (user test 19 Dec 2026: it was cut to "Reality Cap..."). */}
+        <Wordmark className="text-base font-semibold tracking-tight flex-1 min-w-0 whitespace-nowrap" />
         <NotificationBell />
         <MessagesBell />
         <ThemeToggle />
@@ -306,9 +308,7 @@ export function AppShell() {
           <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-4">
             <div className="flex items-center gap-2">
               <LogoMark className="w-8 h-8" />
-              <div className="flex-1 min-w-0 text-eyebrow font-medium uppercase tracking-[0.16em] whitespace-nowrap truncate">
-                Reality Capture
-              </div>
+              <Wordmark className="flex-1 min-w-0 text-base font-semibold tracking-tight whitespace-nowrap" />
               {/* Phones get the bells in the top bar instead. */}
               <div className="hidden md:flex items-center gap-2">
                 <NotificationBell buttonClassName={HEADER_TILE} />
