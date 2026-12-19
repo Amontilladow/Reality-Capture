@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { FilterTabs, PageTabs, captureTabs, drawingTabs, reportTabs, rfiTabs } from './PageTabs';
+import { FilterTabs, PageTabs, captureTabs, issueTabs, reportTabs, rfiTabs } from './PageTabs';
 import { isNavItemActive } from './nav-visibility';
 import { shareHandoff } from '../../lib/share/handoff';
 
@@ -16,7 +16,8 @@ describe('page tabs', () => {
   });
 
   it('groups the pages that used to be separate menu rows', () => {
-    expect(drawingTabs('p').map((t) => t.label)).toEqual(['Site drawings', 'Floor plans']);
+    // Issues and Floor plans are one page (Moe, 19 Dec 2026).
+    expect(issueTabs('p').map((t) => t.label)).toEqual(['Issues', 'Floor plans']);
     expect(captureTabs('p').map((t) => t.label)).toEqual(['Models', 'Captures', 'Timeline']);
     expect(rfiTabs('p').map((t) => t.to)).toEqual(['/projects/p/rfis/main', '/projects/p/rfis/subcontractor']);
   });

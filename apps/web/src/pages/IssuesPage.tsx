@@ -10,6 +10,7 @@ import aOpen from 'react-useanimations/lib/arrowUpRight';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, issueTabs } from '../components/layout/PageTabs';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
@@ -359,6 +360,7 @@ export default function IssuesPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Issues" tabs={issueTabs(projectId ?? '')} />}
         eyebrow="Project"
         title="Issues"
         subtitle={s ? `${s.total} issues · ${Number(s.active ?? s.open)} open · ${s.overdue} overdue` : undefined}

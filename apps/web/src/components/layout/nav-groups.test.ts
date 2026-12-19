@@ -5,7 +5,8 @@ const icon = () => null as never;
 const inbox = { to: 'messages', href: '/projects/messages', label: 'Inbox', icon, alsoActive: ['/mail'] };
 const groups: NavGroup[] = [
   { id: 'team', heading: 'Team & messages', items: [inbox, { to: 'workforce', href: '/projects/workforce', label: 'Workforce', icon }] },
-  { id: 'files', heading: 'Files', items: [{ to: 'library', label: 'Engineering library', icon }, { to: 'share', href: '/projects/share', label: 'Share files', icon }] },
+  { id: 'library', items: [{ to: 'library', label: 'Library', icon }] },
+  { id: 'engineering-tools', heading: 'Toolbox', items: [{ to: 'share', href: '/projects/share', label: 'Share files', icon }] },
 ];
 
 // User test 19 Dec 2026: Share files and the calendar were each listed twice,
