@@ -323,7 +323,7 @@ export default function IssuesPage() {
     ? (status ? null : quickFilter)
     : status === 'resolved' ? 'resolved' : status === 'closed' ? 'closed' : status ? null : 'all';
   const views: { key: View; label: string; count?: number }[] = [
-    { key: 'open', label: 'Open' },
+    { key: 'open', label: 'Open', count: s?.active },
     { key: 'mine', label: 'My issues' },
     { key: 'overdue', label: 'Overdue', count: s?.overdue },
     { key: 'critical', label: 'Critical', count: s?.critical },
@@ -361,7 +361,7 @@ export default function IssuesPage() {
       <PageHeader
         eyebrow="Project"
         title="Issues"
-        subtitle={s ? `${s.total} issues · ${s.open} open · ${s.overdue} overdue` : undefined}
+        subtitle={s ? `${s.total} issues · ${Number(s.active ?? s.open)} open · ${s.overdue} overdue` : undefined}
         actions={
           <>
             <AnimatedButton animation={aDownload} onClick={handleExport} disabled={filteredIssues.length === 0} className="btn-secondary">

@@ -25,6 +25,8 @@ export interface IssueDetailItem extends IssueListItem {
 export interface IssueSummary {
   total: number;
   open: number;
+  // Not yet resolved, closed or void (the Issues list's Open view).
+  active?: number;
   inProgress: number;
   resolved: number;
   closed: number;

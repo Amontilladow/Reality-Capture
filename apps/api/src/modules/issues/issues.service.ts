@@ -925,6 +925,8 @@ export class IssuesService {
       SELECT
         COUNT(*)                                                               AS total,
         COUNT(*) FILTER (WHERE status = 'open')                               AS open,
+        -- Everything not yet resolved, closed or void: the Issues list's "Open" view.
+        COUNT(*) FILTER (WHERE status NOT IN ('resolved','closed','void'))    AS active,
         COUNT(*) FILTER (WHERE status IN ('assigned','in_progress','under_review','pending_verification','waiting_for_information','reopened')) AS in_progress,
         COUNT(*) FILTER (WHERE status = 'resolved')                           AS resolved,
         COUNT(*) FILTER (WHERE status = 'closed')                             AS closed,
