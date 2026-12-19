@@ -191,7 +191,6 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<HelpWindowLayout />}>
             <Route path="/projects/help" element={<HelpPage />} />
-            <Route path="/projects/contact" element={<ContactSupportPage />} />
           </Route>
         </Route>
 
@@ -206,6 +205,11 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route path="/projects" element={<ProjectList />} />
             <Route path="/projects/messages" element={<MessagesPage />} />
+            {/* Contact & support and Share files keep the app sidebar for
+                signed-in people (user test 19 Dec 2026); recipients of a
+                share link still use the public /share page. */}
+            <Route path="/projects/contact" element={<ContactSupportPage />} />
+            <Route path="/projects/share" element={<SharePage embedded />} />
             {/* My workspace: personal, so reachable with or without a project
                 in view; inside one, the calendar adds that project's deadlines. */}
             <Route path="/projects/my-tasks" element={<MyTasksPage />} />

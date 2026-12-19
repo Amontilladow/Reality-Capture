@@ -261,7 +261,14 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                 <span className="text-xs text-ink-500">Set status:</span>
                 {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => (
                   <button
-                    key={s} onClick={() => statusMutation.mutate(s)} disabled={statusMutation.isPending}
+                    key={s}
+                    // A status code is a document-control decision people act on,
+                    // so one stray click no longer sets it (user test 19 Dec 2026).
+                    onClick={async () => {
+                      if (revision.workflowStatus === s) return;
+                      if (await confirmDialog({ message: `Set this revision's status to ${WORKFLOW_STATUS_LABELS[s]}?`, confirmLabel: 'Set status' })) statusMutation.mutate(s);
+                    }}
+                    disabled={statusMutation.isPending}
                     className={`btn-secondary !px-2 !py-2 ${revision.workflowStatus === s ? '!bg-blueprint/20 !text-blueprint' : ''}`}
                   >
                     {WORKFLOW_STATUS_LABELS[s]}

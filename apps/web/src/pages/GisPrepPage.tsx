@@ -306,7 +306,7 @@ export default function GisPrepPage() {
               <label key={key} className="text-xs text-ink-500 space-y-2">
                 <span>{label}</span>
                 <input
-                  className="field-input text-xs !py-2" placeholder={placeholder} value={form.meta[key] ?? ''}
+                  className="field-input text-xs !py-2 placeholder:italic" placeholder={placeholder ? `e.g. ${placeholder}` : undefined} value={form.meta[key] ?? ''}
                   onChange={e => setForm(f => ({
                     ...f, meta: { ...f.meta, [key]: upper(f.mode === 'convert' && UPPERCASE_META.has(key), e.target.value) },
                   }))}
@@ -329,7 +329,7 @@ export default function GisPrepPage() {
                     </Listbox>
                   ) : (
                     <input
-                      className="field-input text-xs !py-2" placeholder={placeholder} value={form.facts[key] ?? ''}
+                      className="field-input text-xs !py-2 placeholder:italic" placeholder={placeholder ? `e.g. ${placeholder}` : undefined} value={form.facts[key] ?? ''}
                       list={key === 'unit_usage_type' ? 'unit-usage-types' : undefined}
                       onChange={e => setForm(f => ({ ...f, facts: { ...f.facts, [key]: upper(UPPERCASE_FACTS.has(key), e.target.value) } }))}
                     />
@@ -358,14 +358,14 @@ export default function GisPrepPage() {
             {form.mode === 'convert' && (
               <label className="text-xs text-ink-500 space-y-2">
                 <span>Wall layers (only if the walls are not found; names, * allowed)</span>
-                <input className="field-input text-xs !py-2" placeholder="A-ARCH-KEYPLAN" value={form.facts.wall_layers ?? ''}
+                <input className="field-input text-xs !py-2 placeholder:italic" placeholder="e.g. A-ARCH-KEYPLAN" value={form.facts.wall_layers ?? ''}
                   onChange={e => setForm(f => ({ ...f, facts: { ...f.facts, wall_layers: e.target.value } }))} />
               </label>
             )}
             {form.mode === 'convert' && (
               <label className="text-xs text-ink-500 space-y-2">
                 <span>Building outline layer (only if the exterior is not closed linework; one closed polyline)</span>
-                <input className="field-input text-xs !py-2" placeholder="BUILDING_OUTLINE" value={form.facts.outline_layer ?? ''}
+                <input className="field-input text-xs !py-2 placeholder:italic" placeholder="e.g. BUILDING_OUTLINE" value={form.facts.outline_layer ?? ''}
                   onChange={e => setForm(f => ({ ...f, facts: { ...f.facts, outline_layer: e.target.value } }))} />
               </label>
             )}

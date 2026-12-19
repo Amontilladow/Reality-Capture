@@ -247,6 +247,21 @@ describe('SiteDrawingsService', () => {
     });
   });
 
+  // User test 19 Dec 2026: the same import email reached one person twice
+  // (the import job retries when a later step fails).
+  describe('notifyUser oncePerResource', () => {
+    it('does not notify the same person twice about the same import', async () => {
+      const { svc, notificationsCreate: create } = makeService([single([{ x: 1 }])]);
+      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      expect(create).not.toHaveBeenCalled();
+    });
+    it('notifies when there is no earlier notice, without passing the option on', async () => {
+      const { svc, notificationsCreate: create } = makeService([single([])]);
+      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      expect(create).toHaveBeenCalledWith(companyId, expect.not.objectContaining({ oncePerResource: true }));
+    });
+  });
+
   describe('notify-me (watchers)', () => {
     describe('isWatchingDrawing', () => {
       it('returns true (the default) when no mute row exists', async () => {

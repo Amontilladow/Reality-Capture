@@ -71,7 +71,7 @@ export default function EngineeringLibraryPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Reality Capture"
+        eyebrow="Files"
         title="Engineering library"
         subtitle="Books, standards, manuals and references shared by the project team"
         actions={<button onClick={() => setUploadOpen(true)} className="btn-primary">+ Add to library</button>}

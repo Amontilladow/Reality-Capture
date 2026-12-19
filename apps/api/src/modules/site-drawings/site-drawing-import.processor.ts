@@ -156,6 +156,7 @@ export class SiteDrawingImportProcessor {
     await this.siteDrawings.notifyUser(companyId, projectId, batch.uploadedBy, {
       type: 'site_drawing_import_completed', title: this.importTitle(batch, status, counts, errorMessage),
       resourceType: 'site_drawing_import_batch', resourceId: batch.id, priority: status === 'COMPLETED' ? 'normal' : 'high',
+      oncePerResource: true,
     });
   }
 

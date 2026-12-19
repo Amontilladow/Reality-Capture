@@ -321,7 +321,7 @@ export class IssuesService {
     status?: string; priority?: string; issueType?: string;
     assignedTo?: string; locationId?: string; elementId?: string;
     discipline?: string; dateFrom?: string; dateTo?: string;
-    overdue?: boolean; myIssues?: boolean; userId?: string;
+    overdue?: boolean; myIssues?: boolean; openOnly?: boolean; userId?: string;
   }) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
@@ -342,6 +342,9 @@ export class IssuesService {
     // here, before the value ever reaches the SQL template, is the fix.
     const overdue = query.overdue === true || (query.overdue as unknown) === 'true';
     const myIssues = query.myIssues === true || (query.myIssues as unknown) === 'true';
+    // openOnly: the Issues list's default "Open" view, so resolved, closed
+    // and void issues stop crowding it (user test 19 Dec 2026).
+    const openOnly = query.openOnly === true || (query.openOnly as unknown) === 'true';
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT
@@ -372,6 +375,7 @@ export class IssuesService {
         AND (${query.dateTo ?? null}::timestamptz IS NULL OR i.created_at <= ${query.dateTo ?? null}::timestamptz)
         AND (NOT ${overdue} OR ((CASE WHEN i.deadline = date_trunc('day', i.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved','closed','void')))
         AND (NOT ${myIssues} OR i.assigned_to = ${query.userId ?? null}::uuid)
+        AND (NOT ${openOnly} OR i.status NOT IN ('resolved','closed','void'))
         AND (${query.search ?? null}::text IS NULL OR
           to_tsvector('english', i.title || ' ' || coalesce(i.description,''))
           @@ plainto_tsquery('english', ${query.search ?? null}))

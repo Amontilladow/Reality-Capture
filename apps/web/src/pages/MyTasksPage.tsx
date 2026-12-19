@@ -217,7 +217,10 @@ export default function MyTasksPage() {
         </section>
       </div>
       <TaskFormModal open={Boolean(editing)} onClose={() => setEditing(null)} task={editing} />
-      <TaskFormModal open={Boolean(creating)} onClose={() => setCreating(null)} defaults={{ kind: creating ?? 'task', projectId: projectId ?? '' }} />
+      {/* A task added while looking at My Day is pinned to My Day, so it
+          stays where it was made (user test 19 Dec 2026: it only showed
+          under Personal). */}
+      <TaskFormModal open={Boolean(creating)} onClose={() => setCreating(null)} defaults={{ kind: creating ?? 'task', projectId: projectId ?? '', ...(view === 'myday' ? { pinned: true } : {}) }} />
     </>
   );
 }

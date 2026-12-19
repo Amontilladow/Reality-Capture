@@ -37,7 +37,7 @@ export function WhatsAppConsentCard() {
       {c && !c.optedIn && (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); mutation.mutate({ optIn: true, phone }); }}>
           <label className="block text-xs text-ink-300" htmlFor="wa-phone">WhatsApp number with country code</label>
-          <input id="wa-phone" className="input w-full max-w-xs" inputMode="tel" placeholder="+971 50 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input id="wa-phone" className="field-input w-full max-w-xs" inputMode="tel" placeholder="+971 50 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <p className="text-xs text-ink-500">By opting in you agree to receive drawing update messages on this number from M4OS.</p>
           <button type="submit" className="btn-primary" disabled={mutation.isPending || phone.trim().length < 8}>Opt in to WhatsApp updates</button>
           {c.optedOutAt && <div className="text-xs text-ink-500">You opted out on {new Date(c.optedOutAt).toLocaleDateString()}.</div>}

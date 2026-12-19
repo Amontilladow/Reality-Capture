@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { decodeHtmlEntities } from '../lib/html-entities';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -112,7 +113,7 @@ export default function MailPage() {
               {folders.isLoading && <div className="px-2 text-sm text-ink-500">Loading…</div>}
               {sortedFolders.map((f: MailFolder) => (
                 <button key={f.id} type="button" onClick={() => { setFolderId(f.id); setMessageId(null); setPane('list'); }} aria-current={f.id === folderId} className={`w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-sm ${f.id === folderId ? 'bg-base-700 text-ink-100' : 'text-ink-300 hover:bg-base-800'}`}>
-                  <span className="truncate">{ROLE_LABEL[f.role] ?? f.name}</span>
+                  <span className="truncate">{ROLE_LABEL[f.role] ?? decodeHtmlEntities(f.name)}</span>
                   {f.unread > 0 && <span className="text-xs rounded-full bg-signal text-on-signal px-2 py-0">{f.unread}</span>}
                 </button>
               ))}

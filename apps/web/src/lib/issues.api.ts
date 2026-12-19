@@ -44,6 +44,7 @@ export interface IssueFilters {
   dateTo?: string;
   overdue?: boolean;
   myIssues?: boolean;
+  openOnly?: boolean;
   search?: string;
   page?: number;
   perPage?: number;

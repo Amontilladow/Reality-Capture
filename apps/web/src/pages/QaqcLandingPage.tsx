@@ -65,7 +65,8 @@ export default function QaqcLandingPage() {
               >
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-base font-semibold">{QAQC_RECORD_TYPE_SHORT_LABELS[recordType]}</h3>
-                  <span className="badge bg-danger/15 text-danger">{open} open</span>
+                  {/* Red only when something is open (user test 19 Dec 2026: "0 open" in alarm red). */}
+                  <span className={`badge ${Number(open) > 0 ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>{open} open</span>
                 </div>
                 <p className="text-xs text-ink-400 font-medium mb-2">{QAQC_RECORD_TYPE_LABELS[recordType]}</p>
                 <p className="text-sm text-ink-500 mb-4">{RECORD_TYPE_DESCRIPTION[recordType]}</p>

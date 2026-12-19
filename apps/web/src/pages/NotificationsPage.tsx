@@ -107,7 +107,9 @@ export default function NotificationsPage() {
   const preferencesQuery = useQuery({
     queryKey: ['notification-preferences'],
     queryFn: getNotificationPreferences,
-    enabled: showPreferences,
+    // Always loaded: it also says whether WhatsApp can send at all, which
+    // decides whether the WhatsApp opt-in is offered.
+
   });
   const updatePreferencesMutation = useMutation({
     mutationFn: updateNotificationPreferences,
@@ -190,7 +192,13 @@ export default function NotificationsPage() {
       />
       <div className="p-6 space-y-4">
         <PushNotificationsCard />
-        <WhatsAppConsentCard />
+        {preferencesQuery.data?.whatsappAvailable === false ? (
+          <div className="panel p-4 text-xs text-ink-500" data-testid="whatsapp-unavailable">
+            WhatsApp updates aren't switched on for M4OS yet. You'll be able to opt in here once they are.
+          </div>
+        ) : (
+          <WhatsAppConsentCard />
+        )}
         {showPreferences && (
           <div className="panel p-4 space-y-4">
             <h3 className="text-sm font-medium text-ink-100">Notification preferences</h3>
@@ -205,13 +213,15 @@ export default function NotificationsPage() {
                     />
                     Email me high-priority and action-required notifications
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-ink-300">
-                    <input
-                      type="checkbox" checked={preferencesQuery.data.whatsappEnabled}
-                      onChange={(e) => updatePreferencesMutation.mutate({ whatsappEnabled: e.target.checked })}
-                    />
-                    WhatsApp me critical notifications (when WhatsApp is enabled for this company)
-                  </label>
+                  {preferencesQuery.data.whatsappAvailable !== false && (
+                    <label className="flex items-center gap-2 text-xs text-ink-300">
+                      <input
+                        type="checkbox" checked={preferencesQuery.data.whatsappEnabled}
+                        onChange={(e) => updatePreferencesMutation.mutate({ whatsappEnabled: e.target.checked })}
+                      />
+                      WhatsApp me critical notifications
+                    </label>
+                  )}
                   <label className="flex items-center gap-2 text-xs text-ink-300">
                     <input
                       type="checkbox" checked={chimeOn}
@@ -266,6 +276,7 @@ export default function NotificationsPage() {
                 {(emailDeliveriesQuery.data?.data ?? []).map((d) => (
                   <div key={d.id} className="py-2 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-ink-300">{d.toEmail} · {d.notificationTitle}</span>
+                    <span className="text-ink-500 ml-auto">{new Date(d.lastAttemptedAt ?? d.createdAt).toLocaleString()}</span>
                     <span className={`badge text-xs ${d.status === 'delivered' ? 'bg-ok/15 text-ok' : d.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>
                       {d.status}{d.attempts > 1 ? ` (${d.attempts}x)` : ''}
                     </span>
@@ -286,12 +297,13 @@ export default function NotificationsPage() {
                 {(whatsappDeliveriesQuery.data?.data ?? []).map((d) => (
                   <div key={d.id} className="py-2 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-ink-300">{d.toPhone} · {d.notificationTitle}</span>
+                    <span className="text-ink-500 ml-auto">{new Date(d.lastAttemptedAt ?? d.createdAt).toLocaleString()}</span>
                     <span className={`badge text-xs ${d.status === 'delivered' || d.status === 'read' || d.status === 'sent' ? 'bg-ok/15 text-ok' : d.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>
                       {d.status}{d.attempts > 1 ? ` (${d.attempts}x)` : ''}
                     </span>
                   </div>
                 ))}
-                {whatsappDeliveriesQuery.data?.data.length === 0 && <div className="py-2 text-ink-500">No WhatsApp deliveries yet (channel inactive until Meta credentials are configured).</div>}
+                {whatsappDeliveriesQuery.data?.data.length === 0 && <div className="py-2 text-ink-500">No WhatsApp deliveries yet.</div>}
               </div>
               {(whatsappDeliveriesQuery.data?.meta?.totalPages ?? 1) > 1 && (
                 <div className="flex items-center justify-end gap-2 mt-2">

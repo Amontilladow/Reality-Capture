@@ -26,3 +26,22 @@ export function withoutSuperAdminOnlyItems(groups: NavGroup[], isSuperAdmin: boo
   if (isSuperAdmin) return groups;
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !SUPER_ADMIN_ONLY_NAV.has(i.to)) }));
 }
+
+// Adds Mail to the Team & messages group, right after Messages, while the
+// Mail Centre is enabled (the API answers 404 otherwise).
+export function withMail(groups: NavGroup[], enabled: boolean, mail: NavItem): NavGroup[] {
+  if (!enabled) return groups;
+  return groups.map((g) => (g.id === 'team' ? { ...g, items: [g.items[0], mail, ...g.items.slice(1)] } : g));
+}
+
+// Every destination appears once in a sidebar (user test 19 Dec 2026: Share
+// files and the calendar were each listed twice). Used by the tests.
+export function duplicateNavTargets(groups: NavGroup[]): string[] {
+  const seen = new Set<string>();
+  const dupes: string[] = [];
+  for (const g of groups) for (const i of g.items) {
+    const key = i.href ?? i.to;
+    if (seen.has(key)) dupes.push(key); else seen.add(key);
+  }
+  return dupes;
+}

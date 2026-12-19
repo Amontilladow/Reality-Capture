@@ -62,6 +62,8 @@ export interface NotificationPreferences {
   whatsappEnabled: boolean;
   mutedCategories: NotificationCategory[];
   mobilePushPreview: PushPreview;
+  // False when this server cannot send WhatsApp yet (no Meta credentials).
+  whatsappAvailable?: boolean;
 }
 
 export function getNotificationPreferences() {

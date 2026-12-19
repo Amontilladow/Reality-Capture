@@ -35,8 +35,8 @@ import { RecordList, RecordRow } from '../components/ui/RecordRow';
 import { Menu } from '../components/ui/Menu';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 
-type QuickFilter = 'all' | 'overdue' | 'critical' | 'mine';
-type View = QuickFilter | 'resolved';
+type QuickFilter = 'open' | 'all' | 'overdue' | 'critical' | 'mine';
+type View = QuickFilter | 'resolved' | 'closed';
 type Tab = 'issues' | 'dashboard' | 'reminders';
 
 export default function IssuesPage() {
@@ -49,7 +49,10 @@ export default function IssuesPage() {
   const [tab, setTab] = useState<Tab>('issues');
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+  // Opens on the Open view: what still needs work, not resolved or closed
+  // issues (user test 19 Dec 2026). A link with ?issueId= or a status still
+  // shows everything it asks for.
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('open');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -115,6 +118,7 @@ export default function IssuesPage() {
         priority: priority || (quickFilter === 'critical' ? 'critical' : undefined),
         overdue: quickFilter === 'overdue' ? true : undefined,
         myIssues: quickFilter === 'mine' ? true : undefined,
+        openOnly: quickFilter === 'open' && !status ? true : undefined,
         search: debouncedSearch || undefined,
         assignedTo: assignedTo || undefined,
         discipline: discipline || undefined,
@@ -315,18 +319,22 @@ export default function IssuesPage() {
   // Views: one row of quick views with their counts, replacing the six
   // stat tiles and the separate quick-filter chips (Open, In progress and
   // Closed remain in the Status filter).
-  const activeView: View | null = quickFilter !== 'all' ? quickFilter : status === 'resolved' ? 'resolved' : status ? null : 'all';
+  const activeView: View | null = quickFilter !== 'all'
+    ? (status ? null : quickFilter)
+    : status === 'resolved' ? 'resolved' : status === 'closed' ? 'closed' : status ? null : 'all';
   const views: { key: View; label: string; count?: number }[] = [
-    { key: 'all', label: 'All', count: s?.total },
+    { key: 'open', label: 'Open' },
     { key: 'mine', label: 'My issues' },
     { key: 'overdue', label: 'Overdue', count: s?.overdue },
     { key: 'critical', label: 'Critical', count: s?.critical },
     { key: 'resolved', label: 'Resolved', count: s?.resolved },
+    { key: 'closed', label: 'Closed', count: s?.closed },
+    { key: 'all', label: 'All', count: s?.total },
   ];
   function selectView(view: View) {
-    if (view === 'resolved') {
+    if (view === 'resolved' || view === 'closed') {
       setQuickFilter('all');
-      setStatus('resolved');
+      setStatus(view);
     } else {
       setQuickFilter(view);
       setStatus('');

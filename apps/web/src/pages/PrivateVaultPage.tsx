@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { showToast } from '../store/toast.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Modal } from '../components/ui/Modal';
@@ -33,7 +34,14 @@ export default function PrivateVaultPage() {
   const browse = useQuery({ queryKey: ['vault', 'browse', folderId], queryFn: () => browseVault(folderId) });
   const audit = useQuery({ queryKey: ['vault', 'audit'], queryFn: getVaultAudit, enabled: showAudit });
   const refresh = () => qc.invalidateQueries({ queryKey: ['vault'] });
-  const act = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onSuccess: refresh, onError: (e) => setError(apiErrorMessage(e)) });
+  // done: an optional message once the change has landed. The list can take
+  // a few seconds to show it, so the person is told straight away (user test
+  // 19 Dec 2026: no sign a folder was made or deleted).
+  const act = useMutation({
+    mutationFn: ({ run }: { run: () => Promise<unknown>; done?: string }) => run(),
+    onSuccess: (_r, v) => { refresh(); if (v.done) showToast(v.done, 'success'); },
+    onError: (e) => setError(apiErrorMessage(e)),
+  });
 
   async function uploadAll(files: FileList | null) {
     if (!files) return;
@@ -47,14 +55,14 @@ export default function PrivateVaultPage() {
     if (fileInput.current) fileInput.current.value = '';
     void refresh();
   }
-  const newFolder = () => setPrompt({ title: 'New folder', label: 'Folder name', confirmLabel: 'Create', run: (name) => act.mutate(() => createVaultFolder(name, folderId)) });
-  const renameFile = (f: VaultFile) => setPrompt({ title: 'Rename file', label: 'File name', initial: f.name, run: (name) => name !== f.name && act.mutate(() => updateVaultFile(f.id, { name })) });
-  const renameFolder = (f: VaultFolder) => setPrompt({ title: 'Rename folder', label: 'Folder name', initial: f.name, run: (name) => name !== f.name && act.mutate(() => updateVaultFolder(f.id, { name })) });
+  const newFolder = () => setPrompt({ title: 'New folder', label: 'Folder name', confirmLabel: 'Create', run: (name) => act.mutate({ run: () => createVaultFolder(name, folderId), done: `Folder "${name}" created` }) });
+  const renameFile = (f: VaultFile) => setPrompt({ title: 'Rename file', label: 'File name', initial: f.name, run: (name) => name !== f.name && act.mutate({ run: () => updateVaultFile(f.id, { name }), done: 'File renamed' }) });
+  const renameFolder = (f: VaultFolder) => setPrompt({ title: 'Rename folder', label: 'Folder name', initial: f.name, run: (name) => name !== f.name && act.mutate({ run: () => updateVaultFolder(f.id, { name }), done: 'Folder renamed' }) });
   async function removeFile(f: VaultFile) {
-    if (await confirmDialog({ message: `Delete "${f.name}"? The file is permanently removed from storage.`, tone: 'danger' })) act.mutate(() => deleteVaultFile(f.id));
+    if (await confirmDialog({ message: `Delete "${f.name}"? The file is permanently removed from storage.`, tone: 'danger' })) act.mutate({ run: () => deleteVaultFile(f.id), done: `"${f.name}" deleted` });
   }
   async function removeFolder(f: VaultFolder) {
-    if (await confirmDialog({ message: `Delete the folder "${f.name}"? It must be empty.`, tone: 'danger' })) act.mutate(() => deleteVaultFolder(f.id));
+    if (await confirmDialog({ message: `Delete the folder "${f.name}"? It must be empty.`, tone: 'danger' })) act.mutate({ run: () => deleteVaultFolder(f.id), done: `Folder "${f.name}" deleted` });
   }
 
   const u = usage.data;
@@ -129,10 +137,10 @@ export default function PrivateVaultPage() {
                           filename: f.originalFilename,
                           mimeType: f.mimeType,
                           getUrl: async () => (await getVaultFileUrl(f.id)).url,
-                          onDownload: () => act.mutate(() => downloadVaultFile(f.id)),
+                          onDownload: () => act.mutate({ run: () => downloadVaultFile(f.id) }),
                         })}>View</button>
                       )}
-                      <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate(() => downloadVaultFile(f.id))}>Download</button>
+                      <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate({ run: () => downloadVaultFile(f.id) })}>Download</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => renameFile(f)}>Rename</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => setMoving(f)}>Move</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => void removeFile(f)}>Delete</button>
@@ -155,7 +163,7 @@ export default function PrivateVaultPage() {
         </div>
       </div>
       {prompt && <NamePrompt title={prompt.title} label={prompt.label} initial={prompt.initial} confirmLabel={prompt.confirmLabel} onSubmit={prompt.run} onClose={() => setPrompt(null)} />}
-      {moving && <MoveModal file={moving} onClose={() => setMoving(null)} onMove={(to) => { act.mutate(() => updateVaultFile(moving.id, { folderId: to })); setMoving(null); }} />}
+      {moving && <MoveModal file={moving} onClose={() => setMoving(null)} onMove={(to) => { act.mutate({ run: () => updateVaultFile(moving.id, { folderId: to }), done: 'File moved' }); setMoving(null); }} />}
       <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
     </>
   );

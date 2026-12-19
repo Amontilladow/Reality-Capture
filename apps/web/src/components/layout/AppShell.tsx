@@ -6,7 +6,6 @@ import { WithAnimatedIcon } from '../ui/AnimatedIcon';
 import { chain } from '../../lib/chain-handlers';
 import aGrid from 'react-useanimations/lib/grid';
 import aMessage from 'react-useanimations/lib/messageCircle';
-import aUsers from 'react-useanimations/lib/users';
 import aLayers from 'react-useanimations/lib/layers';
 import aTrending from 'react-useanimations/lib/trendingUp';
 import aAperture from 'react-useanimations/lib/aperture';
@@ -24,7 +23,7 @@ import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
 import { getMailStatus } from '../../lib/mail.api';
-import { applyOwnerNav, withoutSuperAdminOnlyItems } from './nav-visibility';
+import { applyOwnerNav, withMail, withoutSuperAdminOnlyItems } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
@@ -61,9 +60,30 @@ interface NavGroup {
   items: NavItem[];
 }
 
-// The user's own tasks, calendar and saved items: personal, so the same
-// section appears inside a project (where the calendar adds that
-// project's deadlines) and outside one.
+// M4OS Share. Signed-in people open it inside the app (/projects/share),
+// with this sidebar; recipients of a link still use the public /share page.
+const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: 'Share files', icon: IconShare };
+const MAIL_NAV_ITEM: NavItem = { to: 'mail', href: '/mail', label: 'Mail', icon: IconMail };
+
+// One sidebar, grouped by job, the same inside a project and outside one
+// (user test 19 Dec 2026: items listed twice, and Mail, Messages and
+// Workforce disappeared inside a project). Company-level pages use absolute
+// hrefs so they work from either place. Every item is an existing route.
+const TEAM_GROUP: NavGroup = {
+  id: 'team',
+  heading: 'Team & messages',
+  icon: IconMail,
+  anim: aMessage,
+  items: [
+    { to: 'messages', href: '/projects/messages', label: 'Messages', icon: IconMail },
+    { to: 'workforce', href: '/projects/workforce', label: 'Workforce', icon: IconGauge },
+  ],
+};
+
+// The user's own tasks, requests (leave and time off), calendar and saved
+// items: personal, so the same section appears inside a project (where the
+// calendar adds that project's deadlines) and outside one. The calendar is
+// listed here only, not again under Reports.
 const MY_WORKSPACE_GROUP: NavGroup = {
   id: 'my-workspace',
   heading: 'My workspace',
@@ -72,32 +92,24 @@ const MY_WORKSPACE_GROUP: NavGroup = {
   items: [
     { to: 'my-tasks', label: 'My tasks', icon: IconCheckList },
     { to: 'requests', label: 'Requests', icon: IconCheckList },
-    { to: 'my-calendar', label: 'My calendar', icon: IconCheckList },
-    { to: 'saved', label: 'My saved items', icon: IconCheckList },
+    { to: 'my-calendar', label: 'Calendar', icon: IconCheckList },
+    { to: 'saved', label: 'Saved items', icon: IconCheckList },
   ],
 };
 
-// M4OS Share: public page outside the app shell (live and stored file links).
-// Shown in both the company and the project sidebar.
-const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/share', label: 'Share files', icon: IconShare };
-
-// Company-level destinations, outside any project. Every item here is a
-// route that already exists; nothing added for show.
+// Company-level destinations, outside any project.
 const NAV_GROUPS: NavGroup[] = [
+  { id: 'workspace', items: [{ to: '', label: 'Projects', icon: IconGrid, end: true, anim: aGrid }] },
+  TEAM_GROUP,
   {
-    id: 'workspace',
-    items: [
-      { to: '', label: 'Projects', icon: IconGrid, end: true, anim: aGrid },
-      { to: 'messages', label: 'Messages', icon: IconMail, anim: aMessage },
-      { to: 'workforce', label: 'Workforce', icon: IconGauge, anim: aUsers },
-      { to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook },
-      SHARE_NAV_ITEM,
-    ],
+    id: 'files',
+    heading: 'Files',
+    icon: IconLibrary,
+    anim: aBook,
+    items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary }, SHARE_NAV_ITEM],
   },
   MY_WORKSPACE_GROUP,
 ];
-
-const MAIL_NAV_ITEM: NavItem = { to: 'mail', href: '/mail', label: 'Mail', icon: IconMail };
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
 // they're reachable from inside a project too. Every user connects their
@@ -116,60 +128,70 @@ const ADMIN_SETTINGS_ITEMS: NavItem[] = [
   { to: 'sharepoint-integration', label: 'SharePoint integration', icon: IconDrawingStack, end: false },
 ];
 
-// Ordered by how a project team works: the day-to-day records first, then
-// reporting, then the capture and engineering tools. Every item is an
-// existing route (App.tsx); this only groups and orders them.
+// Ordered by how a project team works: drawings, the quality records, site
+// capture, reporting, then files, team, personal and tools. Every item is
+// an existing route (App.tsx); this only groups and orders them.
 // Submittals/Transmittals/QA Inspections/Documents stay hidden from nav
 // per request, backend modules/routes untouched; still reachable by
 // direct URL, just not linked from the sidebar.
 const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
   {
-    id: 'project',
-    heading: 'Project',
-    icon: IconGrid,
+    id: 'drawings',
+    heading: 'Drawings',
+    icon: IconDrawingStack,
     anim: aGrid,
     items: [
       { to: 'site-drawings', label: 'Site drawings', icon: IconDrawingStack },
       { to: 'drawings', label: 'Floor plans', icon: IconMap },
+      { to: 'bim', label: 'BIM models', icon: IconBim },
+    ],
+  },
+  {
+    id: 'project',
+    heading: 'Quality',
+    icon: IconFlag,
+    anim: aGrid,
+    items: [
       { to: 'issues', label: 'Issues', icon: IconFlag },
+      { to: 'snagging', label: 'Snagging', icon: IconTag },
       { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
-      { to: 'snagging', label: 'Snagging', icon: IconTag },
+    ],
+  },
+  {
+    // "captures" is the plan-and-pin tool (camera-location pins on an
+    // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
+    // plays back each location's captures over time.
+    id: 'reality-capture',
+    heading: 'Site capture',
+    icon: IconCamera,
+    anim: aAperture,
+    items: [
+      { to: 'captures', label: 'Captures', icon: IconCamera },
+      { to: 'buildlens', label: 'Timeline', icon: IconTimeline },
     ],
   },
   {
     id: 'reporting',
-    heading: 'Reporting & insights',
+    heading: 'Reports',
     icon: IconTrending,
     anim: aTrending,
     items: [
       { to: 'progress-report', label: 'Progress report', icon: IconTrending },
       { to: 'reports', label: 'Reports', icon: IconReport },
       { to: 'risk', label: 'Risk', icon: IconShield },
-      // The project calendar: deadlines, inspections, reminders and (if
-      // connected) the user's meetings. Same page as My workspace's
-      // calendar outside a project.
-      { to: 'my-calendar', label: 'Calendar', icon: IconCheckList },
     ],
   },
   {
-    // Two distinct BuildLens tools, both kept: "captures" is the
-    // plan-and-pin tool (camera-location pins on an uploaded plan, media
-    // attached per pin; CapturesPage.tsx), "buildlens" plays back each
-    // location's captures over time (BuildLensPage/BuildLensTimelinePage).
-    // Only the nav label of the latter gained "timeline" to tell them apart.
-    id: 'reality-capture',
-    heading: 'Reality capture',
-    icon: IconCamera,
-    anim: aAperture,
-    items: [
-      { to: 'bim', label: 'BIM models', icon: IconBim },
-      { to: 'captures', label: 'BuildLens captures', icon: IconCamera },
-      { to: 'buildlens', label: 'BuildLens timeline', icon: IconTimeline },
-    ],
+    id: 'files',
+    heading: 'Files',
+    icon: IconLibrary,
+    anim: aBook,
+    items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary }, SHARE_NAV_ITEM],
   },
-  { id: 'engineering-library', items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook }, SHARE_NAV_ITEM] },
+  { ...TEAM_GROUP, items: [...TEAM_GROUP.items, { to: 'meetings', label: 'Huddle', icon: IconMeetings }] },
+  MY_WORKSPACE_GROUP,
   {
     id: 'engineering-tools',
     heading: 'Toolbox',
@@ -179,14 +201,10 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
-      { to: 'meetings', label: 'Huddle', icon: IconMeetings },
-      { to: 'remote-desktop', label: 'Remote desktop', icon: IconRemote },
-      SHARE_NAV_ITEM,
+      { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
-  // Inside a project the calendar lives under Reporting & insights.
-  { ...MY_WORKSPACE_GROUP, items: MY_WORKSPACE_GROUP.items.filter((i) => i.to !== 'my-calendar') },
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
@@ -271,13 +289,13 @@ export function AppShell() {
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const ownerStatus = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
-  const effectiveProjectNavGroups = isSubcontractor ? SUBCONTRACTOR_NAV_GROUPS : applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP);
   // Mail Centre: the link appears only while the API reports the feature as enabled (it answers 404 otherwise).
   const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
-  const baseGroups = mailStatus.data?.enabled
-    ? NAV_GROUPS.map((g) => (g.id === 'workspace' ? { ...g, items: [...g.items, MAIL_NAV_ITEM] } : g))
-    : NAV_GROUPS;
-  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(baseGroups, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+  const mailEnabled = Boolean(mailStatus.data?.enabled);
+  const effectiveProjectNavGroups = isSubcontractor
+    ? SUBCONTRACTOR_NAV_GROUPS
+    : withoutSuperAdminOnlyItems(applyOwnerNav(withMail(PROJECT_NAV_GROUPS, mailEnabled, MAIL_NAV_ITEM), ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(withMail(NAV_GROUPS, mailEnabled, MAIL_NAV_ITEM), ownerStatus.data, OWNER_GROUP), isSuperAdmin);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
