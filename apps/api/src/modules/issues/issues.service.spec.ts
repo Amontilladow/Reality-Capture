@@ -602,7 +602,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
     it('sets status directly and logs a status_force activity (not status_change) for a non-closing transition', async () => {
       const { query, calls } = makeQuery((text) => {
         if (text.includes('FROM issues i')) {
-          return [{ id: 'issue-1', status: 'closed' }];
+          return [{ id: 'issue-1', status: 'in_progress' }];
         }
         if (text.includes('UPDATE issues SET')) {
           return [{ id: 'issue-1', status: 'reopened' }];
@@ -624,8 +624,8 @@ describe('IssuesService view-state / screenshot behavior', () => {
       expect(result.status).toBe('reopened');
       const activityCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
       expect(activityCall!.values[2]).toBe('status_force');
-      expect(activityCall!.values[4]).toBe('closed');    // fromValue
-      expect(activityCall!.values[5]).toBe('reopened');  // toValue
+      expect(activityCall!.values[4]).toBe('in_progress'); // fromValue
+      expect(activityCall!.values[5]).toBe('reopened');    // toValue
     });
 
     it('rejects forcing status to closed when no evidence capture has been attached (F5)', async () => {

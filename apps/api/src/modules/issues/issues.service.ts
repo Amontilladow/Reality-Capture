@@ -51,6 +51,20 @@ const ISSUE_TYPE_LABELS: Record<string, string> = {
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
 
+// Resolved (verified by its creator) and closed (signed off) are the two
+// statuses the owner means by "closed": neither may ever go back to open.
+// Void is a parking status that update() deliberately allows to be undone.
+function isClosedIssueStatus(status: unknown): boolean {
+  return status === 'resolved' || status === 'closed';
+}
+
+function closedIssueError() {
+  return new BadRequestException({
+    code: 'ISSUE_CLOSED',
+    message: 'This issue is verified and closed. It cannot be reopened or reassigned; raise a new issue if the problem comes back.',
+  });
+}
+
 @Injectable()
 export class IssuesService {
   private readonly logger = new Logger(IssuesService.name);
@@ -116,6 +130,27 @@ export class IssuesService {
   // A plain this.db.query() never sets app.current_company_id, so under any DB role that
   // isn't the table owner/a superuser both SELECTs see no rows: the project-code lookup
   // silently falls back to the generic 'PRJ' prefix, and the sequence count is always 0.
+  // Owner's rule (19 Dec 2026): "I cannot accept that an issue which is
+  // already closed to come back and open again." Once an issue is finished
+  // (resolved, closed or void), every pending action-required notification
+  // about it closes, escalations included, and its scheduled reminders that
+  // have not fired yet are cancelled, so nothing escalates or nags about it
+  // afterwards. Best-effort: the status change has already been saved, so a
+  // failure here must not turn into an error for the person who closed it;
+  // NotificationEscalationService's sweep closes anything left behind.
+  private async closeOutPendingNotifications(companyId: string, issueId: string): Promise<void> {
+    try {
+      await this.notifications.resolveForResource(companyId, 'issue', issueId);
+      await this.db.withTenant(companyId, sql => sql`
+        DELETE FROM issue_reminders
+        WHERE issue_id = ${issueId} AND company_id = ${companyId}
+          AND scheduled_for IS NOT NULL AND sent_at IS NULL
+      `);
+    } catch (err) {
+      this.logger.warn(`Closing pending notifications failed for issue ${issueId}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   private async generateIssueNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -477,6 +512,14 @@ export class IssuesService {
   async update(companyId: string, projectId: string, issueId: string, userId: string, dto: UpdateIssueDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
 
+    // A resolved or closed issue stays closed: it cannot be parked again or
+    // handed to someone new (a new assignment would raise a fresh
+    // action-required notification, and with it a fresh escalation).
+    if (isClosedIssueStatus(existing.status)) {
+      if (dto.status && dto.status !== existing.status) throw closedIssueError();
+      if (dto.assignedTo && dto.assignedTo !== existing.assignedTo) throw closedIssueError();
+    }
+
     // The workflow statuses are driven by what people actually do (opening, submitting, verifying), never picked
     // by hand. Only the two parking statuses below may still be set directly.
     if (dto.status && dto.status !== existing.status && !['waiting_for_information', 'void'].includes(dto.status)) {
@@ -525,6 +568,9 @@ export class IssuesService {
       void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
+      if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+        await this.closeOutPendingNotifications(companyId, issueId);
+      }
     }
 
     // Every assignment change is part of the permanent history (who handed it to whom, and when).
@@ -609,6 +655,7 @@ export class IssuesService {
       captureId: evidenceCaptureId,
     });
 
+    await this.closeOutPendingNotifications(companyId, issueId);
     await this.triggerRiskRecalc(companyId, projectId, issueId);
     return updated;
   }
@@ -1108,6 +1155,7 @@ export class IssuesService {
         category: 'issue', priority: resolving ? 'normal' : toNotificationPriority(existing.priority as string | null), actionRequired: !resolving,
       });
     }
+    if (resolving) await this.closeOutPendingNotifications(companyId, issueId);
     void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
     await this.triggerRiskRecalc(companyId, projectId, issueId);
     return updated;
@@ -1126,6 +1174,12 @@ export class IssuesService {
         code: 'ONLY_CREATOR_CAN_RESOLVE',
         message: 'Only the person who opened this issue can mark it RESOLVED, even as an administrator.',
       });
+    }
+    // Even the administrator override cannot bring a resolved or closed
+    // issue back to an open status (moving between finished statuses, e.g.
+    // resolved to closed, is still allowed).
+    if (isClosedIssueStatus(existing.status) && !ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+      throw closedIssueError();
     }
     const isClosing = dto.status === 'closed' && existing.status !== 'closed';
 
@@ -1166,6 +1220,9 @@ export class IssuesService {
       void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
+    }
+    if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+      await this.closeOutPendingNotifications(companyId, issueId);
     }
 
     await this.triggerRiskRecalc(companyId, projectId, issueId);
@@ -1230,6 +1287,7 @@ export class IssuesService {
     // in-progress transaction's writes are invisible to a second, separate
     // connection/transaction until it commits).
     for (const issueId of result.issueIds) {
+      await this.closeOutPendingNotifications(companyId, issueId);
       await this.triggerRiskRecalc(companyId, projectId, issueId);
     }
     return result;
@@ -1246,7 +1304,7 @@ export class IssuesService {
       const openIssues = await sql`
         SELECT id, assigned_to FROM issues
         WHERE project_id = ${projectId} AND company_id = ${companyId}
-          AND status NOT IN ('closed', 'void')
+          AND status NOT IN ('resolved', 'closed', 'void')
       `;
 
       for (const issue of openIssues) {
@@ -1271,7 +1329,7 @@ export class IssuesService {
         SELECT id FROM issues
         WHERE project_id = ${projectId} AND company_id = ${companyId}
           AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('closed', 'void')
+          AND status NOT IN ('resolved', 'closed', 'void')
       `;
 
       for (const issue of userIssues) {
@@ -1301,7 +1359,7 @@ export class IssuesService {
         SELECT id, deadline FROM issues
         WHERE project_id = ${projectId} AND company_id = ${companyId}
           AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('closed', 'void')
+          AND status NOT IN ('resolved', 'closed', 'void')
           AND deadline IS NOT NULL AND deadline < NOW()
       `;
 
@@ -1787,6 +1845,9 @@ export class IssuesService {
 
   async scheduleReminder(companyId: string, projectId: string, issueId: string, userId: string, dto: ScheduleIssueReminderDto) {
     const issue = await this.findOne(companyId, projectId, issueId);
+    if (ISSUE_FINAL_STATUSES.includes(issue.status as never)) {
+      throw new BadRequestException({ code: 'ISSUE_FINISHED', message: 'This issue is finished, so there is nothing to remind anyone about.' });
+    }
     if (!issue.assignedTo) {
       throw new BadRequestException('This issue has no assignee yet -- assign it to someone before scheduling a reminder.');
     }

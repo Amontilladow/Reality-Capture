@@ -448,6 +448,24 @@ export class NotificationsService {
     return row;
   }
 
+  // Closes every pending action-required notification about one resource,
+  // escalations included, once the work behind it is finished (e.g. an issue
+  // verified and closed). action_required goes to false because the action
+  // is genuinely no longer required; acknowledged_at is left alone because
+  // no human acknowledged anything, so the record stays honest. Marked read
+  // so it stops counting as unread. Notifications already acknowledged are
+  // untouched. Returns how many were closed.
+  async resolveForResource(companyId: string, resourceType: string, resourceId: string): Promise<number> {
+    const rows = await this.db.withTenant(companyId, sql => sql`
+      UPDATE notifications
+      SET action_required = false, read_at = COALESCE(read_at, NOW())
+      WHERE company_id = ${companyId} AND resource_type = ${resourceType} AND resource_id = ${resourceId}
+        AND action_required = true AND acknowledged_at IS NULL
+      RETURNING id
+    `);
+    return rows.length;
+  }
+
   // Admin console (master spec section 8): company_admin-gated in the
   // controller via @Roles(), not here -- same split as every other
   // company_admin-only service method in this codebase (e.g.
