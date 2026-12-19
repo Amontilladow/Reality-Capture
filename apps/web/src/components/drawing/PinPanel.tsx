@@ -306,7 +306,7 @@ export function PinPanel({
           <p className="field-error px-6 pt-2">{apiErrorMessage(archiveMutation.error)}</p>
         )}
 
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {/* Note */}
           <div>
             <div className="field-label">Note</div>

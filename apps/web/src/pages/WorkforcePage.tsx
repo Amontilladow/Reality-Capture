@@ -150,7 +150,7 @@ export default function WorkforcePage() {
     <>
       <PageHeader eyebrow={isSelf ? 'My Activity' : `${selectedMember?.name ?? 'Team member'}'s Activity`} title="Workforce" />
 
-      <div className="p-6 space-y-8">
+      <div className="p-4 sm:p-6 space-y-8">
         {/* One page held your activity, your schedule and every admin
             setting stacked together; tabs keep each job on its own. */}
         <Tabs items={tabs} active={tab} onChange={(key) => setTab(key as WorkforceTab)} />

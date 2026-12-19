@@ -270,7 +270,7 @@ export default function DeveloperSettingsPage() {
   return (
     <>
       <PageHeader eyebrow="Settings" title="Company settings" />
-      <div className="p-6 space-y-6 max-w-3xl">
+      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
         {isSuperAdmin && <div className="panel tick-frame p-6"><SignupLinkSection /></div>}
         <ApiKeysSection />
         <WebhooksSection />

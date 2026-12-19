@@ -155,7 +155,7 @@ export default function AssistantPage() {
         )}
       />
 
-      <div className="p-6 flex flex-col h-[calc(100vh-140px)]">
+      <div className="p-4 sm:p-6 flex flex-col h-[calc(100vh-140px)]">
         <div className="flex-1 overflow-y-auto space-y-4 pb-4">
           {messages.length === 0 && (
             <div className="tick-frame panel p-12 text-center text-sm text-ink-500">

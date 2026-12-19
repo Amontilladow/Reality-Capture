@@ -48,7 +48,7 @@ export default function QaqcLandingPage() {
     <>
       <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title="QAQC" />
 
-      <div className="p-6 max-w-4xl mx-auto">
+      <div className="p-4 sm:p-6 max-w-4xl mx-auto">
         <p className="text-sm text-ink-500 mb-6">
           Non-Conformance, Site Observation, Work Inspection, and Material Inspection records: restricted-issuer, risk-linked quality records.
         </p>

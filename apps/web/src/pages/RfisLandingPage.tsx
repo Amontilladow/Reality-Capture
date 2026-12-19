@@ -27,5 +27,5 @@ export default function RfisLandingPage() {
     navigate(`/projects/${projectId}/rfis/${isSubcontractor ? 'subcontractor' : 'main'}${search}`, { replace: true });
   }, [projectId, membersQuery.isLoading, membersQuery.data, currentUser?.id, navigate, search]);
 
-  return <div className="p-6 text-sm text-ink-500">Opening RFIs…</div>;
+  return <div className="p-4 sm:p-6 text-sm text-ink-500">Opening RFIs…</div>;
 }

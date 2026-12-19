@@ -64,7 +64,7 @@ export default function RequestsPage() {
   return (
     <>
       <PageHeader eyebrow="Company" title="Requests" subtitle="Leave, IT equipment and software, and other company requests" />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <Tabs items={tabs} active={tab} onChange={(k) => setTab(k as Tab)} />
         {tab === 'new' && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -199,7 +199,7 @@ export default function NotificationsPage() {
           </div>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {tab === 'devices' && (<>
         <PushNotificationsCard />
         {preferencesQuery.data?.whatsappAvailable === false ? (

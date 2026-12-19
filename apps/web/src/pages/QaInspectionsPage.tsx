@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../components/ui/Register';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { QaInspectionFormModal } from '../components/QaInspectionFormModal';
@@ -84,7 +85,7 @@ export default function QaInspectionsPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-4 flex-wrap">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
@@ -126,7 +127,22 @@ export default function QaInspectionsPage() {
         )}
 
         {(inspectionsQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Inspections">
+              {inspectionRows.map((i) => (
+                <RegisterRow
+                  key={i.id}
+                  code={shortStatusCode(QA_STATUS_LABELS[i.status])} codeLabel={QA_STATUS_LABELS[i.status]} codeClass={QA_STATUS_BADGE_CLASS[i.status]}
+                  number={i.inspectionNumber ?? '—'} title={i.title}
+                  meta={{ top: registerDate(i.inspectionDate) || undefined, bottom: i.location ?? undefined }}
+                  onOpen={() => setSelectedId(i.id)}
+                  selection={{ checked: selectedIds.has(i.id), label: `Select ${i.inspectionNumber ?? i.title}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(i.id)) next.delete(i.id); else next.add(i.id); return next; }) }}
+                />
+              ))}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -176,6 +192,7 @@ export default function QaInspectionsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {inspectionsQuery.data?.meta && (
           <div className="mt-4">

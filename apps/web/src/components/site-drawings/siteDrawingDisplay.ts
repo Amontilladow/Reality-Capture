@@ -126,3 +126,24 @@ export function formatFileSize(bytes?: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+// One drawing as a register row (components/ui/Register.tsx): the short
+// status code, its full label and tone, the revision and a short date.
+export function drawingRegisterFields(d: {
+  currentWorkflowStatus: SiteDrawingWorkflowStatus;
+  createdAt?: string;
+  currentRevision?: { revisionNumber?: string | null; issueDate?: string | null; lastVerifiedAt?: string | null } | null;
+}) {
+  const label = WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus];
+  const m = /^Code\s+(\w+)/.exec(label);
+  const when = d.currentRevision?.issueDate ?? d.currentRevision?.lastVerifiedAt ?? d.createdAt;
+  return {
+    code: m ? m[1] : d.currentWorkflowStatus === 'SUPERSEDED' ? 'SS' : '?',
+    codeLabel: label,
+    tone: WORKFLOW_STATUS_TONE[d.currentWorkflowStatus],
+    meta: {
+      top: d.currentRevision?.revisionNumber ? `Rev ${d.currentRevision.revisionNumber}` : undefined,
+      bottom: when ? new Date(when).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' }) : undefined,
+    },
+  };
+}

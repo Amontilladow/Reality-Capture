@@ -12,6 +12,7 @@ import {
   type RfiImpactLevel,
 } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../components/ui/Register';
 import { PageTabs, rfiTabs } from '../components/layout/PageTabs';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
@@ -193,8 +194,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         }
       />
 
-      <div className="p-6 space-y-4">
-        <div className="flex items-center gap-4 flex-wrap">
+      <div className="p-4 sm:p-6 space-y-4">
+        <div className="filter-bar">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             {(['open', 'answered', 'closed', 'void'] as const).map((s) => (
@@ -293,7 +294,28 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         )}
 
         {(rfisQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="RFIs">
+              {rfiRows.map((r) => {
+                const overdue = isRfiOverdue(r.dueDate, r.status);
+                const hasImpact = effectiveImpactLevel(r.costImpactLevel, r.costImpact) !== 'no' || effectiveImpactLevel(r.timeImpactLevel, r.timeImpact) !== 'no';
+                const label = RFI_WORKFLOW_STATUS_LABELS[r.status];
+                return (
+                  <RegisterRow
+                    key={r.id}
+                    code={shortStatusCode(label)} codeLabel={label} tone={RFI_WORKFLOW_STATUS_TONE[r.status]}
+                    number={r.rfiNumber ?? '—'} title={r.subject}
+                    meta={{ top: overdue ? 'Overdue' : r.dueDate ? `Due ${registerDate(r.dueDate)}` : undefined, bottom: r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : undefined }}
+                    flagged={hasImpact || overdue}
+                    onOpen={() => navigate(`/projects/${projectId}/rfis/${r.id}`)}
+                    selection={!readOnly && canDelete ? { checked: selectedIds.has(r.id), label: `Select ${r.rfiNumber ?? r.subject}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(r.id)) next.delete(r.id); else next.add(r.id); return next; }) } : undefined}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -454,6 +476,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {rfisQuery.data?.meta && (
           <div className="mt-4">

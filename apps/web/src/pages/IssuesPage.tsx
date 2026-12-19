@@ -383,7 +383,7 @@ export default function IssuesPage() {
       </div>
 
       {tab === 'issues' && (
-        <div className="p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4">
           <div role="group" aria-label="Issue views" className="chip-row items-center">
             {views.map((v) => (
               <button
@@ -809,7 +809,7 @@ export function IssueDashboard({
   const maxPriorityCount = Math.max(1, ...Object.values(priorityCounts));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       {dashboardIssues.length >= 100 && (
         <p className="text-xs text-ink-500">
           The people and breakdowns below cover the {dashboardIssues.length} most recent issues.
@@ -985,7 +985,7 @@ function RemindersPanel({
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
       {isManager && (
         <div className="grid grid-cols-2 gap-4">
           <div className="panel p-4 space-y-2">

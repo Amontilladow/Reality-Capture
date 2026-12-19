@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../components/ui/Register';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { SubmittalFormModal } from '../components/SubmittalFormModal';
@@ -78,7 +79,7 @@ export default function SubmittalsPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-4 flex-wrap">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
@@ -119,7 +120,27 @@ export default function SubmittalsPage() {
         )}
 
         {(submittalsQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Submittals">
+              {submittalRows.map((s) => {
+                const overdue = isSubmittalOverdue(s.dueDate, s.status);
+                const label = SUBMITTAL_STATUS_LABELS[s.status];
+                return (
+                  <RegisterRow
+                    key={s.id}
+                    code={shortStatusCode(label)} codeLabel={label} codeClass={SUBMITTAL_STATUS_BADGE_CLASS[s.status]}
+                    number={s.submittalNumber ?? '—'} title={s.title}
+                    meta={{ top: overdue ? 'Overdue' : s.dueDate ? `Due ${registerDate(s.dueDate)}` : undefined, bottom: s.specSection ?? undefined }}
+                    flagged={overdue}
+                    onOpen={() => setSelected(s)}
+                    selection={{ checked: selectedIds.has(s.id), label: `Select ${s.submittalNumber ?? s.title}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(s.id)) next.delete(s.id); else next.add(s.id); return next; }) }}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -172,6 +193,7 @@ export default function SubmittalsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {submittalsQuery.data?.meta && (
           <div className="mt-4">

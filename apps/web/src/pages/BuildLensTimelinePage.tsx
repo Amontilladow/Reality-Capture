@@ -2,10 +2,11 @@ import { AnimatedButton } from '../components/ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../store/confirm.store';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Capture, Hotspot, Location } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
+import { Menu } from '../components/ui/Menu';
 import { ThreeJsViewer } from '../components/viewer/ThreeJsViewer';
 import { CaptureUploadModal } from '../components/CaptureUploadModal';
 import { getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures } from '../lib/captures.api';
@@ -325,23 +326,20 @@ export default function BuildLensTimelinePage() {
   return (
     <>
       <PageHeader
-        eyebrow={locationLabel ?? 'BuildLens'}
+        breadcrumbs={[{ label: 'BuildLens', to: `/projects/${projectId}/buildlens` }, { label: locationLabel ?? 'Location' }]}
         title="Timeline"
         actions={
           <>
-            <Link to={`/projects/${projectId}/buildlens`} className="btn-ghost ">
-              <BackIcon className="w-3.5 h-3.5" /> All locations
-            </Link>
-            <button onClick={() => setCompareMode((v) => !v)} className={compareMode ? 'btn-primary' : 'btn-secondary'}> <CompareIcon className="w-4 h-4" /> Compare
-            </button>
-            {!compareMode && (
-              <button
-                onClick={() => { setSelecting((v) => !v); setSelectedIds(new Set()); }}
-                className={selecting ? 'btn-primary' : 'btn-secondary'}
-              >
-                {selecting ? 'Cancel' : 'Select'}
-              </button>
-            )}
+            <Menu
+              label="More timeline actions"
+              buttonContent={<>More <span aria-hidden="true">▾</span></>}
+              sections={[{
+                items: [
+                  { label: compareMode ? 'Stop comparing' : 'Compare two captures', onSelect: () => setCompareMode((v) => !v) },
+                  ...(!compareMode ? [{ label: selecting ? 'Stop selecting' : 'Select captures', onSelect: () => { setSelecting((v) => !v); setSelectedIds(new Set()); } }] : []),
+                ],
+              }]}
+            />
             <button onClick={() => setUploadOpen(true)} className="btn-primary">
               <UploadIcon className="w-4 h-4" /> Upload capture
             </button>
@@ -349,7 +347,7 @@ export default function BuildLensTimelinePage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {viewerQuery.isLoading && (
           <div className="text-sm text-ink-500">Loading captures for this location…</div>
         )}
@@ -593,21 +591,6 @@ function CompareView({
   );
 }
 
-function BackIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M19 12H5M11 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function CompareIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M8 3v18M16 3v18" strokeLinecap="round" />
-      <path d="M3 8h3M3 16h3M18 8h3M18 16h3" strokeLinecap="round" />
-    </svg>
-  );
-}
 function UploadIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">

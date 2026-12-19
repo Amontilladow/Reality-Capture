@@ -74,7 +74,7 @@ export default function SharePointIntegrationPage() {
   return (
     <>
       <PageHeader eyebrow="Admin" title="SharePoint integration" subtitle="Connect a company's SharePoint tenant and map projects to a document library for the Site Drawing Hub." />
-      <div className="p-6 space-y-6 max-w-3xl">
+      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
         <div className="panel tick-frame p-6 space-y-4">
           <div>
             <h2 className="text-sm font-semibold text-ink-100">Connection</h2>

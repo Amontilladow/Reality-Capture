@@ -55,7 +55,7 @@ export default function ProjectList() {
         }
       />
 
-      <div className="p-6 grid grid-cols-1 xl:grid-cols-4 gap-6">
+      <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-4 gap-6">
         <div className="xl:col-span-3">
           {projectsQuery.isSuccess && projects.length > 0 && <CompanyExecutiveBriefing />}
 

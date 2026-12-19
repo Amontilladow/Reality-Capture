@@ -401,7 +401,7 @@ export default function RfiDetailPage() {
     return (
       <>
         <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title="RFI" />
-        <div className="p-6 text-sm text-ink-500">Loading…</div>
+        <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>
       </>
     );
   }
@@ -410,7 +410,7 @@ export default function RfiDetailPage() {
     return (
       <>
         <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title="RFI" />
-        <div className="p-6 text-sm text-danger">RFI not found.</div>
+        <div className="p-4 sm:p-6 text-sm text-danger">RFI not found.</div>
       </>
     );
   }
@@ -521,7 +521,7 @@ export default function RfiDetailPage() {
         />
       )}
 
-      <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
         {/* Title + status strip */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
@@ -1280,7 +1280,7 @@ function StampPanel({
   return (
     <div className="tick-frame bg-base-900/60 border border-base-600 rounded px-4 py-2">
       <div className="text-xs text-blueprint mb-2 font-medium">{title}</div>
-      <div className="grid grid-cols-3 gap-4 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
         <div>
           <div className="text-ink-500">Uploaded by</div>
           <div className="text-ink-100">{uploadedBy ?? '—'}</div>

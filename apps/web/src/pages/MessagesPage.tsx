@@ -110,7 +110,7 @@ export default function MessagesPage() {
             </button>
           }
         />
-        <div className="p-6 space-y-4 max-w-3xl">
+        <div className="p-4 sm:p-6 space-y-4 max-w-3xl">
           {threadQuery.isLoading && <div className="text-sm text-ink-500">Loading…</div>}
 
           {!threadQuery.isLoading && messages.length === 0 && (
@@ -170,7 +170,7 @@ export default function MessagesPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setTab('inbox')}
