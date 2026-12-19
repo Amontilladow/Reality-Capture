@@ -229,6 +229,7 @@ describe('BuildingsService.deleteBuilding', () => {
   }
   function sqlMock(rows: unknown[][]) {
     const calls: unknown[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const fn: any = jest.fn((first: unknown) => (Array.isArray(first) && 'raw' in first ? (calls.push(1), Promise.resolve(rows.shift() ?? [])) : first));
     fn.json = (v: unknown) => v;
     return fn as jest.Mock;
