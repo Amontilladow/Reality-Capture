@@ -105,3 +105,49 @@ describe('formatDeadline', () => {
     expect(formatDeadline('2026-03-05T00:00:00Z')).toMatch(/2026/);
   });
 });
+
+describe('deadlines are whole days (user test 19 Dec 2026)', () => {
+  it('a picked date is due at the end of that day in local time', async () => {
+    const { deadlineFromDateInput } = await import('./issue-constants');
+    const iso = deadlineFromDateInput('2026-12-19');
+    const d = new Date(iso);
+    expect(d.getFullYear()).toBe(2026);
+    expect(d.getMonth()).toBe(11);
+    expect(d.getDate()).toBe(19);
+    expect(d.getHours()).toBe(23);
+    expect(d.getMinutes()).toBe(59);
+  });
+
+  it('round-trips the picked date into the date box', async () => {
+    const { deadlineFromDateInput, deadlineInputValue } = await import('./issue-constants');
+    expect(deadlineInputValue(deadlineFromDateInput('2026-12-19'))).toBe('2026-12-19');
+    expect(deadlineInputValue(undefined)).toBe('');
+  });
+
+  it('reads an older midnight-UTC deadline as the end of that day', async () => {
+    const { deadlineInstant } = await import('./issue-constants');
+    const legacy = '2026-12-19T00:00:00.000Z';
+    expect(deadlineInstant(legacy)).toBe(Date.parse('2026-12-19T23:59:59.000Z'));
+    expect(deadlineInstant('2026-12-19T19:59:59.000Z')).toBe(Date.parse('2026-12-19T19:59:59.000Z'));
+  });
+
+  it('an issue raised with today as its deadline is not overdue', async () => {
+    const { isOverdue, getDeadlineTimer } = await import('./issue-constants');
+    const todayUtcMidnight = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate())).toISOString();
+    expect(isOverdue(todayUtcMidnight, 'open')).toBe(false);
+    expect(getDeadlineTimer(todayUtcMidnight, 'open').state).not.toBe('overdue');
+  });
+
+  it('a resolved issue is never shown as overdue', async () => {
+    const { isOverdue, getDeadlineTimer } = await import('./issue-constants');
+    expect(isOverdue('2020-01-01T10:00:00.000Z', 'resolved')).toBe(false);
+    expect(getDeadlineTimer('2020-01-01T10:00:00.000Z', 'resolved')).toEqual({ state: 'closed', label: 'Resolved' });
+  });
+
+  it('automatic warnings are shown as sent by M4OS, not by the creator', async () => {
+    const { activityActor } = await import('./issue-constants');
+    expect(activityActor('auto_warning', 'Creator Name')).toBe('M4OS');
+    expect(activityActor('comment', 'Creator Name')).toBe('Creator Name');
+    expect(activityActor('comment', null)).toBe('Someone');
+  });
+});

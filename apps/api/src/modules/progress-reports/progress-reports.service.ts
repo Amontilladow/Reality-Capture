@@ -173,8 +173,8 @@ export class ProgressReportsService {
       const condition =
         kind === 'new' ? sql`i.created_at BETWEEN ${filters.dateFrom}::timestamptz AND ${filters.dateTo}::timestamptz` :
         kind === 'closed' ? sql`i.closed_at BETWEEN ${filters.dateFrom}::timestamptz AND ${filters.dateTo}::timestamptz` :
-        kind === 'overdue' ? sql`i.deadline < NOW() AND i.status NOT IN ('closed', 'void')` :
-        sql`i.priority IN ('critical', 'high') AND i.status NOT IN ('closed', 'void')`;
+        kind === 'overdue' ? sql`(CASE WHEN i.deadline = date_trunc('day', i.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved', 'closed', 'void')` :
+        sql`i.priority IN ('critical', 'high') AND i.status NOT IN ('resolved', 'closed', 'void')`;
 
       return sql<IssueSummaryRow[]>`
         SELECT i.id, i.issue_number, i.title, i.status, i.priority, i.deadline, i.created_at, i.closed_at,

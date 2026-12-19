@@ -43,3 +43,12 @@ export function testAiConnection() {
 export function disconnectAiProvider() {
   return apiDelete<{ connected: false }>('/ai-connections');
 }
+
+// A connection last checked more than a day ago (or never) is re-checked
+// when Settings > AI provider opens.
+export const AI_CONNECTION_RECHECK_MS = 24 * 60 * 60 * 1000;
+export function isAiConnectionCheckStale(lastValidatedAt: string | null | undefined, now = Date.now()): boolean {
+  if (!lastValidatedAt) return true;
+  const at = new Date(lastValidatedAt).getTime();
+  return Number.isNaN(at) || now - at > AI_CONNECTION_RECHECK_MS;
+}

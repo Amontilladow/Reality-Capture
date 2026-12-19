@@ -55,7 +55,7 @@ export class IssuesController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { status?: string; priority?: string; overdue?: boolean; myIssues?: boolean },
+    @Query() query: PaginationQuery & { status?: string; priority?: string; overdue?: boolean; myIssues?: boolean; openOnly?: boolean },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, { ...query, userId: u.id });
     return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };

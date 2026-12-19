@@ -102,3 +102,29 @@ describe('AiConnectionsService', () => {
     });
   });
 });
+
+// User test 19 Dec 2026: Test Connection printed Anthropic's raw JSON error
+// twice, and "Connected" stayed up for days while every call failed.
+describe('AiConnectionsService: plain-language failures', () => {
+  const row = {
+    provider: 'anthropic', model: 'claude-sonnet-4-6', baseUrl: null,
+    apiKeyCiphertext: 'ct', apiKeyIv: 'iv', apiKeyAuthTag: 'tag',
+  };
+  it('testConnection stores and returns one plain sentence, not the raw JSON', async () => {
+    const validateConnection = jest.fn().mockResolvedValue({
+      ok: false,
+      error: '400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}',
+    });
+    const { svc } = makeService({ row, validateConnection });
+    const result = await svc.testConnection('c', 'u');
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('run out of credit');
+    expect(result.error).not.toContain('{');
+  });
+
+  it('recordFailure writes the failure onto the saved connection', async () => {
+    const { svc, withTenant } = makeService({ row });
+    await svc.recordFailure('c', 'u', 'Your AI provider account has run out of credit.');
+    expect(withTenant).toHaveBeenCalledWith('c', expect.any(Function));
+  });
+});

@@ -247,6 +247,21 @@ describe('SiteDrawingsService', () => {
     });
   });
 
+  // User test 19 Dec 2026: the same import email reached one person twice
+  // (the import job retries when a later step fails).
+  describe('notifyUser oncePerResource', () => {
+    it('does not notify the same person twice about the same import', async () => {
+      const { svc, notificationsCreate: create } = makeService([single([{ x: 1 }])]);
+      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      expect(create).not.toHaveBeenCalled();
+    });
+    it('notifies when there is no earlier notice, without passing the option on', async () => {
+      const { svc, notificationsCreate: create } = makeService([single([])]);
+      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      expect(create).toHaveBeenCalledWith(companyId, expect.not.objectContaining({ oncePerResource: true }));
+    });
+  });
+
   describe('notify-me (watchers)', () => {
     describe('isWatchingDrawing', () => {
       it('returns true (the default) when no mute row exists', async () => {
@@ -786,14 +801,31 @@ describe('SiteDrawingsService', () => {
             member('c-old', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentRevisionLabel: '00' }),
           ],
           [{ recentRevisionActivity: '5' }],
+          [{ pendingReview: '0' }],
         ]),
       ]);
 
       const stats = await svc.getDashboardStats(companyId, projectId);
 
       expect(stats).toEqual({
-        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
+        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5, pendingReview: 0,
       });
+    });
+
+    // User test 19 Dec 2026: a revision conflict sat in the Review Queue while
+    // the dashboard said 0 requiring attention.
+    it('counts revisions waiting in the Review Queue as requiring attention', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        multi([
+          [member('a', 'k1', { currentWorkflowStatus: 'APPROVED' })],
+          [{ recentRevisionActivity: '1' }],
+          [{ pendingReview: '1' }],
+        ]),
+      ]);
+      const stats = await svc.getDashboardStats(companyId, projectId);
+      expect(stats.requiringAttention).toBe(1);
+      expect(stats.pendingReview).toBe(1);
     });
   });
 });

@@ -314,7 +314,7 @@ export class IssuesService {
     status?: string; priority?: string; issueType?: string;
     assignedTo?: string; locationId?: string; elementId?: string;
     discipline?: string; dateFrom?: string; dateTo?: string;
-    overdue?: boolean; myIssues?: boolean; userId?: string;
+    overdue?: boolean; myIssues?: boolean; openOnly?: boolean; userId?: string;
   }) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
@@ -335,6 +335,9 @@ export class IssuesService {
     // here, before the value ever reaches the SQL template, is the fix.
     const overdue = query.overdue === true || (query.overdue as unknown) === 'true';
     const myIssues = query.myIssues === true || (query.myIssues as unknown) === 'true';
+    // openOnly: the Issues list's default "Open" view, so resolved, closed
+    // and void issues stop crowding it (user test 19 Dec 2026).
+    const openOnly = query.openOnly === true || (query.openOnly as unknown) === 'true';
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT
@@ -363,8 +366,9 @@ export class IssuesService {
         AND (${query.elementId ?? null}::uuid IS NULL OR i.element_id = ${query.elementId ?? null}::uuid)
         AND (${query.dateFrom ?? null}::timestamptz IS NULL OR i.created_at >= ${query.dateFrom ?? null}::timestamptz)
         AND (${query.dateTo ?? null}::timestamptz IS NULL OR i.created_at <= ${query.dateTo ?? null}::timestamptz)
-        AND (NOT ${overdue} OR (i.deadline < NOW() AND i.status NOT IN ('closed','void')))
+        AND (NOT ${overdue} OR ((CASE WHEN i.deadline = date_trunc('day', i.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved','closed','void')))
         AND (NOT ${myIssues} OR i.assigned_to = ${query.userId ?? null}::uuid)
+        AND (NOT ${openOnly} OR i.status NOT IN ('resolved','closed','void'))
         AND (${query.search ?? null}::text IS NULL OR
           to_tsvector('english', i.title || ' ' || coalesce(i.description,''))
           @@ plainto_tsquery('english', ${query.search ?? null}))
@@ -672,7 +676,12 @@ export class IssuesService {
     if (issue.createdBy !== userId && weight < COMPANY_ROLE_WEIGHT.engineering_manager) {
       throw new ForbiddenException('Only the issue creator or an administrator can delete an issue.');
     }
-    const result = await this.db.withTenant(companyId, sql => sql`DELETE FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`);
+    const result = await this.db.withTenant(companyId, async (sql) => {
+      const deleted = await sql`DELETE FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`;
+      // Nobody's Saved items keeps a link to an issue that no longer exists.
+      if (deleted.count > 0) await sql`DELETE FROM saved_items WHERE item_type = 'issue' AND item_id = ${issueId} AND company_id = ${companyId}`;
+      return deleted;
+    });
     if (result.count === 0) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
@@ -875,7 +884,7 @@ export class IssuesService {
       FROM issues i
       LEFT JOIN users u ON u.id = i.assigned_to
       WHERE i.element_id = ${elementId} AND i.company_id = ${companyId}
-        AND i.status NOT IN ('closed', 'void')
+        AND i.status NOT IN ('resolved', 'closed', 'void')
       ORDER BY CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, i.created_at DESC
     `);
   }
@@ -895,11 +904,14 @@ export class IssuesService {
       SELECT
         COUNT(*)                                                               AS total,
         COUNT(*) FILTER (WHERE status = 'open')                               AS open,
-        COUNT(*) FILTER (WHERE status IN ('assigned','in_progress'))          AS in_progress,
+        -- Everything not yet resolved, closed or void: the Issues list's "Open" view.
+        COUNT(*) FILTER (WHERE status NOT IN ('resolved','closed','void'))    AS active,
+        COUNT(*) FILTER (WHERE status IN ('assigned','in_progress','under_review','pending_verification','waiting_for_information','reopened')) AS in_progress,
         COUNT(*) FILTER (WHERE status = 'resolved')                           AS resolved,
         COUNT(*) FILTER (WHERE status = 'closed')                             AS closed,
-        COUNT(*) FILTER (WHERE priority = 'critical' AND status != 'closed')  AS critical,
-        COUNT(*) FILTER (WHERE deadline < NOW() AND status NOT IN ('closed','void')) AS overdue,
+        COUNT(*) FILTER (WHERE priority = 'critical' AND status NOT IN ('resolved','closed','void')) AS critical,
+        -- A date-only (midnight UTC) deadline is due at the end of that day.
+        COUNT(*) FILTER (WHERE (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW() AND status NOT IN ('resolved','closed','void')) AS overdue,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')       AS created_this_week,
         COUNT(*) FILTER (WHERE closed_at  >= NOW() - INTERVAL '7 days')       AS closed_this_week
       FROM issues
@@ -948,7 +960,7 @@ export class IssuesService {
       FROM issues i
       LEFT JOIN users u_assignee ON u_assignee.id = i.assigned_to
       WHERE i.project_id = ${projectId} AND i.company_id = ${companyId}
-        AND i.status NOT IN ('closed', 'void')
+        AND i.status NOT IN ('resolved', 'closed', 'void')
       ORDER BY
         CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
         i.created_at DESC
@@ -1360,7 +1372,8 @@ export class IssuesService {
         WHERE project_id = ${projectId} AND company_id = ${companyId}
           AND assigned_to = ${dto.userId}::uuid
           AND status NOT IN ('resolved', 'closed', 'void')
-          AND deadline IS NOT NULL AND deadline < NOW()
+          AND deadline IS NOT NULL
+          AND (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW()
       `;
 
       for (const issue of overdueIssues) {

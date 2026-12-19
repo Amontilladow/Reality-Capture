@@ -180,7 +180,7 @@ export class BuildingsService {
     return this.db.withTenant(companyId, sql => sql`
       SELECT loc.*,
         COUNT(DISTINCT c.id) AS capture_count,
-        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('closed','void')) AS open_issue_count
+        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count
       FROM locations loc
       JOIN levels lvl ON lvl.id = loc.level_id
       JOIN buildings b ON b.id = lvl.building_id

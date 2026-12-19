@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { aiBriefingUnavailableReason } from '../ai/providers/provider-errors';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { DatabaseService } from '../../database/database.service';
@@ -201,7 +202,8 @@ export class ReportsService {
       return parsed;
     } catch (err) {
       console.warn(`[ReportsService.generateAiBriefing] AI reports briefing generation failed: ${err instanceof Error ? err.message : String(err)}`);
-      return { unavailable: true, reason: 'AI briefing is not available right now.' };
+      await this.aiUsage.release(user.id);
+      return { unavailable: true, reason: aiBriefingUnavailableReason(err) };
     }
   }
 

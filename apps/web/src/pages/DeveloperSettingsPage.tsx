@@ -202,7 +202,7 @@ function WebhooksSection() {
       <div className="space-y-2">
         <div>
           <label className="field-label" htmlFor="webhook-url">Endpoint URL (https)</label>
-          <input id="webhook-url" className="field-input" placeholder="https://example.com/webhooks/engineeringos" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input id="webhook-url" className="field-input" placeholder="https://example.com/webhooks/m4os" value={url} onChange={(e) => setUrl(e.target.value)} />
         </div>
         <div className="flex gap-4">
           {WEBHOOK_EVENT_TYPES.map((type) => (

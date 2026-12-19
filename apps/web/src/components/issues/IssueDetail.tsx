@@ -1,4 +1,5 @@
 import { confirmDialog } from '../../store/confirm.store';
+import type { IssueStatus } from '@engineeringos/types';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ import { getAssignableMembers } from '../../lib/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
-  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
+  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, activityActor,
 } from '../../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
@@ -194,7 +195,19 @@ export function IssueDetail({
   const issue = issueQuery.data;
 
   if (issueQuery.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
-  if (!issue) return <div className="p-6 text-sm text-danger">Issue not found.</div>;
+  // A link to an issue that was deleted, or that this person can no longer
+  // see, explains itself and offers a way back (user test 19 Dec 2026).
+  if (!issue) return (
+    <div className="px-6 pt-6 pb-10 space-y-4">
+      <button onClick={onBack} className="flex items-center gap-2 text-xs text-ink-500 hover:text-ink-100 transition-colors">
+        <BackIcon /> Back to issues
+      </button>
+      <div className="panel p-6 space-y-2" role="alert">
+        <h1 className="text-base font-semibold text-ink-100">This issue isn't available</h1>
+        <p className="text-sm text-ink-300">It may have been deleted, or it belongs to a project you are no longer a member of.</p>
+      </div>
+    </div>
+  );
 
   const timer = getDeadlineTimer(issue.deadline, issue.status);
   const currentStepIdx = ISSUE_STATUS_FLOW.indexOf(issue.status);
@@ -260,7 +273,12 @@ export function IssueDetail({
           : issue.status === 'pending_verification'
             ? { tone: 'slate', eyebrow: 'Waiting', text: `Waiting for ${creatorName} to verify the corrective action. No action required from you.` }
             : issue.status === 'resolved' || issue.status === 'closed'
-              ? { tone: 'green', eyebrow: 'Completed', text: issue.status === 'resolved' ? `Verified and resolved by ${creatorName}. This record is read-only.` : 'This issue is closed.' }
+              ? { tone: 'green', eyebrow: 'Completed', text: issue.status === 'resolved'
+                  // No "read-only" claim: the record can still be edited and
+                  // commented on (user test 19 Dec 2026: the banner said
+                  // read-only while Save, Delete and comment were live).
+                  ? `Verified and resolved by ${creatorName}.`
+                  : 'This issue is closed.' }
               : !issue.assignedTo && !finished
                 ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setForwardOpen(true) }
                 : { tone: 'slate', eyebrow: 'In progress', text: `With ${issue.assignedToName ?? 'the assignee'}. No action required from you.` };
@@ -301,6 +319,9 @@ export function IssueDetail({
 
   // C. Assignment and accountability. Forward is a visible button here and in the header.
   const assignmentHistory = (activitiesQuery.data ?? []).filter((a) => ['assigned', 'forward', 'first_opened'].includes(a.activityType));
+  // Only the earliest opening is "the first time"; a later one follows a reopen.
+  const firstOpenedId = [...assignmentHistory].filter((a) => a.activityType === 'first_opened')
+    .sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)))[0]?.id;
   const assignmentCard = (
     <section className="panel p-6 space-y-4" aria-label="Assignment and accountability">
       <div className="flex items-center justify-between gap-4">
@@ -326,7 +347,7 @@ export function IssueDetail({
                   ? <>{a.performedByName ?? 'Someone'} forwarded it from {nameById(a.fromValue)} to <b className="text-ink-100">{nameById(a.toValue)}</b>{a.content ? `: ${a.content}` : ''}</>
                   : a.activityType === 'assigned'
                     ? <>{a.performedByName ?? 'Someone'} assigned it to <b className="text-ink-100">{nameById(a.toValue)}</b></>
-                    : <>{a.performedByName ?? 'The assignee'} opened it for the first time</>}
+                    : <>{a.performedByName ?? 'The assignee'} {a.id === firstOpenedId ? 'opened it for the first time' : 'opened it again after it was reopened'}</>}
               </li>
             ))}
           </ul>
@@ -658,7 +679,7 @@ export function IssueDetail({
               {(activitiesQuery.data ?? []).map((a) => (
                 <div key={a.id} className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-sm">
                   <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
-                    <span className="font-medium text-ink-300">{a.performedByName ?? 'Someone'}</span>
+                    <span className="font-medium text-ink-300">{activityActor(a.activityType, a.performedByName)}</span>
                     <span>{activityLabel(a.activityType, a.fromValue, a.toValue)}</span>
                     <span className="ml-auto">{formatDateTime(a.createdAt)}</span>
                   </div>
@@ -846,14 +867,16 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 // A panel whose body opens on demand: secondary information (activity,
 // email history) stays one line until someone asks for it.
 function activityLabel(type: string, from?: string, to?: string): string {
-  if (type === 'status_change') return `changed status: ${from ?? '?'} → ${to ?? '?'}`;
-  if (type === 'status_force') return `force-changed status: ${from ?? '?'} → ${to ?? '?'}`;
+  // Status codes read as words (user test 19 Dec 2026: "under_review" was shown raw).
+  const word = (code?: string) => (code && STATUS_LABELS[code as IssueStatus]) || code?.replace(/_/g, ' ') || '?';
+  if (type === 'status_change') return `changed status: ${word(from)} → ${word(to)}`;
+  if (type === 'status_force') return `force-changed status: ${word(from)} → ${word(to)}`;
   if (type === 'capture_added') return 'attached a photo';
   if (type === 'assigned') return 'assigned the issue';
   if (type === 'closed') return 'closed the issue';
   if (type === 'forward') return 'forwarded the issue';
   if (type === 'reopened') return 'reopened the issue';
-  if (type === 'first_opened') return 'opened the issue for the first time';
+  if (type === 'first_opened') return 'opened the issue';
   if (type === 'corrective_action') return 'submitted the corrective action';
   if (type === 'verified_resolved') return 'verified the work and marked it RESOLVED';
   if (type === 'verification_rejected') return 'rejected the corrective action and reopened the issue';

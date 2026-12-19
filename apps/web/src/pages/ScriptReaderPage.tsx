@@ -35,6 +35,7 @@ export default function ScriptReaderPage() {
   const [text, setText] = useState(SAMPLE);
   const [notice, setNotice] = useState('');
   const [prompting, setPrompting] = useState(false);
+  const prompterShown = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [settings, setSettings] = useState<PrompterSettings>(DEFAULT_SETTINGS);
   const [pip, setPip] = useState<PipWindow | null>(null);
@@ -78,7 +79,7 @@ export default function ScriptReaderPage() {
     setNotice('');
   };
 
-  const stopPrompter = () => { pip?.close(); setPip(null); setPrompting(false); setPlaying(false); };
+  const stopPrompter = () => { pip?.close(); setPip(null); setPrompting(false); setPlaying(false); prompterShown.current = false; };
 
   const persist = (list: SavedScript[]): boolean => {
     setScripts(list);
@@ -191,7 +192,9 @@ export default function ScriptReaderPage() {
         </div>
 
         {prompting && !pip && (
-          <div className="panel p-4 space-y-2">
+          // Scrolled into view when it opens: it sits below the editor and
+          // used to open out of sight (user test 19 Dec 2026).
+          <div className="panel p-4 space-y-2" ref={(el) => { if (el && !prompterShown.current) { prompterShown.current = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}>
             {view(360)}
             <p className="text-xs text-ink-500">Space plays and pauses. Up and down arrows change the speed. Scroll by hand at any time.</p>
           </div>

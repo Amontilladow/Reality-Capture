@@ -164,7 +164,7 @@ export class NotificationsController {
   @Get('preferences')
   @ApiOperation({ summary: 'Get the current user’s own email/WhatsApp notification preferences' })
   async getPreferences(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getPreferences(u.companyId, u.id), error: null };
+    return { data: { ...(await this.svc.getPreferences(u.companyId, u.id)), whatsappAvailable: this.svc.isWhatsAppAvailable() }, error: null };
   }
 
   @Patch('preferences')

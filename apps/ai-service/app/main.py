@@ -3,10 +3,12 @@ import logging
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers import search, assistant, progress, change_detection, reports, ingest, risk, drawing_extraction, gis_prep
 from app.knowledge.vector_store import init_collections
+from app.llm.provider import LLMProviderError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -16,6 +18,15 @@ app = FastAPI(
     description="Knowledge layer and RAG pipeline for the Reality Capture Module",
     version="1.1.0",
 )
+
+
+
+# A failed LLM call answers 502 with the provider's own reason, not a bare
+# 500, so apps/api can say "AI credit has run out" instead of "not available".
+@app.exception_handler(LLMProviderError)
+async def llm_provider_error_handler(_request, exc: LLMProviderError):
+    return JSONResponse(status_code=502, content={"detail": str(exc)[:500]})
+
 
 app.add_middleware(
     CORSMiddleware,

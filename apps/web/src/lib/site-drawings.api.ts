@@ -146,6 +146,8 @@ export interface SiteDrawingDashboardStats {
   newlyReceived: number;
   requiringAttention: number;
   recentRevisionActivity: number;
+  // Revisions waiting in the Review Queue (included in requiringAttention).
+  pendingReview?: number;
 }
 export const getSiteDrawingDashboardStats = (projectId: string) =>
   apiGet<SiteDrawingDashboardStats>(`${base(projectId)}/dashboard-stats`);

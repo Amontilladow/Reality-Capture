@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import {
   getAiConnectionStatus, connectAiProvider, testAiConnection, disconnectAiProvider,
-  BYO_AI_PROVIDERS, BYO_AI_PROVIDER_LABELS, type ByoAiProvider,
+  BYO_AI_PROVIDERS, BYO_AI_PROVIDER_LABELS, isAiConnectionCheckStale, type ByoAiProvider,
 } from '../lib/ai-connections.api';
 import { apiErrorMessage } from '../lib/api';
 import { Listbox } from '../components/ui/Listbox';
@@ -58,6 +58,17 @@ export default function AiSettingsPage() {
   });
 
   const status = statusQuery.data;
+
+  // A saved connection is re-checked when its last check is more than a
+  // day old, so this page never shows "Connected" for a key that has since
+  // run out of credit (user test 19 Dec: "Connected" 9 days after the last check).
+  const autoTested = useRef(false);
+  useEffect(() => {
+    if (autoTested.current || !status?.connected) return;
+    if (!isAiConnectionCheckStale(status.lastValidatedAt)) return;
+    autoTested.current = true;
+    testMutation.mutate();
+  }, [status, testMutation]);
   const connected = status?.connected ?? false;
 
   function handleProviderChange(next: ByoAiProvider) {
@@ -131,10 +142,13 @@ export default function AiSettingsPage() {
               </button>
             </div>
           )}
-          {testMutation.isSuccess && (
-            <p className={testMutation.data.ok ? 'text-xs text-ok' : 'field-error'}>
-              {testMutation.data.ok ? 'Connection OK.' : (testMutation.data.error ?? 'Connection failed.')}
-            </p>
+          {/* The stored error above already says why a failed test failed; show only the OK line here,
+              so the same message is not printed twice. */}
+          {testMutation.isSuccess && testMutation.data.ok && (
+            <p className="text-xs text-ok">Connection OK.</p>
+          )}
+          {testMutation.isSuccess && !testMutation.data.ok && testMutation.data.error !== status?.lastValidationError && (
+            <p className="field-error">{testMutation.data.error ?? 'Connection failed.'}</p>
           )}
           {testMutation.isError && <p className="field-error">{apiErrorMessage(testMutation.error)}</p>}
         </div>

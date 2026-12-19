@@ -79,8 +79,12 @@ export default function MeetingsPage() {
 
   const groups = useMemo(() => {
     const all = (meetings.data ?? []).filter((m) => !m.isStanding);
-    const upcoming = all.filter((m) => m.status === 'scheduled').sort((a, b) => new Date(a.scheduledFor ?? a.createdAt).getTime() - new Date(b.scheduledFor ?? b.createdAt).getTime());
-    return { live: all.filter((m) => m.status === 'live'), upcoming, past: all.filter((m) => m.status === 'ended' || m.status === 'cancelled') };
+    // A scheduled meeting whose day has passed without starting is past,
+    // not upcoming (user test 19 Dec 2026: a 17 Dec meeting under Upcoming).
+    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    const missed = (m: (typeof all)[number]) => m.status === 'scheduled' && Boolean(m.scheduledFor) && new Date(m.scheduledFor!).getTime() < startOfToday.getTime();
+    const upcoming = all.filter((m) => m.status === 'scheduled' && !missed(m)).sort((a, b) => new Date(a.scheduledFor ?? a.createdAt).getTime() - new Date(b.scheduledFor ?? b.createdAt).getTime());
+    return { live: all.filter((m) => m.status === 'live'), upcoming, past: all.filter((m) => m.status === 'ended' || m.status === 'cancelled' || missed(m)) };
   }, [meetings.data]);
 
   const roomLive = (meetings.data ?? []).find((m) => m.isStanding)?.liveCount ?? 0;

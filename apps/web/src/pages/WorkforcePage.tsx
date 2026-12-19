@@ -1,4 +1,5 @@
 import { AnimatedButton } from '../components/ui/AnimatedIcon';
+import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
 import aDownload from 'react-useanimations/lib/download';
 import { ImageZoom } from '../components/ui/ImageZoom';
 import { useState } from 'react';
@@ -166,7 +167,7 @@ export default function WorkforcePage() {
                   onClick={() => setSelectedUserId(member.userId)}
                   className={`px-4 py-2 rounded text-xs border ${selectedUserId === member.userId ? 'border-signal text-blueprint bg-signal/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
                 >
-                  {member.name} <span className="text-ink-500">· {member.companyRole}</span>
+                  {member.name} <span className="text-ink-500">· {roleLabel(member.companyRole)}</span>
                 </button>
               ))}
             </div>
@@ -279,7 +280,7 @@ export default function WorkforcePage() {
             userId={selectedUserId ?? currentUser!.id}
             from={from}
             to={to}
-            screenshotsEnabled={privacyQuery.data?.screenshotEnabled ?? false}
+            screenshotsEnabled={privacyQuery.data?.screenshotEnabled}
           />
         )}
 
@@ -366,7 +367,11 @@ export default function WorkforcePage() {
 // showing a broken image icon; `url` is only used once a row actually
 // has one (a presigned URL that failed to resolve server-side is filtered
 // out, not rendered broken).
-function ScreenshotsPanel({ userId, from, to, screenshotsEnabled }: { userId: string; from: string; to: string; screenshotsEnabled: boolean }) {
+// screenshotsEnabled is undefined until the company's setting has loaded:
+// the panel then says it is loading instead of "not enabled", which read as
+// a contradiction next to the admin's ticked box (user test 19 Dec 2026).
+function ScreenshotsPanel({ userId, from, to, screenshotsEnabled: enabledSetting }: { userId: string; from: string; to: string; screenshotsEnabled: boolean | undefined }) {
+  const screenshotsEnabled = enabledSetting === true;
   const [enlarged, setEnlarged] = useState<string | null>(null);
   const screenshotsQuery = useQuery({
     queryKey: ['workforce', 'screenshots', userId, from, to],
@@ -378,7 +383,8 @@ function ScreenshotsPanel({ userId, from, to, screenshotsEnabled }: { userId: st
     <section className="space-y-2">
       <h2 className="text-sm font-semibold text-ink-100">Screenshots</h2>
 
-      {!screenshotsEnabled && (
+      {enabledSetting === undefined && <p className="text-sm text-ink-500">Loading screenshot settings…</p>}
+      {enabledSetting === false && (
         <div className="panel tick-frame p-6 text-center text-sm text-ink-500">Screenshots are not enabled for this company.</div>
       )}
 
@@ -716,7 +722,7 @@ function PrivacySettingsAdmin() {
             <span className="text-sm">
               Enable periodic screenshot capture
               <span className="block text-xs text-ink-500">
-                Off by default. Confirm your company’s employee-monitoring disclosure requirements before turning this on.
+                {settings.screenshotEnabled ? 'On for this company.' : 'Off for this company.'} Confirm your company’s employee-monitoring disclosure requirements before turning this on.
               </span>
             </span>
           </label>
@@ -800,7 +806,7 @@ function ReportingLinesAdmin() {
               {users.map((user) => (
                 <tr key={user.id} className="border-b border-base-700/60 last:border-0">
                   <td className="px-4 py-2">{user.firstName} {user.lastName}</td>
-                  <td className="px-4 py-2 text-ink-500">{user.companyRole}</td>
+                  <td className="px-4 py-2 text-ink-500">{roleLabel(user.companyRole)}</td>
                   <td className="px-4 py-2">
                     <Listbox aria-label="Manager"
                       className="field-input !py-2 !text-xs"
@@ -897,7 +903,7 @@ function CompanyReportAdmin({ from, to }: { from: string; to: string }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.userId} className="border-b border-base-700/60 last:border-0">
-                  <td className="px-4 py-2">{r.name} <span className="text-ink-500">· {r.companyRole}</span></td>
+                  <td className="px-4 py-2">{r.name} <span className="text-ink-500">· {roleLabel(r.companyRole)}</span></td>
                   <td className="px-4 py-2 text-ink-300 tabular-nums">{formatHm(r.totalActiveSeconds)}</td>
                   <td className="px-4 py-2 text-ok tabular-nums">{formatHm(r.productiveSeconds)}</td>
                   <td className="px-4 py-2 text-danger tabular-nums">{formatHm(r.unproductiveSeconds)}</td>
@@ -1223,4 +1229,11 @@ function CountBarChart({ data }: { data: { key: string; name: string; value: num
 
 function EmptyChart() {
   return <div className="h-full flex items-center justify-center text-xs text-ink-500">No data yet</div>;
+}
+
+// Role codes read as titles ("Technical manager", not "technical_manager";
+// user test 19 Dec 2026).
+function roleLabel(role: string | null | undefined): string {
+  if (!role) return '';
+  return (COMPANY_ROLE_LABELS as Record<string, string>)[role] ?? role.replace(/_/g, ' ');
 }

@@ -216,6 +216,14 @@ export class NotificationsService {
     }
   }
 
+  // Whether WhatsApp can send at all on this server (Meta Business
+  // credentials configured). The screen offers the WhatsApp opt-in only
+  // then (user test 19 Dec 2026: opt-in offered while the delivery log said
+  // the channel was inactive).
+  isWhatsAppAvailable(): boolean {
+    try { return this.whatsapp.isConfigured(); } catch { return false; }
+  }
+
   async getPreferences(companyId: string, userId: string): Promise<NotificationPreferences> {
     const [user] = await this.db.withTenant(companyId, sql => sql`
       SELECT preferences FROM users WHERE id = ${userId} AND company_id = ${companyId}
