@@ -29,6 +29,16 @@ export class EmailComposerController {
     return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
   }
 
+  @Get('automatic')
+  @ApiOperation({ summary: 'List the automatic notification emails M4OS sent about this project, optionally for one record' })
+  async listAutomatic(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('projectId') pid: string,
+    @Query() query: { relatedRecordType?: string; relatedRecordId?: string },
+  ) {
+    return { data: await this.svc.listAutomaticEmails(u.companyId, u.id, u.companyRole, pid, query), error: null };
+  }
+
   @Post()
   @ApiOperation({ summary: 'Send an email from the current user\'s connected mailbox, on behalf of this project' })
   async send(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: SendEmailDto) {

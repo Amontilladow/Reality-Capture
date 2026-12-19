@@ -173,6 +173,31 @@ export class EmailComposerService {
     return this.db.paginate(rows, page, perPage);
   }
 
+  // The automatic emails M4OS itself sent about this project (deadline
+  // warnings, escalations, assignment notices: the notification engine's
+  // delivery log), so a record's "Email history" no longer says "No email
+  // sent yet" while the admin delivery log lists escalations about it (user
+  // test 19 Dec 2026). Same project-membership gate as listMessages().
+  async listAutomaticEmails(
+    companyId: string, userId: string, companyRole: CompanyRole, projectId: string,
+    query: { relatedRecordType?: string; relatedRecordId?: string },
+  ) {
+    if (!(await this.isProjectMember(companyId, userId, companyRole, projectId))) {
+      throw new ForbiddenException('You are not a member of this project.');
+    }
+    return this.db.withTenant(companyId, sql => sql`
+      SELECT d.id, d.to_email, d.status, d.attempts, d.last_attempted_at, d.created_at,
+             n.type AS notification_type, n.title AS subject
+      FROM notification_email_deliveries d
+      JOIN notifications n ON n.id = d.notification_id
+      WHERE d.company_id = ${companyId} AND n.project_id = ${projectId}
+        AND (${query.relatedRecordType ?? null}::text IS NULL OR n.resource_type = ${query.relatedRecordType ?? null})
+        AND (${query.relatedRecordId ?? null}::uuid IS NULL OR n.resource_id = ${query.relatedRecordId ?? null}::uuid)
+      ORDER BY d.created_at DESC
+      LIMIT 50
+    `);
+  }
+
   // Fetches and re-validates each already-uploaded attachment against the
   // same size/extension allow-list RFI attachments use (ticket 2b's own
   // constants): the client-declared contentType/filename on the DTO is

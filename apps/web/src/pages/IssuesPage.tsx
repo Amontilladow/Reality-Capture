@@ -1,5 +1,5 @@
 import { confirmDialog } from '../store/confirm.store';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AnimatedButton } from '../components/ui/AnimatedIcon';
 import aDownload from 'react-useanimations/lib/download';
 import aPlus from 'react-useanimations/lib/plusCircle';
@@ -41,7 +41,7 @@ type Tab = 'issues' | 'dashboard' | 'reminders';
 
 export default function IssuesPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const isManager = isIssueManager(currentUser?.companyRole);
@@ -65,7 +65,17 @@ export default function IssuesPage() {
   const [dateTo, setDateTo] = useState('');
   const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1');
   const [editIssue, setEditIssue] = useState<IssueDetailItem | null>(null);
-  const [viewIssueId, setViewIssueId] = useState<string | null>(searchParams.get('issueId'));
+  // The open issue lives in the address (?issueId=…), so an issue has a link
+  // of its own and the browser's Back button returns to the list (user test
+  // 19 Dec 2026: the URL never changed and Back left the Issues page).
+  const viewIssueId = searchParams.get('issueId');
+  const setViewIssueId = useCallback((id: string | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id) next.set('issueId', id); else next.delete('issueId');
+      return next;
+    }, { replace: !id });
+  }, [setSearchParams]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // ── Building/level grouping (same treatment as the Floor plans sidebar);

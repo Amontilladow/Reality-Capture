@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { StatusBadge } from './ui/Badge';
 import { apiErrorMessage } from '../lib/api';
-import { listEmailMessages, type EmailRelatedRecordType } from '../lib/email-integration.api';
+import { listEmailMessages, listAutomaticEmails, type EmailRelatedRecordType } from '../lib/email-integration.api';
 
 const PROVIDER_LABEL: Record<string, string> = { microsoft: 'Outlook', google: 'Gmail' };
 
@@ -24,13 +24,45 @@ export function EmailHistoryList({
     queryFn: () => listEmailMessages(projectId, { relatedRecordType, relatedRecordId, perPage: 50 }),
   });
 
+  // Automatic emails (warnings, escalations) are listed too, so this panel
+  // never says "No email sent yet" while M4OS has emailed people about the
+  // record (user test 19 Dec 2026). Best-effort: a failure here leaves the
+  // sent-mail list as it was.
+  const automaticQuery = useQuery({
+    queryKey: ['email-automatic', projectId, relatedRecordType, relatedRecordId],
+    queryFn: () => listAutomaticEmails(projectId, { relatedRecordType, relatedRecordId }),
+  });
+
   if (query.isLoading) return <p className="text-xs text-ink-500">Loading email history…</p>;
   if (query.isError) return <p className="field-error">{apiErrorMessage(query.error)}</p>;
 
   const messages = query.data?.data ?? [];
-  if (messages.length === 0) return <p className="text-xs text-ink-500">No email sent yet.</p>;
+  const automatic = automaticQuery.data ?? [];
+  if (messages.length === 0 && automatic.length === 0) return <p className="text-xs text-ink-500">No email sent yet.</p>;
 
   return (
+    <div className="space-y-4">
+    {automatic.length > 0 && (
+      <div>
+        <div className="text-eyebrow text-ink-500 mb-2">Sent automatically by M4OS ({automatic.length})</div>
+        <ul className="space-y-2">
+          {automatic.map((a) => (
+            <li key={a.id} className="panel p-4 text-sm">
+              <div className="flex items-center gap-2 flex-wrap mb-2">
+                <StatusBadge
+                  tone={a.status === 'delivered' ? 'success' : a.status === 'failed' ? 'danger' : 'neutral'}
+                  label={a.status === 'delivered' ? 'Delivered' : a.status === 'failed' ? 'Failed' : 'Sending'}
+                />
+                <span className="text-xs text-ink-500 ml-auto">{new Date(a.lastAttemptedAt ?? a.createdAt).toLocaleString()}</span>
+              </div>
+              <div className="font-medium text-ink-100">{a.subject}</div>
+              <div className="text-xs text-ink-500">To {a.toEmail}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {messages.length > 0 && (
     <ul className="space-y-2">
       {messages.map((m) => (
         <li key={m.id} className="panel p-4 text-sm">
@@ -54,5 +86,7 @@ export function EmailHistoryList({
         </li>
       ))}
     </ul>
+    )}
+    </div>
   );
 }

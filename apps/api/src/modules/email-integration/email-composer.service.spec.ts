@@ -258,3 +258,26 @@ describe('EmailComposerService.send -- auto-match by reference number', () => {
     await expect(svc.send(companyId, userId, 'project_engineer', projectId, dto)).rejects.toThrow(BadRequestException);
   });
 });
+
+// User test 19 Dec 2026: an issue's Email history said "No email sent yet"
+// while the delivery log listed escalation emails about it.
+describe('EmailComposerService.listAutomaticEmails', () => {
+  it('rejects a user who is not a member of the project', async () => {
+    const { svc } = makeService({ responders: [{ match: 'FROM project_members', rows: [] }] });
+    await expect(svc.listAutomaticEmails(companyId, userId, 'project_engineer', projectId, {})).rejects.toThrow(ForbiddenException);
+  });
+
+  it('lists the delivery log for this project, filtered to one record', async () => {
+    const { svc, sqlMock } = makeService({
+      responders: [
+        { match: 'FROM project_members', rows: [{ role: 'site_engineer' }] },
+        { match: 'FROM notification_email_deliveries d', rows: [{ id: 'd-1', status: 'delivered' }] },
+      ],
+    });
+    const rows = await svc.listAutomaticEmails(companyId, userId, 'project_engineer', projectId, { relatedRecordType: 'issue', relatedRecordId: 'issue-1' });
+    expect(rows).toEqual([{ id: 'd-1', status: 'delivered' }]);
+    const call = sqlMock.mock.calls.find((c) => Array.isArray(c[0]) && (c[0] as string[]).join('¶').includes('FROM notification_email_deliveries d'));
+    expect(call).toBeDefined();
+    expect(call!.slice(1)).toEqual(expect.arrayContaining([projectId, 'issue', 'issue-1']));
+  });
+});

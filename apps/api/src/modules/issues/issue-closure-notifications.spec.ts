@@ -124,9 +124,13 @@ describe('Issue closure closes its pending notifications and stays closed', () =
       await expect(svc.forceStatus('c', 'p', 'issue-ybv', 'admin', { status: 'closed' })).resolves.toBeDefined();
     });
 
-    it('editing the description of a closed issue is still allowed', async () => {
+    // Changed after the 19 Dec 2026 user test: the screen calls a finished
+    // issue's record read-only, so its fields can no longer be edited either
+    // (see issue-read-only.spec.ts).
+    it('editing the description of a closed issue is refused: the record is read-only', async () => {
       const { svc } = build({ ...ybv, status: 'closed' });
-      await expect(svc.update('c', 'p', 'issue-ybv', 'creator', { description: 'Sleeve installed at grid C4; photo attached.' })).resolves.toBeDefined();
+      await expect(svc.update('c', 'p', 'issue-ybv', 'creator', { description: 'Sleeve installed at grid C4; photo attached.' }))
+        .rejects.toMatchObject({ response: { code: 'ISSUE_READ_ONLY' } });
     });
   });
 
