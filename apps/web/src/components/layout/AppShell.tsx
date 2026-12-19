@@ -46,7 +46,7 @@ interface NavItem {
   label: string;
   icon: (props: { className?: string }) => JSX.Element;
   end?: boolean;
-  /** Other absolute paths that light this row too (Inbox: /mail). */
+  /** Other paths that light this row too: absolute (/mail) or relative to the project (risk). */
   alsoActive?: string[];
 }
 // A group with a heading is a section: one row (its icon and heading) that
@@ -138,17 +138,9 @@ const ADMIN_SETTINGS_ITEMS: NavItem[] = [
 // direct URL, just not linked from the sidebar.
 const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
-  {
-    id: 'drawings',
-    heading: 'Drawings',
-    icon: IconDrawingStack,
-    anim: aGrid,
-    items: [
-      { to: 'site-drawings', label: 'Site drawings', icon: IconDrawingStack },
-      { to: 'drawings', label: 'Floor plans', icon: IconMap },
-      { to: 'bim', label: 'BIM models', icon: IconBim },
-    ],
-  },
+  // Drawings, Site capture and Reports are one row each; the pages under
+  // them are tabs at the top of the page (PageTabs; user test 19 Dec 2026).
+  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack, anim: aGrid, alsoActive: ['drawings'] }] },
   {
     id: 'project',
     heading: 'Quality',
@@ -161,30 +153,11 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
     ],
   },
-  {
-    // "captures" is the plan-and-pin tool (camera-location pins on an
-    // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
-    // plays back each location's captures over time.
-    id: 'reality-capture',
-    heading: 'Site capture',
-    icon: IconCamera,
-    anim: aAperture,
-    items: [
-      { to: 'captures', label: 'Captures', icon: IconCamera },
-      { to: 'buildlens', label: 'Timeline', icon: IconTimeline },
-    ],
-  },
-  {
-    id: 'reporting',
-    heading: 'Reports',
-    icon: IconTrending,
-    anim: aTrending,
-    items: [
-      { to: 'progress-report', label: 'Progress report', icon: IconTrending },
-      { to: 'reports', label: 'Reports', icon: IconReport },
-      { to: 'risk', label: 'Risk', icon: IconShield },
-    ],
-  },
+  // "captures" is the plan-and-pin tool (camera-location pins on an
+  // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
+  // plays back each location's captures over time, "bim" holds the models.
+  { id: 'reality-capture', items: [{ to: 'captures', label: 'Site capture', icon: IconCamera, anim: aAperture, alsoActive: ['bim', 'buildlens'] }] },
+  { id: 'reporting', items: [{ to: 'progress-report', label: 'Reports', icon: IconTrending, anim: aTrending, alsoActive: ['reports', 'risk'] }] },
   {
     id: 'files',
     heading: 'Files',
@@ -779,28 +752,11 @@ function IconFlag({ className }: { className?: string }) {
     </svg>
   );
 }
-function IconMap({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M9 3L3 5v16l6-2 6 2 6-2V3l-6 2-6-2z" strokeLinejoin="round" />
-      <path d="M9 3v16M15 5v16" />
-    </svg>
-  );
-}
 function IconDrawingStack({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
       <rect x="6" y="3" width="14" height="14" rx="1.5" />
       <path d="M4 7v12a1.5 1.5 0 0 0 1.5 1.5H17" />
-    </svg>
-  );
-}
-function IconTimeline({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M3 12h4l2-6 4 12 2-6h6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="7" cy="12" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="17" cy="12" r="1.3" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -859,15 +815,6 @@ function IconShield({ className }: { className?: string }) {
     </svg>
   );
 }
-function IconReport({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M7 3h7l4 4v14H7z" strokeLinejoin="round" />
-      <path d="M14 3v4h4" strokeLinejoin="round" />
-      <path d="M9.5 13l2 2 3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function IconTrending({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -878,14 +825,6 @@ function IconTrending({ className }: { className?: string }) {
 }
 // Open book, not another question mark; IconQuestion (RFI) already owns
 // that shape; Help & Training needs its own silhouette in the same nav.
-function IconBim({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" strokeLinejoin="round" />
-      <path d="M12 3v9m0 9v-9m-8-4.5L12 12l8-4.5" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function IconKey({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">

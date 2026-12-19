@@ -1,7 +1,7 @@
 import type { Animation } from 'react-useanimations';
 
 type NavIcon = (props: { className?: string }) => JSX.Element;
-export interface NavItem { anim?: Animation; to: string; /** Absolute path outside the base path (e.g. /mail). */ href?: string; label: string; icon: NavIcon; end?: boolean; /** Other absolute paths that light this row too (Inbox: /mail). */ alsoActive?: string[] }
+export interface NavItem { anim?: Animation; to: string; /** Absolute path outside the base path (e.g. /mail). */ href?: string; label: string; icon: NavIcon; end?: boolean; /** Other paths that light this row too: absolute (Inbox: /mail) or relative to the project (Reports: risk). */ alsoActive?: string[] }
 export interface NavGroup { anim?: Animation; id: string; heading?: string; icon?: NavIcon; items: NavItem[] }
 
 // Navigation visibility for owner-only areas. This is presentation only: the API re-authorises every request
@@ -35,7 +35,8 @@ export function isNavItemActive(pathname: string, basePath: string, item: NavIte
   const target = item.href ?? (item.to ? `${basePath}/${item.to}` : basePath);
   const matches = (t: string) => path === t || path.startsWith(`${t}/`);
   if (item.end ? path === target : matches(target)) return true;
-  return (item.alsoActive ?? []).some(matches);
+  // An entry without a leading slash is relative to the project, like `to`.
+  return (item.alsoActive ?? []).some((t) => matches(t.startsWith('/') ? t : `${basePath}/${t}`));
 }
 
 // Every destination appears once in a sidebar (user test 19 Dec 2026: Share

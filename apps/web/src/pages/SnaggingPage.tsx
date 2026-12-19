@@ -6,6 +6,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { FilterTabs } from '../components/layout/PageTabs';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { SnagItemFormModal } from '../components/SnagItemFormModal';
@@ -13,7 +14,7 @@ import { SnagDetail } from '../components/SnagDetail';
 import { listSnagItems, getSnagSummary, bulkDeleteSnagItems, type SnagListItem } from '../lib/snagging.api';
 import { getProject, getMembers, getHierarchy, type ProjectHierarchy } from '../lib/projects.api';
 import {
-  SNAG_STATUSES, SNAG_STATUS_LABELS,
+  SNAG_STATUS_LABELS,
   SNAG_PRIORITY_LABELS, isSnagOverdue, formatDate,
 } from '../lib/snagging-constants';
 import { SNAG_STATUS_TONE, SNAG_PRIORITY_TONE } from '../lib/status-tone';
@@ -25,7 +26,9 @@ export default function SnaggingPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState('');
+  // Opens on the snags that still need work (user test 19 Dec 2026: the
+  // same Open, Fixed, Verified tabs as Issues, so both lists work alike).
+  const [status, setStatus] = useState<'open' | 'fixed' | 'verified' | ''>('open');
   const [createOpen, setCreateOpen] = useState(false);
   const [editSnag, setEditSnag] = useState<SnagListItem | null>(null);
   const [viewSnagId, setViewSnagId] = useState<string | null>(searchParams.get('snagId'));
@@ -184,6 +187,19 @@ export default function SnaggingPage() {
       <PageHeader
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Snagging"
+        tabs={
+          <FilterTabs
+            label="Snag status"
+            value={status}
+            onChange={setStatus}
+            tabs={[
+              { value: 'open', label: 'Open', count: summaryQuery.data?.open },
+              { value: 'fixed', label: 'Fixed', count: summaryQuery.data?.fixed },
+              { value: 'verified', label: 'Verified', count: summaryQuery.data?.verified },
+              { value: '', label: 'All', count: summaryQuery.data?.total },
+            ]}
+          />
+        }
         actions={
           <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
             New snag item
@@ -212,12 +228,6 @@ export default function SnaggingPage() {
             <option value="">{buildingFilter ? 'All levels' : 'Pick a building first'}</option>
             {levelOptionsForFilter.map((l) => (
               <option key={l.id} value={l.id}>{l.name}</option>
-            ))}
-          </Listbox>
-          <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
-            {SNAG_STATUSES.map((s) => (
-              <option key={s} value={s}>{SNAG_STATUS_LABELS[s]}</option>
             ))}
           </Listbox>
 

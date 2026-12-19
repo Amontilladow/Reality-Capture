@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, captureTabs } from '../components/layout/PageTabs';
 import { BimModelUploadModal } from '../components/BimModelUploadModal';
 import { listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel } from '../lib/bim.api';
 import { apiErrorMessage } from '../lib/api';
@@ -75,6 +76,7 @@ export default function BimModelsPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
         eyebrow="BIM"
         title="Models"
         actions={

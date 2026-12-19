@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DRAWING_UPDATE_STATUS_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, reportTabs } from '../components/layout/PageTabs';
 import { BarChart } from '../components/charts/BarChart';
 import { BigStat, ColumnBars, DashCanvas, DashCard, DashHero, Glyph, NoirList, RadialGauge, SegmentBar } from '../components/dash/Dash';
 import { HelpLink } from '../components/help/HelpLink';
@@ -205,8 +206,9 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Reports" tabs={reportTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
-        title="Reports"
+        title="Analytics"
         actions={
           <div className="flex items-center gap-4">
             <HelpLink slug="understanding-available-kpis" label="Understanding these KPIs" />

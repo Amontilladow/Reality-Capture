@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, drawingTabs } from '../components/layout/PageTabs';
 import { DrawingViewer } from '../components/drawing/DrawingViewer';
 import { DrawingUploadModal } from '../components/drawing/DrawingUploadModal';
 import { PinPanel } from '../components/drawing/PinPanel';
@@ -274,6 +275,7 @@ export default function FloorPlanViewer() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Drawings" tabs={drawingTabs(projectId ?? '')} />}
         eyebrow="Project"
         title="Floor plans"
         actions={

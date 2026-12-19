@@ -4,6 +4,7 @@ import { WhatsAppConsentCard } from '../components/notifications/WhatsAppConsent
 import { groupNotifications, groupTitle } from '../lib/notification-groups';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { FilterTabs } from '../components/layout/PageTabs';
 import { Listbox } from '../components/ui/Listbox';
 import { useAuthStore } from '../store/auth.store';
 import {
@@ -56,8 +57,11 @@ export default function NotificationsPage() {
   const [category, setCategory] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
-  const [showPreferences, setShowPreferences] = useState(false);
-  const [showAdminLogs, setShowAdminLogs] = useState(false);
+  // The list comes first; devices, preferences and delivery logs are tabs
+  // (user test 19 Dec 2026: the settings cards pushed the list down).
+  const [tab, setTab] = useState<'list' | 'devices' | 'preferences' | 'logs'>('list');
+  const showPreferences = tab === 'preferences';
+  const showAdminLogs = tab === 'logs';
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput), 300);
@@ -174,16 +178,21 @@ export default function NotificationsPage() {
         breadcrumbs={[{ label: 'Notifications' }]}
         title="Notifications"
         subtitle="Everything the platform has notified you about, across every project."
+        tabs={
+          <FilterTabs
+            label="Notifications"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'list', label: 'Notifications' },
+              { value: 'devices', label: 'Devices & WhatsApp' },
+              { value: 'preferences', label: 'Preferences' },
+              ...(isCompanyAdmin ? [{ value: 'logs' as const, label: 'Delivery logs' }] : []),
+            ]}
+          />
+        }
         actions={
           <div className="flex items-center gap-2">
-            {isCompanyAdmin && (
-              <button onClick={() => setShowAdminLogs((v) => !v)} className="btn-secondary">
-                {showAdminLogs ? 'Hide delivery logs' : 'Delivery logs'}
-              </button>
-            )}
-            <button onClick={() => setShowPreferences((v) => !v)} className="btn-secondary">
-              {showPreferences ? 'Hide preferences' : 'Preferences'}
-            </button>
             <button onClick={() => markAllReadMutation.mutate()} disabled={markAllReadMutation.isPending} className="btn-secondary">
               Mark all read
             </button>
@@ -191,6 +200,7 @@ export default function NotificationsPage() {
         }
       />
       <div className="p-6 space-y-4">
+        {tab === 'devices' && (<>
         <PushNotificationsCard />
         {preferencesQuery.data?.whatsappAvailable === false ? (
           <div className="panel p-4 text-xs text-ink-500" data-testid="whatsapp-unavailable">
@@ -199,6 +209,7 @@ export default function NotificationsPage() {
         ) : (
           <WhatsAppConsentCard />
         )}
+        </>)}
         {showPreferences && (
           <div className="panel p-4 space-y-4">
             <h3 className="text-sm font-medium text-ink-100">Notification preferences</h3>
@@ -315,6 +326,7 @@ export default function NotificationsPage() {
           </div>
         )}
 
+        {tab === 'list' && (<>
         <div className="panel p-4 flex items-center gap-2 flex-wrap">
           <input
             type="text" placeholder="Search title or body…" value={searchInput}
@@ -397,6 +409,7 @@ export default function NotificationsPage() {
             )}
           </>
         )}
+        </>)}
       </div>
     </>
   );

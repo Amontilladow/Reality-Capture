@@ -187,14 +187,6 @@ export default function ProjectDetail() {
       />
 
       <div className="p-4 sm:p-6 space-y-6">
-        <WelcomePanel
-          projectId={projectId}
-          subtitle={perspective === 'management' ? `Here's where ${project?.name ?? 'the project'} stands today.` : "Here's your engineering overview for today."}
-          onAddTask={() => setTaskModal({ kind: 'task' })}
-        />
-
-        <StickyNotes />
-
         <div className="flex flex-wrap items-center justify-between gap-4">
           <QuickActions
             projectId={projectId}
@@ -213,13 +205,12 @@ export default function ProjectDetail() {
               <div className="xl:col-span-3"><TodaysPriorities projectId={projectId} hour12={hour12} /></div>
               <div className="xl:col-span-2"><MyWorkspacePanel projectId={projectId} hour12={hour12} /></div>
             </div>
-            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
             <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} filter={attentionFilter} onFilter={setAttentionFilter} />
+            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
           </>
         ) : (
           <>
             <BriefingBanner brief={brief} />
-            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
               <div className="xl:col-span-2">
                 <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} filter={attentionFilter} onFilter={setAttentionFilter} />
@@ -230,8 +221,20 @@ export default function ProjectDetail() {
               <div className="xl:col-span-3"><TodaysPriorities projectId={projectId} hour12={hour12} /></div>
               <div className="xl:col-span-2"><MyWorkspacePanel projectId={projectId} hour12={hour12} /></div>
             </div>
+            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
           </>
         )}
+
+        {/* The greeting, clock, calendar and notes come after the work that
+            needs action (user test 19 Dec 2026: Attention center and Today's
+            priorities first, the clock and calendar lower). */}
+        <WelcomePanel
+          projectId={projectId}
+          subtitle={perspective === 'management' ? `Here's where ${project?.name ?? 'the project'} stands today.` : "Here's your engineering overview for today."}
+          onAddTask={() => setTaskModal({ kind: 'task' })}
+        />
+
+        <StickyNotes />
 
         <div className="space-y-4">
           <h2 className="text-eyebrow font-medium uppercase text-ink-500">More about this project</h2>

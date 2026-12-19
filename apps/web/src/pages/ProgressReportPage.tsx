@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { PageTabs, reportTabs } from '../components/layout/PageTabs';
 import { Modal } from '../components/ui/Modal';
 import { StatTile } from '../components/ui/StatTile';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -177,6 +178,7 @@ export default function ProgressReportPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Reports" tabs={reportTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Progress report"
         actions={

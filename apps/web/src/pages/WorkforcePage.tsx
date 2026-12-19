@@ -3,7 +3,7 @@ import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
 import aDownload from 'react-useanimations/lib/download';
 import { ImageZoom } from '../components/ui/ImageZoom';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -15,7 +15,7 @@ import {
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,
   listApplications, updateApplicationClassification, getCompanyReport, type CompanyReportRow,
   setMyShiftPreference, getMyShiftPreferences, assignShift, getMyShifts, getCompanyShifts,
-  requestAbsence, getMyAbsences, listCompanyAbsences, decideAbsence,
+  getMyAbsences, listCompanyAbsences, decideAbsence,
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
 } from '../lib/workforce.api';
 import { listProjects } from '../lib/projects.api';
@@ -23,8 +23,8 @@ import { listUsers } from '../lib/users.api';
 import { apiErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/auth.store';
 import {
-  MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS, ABSENCE_TYPES,
-  type MonitoringLevel, type ProductivityClassification, type ProductivityFactors, type AbsenceType,
+  MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS,
+  type MonitoringLevel, type ProductivityClassification, type ProductivityFactors,
 } from '@engineeringos/types';
 import { Listbox } from '../components/ui/Listbox';
 import { Tabs, TabPanel, type TabItem } from '../components/ui/Tabs';
@@ -71,7 +71,7 @@ function safeNumber(n: unknown): number | undefined {
   return Number.isFinite(v) ? v : undefined;
 }
 
-type WorkforceTab = 'activity' | 'schedule' | 'admin';
+type WorkforceTab = 'activity' | 'schedule' | 'admin' | 'admin-apps' | 'admin-shifts';
 
 export default function WorkforcePage() {
   const queryClient = useQueryClient();
@@ -136,7 +136,12 @@ export default function WorkforcePage() {
   const tabs: TabItem[] = [
     { key: 'activity', label: 'My activity' },
     { key: 'schedule', label: 'My schedule' },
-    ...(isCompanyAdmin ? [{ key: 'admin', label: 'Team admin' }] : []),
+    // Team admin was one long page; it is three tabs now (user test 19 Dec 2026).
+    ...(isCompanyAdmin ? [
+      { key: 'admin', label: 'Monitoring & people' },
+      { key: 'admin-apps', label: 'Apps & reports' },
+      { key: 'admin-shifts', label: 'Shifts & absences' },
+    ] : []),
   ];
 
   const unattributed = isSelf ? (summary?.activities ?? []).filter((a) => !a.projectId).slice(0, 20) : [];
@@ -229,7 +234,7 @@ export default function WorkforcePage() {
                     </div>
                     {(factors.unclassifiedSeconds ?? 0) > 0 && isCompanyAdmin && (
                       <p className="text-xs text-ink-500">
-                        Some time is in apps nobody has classified yet. See “Application productivity” under Team admin.
+                        Some time is in apps nobody has classified yet. See “Application productivity” under Apps &amp; reports.
                       </p>
                     )}
                     {(factors.privateSeconds ?? 0) > 0 && (
@@ -347,14 +352,20 @@ export default function WorkforcePage() {
         </div></TabPanel>
 
         {isCompanyAdmin && (
+          <>
           <TabPanel tabKey="admin" active={tab}><div className="space-y-8">
             <PrivacySettingsAdmin />
             <ReportingLinesAdmin />
+          </div></TabPanel>
+          <TabPanel tabKey="admin-apps" active={tab}><div className="space-y-8">
             <ApplicationsAdmin />
             <CompanyReportAdmin from={from} to={to} />
+          </div></TabPanel>
+          <TabPanel tabKey="admin-shifts" active={tab}><div className="space-y-8">
             <ShiftSchedulingAdmin />
             <AbsenceRequestsAdmin />
           </div></TabPanel>
+          </>
         )}
       </div>
     </>
@@ -433,16 +444,8 @@ function MyScheduling() {
     mutationFn: (dto: Parameters<typeof setMyShiftPreference>[0]) => setMyShiftPreference(dto),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'shift-preferences', 'me'] }),
   });
-  const absenceMutation = useMutation({
-    mutationFn: (dto: Parameters<typeof requestAbsence>[0]) => requestAbsence(dto),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'absences', 'me'] }),
-  });
 
   const preferenceByDay = new Map((preferencesQuery.data ?? []).map((p) => [p.dayOfWeek, p]));
-
-  const [absenceForm, setAbsenceForm] = useState<{ absenceType: AbsenceType; startDate: string; endDate: string; reason: string }>({
-    absenceType: 'vacation', startDate: '', endDate: '', reason: '',
-  });
 
   return (
     <section className="space-y-4">
@@ -525,53 +528,19 @@ function MyScheduling() {
         )}
       </div>
 
+      {/* Leave and time off are asked for in one place, Requests, where the
+          approval chain runs (user test 19 Dec 2026). Absences raised here
+          before stay listed below. */}
       <div className="space-y-2">
-        <h3 className="text-xs font-semibold text-ink-300">Request time off</h3>
-        <div className="flex flex-wrap gap-2 items-end">
-          <label className="text-xs text-ink-500">
-            Type
-            <Listbox aria-label="Absence type"
-              className="field-input !py-2 !text-xs block"
-              value={absenceForm.absenceType}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, absenceType: e.target.value as AbsenceType })}
-            >
-              {ABSENCE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </Listbox>
-          </label>
-          <label className="text-xs text-ink-500">
-            Start
-            <input type="date" className="field-input !py-2 !text-xs block" value={absenceForm.startDate}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, startDate: e.target.value })} />
-          </label>
-          <label className="text-xs text-ink-500">
-            End
-            <input type="date" className="field-input !py-2 !text-xs block" value={absenceForm.endDate}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, endDate: e.target.value })} />
-          </label>
-          <label className="text-xs text-ink-500 flex-1 min-w-[140px]">
-            Reason (optional)
-            <input type="text" className="field-input !py-2 !text-xs block w-full" value={absenceForm.reason}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, reason: e.target.value })} />
-          </label>
-          <button
-            className="btn-secondary !py-2 !px-4 "
-            disabled={!absenceForm.startDate || !absenceForm.endDate || absenceMutation.isPending}
-            onClick={() => {
-              absenceMutation.mutate(
-                { absenceType: absenceForm.absenceType, startDate: absenceForm.startDate, endDate: absenceForm.endDate, reason: absenceForm.reason || undefined },
-                { onSuccess: () => setAbsenceForm({ absenceType: 'vacation', startDate: '', endDate: '', reason: '' }) },
-              );
-            }}
-          >
-            Request
-          </button>
-        </div>
-        {absenceMutation.isError && <p className="field-error">{apiErrorMessage(absenceMutation.error)}</p>}
+        <h3 className="text-xs font-semibold text-ink-300">Time off</h3>
+        <p className="text-sm text-ink-500">
+          Ask for leave or time off in <Link to="/projects/requests" className="text-blueprint hover:text-blueprint-hover">Requests</Link>.
+        </p>
       </div>
 
       {absencesQuery.data && absencesQuery.data.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-ink-300 mb-2">My absence requests</h3>
+          <h3 className="text-xs font-semibold text-ink-300 mb-2">Earlier absence requests</h3>
           <ul className="text-sm space-y-2">
             {absencesQuery.data.map((a) => (
               <li key={a.id} className="text-ink-300">
