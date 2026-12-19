@@ -19,6 +19,7 @@ const contentWords = (value) => words(value).filter((w) => w.length > 1 && !STOP
 // True when `phrase` appears in `text` as whole words (never inside another word: "hi" is not in "this").
 const hasPhrase = (text, phrase) => !!phrase && ` ${text} `.includes(` ${phrase} `);
 const PRIORITY = { glossary: 0, faq: 1, flow: 2, page: 3 };
+const HOW_TO = /^(how (do|can|to|should|would) |how i |steps to |walk me through )/;
 const get = (obj, path) => String(path || '').split('.').reduce((v, k) => (v == null ? undefined : v[/^\d+$/.test(k) ? Number(k) : k]), obj);
 const fill = (template, values = {}) => String(template || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => values[k] ?? '');
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -103,12 +104,21 @@ export function createMascot(knowledge, options = {}) {
     if (said('goodbye')) return result('goodbye', copy('goodbye', lang));
     if (said('greeting') && words(cq).length <= 3) return this_greeting(lang);
     const small = list(k.persona?.smalltalk).find((e) => phraseHit(q, e));
-    if (small) return result('smalltalk', fill(small[lang] || small.en, { mascot: mascotName(lang) }), { id: small.id });
+    if (small) {
+      const now = new Date();
+      const clock = {
+        time: now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+        today: now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+      };
+      return result('smalltalk', fill(small[lang] || small.en, { mascot: mascotName(lang), ...clock }), { id: small.id });
+    }
     // Live answers (counts from the user's own data) fire only on a whole-phrase variant, never on a loose keyword
     // such as "notifications" or "priority", which also appear in ordinary how-to questions.
     const liveHit = list(k.live_data).find((e) => list(e.variants).some((x) => hasPhrase(cq, clean(x))));
     if (liveHit) return live(liveHit, ctx, lang);
     const flows = scoreAll(q, list(k.flows));
+    // "How do I …" asks for steps: give a matching step-by-step guide a lead over a definition or a page.
+    if (HOW_TO.test(cq) && flows[0] && flows[0].score >= suggestionThreshold) flows[0].score += 3;
     const faqs = scoreAll(q, list(k.faq));
     const glossary = scoreAll(q, list(k.glossary));
     const pages = scoreAll(q, list(k.pages)).filter((x) => !(x.item.admin_only && !ctx.isAdmin));

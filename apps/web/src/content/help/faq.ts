@@ -16,7 +16,7 @@ export const faqArticles: HelpArticle[] = [
     slug: 'faq-difference-issue-snag',
     category: 'faq',
     title: 'What\'s the difference between an Issue and a Snag?',
-    summary: 'Both track problems found on site, but a Snag closes in two steps (fixed, then verified by someone with sign-off authority) while an Issue closes in one. Use Snagging for defect walk-downs that need independent sign-off; use Issues for everything else.',
+    summary: 'Both track problems found on site and both close in two steps. A Snag is marked fixed, then verified by someone with sign-off authority. An Issue gets a corrective action from its assignee, then the person who raised it verifies it or reopens it. Use Snagging for defect walk-downs; use Issues for everything else.',
     relatedSlugs: ['glossary-snag'],
     keywords: ['issue vs snag', 'snagging'],
   },
