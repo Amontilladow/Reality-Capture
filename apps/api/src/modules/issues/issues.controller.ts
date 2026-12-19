@@ -218,6 +218,7 @@ export class IssuesController {
     if (!['comment', 'capture_added'].includes(dto.activityType)) {
       throw new BadRequestException({ code: 'ACTIVITY_TYPE_NOT_ALLOWED', message: 'Only comments can be added by hand; workflow entries are recorded automatically.' });
     }
+    await this.svc.assertOpenForHandEntries(u.companyId, pid, id, 'comment');
     return { data: await this.svc.addActivity(u.companyId, pid, id, u.id, dto), error: null };
   }
 
@@ -229,6 +230,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() body: AddCaptureToIssueDto,
   ) {
+    await this.svc.assertOpenForHandEntries(u.companyId, pid, id, 'evidence');
     return { data: await this.svc.addCapture(u.companyId, pid, id, u.id, body.captureId, body.isPrimary, body.caption), error: null };
   }
 
@@ -330,6 +332,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() dto: AddIssueAttachmentDto,
   ) {
+    await this.svc.assertOpenForHandEntries(u.companyId, pid, id, 'comment');
     return { data: await this.svc.addAttachment(u.companyId, pid, id, u.id, dto), error: null };
   }
 }

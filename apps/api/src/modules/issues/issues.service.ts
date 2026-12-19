@@ -65,6 +65,13 @@ function closedIssueError() {
   });
 }
 
+function readOnlyIssueError() {
+  return new BadRequestException({
+    code: 'ISSUE_READ_ONLY',
+    message: 'This issue is verified and closed, so its record is read-only. Raise a new issue if the problem comes back.',
+  });
+}
+
 @Injectable()
 export class IssuesService {
   private readonly logger = new Logger(IssuesService.name);
@@ -518,6 +525,10 @@ export class IssuesService {
     if (isClosedIssueStatus(existing.status)) {
       if (dto.status && dto.status !== existing.status) throw closedIssueError();
       if (dto.assignedTo && dto.assignedTo !== existing.assignedTo) throw closedIssueError();
+      // The screen says "read-only" for a finished issue (user test 19 Dec
+      // 2026: Save, Delete, comment and attach were all still live), so no
+      // field may change either.
+      throw readOnlyIssueError();
     }
 
     // The workflow statuses are driven by what people actually do (opening, submitting, verifying), never picked
@@ -663,6 +674,7 @@ export class IssuesService {
   // ── Delete ────────────────────────────────────────────────────────────────
   async delete(companyId: string, projectId: string, issueId: string, userId: string, userRole: string) {
     const issue = await this.findOne(companyId, projectId, issueId);
+    if (isClosedIssueStatus(issue.status)) throw readOnlyIssueError();
     // Only creator or admin can delete. Weight-based, not a hardcoded role
     // array: see the identical reasoning on isPermittedApprover below (F5)
     // — a literal ['company_admin','engineering_manager'] list silently
@@ -672,7 +684,12 @@ export class IssuesService {
     if (issue.createdBy !== userId && weight < COMPANY_ROLE_WEIGHT.engineering_manager) {
       throw new ForbiddenException('Only the issue creator or an administrator can delete an issue.');
     }
-    const result = await this.db.withTenant(companyId, sql => sql`DELETE FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`);
+    const result = await this.db.withTenant(companyId, async (sql) => {
+      const deleted = await sql`DELETE FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`;
+      // Nobody's Saved items keeps a link to an issue that no longer exists.
+      if (deleted.count > 0) await sql`DELETE FROM saved_items WHERE item_type = 'issue' AND item_id = ${issueId} AND company_id = ${companyId}`;
+      return deleted;
+    });
     if (result.count === 0) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
@@ -729,6 +746,15 @@ export class IssuesService {
   // reassignment-notification pattern. Only 'comment' triggers this: the
   // other activity types (status_change, forward, etc.) already notify
   // through their own dedicated code paths where relevant.
+  // Comments, files and evidence added by hand (the controller's routes). A
+  // closed issue takes none of them; a resolved one takes only evidence,
+  // which the manager who signs it off may still need to attach before
+  // closing it (IssuesService.close() requires one).
+  async assertOpenForHandEntries(companyId: string, projectId: string, issueId: string, kind: 'comment' | 'evidence'): Promise<void> {
+    const issue = await this.findOne(companyId, projectId, issueId);
+    if (issue.status === 'closed' || (kind === 'comment' && issue.status === 'resolved')) throw readOnlyIssueError();
+  }
+
   async addActivity(companyId: string, projectId: string, issueId: string, userId: string, dto: AddActivityDto) {
     await this.assertIssueInProject(companyId, projectId, issueId);
     const { activity, issue } = await this.db.withTenant(companyId, async (sql) => {
