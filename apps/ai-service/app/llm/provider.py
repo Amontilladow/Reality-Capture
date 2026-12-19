@@ -3,28 +3,37 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+
+class LLMProviderError(Exception):
+    """Every configured LLM provider failed. Carries the CONFIGURED
+    provider's own error (e.g. Anthropic's "credit balance is too low")
+    rather than the last local fallback's connection error, so apps/api can
+    tell people why AI is paused (user test 19 Dec 2026)."""
+
+
 async def llm_complete(prompt: str, system: str = "You are a helpful construction AI assistant.", max_tokens: int = 1024, provider: str = None) -> str:
     p = provider or settings.default_llm_provider
     last_error: Exception | None = None
+    primary_error: Exception | None = None
 
     if p == "anthropic" and settings.anthropic_api_key:
         try:
             return await _anthropic(prompt, system, max_tokens)
         except Exception as e:
             logger.warning(f"LLM provider 'anthropic' failed, falling back: {e}")
-            last_error = e
+            last_error = primary_error = e
     elif p == "openai" and settings.openai_api_key:
         try:
             return await _openai(prompt, system, max_tokens)
         except Exception as e:
             logger.warning(f"LLM provider 'openai' failed, falling back: {e}")
-            last_error = e
+            last_error = primary_error = e
     elif p == "custom_openai_compatible" and settings.custom_openai_compatible_api_key:
         try:
             return await _custom_openai_compatible(prompt, system, max_tokens)
         except Exception as e:
             logger.warning(f"LLM provider 'custom_openai_compatible' failed, falling back: {e}")
-            last_error = e
+            last_error = primary_error = e
 
     try:
         return await _omniroute(prompt, system, max_tokens)
@@ -38,7 +47,7 @@ async def llm_complete(prompt: str, system: str = "You are a helpful constructio
         logger.error(f"LLM provider 'ollama' failed; no providers left: {e}")
         last_error = e
 
-    raise last_error
+    raise LLMProviderError(str(primary_error or last_error)) from (primary_error or last_error)
 
 async def _anthropic(prompt, system, max_tokens):
     import anthropic

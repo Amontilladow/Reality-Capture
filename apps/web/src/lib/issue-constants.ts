@@ -398,10 +398,37 @@ export function isIssueManager(role: CompanyRole | undefined): boolean {
   return Boolean(role && COMPANY_ROLE_WEIGHT[role] >= COMPANY_ROLE_WEIGHT.engineering_manager);
 }
 
+// ── Deadlines are days, not instants ────────────────────────────────────
+// The form picks a date. It used to be sent as midnight UTC of that day,
+// so an issue due "today" was already overdue minutes after it was raised
+// (user test 19 Dec 2026: an automatic "past its deadline" warning three
+// minutes after creation). A deadline now means the END of the chosen day
+// in the person's own time zone, and an older deadline stored as exactly
+// midnight UTC is read as the end of that day too.
+export function deadlineFromDateInput(date: string): string {
+  // "YYYY-MM-DD" + a local time is parsed as local time by every browser.
+  return new Date(`${date}T23:59:59`).toISOString();
+}
+
+export function deadlineInputValue(deadline?: string | null): string {
+  if (!deadline) return '';
+  const d = new Date(deadlineInstant(deadline));
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+export function deadlineInstant(deadline: string): number {
+  const at = new Date(deadline).getTime();
+  // Legacy date-only deadline (exactly 00:00:00.000 UTC): due by the end of that day.
+  return at % DAY_MS === 0 ? at + DAY_MS - 1000 : at;
+}
+
 export function isOverdue(deadline: string | undefined, status: IssueStatus): boolean {
   if (!deadline) return false;
-  if (status === 'closed' || status === 'void') return false;
-  return new Date(deadline).getTime() < Date.now();
+  if (status === 'resolved' || status === 'closed' || status === 'void') return false;
+  return deadlineInstant(deadline) < Date.now();
 }
 
 export function formatDeadline(deadline?: string): string {
@@ -436,6 +463,11 @@ export const TIMER_BADGE_CLASS: Record<DeadlineTimerState, string> = {
 };
 
 export function getDeadlineTimer(deadline: string | undefined, status: IssueStatus): DeadlineTimer {
+  // A resolved issue is finished work too: it never shows as overdue
+  // (user test 19 Dec: resolved issues showed red "Overdue 3d").
+  if (status === 'resolved') {
+    return { state: 'closed', label: 'Resolved' };
+  }
   if (status === 'closed' || status === 'void') {
     return { state: 'closed', label: 'Closed' };
   }
@@ -443,7 +475,7 @@ export function getDeadlineTimer(deadline: string | undefined, status: IssueStat
     return { state: 'ok', label: 'No deadline' };
   }
 
-  const diffMs = new Date(deadline).getTime() - Date.now();
+  const diffMs = deadlineInstant(deadline) - Date.now();
   const diffHoursAbs = Math.abs(diffMs) / (1000 * 60 * 60);
   const days = Math.floor(diffHoursAbs / 24);
   const hours = Math.floor(diffHoursAbs % 24);
@@ -460,4 +492,12 @@ export function getDeadlineTimer(deadline: string | undefined, status: IssueStat
   }
 
   return { state: 'ok', label: `${days}d ${hours}h` };
+}
+
+// Automatic warnings are stored against the issue's creator (the activity
+// table needs a real user), but the system sent them, not that person
+// (user test 19 Dec: warnings read as sent by the creator).
+export function activityActor(type: string, performedByName?: string | null): string {
+  if (type === 'auto_warning') return 'M4OS';
+  return performedByName ?? 'Someone';
 }

@@ -17,7 +17,7 @@ import { getAssignableMembers } from '../../lib/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
-  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
+  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, activityActor,
 } from '../../lib/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
@@ -658,7 +658,7 @@ export function IssueDetail({
               {(activitiesQuery.data ?? []).map((a) => (
                 <div key={a.id} className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-sm">
                   <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
-                    <span className="font-medium text-ink-300">{a.performedByName ?? 'Someone'}</span>
+                    <span className="font-medium text-ink-300">{activityActor(a.activityType, a.performedByName)}</span>
                     <span>{activityLabel(a.activityType, a.fromValue, a.toValue)}</span>
                     <span className="ml-auto">{formatDateTime(a.createdAt)}</span>
                   </div>

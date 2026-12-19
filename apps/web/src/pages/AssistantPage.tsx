@@ -94,7 +94,12 @@ export default function AssistantPage() {
       setError('');
       quotaQuery.refetch();
     },
-    onError: (err) => setError(apiErrorMessage(err)),
+    onError: (err) => {
+      setError(apiErrorMessage(err));
+      // The failed request is not counted against today's limit any more;
+      // refresh the counter so it shows that.
+      quotaQuery.refetch();
+    },
   });
 
   useEffect(() => {
@@ -141,7 +146,7 @@ export default function AssistantPage() {
                 {quota.dailyUsed} / {quota.dailyLimit} requests today
               </span>
             )}
-            {(messages.length > 0 || askMutation.isPending) && (
+            {(messages.length > 0 || askMutation.isPending || askMutation.isError) && (
               <button type="button" className="btn-secondary !px-4 !py-2" onClick={handleNewChat}>
                 New chat
               </button>
@@ -179,6 +184,18 @@ export default function AssistantPage() {
               )}
             </div>
           ))}
+
+          {askMutation.isError && typeof askMutation.variables === 'string' && (
+            // The question that could not be answered stays on screen with
+            // the reason under it (user test 19 Dec: it vanished on error).
+            // It is still in the box below, ready to send again.
+            <div className="flex justify-end">
+              <div className="max-w-[75%] rounded-md px-4 py-2 text-sm bg-signal/60 text-base-950" data-testid="assistant-failed-question">
+                <p className="whitespace-pre-wrap">{askMutation.variables}</p>
+                <p className="text-xs mt-1 opacity-80">Not answered</p>
+              </div>
+            </div>
+          )}
 
           {askMutation.isPending && (
             <>

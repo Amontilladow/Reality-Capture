@@ -12,7 +12,7 @@ import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/B
 import {
   ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_PRIORITIES, PRIORITY_LABELS,
   ISSUE_DISCIPLINES, DISCIPLINE_LABELS, ISSUE_CATEGORIES, CATEGORY_LABELS,
-  PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS,
+  PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS, deadlineFromDateInput, deadlineInputValue,
 } from '../../lib/issue-constants';
 import { apiErrorMessage } from '../../lib/api';
 import { useToastStore } from '../../store/toast.store';
@@ -89,7 +89,7 @@ export function IssueFormModal({
       levelId: issue?.levelId ?? '',
       locationId: issue?.locationId ?? '',
     });
-    setDeadline((issue?.deadline ?? d?.deadline)?.slice(0, 10) ?? '');
+    setDeadline(deadlineInputValue(issue?.deadline ?? d?.deadline));
     setError('');
     setPhotos((prev) => {
       prev.forEach((p) => URL.revokeObjectURL(p.previewUrl));
@@ -104,7 +104,7 @@ export function IssueFormModal({
       if (!title.trim()) throw new Error('Title is required.');
       if (!discipline) throw new Error('Discipline is required.');
       if (!deadline) throw new Error('Deadline is required.');
-      const deadlineIso = new Date(deadline).toISOString();
+      const deadlineIso = deadlineFromDateInput(deadline);
       if (isEdit && issue) {
         return updateIssue(projectId, issue.id, {
           title: title.trim(),
