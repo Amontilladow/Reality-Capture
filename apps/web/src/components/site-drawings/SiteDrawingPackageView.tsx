@@ -48,7 +48,11 @@ export function SiteDrawingPackageView({
   const clearSelection = useCallback(() => { setSelDrawings(new Set()); setSelPackages(new Set()); }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => setFilters((f) => ({ ...f, search: searchInput })), 300);
+    // Keep the same filters object when the search text hasn't changed: a new
+    // one 300 ms after the page opens changed every query key, reloaded the
+    // packages and closed a package someone had just opened (it then stayed on
+    // "Loading drawings…").
+    const t = setTimeout(() => setFilters((f) => ((f.search ?? '') === searchInput ? f : { ...f, search: searchInput })), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
   useEffect(() => { setPage(1); }, [filters]);
