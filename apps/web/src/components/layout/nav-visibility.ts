@@ -1,7 +1,7 @@
 import type { Animation } from 'react-useanimations';
 
 type NavIcon = (props: { className?: string }) => JSX.Element;
-export interface NavItem { anim?: Animation; to: string; /** Absolute path outside the base path (e.g. /mail). */ href?: string; label: string; icon: NavIcon; end?: boolean }
+export interface NavItem { anim?: Animation; to: string; /** Absolute path outside the base path (e.g. /mail). */ href?: string; label: string; icon: NavIcon; end?: boolean; /** Other absolute paths that light this row too (Inbox: /mail). */ alsoActive?: string[] }
 export interface NavGroup { anim?: Animation; id: string; heading?: string; icon?: NavIcon; items: NavItem[] }
 
 // Navigation visibility for owner-only areas. This is presentation only: the API re-authorises every request
@@ -27,11 +27,15 @@ export function withoutSuperAdminOnlyItems(groups: NavGroup[], isSuperAdmin: boo
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !SUPER_ADMIN_ONLY_NAV.has(i.to)) }));
 }
 
-// Adds Mail to the Team & messages group, right after Messages, while the
-// Mail Centre is enabled (the API answers 404 otherwise).
-export function withMail(groups: NavGroup[], enabled: boolean, mail: NavItem): NavGroup[] {
-  if (!enabled) return groups;
-  return groups.map((g) => (g.id === 'team' ? { ...g, items: [g.items[0], mail, ...g.items.slice(1)] } : g));
+// Whether a sidebar row is the current page. One row can stand for more than
+// one page: Inbox covers team messages and email (user test 19 Dec 2026:
+// "one inbox for Mail and Messages").
+export function isNavItemActive(pathname: string, basePath: string, item: NavItem): boolean {
+  const path = pathname.replace(/\/+$/, '');
+  const target = item.href ?? (item.to ? `${basePath}/${item.to}` : basePath);
+  const matches = (t: string) => path === t || path.startsWith(`${t}/`);
+  if (item.end ? path === target : matches(target)) return true;
+  return (item.alsoActive ?? []).some(matches);
 }
 
 // Every destination appears once in a sidebar (user test 19 Dec 2026: Share

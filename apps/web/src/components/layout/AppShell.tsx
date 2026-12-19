@@ -22,8 +22,7 @@ import { logout as apiLogout } from '../../lib/auth.api';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
-import { getMailStatus } from '../../lib/mail.api';
-import { applyOwnerNav, withMail, withoutSuperAdminOnlyItems } from './nav-visibility';
+import { applyOwnerNav, isNavItemActive, withoutSuperAdminOnlyItems } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
@@ -47,6 +46,8 @@ interface NavItem {
   label: string;
   icon: (props: { className?: string }) => JSX.Element;
   end?: boolean;
+  /** Other absolute paths that light this row too (Inbox: /mail). */
+  alsoActive?: string[];
 }
 // A group with a heading is a section: one row (its icon and heading) that
 // opens to show its pages on a tree line. A group without one lists its
@@ -63,7 +64,6 @@ interface NavGroup {
 // M4OS Share. Signed-in people open it inside the app (/projects/share),
 // with this sidebar; recipients of a link still use the public /share page.
 const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: 'Share files', icon: IconShare };
-const MAIL_NAV_ITEM: NavItem = { to: 'mail', href: '/mail', label: 'Mail', icon: IconMail };
 
 // One sidebar, grouped by job, the same inside a project and outside one
 // (user test 19 Dec 2026: items listed twice, and Mail, Messages and
@@ -75,7 +75,9 @@ const TEAM_GROUP: NavGroup = {
   icon: IconMail,
   anim: aMessage,
   items: [
-    { to: 'messages', href: '/projects/messages', label: 'Messages', icon: IconMail },
+    // One inbox: team messages and email open from this one row, with a
+    // switch at the top of the page (user test 19 Dec 2026).
+    { to: 'messages', href: '/projects/messages', label: 'Inbox', icon: IconMail, alsoActive: ['/mail'] },
     { to: 'workforce', href: '/projects/workforce', label: 'Workforce', icon: IconGauge },
   ],
 };
@@ -290,12 +292,10 @@ export function AppShell() {
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const ownerStatus = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
   // Mail Centre: the link appears only while the API reports the feature as enabled (it answers 404 otherwise).
-  const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
-  const mailEnabled = Boolean(mailStatus.data?.enabled);
   const effectiveProjectNavGroups = isSubcontractor
     ? SUBCONTRACTOR_NAV_GROUPS
-    : withoutSuperAdminOnlyItems(applyOwnerNav(withMail(PROJECT_NAV_GROUPS, mailEnabled, MAIL_NAV_ITEM), ownerStatus.data, OWNER_GROUP), isSuperAdmin);
-  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(withMail(NAV_GROUPS, mailEnabled, MAIL_NAV_ITEM), ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+    : withoutSuperAdminOnlyItems(applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
@@ -579,11 +579,7 @@ const useNavOpenStore = create<{ open: Set<string>; set: (id: string, isOpen: bo
   },
 }));
 
-function isItemActive(pathname: string, basePath: string, item: NavItem): boolean {
-  const target = item.href ?? (item.to ? `${basePath}/${item.to}` : basePath);
-  const path = pathname.replace(/\/+$/, '');
-  return item.end ? path === target : path === target || path.startsWith(`${target}/`);
-}
+const isItemActive = isNavItemActive;
 
 // Top-level rows put their icon in a glass tile; a section is a row that
 // opens to show its pages on a tree line. The current page is a glossy

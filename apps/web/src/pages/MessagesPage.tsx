@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { InboxSwitch } from '../components/layout/InboxSwitch';
 import { Modal } from '../components/ui/Modal';
 import {
   listInbox, listSent, getThread, sendMessage, replyToThread, markThreadRead,
@@ -101,7 +102,7 @@ export default function MessagesPage() {
     return (
       <>
         <PageHeader
-          eyebrow="Messages"
+          eyebrow="Inbox · Team messages"
           title={messages[0]?.subject ?? 'Thread'}
           actions={
             <button onClick={closeThread} className="btn-ghost ">
@@ -157,12 +158,15 @@ export default function MessagesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Company-wide"
-        title="Messages"
+        eyebrow="Team messages"
+        title="Inbox"
         actions={
-          <button onClick={() => setComposeOpen(true)} className="btn-primary">
-            + Compose
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <InboxSwitch />
+            <button onClick={() => setComposeOpen(true)} className="btn-primary">
+              + Compose
+            </button>
+          </div>
         }
       />
 

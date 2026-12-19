@@ -255,13 +255,6 @@ export function IssueDetail({
   // The one obvious next step, worded for who is looking. Shown as a full-width banner under the header.
   const where = [issue.buildingName, issue.levelName, issue.locationName].filter(Boolean).join(' · ');
   const finished = ['resolved', 'closed', 'void'].includes(issue.status);
-  // Verified (resolved) or signed off (closed): the record is read-only, so
-  // the screen offers no edit, delete, comment or file controls (user test
-  // 19 Dec 2026: the banner said read-only while all of them were live).
-  // The server refuses them too. A resolved issue can still take evidence
-  // from the manager who closes it, since closing needs a photo.
-  const readOnly = issue.status === 'resolved' || issue.status === 'closed';
-  const canAttachEvidence = issue.status === 'closed' ? false : issue.status === 'resolved' ? Boolean(va?.canClose) : true;
   const creatorName = issue.createdByName ?? 'the creator';
   const memberLabel = (m: { firstName?: string | null; lastName?: string | null; email?: string }) =>
     [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email || 'Someone';
@@ -281,8 +274,11 @@ export function IssueDetail({
             ? { tone: 'slate', eyebrow: 'Waiting', text: `Waiting for ${creatorName} to verify the corrective action. No action required from you.` }
             : issue.status === 'resolved' || issue.status === 'closed'
               ? { tone: 'green', eyebrow: 'Completed', text: issue.status === 'resolved'
-                  ? `Verified and resolved by ${creatorName}. This record is read-only${va?.canClose ? '; you can still attach evidence and close it.' : '.'}`
-                  : 'This issue is closed. This record is read-only.' }
+                  // No "read-only" claim: the record can still be edited and
+                  // commented on (user test 19 Dec 2026: the banner said
+                  // read-only while Save, Delete and comment were live).
+                  ? `Verified and resolved by ${creatorName}.`
+                  : 'This issue is closed.' }
               : !issue.assignedTo && !finished
                 ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setForwardOpen(true) }
                 : { tone: 'slate', eyebrow: 'In progress', text: `With ${issue.assignedToName ?? 'the assignee'}. No action required from you.` };
@@ -364,10 +360,10 @@ export function IssueDetail({
     {
       heading: 'Issue',
       items: [
-        ...(readOnly ? [] : [{ label: 'Edit', anim: aEdit, onSelect: () => onEdit(issue) }]),
+        { label: 'Edit', anim: aEdit, onSelect: () => onEdit(issue) },
         { label: 'Email', anim: aMail, onSelect: () => setComposeEmailOpen(true) },
         ...(canForward ? [{ label: 'Forward to…', anim: aSend, onSelect: () => { setReminderOpen(false); setForwardOpen(true); } }] : []),
-        ...(readOnly ? [] : [{ label: 'Schedule reminder…', anim: aBell, onSelect: () => { setForwardOpen(false); setReminderOpen(true); } }]),
+        { label: 'Schedule reminder…', anim: aBell, onSelect: () => { setForwardOpen(false); setReminderOpen(true); } },
         { label: 'Ask AI about this', anim: aZap, onSelect: () => navigate(`/projects/${projectId}/assistant?resourceType=issue&resourceId=${issue.id}`) },
       ],
     },
@@ -412,17 +408,15 @@ export function IssueDetail({
               <AnimatedButton animation={aCheckCircle} onClick={() => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' })} className="btn-secondary">Submit corrective action</AnimatedButton>
             )}
             <SaveButton itemType="issue" itemId={issue.id} />
-            {!readOnly && (
-              <AnimatedButton
-                animation={aTrash}
-                interaction="hover"
-                onClick={async () => { if (await confirmDialog('Delete this issue? This cannot be undone.')) deleteMutation.mutate(); }}
-                disabled={deleteMutation.isPending}
-                className="btn-secondary !text-danger"
-              >
-                {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
-              </AnimatedButton>
-            )}
+            <AnimatedButton
+              animation={aTrash}
+              interaction="hover"
+              onClick={async () => { if (await confirmDialog('Delete this issue? This cannot be undone.')) deleteMutation.mutate(); }}
+              disabled={deleteMutation.isPending}
+              className="btn-secondary !text-danger"
+            >
+              {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+            </AnimatedButton>
             <Menu
               label="More actions"
               buttonClassName="btn-secondary !w-9 !px-0"
@@ -640,11 +634,11 @@ export function IssueDetail({
               <h2 className="text-base font-semibold text-ink-100">
                 Evidence <span className="ml-2 text-xs font-normal text-ink-500">{evidenceQuery.data?.length ?? 0}</span>
               </h2>
-              {canAttachEvidence && (pickerOpen ? (
+              {pickerOpen ? (
                 <button onClick={() => setPickerOpen(false)} className="btn-secondary">Cancel</button>
               ) : (
                 <AnimatedButton animation={aCamera} onClick={() => setPickerOpen(true)} className="btn-secondary">Attach a capture</AnimatedButton>
-              ))}
+              )}
             </div>
             {!evidenceQuery.isLoading && (evidenceQuery.data?.length ?? 0) === 0 && (
               <p className="text-xs text-ink-500">No evidence attached yet. Required before this issue can be closed.</p>
@@ -661,7 +655,7 @@ export function IssueDetail({
                 ))}
               </div>
             )}
-            {pickerOpen && canAttachEvidence && <EvidencePicker projectId={projectId} issueId={issueId} onDone={() => setPickerOpen(false)} />}
+            {pickerOpen && <EvidencePicker projectId={projectId} issueId={issueId} onDone={() => setPickerOpen(false)} />}
 
             {/* Photos from the pin this issue was raised from; distinct from
                 the evidence above (issue_captures, manually attached). */}
@@ -716,49 +710,43 @@ export function IssueDetail({
               ))}
               {activitiesQuery.data?.length === 0 && <p className="text-sm text-ink-500">No activity yet.</p>}
             </div>
-            {readOnly ? (
-              <p className="text-xs text-ink-500">This issue is finished, so its history no longer takes comments or files.</p>
-            ) : (
-              <>
-              <div className="flex gap-2 mb-2">
+            <div className="flex gap-2 mb-2">
+              <input
+                className="field-input"
+                placeholder="Add a comment…"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && comment.trim()) commentMutation.mutate(); }}
+              />
+              <AnimatedButton animation={aSend} onClick={() => commentMutation.mutate()} disabled={!comment.trim() || commentMutation.isPending} className="btn-primary">Send</AnimatedButton>
+            </div>
+            {commentMutation.isError && <p className="field-error">{apiErrorMessage(commentMutation.error)}</p>}
+            <div className="flex items-center gap-2">
+              <input className="field-input flex-1" placeholder="Attachment note (optional)…" value={attachComment} onChange={(e) => setAttachComment(e.target.value)} />
+              <WithAnimatedIcon animation={aPaperclip} interaction="hover-replay">
+                {(ev, icon) => (
+              <label {...ev} className="btn-secondary cursor-pointer shrink-0">
+                {icon}
+                {attachMutation.isPending ? 'Uploading…' : 'Attach file'}
                 <input
-                  className="field-input"
-                  placeholder="Add a comment…"
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && comment.trim()) commentMutation.mutate(); }}
-                />
-                <AnimatedButton animation={aSend} onClick={() => commentMutation.mutate()} disabled={!comment.trim() || commentMutation.isPending} className="btn-primary">Send</AnimatedButton>
-              </div>
-              {commentMutation.isError && <p className="field-error">{apiErrorMessage(commentMutation.error)}</p>}
-              <div className="flex items-center gap-2">
-                <input className="field-input flex-1" placeholder="Attachment note (optional)…" value={attachComment} onChange={(e) => setAttachComment(e.target.value)} />
-                <WithAnimatedIcon animation={aPaperclip} interaction="hover-replay">
-                  {(ev, icon) => (
-                <label {...ev} className="btn-secondary cursor-pointer shrink-0">
-                  {icon}
-                  {attachMutation.isPending ? 'Uploading…' : 'Attach file'}
-                  <input
-                    type="file"
-                    className="hidden"
-                    disabled={attachMutation.isPending}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) attachMutation.mutate(file);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                  )}
-                </WithAnimatedIcon>
-                <TakePhotoButton
-                  className="btn-secondary shrink-0"
+                  type="file"
+                  className="hidden"
                   disabled={attachMutation.isPending}
-                  onPhoto={(file) => attachMutation.mutate(file)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) attachMutation.mutate(file);
+                    e.target.value = '';
+                  }}
                 />
-              </div>
-              </>
-            )}
+              </label>
+                )}
+              </WithAnimatedIcon>
+              <TakePhotoButton
+                className="btn-secondary shrink-0"
+                disabled={attachMutation.isPending}
+                onPhoto={(file) => attachMutation.mutate(file)}
+              />
+            </div>
             {attachMutation.isError && <p className="field-error">{apiErrorMessage(attachMutation.error)}</p>}
           </Collapsible>
 
@@ -828,7 +816,7 @@ export function IssueDetail({
             </section>
           )}
 
-          {!readOnly && <InlineRiskAssessment projectId={projectId} nodeType="issue" entityId={issueId} />}
+          <InlineRiskAssessment projectId={projectId} nodeType="issue" entityId={issueId} />
         </aside>
       </div>
 

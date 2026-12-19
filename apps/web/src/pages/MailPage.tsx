@@ -3,6 +3,7 @@ import { decodeHtmlEntities } from '../lib/html-entities';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { InboxSwitch } from '../components/layout/InboxSwitch';
 import { Alert } from '../components/ui/Alert';
 import { MailBody } from '../components/mail/MailBody';
 import { ComposeModal, type ComposeSeed } from '../components/mail/ComposeModal';
@@ -77,7 +78,7 @@ export default function MailPage() {
 
   if (status.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
   if (!status.data?.enabled) {
-    return (<><PageHeader title="Mail Centre" /><div className="p-6"><Alert tone="info">Mail Centre is not enabled for this workspace yet.</Alert></div></>);
+    return (<><PageHeader eyebrow="Email" title="Inbox" /><div className="p-6"><Alert tone="info">Mail Centre is not enabled for this workspace yet.</Alert></div></>);
   }
 
   const needsReconnect = account?.status === 'authorization_required' || (folders.error as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error?.code === 'MAIL_AUTHORIZATION_REQUIRED';
@@ -85,8 +86,8 @@ export default function MailPage() {
 
   return (
     <div className="flex flex-col h-[calc(100dvh-3.5rem)] md:h-screen">
-      <PageHeader title="Mail Centre" subtitle={account ? account.email : 'Your email accounts, in one place'}
-        actions={<button type="button" className="btn-primary" onClick={() => startCompose('new')} disabled={!account || needsReconnect}>Compose</button>} />
+      <PageHeader eyebrow="Email" title="Inbox" subtitle={account ? account.email : 'Your email accounts, in one place'}
+        actions={<div className="flex flex-wrap items-center gap-2"><InboxSwitch /><button type="button" className="btn-primary" onClick={() => startCompose('new')} disabled={!account || needsReconnect}>Compose</button></div>} />
       {notice && <div className="px-4 sm:px-6 pt-4"><Alert tone={notice.tone}>{notice.text} <button type="button" className="underline ml-2" onClick={() => setNotice(null)}>Dismiss</button></Alert></div>}
 
       {!accounts.isLoading && !accounts.data?.length ? (
