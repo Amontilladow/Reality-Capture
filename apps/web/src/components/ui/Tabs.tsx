@@ -36,7 +36,7 @@ export function Tabs({
   }
 
   return (
-    <div role="tablist" className="flex items-center gap-2 border-b border-base-600">
+    <div role="tablist" className="chip-row items-center border-b border-base-600">
       {items.map((item, i) => {
         const selected = item.key === active;
         return (

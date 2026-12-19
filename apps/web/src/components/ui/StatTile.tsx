@@ -18,7 +18,9 @@ export function StatTile({
   tone?: 'danger' | 'warn' | 'ok' | 'teal' | 'orange';
   size?: 'sm' | 'lg';
 }) {
-  const active = tone !== undefined && value > 0;
+  // Number(): counts can arrive from the API as strings.
+  const n = Number(value) || 0;
+  const active = tone !== undefined && n > 0;
   const toneClasses: Record<'danger' | 'warn' | 'ok' | 'teal' | 'orange', { text: string; dot: string }> = {
     danger: { text: 'text-danger', dot: 'bg-danger' },
     warn: { text: 'text-warn', dot: 'bg-warn' },
@@ -28,13 +30,13 @@ export function StatTile({
   };
   const resolved = active ? toneClasses[tone] : { text: 'text-ink-100', dot: '' };
   return (
-    <div className={`panel text-left ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
+    <div className={`panel text-left min-w-0 ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
       <div className="flex items-center gap-2 text-xs font-medium text-ink-500">
         {resolved.dot && <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${resolved.dot}`} />}
-        <span className="truncate">{label}</span>
+        <span className="truncate whitespace-nowrap" title={label}>{label}</span>
       </div>
       <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-light tabular-nums tracking-tight ${resolved.text}`}>
-        {value.toLocaleString()}
+        {n.toLocaleString()}
       </div>
     </div>
   );

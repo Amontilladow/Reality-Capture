@@ -234,7 +234,7 @@ export default function ProgressReportPage() {
               <p className="text-base text-ink-100 leading-relaxed font-medium">{progressConclusion(report)}</p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="stat-grid">
               <StatTile label="Captures" value={report.captureCount} />
               <StatTile label="New issues" value={report.newIssues.length} />
               <StatTile label="Closed issues" value={report.closedIssues.length} />

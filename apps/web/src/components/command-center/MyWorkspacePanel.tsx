@@ -33,7 +33,7 @@ export function MyWorkspacePanel({ projectId, hour12 }: { projectId?: string; ho
         <h2 id="workspace-title" className="text-base font-semibold text-ink-100">My workspace</h2>
         <Link to={tasksHref} className="text-xs font-medium text-blueprint hover:text-blueprint-hover">All my tasks</Link>
       </div>
-      <div role="tablist" aria-label="My workspace" className="flex gap-2 px-6 pb-4 overflow-x-auto">
+      <div role="tablist" aria-label="My workspace" className="chip-row px-6 pb-4">
         {TABS.map((t) => {
           const n = data?.[t.key]?.length ?? 0;
           const on = active === t.key;

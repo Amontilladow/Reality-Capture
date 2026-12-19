@@ -376,7 +376,7 @@ export default function IssuesPage() {
         }
       />
 
-      <div className="px-6 pt-4 flex items-center gap-2 border-b border-base-600">
+      <div className="px-6 pt-4 chip-row items-center border-b border-base-600">
         <TabButton active={tab === 'issues'} onClick={() => setTab('issues')}>Issues</TabButton>
         {isManager && <TabButton active={tab === 'dashboard'} onClick={() => setTab('dashboard')}>Dashboard</TabButton>}
         <TabButton active={tab === 'reminders'} onClick={() => setTab('reminders')}>Reminders</TabButton>
@@ -384,7 +384,7 @@ export default function IssuesPage() {
 
       {tab === 'issues' && (
         <div className="p-6 space-y-4">
-          <div role="group" aria-label="Issue views" className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Issue views" className="chip-row items-center">
             {views.map((v) => (
               <button
                 key={v.key}
@@ -761,7 +761,12 @@ export function IssueDashboard({
   const kpis = useMemo(() => computeUserKpis(dashboardIssues), [dashboardIssues]);
   // Verified (resolved) and signed-off (closed) issues are both finished work
   // (user test 19 Dec 2026: "Completion 0%" with 2 of 2 issues resolved).
-  const completion = summary && summary.total > 0 ? Math.round(((summary.resolved + summary.closed) / summary.total) * 100) : 0;
+  // Number(): counts used to arrive as strings, so "2" + "0" read as 20 and
+  // showed "Completion 1000%" (user test 19 Dec 2026). Capped at 100.
+  const num = (v: unknown) => Number(v ?? 0) || 0;
+  const completion = summary && num(summary.total) > 0
+    ? Math.min(100, Math.round(((num(summary.resolved) + num(summary.closed)) / num(summary.total)) * 100))
+    : 0;
 
   const [warnedUserId, setWarnedUserId] = useState<string | null>(null);
   const warnMutation = useMutation({
@@ -813,14 +818,25 @@ export function IssueDashboard({
 
       {/* Stat tiles */}
       {summary && (
-        <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-          <StatTile label="Critical" value={summary.critical} tone="danger" onClick={() => {}} />
-          <StatTile label="Open" value={summary.open} onClick={() => {}} />
-          <StatTile label="In progress" value={summary.inProgress} onClick={() => {}} />
-          <StatTile label="Resolved" value={summary.resolved} onClick={() => {}} />
-          <StatTile label="Overdue" value={summary.overdue} tone="danger" onClick={() => {}} />
-          <StatTile label="Closed" value={summary.closed} onClick={() => {}} />
-          <StatTile label="Completion" value={completion} suffix="%" onClick={() => {}} />
+        // Six counts in an even grid (3 across on a phone, 6 on a wide screen)
+        // and Completion as one full-width bar, so no tile sits alone and no
+        // label wraps (user test 19 Dec 2026).
+        <div className="space-y-2">
+          <div className="stat-grid">
+            <StatTile label="Critical" value={summary.critical} tone="danger" />
+            <StatTile label="Open" value={summary.open} />
+            <StatTile label="In progress" value={summary.inProgress} />
+            <StatTile label="Overdue" value={summary.overdue} tone="danger" />
+            <StatTile label="Resolved" value={summary.resolved} />
+            <StatTile label="Closed" value={summary.closed} />
+          </div>
+          <div className="panel px-4 py-2 flex items-center gap-4" data-testid="completion">
+            <span className="text-xs font-medium text-ink-500 whitespace-nowrap">Completion</span>
+            <div className="flex-1 h-2 rounded-full bg-base-700 overflow-hidden" role="progressbar" aria-label="Completion" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full bg-ok" style={{ width: `${completion}%` }} />
+            </div>
+            <span className="text-sm font-semibold tabular-nums text-ink-100">{completion}%</span>
+          </div>
         </div>
       )}
 
@@ -1059,14 +1075,13 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 }
 
 // The manager Dashboard tab's stat tiles.
-function StatTile({ label, value, onClick, tone, suffix }: { label: string; value: number; onClick: () => void; tone?: 'danger'; suffix?: string }) {
+function StatTile({ label, value, tone }: { label: string; value: number; tone?: 'danger' }) {
+  const n = Number(value) || 0;
   return (
-    <button onClick={onClick} className="panel p-4 text-left hover:border-blueprint transition-colors">
-      <div className="text-xs text-ink-500 mb-0 font-medium">{label}</div>
-      <div className={`text-xl font-semibold tabular-nums ${tone === 'danger' && value > 0 ? 'text-danger' : 'text-ink-100'}`}>
-        {value}{suffix}
-      </div>
-    </button>
+    <div className="panel px-4 py-2 min-w-0">
+      <div className="text-xs text-ink-500 font-medium whitespace-nowrap truncate">{label}</div>
+      <div className={`text-xl font-semibold tabular-nums ${tone === 'danger' && n > 0 ? 'text-danger' : 'text-ink-100'}`}>{n}</div>
+    </div>
   );
 }
 

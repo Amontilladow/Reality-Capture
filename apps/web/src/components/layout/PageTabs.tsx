@@ -8,7 +8,7 @@ export interface PageTab { to: string; label: string; badge?: number }
 // stays short. Each tab is its own address, so links and Back still work.
 export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-2">
+    <nav aria-label={label} className="chip-row">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
@@ -52,7 +52,7 @@ export function FilterTabs<T extends string>({ label, value, onChange, tabs }: {
   label: string; value: T; onChange: (v: T) => void; tabs: Array<{ value: T; label: string; count?: number }>;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label={label} className="chip-row">
       {tabs.map((t) => (
         <button
           key={t.value}

@@ -22,6 +22,7 @@ import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
 import type { PaginationQuery } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
+import { numericCounts } from '../../common/numeric-counts';
 
 export type QaqcRecordType = 'ncr' | 'sor' | 'wir' | 'mir';
 const QAQC_RECORD_TYPES: QaqcRecordType[] = ['ncr', 'sor', 'wir', 'mir'];
@@ -561,7 +562,7 @@ export class QaqcService {
       FROM qaqc_records
       WHERE project_id = ${projectId} AND company_id = ${companyId}
     `);
-    return summary;
+    return numericCounts(summary);
   }
 
   async getKpiBreakdown(companyId: string, projectId: string) {

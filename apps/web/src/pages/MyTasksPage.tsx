@@ -107,7 +107,7 @@ export default function MyTasksPage() {
       />
       <div className="p-4 sm:p-6 space-y-4 max-w-5xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div role="tablist" aria-label="Task lists" className="flex gap-2 overflow-x-auto">
+          <div role="tablist" aria-label="Task lists" className="chip-row">
             {tabs.map((t) => (
               <button key={t.key} role="tab" aria-selected={view === t.key} type="button" onClick={() => setView(t.key)}
                 className={`shrink-0 h-10 px-4 rounded-full text-sm font-medium border ${view === t.key ? 'bg-signal text-on-signal border-transparent' : 'border-ink-100/15 text-ink-300 hover:text-ink-100'}`}>

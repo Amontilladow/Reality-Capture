@@ -46,7 +46,7 @@ export const AttentionCenter = forwardRef<HTMLElement, {
             </Listbox>
           )}
         </div>
-        <div role="tablist" aria-label="Filter by urgency" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Filter by urgency" className="chip-row">
           {(['all', 'critical', 'overdue', 'due_soon', 'pending', 'info'] as AttentionFilter[]).map((f) => {
             const n = f === 'all' ? data?.attention.total : counts?.[f];
             const active = filter === f;

@@ -164,12 +164,12 @@ export default function ProjectDetail() {
               <kbd className="hidden lg:inline text-xs text-ink-500 font-sans">Ctrl K</kbd>
             </button>
             <button type="button" onClick={() => setMembersOpen(true)} className="btn-secondary" aria-label="Project team and roles">
-              <TeamIcon /> <span>Team</span>
+              <TeamIcon /> <span className="hidden sm:inline">Team</span>
               {membersQuery.data && <span className="text-xs text-ink-500 tabular-nums" aria-label={`${membersQuery.data.length} members`}>{membersQuery.data.length}</span>}
             </button>
             <Menu
               label="More project actions"
-              buttonContent={<>More <ChevronDownIcon /></>}
+              buttonContent={<><span className="hidden sm:inline">More</span> <ChevronDownIcon /></>}
               sections={[
                 {
                   items: [
@@ -187,7 +187,7 @@ export default function ProjectDetail() {
       />
 
       <div className="p-4 sm:p-6 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
           <QuickActions
             projectId={projectId}
             projectRole={myProjectRole}

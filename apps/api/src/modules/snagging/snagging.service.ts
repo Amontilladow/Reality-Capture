@@ -14,6 +14,7 @@ import type { SnagAttachmentUploadUrlDto } from './dto/snag-attachment-upload-ur
 import type { AddSnagAttachmentDto } from './dto/add-snag-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as SNAG_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import type { PaginationQuery } from '@engineeringos/types';
+import { numericCounts } from '../../common/numeric-counts';
 
 @Injectable()
 export class SnaggingService {
@@ -278,7 +279,7 @@ export class SnaggingService {
       FROM snag_items
       WHERE project_id = ${projectId} AND company_id = ${companyId}
     `);
-    return summary;
+    return numericCounts(summary);
   }
 
   // ── Reports KPI breakdown ────────────────────────────────────────────────
