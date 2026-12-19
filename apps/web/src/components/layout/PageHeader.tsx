@@ -22,7 +22,7 @@ export function PageHeader({
   useDocumentTitle(title);
 
   const bar = (
-    <div className={`${tabs ? '' : 'border-b border-base-600/60 bg-base-950/60 backdrop-blur sticky top-0 z-10 '}px-4 sm:px-6 flex flex-col items-stretch md:flex-row md:items-center justify-between gap-2 md:gap-4 ${breadcrumbs || subtitle ? 'py-4' : 'min-h-16 py-4'}`}>
+    <div className={`${tabs ? '' : 'border-b border-base-600/60 bg-base-950/60 backdrop-blur md:sticky md:top-0 z-10 '}px-4 sm:px-6 flex flex-col items-stretch md:flex-row md:items-center justify-between gap-2 md:gap-4 ${breadcrumbs || subtitle ? 'py-4' : 'min-h-16 py-4'}`}>
       {/* Title block: breadcrumbs or a quiet eyebrow above one strong title.
           No accent bar or chip; the title's size and weight are the
           hierarchy, and the page's own content gets the color. */}
@@ -54,7 +54,7 @@ export function PageHeader({
   );
   if (!tabs) return bar;
   return (
-    <div className="border-b border-base-600/60 bg-base-950/60 backdrop-blur sticky top-0 z-10">
+    <div className="border-b border-base-600/60 bg-base-950/60 backdrop-blur md:sticky md:top-0 z-10">
       {bar}
       <div className="px-4 sm:px-6 pb-4">{tabs}</div>
     </div>

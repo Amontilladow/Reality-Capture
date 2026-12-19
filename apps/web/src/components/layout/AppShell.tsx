@@ -869,7 +869,7 @@ function IconClose({ className }: { className?: string }) {
 
 function PageLoading() {
   return (
-    <div className="p-6 space-y-4" aria-busy="true" aria-label="Loading page">
+    <div className="p-4 sm:p-6 space-y-4" aria-busy="true" aria-label="Loading page">
       <div className="h-7 w-48 rounded bg-base-700/40 motion-safe:animate-pulse" />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (

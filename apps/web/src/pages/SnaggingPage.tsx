@@ -6,6 +6,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterRow, registerDate, shortStatusCode } from '../components/ui/Register';
 import { FilterTabs } from '../components/layout/PageTabs';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
@@ -207,7 +208,7 @@ export default function SnaggingPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-4 flex-wrap">
           <Listbox aria-label="Building"
             className="field-input w-auto"
@@ -331,7 +332,34 @@ function SnagTable({
   onToggleSelect: (id: string) => void;
 }) {
   return (
-    <table className="w-full text-sm">
+    <>
+    {/* Phones: one dense register row per snag (status code, number, title,
+        due date), with the level as a small heading between groups. */}
+    <ul aria-label="Snag items" className="md:hidden divide-y divide-base-700/60">
+      {levelGroups.map((group) => (
+        <Fragment key={group.level?.id ?? '__no-level__'}>
+          {!hideLevelHeader && (
+            <li className="px-4 py-2 text-xs font-medium text-ink-500 bg-base-800/40">{group.level?.name ?? 'No level'}</li>
+          )}
+          {group.snags.map((s) => {
+            const overdue = isSnagOverdue(s.dueDate, s.status);
+            const label = SNAG_STATUS_LABELS[s.status];
+            return (
+              <RegisterRow
+                key={s.id}
+                code={shortStatusCode(label)} codeLabel={label} tone={SNAG_STATUS_TONE[s.status]}
+                number={s.snagNumber ?? '—'} title={s.title}
+                meta={{ top: overdue ? 'Overdue' : s.dueDate ? `Due ${registerDate(s.dueDate)}` : undefined, bottom: s.trade ?? s.location ?? undefined }}
+                flagged={overdue}
+                onOpen={() => onRowClick(s.id)}
+                selection={{ checked: selectedIds.has(s.id), label: `Select ${s.snagNumber ?? s.title}`, onToggle: () => onToggleSelect(s.id) }}
+              />
+            );
+          })}
+        </Fragment>
+      ))}
+    </ul>
+    <table className="hidden md:table w-full text-sm">
       <thead>
         <tr className="text-left text-xs text-ink-500 border-b border-base-600">
           <th className="px-4 py-2 font-medium w-8"></th>
@@ -361,6 +389,7 @@ function SnagTable({
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 

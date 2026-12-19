@@ -92,7 +92,7 @@ export function DrawingUploadModal({
 
         <BuildingLevelRoomPicker projectId={projectId} hierarchy={hierarchy} value={place} onChange={setPlace} />
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="field-label" htmlFor="drawingType">Drawing type</label>
             <input

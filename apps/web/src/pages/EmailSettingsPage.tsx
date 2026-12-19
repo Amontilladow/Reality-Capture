@@ -219,7 +219,7 @@ export default function EmailSettingsPage() {
         title="Email integration"
         actions={<HelpLink slug="connecting-outlook" label="How email integration works" />}
       />
-      <div className="p-6 space-y-6 max-w-3xl">
+      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
         <p className="text-xs text-ink-500">
           Connect your own Outlook or Gmail mailbox to send project-related email (RFIs, issues, submittals) from
           your own address, with every message recorded against the right project. We never see or store your

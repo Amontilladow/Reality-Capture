@@ -86,7 +86,7 @@ export default function BimModelsPage() {
         }
       />
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {modelsQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
 
         {!modelsQuery.isLoading && models.length === 0 && (

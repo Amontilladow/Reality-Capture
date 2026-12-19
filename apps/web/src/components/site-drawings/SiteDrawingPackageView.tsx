@@ -10,7 +10,8 @@ import { StatusBadge } from '../ui/Badge';
 import { Listbox } from '../ui/Listbox';
 import { Modal } from '../ui/Modal';
 import { BulkStatusDialog } from './BulkStatusDialog';
-import { WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, formatDate, needsApprovalWarning } from './siteDrawingDisplay';
+import { WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, drawingRegisterFields, formatDate } from './siteDrawingDisplay';
+import { CodeBadge, RegisterRow } from '../ui/Register';
 
 const PACKAGES_PER_PAGE = 15;
 const DRAWINGS_PER_PAGE = 100;
@@ -29,6 +30,14 @@ export function PackageStatusBadge({ pkg }: { pkg: Pick<SiteDrawingPackageSummar
   if (pkg.overallStatus === 'MIXED') return <StatusBadge tone="warning" label="Mixed status" dot />;
   if (pkg.overallStatus === 'EMPTY') return <StatusBadge tone="neutral" label="No drawings yet" />;
   return <StatusBadge tone={WORKFLOW_STATUS_TONE[pkg.overallStatus]} label={WORKFLOW_STATUS_LABELS[pkg.overallStatus]} dot />;
+}
+
+// The package's one status as a short code; "Mixed" when its drawings differ.
+function PackageCodeBadge({ pkg }: { pkg: Pick<SiteDrawingPackageSummary, 'overallStatus'> }) {
+  if (pkg.overallStatus === 'MIXED') return <CodeBadge code="Mix" label="Mixed status" tone="warning" />;
+  if (pkg.overallStatus === 'EMPTY') return <CodeBadge code="–" label="No drawings yet" tone="neutral" />;
+  const f = drawingRegisterFields({ currentWorkflowStatus: pkg.overallStatus as SiteDrawingWorkflowStatus });
+  return <CodeBadge code={f.code} label={f.codeLabel} tone={f.tone} />;
 }
 
 export function SiteDrawingPackageView({
@@ -96,11 +105,12 @@ export function SiteDrawingPackageView({
         </div>
       )}
 
-      <div className="panel p-4 flex items-center gap-2 flex-wrap">
+      <div className="space-y-2">
         <input
-          type="text" placeholder="Search drawing number, title, package…" aria-label="Search packages and drawings" value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)} className="field-input w-56 text-xs !py-2"
+          type="search" placeholder="Search drawing number, title, package…" aria-label="Search packages and drawings" value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)} className="field-input w-full text-sm"
         />
+        <div className="chip-row items-center">
         <Listbox aria-label="Package discipline" value={filters.discipline ?? ''} onChange={(e) => set({ discipline: e.target.value })} className="field-input w-auto text-xs !py-2">
           <option value="">All disciplines</option>
           {disciplines.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -126,8 +136,9 @@ export function SiteDrawingPackageView({
           <input type="date" aria-label="Uploaded to" value={filters.uploadedTo ?? ''} onChange={(e) => set({ uploadedTo: e.target.value })} className="field-input w-auto text-xs !py-2" />
         </label>
         {filtered && (
-          <button onClick={() => { setSearchInput(''); setFilters({}); }} className="btn-ghost !px-2 !py-2 ml-auto">Reset filters</button>
+          <button onClick={() => { setSearchInput(''); setFilters({}); }} className="btn-ghost !px-2 !py-2">Reset filters</button>
         )}
+        </div>
       </div>
 
       {list.isLoading && <div className="panel tick-frame p-10 text-center text-sm text-ink-500">Loading packages…</div>}
@@ -145,7 +156,7 @@ export function SiteDrawingPackageView({
               {filtered ? 'No package matches the current filters.' : 'No packages yet. Import a drawing package to create one; each upload becomes one package.'}
             </div>
           )}
-          <div className="space-y-4">
+          <div className="space-y-2">
             {packages.map((pkg) => (
               <PackageCard
                 key={pkg.key} projectId={projectId} pkg={pkg} filters={filters} open={expanded.has(pkg.key)} onToggle={() => toggle(pkg.key)}
@@ -186,34 +197,39 @@ function PackageCard({
     : `${pkg.drawingCount} drawing${pkg.drawingCount === 1 ? '' : 's'}`;
   const panelId = `package-panel-${pkg.key}`;
   return (
-    <section className="panel tick-frame overflow-hidden" aria-label={`Package ${pkg.name}`}>
-      <div className="flex items-start gap-2 p-4">
+    <section className="panel overflow-hidden" aria-label={`Package ${pkg.name}`}>
+      {/* One compact header row per package (user test 19 Dec 2026: each
+          package was a tall card with its status shown twice). The status
+          breakdown appears only when the drawings differ. */}
+      <div className="flex items-center gap-2 pl-4 pr-2 py-2">
         {pkg.drawingCount > 0 && (
           <input
-            type="checkbox" className="mt-2 shrink-0" checked={packageSelected} onChange={onTogglePackage}
+            type="checkbox" className="shrink-0" checked={packageSelected} onChange={onTogglePackage}
             aria-label={`Select all ${pkg.drawingCount} drawings in package ${pkg.name}`}
           />
         )}
         <button
           type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId}
-          className="flex-1 min-w-0 text-left space-y-2"
+          className="flex-1 min-w-0 flex items-center gap-4 text-left py-2"
         >
-          <div className="flex items-center gap-2 flex-wrap">
-            <span aria-hidden="true" className="text-ink-500 text-xs">{open ? '▾' : '▸'}</span>
-            <span className="text-sm font-semibold text-ink-100 break-words">{pkg.name}</span>
-            {pkg.categoryName && <StatusBadge tone="info" label={`${pkg.categoryGroup ? pkg.categoryGroup + ' · ' : ''}${pkg.categoryName}`} />}
-            <PackageStatusBadge pkg={pkg} />
-          </div>
-          <div className="text-xs text-ink-500 flex flex-wrap gap-x-4 gap-y-2">
-            <span>{countLabel}</span>
-            {pkg.disciplines.length > 0 && <span>{pkg.disciplines.join(', ')}</span>}
-            {pkg.uploadedAt && <span>Uploaded {formatDate(pkg.uploadedAt)}{pkg.uploadedByName ? ` by ${pkg.uploadedByName}` : ''}</span>}
-            {pkg.batchStatus && pkg.batchStatus !== 'COMPLETED' && <span>Import {pkg.batchStatus.toLowerCase()}</span>}
-          </div>
-          {emptyPackageReason(pkg) && <div className="text-xs text-ink-300" data-testid="empty-package-reason">{emptyPackageReason(pkg)}</div>}
-          {breakdown && <div className="text-xs text-ink-300" data-testid="status-breakdown">{breakdown}</div>}
+          <PackageCodeBadge pkg={pkg} />
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-semibold text-ink-100 truncate" title={pkg.name}>{pkg.name}</span>
+              {pkg.categoryName && <span className="shrink-0"><StatusBadge tone="info" label={pkg.categoryName} /></span>}
+            </span>
+            <span className="flex items-center gap-2 text-xs text-ink-500 min-w-0 whitespace-nowrap overflow-hidden">
+              <span className="shrink-0">{countLabel}</span>
+              {pkg.disciplines.length > 0 && <span className="shrink-0">{pkg.disciplines.join(', ')}</span>}
+              {pkg.uploadedAt && <span className="truncate">Uploaded {formatDate(pkg.uploadedAt)}{pkg.uploadedByName ? ` by ${pkg.uploadedByName}` : ''}</span>}
+              {pkg.batchStatus && pkg.batchStatus !== 'COMPLETED' && <span className="shrink-0">Import {pkg.batchStatus.toLowerCase()}</span>}
+            </span>
+            {emptyPackageReason(pkg) && <span className="block text-xs text-ink-300" data-testid="empty-package-reason">{emptyPackageReason(pkg)}</span>}
+            {pkg.overallStatus === 'MIXED' && breakdown && <span className="block text-xs text-ink-300 truncate" data-testid="status-breakdown">{breakdown}</span>}
+          </span>
+          <span aria-hidden="true" className={`text-ink-500 text-xs shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
         </button>
-        {onEdit && <button type="button" onClick={onEdit} className="btn-ghost !px-2 !py-2 shrink-0">Edit</button>}
+        {onEdit && <button type="button" onClick={onEdit} className="btn-ghost !px-2 !py-2 shrink-0 text-xs">Edit</button>}
       </div>
       {open && (
         <div id={panelId} className="border-t border-base-600">
@@ -248,25 +264,21 @@ function PackageDrawings({
   if (drawings.length === 0) return <div className="p-4 text-xs text-ink-500">No drawings in this package match the current filters.</div>;
   return (
     <div>
-      <ul className="divide-y divide-base-700/60">
-        {drawings.map((d) => (
-          <li key={d.id} className="flex items-center gap-2 pl-4">
-            <input
-              type="checkbox" className="shrink-0" checked={packageSelected || selectedDrawings.has(d.id)} disabled={packageSelected}
-              onChange={() => onToggleDrawing(d.id)} aria-label={`Select drawing ${d.drawingNumber}`}
-              title={packageSelected ? 'Included because the whole package is selected' : undefined}
+      <ul className="divide-y divide-base-700/60" aria-label="Drawings in this package">
+        {drawings.map((d) => {
+          const f = drawingRegisterFields(d);
+          return (
+            <RegisterRow
+              key={d.id} code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
+              number={d.drawingNumber} title={d.drawingTitle} onOpen={() => onOpenDrawing(d.id)}
+              selection={{
+                checked: packageSelected || selectedDrawings.has(d.id), disabled: packageSelected,
+                onToggle: () => onToggleDrawing(d.id), label: `Select drawing ${d.drawingNumber}`,
+                title: packageSelected ? 'Included because the whole package is selected' : undefined,
+              }}
             />
-            <button type="button" onClick={() => onOpenDrawing(d.id)} className="flex-1 min-w-0 text-left px-4 py-2 hover:bg-base-700 flex flex-col md:flex-row md:items-center gap-2">
-              <span className="font-mono text-xs text-ink-500 md:w-72 shrink-0 break-all">{d.drawingNumber}</span>
-              <span className="text-sm text-ink-100 flex-1 min-w-0 break-words">{d.drawingTitle}</span>
-              <span className="text-xs text-ink-300 shrink-0">{d.discipline ?? '—'} · Rev {d.currentRevision?.revisionNumber ?? '—'}</span>
-              <span className="shrink-0 flex items-center gap-2">
-                <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
-                {needsApprovalWarning(d.currentWorkflowStatus) && <span className="sr-only">Approval status needs attention</span>}
-              </span>
-            </button>
-          </li>
-        ))}
+          );
+        })}
       </ul>
       {pages > 1 && (
         <div className="flex items-center justify-between text-xs text-ink-500 px-4 py-2 border-t border-base-700/60">

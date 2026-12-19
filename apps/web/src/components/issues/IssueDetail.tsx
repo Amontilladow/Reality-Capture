@@ -194,7 +194,7 @@ export function IssueDetail({
 
   const issue = issueQuery.data;
 
-  if (issueQuery.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
+  if (issueQuery.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
   // A link to an issue that was deleted, or that this person can no longer
   // see, explains itself and offers a way back (user test 19 Dec 2026).
   if (!issue) return (
@@ -462,7 +462,7 @@ export function IssueDetail({
               <h2 id="forward-title" className="text-base font-semibold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
               <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>
             </div>
-            <div className="p-6 space-y-4 overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
               <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-xs space-y-2">
                 <div className="flex justify-between gap-4"><dt className="text-ink-500">Current assignee</dt><dd className="text-ink-100 font-semibold">{issue.assignedToName ?? 'Not assigned'}</dd></div>
                 <div className="flex justify-between gap-4"><dt className="text-ink-500">Creator (unchanged)</dt><dd className="text-ink-100">{creatorName}</dd></div>

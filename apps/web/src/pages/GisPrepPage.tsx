@@ -238,7 +238,7 @@ export default function GisPrepPage() {
           </button>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="panel p-4 border border-warn/40 bg-warn/5 text-xs text-ink-100">
           {PROVISIONAL}. These are preliminary checks only. Acceptance is decided by the official ADM/DRM QC tool and review.
           The original drawing is stored unchanged; every change and open decision is listed in the job report.

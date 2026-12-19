@@ -212,7 +212,7 @@ export default function BuildLensPage() {
         }
       />
 
-      <div className="p-6 space-y-4 max-w-3xl">
+      <div className="p-4 sm:p-6 space-y-4 max-w-3xl">
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-ink-500">See the project evolve.</p>
           {!isEmpty && !isLoading && (

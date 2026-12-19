@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterList, RegisterRow, registerDate } from '../components/ui/Register';
+import { Menu } from '../components/ui/Menu';
 import { Pagination } from '../components/ui/Pagination';
 import { Modal } from '../components/ui/Modal';
 import { Listbox } from '../components/ui/Listbox';
@@ -76,7 +78,7 @@ export default function EngineeringLibraryPage() {
         subtitle="Books, standards, manuals and references shared by the project team"
         actions={<button onClick={() => setUploadOpen(true)} className="btn-primary">+ Add to library</button>}
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {error && <p className="field-error" role="alert">{error}</p>}
         {usage.data && (
           <div className="flex flex-wrap gap-4 text-xs text-ink-500">
@@ -107,7 +109,39 @@ export default function EngineeringLibraryPage() {
         )}
 
         {rows.length > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Library">
+              {rows.map((d) => {
+                const viewable = !d.deletedAt && detectFileKind({ filename: d.originalFilename, mimeType: d.mimeType }) !== 'unsupported';
+                const items = [
+                  ...(viewable ? [{ label: 'View', onSelect: () => openViewer(d) }] : []),
+                  ...(!d.deletedAt ? [
+                    { label: 'Download', onSelect: () => act.mutate(() => downloadLibraryDocument(d.id)) },
+                    { label: 'Share with QR', onSelect: () => setSharing(d) },
+                    { label: 'Rename', onSelect: () => setEditing(d) },
+                    { label: 'Versions and activity', onSelect: () => setDetail(d) },
+                  ] : []),
+                  ...(isOwner && !d.deletedAt ? [{ label: 'Delete', danger: true, onSelect: () => void removeDoc(d) }] : []),
+                  ...(isOwner && d.deletedAt ? [
+                    { label: 'Restore', onSelect: () => act.mutate(() => restoreLibraryDocument(d.id)) },
+                    { label: 'Erase', danger: true, onSelect: () => void eraseDoc(d) },
+                  ] : []),
+                ];
+                return (
+                  <RegisterRow
+                    key={d.id}
+                    code={d.deletedAt ? 'DEL' : ext(d.originalFilename)} codeLabel={d.deletedAt ? 'Deleted' : `${ext(d.originalFilename)} file`} tone={d.deletedAt ? 'neutral' : 'info'}
+                    number={d.categoryName ?? d.originalFilename} title={d.title}
+                    meta={{ top: d.currentVersion > 1 ? `v${d.currentVersion}` : formatBytes(d.sizeBytes), bottom: registerDate(d.createdAt) }}
+                    onOpen={() => (viewable ? openViewer(d) : setDetail(d))}
+                    trailing={items.length > 0 ? <Menu label={`Actions for ${d.title}`} buttonClassName="btn-ghost !px-2" buttonContent={<span aria-hidden="true">⋯</span>} sections={[{ items }]} /> : undefined}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -150,6 +184,7 @@ export default function EngineeringLibraryPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {docs.data?.meta && <Pagination page={page} pageSize={docs.data.meta.perPage} total={docs.data.meta.total} onPageChange={setPage} />}
       </div>

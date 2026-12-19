@@ -408,7 +408,7 @@ function NoteEditor({ draft, onClose, onSave }: { draft: Draft | null; onClose: 
 
   return (
     <Modal open={Boolean(draft)} onClose={onClose} title={d.id ? 'Edit note' : 'New note'}>
-      <form className="p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(d); }}>
+      <form className="p-4 sm:p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(d); }}>
         <label className="block text-xs text-ink-300">
           Note
           <input autoFocus value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={300} required className={`${field} mt-2`} />

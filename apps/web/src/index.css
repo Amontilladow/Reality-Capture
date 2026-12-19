@@ -653,6 +653,31 @@
     min-width: 0;
   }
 
+  /* Number tiles that take one sideways-scrolling line on a phone and wrap
+     into an even grid from tablet width up. */
+  .stat-strip {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stat-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .stat-strip > * {
+    flex: 0 0 8rem;
+    min-width: 0;
+  }
+  @media (min-width: 768px) {
+    .stat-strip {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+    .stat-strip > * {
+      flex: 1 1 7rem;
+    }
+  }
+
   /* A row of chips, tabs or quick buttons: one line that scrolls sideways on a
      phone instead of wrapping onto two or three rows (user test 19 Dec 2026).
      On a wide screen everything usually fits, so nothing scrolls. */
@@ -671,6 +696,33 @@
   .chip-row > * {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  /* A row of list filters. Phones: one sideways-scrolling row, so six
+     selects don't stack into six full-width lines above the list (the
+     Procore/ACC pattern: filters in one strip, the list right under it).
+     768px and up: the usual wrapping row. */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-bar > * {
+    flex-shrink: 0;
+  }
+  @media (min-width: 768px) {
+    .filter-bar {
+      flex-wrap: wrap;
+      gap: 1rem;
+      overflow: visible;
+    }
   }
 
   /* Tiptap ProseMirror content area (RichTextEditor.tsx) -- matches

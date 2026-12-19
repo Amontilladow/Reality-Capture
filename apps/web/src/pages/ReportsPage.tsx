@@ -5,6 +5,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DRAWING_UPDATE_STATUS_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterList, RegisterRow, shortStatusCode } from '../components/ui/Register';
+import { ISSUE_STATUS_TONE } from '../lib/status-tone';
 import { PageTabs, reportTabs } from '../components/layout/PageTabs';
 import { BarChart } from '../components/charts/BarChart';
 import { BigStat, ColumnBars, DashCanvas, DashCard, DashHero, Glyph, NoirList, RadialGauge, SegmentBar } from '../components/dash/Dash';
@@ -513,7 +515,24 @@ export default function ReportsPage() {
               )}
 
               {kpis.issues.openList.length > 0 && (
-                <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+                <>
+                <div className="md:hidden">
+                  <RegisterList label="Open issues">
+                    {kpis.issues.openList.map((item) => {
+                      const label = STATUS_LABELS[item.status as keyof typeof STATUS_LABELS] ?? item.status;
+                      return (
+                        <RegisterRow
+                          key={item.id}
+                          code={shortStatusCode(label)} codeLabel={label} tone={ISSUE_STATUS_TONE[item.status as keyof typeof ISSUE_STATUS_TONE] ?? 'neutral'}
+                          number={item.issueNumber ?? item.id.slice(0, 8)} title={item.title}
+                          meta={{ top: PRIORITY_LABELS[item.priority as keyof typeof PRIORITY_LABELS] ?? item.priority, bottom: item.assignedToName ?? 'Unassigned' }}
+                          onOpen={() => navigate(`/projects/${projectId}/issues?issueId=${item.id}`)}
+                        />
+                      );
+                    })}
+                  </RegisterList>
+                </div>
+                <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -537,6 +556,7 @@ export default function ReportsPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </section>
             </MobileFold>

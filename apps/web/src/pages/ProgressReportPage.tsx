@@ -194,7 +194,7 @@ export default function ProgressReportPage() {
         }
       />
 
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-6">
         {pdfError && <p className="field-error">{pdfError}</p>}
 
         <div className="panel p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">

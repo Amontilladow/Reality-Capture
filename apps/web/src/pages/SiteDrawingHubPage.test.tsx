@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, configure } from '@testing-library/react';
+import { render, screen, fireEvent, configure } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SiteDrawingHubPage from './SiteDrawingHubPage';
@@ -30,7 +30,9 @@ function renderHub() {
   );
 }
 
-describe('Site Drawing Hub: package view with the original flat view retained', () => {
+// User test 19 Dec 2026: the hub opens on the register (one dense row per
+// drawing), with "By package" one tap away, and one primary action.
+describe('Site Drawing Hub: register first, packages one tap away', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -42,31 +44,33 @@ describe('Site Drawing Hub: package view with the original flat view retained', 
     api.listReviewQueue.mockResolvedValue([]);
   });
 
-  it('opens on the package view and does not fetch the flat register until asked', async () => {
+  it('opens on the register, with its search, selection and the drawing rows', async () => {
     renderHub();
-    expect(await screen.findByTestId('package-view-stub')).toBeInTheDocument();
-    expect(api.listSiteDrawings).not.toHaveBeenCalled();
-  });
-
-  it('"All drawings" shows the original flat register exactly as before, including its select/bulk controls', async () => {
-    renderHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'All drawings' }));
     expect((await screen.findAllByText('COL-001'))[0]).toBeInTheDocument();
     expect(screen.queryByTestId('package-view-stub')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0); // the flat table's selection column
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0); // the table's selection column
     expect(screen.getByPlaceholderText('Search drawing number, title…')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Drawings' })).toBeInTheDocument(); // the phone register
     expect(api.listSiteDrawings).toHaveBeenCalled();
   });
 
-  it('remembers the chosen view, and can switch back', async () => {
+  it('keeps one primary action and puts the rest under More', async () => {
+    renderHub();
+    expect(await screen.findByRole('button', { name: 'Register a drawing' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Import package' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Export to Excel/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'More drawing actions' })).toBeInTheDocument();
+  });
+
+  it('remembers "By package", and can switch back to the register', async () => {
     const first = renderHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'All drawings' }));
-    expect((await screen.findAllByText('COL-001')).length).toBeGreaterThan(0);
-    expect(localStorage.getItem('m4os.siteDrawingHub.view')).toBe('flat');
+    fireEvent.click(await screen.findByRole('tab', { name: 'By package' }));
+    expect(await screen.findByTestId('package-view-stub')).toBeInTheDocument();
+    expect(localStorage.getItem('m4os.siteDrawingHub.view.v2')).toBe('packages');
     first.unmount();
     renderHub();
+    expect(await screen.findByTestId('package-view-stub')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Register' }));
     expect((await screen.findAllByText('COL-001'))[0]).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Packages' }));
-    await waitFor(() => expect(screen.getByTestId('package-view-stub')).toBeInTheDocument());
   });
 });

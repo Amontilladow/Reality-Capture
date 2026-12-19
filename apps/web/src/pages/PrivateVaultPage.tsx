@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { showToast } from '../store/toast.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { Menu } from '../components/ui/Menu';
+import { RegisterList, RegisterRow, registerDate } from '../components/ui/Register';
 import { Modal } from '../components/ui/Modal';
 import { Listbox } from '../components/ui/Listbox';
 import { NamePrompt } from '../components/ui/NamePrompt';
@@ -83,7 +85,7 @@ export default function PrivateVaultPage() {
           </>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {error && <p className="field-error" role="alert">{error}</p>}
         {u && (
           <div className="panel tick-frame p-4 space-y-2">
@@ -109,7 +111,51 @@ export default function PrivateVaultPage() {
         {data && data.folders.length === 0 && data.files.length === 0 && <div className="tick-frame panel p-12 text-center text-sm text-ink-500">This folder is empty. Upload files or create a folder.</div>}
 
         {data && (data.folders.length > 0 || data.files.length > 0) && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Vault">
+              {data.folders.map((f) => (
+                <RegisterRow
+                  key={f.id}
+                  code="DIR" codeLabel="Folder" tone="neutral"
+                  number={`${f.fileCount} file${f.fileCount === 1 ? '' : 's'}`} title={f.name}
+                  meta={{ bottom: registerDate(f.createdAt) }}
+                  onOpen={() => setFolderId(f.id)}
+                  trailing={<Menu label={`Actions for ${f.name}`} buttonClassName="btn-ghost !px-2" buttonContent={<span aria-hidden="true">⋯</span>} sections={[{ items: [
+                    { label: 'Rename', onSelect: () => renameFolder(f) },
+                    { label: 'Delete', danger: true, onSelect: () => void removeFolder(f) },
+                  ] }]} />}
+                />
+              ))}
+              {data.files.map((f) => {
+                const kind = f.originalFilename.includes('.') ? f.originalFilename.split('.').pop()!.toUpperCase() : 'FILE';
+                const viewable = detectFileKind({ filename: f.originalFilename, mimeType: f.mimeType }) !== 'unsupported';
+                const view = () => setViewing({
+                  filename: f.originalFilename,
+                  mimeType: f.mimeType,
+                  getUrl: async () => (await getVaultFileUrl(f.id)).url,
+                  onDownload: () => act.mutate({ run: () => downloadVaultFile(f.id) }),
+                });
+                return (
+                  <RegisterRow
+                    key={f.id}
+                    code={kind} codeLabel={`${kind} file`} tone="info"
+                    number={f.originalFilename} title={f.name}
+                    meta={{ top: formatBytes(f.sizeBytes), bottom: registerDate(f.createdAt) }}
+                    onOpen={() => (viewable ? view() : act.mutate({ run: () => downloadVaultFile(f.id) }))}
+                    trailing={<Menu label={`Actions for ${f.name}`} buttonClassName="btn-ghost !px-2" buttonContent={<span aria-hidden="true">⋯</span>} sections={[{ items: [
+                      ...(viewable ? [{ label: 'View', onSelect: view }] : []),
+                      { label: 'Download', onSelect: () => act.mutate({ run: () => downloadVaultFile(f.id) }) },
+                      { label: 'Rename', onSelect: () => renameFile(f) },
+                      { label: 'Move', onSelect: () => setMoving(f) },
+                      { label: 'Delete', danger: true, onSelect: () => void removeFile(f) },
+                    ] }]} />}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-500 border-b border-base-600">
                 <th className="px-4 py-2 font-medium">Name</th><th className="px-4 py-2 font-medium">Size</th><th className="px-4 py-2 font-medium">Added</th><th className="px-4 py-2 font-medium" />
@@ -150,6 +196,7 @@ export default function PrivateVaultPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <div>

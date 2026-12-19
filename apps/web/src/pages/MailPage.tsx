@@ -76,9 +76,9 @@ export default function MailPage() {
   const open = (m: MailMessageSummary) => { setMessageId(m.id); setPane('reader'); if (!m.isRead) mark.mutate({ id: m.id, b: { isRead: true } }); };
   const startCompose = (mode: ReplyMode | 'new', original?: MailMessageDetail) => account && setCompose({ mode, original, ownEmail: account.email });
 
-  if (status.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
+  if (status.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
   if (!status.data?.enabled) {
-    return (<><PageHeader eyebrow="Email" title="Inbox" /><div className="p-6"><Alert tone="info">Mail Centre is not enabled for this workspace yet.</Alert></div></>);
+    return (<><PageHeader eyebrow="Email" title="Inbox" /><div className="p-4 sm:p-6"><Alert tone="info">Mail Centre is not enabled for this workspace yet.</Alert></div></>);
   }
 
   const needsReconnect = account?.status === 'authorization_required' || (folders.error as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error?.code === 'MAIL_AUTHORIZATION_REQUIRED';
@@ -91,7 +91,7 @@ export default function MailPage() {
       {notice && <div className="px-4 sm:px-6 pt-4"><Alert tone={notice.tone}>{notice.text} <button type="button" className="underline ml-2" onClick={() => setNotice(null)}>Dismiss</button></Alert></div>}
 
       {!accounts.isLoading && !accounts.data?.length ? (
-        <div className="p-6 max-w-xl space-y-4">
+        <div className="p-4 sm:p-6 max-w-xl space-y-4">
           <h2 className="text-lg font-semibold text-ink-100">Connect your first email account</h2>
           <p className="text-sm text-ink-300">Read and send email from your own Microsoft 365, Gmail or IMAP mailbox without leaving M4OS. Only you can see your mailbox; administrators cannot.</p>
           <Link to="/projects/email-settings" className="btn-primary">Add account</Link>

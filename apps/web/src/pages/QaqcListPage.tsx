@@ -7,6 +7,7 @@ import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RFI_DISCIPLINES, RFI_DISCIPLINE_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../components/layout/PageHeader';
+import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../components/ui/Register';
 import { Pagination } from '../components/ui/Pagination';
 import { usePage } from '../lib/usePage';
 import { QaqcFormModal } from '../components/QaqcFormModal';
@@ -106,8 +107,8 @@ export default function QaqcListPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
-        <div className="flex items-center gap-4 flex-wrap">
+      <div className="p-4 sm:p-6 space-y-4">
+        <div className="filter-bar">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             {(['open', 'pending_confirmation', 'closed', 'reopened'] as const).map((s) => (
@@ -153,7 +154,27 @@ export default function QaqcListPage() {
         )}
 
         {(recordsQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Records">
+              {recordRows.map((r) => {
+                const overdue = isQaqcOverdue(r.dueDate, r.status);
+                const label = QAQC_STATUS_LABELS[r.status];
+                return (
+                  <RegisterRow
+                    key={r.id}
+                    code={shortStatusCode(label)} codeLabel={label} tone={QAQC_STATUS_TONE[r.status]}
+                    number={r.recordNumber ?? '—'} title={r.subject}
+                    meta={{ top: overdue ? 'Overdue' : r.dueDate ? `Due ${registerDate(r.dueDate)}` : undefined, bottom: QAQC_PRIORITY_LABELS[r.priority] }}
+                    flagged={overdue}
+                    onOpen={() => navigate(`/projects/${projectId}/qaqc/${recordType}/${r.id}`)}
+                    selection={canDelete ? { checked: selectedIds.has(r.id), label: `Select ${r.recordNumber ?? r.subject}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(r.id)) next.delete(r.id); else next.add(r.id); return next; }) } : undefined}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -210,6 +231,7 @@ export default function QaqcListPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {recordsQuery.data?.meta && (
           <div className="mt-4">
