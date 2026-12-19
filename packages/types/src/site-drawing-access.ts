@@ -36,3 +36,14 @@ export function parseDisciplineFromDrawingNumber(drawingNumber: string | null | 
   const m = /(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)/i.exec((drawingNumber ?? '').trim());
   return m ? m[1].toUpperCase() : undefined;
 }
+
+// Delete an (unused) building from a project's hierarchy, in addition to the project-level grant
+// 'manage_project_records' and Project Lead, which keep working exactly as before. The API still refuses
+// when captures, issues, drawings etc. use the building.
+export const BUILDING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = [
+  'super_admin', 'technical_coordinator', 'technical_manager', 'bim_coordinator', 'bim_lead', 'bim_manager',
+];
+
+export function canDeleteBuildingByRole(role: CompanyRole): boolean {
+  return BUILDING_DELETE_COMPANY_ROLES.includes(role);
+}

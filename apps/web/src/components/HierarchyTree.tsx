@@ -11,6 +11,7 @@ export function HierarchyTree({
   onAddLocation,
   onSetBuildingPhase,
   buildingPhaseSaving,
+  onDeleteBuilding,
 }: {
   buildings: ProjectHierarchy[];
   selectedLocationId?: string;
@@ -19,6 +20,7 @@ export function HierarchyTree({
   onAddLocation?: (buildingId: string, levelId: string) => void;
   onSetBuildingPhase?: (buildingId: string, phase: ProjectPhase | '') => void;
   buildingPhaseSaving?: boolean;
+  onDeleteBuilding?: (buildingId: string, buildingName: string) => void;
 }) {
   const [openBuildings, setOpenBuildings] = useState<Set<string>>(new Set(buildings.map((b) => b.id)));
   const [openLevels, setOpenLevels] = useState<Set<string>>(new Set());
@@ -62,6 +64,16 @@ export function HierarchyTree({
                 title="Add level"
               >
                 <PlusIcon className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onDeleteBuilding && (
+              <button
+                onClick={() => onDeleteBuilding(building.id, building.name)}
+                className="text-ink-500 hover:text-red-400 px-2 py-2 text-xs"
+                aria-label={`Delete building ${building.name}`}
+                title="Delete building"
+              >
+                Delete
               </button>
             )}
           </div>
