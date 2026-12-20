@@ -11,8 +11,8 @@ export function ContactEmails() {
     <ul className="grid gap-4">
       {CONTACT_EMAILS.map((c) => (
         <li key={c.address}>
-          <a href={`mailto:${c.address}`} className="panel panel-interactive flex items-center gap-4 p-4 hover:border-signal/40">
-            <span aria-hidden className="grid place-items-center h-10 w-10 shrink-0 rounded-full bg-signal/15 text-signal">
+          <a href={`mailto:${c.address}`} className="panel panel-interactive flex items-center gap-4 p-4 hover:border-blueprint/40">
+            <span aria-hidden className="grid place-items-center h-10 w-10 shrink-0 rounded-full bg-blueprint/15 text-blueprint">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>
             </span>
             <span className="min-w-0">
@@ -81,14 +81,14 @@ export function ContactForm({ prefill, source }: { prefill?: ContactPrefill; sou
         </label>
       </div>
       <div className="sm:col-span-2">
-        <label htmlFor="contact-question" className="field-label">Your question <span className="text-signal">*</span></label>
+        <label htmlFor="contact-question" className="field-label">Your question <span className="text-danger">*</span></label>
         <textarea id="contact-question" name="question" required minLength={5} maxLength={4000} className="field-input min-h-32 py-2" rows={5} placeholder="Tell us about your project and what you would like to know." />
       </div>
       {/* Spam trap: hidden from people and screen readers; bots fill it in. */}
       <div aria-hidden="true" className="sr-only">
         <label>Website<input name="website" type="text" tabIndex={-1} autoComplete="off" /></label>
       </div>
-      {error && <p role="alert" className="sm:col-span-2 text-sm text-signal">{error}</p>}
+      {error && <p role="alert" className="sm:col-span-2 text-sm text-danger">{error}</p>}
       <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <p className="text-xs text-ink-400">We reply within one working day. Your details are used only to answer this request.</p>
         <button type="submit" disabled={status === 'sending'} className="btn-primary !h-12 !px-8">
@@ -103,7 +103,7 @@ function Field({ label, name, required, className = '', ...rest }: { label: stri
   const id = `contact-${name}`;
   return (
     <div className={className}>
-      <label htmlFor={id} className="field-label">{label} {required && <span className="text-signal">*</span>}</label>
+      <label htmlFor={id} className="field-label">{label} {required && <span className="text-danger">*</span>}</label>
       <input id={id} name={name} required={required} className="field-input" {...rest} />
     </div>
   );
@@ -114,8 +114,8 @@ export function ContactSection() {
   return (
     <section id="contact" aria-labelledby="contact-h" className="panel p-6 sm:p-8 grid gap-8 lg:grid-cols-5 scroll-mt-6">
       <div className="lg:col-span-2">
-        <p className="text-xs uppercase tracking-widest text-signal">Contact us</p>
-        <h2 id="contact-h" className="text-3xl font-light tracking-tight mt-2">Talk to the M4OS team</h2>
+        <p className="eyebrow">Contact us</p>
+        <h2 id="contact-h" className="text-3xl font-bold tracking-tight mt-2">Talk to the M4OS team</h2>
         <p className="text-sm text-ink-300 leading-relaxed mt-4 max-w-md">Ask about the platform, pricing or a demo for your company. Email us directly or send the form and we will reply by email, phone or WhatsApp.</p>
         <div className="mt-6"><ContactEmails /></div>
       </div>

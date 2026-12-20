@@ -35,7 +35,7 @@ export function StatTile({
         {resolved.dot && <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${resolved.dot}`} />}
         <span className="truncate whitespace-nowrap" title={label}>{label}</span>
       </div>
-      <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-light tabular-nums tracking-tight ${resolved.text}`}>
+      <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-display font-bold tracking-tight ${resolved.text}`}>
         {n.toLocaleString()}
       </div>
     </div>

@@ -324,7 +324,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
 
               <DashCard
                 title="Mitigation"
-                aside={<span className="text-4xl font-light tabular-nums text-ink-100">{mitigationRatePct ?? 0}%</span>}
+                aside={<span className="text-4xl font-display font-bold tabular-nums text-ink-100">{mitigationRatePct ?? 0}%</span>}
               >
                 <p className="text-xs text-ink-500 -mt-2">of all risks resolved or closed</p>
                 <div className="mt-auto pt-6 space-y-6">
@@ -348,7 +348,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
               <DashCard
                 tone="noir"
                 title="Requires attention"
-                aside={<span className="text-4xl font-light tabular-nums text-on-noir">{attention.length}/{openRisks.length}</span>}
+                aside={<span className="text-4xl font-display font-bold tabular-nums text-on-noir">{attention.length}/{openRisks.length}</span>}
                 className="xl:row-span-2"
               >
                 <NoirList

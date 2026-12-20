@@ -54,7 +54,7 @@ export default function SharePage({ embedded = false }: { embedded?: boolean } =
         {!embedded && (
           <Link to="/" className="flex items-center gap-2 justify-center">
             <LogoMark className="w-9 h-9" />
-            <Wordmark className="font-semibold tracking-tight text-ink-100" />
+            <Wordmark className="text-lg text-ink-100" />
           </Link>
         )}
         <div className="text-center">
@@ -75,7 +75,7 @@ export default function SharePage({ embedded = false }: { embedded?: boolean } =
         {!target && signedIn && supported && <div className="panel p-6"><MyShares refreshKey={refresh} /></div>}
         {(target || invalidLink) && (
           <p className="text-center text-xs text-ink-500">
-            <Link to={embedded ? '/projects/share' : '/share'} onClick={() => setLink({ target: null, hadLink: false })} className="text-signal hover:underline">Send your own files</Link>
+            <Link to={embedded ? '/projects/share' : '/share'} onClick={() => setLink({ target: null, hadLink: false })} className="text-blueprint hover:underline">Send your own files</Link>
           </p>
         )}
       </div>

@@ -29,8 +29,8 @@ export const SECTION_FILL = 'FFECECEE'; // base-900 (light): a light tint for se
 export const ACCENT = 'FFC8102E'; // signal (light & dark): Cherry Red
 export const BLUEPRINT = 'FFB00E28'; // blueprint (light): a step deeper than signal, readable as small text on white
 
-// The web's index.html loads Outfit from Google Fonts for the browser;
+// The web app sets its tables in Inter (self-hosted, fonts-app.css);
 // ExcelJS just needs the family name as a string to write into the cell's
 // font metadata (the generated .xlsx references it by name, same as any
 // other spreadsheet -- it doesn't embed the font file).
-export const FONT = 'Outfit';
+export const FONT = 'Inter';

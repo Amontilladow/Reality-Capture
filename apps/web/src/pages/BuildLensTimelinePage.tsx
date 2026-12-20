@@ -484,7 +484,7 @@ export default function BuildLensTimelinePage() {
                           <CaptureTypeIcon
                             captureType={c.captureType}
                             className={`w-3.5 h-3.5 rounded-full border p-0 transition-colors ${
-                              isActive ? 'bg-signal/20 border-signal text-blueprint' : 'bg-base-900 border-base-500 text-ink-500 group-hover:border-blueprint group-hover:text-blueprint'
+                              isActive ? 'bg-blueprint/20 border-blueprint text-blueprint' : 'bg-base-900 border-base-500 text-ink-500 group-hover:border-blueprint group-hover:text-blueprint'
                             }`}
                           />
                         )}

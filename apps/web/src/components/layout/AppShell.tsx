@@ -28,7 +28,6 @@ import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
 import { ProjectSwitcher } from './ProjectContextPanel';
 import { useProjectContext } from './useProjectContext';
-import { CurvedGlassPanel } from './CurvedGlassPanel';
 import { AppBackdrop } from './AppBackdrop';
 import { ChatWidget } from '../chat/ChatWidget';
 import { M4OSMascot } from '../mascot/M4OSMascot';
@@ -136,15 +135,14 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
   // Drawings, Site capture and Reports are one row each; the pages under
   // them are tabs at the top of the page (PageTabs; user test 19 Dec 2026).
-  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack, anim: aGrid }] },
+  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack }] },
   // Issues and Floor plans together, out of Quality (Moe, 19 Dec 2026):
   // issues are pinned on the floor plans, so they are one page with tabs.
-  { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, anim: aGrid, alsoActive: ['drawings'] }] },
+  { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, alsoActive: ['drawings'] }] },
   {
     id: 'project',
     heading: 'Quality',
-    icon: IconFlag,
-    anim: aGrid,
+    icon: IconShield,
     items: [
       { to: 'snagging', label: 'Snagging', icon: IconTag },
       { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
@@ -270,7 +268,7 @@ export function AppShell() {
 
       {/* Solid and layered above the page (no backdrop-blur: a filter would
           trap fixed-position descendants inside this 56px bar). */}
-      <div className="relative z-30 h-14 flex md:hidden items-center gap-2 px-4 border-b border-base-600/70 bg-base-950 shrink-0">
+      <div className="relative z-30 h-14 flex md:hidden items-center gap-2 px-4 border-b border-ink-100/10 bg-base-900 shrink-0">
         <button
           onClick={() => setMobileNavOpen(true)}
           aria-label="Open navigation menu"
@@ -281,7 +279,7 @@ export function AppShell() {
         <LogoMark className="w-8 h-8" />
         {/* The app's name, short enough to show whole beside the bells on a
             phone (user test 19 Dec 2026: it was cut to "Reality Cap..."). */}
-        <Wordmark className="text-base font-semibold tracking-tight flex-1 min-w-0 whitespace-nowrap" />
+        <Wordmark className="text-lg flex-1 min-w-0" />
         <NotificationBell />
         <MessagesBell />
         <ThemeToggle />
@@ -295,20 +293,20 @@ export function AppShell() {
         />
       )}
 
-      {/* The curved glass sidebar: a drawer on phones, and pinned beside
-          the page (sticky, full height) from tablet up. */}
+      {/* The sidebar: a solid blue-black column, a drawer on phones, and
+          pinned beside the page (sticky, full height) from tablet up. */}
       <aside
-        className={`w-80 max-w-[calc(100vw-2rem)] shrink-0 fixed inset-y-0 left-0 z-50 p-2 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:p-4 md:pr-0 md:translate-x-0 ${
+        className={`w-72 max-w-[calc(100vw-3rem)] shrink-0 fixed inset-y-0 left-0 z-50 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <CurvedGlassPanel className="h-full">
+        <div className="app-sidebar h-full">
           {/* The whole column scrolls when the window is short, and the menu keeps a usable minimum (min-h-64) instead of
               being squeezed to nothing by the rows pinned below it; on a tall window the menu takes the spare room. */}
-          <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-4">
+          <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-4 pt-6 pb-4">
             <div className="flex items-center gap-2">
               <LogoMark className="w-8 h-8" />
-              <Wordmark className="flex-1 min-w-0 text-base font-semibold tracking-tight whitespace-nowrap" />
+              <Wordmark className="flex-1 min-w-0 text-lg" />
               {/* Phones get the bells in the top bar instead. */}
               <div className="hidden md:flex items-center gap-2">
                 <NotificationBell buttonClassName={HEADER_TILE} />
@@ -361,7 +359,7 @@ export function AppShell() {
               </div>
             </div>
           </div>
-        </CurvedGlassPanel>
+        </div>
       </aside>
 
       {/* pb-16 keeps the last row of a page clear of the phone tab bar. */}
@@ -439,7 +437,7 @@ function ProfileName({ name, role }: { name: string; role?: string }) {
     <div className="flex flex-wrap items-center gap-x-2 min-w-0">
       <span className="max-w-full text-lg font-semibold text-ink-100 truncate">{name}</span>
       {role && (
-        <span className="shrink-0 px-2 rounded-md bg-signal text-on-signal text-eyebrow leading-5 font-semibold uppercase tracking-wider">
+        <span className="shrink-0 px-2 rounded-md bg-blueprint/15 text-blueprint ring-1 ring-inset ring-blueprint/30 text-eyebrow leading-5 font-semibold uppercase tracking-wider">
           {role}
         </span>
       )}
@@ -464,7 +462,7 @@ export function HelpCard() {
           title="Opens Help & training in a new tab"
           className="group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10"
         >
-          <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-signal text-on-signal">{icon}</span>
+          <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-blueprint/15 text-blueprint">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink-100 truncate">Help &amp; training</span>
             <span className="block text-xs text-ink-500 truncate">Guides and videos</span>
@@ -496,11 +494,11 @@ function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string;
         ...(isSuperAdmin ? [{ to: 'workforce', label: 'Workforce', icon: IconGauge }] : []),
       ];
   const tabClass = (active: boolean) =>
-    `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold' : 'text-ink-500 hover:text-ink-100'}`;
+    `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-blueprint font-semibold' : 'text-ink-500 hover:text-ink-100'}`;
   return (
     <nav
       aria-label="Quick navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 flex bg-base-950 border-t border-base-600/70"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 flex bg-base-900 border-t border-ink-100/10"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {tabs.map((t) => (

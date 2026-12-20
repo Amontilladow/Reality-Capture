@@ -198,6 +198,7 @@ export default function SiteDrawingHubPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: projectQuery.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: 'Site drawings' }]}
         title="Site drawings"
+        subtitle="Register, import and verify the project's drawings and their approval status"
         actions={
           // One primary action; the rest sit under More (user test 19 Dec
           // 2026: five buttons filled half a phone screen).
@@ -361,16 +362,19 @@ export default function SiteDrawingHubPage() {
                           onChange={() => setSelectedIds(allSelected ? new Set() : new Set(drawings.map((d) => d.id)))}
                         />
                       </th>
+                      {/* Number, title, revision and approval status first, so the
+                          status is always on screen; the supporting columns follow
+                          and the least used drop out below very wide screens. */}
                       <th className="px-4 py-2 font-medium">Drawing No.</th>
                       <th className="px-4 py-2 font-medium">Title</th>
-                      <th className="px-4 py-2 font-medium">Discipline</th>
-                      <th className="px-4 py-2 font-medium">Originator</th>
-                      <th className="px-4 py-2 font-medium">Subcontractor</th>
                       <th className="px-4 py-2 font-medium">Rev.</th>
                       <th className="px-4 py-2 font-medium">Status</th>
-                      <th className="px-4 py-2 font-medium">Source</th>
+                      <th className="px-4 py-2 font-medium">Discipline</th>
+                      <th className="px-4 py-2 font-medium hidden xl:table-cell">Subcontractor</th>
+                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Originator</th>
+                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Source</th>
                       <th className="px-4 py-2 font-medium">Last verified</th>
-                      <th className="px-4 py-2 font-medium">Offline</th>
+                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Offline</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -387,15 +391,12 @@ export default function SiteDrawingHubPage() {
                             })}
                           />
                         </td>
-                        <td className="px-4 py-2 font-mono text-xs text-ink-500 whitespace-nowrap">{d.drawingNumber}</td>
+                        <td className="px-4 py-2 font-mono text-xs font-semibold text-ink-100 whitespace-nowrap">{d.drawingNumber}</td>
                         <td className="px-4 py-2 max-w-xs">
                           <div className="text-ink-100 truncate">{d.drawingTitle}</div>
                           {d.buildingOrZone && <div className="text-xs text-ink-500 truncate">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
                         </td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.discipline ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.originator ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.responsibleSubcontractor ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
+                        <td className="px-4 py-2 font-mono font-semibold text-ink-100 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
                         <td className="px-4 py-2">
                           <div className="flex items-center gap-2">
                             <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
@@ -403,9 +404,12 @@ export default function SiteDrawingHubPage() {
                             {needsApprovalWarning(d.currentWorkflowStatus) && <span title="Approval status needs attention" className="inline-flex text-warn"><svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3 2 21h20L12 3Z" strokeLinejoin="round" /><path d="M12 10v5M12 18h.01" strokeLinecap="round" /></svg><span className="sr-only">Approval status needs attention</span></span>}
                           </div>
                         </td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider)}</td>
+                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.discipline ?? '—'}</td>
+                        <td className="px-4 py-2 hidden xl:table-cell text-ink-300 whitespace-nowrap">{d.responsibleSubcontractor ?? '—'}</td>
+                        <td className="px-4 py-2 hidden 2xl:table-cell text-ink-300 whitespace-nowrap">{d.originator ?? '—'}</td>
+                        <td className="px-4 py-2 hidden 2xl:table-cell text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider)}</td>
                         <td className="px-4 py-2 text-ink-500 whitespace-nowrap">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt ?? d.currentRevision?.updatedAt)}</td>
-                        <td className="px-4 py-2 whitespace-nowrap">{offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}</td>
+                        <td className="px-4 py-2 hidden 2xl:table-cell whitespace-nowrap">{offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}</td>
                       </tr>
                     ))}
                     {drawings.length === 0 && (
