@@ -21,7 +21,7 @@ export function WhatsAppConsentCard() {
   return (
     <div className="panel p-4 space-y-4" data-testid="whatsapp-consent-card">
       <div>
-        <h3 className="text-sm font-medium text-ink-100">WhatsApp drawing updates</h3>
+        <h3 className="text-sm font-semibold text-ink-100">WhatsApp drawing updates</h3>
         <p className="text-xs text-ink-500 mt-2">
           Receive a WhatsApp message when a drawing revision or status changes on a project you belong to. You are only messaged
           after you opt in here, and you can stop at any time. Notifications inside M4OS are always on for your projects and are not affected by this choice.

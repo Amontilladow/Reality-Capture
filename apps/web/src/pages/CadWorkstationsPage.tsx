@@ -83,7 +83,7 @@ export default function CadWorkstationsPage() {
 
         <section className="panel p-4 space-y-2" aria-label="Add a workstation">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="text-sm font-medium text-ink-100 mr-auto">Add a workstation</div>
+            <div className="font-display text-sm font-bold text-ink-100 mr-auto">Add a workstation</div>
             <a className="btn-secondary !px-4 !py-2" href={CAD_AGENT_INSTALLER_URL} rel="noopener noreferrer">Download installer (Windows)</a>
           </div>
           <ol className="list-decimal pl-4 text-xs text-ink-300 space-y-2">

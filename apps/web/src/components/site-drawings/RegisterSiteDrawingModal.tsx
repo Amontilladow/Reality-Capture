@@ -165,7 +165,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
   );
 
   return (
-    <Modal open={open} onClose={onClose} title="Register a drawing" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Register a drawing" wide>
       <div className="space-y-4">
         <div
           {...getRootProps()}

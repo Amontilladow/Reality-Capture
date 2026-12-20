@@ -41,7 +41,7 @@ export function FileViewerModal({ source, onClose }: { source: FileViewerSource 
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="dialog-in relative w-full max-w-6xl h-[100dvh] sm:h-[calc(100dvh-2rem)] sm:rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none"
+        className="dialog-in relative w-full max-w-6xl h-[100dvh] sm:h-[calc(100dvh-2rem)] sm:rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none"
       >
         <FileViewerBody key={source.filename} source={source} titleId={titleId} onClose={onClose} />
       </div>

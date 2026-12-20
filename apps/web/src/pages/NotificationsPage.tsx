@@ -212,7 +212,7 @@ export default function NotificationsPage() {
         </>)}
         {showPreferences && (
           <div className="panel p-4 space-y-4">
-            <h3 className="text-sm font-medium text-ink-100">Notification preferences</h3>
+            <h3 className="text-sm font-semibold text-ink-100">Notification preferences</h3>
             {preferencesQuery.isLoading && <div className="text-xs text-ink-500">Loading…</div>}
             {preferencesQuery.data && (
               <>
@@ -280,7 +280,7 @@ export default function NotificationsPage() {
 
         {showAdminLogs && isCompanyAdmin && (
           <div className="panel p-4 space-y-4">
-            <h3 className="text-sm font-medium text-ink-100">Delivery logs</h3>
+            <h3 className="text-sm font-semibold text-ink-100">Delivery logs</h3>
             <div>
               <div className="text-xs text-ink-500 mb-2">Email</div>
               <div className="divide-y divide-base-700/60 text-xs">
