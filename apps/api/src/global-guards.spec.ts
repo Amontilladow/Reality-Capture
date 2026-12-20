@@ -28,11 +28,15 @@ describe('global guard chain', () => {
     [JwtAuthGuard, SessionFreshnessGuard],
     [SessionFreshnessGuard, PendingApprovalGuard],
     [PendingApprovalGuard, RolesGuard],
-    [TenancyGuard, SubscriptionGuard],
+    [TenancyGuard, ProjectIdFormatGuard],
     [ProjectIdFormatGuard, ProjectAccessGuard],
   ])('runs %p before %p', (first, second) => {
     expect(position(first)).toBeGreaterThanOrEqual(0);
     expect(position(first)).toBeLessThan(position(second));
+  });
+
+  it('leaves plan gating off until payments are connected (owner, 20 Dec 2026)', () => {
+    expect(position(SubscriptionGuard)).toBe(-1);
   });
 
   it('keeps the narrowing-only restriction guards at the end', () => {

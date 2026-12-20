@@ -8,7 +8,6 @@ import { PendingApprovalGuard } from './common/guards/pending-approval.guard';
 import { ProjectPermissionGuard } from './common/guards/project-permission.guard';
 import { CategoryActionGuard } from './common/guards/category-action.guard';
 import { TenancyGuard } from './common/guards/tenancy.guard';
-import { SubscriptionGuard } from './common/guards/subscription.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { ProjectIdFormatGuard } from './common/guards/project-id-format.guard';
 import { SessionFreshnessGuard } from './modules/auth/session-freshness.guard';
@@ -28,7 +27,9 @@ export const GLOBAL_GUARDS: ReadonlyArray<{ guard: Type<CanActivate>; reason: st
   { guard: SessionFreshnessGuard, reason: 'Rejects stale tokens (role change, deactivation) so every later guard sees the current role.' },
   { guard: PendingApprovalGuard, reason: 'Blocks unapproved users except @AllowPending() routes, before role weight, so they get PENDING_APPROVAL.' },
   { guard: TenancyGuard, reason: 'Re-checks companies.is_active on every request.' },
-  { guard: SubscriptionGuard, reason: '@RequireFeature() plan gating; after TenancyGuard so an inactive company is reported as such.' },
+  // SubscriptionGuard (@RequireFeature() plan gating) is off until payments are connected: owner's decision,
+  // 20 Dec 2026. To turn plan limits back on, put this line back here, after TenancyGuard:
+  //   { guard: SubscriptionGuard, reason: '@RequireFeature() plan gating; after TenancyGuard so an inactive company is reported as such.' },
   { guard: ProjectIdFormatGuard, reason: 'Malformed project ids get 400 before the membership lookup.' },
   { guard: ProjectAccessGuard, reason: 'Project membership (or an all-projects role) for /projects/:projectId routes.' },
   { guard: RolesGuard, reason: 'Company role weight threshold (@Roles()).' },
