@@ -35,7 +35,7 @@ function route(method: string, path: string, params: any): { data: any; meta?: a
 export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
   const method = (config.method ?? 'get').toUpperCase();
   const full = `${config.baseURL && !/^https?:/.test(config.url ?? '') && !(config.url ?? '').startsWith(config.baseURL) ? config.baseURL : ''}${config.url ?? ''}`;
-  const path = full.replace(/^https?:\/\/[^/]+/, '').replace(/^.*?\/api\/v1/, '').split('?')[0];
+  const path = full.replace(/^https?:\/\/[^/]+/, '').replace(/^.*?\/(?:preview-)?api\/v1/, '').split('?')[0];
   if (guest && path === '/auth/refresh') {
     return Promise.reject(Object.assign(new Error('signed out'), { isAxiosError: true, config, response: { status: 401, data: {}, headers: {}, config, statusText: 'Unauthorized' } }));
   }
