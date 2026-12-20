@@ -116,4 +116,16 @@ export const FIXTURES: Fix[] = [
   ['GET', /^\/projects\/[^/]+\/captures$/, () => page([])],
   ['GET', /^\/audit\/project\/[^/]+$/, () => page([])],
   ['GET', /^\/me\/saved$/, () => d([])],
+  ['GET', /^\/projects\/[^/]+\/site-drawings\/offline-packages$/, () => d([])],
+  ['GET', /^\/projects\/[^/]+\/site-drawings\/[^/]+\/notify-me$/, () => d({ notifying: true })],
+  ['GET', /^\/projects\/[^/]+\/site-drawings\/([^/]+)\/revisions$/, (m) => {
+    const dw = drawings.find((x) => x.id === m[1]) ?? drawings[0];
+    const cur = { ...dw.currentRevision, fileSizeBytes: 2.4e6, extractionStatus: 'OK' };
+    const old = { ...dw.currentRevision, id: `${dw.currentRevision.id}-old`, revisionNumber: 'C02', workflowStatus: 'APPROVED_WITH_COMMENTS', isSuperseded: true, issueDate: day(30), lastVerifiedAt: day(28), createdAt: day(30), fileSizeBytes: 2.1e6, extractionStatus: 'OK' };
+    return d([cur, old]);
+  }],
+  ['GET', /^\/projects\/[^/]+\/site-drawings\/([^/]+)$/, (m) => {
+    const dw = drawings.find((x) => x.id === m[1]) ?? drawings[0];
+    return d({ ...dw, currentRevisionId: dw.currentRevision.id });
+  }],
 ];
