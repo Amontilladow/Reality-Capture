@@ -244,7 +244,7 @@ export default function GisPrepPage() {
               className="btn-secondary"
               onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
             >
-              {selecting ? 'Cancel' : 'Select'}
+              {selecting ? 'Cancel selection' : 'Select jobs'}
             </button>
           </div>
         }
