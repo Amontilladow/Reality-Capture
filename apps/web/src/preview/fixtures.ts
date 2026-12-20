@@ -61,6 +61,25 @@ const rfis = [
   rfi(4, 'Facade bracket spacing at level 09', 'open', 'Facade', 2),
 ];
 
+
+const hierarchy = [
+  { id: 'b-1', projectId: P1, name: 'Building B01', code: 'B01', levels: [
+    { id: 'l-1', buildingId: 'b-1', name: 'Ground floor', levelOrder: 0 }, { id: 'l-2', buildingId: 'b-1', name: 'Level 01', levelOrder: 1 }, { id: 'l-3', buildingId: 'b-1', name: 'Level 02', levelOrder: 2 } ] },
+  { id: 'b-2', projectId: P1, name: 'Building B02', code: 'B02', levels: [ { id: 'l-4', buildingId: 'b-2', name: 'Roof', levelOrder: 9 } ] },
+];
+const snag = (i: number, title: string, status: string, priority: string, trade: string, b: string, l: string, who: string, days: number) => ({
+  id: `s-${i}`, companyId: 'c-1', projectId: P1, snagNumber: `SGR-SNG-${String(200 + i).padStart(4, '0')}`, title, status, priority, trade,
+  buildingId: b, levelId: l, assignedTo: 'u-2', assignedToName: who, createdBy: 'u-3', createdByName: 'Rahul K.', dueDate: day(-days), createdAt: day(days + 4), updatedAt: day(days),
+});
+const snags = [
+  snag(1, 'Paint touch-up at corridor wall, unit B01-101', 'open', 'low', 'Finishes', 'b-1', 'l-1', 'Hassan Ali', 2),
+  snag(2, 'Missing skirting at lobby entrance', 'open', 'medium', 'Finishes', 'b-1', 'l-1', 'Yousef Karim', -1),
+  snag(3, 'Socket outlet cover cracked, unit B01-204', 'fixed', 'medium', 'Electrical', 'b-1', 'l-3', 'Sara Nasser', 1),
+  snag(4, 'Sealant gap at window frame, bedroom 2', 'open', 'high', 'Facade', 'b-1', 'l-2', 'Mona Saeed', 0),
+  snag(5, 'Ponding water near roof drain RD-04', 'open', 'high', 'Waterproofing', 'b-2', 'l-4', 'Ali Hamad', 3),
+];
+const rfiDetail = (r: any) => ({ ...r, companyId: 'c-1', question: 'The waterproofing membrane lap at the podium slab joint is shown as 100 mm on drawing SGR-ATK-ARC-DWG-B02-RF-0301 Rev D01, but the specification calls for 150 mm. Please confirm which lap applies at the movement joint.', answer: undefined, costImpactLevel: 'no', timeImpactLevel: 'low', timeImpactDays: 3, drawingImpactLevel: 'no', createdBy: 'u-1', origin: 'main_contractor' });
+
 export const FIXTURES: Fix[] = [
   ['POST', /^\/auth\/refresh$/, () => d({ tokens: { accessToken: 'preview', expiresIn: 3600 } })],
   ['GET', /^\/auth\/me$/, () => d({ id: 'u-1', companyId: 'c-1', companyRole: 'company_admin', firstName: 'Omar', lastName: 'Haddad', pendingApproval: false })],
@@ -86,4 +105,15 @@ export const FIXTURES: Fix[] = [
   ['GET', /^\/projects\/[^/]+\/command-center$/, () => d({ timezone: 'Asia/Dubai', today: '2026-12-20', project: { id: P1, name: 'Saadiyat Grove Residences', code: 'SGR', status: 'active', location: 'Abu Dhabi, UAE', lastUpdatedAt: now }, kpis: { totalDrawings: 1248, drawingsUnderReview: 64, pendingActions: 23, overdueItems: 9, documentCompliance: 96, complianceBasis: { approved: 932, known: 970, minimum: 20 } }, attention: { counts: {}, total: 0, items: [] } })],
   ['GET', /^\/projects\/[^/]+\/issues$/, () => page(issues)],
   ['GET', /^\/projects\/[^/]+\/rfis$/, () => page(rfis)],
+  ['GET', /^\/projects\/[^/]+\/rfis\/summary$/, () => d({ total: 38, open: 21, answered: 12, overdue: 4 })],
+  ['GET', /^\/projects\/[^/]+\/rfis\/[^/]+\/(comments|attachments|external-access|letters|emails)$/, () => d([])],
+  ['GET', /^\/projects\/[^/]+\/rfis\/([^/]+)$/, () => d(rfiDetail(rfis[0]))],
+  ['GET', /^\/projects\/[^/]+\/snag-items\/summary$/, () => d({ total: 164, open: 41, fixed: 23, verified: 100, overdue: 12 })],
+  ['GET', /^\/projects\/[^/]+\/snag-items$/, () => page(snags)],
+  ['GET', /^\/projects\/[^/]+\/hierarchy$/, () => d(hierarchy)],
+  ['GET', /^\/projects\/[^/]+\/(members|organizations\/members|organizations|permission-grants)$/, () => d([])],
+  ['GET', /^\/projects\/[^/]+\/drawings\/?$/, () => d([])],
+  ['GET', /^\/projects\/[^/]+\/captures$/, () => page([])],
+  ['GET', /^\/audit\/project\/[^/]+$/, () => page([])],
+  ['GET', /^\/me\/saved$/, () => d([])],
 ];
