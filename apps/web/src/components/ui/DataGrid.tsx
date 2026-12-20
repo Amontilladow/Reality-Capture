@@ -393,7 +393,6 @@ export function DataGrid<T>({
                         onClick={onRowClick ? () => onRowClick(r.original) : undefined}
                         onKeyDown={(e) => rowKeyDown(e, r)}
                         tabIndex={onRowClick ? 0 : undefined}
-                        aria-selected={selection ? selected : undefined}
                         className={`grid-row ${onRowClick ? 'cursor-pointer' : ''} ${flagged ? 'is-flagged' : ''} ${selected ? 'is-selected' : ''}`}
                       >
                         {r.getVisibleCells().map((cell) => {
