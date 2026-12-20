@@ -133,7 +133,7 @@ export function EditProjectModal({
           {errors.name && <p className="field-error">{errors.name.message}</p>}
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="field-label" htmlFor="epCode">Project code</label>
             <input id="epCode" className="field-input font-mono" {...register('code')} />
@@ -186,7 +186,7 @@ export function EditProjectModal({
           <textarea id="epDescription" className="field-input min-h-20 resize-none" {...register('description')} />
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="field-label" htmlFor="epLocation">Site / address</label>
             <input id="epLocation" className="field-input" {...register('location')} />
@@ -219,7 +219,7 @@ export function EditProjectModal({
               Set once here. Every RFI’s exported PDF pulls these in automatically instead of asking again per document.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="field-label" htmlFor="epOrgCode">Org code</label>
               <input id="epOrgCode" className="field-input font-mono" placeholder="e.g. CSC" {...register('orgCode')} />
@@ -233,7 +233,7 @@ export function EditProjectModal({
               <input id="epLeadDesigner" className="field-input" {...register('leadDesigner')} />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="field-label" htmlFor="epConsultant">Consultant</label>
               <input id="epConsultant" className="field-input" {...register('consultantName')} />

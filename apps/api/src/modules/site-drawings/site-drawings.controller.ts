@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthenticatedUser, SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
+import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
+import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
-import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
@@ -17,6 +19,7 @@ import { SetSiteDrawingWorkflowStatusDto } from './dto/set-workflow-status.dto';
 import { BulkSetSiteDrawingWorkflowStatusDto } from './dto/bulk-set-workflow-status.dto';
 import { SetSiteDrawingNotifyMeDto } from './dto/set-notify-me.dto';
 import { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
+import { BulkDownloadSiteDrawingsDto } from './dto/bulk-download.dto';
 import { StartOfflinePackageDto, CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import { TriggerSiteDrawingSyncDto } from './dto/trigger-sync.dto';
 import { ok } from '../../common/http/ok-response';
@@ -37,7 +40,29 @@ export class SiteDrawingsController {
   constructor(
     private readonly svc: SiteDrawingsService,
     private readonly sync: SiteDrawingSyncService,
+    private readonly projectAuth: ProjectAuthorizationService,
+    private readonly orgPerm: OrgCategoryPermissionService,
   ) {}
+
+  // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
+  // (super admin, the project's Project Lead, or a 'manage_project_records' grant). Replaces the route-level
+  // @RequireProjectPermission, which could not express the role; every other global guard still runs first.
+  private async assertCanDeleteDrawings(u: AuthenticatedUser, projectId: string): Promise<void> {
+    if (canDeleteDrawingByRole(u.companyRole)) return;
+    if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
+    throw new ForbiddenException({ code: 'INSUFFICIENT_PROJECT_PERMISSION', message: "This project requires the 'manage_project_records' permission." });
+  }
+
+  // Correcting a drawing's register details: the Construction Team, Technical Coordinator and Technical Manager
+  // (and the admins) by company role, OR anyone the Drawings category's 'edit' action or a 'manage_project_records'
+  // grant already allowed. Replaces the route-level @RequireCategoryAction so those extra roles can pass; nobody
+  // who could edit before loses access. The site-role restriction exempts exactly this route (see that guard).
+  private async assertCanEditDrawingDetails(u: AuthenticatedUser, projectId: string): Promise<void> {
+    if (canEditDrawingDetailsByRole(u.companyRole)) return;
+    if (await this.orgPerm.canPerformAction(u, projectId, 'drawings', 'edit')) return;
+    if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
+    throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: "Your organizational category does not have 'edit' access to this module." });
+  }
 
   @Post('sync')
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
@@ -198,9 +223,9 @@ export class SiteDrawingsController {
   // deleteOrgMapping above ('edit', not 'create': this isn't adding a new
   // record).
   @Patch(':id')
-  @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
-  @ApiOperation({ summary: 'Correct a drawing\'s number, title, and/or current revision number' })
+  @ApiOperation({ summary: 'Correct a drawing\'s number, title, current revision, discipline, originator, zone, level and/or subcontractor' })
   async updateDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateSiteDrawingDto) {
+    await this.assertCanEditDrawingDetails(u, pid);
     return ok(await this.svc.updateDrawing(u.companyId, pid, id, dto));
   }
 
@@ -210,17 +235,30 @@ export class SiteDrawingsController {
   // 'drawings' category has no 'delete' action) same as every other
   // module's record-delete route.
   @Delete(':id')
-  @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Delete a drawing and its entire revision history' })
   async deleteDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
+    await this.assertCanDeleteDrawings(u, pid);
     await this.svc.delete(u.companyId, pid, id);
     return ok({ message: 'Drawing deleted.' });
   }
 
+  // Several drawings' current-revision PDFs in one ZIP, picked straight from the register. Same people as the
+  // single "Download PDF" button; each file is the stamped copy and each access is audited.
+  @Post('bulk-download')
+  @ApiOperation({ summary: 'Download the current revision of several drawings as one ZIP of stamped PDFs' })
+  async bulkDownload(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDownloadSiteDrawingsDto, @Res({ passthrough: true }) res: Response) {
+    if (!canDownloadDrawingPdfByRole(u.companyRole)) {
+      throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
+    }
+    const { buffer, filename } = await this.svc.bulkDownloadCurrent(u.companyId, pid, u.id, dto.ids);
+    res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
+    return new StreamableFile(buffer);
+  }
+
   @Post('bulk-delete')
-  @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Delete multiple drawings (and their revision histories) at once' })
   async bulkDeleteDrawings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
+    await this.assertCanDeleteDrawings(u, pid);
     return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 

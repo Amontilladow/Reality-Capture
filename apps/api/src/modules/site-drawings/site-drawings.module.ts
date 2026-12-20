@@ -14,6 +14,10 @@ import { SharePointGraphClient } from './adapters/sharepoint-graph-client';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import { RevisionConflictsService } from './revision-conflicts/revision-conflicts.service';
 import { RevisionConflictsController } from './revision-conflicts/revision-conflicts.controller';
+import { SiteDrawingPackagesController } from './packages/site-drawing-packages.controller';
+import { SiteDrawingPackagesService } from './packages/site-drawing-packages.service';
+import { SafeBulkStatusController } from './bulk-status/bulk-status.controller';
+import { SafeBulkStatusService } from './bulk-status/bulk-status.service';
 import { AiClientModule } from '../ai-client/ai-client.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DRAWING_EVENTS_QUEUE } from './notifications/drawing-events.constants';
@@ -53,11 +57,11 @@ import { DrawingEventsAdminController } from './notifications/drawing-events-adm
   // 500ing with `invalid input syntax for type uuid: "import-batches"`,
   // which is exactly SiteDrawingsController's :id handler choking on a
   // non-UUID "id".
-  controllers: [SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController],
+  controllers: [SiteDrawingPackagesController, SafeBulkStatusController, SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController],
   providers: [
     SiteDrawingsService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
     SharePointIntegrationService, SiteDrawingLocalAdapter, SiteDrawingSharePointAdapter,
-    SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService,
+    SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService, SiteDrawingPackagesService, SafeBulkStatusService,
     DrawingChangeNotificationService, DrawingChangeEventsProcessor, DrawingEventDispatchTrigger,
   ],
   exports: [SiteDrawingsService],

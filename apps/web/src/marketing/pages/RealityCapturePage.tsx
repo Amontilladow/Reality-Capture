@@ -27,8 +27,8 @@ export default function RealityCapturePage() {
         </ol>
       </nav>
       <article className="panel p-6 sm:p-10 space-y-8">
-        <header>
-          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">Reality Capture by M4OS: site capture tied to location</h1>
+        <header className="article-head">
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">Reality Capture by M4OS: site capture tied to location</h1>
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">
             Reality Capture is the site-capture module of M4OS, the engineering operations platform for construction
             companies. It registers site photos, 360° imagery and video against a building, level and location, so
@@ -38,7 +38,7 @@ export default function RealityCapturePage() {
         </header>
 
         <section aria-labelledby="what-it-does">
-          <h2 id="what-it-does" className="text-2xl font-light tracking-tight mb-4">What the module does</h2>
+          <h2 id="what-it-does" className="text-2xl font-bold tracking-tight mb-4">What the module does</h2>
           <ol className="grid gap-6 sm:grid-cols-3">
             {POINTS.map((p, i) => (
               <li key={p.name}>
@@ -50,7 +50,7 @@ export default function RealityCapturePage() {
         </section>
 
         <section aria-labelledby="platform">
-          <h2 id="platform" className="text-2xl font-light tracking-tight mb-4">Part of the M4OS platform</h2>
+          <h2 id="platform" className="text-2xl font-bold tracking-tight mb-4">Part of the M4OS platform</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             Reality Capture works alongside the rest of M4OS, where drawings, BIM models, issues, snags and RFIs are
             kept against the same building, level and location. Read the{' '}
@@ -60,7 +60,7 @@ export default function RealityCapturePage() {
         </section>
 
         <section aria-labelledby="scope">
-          <h2 id="scope" className="text-2xl font-light tracking-tight mb-4">What it is not</h2>
+          <h2 id="scope" className="text-2xl font-bold tracking-tight mb-4">What it is not</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             It is not photogrammetry or 3D scanning software: it does not reconstruct 3D models from photographs or
             process laser scans. It registers and organises what site teams capture.
@@ -68,7 +68,7 @@ export default function RealityCapturePage() {
         </section>
 
         <section aria-labelledby="access">
-          <h2 id="access" className="text-2xl font-light tracking-tight mb-4">Getting access</h2>
+          <h2 id="access" className="text-2xl font-bold tracking-tight mb-4">Getting access</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             <Link to="/login" className="underline hover:text-ink-100">Sign in</Link> with an existing account, or{' '}
             <Link to="/signup" className="underline hover:text-ink-100">create an account</Link> using your company’s signup code.

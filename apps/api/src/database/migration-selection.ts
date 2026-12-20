@@ -7,6 +7,9 @@
  * ceiling is a code change that goes through review, so a migration can only run in the release that
  * explicitly raises it. Files at or below the ceiling behave exactly as before.
  *
+ * 129 = cad_agents (additive: four new RLS tables, two enums, three functions for the M4OS CAD Agent queue; nothing existing
+ * touched; released 20 Dec 2026 on the owner's approval, "Keep on till it's live"). 127 and 128 are listed in
+ * HELD_MIGRATION_NUMBERS so raising the ceiling to 129 releases 129 alone.
  * 116 = mail_centre_accounts (additive: one new table mail_accounts with RLS, no existing data touched; released 11 Dec 2026 on the owner's
  * approval; the Mail Centre stays off behind MAIL_CENTRE_ENABLED).
  * 115 = drawing_change_notifications (additive: five new RLS tables, nullable columns on notifications and
@@ -26,10 +29,11 @@
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 126;
+export const APPROVED_MIGRATION_CEILING = 129;
 
-/** Numbers that must never run from this release even though they sit below the ceiling. Empty: 106 was released separately; 127 and above stay above the ceiling. */
-export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([]);
+/** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
+ * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */
+export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([127, 128]);
 
 export function migrationNumber(filename: string): number {
   const m = /^(\d{3})_/.exec(filename);

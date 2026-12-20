@@ -34,14 +34,14 @@ export function ModulePage(props: {
         </ol>
       </nav>
       <article className="panel p-6 sm:p-10 space-y-8">
-        <header>
-          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">{props.h1}</h1>
+        <header className="article-head">
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">{props.h1}</h1>
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">{props.intro}</p>
           <p className="text-xs text-ink-500 mt-4">Last updated {page.lastModified === '2026-12-04' ? '4 December 2026' : page.lastModified}</p>
         </header>
 
         <section aria-labelledby="what-it-does">
-          <h2 id="what-it-does" className="text-2xl font-light tracking-tight mb-4">{props.heading}</h2>
+          <h2 id="what-it-does" className="text-2xl font-bold tracking-tight mb-4">{props.heading}</h2>
           <ol className="grid gap-6 sm:grid-cols-2">
             {props.points.map((p, i) => (
               <li key={p.name}>
@@ -54,18 +54,18 @@ export function ModulePage(props: {
 
         {props.note && (
           <section aria-labelledby="status">
-            <h2 id="status" className="text-2xl font-light tracking-tight mb-4">{props.note.title}</h2>
+            <h2 id="status" className="text-2xl font-bold tracking-tight mb-4">{props.note.title}</h2>
             <p className="text-sm text-ink-300 leading-relaxed max-w-measure">{props.note.body}</p>
           </section>
         )}
 
         <section aria-labelledby="scope">
-          <h2 id="scope" className="text-2xl font-light tracking-tight mb-4">{props.notTitle}</h2>
+          <h2 id="scope" className="text-2xl font-bold tracking-tight mb-4">{props.notTitle}</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">{props.notBody}</p>
         </section>
 
         <section aria-labelledby="related">
-          <h2 id="related" className="text-2xl font-light tracking-tight mb-4">Part of the M4OS platform</h2>
+          <h2 id="related" className="text-2xl font-bold tracking-tight mb-4">Part of the M4OS platform</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             Read the <Link to="/product" className="underline hover:text-ink-100">M4OS platform overview</Link>
             {props.related.map((r, i) => (

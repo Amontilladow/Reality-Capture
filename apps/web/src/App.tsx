@@ -97,6 +97,7 @@ const CapturesPage = lazy(() => import('./pages/captures/CapturesPage'));
 // bundle-splitting reason as the routes above.
 const SiteDrawingHubPage = lazy(() => import('./pages/documents/SiteDrawingHubPage'));
 const GisPrepPage = lazy(() => import('./pages/GisPrepPage'));
+const CadWorkstationsPage = lazy(() => import('./pages/CadWorkstationsPage'));
 const ScanSharePage = lazy(() => import('./pages/external/ScanSharePage'));
 const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
 const MeetingsPage = lazy(() => import('./pages/meetings/MeetingsPage'));
@@ -138,7 +139,7 @@ export default function App() {
   // skipped for anonymous visitors on public marketing pages (see
   // lib/session-bootstrap.ts); every other route behaves exactly as before.
   useSessionBootstrap();
-  // IBM Plex Mono loads on demand, only on application routes (lib/use-app-fonts.ts).
+  // Inter loads on demand, only on application routes (lib/hooks/use-app-fonts.ts).
   useAppFonts();
   // Core Web Vitals monitoring (production only), skipped on anonymous public marketing pages.
   useWebVitalsGate();
@@ -191,7 +192,6 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<HelpWindowLayout />}>
             <Route path="/projects/help" element={<HelpPage />} />
-            <Route path="/projects/contact" element={<ContactSupportPage />} />
           </Route>
         </Route>
 
@@ -206,6 +206,11 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route path="/projects" element={<ProjectList />} />
             <Route path="/projects/messages" element={<MessagesPage />} />
+            {/* Contact & support and Share files keep the app sidebar for
+                signed-in people (user test 19 Dec 2026); recipients of a
+                share link still use the public /share page. */}
+            <Route path="/projects/contact" element={<ContactSupportPage />} />
+            <Route path="/projects/share" element={<SharePage embedded />} />
             {/* My workspace: personal, so reachable with or without a project
                 in view; inside one, the calendar adds that project's deadlines. */}
             <Route path="/projects/my-tasks" element={<MyTasksPage />} />
@@ -255,6 +260,7 @@ export default function App() {
             <Route path="/projects/:projectId/risk" element={<RiskPage />} />
             <Route path="/projects/:projectId/site-drawings" element={<SiteDrawingHubPage />} />
             <Route path="/projects/:projectId/gis-prep" element={<GisPrepPage />} />
+            <Route path="/projects/:projectId/cad-workstations" element={<CadWorkstationsPage />} />
             <Route path="/projects/:projectId/scan" element={<ScanSharePage />} />
             <Route path="/projects/:projectId/script" element={<ScriptReaderPage />} />
             <Route path="/projects/:projectId/meetings" element={<MeetingsPage />} />

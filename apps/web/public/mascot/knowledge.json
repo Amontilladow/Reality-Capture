@@ -150,7 +150,7 @@
       "en": "Did you mean one of these?"
     },
     "handoff": {
-      "en": "I can't answer that one. You can reach the M4OS team from Contact & support, or email {support_email}.",
+      "en": "You can reach the M4OS team from Contact & support, or email {support_email}. They reply within one working day.",
       "link": "/projects/contact"
     },
     "need_project": {
@@ -172,7 +172,7 @@
       },
       {
         "id": "tip-snag-vs-issue",
-        "en": "A snag closes in two steps: fixed, then verified by someone else. An issue closes in one.",
+        "en": "A snag closes in two steps: fixed, then verified by someone else. An issue waits for the person who raised it to verify the corrective action.",
         "page": "snagging"
       },
       {
@@ -213,6 +213,94 @@
           "about m4os"
         ],
         "en": "M4OS is an engineering operations platform for construction. Drawings, captures, issues, snags, RFIs, QA/QC, reports and risk live in one place, organised by project."
+      },
+      {
+        "id": "st-can",
+        "keywords": [
+          "what can you do",
+          "what do you do",
+          "how can you help",
+          "what can i ask you",
+          "what can i ask"
+        ],
+        "en": "I can find any page in M4OS, explain terms like WIR or Code B, walk you through tasks like raising an RFI, and tell you what's on your plate today."
+      },
+      {
+        "id": "st-how",
+        "keywords": [
+          "how are you",
+          "how r u",
+          "how is it going",
+          "how's it going",
+          "how are things"
+        ],
+        "en": "All good and ready to help. What are you working on?"
+      },
+      {
+        "id": "st-joke",
+        "keywords": [
+          "tell me a joke",
+          "a joke",
+          "make me laugh",
+          "something funny"
+        ],
+        "en": "Why did the RFI go to therapy? Too many unanswered questions."
+      },
+      {
+        "id": "st-date",
+        "keywords": [
+          "what time is it",
+          "what's the time",
+          "whats the time",
+          "what day is it",
+          "today's date",
+          "todays date",
+          "what is the date",
+          "what's the date",
+          "whats the date"
+        ],
+        "en": "It's {time} on {today}."
+      },
+      {
+        "id": "st-pricing",
+        "keywords": [
+          "pricing",
+          "m4os price",
+          "price of m4os",
+          "how much does m4os cost",
+          "how much is m4os",
+          "m4os cost",
+          "book a demo",
+          "request a demo",
+          "get a demo",
+          "a demo",
+          "subscription price"
+        ],
+        "en": "For pricing or a demo, email info@m4os.com or use the contact form on m4os.com. The team replies within one working day."
+      },
+      {
+        "id": "st-offtopic",
+        "keywords": [
+          "the weather",
+          "weather today",
+          "weather in",
+          "world cup",
+          "football",
+          "stock market",
+          "recipe"
+        ],
+        "en": "That's outside what I know. I only cover M4OS, so ask me about drawings, RFIs, issues or your tasks."
+      },
+      {
+        "id": "st-love",
+        "keywords": [
+          "good job",
+          "well done",
+          "you are great",
+          "you're great",
+          "nice work"
+        ],
+        "en": "Thank you! Happy to help."
       }
     ],
     "intents": {
@@ -371,7 +459,7 @@
     },
     {
       "id": "library",
-      "name": "Engineering library",
+      "name": "Library",
       "path": "/projects/library",
       "path_in_project": "/projects/:projectId/library",
       "group": "Company",
@@ -386,8 +474,8 @@
     {
       "id": "share",
       "name": "Share files",
-      "path": "/share",
-      "group": "Company",
+      "path": "/projects/share",
+      "group": "Toolbox",
       "purpose": "Send files to people by link.",
       "keywords": [
         "share files",
@@ -435,7 +523,7 @@
       "path": "/projects/:projectId/issues",
       "group": "Project",
       "needs_project": true,
-      "purpose": "Problems found on site, each with an owner and a deadline. Closes in one step.",
+      "purpose": "Problems found on site, each with an owner and a deadline. The assignee submits the corrective action and the person who raised the issue verifies it.",
       "keywords": [
         "issues",
         "issue",
@@ -838,7 +926,7 @@
     {
       "id": "glossary-snag",
       "term": "Snag / snagging",
-      "definition": "A defect-tracking record with a two-step closure: marked \"fixed\" by whoever corrects it, then \"verified\" by someone with sign-off authority — distinct from a regular Issue, which closes in one step.",
+      "definition": "A defect-tracking record with a two-step closure: marked \"fixed\" by whoever corrects it, then \"verified\" by someone with sign-off authority. An Issue is verified by the person who raised it instead.",
       "keywords": [
         "snag",
         "snagging",
@@ -1107,6 +1195,47 @@
   ],
   "faq": [
     {
+      "id": "faq-issue-verification",
+      "category": "issues-snagging",
+      "question": "Who verifies an issue before it closes?",
+      "variants": [
+        "who verifies an issue",
+        "who closes an issue",
+        "how does an issue get closed",
+        "how do i close an issue",
+        "verify an issue",
+        "issue waiting for verification"
+      ],
+      "keywords": [
+        "verify issue",
+        "issue verification",
+        "close issue",
+        "corrective action",
+        "pending verification",
+        "reopen issue"
+      ],
+      "answer": "An issue closes in two steps: the person it is assigned to submits the corrective action, then the person who raised it verifies it and marks it resolved, or reopens it with a reason. Once verified and closed, it cannot be reopened.",
+      "page": "issues",
+      "source": "manual"
+    },
+    {
+      "id": "faq-what-is-reality-capture",
+      "category": "getting-started",
+      "question": "What is Reality Capture?",
+      "variants": [
+        "what is reality capture",
+        "what is reality capture by m4os",
+        "reality capture module"
+      ],
+      "keywords": [
+        "reality capture",
+        "reality capture module"
+      ],
+      "answer": "Reality Capture by M4OS is the site-capture module of the M4OS platform. It registers 360° photos, standard photos and video against a building, level and location, so you can compare a spot over time in BuildLens.",
+      "page": "captures",
+      "source": "manual"
+    },
+    {
       "id": "faq-how-to-sign-up",
       "category": "getting-started",
       "question": "How do I get an M4OS account?",
@@ -1280,7 +1409,10 @@
         "gis preparation",
         "scan and share",
         "script reader",
-        "access"
+        "access",
+        "gis tools",
+        "use the gis tools",
+        "who can use the toolbox"
       ],
       "answer": "The Toolbox tools (GIS preparation, Scan & Share and Script reader) are open to every project user. Open a project and find them under Toolbox.",
       "page": "gis-prep",
@@ -1314,7 +1446,7 @@
       "source": "help-centre",
       "question": "What's the difference between an Issue and a Snag?",
       "variants": [],
-      "answer": "Both track problems found on site, but a Snag closes in two steps (fixed, then verified by someone with sign-off authority) while an Issue closes in one. Use Snagging for defect walk-downs that need independent sign-off; use Issues for everything else."
+      "answer": "Both track problems found on site and both close in two steps. A Snag is marked fixed, then verified by someone with sign-off authority. An Issue gets a corrective action from its assignee, then the person who raised it verifies it or reopens it. Use Snagging for defect walk-downs; use Issues for everything else."
     },
     {
       "id": "faq-why-cant-i-create-something",
@@ -1861,7 +1993,7 @@
       "variants": [
         "what is difference between issues and snagging"
       ],
-      "answer": "An Issue moves through its status and closes once (by a sufficiently senior role, or someone granted \"manage_issues\", with evidence attached). A Snag additionally separates \"marked as fixed\" from \"verified\" -- two different actions, which can be done by two different people, so the person who fixed something isn't the one confirming their own fix."
+      "answer": "An Issue's assignee submits the corrective action, then the person who raised the issue verifies it and marks it resolved, or reopens it. A Snag separates \"marked as fixed\" from \"verified\" -- two different actions, which can be done by two different people, so the person who fixed something isn't the one confirming their own fix."
     },
     {
       "id": "common-issue-reporting-mistakes",
@@ -2621,7 +2753,7 @@
         "how do i navigate the platform"
       ],
       "summary": "How the left sidebar and top header work, on desktop and mobile.",
-      "what_it_does": "The left sidebar is the main way to move around: company-wide sections when you're not inside a project, and that project's own modules once you are. Inside a project the sidebar is grouped: Overview; Project (Site drawings, Floor plans, Issues, QA/QC, RFIs, Snagging); Reporting & insights (Progress report, Reports, Risk, Calendar); Reality capture (BIM models, BuildLens captures, BuildLens timeline); Toolbox (GIS preparation); AI assistant; and My workspace. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.",
+      "what_it_does": "The left sidebar is the main way to move around: company-wide sections when you're not inside a project, and that project's own modules once you are. Inside a project the sidebar is: Overview; Drawings (site drawings); Issues (with Issues and Floor plans as tabs); Quality (Snagging, QA/QC, RFIs); Site capture (Models, Captures and Timeline as tabs); Reports (Progress, Analytics and Risk as tabs); Library; Team & messages (Inbox, Workforce, Huddle); My workspace (My tasks, Requests, Calendar, Saved items); Toolbox (GIS preparation, Scan & Share, Script reader, Remote desktop, Share files); and AI assistant. Submittals, Transmittals, QA Inspections and Documents are not listed in the sidebar in the current version.",
       "who_can_use": "Every signed-in user — which modules actually appear in a project depends on your access.",
       "steps": [
         "On desktop, the sidebar is always visible on the left.",
@@ -3247,7 +3379,10 @@
         "video",
         "plan pins",
         "upload photo",
-        "upload 360"
+        "upload 360",
+        "upload 360 photos",
+        "upload photos",
+        "add 360 photos"
       ],
       "page": "buildlens",
       "help_article": "buildlens-captures-overview",
@@ -3868,7 +4003,10 @@
       "category": "issues-snagging",
       "category_label": "Issues & Snagging",
       "keywords": [
-        "snag verify"
+        "snag verify",
+        "close a snag",
+        "close snag",
+        "sign off a snag"
       ],
       "page": "snagging",
       "help_article": "verifying-a-snag",
@@ -4118,7 +4256,11 @@
       "category": "drawings-documents",
       "category_label": "Drawings & Documents",
       "keywords": [
-        "create qa inspection"
+        "create qa inspection",
+        "request a qa inspection",
+        "request an inspection",
+        "raise a wir",
+        "new wir"
       ],
       "page": "qa-inspections",
       "help_article": "creating-a-qa-inspection",

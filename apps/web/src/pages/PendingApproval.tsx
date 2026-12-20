@@ -4,6 +4,7 @@ import type { CompanyRole } from '@engineeringos/types';
 import { useNavigate } from 'react-router-dom';
 import { AuthLayout } from './auth/AuthLayout';
 import { fetchMe, logout as apiLogout } from '../lib/api/auth.api';
+import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../lib/settle-within';
 import { useAuthStore } from '../store/auth.store';
 import { refreshAccessToken } from '../lib/api/client';
 import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
@@ -36,11 +37,8 @@ export default function PendingApproval() {
   }, [meQuery.data, navigate]);
 
   async function handleLogout() {
-    try {
-      await apiLogout();
-    } catch {
-      // best-effort: clear local session regardless
-    }
+    // Best-effort and capped, so a slow network never leaves Sign out stuck.
+    await settleWithin(apiLogout(), SIGN_OUT_STEP_TIMEOUT_MS);
     clear();
     navigate('/login', { replace: true });
   }

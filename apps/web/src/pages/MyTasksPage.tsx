@@ -107,7 +107,7 @@ export default function MyTasksPage() {
       />
       <div className="p-4 sm:p-6 space-y-4 max-w-5xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div role="tablist" aria-label="Task lists" className="flex gap-2 overflow-x-auto">
+          <div role="tablist" aria-label="Task lists" className="chip-row">
             {tabs.map((t) => (
               <button key={t.key} role="tab" aria-selected={view === t.key} type="button" onClick={() => setView(t.key)}
                 className={`shrink-0 h-10 px-4 rounded-full text-sm font-medium border ${view === t.key ? 'bg-signal text-on-signal border-transparent' : 'border-ink-100/15 text-ink-300 hover:text-ink-100'}`}>
@@ -185,7 +185,7 @@ export default function MyTasksPage() {
               {tasks.isError && <p className="px-6 py-6 text-sm text-danger">Couldn't load your tasks.</p>}
               <ul>
                 {(view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).map((t) => (
-                  <li key={t.id} className={`flex items-center gap-4 px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-signal/10' : ''}`}>
+                  <li key={t.id} className={`flex items-center gap-4 px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-blueprint/10' : ''}`}>
                     <input type="checkbox" checked={t.status === 'done'} onChange={() => toggle.mutate(t)} disabled={!t.mine} aria-label={`Mark "${t.title}" ${t.status === 'done' ? 'not done' : 'done'}`}
                       className="w-5 h-5 shrink-0 accent-[rgb(var(--rc-signal))]" />
                     <button type="button" onClick={() => setEditing(t)} className="min-w-0 flex-1 text-left">
@@ -217,7 +217,10 @@ export default function MyTasksPage() {
         </section>
       </div>
       <TaskFormModal open={Boolean(editing)} onClose={() => setEditing(null)} task={editing} />
-      <TaskFormModal open={Boolean(creating)} onClose={() => setCreating(null)} defaults={{ kind: creating ?? 'task', projectId: projectId ?? '' }} />
+      {/* A task added while looking at My Day is pinned to My Day, so it
+          stays where it was made (user test 19 Dec 2026: it only showed
+          under Personal). */}
+      <TaskFormModal open={Boolean(creating)} onClose={() => setCreating(null)} defaults={{ kind: creating ?? 'task', projectId: projectId ?? '', ...(view === 'myday' ? { pinned: true } : {}) }} />
     </>
   );
 }

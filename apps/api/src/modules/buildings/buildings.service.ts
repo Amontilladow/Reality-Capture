@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { IssuesService } from '../issues/issues.service';
 import { SnaggingService } from '../snagging/snagging.service';
@@ -17,6 +17,63 @@ export class BuildingsService {
       VALUES (${companyId}, ${projectId}, ${dto.name}, ${dto.code ?? null}, ${dto.description ?? null}, ${dto.totalLevels ?? null})
       RETURNING *`);
     return b;
+  }
+
+  // Permanently removes a building together with its (empty) levels and
+  // locations. Refused with 409 when ANY record elsewhere still points at the
+  // building, one of its levels or one of its locations (captures, issues,
+  // snags, drawings, QA/QC, documents ...). The dependants are discovered from
+  // the database catalogue, so a table added later is protected automatically
+  // and nothing is ever deleted by cascade.
+  async deleteBuilding(companyId: string, projectId: string, userId: string, buildingId: string) {
+    return this.db.withTenant(companyId, async (sql) => {
+      const [b] = await sql`
+        SELECT id, name FROM buildings
+        WHERE id = ${buildingId} AND project_id = ${projectId} AND company_id = ${companyId}
+        FOR UPDATE`;
+      if (!b) throw new NotFoundException('Building not found.');
+
+      const levels = await sql`SELECT id FROM levels WHERE building_id = ${buildingId}`;
+      const levelIds = levels.map((r) => r.id as string);
+      const locations = levelIds.length
+        ? await sql`SELECT id FROM locations WHERE level_id IN ${sql(levelIds)}`
+        : [];
+      const locationIds = locations.map((r) => r.id as string);
+
+      const fks = await sql`
+        SELECT c.conrelid::regclass::text AS tbl, a.attname AS col, c.confrelid::regclass::text AS ref
+        FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1
+          AND c.confrelid IN ('buildings'::regclass, 'levels'::regclass, 'locations'::regclass)`;
+
+      const blockers: Record<string, number> = {};
+      for (const fk of fks) {
+        const tbl = fk.tbl as string;
+        const ref = fk.ref as string;
+        // The hierarchy itself is removed together with the building.
+        if ((tbl === 'levels' && ref === 'buildings') || (tbl === 'locations' && ref === 'levels')) continue;
+        const ids = ref === 'buildings' ? [buildingId] : ref === 'levels' ? levelIds : locationIds;
+        if (ids.length === 0) continue;
+        const [{ n }] = await sql`SELECT count(*)::int AS n FROM ${sql(tbl)} WHERE ${sql(fk.col as string)} IN ${sql(ids)}`;
+        if (n > 0) blockers[tbl] = (blockers[tbl] ?? 0) + n;
+      }
+      if (Object.keys(blockers).length > 0) {
+        const detail = Object.entries(blockers).map(([t, n]) => `${t.replace(/_/g, ' ')}: ${n}`).join(', ');
+        throw new ConflictException({
+          message: `This building cannot be deleted because records still use it (${detail}). Remove or move them first.`,
+          code: 'BUILDING_NOT_EMPTY',
+          blockers,
+        });
+      }
+
+      await sql`DELETE FROM buildings WHERE id = ${buildingId} AND project_id = ${projectId} AND company_id = ${companyId}`;
+      await sql`
+        INSERT INTO audit_log (company_id, project_id, user_id, action, resource_type, resource_id, resource_label, changes, metadata, source)
+        VALUES (${companyId}, ${projectId}, ${userId}, 'building.deleted', 'building', ${buildingId}, ${b.name as string},
+                ${sql.json({ levels: levelIds.length, locations: locationIds.length })}, ${sql.json({})}, 'api')`;
+      return { id: buildingId, deleted: true };
+    });
   }
 
   async updateBuilding(companyId: string, projectId: string, buildingId: string, dto: Partial<{ name: string; code: string; description: string; totalLevels: number; phase: string }>) {
@@ -98,7 +155,7 @@ export class BuildingsService {
     return this.db.withTenant(companyId, sql => sql`
       SELECT loc.*,
         COUNT(DISTINCT c.id) AS capture_count,
-        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('closed','void')) AS open_issue_count
+        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count
       FROM locations loc
       JOIN levels lvl ON lvl.id = loc.level_id
       JOIN buildings b ON b.id = lvl.building_id

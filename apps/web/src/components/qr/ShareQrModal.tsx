@@ -151,7 +151,7 @@ export function ShareQrModal({ open, onClose, entityType, entityId, projectId, t
         )}
 
         <div className="space-y-2">
-          <div className="text-sm font-medium text-ink-100">Links already made</div>
+          <div className="font-display text-sm font-bold text-ink-100">Links already made</div>
           {links.isLoading && <p className="text-xs text-ink-500">Loading…</p>}
           {links.data && links.data.length === 0 && <p className="text-xs text-ink-500">None yet.</p>}
           {links.data?.map((l) => (

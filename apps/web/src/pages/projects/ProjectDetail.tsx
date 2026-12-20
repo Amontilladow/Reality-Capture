@@ -28,12 +28,13 @@ import { getCommandCenter } from '../../lib/api/workspace.api';
 import { openGlobalSearch } from '../../lib/global-search';
 import { useProjectBriefing } from '../../components/overview/useProjectBriefing';
 import { useRecentActivity, bimSummary } from '../../components/overview/overview-data';
-import { getProject, getHierarchy, getMembers, updateBuilding } from '../../lib/api/projects.api';
+import { getProject, getHierarchy, getMembers, updateBuilding, deleteBuilding } from '../../lib/api/projects.api';
 import { getIssueSummary } from '../../lib/api/issues.api';
 import { listCaptures } from '../../lib/api/captures.api';
 import { useAuthStore } from '../../store/auth.store';
 import { issueKeys } from '../../lib/issue-queries';
 import { EditIcon, PlusIcon, SearchIcon } from '../../components/ui/icons';
+import { canDeleteBuildingByRole } from '@engineeringos/types';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
 
@@ -105,6 +106,14 @@ export default function ProjectDetail() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] }),
   });
 
+  const [buildingDeleteError, setBuildingDeleteError] = useState<string | null>(null);
+  const canDeleteBuilding = Boolean(currentUser) && (canDeleteBuildingByRole(currentUser!.companyRole as never) || myProjectRole === 'project_lead');
+  const deleteBuildingMutation = useMutation({
+    mutationFn: (buildingId: string) => deleteBuilding(projectId!, buildingId),
+    onSuccess: () => { setBuildingDeleteError(null); queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] }); },
+    onError: (e: unknown) => setBuildingDeleteError(e instanceof Error ? e.message : 'The building could not be deleted.'),
+  });
+
   const hierarchyQuery = useQuery({
     queryKey: ['hierarchy', projectId],
     queryFn: () => getHierarchy(projectId!),
@@ -157,12 +166,12 @@ export default function ProjectDetail() {
               <kbd className="hidden lg:inline text-xs text-ink-500 font-sans">Ctrl K</kbd>
             </button>
             <button type="button" onClick={() => setMembersOpen(true)} className="btn-secondary" aria-label="Project team and roles">
-              <TeamIcon /> <span>Team</span>
+              <TeamIcon /> <span className="hidden sm:inline">Team</span>
               {membersQuery.data && <span className="text-xs text-ink-500 tabular-nums" aria-label={`${membersQuery.data.length} members`}>{membersQuery.data.length}</span>}
             </button>
             <Menu
               label="More project actions"
-              buttonContent={<>More <ChevronDownIcon /></>}
+              buttonContent={<><span className="hidden sm:inline">More</span> <ChevronDownIcon /></>}
               sections={[
                 {
                   items: [
@@ -180,15 +189,7 @@ export default function ProjectDetail() {
       />
 
       <div className="p-4 sm:p-6 space-y-6">
-        <WelcomePanel
-          projectId={projectId}
-          subtitle={perspective === 'management' ? `Here's where ${project?.name ?? 'the project'} stands today.` : "Here's your engineering overview for today."}
-          onAddTask={() => setTaskModal({ kind: 'task' })}
-        />
-
-        <StickyNotes />
-
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
           <QuickActions
             projectId={projectId}
             projectRole={myProjectRole}
@@ -206,13 +207,12 @@ export default function ProjectDetail() {
               <div className="xl:col-span-3"><TodaysPriorities projectId={projectId} hour12={hour12} /></div>
               <div className="xl:col-span-2"><MyWorkspacePanel projectId={projectId} hour12={hour12} /></div>
             </div>
-            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
             <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} filter={attentionFilter} onFilter={setAttentionFilter} />
+            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
           </>
         ) : (
           <>
             <BriefingBanner brief={brief} />
-            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
               <div className="xl:col-span-2">
                 <AttentionCenter ref={attentionRef} projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} filter={attentionFilter} onFilter={setAttentionFilter} />
@@ -223,8 +223,20 @@ export default function ProjectDetail() {
               <div className="xl:col-span-3"><TodaysPriorities projectId={projectId} hour12={hour12} /></div>
               <div className="xl:col-span-2"><MyWorkspacePanel projectId={projectId} hour12={hour12} /></div>
             </div>
+            <KpiSnapshot projectId={projectId} data={cc.data} isLoading={cc.isLoading} isError={cc.isError} onShowAttention={showAttention} />
           </>
         )}
+
+        {/* The greeting, clock, calendar and notes come after the work that
+            needs action (user test 19 Dec 2026: Attention center and Today's
+            priorities first, the clock and calendar lower). */}
+        <WelcomePanel
+          projectId={projectId}
+          subtitle={perspective === 'management' ? `Here's where ${project?.name ?? 'the project'} stands today.` : "Here's your engineering overview for today."}
+          onAddTask={() => setTaskModal({ kind: 'task' })}
+        />
+
+        <StickyNotes />
 
         <div className="space-y-4">
           <h2 className="text-eyebrow font-medium uppercase text-ink-500">More about this project</h2>
@@ -260,6 +272,7 @@ export default function ProjectDetail() {
                   </button>
                 </div>
                 {hierarchyQuery.isLoading && <div className="text-sm text-ink-500 py-4">Loading…</div>}
+                {buildingDeleteError && <div role="alert" className="text-xs text-red-400 pb-2">{buildingDeleteError}</div>}
                 {hierarchyQuery.data && (
                   <HierarchyTree
                     buildings={hierarchyQuery.data}
@@ -269,6 +282,9 @@ export default function ProjectDetail() {
                     onAddLocation={(buildingId, levelId) => setNodeModal({ kind: 'location', buildingId, levelId })}
                     onSetBuildingPhase={(buildingId, phase) => buildingPhaseMutation.mutate({ buildingId, phase })}
                     buildingPhaseSaving={buildingPhaseMutation.isPending}
+                    onDeleteBuilding={canDeleteBuilding ? (id, name) => {
+                      if (window.confirm(`Delete building "${name}"? This cannot be undone. It is refused if captures, issues or drawings still use it.`)) deleteBuildingMutation.mutate(id);
+                    } : undefined}
                   />
                 )}
               </div>

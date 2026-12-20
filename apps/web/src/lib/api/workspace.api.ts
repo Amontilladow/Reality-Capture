@@ -82,6 +82,8 @@ export interface SavedItem {
   projectName: string | null;
   recordType: string | null;
   createdAt: string;
+  // True when the saved record has been deleted since it was saved.
+  missing?: boolean;
 }
 export const listSaved = () => apiGet<SavedItem[]>('/me/saved');
 export const saveItem = (itemType: RecordType, itemId: string, note?: string) => apiPost<SavedItem>('/me/saved', { itemType, itemId, note });

@@ -9,16 +9,18 @@ import { useDialog } from '../../lib/hooks/use-dialog';
 // screen, and it follows the light/dark theme tokens. Escape, focus and
 // scroll handling come from useDialog.
 export function Modal({
-  open, onClose, title, children, wide,
+  open, onClose, title, children, wide, eyebrow,
 }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean;
+  /** A short gold label above the title ("Drawing", "RFI"), naming the kind of record. */
+  eyebrow?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useDialog(open, onClose, panelRef);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6">
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-6">
       <div className="dialog-backdrop-in absolute inset-0 bg-base-950/70 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
@@ -26,10 +28,13 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`dialog-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[calc(100dvh-2rem)] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
+        className={`dialog-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[92dvh] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-t-card sm:rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
       >
-        <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10">
-          <h3 id={titleId} className="text-base font-semibold min-w-0 truncate">{title}</h3>
+        <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10 bg-base-900/40">
+          <div className="min-w-0">
+            {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
+            <h3 id={titleId} className="font-display text-base font-bold tracking-tight min-w-0 truncate">{title}</h3>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -41,7 +46,7 @@ export function Modal({
             </svg>
           </button>
         </div>
-        <div className="px-4 sm:px-6 py-4 sm:pb-6 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div className="px-4 sm:px-6 pt-4 pb-8 sm:pb-6 overflow-y-auto overflow-x-hidden overscroll-contain">
           {children}
         </div>
       </div>

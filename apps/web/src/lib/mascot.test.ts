@@ -103,4 +103,40 @@ describe('Mujax matcher', () => {
     }
     expect(ok / total).toBeGreaterThan(0.85);
   });
+  it('answers everyday questions instead of the fallback', async () => {
+    const { mascot } = make();
+    for (const [q, id] of [['what can you do?', 'st-can'], ['how are you?', 'st-how'], ['tell me a joke', 'st-joke'],
+      ['what time is it?', 'st-date'], ['how much does M4OS cost?', 'st-pricing'], ['can I book a demo?', 'st-pricing'],
+      ["what's the weather in Dubai today?", 'st-offtopic']]) {
+      const r = await mascot.ask(q, { projectId: 'p1' });
+      expect(r.kind).toBe('smalltalk');
+      expect(r.id).toBe(id);
+      expect(r.text).not.toMatch(/[{}]/);
+    }
+  });
+
+  it('keeps everyday replies from catching ordinary M4OS questions', async () => {
+    const { mascot } = make();
+    for (const q of ['show me the floor plans', 'how much time is left on my rfi', 'how do i set priority']) {
+      expect((await mascot.ask(q, { projectId: 'p1' })).kind).not.toBe('smalltalk');
+    }
+  });
+
+  it('prefers step-by-step guides for "how do I" questions', async () => {
+    const { mascot } = make();
+    for (const [q, id] of [['how do I request a QA inspection?', 'creating-a-qa-inspection'],
+      ['how do I upload 360 photos?', 'buildlens-captures-overview'], ['how to close a snag', 'verifying-a-snag']]) {
+      const r = await mascot.ask(q, { projectId: 'p1' });
+      expect(r.kind).toBe('flow');
+      expect(r.id).toBe(id);
+    }
+  });
+
+  it('says the person who raised an issue verifies it, and never that an issue closes in one step', async () => {
+    const { mascot } = make();
+    const r = await mascot.ask('who verifies an issue before it closes?', { projectId: 'p1' });
+    expect(r.id).toBe('faq-issue-verification');
+    expect(r.text).toMatch(/raised it verifies/);
+    expect(JSON.stringify(knowledge)).not.toMatch(/closes in one|closes once/);
+  });
 });

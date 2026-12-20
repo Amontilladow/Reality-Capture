@@ -30,6 +30,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { DrawingsModule } from './modules/drawings/drawings.module';
 import { SiteDrawingsModule } from './modules/site-drawings/site-drawings.module';
 import { GisPrepModule } from './modules/gis-prep/gis-prep.module';
+import { CadAgentsModule } from './modules/cad-agents/cad-agents.module';
 import { EngineeringLibraryModule } from './modules/engineering-library/engineering-library.module';
 import { PrivateVaultModule } from './modules/private-vault/private-vault.module';
 import { ShareModule } from './modules/share/share.module';
@@ -144,6 +145,7 @@ import gmailConfig from './config/google-gmail.config';
     DrawingsModule,
     SiteDrawingsModule,
     GisPrepModule,
+    CadAgentsModule,
     PlatformOwnerModule,
     EngineeringLibraryModule,
     PrivateVaultModule,

@@ -160,7 +160,7 @@ export function StickyNotes() {
     <section className="panel p-6 space-y-4" aria-label="Sticky notes">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-ink-100">Sticky notes</h2>
+          <h2 className="text-lg font-bold text-ink-100">Sticky notes</h2>
           <p className="text-xs text-ink-500">{notes.length === 0 ? 'Jot something down.' : `${notes.length} open ${notes.length === 1 ? 'note' : 'notes'}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -408,7 +408,7 @@ function NoteEditor({ draft, onClose, onSave }: { draft: Draft | null; onClose: 
 
   return (
     <Modal open={Boolean(draft)} onClose={onClose} title={note.id ? 'Edit note' : 'New note'}>
-      <form className="p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(note); }}>
+      <form className="p-4 sm:p-6 space-y-4 overflow-y-auto" onSubmit={(e) => { e.preventDefault(); onSave(note); }}>
         <label className="block text-xs text-ink-300">
           Note
           <input autoFocus value={note.title} onChange={(e) => setField('title', e.target.value)} maxLength={300} required className={`${field} mt-2`} />

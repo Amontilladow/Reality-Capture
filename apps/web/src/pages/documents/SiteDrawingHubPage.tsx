@@ -11,13 +11,16 @@ import { StatTile } from '../../components/ui/StatTile';
 import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { getProject } from '../../lib/api/projects.api';
+import { FilterTabs } from '../../components/layout/PageTabs';
+import { Menu } from '../../components/ui/Menu';
+import { RegisterList, RegisterRow } from '../../components/ui/Register';
 import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
-  revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
+  revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkDownloadSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
   type SiteDrawingFilters, type SiteDrawingWorkflowStatus,
 } from '../../lib/api/site-drawings.api';
 import {
-  WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, DOCUMENT_CLASSIFICATION_LABELS, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning,
+  WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, DOCUMENT_CLASSIFICATION_LABELS, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning, drawingRegisterFields,
 } from '../../components/site-drawings/siteDrawingDisplay';
 import { RegisterSiteDrawingModal } from '../../components/site-drawings/RegisterSiteDrawingModal';
 import { ImportDrawingsModal } from '../../components/site-drawings/ImportDrawingsModal';
@@ -25,11 +28,23 @@ import { ImportActivityModal } from '../../components/site-drawings/ImportActivi
 import { OrgMappingsModal } from '../../components/site-drawings/OrgMappingsModal';
 import { SiteDrawingDetailDrawer } from '../../components/site-drawings/SiteDrawingDetailDrawer';
 import { Listbox } from '../../components/ui/Listbox';
+import { SiteDrawingPackageView } from '../../components/site-drawings/SiteDrawingPackageView';
+import { useAuthStore } from '../../store/auth.store';
+import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
   search: '', discipline: '', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined,
 };
+
+// The hub opens on the register (one dense row per drawing); "By package"
+// groups the same rows under each upload. A new key, so everyone starts on
+// the register once (user test 19 Dec 2026).
+type HubView = 'packages' | 'flat';
+const VIEW_KEY = 'm4os.siteDrawingHub.view.v2';
+function readView(): HubView {
+  try { return localStorage.getItem(VIEW_KEY) === 'packages' ? 'packages' : 'flat'; } catch { return 'flat'; }
+}
 
 export default function SiteDrawingHubPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -53,6 +68,13 @@ export default function SiteDrawingHubPage() {
   // select mode there is no way at all to enter bulk-select on a phone --
   // the same gap already found and fixed on the Issues list.
   const [mobileSelecting, setMobileSelecting] = useState(false);
+  const [view, setViewState] = useState<HubView>(readView);
+  function setView(next: HubView) {
+    setViewState(next);
+    setSelectedIds(new Set());
+    setMobileSelecting(false);
+    try { localStorage.setItem(VIEW_KEY, next); } catch { /* storage unavailable: the choice just is not remembered */ }
+  }
 
   // Search is server-side (brief section 10: indexed queries, not a
   // client-side filter over a fully fetched register): debounced so
@@ -73,7 +95,7 @@ export default function SiteDrawingHubPage() {
   const listQuery = useQuery({
     queryKey: ['site-drawings', projectId, filters, page],
     queryFn: () => listSiteDrawings(projectId!, { ...filters, page, perPage: PER_PAGE }),
-    enabled: Boolean(projectId),
+    enabled: Boolean(projectId) && view === 'flat',
   });
 
   // Reconnect revalidation (brief section 8): on coming back online, check
@@ -106,6 +128,27 @@ export default function SiteDrawingHubPage() {
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const drawings = listQuery.data?.data ?? [];
   const allSelected = drawings.length > 0 && drawings.every((d) => selectedIds.has(d.id));
+
+  // Bulk PDF download: offered to the same people as the single "Download PDF" button. The server checks again.
+  const user = useAuthStore((st) => st.user);
+  const canBulkDownload = Boolean(user && canDownloadDrawingPdfByRole(user.companyRole));
+  const [bulkDownloadError, setBulkDownloadError] = useState<string | null>(null);
+  const bulkDownloadMutation = useMutation({
+    mutationFn: () => bulkDownloadSiteDrawings(projectId!, [...selectedIds]),
+    onMutate: () => setBulkDownloadError(null),
+    onError: async (err) => {
+      // The error body of a file download arrives as a Blob; read the server's message out of it when there is one.
+      const data = (err as { response?: { data?: unknown } })?.response?.data;
+      if (data instanceof Blob) {
+        try {
+          const body = JSON.parse(await data.text());
+          setBulkDownloadError(body?.error?.message ?? body?.message ?? 'The download failed.');
+          return;
+        } catch { /* fall through */ }
+      }
+      setBulkDownloadError(apiErrorMessage(err));
+    },
+  });
 
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteSiteDrawings(projectId!, [...selectedIds]),
@@ -154,34 +197,30 @@ export default function SiteDrawingHubPage() {
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: projectQuery.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: 'Site drawings' }]}
-        title="Site drawing hub"
-        subtitle="Discover, open and verify the latest valid construction drawings."
+        title="Site drawings"
+        subtitle="Register, import and verify the project's drawings and their approval status"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {drawings.length > 0 && (
-              <button
-                onClick={() => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); }}
-                className="btn-secondary md:hidden"
-              >
-                {mobileSelecting ? 'Cancel' : 'Select'}
-              </button>
-            )}
-            <button
-              onClick={() => { setActivityInitialTab('batches'); setActivityOpen(true); }}
-              className="btn-secondary"
-            >
-              Import activity{(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length})` : ''}
-            </button>
-            <button onClick={() => setImportOpen(true)} className="btn-secondary">Import package</button>
-            <button onClick={() => setOrgMappingsOpen(true)} className="btn-secondary">Organizations</button>
-            <AnimatedButton animation={aDownload} onClick={handleExport} disabled={exportBusy} className="btn-secondary">
-              {exportBusy ? 'Exporting…' : 'Export to Excel'}
-            </AnimatedButton>
+          // One primary action; the rest sit under More (user test 19 Dec
+          // 2026: five buttons filled half a phone screen).
+          <div className="flex items-center gap-2">
+            <Menu
+              label="More drawing actions"
+              buttonContent={<>More{(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length})` : ''} <span aria-hidden="true">▾</span></>}
+              sections={[{
+                items: [
+                  ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : 'Select drawings', onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
+                  { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => { setActivityInitialTab('batches'); setActivityOpen(true); } },
+                  { label: 'Import package', onSelect: () => setImportOpen(true) },
+                  { label: 'Organizations', onSelect: () => setOrgMappingsOpen(true) },
+                  { label: exportBusy ? 'Exporting…' : 'Export to Excel', onSelect: () => { void handleExport(); }, disabled: exportBusy },
+                ],
+              }]}
+            />
             <button onClick={() => setRegisterOpen(true)} className="btn-primary">Register a drawing</button>
           </div>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {exportError && <p className="field-error">{exportError}</p>}
         {sourceHealthQuery.data && !sourceHealthQuery.data.reachable && (
           <div className="panel p-4 border border-warn/40 bg-warn/5 text-xs text-ink-100">
@@ -193,7 +232,7 @@ export default function SiteDrawingHubPage() {
         {dashboardStatsQuery.data && (
           <div className="space-y-2">
             <SectionHeader title="Register overview" tone="teal" />
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            <div className="stat-strip">
               <StatTile label="Total drawings" value={dashboardStatsQuery.data.total} />
               <StatTile label="Current authorized" value={dashboardStatsQuery.data.currentAuthorized} tone="ok" />
               <StatTile label="Superseded" value={dashboardStatsQuery.data.superseded} />
@@ -205,12 +244,34 @@ export default function SiteDrawingHubPage() {
           </div>
         )}
 
-        <div className="panel p-4 flex items-center gap-2 flex-wrap">
+        <FilterTabs
+          label="Hub view"
+          value={view}
+          onChange={setView}
+          tabs={[{ value: 'flat', label: 'Register' }, { value: 'packages', label: 'By package' }]}
+        />
+
+        {view === 'packages' && (
+          <SiteDrawingPackageView projectId={projectId} disciplines={filterOptionsQuery.data?.disciplines ?? []} onOpenDrawing={setSelectedDrawingId} />
+        )}
+
+        {view === 'flat' && (
+        <>
+        <div className="space-y-2">
           <input
-            type="text" placeholder="Search drawing number, title…" value={searchInput}
+            type="search" placeholder="Search drawing number, title…" aria-label="Search drawings" value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="field-input w-56 text-xs !py-2"
+            className="field-input w-full text-sm"
           />
+          <div className="chip-row items-center">
+          <Listbox aria-label="Workflow status"
+            value={filters.workflowStatus ?? ''}
+            onChange={(e) => setFilters((f) => ({ ...f, workflowStatus: (e.target.value || undefined) as SiteDrawingWorkflowStatus | undefined }))}
+            className="field-input w-auto text-xs !py-2"
+          >
+            <option value="">All statuses</option>
+            {[...SITE_DRAWING_SELECTABLE_STATUSES, 'SUPERSEDED' as const].map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
+          </Listbox>
           <Listbox aria-label="Discipline" value={filters.discipline} onChange={(e) => setFilters((f) => ({ ...f, discipline: e.target.value }))} className="field-input w-auto text-xs !py-2">
             <option value="">All disciplines</option>
             {(filterOptionsQuery.data?.disciplines ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
@@ -227,19 +288,12 @@ export default function SiteDrawingHubPage() {
             <option value="">All subcontractors</option>
             {(filterOptionsQuery.data?.subcontractors ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
           </Listbox>
-          <Listbox aria-label="Workflow status"
-            value={filters.workflowStatus ?? ''}
-            onChange={(e) => setFilters((f) => ({ ...f, workflowStatus: (e.target.value || undefined) as SiteDrawingWorkflowStatus | undefined }))}
-            className="field-input w-auto text-xs !py-2"
-          >
-            <option value="">All statuses</option>
-            {[...SITE_DRAWING_SELECTABLE_STATUSES, 'SUPERSEDED' as const].map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
-          </Listbox>
           {hasActiveFilters && (
-            <button onClick={() => { setSearchInput(''); setFilters(EMPTY_FILTERS); }} className="btn-ghost !px-2 !py-2 ml-auto">
+            <button onClick={() => { setSearchInput(''); setFilters(EMPTY_FILTERS); }} className="btn-ghost !px-2 !py-2">
               Reset filters
             </button>
           )}
+          </div>
         </div>
 
         {listQuery.isLoading && <div className="panel tick-frame p-10 text-center text-sm text-ink-500">Loading drawings…</div>}
@@ -272,6 +326,16 @@ export default function SiteDrawingHubPage() {
                   <option value="" hidden>{bulkStatusMutation.isPending ? 'Updating…' : 'Choose a status…'}</option>
                   {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
                 </Listbox>
+                {canBulkDownload && (
+                  <AnimatedButton animation={aDownload} interaction="hover"
+                    onClick={() => bulkDownloadMutation.mutate()}
+                    disabled={bulkDownloadMutation.isPending || selectedIds.size > 25}
+                    title={selectedIds.size > 25 ? 'Select at most 25 drawings per download' : 'Download the current revision of each selected drawing as one ZIP of stamped PDFs'}
+                    className="btn-secondary !px-4 !py-2 text-sm"
+                  >
+                    {bulkDownloadMutation.isPending ? 'Preparing ZIP…' : 'Download PDFs (ZIP)'}
+                  </AnimatedButton>
+                )}
                 <AnimatedButton animation={aTrash} interaction="hover"
                   onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} drawing(s) and their entire revision history? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
                   disabled={bulkDeleteMutation.isPending}
@@ -280,6 +344,7 @@ export default function SiteDrawingHubPage() {
                   {bulkDeleteMutation.isPending ? 'Deleting…' : 'Delete selected'}
                 </AnimatedButton>
                 {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
+                {bulkDownloadError && <span className="text-xs text-danger">{bulkDownloadError}</span>}
                 {bulkStatusMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkStatusMutation.error)}</span>}
               </div>
             )}
@@ -297,16 +362,19 @@ export default function SiteDrawingHubPage() {
                           onChange={() => setSelectedIds(allSelected ? new Set() : new Set(drawings.map((d) => d.id)))}
                         />
                       </th>
+                      {/* Number, title, revision and approval status first, so the
+                          status is always on screen; the supporting columns follow
+                          and the least used drop out below very wide screens. */}
                       <th className="px-4 py-2 font-medium">Drawing No.</th>
                       <th className="px-4 py-2 font-medium">Title</th>
-                      <th className="px-4 py-2 font-medium">Discipline</th>
-                      <th className="px-4 py-2 font-medium">Originator</th>
-                      <th className="px-4 py-2 font-medium">Subcontractor</th>
                       <th className="px-4 py-2 font-medium">Rev.</th>
                       <th className="px-4 py-2 font-medium">Status</th>
-                      <th className="px-4 py-2 font-medium">Source</th>
+                      <th className="px-4 py-2 font-medium">Discipline</th>
+                      <th className="px-4 py-2 font-medium hidden xl:table-cell">Subcontractor</th>
+                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Originator</th>
+                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Source</th>
                       <th className="px-4 py-2 font-medium">Last verified</th>
-                      <th className="px-4 py-2 font-medium">Offline</th>
+                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Offline</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -323,15 +391,12 @@ export default function SiteDrawingHubPage() {
                             })}
                           />
                         </td>
-                        <td className="px-4 py-2 font-mono text-xs text-ink-500 whitespace-nowrap">{d.drawingNumber}</td>
-                        <td className="px-4 py-2 max-w-xs">
-                          <div className="text-ink-100 truncate">{d.drawingTitle}</div>
-                          {d.buildingOrZone && <div className="text-xs text-ink-500 truncate">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
+                        <td className="px-4 py-2 min-w-48 max-w-xs font-mono text-xs font-semibold text-ink-100 break-words">{d.drawingNumber}</td>
+                        <td className="px-4 py-2 min-w-48 max-w-md">
+                          <div className="text-ink-100 leading-snug break-words">{d.drawingTitle}</div>
+                          {d.buildingOrZone && <div className="text-xs text-ink-500 break-words">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
                         </td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.discipline ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.originator ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.responsibleSubcontractor ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
+                        <td className="px-4 py-2 font-mono font-semibold text-ink-100 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
                         <td className="px-4 py-2">
                           <div className="flex items-center gap-2">
                             <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
@@ -339,9 +404,12 @@ export default function SiteDrawingHubPage() {
                             {needsApprovalWarning(d.currentWorkflowStatus) && <span title="Approval status needs attention" className="inline-flex text-warn"><svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3 2 21h20L12 3Z" strokeLinejoin="round" /><path d="M12 10v5M12 18h.01" strokeLinecap="round" /></svg><span className="sr-only">Approval status needs attention</span></span>}
                           </div>
                         </td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider)}</td>
+                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.discipline ?? '—'}</td>
+                        <td className="px-4 py-2 hidden xl:table-cell text-ink-300 whitespace-nowrap">{d.responsibleSubcontractor ?? '—'}</td>
+                        <td className="px-4 py-2 hidden 2xl:table-cell text-ink-300 whitespace-nowrap">{d.originator ?? '—'}</td>
+                        <td className="px-4 py-2 hidden 2xl:table-cell text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider)}</td>
                         <td className="px-4 py-2 text-ink-500 whitespace-nowrap">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt ?? d.currentRevision?.updatedAt)}</td>
-                        <td className="px-4 py-2 whitespace-nowrap">{offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}</td>
+                        <td className="px-4 py-2 hidden 2xl:table-cell whitespace-nowrap">{offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}</td>
                       </tr>
                     ))}
                     {drawings.length === 0 && (
@@ -352,58 +420,27 @@ export default function SiteDrawingHubPage() {
               </div>
             </div>
 
-            {/* Mobile: cards */}
-            <div className="md:hidden space-y-2">
-              {drawings.length === 0 && (
-                <div className="panel tick-frame p-8 text-center text-sm text-ink-500">No drawings match the current filters.</div>
+            {/* Phones: the register, one dense row per drawing. */}
+            <div className="md:hidden">
+              {drawings.length === 0 ? (
+                <div className="panel p-8 text-center text-sm text-ink-500">No drawings match the current filters.</div>
+              ) : (
+                <RegisterList label="Drawings">
+                  {drawings.map((d) => {
+                    const f = drawingRegisterFields(d);
+                    return (
+                      <RegisterRow
+                        key={d.id} code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
+                        number={d.drawingNumber} title={d.drawingTitle} onOpen={() => setSelectedDrawingId(d.id)}
+                        selection={mobileSelecting ? {
+                          checked: selectedIds.has(d.id), label: `Select drawing ${d.drawingNumber}`,
+                          onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(d.id)) next.delete(d.id); else next.add(d.id); return next; }),
+                        } : undefined}
+                      />
+                    );
+                  })}
+                </RegisterList>
               )}
-              {drawings.map((d) => (
-                <button
-                  key={d.id}
-                  onClick={() => (mobileSelecting
-                    ? setSelectedIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(d.id)) next.delete(d.id); else next.add(d.id);
-                      return next;
-                    })
-                    : setSelectedDrawingId(d.id))}
-                  className="panel tick-frame w-full text-left p-4 space-y-2 flex items-start gap-4"
-                >
-                  {mobileSelecting && (
-                    // A real <input type="checkbox"> would nest an
-                    // interactive element inside this already-interactive
-                    // <button> (invalid HTML); a purely decorative span
-                    // styled the same way, same convention already used
-                    // elsewhere in this app's own mobile select-mode lists,
-                    // avoids that while looking identical.
-                    <span
-                      aria-hidden="true"
-                      className={`mt-2 shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center ${
-                        selectedIds.has(d.id) ? 'bg-blueprint border-blueprint' : 'bg-base-900 border-base-500'
-                      }`}
-                    >
-                      {selectedIds.has(d.id) && (
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="3">
-                          <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </span>
-                  )}
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs text-ink-500">{d.drawingNumber}</span>
-                      <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
-                    </div>
-                    <div className="text-sm text-ink-100 font-medium">{d.drawingTitle}</div>
-                    {d.responsibleSubcontractor && <div className="text-xs text-ink-500">{d.responsibleSubcontractor}</div>}
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-ink-500">{sourceProviderLabel(d.sourceProvider)} · Rev {d.currentRevision?.revisionNumber ?? '—'}</span>
-                      {offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}
-                    </div>
-                    <div className="text-xs text-ink-500">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt)}</div>
-                  </div>
-                </button>
-              ))}
             </div>
 
             {totalPages > 1 && (
@@ -416,6 +453,8 @@ export default function SiteDrawingHubPage() {
               </div>
             )}
           </>
+        )}
+        </>
         )}
       </div>
 

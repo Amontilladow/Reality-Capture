@@ -24,7 +24,7 @@ describe('IssueScheduledRemindersService.fireDueReminders', () => {
         }];
       }
       if (text.includes('FROM issues')) {
-        return [{ issueNumber: 'A-1', title: 'Leak' }];
+        return [{ issueNumber: 'A-1', title: 'Leak', status: 'in_progress' }];
       }
       return undefined;
     });
@@ -36,7 +36,7 @@ describe('IssueScheduledRemindersService.fireDueReminders', () => {
 
     const result = await svc.fireDueReminders();
 
-    expect(result).toEqual({ checked: 1, fired: 1 });
+    expect(result).toEqual({ checked: 1, fired: 1, cancelled: 0 });
     // Cross-company scan: must run under the RLS system bypass (migration 078).
     expect(withSystemBypass).toHaveBeenCalledTimes(1);
     expect(calls.some((c) => c.text.includes('UPDATE issue_reminders SET sent_at = NOW()'))).toBe(true);
@@ -57,7 +57,32 @@ describe('IssueScheduledRemindersService.fireDueReminders', () => {
     );
 
     const result = await svc.fireDueReminders();
-    expect(result).toEqual({ checked: 0, fired: 0 });
+    expect(result).toEqual({ checked: 0, fired: 0, cancelled: 0 });
     expect(notifications.create).not.toHaveBeenCalled();
+  });
+  it.each(['resolved', 'closed', 'void'])('never fires a reminder for an issue that is already %s: it is cancelled instead', async (status) => {
+    const { withSystemBypass, withTenant, calls } = makeQuery((text) => {
+      if (text.includes('FROM issue_reminders')) {
+        return [{
+          id: 'reminder-2', companyId: 'company-1', projectId: 'project-1', issueId: 'issue-ybv',
+          sentBy: 'user-creator', sentTo: 'user-assignee', message: 'Sleeve for conduits: chase it up',
+        }];
+      }
+      if (text.includes('FROM issues')) return [{ issueNumber: 'YBV-STR-0001', title: 'Sleeve for conduits', status }];
+      return undefined;
+    });
+    const notifications = { create: jest.fn() };
+    const svc = new IssueScheduledRemindersService(
+      { withSystemBypass, withTenant } as unknown as DatabaseService,
+      notifications as unknown as NotificationsService,
+    );
+
+    const result = await svc.fireDueReminders();
+
+    expect(result).toEqual({ checked: 1, fired: 0, cancelled: 1 });
+    expect(notifications.create).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.text.includes('DELETE FROM issue_reminders'))).toBe(true);
+    expect(calls.some((c) => c.text.includes('UPDATE issue_reminders SET sent_at = NOW()'))).toBe(false);
+    expect(calls.some((c) => c.text.includes('INSERT INTO issue_activities'))).toBe(false);
   });
 });

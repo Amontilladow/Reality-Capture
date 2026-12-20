@@ -127,7 +127,7 @@ export default function RfiDetailPage() {
     return (
       <>
         <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title="RFI" />
-        <div className="p-6 text-sm text-ink-500">Loading…</div>
+        <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>
       </>
     );
   }
@@ -136,7 +136,7 @@ export default function RfiDetailPage() {
     return (
       <>
         <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title="RFI" />
-        <div className="p-6 text-sm text-danger">RFI not found.</div>
+        <div className="p-4 sm:p-6 text-sm text-danger">RFI not found.</div>
       </>
     );
   }
@@ -194,135 +194,143 @@ export default function RfiDetailPage() {
         />
       )}
 
-      <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
         <RfiStatusStrip projectId={projectId} rfi={rfi} canEditQuery={canEditQuery} canManageRfis={canManageRfis} onChanged={invalidateAll} />
 
-        {/* 5-organization header row: live since Phase 4 (project_organizations
-            admin endpoints + ManageMembersModal's "Project Organizations"
-            section). See OrganizationSlotRow below. */}
-        <OrganizationSlotRow projectId={projectId} canEdit={canManageOrganizations} />
+        {/* Two columns on wide screens: the conversation (query, comments,
+            response, audit) on the left, the record's facts on the right.
+            Phones keep the original order: facts first, then the conversation. */}
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] items-start">
+          <aside aria-label="RFI facts" className="space-y-6 min-w-0 xl:col-start-2 xl:row-start-1">
+            {/* 5-organization header row: live since Phase 4 (project_organizations
+                admin endpoints + ManageMembersModal's "Project Organizations"
+                section). See OrganizationSlotRow below. */}
+            <OrganizationSlotRow projectId={projectId} canEdit={canManageOrganizations} />
 
-        {/* Email history: Phase 3G. Hidden for a subcontractor (see
-            isSubcontractor's own comment) rather than rendering and letting
-            its query 403. */}
-        {!isSubcontractor && (
-          <MobileFold title="Email history">
-          <section className="panel tick-frame p-6">
-            <div className="field-label mb-4">Email history</div>
-            <EmailHistoryList projectId={projectId} relatedRecordType="rfi" relatedRecordId={rfi.id} />
-          </section>
-          </MobileFold>
-        )}
-
-        <RfiInformationSection
-          rfi={rfi}
-          draft={draft}
-          setField={setField}
-          members={membersQuery.data ?? []}
-          canEdit={canEditQuery}
-          onSave={() => saveDraftMutation.mutate()}
-          saving={saveDraftMutation.isPending}
-        />
-
-        {/* Human Risk Assessment */}
-        <MobileFold title="Risk assessment" summary="Probability × impact">
-        <section className="panel tick-frame p-6">
-          <InlineRiskAssessment projectId={projectId} nodeType="rfi" entityId={rfiId} />
-        </section>
-        </MobileFold>
-
-        {/* Query */}
-        <section className="panel tick-frame p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="field-label !mb-0">Query</div>
-            {canEditQuery && (
-              <AnimatedButton animation={aSave}
-                onClick={() => saveDraftMutation.mutate()}
-                disabled={saveDraftMutation.isPending}
-                className="btn-secondary !px-4 !py-2 "
-              >
-                {saveDraftMutation.isPending ? 'Saving…' : 'Save draft'}
-              </AnimatedButton>
+            {/* Email history: Phase 3G. Hidden for a subcontractor (see
+                isSubcontractor's own comment) rather than rendering and letting
+                its query 403. */}
+            {!isSubcontractor && (
+              <MobileFold title="Email history">
+              <section className="panel tick-frame p-6">
+                <div className="field-label mb-4">Email history</div>
+                <EmailHistoryList projectId={projectId} relatedRecordType="rfi" relatedRecordId={rfi.id} />
+              </section>
+              </MobileFold>
             )}
-          </div>
-          <RichTextEditor
-            value={draft.question}
-            onChange={(value) => setField('question', value)}
-            readOnly={!canEditQuery}
-            placeholder="Describe the question that needs a formal answer…"
-          />
-          {saveDraftMutation.isError && <p className="field-error">{apiErrorMessage(saveDraftMutation.error)}</p>}
 
-          {rfi.queryStamp && (
-            <StampPanel
-              title="Query upload stamp"
-              uploadedBy={rfi.createdByName}
-              // rfis.service.ts's submit() writes query_stamp but there is no
-              // dedicated submittedAt column; updatedAt is the closest
-              // available timestamp for "when the stamp was generated"
-              // (submit() is the only thing that updates the row at that
-              // point). Judgment call, flagged for review.
-              dateTime={rfi.updatedAt}
-              stamp={rfi.queryStamp}
+            <RfiInformationSection
+              rfi={rfi}
+              draft={draft}
+              setField={setField}
+              members={membersQuery.data ?? []}
+              canEdit={canEditQuery}
+              onSave={() => saveDraftMutation.mutate()}
+              saving={saveDraftMutation.isPending}
             />
-          )}
 
-          <AttachmentSection
-            projectId={projectId}
-            rfiId={rfiId}
-            kind="query"
-            attachments={queryAttachments}
-            canUpload
-            onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
-          />
-        </section>
+            {/* Human Risk Assessment */}
+            <MobileFold title="Risk assessment" summary="Probability × impact">
+            <section className="panel tick-frame p-6">
+              <InlineRiskAssessment projectId={projectId} nodeType="rfi" entityId={rfiId} />
+            </section>
+            </MobileFold>
+          </aside>
+          <div className="space-y-6 min-w-0 xl:col-start-1 xl:row-start-1">
+            {/* Query */}
+            <section className="panel tick-frame p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="field-label !mb-0">Query</div>
+                {canEditQuery && (
+                  <AnimatedButton animation={aSave}
+                    onClick={() => saveDraftMutation.mutate()}
+                    disabled={saveDraftMutation.isPending}
+                    className="btn-secondary !px-4 !py-2 "
+                  >
+                    {saveDraftMutation.isPending ? 'Saving…' : 'Save draft'}
+                  </AnimatedButton>
+                )}
+              </div>
+              <RichTextEditor
+                value={draft.question}
+                onChange={(value) => setField('question', value)}
+                readOnly={!canEditQuery}
+                placeholder="Describe the question that needs a formal answer…"
+              />
+              {saveDraftMutation.isError && <p className="field-error">{apiErrorMessage(saveDraftMutation.error)}</p>}
 
-        <RfiCommentsSection projectId={projectId} rfiId={rfiId} />
+              {rfi.queryStamp && (
+                <StampPanel
+                  title="Query upload stamp"
+                  uploadedBy={rfi.createdByName}
+                  // rfis.service.ts's submit() writes query_stamp but there is no
+                  // dedicated submittedAt column; updatedAt is the closest
+                  // available timestamp for "when the stamp was generated"
+                  // (submit() is the only thing that updates the row at that
+                  // point). Judgment call, flagged for review.
+                  dateTime={rfi.updatedAt}
+                  stamp={rfi.queryStamp}
+                />
+              )}
 
-        {/* Response / Answer */}
-        <section className="panel tick-frame p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="field-label !mb-0">Response</div>
+              <AttachmentSection
+                projectId={projectId}
+                rfiId={rfiId}
+                kind="query"
+                attachments={queryAttachments}
+                canUpload
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
+              />
+            </section>
+
+            <RfiCommentsSection projectId={projectId} rfiId={rfiId} />
+
+            {/* Response / Answer */}
+            <section className="panel tick-frame p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="field-label !mb-0">Response</div>
+              </div>
+              <RichTextEditor
+                value={answerDraft}
+                onChange={setAnswerDraft}
+                readOnly={!canRespond}
+                placeholder="Write the formal response…"
+              />
+              {respondMutation.isError && <p className="field-error">{apiErrorMessage(respondMutation.error)}</p>}
+
+              {rfi.answerStamp && (
+                <StampPanel
+                  title="Answer upload stamp"
+                  uploadedBy={rfi.answeredByName}
+                  dateTime={rfi.answeredAt}
+                  stamp={rfi.answerStamp}
+                />
+              )}
+
+              <AttachmentSection
+                projectId={projectId}
+                rfiId={rfiId}
+                kind="response"
+                attachments={responseAttachments}
+                canUpload={canManageRfis}
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
+              />
+            </section>
+
+            {/* External access: lets a Lead Design Consultant/PMC/Client respond
+                to or review this one RFI without an M4OS account. No
+                real email is sent here; the generated link is shown for
+                copy-paste into whatever email/WhatsApp the internal user already
+                uses (real transactional delivery is out of scope). */}
+            {canManageExternalAccess && (
+              <MobileFold title="External access" summary="Share this RFI with someone outside the platform">
+              <RfiExternalAccessPanel projectId={projectId!} rfiId={rfiId!} organizations={organizationsQuery.data ?? []} />
+              </MobileFold>
+            )}
+
+            <RfiAuditTrail projectId={projectId} rfiId={rfiId} />
           </div>
-          <RichTextEditor
-            value={answerDraft}
-            onChange={setAnswerDraft}
-            readOnly={!canRespond}
-            placeholder="Write the formal response…"
-          />
-          {respondMutation.isError && <p className="field-error">{apiErrorMessage(respondMutation.error)}</p>}
-
-          {rfi.answerStamp && (
-            <StampPanel
-              title="Answer upload stamp"
-              uploadedBy={rfi.answeredByName}
-              dateTime={rfi.answeredAt}
-              stamp={rfi.answerStamp}
-            />
-          )}
-
-          <AttachmentSection
-            projectId={projectId}
-            rfiId={rfiId}
-            kind="response"
-            attachments={responseAttachments}
-            canUpload={canManageRfis}
-            onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
-          />
-        </section>
-
-        {/* External access: lets a Lead Design Consultant/PMC/Client respond
-            to or review this one RFI without an M4OS account. No
-            real email is sent here; the generated link is shown for
-            copy-paste into whatever email/WhatsApp the internal user already
-            uses (real transactional delivery is out of scope). */}
-        {canManageExternalAccess && (
-          <MobileFold title="External access" summary="Share this RFI with someone outside the platform">
-          <RfiExternalAccessPanel projectId={projectId!} rfiId={rfiId!} organizations={organizationsQuery.data ?? []} />
-          </MobileFold>
-        )}
-
-        <RfiAuditTrail projectId={projectId} rfiId={rfiId} />
+        </div>
 
         <RfiActionBar
           projectId={projectId}

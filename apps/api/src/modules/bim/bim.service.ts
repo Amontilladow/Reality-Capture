@@ -258,7 +258,7 @@ export class BimService {
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT e.*,
-        COUNT(i.id) FILTER (WHERE i.status NOT IN ('closed','void')) AS open_issue_count,
+        COUNT(i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count,
         COUNT(cel.id) AS capture_count,
         COUNT(*) OVER() AS full_count
       FROM bim_elements e

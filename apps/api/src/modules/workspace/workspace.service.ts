@@ -362,7 +362,16 @@ export class WorkspaceService {
   async listSaved(companyId: string, userId: string) {
     return this.db.withTenant(companyId, (sql) => sql`
       SELECT s.id, s.item_type, s.item_id, s.label, s.note, s.project_id, p.name AS project_name, s.created_at,
-             CASE WHEN s.item_type = 'qaqc' THEN (SELECT q.record_type FROM qaqc_records q WHERE q.id = s.item_id) END AS record_type
+             CASE WHEN s.item_type = 'qaqc' THEN (SELECT q.record_type FROM qaqc_records q WHERE q.id = s.item_id) END AS record_type,
+             -- A saved record that was deleted since (user test 19 Dec 2026:
+             -- a saved issue opened a bare "Issue not found." page).
+             CASE s.item_type
+               WHEN 'issue' THEN NOT EXISTS (SELECT 1 FROM issues i WHERE i.id = s.item_id)
+               WHEN 'rfi' THEN NOT EXISTS (SELECT 1 FROM rfis r WHERE r.id = s.item_id)
+               WHEN 'snag' THEN NOT EXISTS (SELECT 1 FROM snag_items n WHERE n.id = s.item_id)
+               WHEN 'qaqc' THEN NOT EXISTS (SELECT 1 FROM qaqc_records q WHERE q.id = s.item_id)
+               ELSE FALSE
+             END AS missing
       FROM saved_items s LEFT JOIN projects p ON p.id = s.project_id
       WHERE s.company_id = ${companyId} AND s.user_id = ${userId}
       ORDER BY s.created_at DESC

@@ -33,7 +33,7 @@ function MeetingRow({ m, projectId }: { m: Meeting; projectId: string }) {
 function Section({ title, items, projectId, empty }: { title: string; items: Meeting[]; projectId: string; empty: string }) {
   return (
     <section className="space-y-2" aria-label={title}>
-      <h2 className="text-sm font-medium text-ink-100">{title}</h2>
+      <h2 className="text-sm font-semibold text-ink-100">{title}</h2>
       {items.length === 0 ? <p className="text-xs text-ink-500">{empty}</p> : <div className="space-y-2">{items.map((m) => <MeetingRow key={m.id} m={m} projectId={projectId} />)}</div>}
     </section>
   );
@@ -79,8 +79,12 @@ export default function MeetingsPage() {
 
   const groups = useMemo(() => {
     const all = (meetings.data ?? []).filter((m) => !m.isStanding);
-    const upcoming = all.filter((m) => m.status === 'scheduled').sort((a, b) => new Date(a.scheduledFor ?? a.createdAt).getTime() - new Date(b.scheduledFor ?? b.createdAt).getTime());
-    return { live: all.filter((m) => m.status === 'live'), upcoming, past: all.filter((m) => m.status === 'ended' || m.status === 'cancelled') };
+    // A scheduled meeting whose day has passed without starting is past,
+    // not upcoming (user test 19 Dec 2026: a 17 Dec meeting under Upcoming).
+    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    const missed = (m: (typeof all)[number]) => m.status === 'scheduled' && Boolean(m.scheduledFor) && new Date(m.scheduledFor!).getTime() < startOfToday.getTime();
+    const upcoming = all.filter((m) => m.status === 'scheduled' && !missed(m)).sort((a, b) => new Date(a.scheduledFor ?? a.createdAt).getTime() - new Date(b.scheduledFor ?? b.createdAt).getTime());
+    return { live: all.filter((m) => m.status === 'live'), upcoming, past: all.filter((m) => m.status === 'ended' || m.status === 'cancelled' || missed(m)) };
   }, [meetings.data]);
 
   const roomLive = (meetings.data ?? []).find((m) => m.isStanding)?.liveCount ?? 0;
@@ -98,7 +102,7 @@ export default function MeetingsPage() {
 
         <section className="panel p-4 space-y-4" aria-label="Project room">
           <div>
-            <h2 className="text-sm font-medium text-ink-100">Project room</h2>
+            <h2 className="text-sm font-semibold text-ink-100">Project room</h2>
             <p className="text-xs text-ink-500">One standing room for this project team. Open it any time, with no need to set up a meeting first. {roomLive > 0 ? `${roomLive} in the room now.` : 'Nobody is in it now.'}</p>
           </div>
           <button type="button" className="btn-primary !px-4 !py-2" disabled={room.isPending || Boolean(off)} onClick={() => room.mutate()}>Open project room</button>
@@ -106,7 +110,7 @@ export default function MeetingsPage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <form className="panel p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate(true); }}>
-            <h2 className="text-sm font-medium text-ink-100">Start a meeting</h2>
+            <h2 className="text-sm font-semibold text-ink-100">Start a meeting</h2>
             <div>
               <label className="field-label" htmlFor="m-title">Title</label>
               <input id="m-title" className="field-input" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Weekly coordination" />
@@ -122,7 +126,7 @@ export default function MeetingsPage() {
           </form>
 
           <form className="panel p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); if (code.trim()) byCode.mutate(); }}>
-            <h2 className="text-sm font-medium text-ink-100">Join with a code</h2>
+            <h2 className="text-sm font-semibold text-ink-100">Join with a code</h2>
             <div>
               <label className="field-label" htmlFor="m-code">Meeting code</label>
               <input id="m-code" className="field-input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="abc-defg-hjk" autoComplete="off" />

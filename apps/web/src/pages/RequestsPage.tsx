@@ -64,7 +64,7 @@ export default function RequestsPage() {
   return (
     <>
       <PageHeader eyebrow="Company" title="Requests" subtitle="Leave, IT equipment and software, and other company requests" />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <Tabs items={tabs} active={tab} onChange={(k) => setTab(k as Tab)} />
         {tab === 'new' && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -78,10 +78,10 @@ export default function RequestsPage() {
           </div>
         )}
         {(tab === 'mine' || tab === 'inbox') && (
-          <div className="flex items-center gap-2" role="group" aria-label="Filter by team">
+          <div className="chip-row items-center" role="group" aria-label="Filter by team">
             <span className="text-sm text-ink-500">Team:</span>
             {[['', 'All'], ['civil', 'Civil'], ['mep', 'MEP']].map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`px-4 py-2 rounded-full border text-sm ${team === k ? 'border-signal bg-signal/10 text-ink-100' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}>{l}</button>
+              <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`px-4 py-2 rounded-full border text-sm ${team === k ? 'border-blueprint bg-blueprint/10 text-ink-100' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}>{l}</button>
             ))}
           </div>
         )}

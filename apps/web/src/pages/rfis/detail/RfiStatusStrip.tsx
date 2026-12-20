@@ -48,7 +48,7 @@ export function RfiStatusStrip({ projectId, rfi, canEditQuery, canManageRfis, on
   return (
     <div className="flex items-start justify-between gap-4 flex-wrap">
       <div>
-        <h2 className="text-lg font-semibold mb-2">{rfi.subject}</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight text-ink-100 mb-4 max-w-3xl">{rfi.subject}</h2>
         <div className="flex items-center gap-2 flex-wrap">
           <StatusBadge tone={RFI_WORKFLOW_STATUS_TONE[rfi.status]} label={RFI_WORKFLOW_STATUS_LABELS[rfi.status]} />
           <StatusBadge tone={RFI_PRIORITY_TONE[rfi.priority]} label={RFI_PRIORITY_LABELS[rfi.priority]} />

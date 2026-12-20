@@ -25,6 +25,12 @@ export type SyncStackParamList = {
   Sync: undefined;
 };
 
+export type NotificationsStackParamList = {
+  Notifications: undefined;
+  IssueDetail: { projectId: string; issueId: string };
+  RecordWeb: { path: string };
+};
+
 export type ProfileStackParamList = {
   Profile: undefined;
 };

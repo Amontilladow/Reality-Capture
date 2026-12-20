@@ -283,7 +283,10 @@ export function ManageMembersModal({
           )}
           {bulkOrgMutation.isError && <p className="field-error">{apiErrorMessage(bulkOrgMutation.error)}</p>}
           {(membersQuery.data ?? []).map((m) => (
-            <div key={m.userId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm py-2 border-b border-base-700/60 last:border-0">
+            // The pickers on the right are wider than this dialog leaves room
+            // for beside a name, so the row wraps them under the name instead
+            // of squeezing the name to one letter per line (user test 19 Dec 2026).
+            <div key={m.userId} className="flex flex-wrap items-start gap-2 text-sm py-2 border-b border-base-700/60 last:border-0">
               {canManageOrganizations && (
                 <input
                   type="checkbox"
@@ -293,7 +296,7 @@ export function ManageMembersModal({
                   onChange={(e) => setTicked((prev) => { const next = new Set(prev); if (e.target.checked) next.add(m.userId); else next.delete(m.userId); return next; })}
                 />
               )}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[12rem] flex-1 basis-48">
                 <div className="text-ink-100 break-words">{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</div>
                 <div className="text-ink-500 text-xs">
                   {/* Managers edit the position in the picker on this row, so the text is only for people who cannot. */}

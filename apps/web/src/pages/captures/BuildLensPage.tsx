@@ -10,6 +10,7 @@ import { bulkDeleteCaptures } from '../../lib/api/captures.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
+import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 
 interface LocationSummary {
   locationId: string;
@@ -161,6 +162,7 @@ export default function BuildLensPage() {
   }, [summaryByLocation, claimedLocationIds, sortMode]);
 
   const isLoading = capturesQuery.isLoading || hierarchyQuery.isLoading;
+  const unlinkedCount = (capturesQuery.data ?? []).filter((c) => !c.locationId).length;
   const isEmpty =
     capturesQuery.isSuccess && hierarchyQuery.isSuccess &&
     prunedBuildings.length === 0 && unassigned.length === 0;
@@ -188,8 +190,9 @@ export default function BuildLensPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
-        title="BuildLens"
+        title="Timeline"
         actions={
           <div className="flex items-center gap-2">
             {!isEmpty && !isLoading && (
@@ -210,7 +213,7 @@ export default function BuildLensPage() {
         }
       />
 
-      <div className="p-6 space-y-4 max-w-3xl">
+      <div className="p-4 sm:p-6 space-y-4 max-w-3xl">
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-ink-500">See the project evolve.</p>
           {!isEmpty && !isLoading && (
@@ -256,6 +259,14 @@ export default function BuildLensPage() {
           </div>
         )}
 
+        {/* Photos attached to issues have no location, so they never appear
+            here while the project's capture count includes them (user test
+            19 Dec 2026: 3 captures on Projects, 0 here). Say so. */}
+        {!isLoading && unlinkedCount > 0 && (
+          <p className="text-xs text-ink-500" data-testid="buildlens-unlinked-note">
+            {unlinkedCount} {unlinkedCount === 1 ? 'capture is' : 'captures are'} not linked to a location (for example, photos attached to issues), so {unlinkedCount === 1 ? 'it is' : 'they are'} not shown here.
+          </p>
+        )}
         {isEmpty && (
           <div className="panel p-8 text-center text-sm text-ink-500">
             No location has any captures yet. Upload a 360° photo, photo, or video to a location to build its timeline.

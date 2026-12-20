@@ -7,8 +7,11 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { BimModelUploadModal } from '../../components/bim-viewer/BimModelUploadModal';
-import { listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel } from '../../lib/api/bim.api';
+import {
+  listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel,
+} from '../../lib/api/bim.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',
@@ -75,6 +78,7 @@ export default function BimModelsPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
         eyebrow="BIM"
         title="Models"
         actions={
@@ -84,7 +88,7 @@ export default function BimModelsPage() {
         }
       />
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {modelsQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
 
         {!modelsQuery.isLoading && models.length === 0 && (

@@ -10,21 +10,31 @@ DEFAULT_SYSTEM = "You are a helpful construction AI assistant."
 Complete = Callable[[str, str, int], Awaitable[str]]
 
 
+class LLMProviderError(Exception):
+    """Every configured LLM provider failed. Carries the CONFIGURED
+    provider's own error (e.g. Anthropic's "credit balance is too low")
+    rather than the last local fallback's connection error, so apps/api can
+    tell people why AI is paused (user test 19 Dec 2026)."""
+
+
 async def llm_complete(prompt: str, system: str = DEFAULT_SYSTEM, max_tokens: int = 1024, provider: str | None = None) -> str:
     """Complete with the chosen provider, then the local fallbacks in order.
 
     Each failure is logged with its traceback and the next provider is tried;
-    if every provider fails, the last error is raised (never an empty answer).
+    if every provider fails, LLMProviderError is raised with the first
+    (configured) provider's error (never an empty answer).
     """
-    last_error: Exception | None = None
+    first_error: Exception | None = None
     for name, complete in _chain(provider or settings.default_llm_provider):
         try:
             return await complete(prompt, system, max_tokens)
         except Exception as e:  # any provider failure moves on to the next one
             logger.warning("LLM provider %r failed; trying the next one", name, exc_info=True)
-            last_error = e
+            first_error = first_error or e
     logger.error("All LLM providers failed")
-    raise last_error or RuntimeError("No LLM provider is available.")
+    if first_error is None:
+        raise LLMProviderError("No LLM provider is available.")
+    raise LLMProviderError(str(first_error)) from first_error
 
 
 def _chain(preferred: str) -> list[tuple[str, Complete]]:

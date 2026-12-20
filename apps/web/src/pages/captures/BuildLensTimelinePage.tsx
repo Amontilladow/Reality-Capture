@@ -2,16 +2,19 @@ import { AnimatedButton } from '../../components/ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Capture, Hotspot, Location } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
 import { CaptureUploadModal } from '../../components/captures/CaptureUploadModal';
-import { getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures } from '../../lib/api/captures.api';
+import {
+  getViewerData, getCapture, updateCapture, deleteCapture, bulkDeleteCaptures,
+} from '../../lib/api/captures.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { getHierarchy } from '../../lib/api/projects.api';
-import { ArrowLeftIcon, EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
+import { EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
+import { Menu } from '../../components/ui/Menu';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 // Base time between auto-advance steps at 1x. Scaled inversely by speed
@@ -326,23 +329,20 @@ export default function BuildLensTimelinePage() {
   return (
     <>
       <PageHeader
-        eyebrow={locationLabel ?? 'BuildLens'}
+        breadcrumbs={[{ label: 'BuildLens', to: `/projects/${projectId}/buildlens` }, { label: locationLabel ?? 'Location' }]}
         title="Timeline"
         actions={
           <>
-            <Link to={`/projects/${projectId}/buildlens`} className="btn-ghost ">
-              <ArrowLeftIcon className="w-3.5 h-3.5" /> All locations
-            </Link>
-            <button onClick={() => setCompareMode((v) => !v)} className={compareMode ? 'btn-primary' : 'btn-secondary'}> <CompareIcon className="w-4 h-4" /> Compare
-            </button>
-            {!compareMode && (
-              <button
-                onClick={() => { setSelecting((v) => !v); setSelectedIds(new Set()); }}
-                className={selecting ? 'btn-primary' : 'btn-secondary'}
-              >
-                {selecting ? 'Cancel' : 'Select'}
-              </button>
-            )}
+            <Menu
+              label="More timeline actions"
+              buttonContent={<>More <span aria-hidden="true">▾</span></>}
+              sections={[{
+                items: [
+                  { label: compareMode ? 'Stop comparing' : 'Compare two captures', onSelect: () => setCompareMode((v) => !v) },
+                  ...(!compareMode ? [{ label: selecting ? 'Stop selecting' : 'Select captures', onSelect: () => { setSelecting((v) => !v); setSelectedIds(new Set()); } }] : []),
+                ],
+              }]}
+            />
             <button onClick={() => setUploadOpen(true)} className="btn-primary">
               <UploadIcon strokeWidth={1.6} className="w-4 h-4" /> Upload capture
             </button>
@@ -350,7 +350,7 @@ export default function BuildLensTimelinePage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {viewerQuery.isLoading && (
           <div className="text-sm text-ink-500">Loading captures for this location…</div>
         )}
@@ -487,7 +487,7 @@ export default function BuildLensTimelinePage() {
                           <CaptureTypeIcon
                             captureType={c.captureType}
                             className={`w-3.5 h-3.5 rounded-full border p-0 transition-colors ${
-                              isActive ? 'bg-signal/20 border-signal text-blueprint' : 'bg-base-900 border-base-500 text-ink-500 group-hover:border-blueprint group-hover:text-blueprint'
+                              isActive ? 'bg-blueprint/20 border-blueprint text-blueprint' : 'bg-base-900 border-base-500 text-ink-500 group-hover:border-blueprint group-hover:text-blueprint'
                             }`}
                           />
                         )}
@@ -594,14 +594,6 @@ function CompareView({
   );
 }
 
-function CompareIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M8 3v18M16 3v18" strokeLinecap="round" />
-      <path d="M3 8h3M3 16h3M18 8h3M18 16h3" strokeLinecap="round" />
-    </svg>
-  );
-}
 function PlayIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="currentColor" stroke="none">

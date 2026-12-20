@@ -269,6 +269,21 @@ describe('SiteDrawingsService', () => {
     });
   });
 
+  // User test 19 Dec 2026: the same import email reached one person twice
+  // (the import job retries when a later step fails).
+  describe('notifyUser oncePerResource', () => {
+    it('does not notify the same person twice about the same import', async () => {
+      const { svc, notificationsCreate: create } = makeService([single([{ x: 1 }])]);
+      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      expect(create).not.toHaveBeenCalled();
+    });
+    it('notifies when there is no earlier notice, without passing the option on', async () => {
+      const { svc, notificationsCreate: create } = makeService([single([])]);
+      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      expect(create).toHaveBeenCalledWith(companyId, expect.not.objectContaining({ oncePerResource: true }));
+    });
+  });
+
   describe('notify-me (watchers)', () => {
     describe('isWatchingDrawing', () => {
       it('returns true (the default) when no mute row exists', async () => {
@@ -392,11 +407,41 @@ describe('SiteDrawingsService', () => {
         expect(storage.getReadUrl).not.toHaveBeenCalled();
       });
 
-      it('a CURRENT revision still gets its original, un-watermarked file', async () => {
+      it('a CURRENT revision VIEW still gets its original, un-watermarked file', async () => {
         const { svc, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([]), single([])]);
-        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+        const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
         expect(result).toMatchObject({ isSuperseded: false, watermarked: false, expiresInSeconds: 300 });
         expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
+      });
+
+      describe('DOWNLOAD of a current revision is a stamped copy', () => {
+        const currentRow = { ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED', documentClassification: 'NONE' };
+        it('writes a stamped copy, serves it, and never signs the original', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(await realPdf());
+          (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
+          const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+          expect(result).toMatchObject({ isSuperseded: false, expiresInSeconds: 300 });
+          const upload = (storage as unknown as { upload: jest.Mock }).upload;
+          expect(upload).toHaveBeenCalledWith(expect.stringMatching(/\/derived\/project-1\/download-revision-1-.*approved.*\.pdf$/), expect.any(Buffer), 'application/pdf');
+          expect(storage.getReadUrl).not.toHaveBeenCalledWith('orig/key.pdf', expect.anything());
+        });
+        it('fails closed (503) when the PDF cannot be stamped: the unstamped original is NOT served', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(Buffer.from('%PDF-1.7 truncated garbage'));
+          (storage as unknown as { upload: jest.Mock }).upload = jest.fn();
+          await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download')).rejects.toThrow(ServiceUnavailableException);
+          expect(storage.getReadUrl).not.toHaveBeenCalled();
+        });
+        it('a file that is not a PDF at all is handed out as it is', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(Buffer.from('DWG-binary'));
+          await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+          expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
+        });
       });
     });
 
@@ -778,14 +823,31 @@ describe('SiteDrawingsService', () => {
             member('c-old', 'k3', { currentWorkflowStatus: 'UNKNOWN', currentRevisionLabel: '00' }),
           ],
           [{ recentRevisionActivity: '5' }],
+          [{ pendingReview: '0' }],
         ]),
       ]);
 
       const stats = await svc.getDashboardStats(companyId, projectId);
 
       expect(stats).toEqual({
-        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5,
+        total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5, pendingReview: 0,
       });
+    });
+
+    // User test 19 Dec 2026: a revision conflict sat in the Review Queue while
+    // the dashboard said 0 requiring attention.
+    it('counts revisions waiting in the Review Queue as requiring attention', async () => {
+      const { svc } = makeService([
+        single([{ id: projectId }]),
+        multi([
+          [member('a', 'k1', { currentWorkflowStatus: 'APPROVED' })],
+          [{ recentRevisionActivity: '1' }],
+          [{ pendingReview: '1' }],
+        ]),
+      ]);
+      const stats = await svc.getDashboardStats(companyId, projectId);
+      expect(stats.requiringAttention).toBe(1);
+      expect(stats.pendingReview).toBe(1);
     });
   });
 });

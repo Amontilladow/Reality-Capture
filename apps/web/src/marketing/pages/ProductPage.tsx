@@ -28,8 +28,8 @@ export default function ProductPage() {
         </ol>
       </nav>
       <article className="panel p-6 sm:p-10 space-y-8">
-        <header>
-          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">The M4OS engineering platform</h1>
+        <header className="article-head">
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">The M4OS engineering platform</h1>
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">
             M4OS is an engineering operations platform for construction companies. It keeps site captures, drawings,
             BIM models and open items connected to the building, level and location they belong to, for contractors
@@ -43,7 +43,7 @@ export default function ProductPage() {
         </header>
 
         <section aria-labelledby="loop">
-          <h2 id="loop" className="text-2xl font-light tracking-tight mb-4">How the platform works</h2>
+          <h2 id="loop" className="text-2xl font-bold tracking-tight mb-4">How the platform works</h2>
           <ol className="grid gap-6 sm:grid-cols-2">
             {STEPS.map((s, i) => (
               <li key={s.name}>
@@ -55,7 +55,7 @@ export default function ProductPage() {
         </section>
 
         <section aria-labelledby="scope">
-          <h2 id="scope" className="text-2xl font-light tracking-tight mb-4">What it is, and what it is not</h2>
+          <h2 id="scope" className="text-2xl font-bold tracking-tight mb-4">What it is, and what it is not</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             M4OS addresses engineering and construction operations workflows: site records, coordination and sign-off. It
             is not photogrammetry or 3D scanning software: it does not reconstruct 3D models from photographs or process
@@ -65,7 +65,7 @@ export default function ProductPage() {
         </section>
 
         <section aria-labelledby="access">
-          <h2 id="access" className="text-2xl font-light tracking-tight mb-4">Getting access</h2>
+          <h2 id="access" className="text-2xl font-bold tracking-tight mb-4">Getting access</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             <Link to="/login" className="underline hover:text-ink-100">Sign in</Link> with an existing account, or{' '}
             <Link to="/signup" className="underline hover:text-ink-100">create an account</Link> using your company’s signup code.

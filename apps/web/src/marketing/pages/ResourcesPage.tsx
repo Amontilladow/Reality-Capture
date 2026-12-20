@@ -17,8 +17,8 @@ export default function ResourcesPage() {
         </ol>
       </nav>
       <article className="panel p-6 sm:p-10 space-y-8">
-        <header>
-          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">M4OS resources</h1>
+        <header className="article-head">
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">M4OS resources</h1>
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">
             Plain-language guides from M4OS on engineering operations in construction: how site drawings, issues, RFIs,
             quality records and BIM models fit together, and what to look for in software that manages them.
@@ -27,7 +27,7 @@ export default function ResourcesPage() {
         </header>
 
         <section aria-labelledby="guides">
-          <h2 id="guides" className="text-2xl font-light tracking-tight mb-4">Guides</h2>
+          <h2 id="guides" className="text-2xl font-bold tracking-tight mb-4">Guides</h2>
           <h3 className="text-lg text-ink-100">
             <Link to="/resources/what-is-an-engineering-operations-platform" className="underline hover:text-ink-100">What is an engineering operations platform?</Link>
           </h3>
@@ -38,7 +38,7 @@ export default function ResourcesPage() {
         </section>
 
         <section aria-labelledby="platform">
-          <h2 id="platform" className="text-2xl font-light tracking-tight mb-4">About the M4OS platform</h2>
+          <h2 id="platform" className="text-2xl font-bold tracking-tight mb-4">About the M4OS platform</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             See the <Link to="/product" className="underline hover:text-ink-100">M4OS platform overview</Link>, or go straight to{' '}
             <Link to="/product/drawing-management" className="underline hover:text-ink-100">construction drawing management</Link>,{' '}

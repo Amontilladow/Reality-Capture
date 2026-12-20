@@ -2,6 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DatabaseService } from '../../database/database.service';
 
+// A deadline is a day. Older issues stored the picked date as midnight UTC,
+// which made an issue due "today" overdue the moment it was raised (user
+// test 19 Dec 2026: an automatic "past its deadline" warning 3 minutes after
+// creation). Such a date-only value counts as due at the end of that day
+// (see checkOverdueIssues); the form now sends the end of the chosen day.
+
 // Server-side auto-warning check (reference tracker's client-side 60s poll
 // re-implemented as a server cron; 60s is far too chatty for a job that
 // does DB writes, so this runs every 5 minutes instead; see ticket 2b).
@@ -50,8 +56,9 @@ export class IssueWarningService {
       SELECT id, company_id, created_by, deadline
       FROM issues
       WHERE deadline IS NOT NULL
-        AND deadline < NOW()
-        AND status NOT IN ('closed', 'void')
+        AND (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+                  THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW()
+        AND status NOT IN ('resolved', 'closed', 'void')
     `);
 
     let warned = 0;

@@ -1,4 +1,5 @@
 import { confirmDialog } from '../../store/confirm.store';
+import type { IssueStatus } from '@engineeringos/types';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ import { getAssignableMembers } from '../../lib/api/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
-  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
+  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, activityActor,
 } from '../../lib/constants/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
@@ -191,8 +192,20 @@ export function IssueDetail({
 
   const issue = issueQuery.data;
 
-  if (issueQuery.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
-  if (!issue) return <div className="p-6 text-sm text-danger">Issue not found.</div>;
+  if (issueQuery.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
+  // A link to an issue that was deleted, or that this person can no longer
+  // see, explains itself and offers a way back (user test 19 Dec 2026).
+  if (!issue) return (
+    <div className="px-6 pt-6 pb-10 space-y-4">
+      <button onClick={onBack} className="flex items-center gap-2 text-xs text-ink-500 hover:text-ink-100 transition-colors">
+        <ChevronLeftIcon /> Back to issues
+      </button>
+      <div className="panel p-6 space-y-2" role="alert">
+        <h1 className="text-base font-semibold text-ink-100">This issue isn't available</h1>
+        <p className="text-sm text-ink-300">It may have been deleted, or it belongs to a project you are no longer a member of.</p>
+      </div>
+    </div>
+  );
 
   const timer = getDeadlineTimer(issue.deadline, issue.status);
   const currentStepIdx = ISSUE_STATUS_FLOW.indexOf(issue.status);
@@ -258,12 +271,17 @@ export function IssueDetail({
           : issue.status === 'pending_verification'
             ? { tone: 'slate', eyebrow: 'Waiting', text: `Waiting for ${creatorName} to verify the corrective action. No action required from you.` }
             : issue.status === 'resolved' || issue.status === 'closed'
-              ? { tone: 'green', eyebrow: 'Completed', text: issue.status === 'resolved' ? `Verified and resolved by ${creatorName}. This record is read-only.` : 'This issue is closed.' }
+              ? { tone: 'green', eyebrow: 'Completed', text: issue.status === 'resolved'
+                  // No "read-only" claim: the record can still be edited and
+                  // commented on (user test 19 Dec 2026: the banner said
+                  // read-only while Save, Delete and comment were live).
+                  ? `Verified and resolved by ${creatorName}.`
+                  : 'This issue is closed.' }
               : !issue.assignedTo && !finished
                 ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setForwardOpen(true) }
                 : { tone: 'slate', eyebrow: 'In progress', text: `With ${issue.assignedToName ?? 'the assignee'}. No action required from you.` };
   const bannerClass = {
-    teal: 'bg-signal/10 border-signal/50', amber: 'bg-warn/10 border-warn/50', red: 'bg-danger/10 border-danger/50',
+    teal: 'bg-blueprint/10 border-blueprint/50', amber: 'bg-warn/10 border-warn/50', red: 'bg-danger/10 border-danger/50',
     green: 'bg-ok/10 border-ok/50', slate: 'bg-ink-100/[0.04] border-ink-100/15',
   }[banner?.tone ?? 'slate'];
   const showCreatorOnly = !va?.isCreator && !finished && issue.status !== 'void';
@@ -272,7 +290,7 @@ export function IssueDetail({
   const stepperVertical = ISSUE_STATUS_FLOW.includes(issue.status) ? (
     <section className="panel p-6" aria-label="Lifecycle progress">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Progress</h2>
+        <h2 className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Progress</h2>
         <span className="text-xs text-ink-500">Automatic</span>
       </div>
       <ol className="space-y-4">
@@ -299,10 +317,13 @@ export function IssueDetail({
 
   // C. Assignment and accountability. Forward is a visible button here and in the header.
   const assignmentHistory = (activitiesQuery.data ?? []).filter((a) => ['assigned', 'forward', 'first_opened'].includes(a.activityType));
+  // Only the earliest opening is "the first time"; a later one follows a reopen.
+  const firstOpenedId = [...assignmentHistory].filter((a) => a.activityType === 'first_opened')
+    .sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)))[0]?.id;
   const assignmentCard = (
     <section className="panel p-6 space-y-4" aria-label="Assignment and accountability">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Who is responsible</h2>
+        <h2 className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Who is responsible</h2>
         {canForward && <button onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
       </div>
       <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
@@ -324,7 +345,7 @@ export function IssueDetail({
                   ? <>{a.performedByName ?? 'Someone'} forwarded it from {nameById(a.fromValue)} to <b className="text-ink-100">{nameById(a.toValue)}</b>{a.content ? `: ${a.content}` : ''}</>
                   : a.activityType === 'assigned'
                     ? <>{a.performedByName ?? 'Someone'} assigned it to <b className="text-ink-100">{nameById(a.toValue)}</b></>
-                    : <>{a.performedByName ?? 'The assignee'} opened it for the first time</>}
+                    : <>{a.performedByName ?? 'The assignee'} {a.id === firstOpenedId ? 'opened it for the first time' : 'opened it again after it was reopened'}</>}
               </li>
             ))}
           </ul>
@@ -370,7 +391,7 @@ export function IssueDetail({
               <span className={`badge ${TIMER_BADGE_CLASS[timer.state]}`} title={`Due ${formatDeadline(issue.deadline)}`}>{timer.label}</span>
               {issue.status === 'reopened' && <span className="badge bg-danger/15 text-danger">Reopened, outside the normal flow</span>}
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink-100 break-words">{issue.title}</h1>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-ink-100 break-words">{issue.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-ink-300">
               {where && <span className="flex items-center gap-2"><PinIcon />{where}</span>}
               {issue.discipline && ISSUE_DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_DISCIPLINE_LABELS[issue.discipline]}</span></>}
@@ -434,12 +455,12 @@ export function IssueDetail({
       {/* Forward / reminder forms open here, from the menus. */}
       {canForward && forwardOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
-          <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
+          <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-card sm:rounded-card shadow-2xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-ink-100/10 flex items-center justify-between">
-              <h2 id="forward-title" className="text-base font-semibold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
+              <h2 id="forward-title" className="text-base font-bold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
               <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>
             </div>
-            <div className="p-6 space-y-4 overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
               <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-xs space-y-2">
                 <div className="flex justify-between gap-4"><dt className="text-ink-500">Current assignee</dt><dd className="text-ink-100 font-semibold">{issue.assignedToName ?? 'Not assigned'}</dd></div>
                 <div className="flex justify-between gap-4"><dt className="text-ink-500">Creator (unchanged)</dt><dd className="text-ink-100">{creatorName}</dd></div>
@@ -456,9 +477,9 @@ export function IssueDetail({
                   .map((m) => (
                     <li key={m.userId}>
                       <button type="button" role="radio" aria-checked={forwardTo === m.userId} onClick={() => setForwardTo(m.userId)}
-                        className={`w-full min-h-[44px] px-4 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-signal bg-signal/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
+                        className={`w-full min-h-[44px] px-4 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-blueprint bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
                         <span className="truncate">{memberLabel(m)}</span>
-                        <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-signal bg-signal' : 'border-ink-500'}`} />
+                        <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-blueprint bg-blueprint' : 'border-ink-500'}`} />
                       </button>
                     </li>
                   ))}
@@ -481,7 +502,7 @@ export function IssueDetail({
 
       {reminderOpen && (
         <section className="panel p-6 space-y-4">
-          <div className="flex items-center justify-between"><h2 className="text-base font-semibold">Schedule a reminder</h2><button onClick={() => setReminderOpen(false)} className="btn-ghost">Cancel</button></div>
+          <div className="flex items-center justify-between"><h2 className="text-base font-bold">Schedule a reminder</h2><button onClick={() => setReminderOpen(false)} className="btn-ghost">Cancel</button></div>
           {!issue.assignedTo ? (
             <p className="text-sm text-ink-500">This issue has no assignee yet. Assign it to someone before scheduling a reminder.</p>
           ) : (
@@ -509,7 +530,7 @@ export function IssueDetail({
       {/* D. Corrective action and closure. Only the person it is assigned to (or an authorised engineer) sees the form. */}
       {canSubmit && (
         <section id="corrective-card" className="panel p-6 space-y-4">
-          <h2 className="text-base font-semibold text-ink-100">Corrective action</h2>
+          <h2 className="text-base font-bold text-ink-100">Corrective action</h2>
           {issue.status === 'reopened' && latestRejection && (
             <div className="rounded-xl border border-danger/50 bg-danger/10 p-4">
               <div className="flex items-center justify-between gap-2 text-eyebrow font-semibold uppercase tracking-wider text-danger">
@@ -533,7 +554,7 @@ export function IssueDetail({
       {!canSubmit && !canVerify && latestCorrective && (
         <section className="panel p-6 space-y-4" aria-label="Corrective action record">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-base font-semibold text-ink-100">Corrective action record</h2>
+            <h2 className="text-base font-bold text-ink-100">Corrective action record</h2>
             <span className="text-xs text-ink-500">{issue.status === 'resolved' ? 'Verified' : issue.status === 'pending_verification' ? 'Awaiting verification' : 'Latest submission'}</span>
           </div>
           <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
@@ -549,7 +570,7 @@ export function IssueDetail({
       {/* Verification: strictly the person who opened the issue. */}
       {canVerify && (
         <section id="verification-card" className="panel p-6 space-y-4 border-ok/30">
-          <h2 className="text-base font-semibold text-ink-100">Verify the corrective action</h2>
+          <h2 className="text-base font-bold text-ink-100">Verify the corrective action</h2>
           {latestCorrective && (
             <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
               <div className="text-eyebrow font-semibold uppercase tracking-wider text-teal">Submitted by {latestCorrective.performedByName ?? issue.assignedToName ?? 'the assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
@@ -599,7 +620,7 @@ export function IssueDetail({
           <div className="lg:hidden">{assignmentCard}</div>
 
           <section className="panel p-6">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">What's wrong</h2>
+            <h2 className="text-base font-bold text-ink-100 mb-2">What's wrong</h2>
             <p className="text-sm text-ink-300 whitespace-pre-line max-w-none">{issue.description || 'No description was given.'}</p>
           </section>
 
@@ -608,7 +629,7 @@ export function IssueDetail({
               above just mirrors it for the Close action's state). */}
           <section className="panel p-6 space-y-4">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-base font-semibold text-ink-100">
+              <h2 className="text-base font-bold text-ink-100">
                 Evidence <span className="ml-2 text-xs font-normal text-ink-500">{evidenceQuery.data?.length ?? 0}</span>
               </h2>
               {pickerOpen ? (
@@ -656,7 +677,7 @@ export function IssueDetail({
               {(activitiesQuery.data ?? []).map((a) => (
                 <div key={a.id} className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-sm">
                   <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
-                    <span className="font-medium text-ink-300">{a.performedByName ?? 'Someone'}</span>
+                    <span className="font-medium text-ink-300">{activityActor(a.activityType, a.performedByName)}</span>
                     <span>{activityLabel(a.activityType, a.fromValue, a.toValue)}</span>
                     <span className="ml-auto">{formatDateTime(a.createdAt)}</span>
                   </div>
@@ -733,7 +754,7 @@ export function IssueDetail({
 
         <aside className="space-y-6 min-w-0">
           <section className="panel p-6">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">Details</h2>
+            <h2 className="text-base font-bold text-ink-100 mb-2">Details</h2>
             <dl className="divide-y divide-ink-100/10">
               <DetailRow label="Assignee" value={issue.assignedToName ?? <span className="text-ink-500 font-normal">Not assigned</span>} />
               <DetailRow label="Due" value={<span className={timer.state === 'overdue' ? 'text-danger' : undefined}>{formatDeadline(issue.deadline)}</span>} />
@@ -778,7 +799,7 @@ export function IssueDetail({
 
           {(pendingRemindersQuery.data?.length ?? 0) > 0 && (
             <section className="panel p-6 space-y-2">
-              <h2 className="text-base font-semibold text-ink-100">Scheduled reminders</h2>
+              <h2 className="text-base font-bold text-ink-100">Scheduled reminders</h2>
               {pendingRemindersQuery.data!.map((r) => (
                 <div key={r.id} className="flex items-start gap-2 text-xs">
                   <div className="min-w-0 flex-1">
@@ -842,14 +863,16 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 // A panel whose body opens on demand: secondary information (activity,
 // email history) stays one line until someone asks for it.
 function activityLabel(type: string, from?: string, to?: string): string {
-  if (type === 'status_change') return `changed status: ${from ?? '?'} → ${to ?? '?'}`;
-  if (type === 'status_force') return `force-changed status: ${from ?? '?'} → ${to ?? '?'}`;
+  // Status codes read as words (user test 19 Dec 2026: "under_review" was shown raw).
+  const word = (code?: string) => (code && STATUS_LABELS[code as IssueStatus]) || code?.replace(/_/g, ' ') || '?';
+  if (type === 'status_change') return `changed status: ${word(from)} → ${word(to)}`;
+  if (type === 'status_force') return `force-changed status: ${word(from)} → ${word(to)}`;
   if (type === 'capture_added') return 'attached a photo';
   if (type === 'assigned') return 'assigned the issue';
   if (type === 'closed') return 'closed the issue';
   if (type === 'forward') return 'forwarded the issue';
   if (type === 'reopened') return 'reopened the issue';
-  if (type === 'first_opened') return 'opened the issue for the first time';
+  if (type === 'first_opened') return 'opened the issue';
   if (type === 'corrective_action') return 'submitted the corrective action';
   if (type === 'verified_resolved') return 'verified the work and marked it RESOLVED';
   if (type === 'verification_rejected') return 'rejected the corrective action and reopened the issue';

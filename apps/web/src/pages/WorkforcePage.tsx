@@ -1,8 +1,9 @@
 import { AnimatedButton } from '../components/ui/AnimatedIcon';
+import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
 import aDownload from 'react-useanimations/lib/download';
 import { ImageZoom } from '../components/ui/ImageZoom';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -14,7 +15,7 @@ import {
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,
   listApplications, updateApplicationClassification, getCompanyReport, type CompanyReportRow,
   setMyShiftPreference, getMyShiftPreferences, assignShift, getMyShifts, getCompanyShifts,
-  requestAbsence, getMyAbsences, listCompanyAbsences, decideAbsence,
+  getMyAbsences, listCompanyAbsences, decideAbsence,
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
 } from '../lib/api/workforce.api';
 import { listProjects } from '../lib/api/projects.api';
@@ -22,8 +23,8 @@ import { listUsers } from '../lib/api/users.api';
 import { apiErrorMessage } from '../lib/api/client';
 import { useAuthStore } from '../store/auth.store';
 import {
-  MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS, ABSENCE_TYPES,
-  type MonitoringLevel, type ProductivityClassification, type ProductivityFactors, type AbsenceType,
+  MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS,
+  type MonitoringLevel, type ProductivityClassification, type ProductivityFactors,
 } from '@engineeringos/types';
 import { Listbox } from '../components/ui/Listbox';
 import { Tabs, TabPanel, type TabItem } from '../components/ui/Tabs';
@@ -71,7 +72,7 @@ function safeNumber(n: unknown): number | undefined {
   return Number.isFinite(v) ? v : undefined;
 }
 
-type WorkforceTab = 'activity' | 'schedule' | 'admin';
+type WorkforceTab = 'activity' | 'schedule' | 'admin' | 'admin-apps' | 'admin-shifts';
 
 export default function WorkforcePage() {
   const queryClient = useQueryClient();
@@ -136,7 +137,12 @@ export default function WorkforcePage() {
   const tabs: TabItem[] = [
     { key: 'activity', label: 'My activity' },
     { key: 'schedule', label: 'My schedule' },
-    ...(isCompanyAdmin ? [{ key: 'admin', label: 'Team admin' }] : []),
+    // Team admin was one long page; it is three tabs now (user test 19 Dec 2026).
+    ...(isCompanyAdmin ? [
+      { key: 'admin', label: 'Monitoring & people' },
+      { key: 'admin-apps', label: 'Apps & reports' },
+      { key: 'admin-shifts', label: 'Shifts & absences' },
+    ] : []),
   ];
 
   const unattributed = isSelf ? (summary?.activities ?? []).filter((a) => !a.projectId).slice(0, 20) : [];
@@ -145,7 +151,7 @@ export default function WorkforcePage() {
     <>
       <PageHeader eyebrow={isSelf ? 'My Activity' : `${selectedMember?.name ?? 'Team member'}'s Activity`} title="Workforce" />
 
-      <div className="p-6 space-y-8">
+      <div className="p-4 sm:p-6 space-y-8">
         {/* One page held your activity, your schedule and every admin
             setting stacked together; tabs keep each job on its own. */}
         <Tabs items={tabs} active={tab} onChange={(key) => setTab(key as WorkforceTab)} />
@@ -153,11 +159,11 @@ export default function WorkforcePage() {
         <TabPanel tabKey="activity" active={tab}><div className="space-y-8">
         {teamQuery.data && teamQuery.data.length > 0 && (
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold text-ink-100">Team</h2>
+            <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Team</h2>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setSelectedUserId(null)}
-                className={`px-4 py-2 rounded text-xs border ${isSelf ? 'border-signal text-blueprint bg-signal/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
+                className={`px-4 py-2 rounded text-xs border ${isSelf ? 'border-blueprint text-blueprint bg-blueprint/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
               >
                 Me
               </button>
@@ -165,9 +171,9 @@ export default function WorkforcePage() {
                 <button
                   key={member.userId}
                   onClick={() => setSelectedUserId(member.userId)}
-                  className={`px-4 py-2 rounded text-xs border ${selectedUserId === member.userId ? 'border-signal text-blueprint bg-signal/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
+                  className={`px-4 py-2 rounded text-xs border ${selectedUserId === member.userId ? 'border-blueprint text-blueprint bg-blueprint/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
                 >
-                  {member.name} <span className="text-ink-500">· {member.companyRole}</span>
+                  {member.name} <span className="text-ink-500">· {roleLabel(member.companyRole)}</span>
                 </button>
               ))}
             </div>
@@ -191,7 +197,7 @@ export default function WorkforcePage() {
 
         {summary && (
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold text-ink-100">Last 7 days</h2>
+            <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Last 7 days</h2>
 
             {summary.totalSeconds === 0 ? (
               <div className="panel tick-frame p-10 text-center text-sm text-ink-500">
@@ -199,7 +205,7 @@ export default function WorkforcePage() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="stat-grid">
                   <StatTile label="Tracked time" value={formatHm(summary.totalSeconds)} />
                   <StatTile label="Productivity score" value={scoreValue !== undefined ? scoreValue.toFixed(2) : '—'} tone="blueprint" />
                   {factors && <StatTile label="Utilization" value={pct(factors.utilization)} />}
@@ -221,7 +227,7 @@ export default function WorkforcePage() {
                       <span className="text-ink-300 tabular-nums">{pct(factors.productivityRatio)} productive</span>
                     </div>
                     <ProductivityBar factors={factors} />
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="stat-grid">
                       <StatTile label="Productive" value={formatHm(factors.productiveSeconds)} tone="ok" />
                       <StatTile label="Neutral" value={formatHm(factors.neutralSeconds)} />
                       <StatTile label="Unproductive" value={formatHm(factors.unproductiveSeconds)} tone="danger" />
@@ -229,7 +235,7 @@ export default function WorkforcePage() {
                     </div>
                     {(factors.unclassifiedSeconds ?? 0) > 0 && isCompanyAdmin && (
                       <p className="text-xs text-ink-500">
-                        Some time is in apps nobody has classified yet. See “Application productivity” under Team admin.
+                        Some time is in apps nobody has classified yet. See “Application productivity” under Apps &amp; reports.
                       </p>
                     )}
                     {(factors.privateSeconds ?? 0) > 0 && (
@@ -280,14 +286,14 @@ export default function WorkforcePage() {
             userId={selectedUserId ?? currentUser!.id}
             from={from}
             to={to}
-            screenshotsEnabled={privacyQuery.data?.screenshotEnabled ?? false}
+            screenshotsEnabled={privacyQuery.data?.screenshotEnabled}
           />
         )}
 
 
         {unattributed.length > 0 && (
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold text-ink-100">Unattributed activity</h2>
+            <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Unattributed activity</h2>
             <p className="text-xs text-ink-500">
               These activities have no confident project attribution yet. Assign one manually. A manual selection is always recorded at 100%
               confidence, since only you can say for certain.
@@ -347,14 +353,20 @@ export default function WorkforcePage() {
         </div></TabPanel>
 
         {isCompanyAdmin && (
+          <>
           <TabPanel tabKey="admin" active={tab}><div className="space-y-8">
             <PrivacySettingsAdmin />
             <ReportingLinesAdmin />
+          </div></TabPanel>
+          <TabPanel tabKey="admin-apps" active={tab}><div className="space-y-8">
             <ApplicationsAdmin />
             <CompanyReportAdmin from={from} to={to} />
+          </div></TabPanel>
+          <TabPanel tabKey="admin-shifts" active={tab}><div className="space-y-8">
             <ShiftSchedulingAdmin />
             <AbsenceRequestsAdmin />
           </div></TabPanel>
+          </>
         )}
       </div>
     </>
@@ -367,7 +379,11 @@ export default function WorkforcePage() {
 // showing a broken image icon; `url` is only used once a row actually
 // has one (a presigned URL that failed to resolve server-side is filtered
 // out, not rendered broken).
-function ScreenshotsPanel({ userId, from, to, screenshotsEnabled }: { userId: string; from: string; to: string; screenshotsEnabled: boolean }) {
+// screenshotsEnabled is undefined until the company's setting has loaded:
+// the panel then says it is loading instead of "not enabled", which read as
+// a contradiction next to the admin's ticked box (user test 19 Dec 2026).
+function ScreenshotsPanel({ userId, from, to, screenshotsEnabled: enabledSetting }: { userId: string; from: string; to: string; screenshotsEnabled: boolean | undefined }) {
+  const screenshotsEnabled = enabledSetting === true;
   const [enlarged, setEnlarged] = useState<string | null>(null);
   const screenshotsQuery = useQuery({
     queryKey: ['workforce', 'screenshots', userId, from, to],
@@ -377,9 +393,10 @@ function ScreenshotsPanel({ userId, from, to, screenshotsEnabled }: { userId: st
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-ink-100">Screenshots</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Screenshots</h2>
 
-      {!screenshotsEnabled && (
+      {enabledSetting === undefined && <p className="text-sm text-ink-500">Loading screenshot settings…</p>}
+      {enabledSetting === false && (
         <div className="panel tick-frame p-6 text-center text-sm text-ink-500">Screenshots are not enabled for this company.</div>
       )}
 
@@ -396,7 +413,7 @@ function ScreenshotsPanel({ userId, from, to, screenshotsEnabled }: { userId: st
             <button
               key={s.id}
               onClick={() => setEnlarged(s.url)}
-              className="w-28 h-20 overflow-hidden rounded border border-base-600 hover:border-signal shrink-0"
+              className="w-28 h-20 overflow-hidden rounded border border-base-600 hover:border-blueprint shrink-0"
               title={new Date(s.capturedAt).toLocaleString()}
             >
               <img src={s.url!} alt={`Screenshot captured ${new Date(s.capturedAt).toLocaleString()}`} loading="lazy" className="w-full h-full object-cover" />
@@ -428,20 +445,12 @@ function MyScheduling() {
     mutationFn: (dto: Parameters<typeof setMyShiftPreference>[0]) => setMyShiftPreference(dto),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'shift-preferences', 'me'] }),
   });
-  const absenceMutation = useMutation({
-    mutationFn: (dto: Parameters<typeof requestAbsence>[0]) => requestAbsence(dto),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'absences', 'me'] }),
-  });
 
   const preferenceByDay = new Map((preferencesQuery.data ?? []).map((p) => [p.dayOfWeek, p]));
 
-  const [absenceForm, setAbsenceForm] = useState<{ absenceType: AbsenceType; startDate: string; endDate: string; reason: string }>({
-    absenceType: 'vacation', startDate: '', endDate: '', reason: '',
-  });
-
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">My schedule</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100">My schedule</h2>
 
       <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
         <table className="w-full text-sm">
@@ -507,7 +516,7 @@ function MyScheduling() {
       {preferenceMutation.isError && <p className="field-error">{apiErrorMessage(preferenceMutation.error)}</p>}
 
       <div>
-        <h3 className="text-xs font-semibold text-ink-300 mb-2">My upcoming shifts</h3>
+        <h3 className="text-sm font-semibold text-ink-100 mb-2">My upcoming shifts</h3>
         {shiftsQuery.data && shiftsQuery.data.length === 0 && <p className="text-sm text-ink-500">No shifts assigned yet.</p>}
         {shiftsQuery.data && shiftsQuery.data.length > 0 && (
           <ul className="text-sm space-y-2">
@@ -520,53 +529,19 @@ function MyScheduling() {
         )}
       </div>
 
+      {/* Leave and time off are asked for in one place, Requests, where the
+          approval chain runs (user test 19 Dec 2026). Absences raised here
+          before stay listed below. */}
       <div className="space-y-2">
-        <h3 className="text-xs font-semibold text-ink-300">Request time off</h3>
-        <div className="flex flex-wrap gap-2 items-end">
-          <label className="text-xs text-ink-500">
-            Type
-            <Listbox aria-label="Absence type"
-              className="field-input !py-2 !text-xs block"
-              value={absenceForm.absenceType}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, absenceType: e.target.value as AbsenceType })}
-            >
-              {ABSENCE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </Listbox>
-          </label>
-          <label className="text-xs text-ink-500">
-            Start
-            <input type="date" className="field-input !py-2 !text-xs block" value={absenceForm.startDate}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, startDate: e.target.value })} />
-          </label>
-          <label className="text-xs text-ink-500">
-            End
-            <input type="date" className="field-input !py-2 !text-xs block" value={absenceForm.endDate}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, endDate: e.target.value })} />
-          </label>
-          <label className="text-xs text-ink-500 flex-1 min-w-[140px]">
-            Reason (optional)
-            <input type="text" className="field-input !py-2 !text-xs block w-full" value={absenceForm.reason}
-              onChange={(e) => setAbsenceForm({ ...absenceForm, reason: e.target.value })} />
-          </label>
-          <button
-            className="btn-secondary !py-2 !px-4 "
-            disabled={!absenceForm.startDate || !absenceForm.endDate || absenceMutation.isPending}
-            onClick={() => {
-              absenceMutation.mutate(
-                { absenceType: absenceForm.absenceType, startDate: absenceForm.startDate, endDate: absenceForm.endDate, reason: absenceForm.reason || undefined },
-                { onSuccess: () => setAbsenceForm({ absenceType: 'vacation', startDate: '', endDate: '', reason: '' }) },
-              );
-            }}
-          >
-            Request
-          </button>
-        </div>
-        {absenceMutation.isError && <p className="field-error">{apiErrorMessage(absenceMutation.error)}</p>}
+        <h3 className="text-sm font-semibold text-ink-100">Time off</h3>
+        <p className="text-sm text-ink-500">
+          Ask for leave or time off in <Link to="/projects/requests" className="text-blueprint hover:text-blueprint-hover">Requests</Link>.
+        </p>
       </div>
 
       {absencesQuery.data && absencesQuery.data.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-ink-300 mb-2">My absence requests</h3>
+          <h3 className="text-sm font-semibold text-ink-100 mb-2">Earlier absence requests</h3>
           <ul className="text-sm space-y-2">
             {absencesQuery.data.map((a) => (
               <li key={a.id} className="text-ink-300">
@@ -616,7 +591,7 @@ function CalendarIntegrationPanel() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Calendar integration</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Calendar integration</h2>
 
       {outcome && (
         <div className={`panel tick-frame p-4 text-sm flex items-center justify-between ${outcome === 'connected' ? 'text-ok' : 'text-danger'}`}>
@@ -649,7 +624,7 @@ function CalendarIntegrationPanel() {
               Disconnect
             </button>
           </div>
-          <h3 className="text-xs font-semibold text-ink-300">Today's meetings</h3>
+          <h3 className="text-sm font-semibold text-ink-100">Today's meetings</h3>
           {eventsQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
           {eventsQuery.isError && <p className="field-error">{apiErrorMessage(eventsQuery.error)}</p>}
           {eventsQuery.data && eventsQuery.data.length === 0 && <p className="text-sm text-ink-500">No events today.</p>}
@@ -687,7 +662,7 @@ function PrivacySettingsAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Privacy & monitoring settings (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Privacy & monitoring settings <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       {privacyQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
       {updateMutation.isError && <p className="field-error">{apiErrorMessage(updateMutation.error)}</p>}
       {settings && (
@@ -717,7 +692,7 @@ function PrivacySettingsAdmin() {
             <span className="text-sm">
               Enable periodic screenshot capture
               <span className="block text-xs text-ink-500">
-                Off by default. Confirm your company’s employee-monitoring disclosure requirements before turning this on.
+                {settings.screenshotEnabled ? 'On for this company.' : 'Off for this company.'} Confirm your company’s employee-monitoring disclosure requirements before turning this on.
               </span>
             </span>
           </label>
@@ -781,7 +756,7 @@ function ReportingLinesAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Reporting lines (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Reporting lines <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       <p className="text-xs text-ink-500">
         Sets who a manager sees in their Workforce team view: direct reports and, transitively, the people who report to them.
       </p>
@@ -801,7 +776,7 @@ function ReportingLinesAdmin() {
               {users.map((user) => (
                 <tr key={user.id} className="border-b border-base-700/60 last:border-0">
                   <td className="px-4 py-2">{user.firstName} {user.lastName}</td>
-                  <td className="px-4 py-2 text-ink-500">{user.companyRole}</td>
+                  <td className="px-4 py-2 text-ink-500">{roleLabel(user.companyRole)}</td>
                   <td className="px-4 py-2">
                     <Listbox aria-label="Manager"
                       className="field-input !py-2 !text-xs"
@@ -867,7 +842,7 @@ function CompanyReportAdmin({ from, to }: { from: string; to: string }) {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink-100">Company report (admin)</h2>
+        <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Company report <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
         {rows.length > 0 && (
           <AnimatedButton animation={aDownload} className="btn-secondary !py-2 !px-4 " onClick={() => downloadCompanyReportCsv(rows, from, to)}>
             Export CSV
@@ -892,7 +867,7 @@ function CompanyReportAdmin({ from, to }: { from: string; to: string }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.userId} className="border-b border-base-700/60 last:border-0">
-                  <td className="px-4 py-2">{r.name} <span className="text-ink-500">· {r.companyRole}</span></td>
+                  <td className="px-4 py-2">{r.name} <span className="text-ink-500">· {roleLabel(r.companyRole)}</span></td>
                   <td className="px-4 py-2 text-ink-300 tabular-nums">{formatHm(r.totalActiveSeconds)}</td>
                   <td className="px-4 py-2 text-ok tabular-nums">{formatHm(r.productiveSeconds)}</td>
                   <td className="px-4 py-2 text-danger tabular-nums">{formatHm(r.unproductiveSeconds)}</td>
@@ -931,7 +906,7 @@ function ShiftSchedulingAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Shift schedule (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Shift schedule <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       <p className="text-xs text-ink-500">Assign a shift, and see everyone's assigned shifts for the next two weeks.</p>
 
       <div className="flex flex-wrap gap-2 items-end">
@@ -1008,7 +983,7 @@ function AbsenceRequestsAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Absence requests (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Absence requests <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       {decideMutation.isError && <p className="field-error">{apiErrorMessage(decideMutation.error)}</p>}
       {absences.length === 0 ? (
         <p className="text-sm text-ink-500">No pending absence requests.</p>
@@ -1111,7 +1086,7 @@ function ApplicationsAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Application productivity (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Application productivity <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       <p className="text-xs text-ink-500">
         Classify each app or executable the agent has reported as productive, neutral, or unproductive for your team’s work. This
         drives the productivity breakdown above. {unclassifiedCount > 0 && `${unclassifiedCount} app(s) still need review.`}
@@ -1210,4 +1185,11 @@ function CountBarChart({ data }: { data: { key: string; name: string; value: num
 
 function EmptyChart() {
   return <div className="h-full flex items-center justify-center text-xs text-ink-500">No data yet</div>;
+}
+
+// Role codes read as titles ("Technical manager", not "technical_manager";
+// user test 19 Dec 2026).
+function roleLabel(role: string | null | undefined): string {
+  if (!role) return '';
+  return (COMPANY_ROLE_LABELS as Record<string, string>)[role] ?? role.replace(/_/g, ' ');
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { bootstrapSession } from '../api/client';
+import { bootstrapSession, refreshCurrentUser } from '../api/client';
 import { shouldBootstrapSession } from '../session-bootstrap';
 import { useAuthStore } from '../../store/auth.store';
 
@@ -24,4 +24,17 @@ export function useSessionBootstrap(): void {
     useAuthStore.setState({ isHydrated: false });
     void bootstrapSession();
   }, [pathname]);
+
+  // Keep the saved copy of the signed-in person current: when the tab comes back into view (at most once a minute),
+  // re-read their role and name, so a position changed by an admin shows without signing out.
+  useEffect(() => {
+    let last = Date.now();
+    function onVisible() {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return;
+      last = Date.now();
+      void refreshCurrentUser();
+    }
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 }

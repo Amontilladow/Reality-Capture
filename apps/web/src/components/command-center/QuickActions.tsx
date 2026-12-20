@@ -5,7 +5,6 @@ import type { Animation } from 'react-useanimations';
 import { WithAnimatedIcon } from '../ui/AnimatedIcon';
 import { chain } from '../../lib/chain-handlers';
 import aUpload from 'react-useanimations/lib/upload';
-import aFlag from 'react-useanimations/lib/flag';
 import aMessage from 'react-useanimations/lib/messageSquare';
 import aCheck from 'react-useanimations/lib/checkCircle';
 import aPlus from 'react-useanimations/lib/plusCircle';
@@ -33,22 +32,23 @@ export function QuickActions({ projectId, projectRole, onNewTask, onNewReminder 
   const base = `/projects/${projectId}`;
   const links = [
     can('drawings') && { to: `${base}/site-drawings?new=1`, label: 'Upload drawing', anim: aUpload },
-    can('issues_snags') && { to: `${base}/issues?new=1`, label: 'Create issue', anim: aFlag },
+    // No "Create issue" here: the page header's New issue button does that
+    // (user test 19 Dec 2026: the two sat side by side).
     can('rfis') && { to: `${base}/rfis/main?new=1`, label: 'Create RFI', anim: aMessage },
     can('qaqc_checklists') && { to: `${base}/qaqc/wir?new=1`, label: 'New inspection', anim: aCheck },
   ].filter(Boolean) as { to: string; label: string; anim: Animation }[];
   return (
-    <div className="flex flex-wrap gap-2" aria-label="Quick actions">
+    <div className="chip-row min-w-0" aria-label="Quick actions">
       {links.map((l) => (
         <WithAnimatedIcon key={l.label} animation={l.anim} interaction="hover-replay">
-          {(ev, icon) => <Link to={l.to} {...ev} className="btn-secondary">{icon}{l.label}</Link>}
+          {(ev, icon) => <Link to={l.to} {...ev} className="btn-secondary !h-8 !px-4 !text-xs">{icon}{l.label}</Link>}
         </WithAnimatedIcon>
       ))}
       <WithAnimatedIcon animation={aPlus} interaction="hover-replay">
-        {(ev, icon) => <button type="button" {...ev} onClick={chain(() => onNewTask(), ev.onClick)} className="btn-secondary">{icon}Personal task</button>}
+        {(ev, icon) => <button type="button" {...ev} onClick={chain(() => onNewTask(), ev.onClick)} className="btn-secondary !h-8 !px-4 !text-xs">{icon}Personal task</button>}
       </WithAnimatedIcon>
       <WithAnimatedIcon animation={aClock} interaction="hover-replay">
-        {(ev, icon) => <button type="button" {...ev} onClick={chain(() => onNewReminder(), ev.onClick)} className="btn-secondary">{icon}Reminder</button>}
+        {(ev, icon) => <button type="button" {...ev} onClick={chain(() => onNewReminder(), ev.onClick)} className="btn-secondary !h-8 !px-4 !text-xs">{icon}Reminder</button>}
       </WithAnimatedIcon>
     </div>
   );

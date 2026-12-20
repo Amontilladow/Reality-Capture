@@ -26,10 +26,25 @@ import {
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { errorMessage } from '../../common/exceptions/error-message';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
+
+// Resolved (verified by its creator) and closed (signed off) are the two
+// statuses the owner means by "closed": neither may ever go back to open.
+// Void is a parking status that update() deliberately allows to be undone.
+function isClosedIssueStatus(status: unknown): boolean {
+  return status === 'resolved' || status === 'closed';
+}
+
+function closedIssueError() {
+  return new BadRequestException({
+    code: 'ISSUE_CLOSED',
+    message: 'This issue is verified and closed. It cannot be reopened or reassigned; raise a new issue if the problem comes back.',
+  });
+}
 
 @Injectable()
 export class IssuesService {
@@ -52,6 +67,27 @@ export class IssuesService {
   // ticket (2a) moves numbering to discipline to match the reference
   // issue-tracker's scheme. Existing rows' issue_number values are left
   // untouched; this only affects newly created issues.
+  // Owner's rule (19 Dec 2026): "I cannot accept that an issue which is
+  // already closed to come back and open again." Once an issue is finished
+  // (resolved, closed or void), every pending action-required notification
+  // about it closes, escalations included, and its scheduled reminders that
+  // have not fired yet are cancelled, so nothing escalates or nags about it
+  // afterwards. Best-effort: the status change has already been saved, so a
+  // failure here must not turn into an error for the person who closed it;
+  // NotificationEscalationService's sweep closes anything left behind.
+  private async closeOutPendingNotifications(companyId: string, issueId: string): Promise<void> {
+    try {
+      await this.notifications.resolveForResource(companyId, 'issue', issueId);
+      await this.db.withTenant(companyId, sql => sql`
+        DELETE FROM issue_reminders
+        WHERE issue_id = ${issueId} AND company_id = ${companyId}
+          AND scheduled_for IS NOT NULL AND sent_at IS NULL
+      `);
+    } catch (err) {
+      this.logger.warn(`Closing pending notifications failed for issue ${issueId}: ${errorMessage(err)}`);
+    }
+  }
+
   private async generateIssueNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -198,7 +234,7 @@ export class IssuesService {
     status?: string; priority?: string; issueType?: string;
     assignedTo?: string; locationId?: string; elementId?: string;
     discipline?: string; dateFrom?: string; dateTo?: string;
-    overdue?: boolean; myIssues?: boolean; userId?: string;
+    overdue?: boolean; myIssues?: boolean; openOnly?: boolean; userId?: string;
   }) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
@@ -219,6 +255,9 @@ export class IssuesService {
     // here, before the value ever reaches the SQL template, is the fix.
     const overdue = query.overdue === true || (query.overdue as unknown) === 'true';
     const myIssues = query.myIssues === true || (query.myIssues as unknown) === 'true';
+    // openOnly: the Issues list's default "Open" view, so resolved, closed
+    // and void issues stop crowding it (user test 19 Dec 2026).
+    const openOnly = query.openOnly === true || (query.openOnly as unknown) === 'true';
 
     const rows = await this.db.withTenant(companyId, sql => sql<IssueListItem[]>`
       SELECT
@@ -247,8 +286,9 @@ export class IssuesService {
         AND (${query.elementId ?? null}::uuid IS NULL OR i.element_id = ${query.elementId ?? null}::uuid)
         AND (${query.dateFrom ?? null}::timestamptz IS NULL OR i.created_at >= ${query.dateFrom ?? null}::timestamptz)
         AND (${query.dateTo ?? null}::timestamptz IS NULL OR i.created_at <= ${query.dateTo ?? null}::timestamptz)
-        AND (NOT ${overdue} OR (i.deadline < NOW() AND i.status NOT IN ('closed','void')))
+        AND (NOT ${overdue} OR ((CASE WHEN i.deadline = date_trunc('day', i.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved','closed','void')))
         AND (NOT ${myIssues} OR i.assigned_to = ${query.userId ?? null}::uuid)
+        AND (NOT ${openOnly} OR i.status NOT IN ('resolved','closed','void'))
         AND (${query.search ?? null}::text IS NULL OR
           to_tsvector('english', i.title || ' ' || coalesce(i.description,''))
           @@ plainto_tsquery('english', ${query.search ?? null}))
@@ -379,6 +419,14 @@ export class IssuesService {
   async update(companyId: string, projectId: string, issueId: string, userId: string, dto: UpdateIssueDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
 
+    // A resolved or closed issue stays closed: it cannot be parked again or
+    // handed to someone new (a new assignment would raise a fresh
+    // action-required notification, and with it a fresh escalation).
+    if (isClosedIssueStatus(existing.status)) {
+      if (dto.status && dto.status !== existing.status) throw closedIssueError();
+      if (dto.assignedTo && dto.assignedTo !== existing.assignedTo) throw closedIssueError();
+    }
+
     // The workflow statuses are driven by what people actually do (opening, submitting, verifying), never picked
     // by hand. Only the two parking statuses below may still be set directly.
     if (dto.status && dto.status !== existing.status && !['waiting_for_information', 'void'].includes(dto.status)) {
@@ -426,6 +474,9 @@ export class IssuesService {
       void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
+      if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+        await this.closeOutPendingNotifications(companyId, issueId);
+      }
     }
 
     // Every assignment change is part of the permanent history (who handed it to whom, and when).
@@ -509,6 +560,7 @@ export class IssuesService {
       captureId: evidenceCaptureId,
     });
 
+    await this.closeOutPendingNotifications(companyId, issueId);
     await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
@@ -525,7 +577,12 @@ export class IssuesService {
     if (issue.createdBy !== userId && weight < COMPANY_ROLE_WEIGHT.engineering_manager) {
       throw new ForbiddenException('Only the issue creator or an administrator can delete an issue.');
     }
-    const result = await this.db.withTenant(companyId, sql => sql`DELETE FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`);
+    const result = await this.db.withTenant(companyId, async (sql) => {
+      const deleted = await sql`DELETE FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`;
+      // Nobody's Saved items keeps a link to an issue that no longer exists.
+      if (deleted.count > 0) await sql`DELETE FROM saved_items WHERE item_type = 'issue' AND item_id = ${issueId} AND company_id = ${companyId}`;
+      return deleted;
+    });
     if (result.count === 0) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
@@ -723,7 +780,7 @@ export class IssuesService {
       FROM issues i
       LEFT JOIN users u ON u.id = i.assigned_to
       WHERE i.element_id = ${elementId} AND i.company_id = ${companyId}
-        AND i.status NOT IN ('closed', 'void')
+        AND i.status NOT IN ('resolved', 'closed', 'void')
       ORDER BY CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, i.created_at DESC
     `);
   }
@@ -743,11 +800,14 @@ export class IssuesService {
       SELECT
         COUNT(*)                                                               AS total,
         COUNT(*) FILTER (WHERE status = 'open')                               AS open,
-        COUNT(*) FILTER (WHERE status IN ('assigned','in_progress'))          AS in_progress,
+        -- Everything not yet resolved, closed or void: the Issues list's "Open" view.
+        COUNT(*) FILTER (WHERE status NOT IN ('resolved','closed','void'))    AS active,
+        COUNT(*) FILTER (WHERE status IN ('assigned','in_progress','under_review','pending_verification','waiting_for_information','reopened')) AS in_progress,
         COUNT(*) FILTER (WHERE status = 'resolved')                           AS resolved,
         COUNT(*) FILTER (WHERE status = 'closed')                             AS closed,
-        COUNT(*) FILTER (WHERE priority = 'critical' AND status != 'closed')  AS critical,
-        COUNT(*) FILTER (WHERE deadline < NOW() AND status NOT IN ('closed','void')) AS overdue,
+        COUNT(*) FILTER (WHERE priority = 'critical' AND status NOT IN ('resolved','closed','void')) AS critical,
+        -- A date-only (midnight UTC) deadline is due at the end of that day.
+        COUNT(*) FILTER (WHERE (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW() AND status NOT IN ('resolved','closed','void')) AS overdue,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')       AS created_this_week,
         COUNT(*) FILTER (WHERE closed_at  >= NOW() - INTERVAL '7 days')       AS closed_this_week
       FROM issues
@@ -796,7 +856,7 @@ export class IssuesService {
       FROM issues i
       LEFT JOIN users u_assignee ON u_assignee.id = i.assigned_to
       WHERE i.project_id = ${projectId} AND i.company_id = ${companyId}
-        AND i.status NOT IN ('closed', 'void')
+        AND i.status NOT IN ('resolved', 'closed', 'void')
       ORDER BY
         CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
         i.created_at DESC
@@ -1012,6 +1072,7 @@ export class IssuesService {
         category: 'issue', priority: resolving ? 'normal' : toNotificationPriority(existing.priority as string | null), actionRequired: !resolving,
       });
     }
+    if (resolving) await this.closeOutPendingNotifications(companyId, issueId);
     void this.webhooks.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
     await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
@@ -1030,6 +1091,12 @@ export class IssuesService {
         code: 'ONLY_CREATOR_CAN_RESOLVE',
         message: 'Only the person who opened this issue can mark it RESOLVED, even as an administrator.',
       });
+    }
+    // Even the administrator override cannot bring a resolved or closed
+    // issue back to an open status (moving between finished statuses, e.g.
+    // resolved to closed, is still allowed).
+    if (isClosedIssueStatus(existing.status) && !ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+      throw closedIssueError();
     }
     const isClosing = dto.status === 'closed' && existing.status !== 'closed';
 
@@ -1069,6 +1136,9 @@ export class IssuesService {
       void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
+    }
+    if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+      await this.closeOutPendingNotifications(companyId, issueId);
     }
 
     await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
@@ -1133,6 +1203,7 @@ export class IssuesService {
     // in-progress transaction's writes are invisible to a second, separate
     // connection/transaction until it commits).
     for (const issueId of result.issueIds) {
+      await this.closeOutPendingNotifications(companyId, issueId);
       await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     }
     return result;
@@ -1149,7 +1220,7 @@ export class IssuesService {
       const openIssues = await sql`
         SELECT id, assigned_to FROM issues
         WHERE project_id = ${projectId} AND company_id = ${companyId}
-          AND status NOT IN ('closed', 'void')
+          AND status NOT IN ('resolved', 'closed', 'void')
       `;
 
       for (const issue of openIssues) {
@@ -1174,7 +1245,7 @@ export class IssuesService {
         SELECT id FROM issues
         WHERE project_id = ${projectId} AND company_id = ${companyId}
           AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('closed', 'void')
+          AND status NOT IN ('resolved', 'closed', 'void')
       `;
 
       for (const issue of userIssues) {
@@ -1204,8 +1275,9 @@ export class IssuesService {
         SELECT id, deadline FROM issues
         WHERE project_id = ${projectId} AND company_id = ${companyId}
           AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('closed', 'void')
-          AND deadline IS NOT NULL AND deadline < NOW()
+          AND status NOT IN ('resolved', 'closed', 'void')
+          AND deadline IS NOT NULL
+          AND (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW()
       `;
 
       for (const issue of overdueIssues) {
@@ -1315,6 +1387,9 @@ export class IssuesService {
 
   async scheduleReminder(companyId: string, projectId: string, issueId: string, userId: string, dto: ScheduleIssueReminderDto) {
     const issue = await this.findOne(companyId, projectId, issueId);
+    if (ISSUE_FINAL_STATUSES.includes(issue.status as never)) {
+      throw new BadRequestException({ code: 'ISSUE_FINISHED', message: 'This issue is finished, so there is nothing to remind anyone about.' });
+    }
     if (!issue.assignedTo) {
       throw new BadRequestException('This issue has no assignee yet -- assign it to someone before scheduling a reminder.');
     }

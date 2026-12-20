@@ -8,13 +8,16 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { DrawingViewer } from '../../components/drawing/DrawingViewer';
 import { DrawingUploadModal } from '../../components/drawing/DrawingUploadModal';
 import { PinPanel } from '../../components/drawing/PinPanel';
-import { listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDeleteDrawings, type Drawing, type Pin } from '../../lib/api/drawings.api';
+import {
+  listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDeleteDrawings, type Drawing, type Pin,
+} from '../../lib/api/drawings.api';
 import { getHierarchy, updateLocation, getProject } from '../../lib/api/projects.api';
 import { Input, SelectField } from '../../components/ui/Field';
 import { apiErrorMessage } from '../../lib/api/client';
 import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
+import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
 // internal name, same convention as RFI/Issues/QAQC) is the camera-location
@@ -194,6 +197,7 @@ export default function CapturesPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Captures"
         actions={

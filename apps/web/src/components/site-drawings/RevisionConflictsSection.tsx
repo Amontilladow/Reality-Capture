@@ -16,7 +16,7 @@ export function RevisionConflictsSection({ projectId }: { projectId: string }) {
   return (
     <section className="space-y-4" aria-label="Revision conflicts" data-testid="revision-conflicts">
       <div>
-        <h3 className="text-sm font-medium text-ink-100">Revision conflicts ({items.length})</h3>
+        <h3 className="text-sm font-semibold text-ink-100">Revision conflicts ({items.length})</h3>
         <p className="text-xs text-ink-500 mt-2">Two different files claim the same drawing number and revision. Both are kept. Decide which one stands; nothing changes until you do.</p>
       </div>
       {items.map((c) => <ConflictRow key={c.id} projectId={projectId} conflict={c} />)}

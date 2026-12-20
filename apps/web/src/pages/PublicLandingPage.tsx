@@ -1,6 +1,6 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Wordmark } from '../components/ui/LogoMark';
-import { BrandPanel } from '../components/brand/BrandPanel';
 import { DashCard, Glyph, NoirList, RadialGauge } from '../components/dash/Dash';
 import { MarketingLayout } from '../marketing/MarketingLayout';
 import { usePageMeta } from '../marketing/usePageMeta';
@@ -9,9 +9,10 @@ import { ContactSection } from '../components/contact/ContactForm';
 
 const PAGE = MARKETING_PAGES.find((p) => p.path === '/')!;
 
-// Public home page. Every capability statement below was already published
-// on the previous version of this page; nothing new is claimed here. New
-// module claims wait for approval of docs/seo/FEATURE_VERIFICATION_MATRIX.md.
+// Public home page (Direction 1, "Futuristic Modern Bold"). Every capability
+// statement below was already published on the previous version of this
+// page; nothing new is claimed here. New module claims wait for approval of
+// docs/seo/FEATURE_VERIFICATION_MATRIX.md.
 export default function PublicLandingPage() {
   usePageMeta(PAGE);
   return (
@@ -27,54 +28,102 @@ export default function PublicLandingPage() {
   );
 }
 
+const ICON = 'w-5 h-5 shrink-0';
+const icon = (d: ReactNode) => (
+  <svg viewBox="0 0 24 24" className={ICON} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+);
+
+// The modules under the hero: each is a real, published page of the platform.
+const HERO_MODULES = [
+  { to: '/product/drawing-management', label: 'Site Drawing Hub', icon: icon(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>) },
+  { to: '/product/bim-coordination', label: 'BIM coordination', icon: icon(<><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></>) },
+  { to: '/product/construction-project-management', label: 'Issues & RFIs', icon: icon(<><path d="M12 3l9.5 17h-19z" /><path d="M12 10v4M12 17.5v.01" /></>) },
+  { to: '/product/reality-capture', label: 'Reality Capture', icon: icon(<><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>) },
+  { to: '/product', label: 'Progress reporting', icon: icon(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>) },
+];
+
 function Hero() {
   return (
-    <section className="grid gap-6 lg:grid-cols-2 lg:min-h-[42rem]">
-      <div className="flex flex-col justify-center py-8 lg:py-16 lg:pr-6">
-        <p className="text-sm text-ink-300 mb-4"><Wordmark /> engineering operations platform</p>
-        <h1 className="text-4xl sm:text-5xl font-light tracking-tight leading-[1.1]">The engineering operations platform for construction companies.</h1>
-        <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-6">
-          M4OS is an engineering operations platform for construction companies. It ties 360° photos,
-          drawings, BIM models, issues, snags and RFIs to the building, level and location they belong to,
-          so site and office teams work from the same record. Site capture is provided by{' '}
-          <Link to="/product/reality-capture" className="underline hover:text-ink-100">Reality Capture by M4OS</Link>,
-          a module of the platform.
+    <section aria-labelledby="hero-title" className="force-dark relative isolate overflow-hidden rounded-card border border-ink-100/10 bg-base-950">
+      {/* Real M4 project renders at dusk: the cinematic ground for the
+          headline. A navy wash from the left keeps every word of the copy at
+          full contrast whatever part of the photo sits behind it. */}
+      <img
+        src="/branding/reality-capture-hero-dark.webp"
+        alt=""
+        aria-hidden="true"
+        width={1600}
+        height={900}
+        decoding="async"
+        className="absolute inset-x-0 top-0 -z-10 w-full h-[125%] object-cover object-[78%_0%]"
+      />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-base-950 via-base-950/90 to-base-950/20" />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-48 -z-10 bg-gradient-to-t from-base-950 to-transparent" />
+      <div aria-hidden="true" className="gold-rule absolute inset-x-0 bottom-0" />
+
+      <div className="px-6 sm:px-10 lg:px-16 pt-12 sm:pt-16 lg:pt-24 pb-10">
+        <p className="eyebrow"><Wordmark className="text-ink-100" /> engineering operations platform</p>
+        <h1 id="hero-title" className="mt-6 max-w-3xl text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">
+          The engineering operations platform for <span className="text-gold">construction</span> companies.
+        </h1>
+        <p className="mt-6 max-w-xl text-lg sm:text-xl leading-relaxed text-ink-300">
+          Connect site capture, drawings, BIM, issues and RFIs in one powerful platform.
         </p>
-        <div className="flex flex-wrap items-center gap-4 mt-8">
-          <Link to="/login" className="btn h-12 px-8 bg-signal text-on-signal text-base hover:bg-signal-hover">Sign in</Link>
+        <div className="mt-10 flex flex-wrap items-center gap-4">
+          <Link to="/product" className="btn-primary !h-12 !px-8 text-base">
+            Explore <Wordmark />
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </Link>
           <Link to="/signup" className="btn-secondary !h-12 !px-8 text-base">Create an account</Link>
         </div>
-        <p className="text-sm text-ink-500 mt-4">Creating an account needs your company’s signup code.</p>
-        <ul aria-label="Capture, coordinate, resolve" className="flex gap-2 mt-10 max-w-xl">
-          {[
-            { label: 'Capture', cls: 'bg-ink-100 text-base-800' },
-            { label: 'Coordinate', cls: 'bg-sun text-noir' },
-            { label: 'Resolve', cls: 'dash-stripes border border-base-600 text-ink-100' },
-          ].map((s) => (
-            <li key={s.label} className={`flex-1 h-11 rounded-full px-4 flex items-center text-xs font-medium ${s.cls}`}>{s.label}</li>
+        <p className="mt-4 text-sm text-ink-500">Creating an account needs your company’s signup code.</p>
+
+        <ul aria-label="Platform modules" className="mt-16 lg:mt-24 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-ink-100/10">
+          {HERO_MODULES.map((m) => (
+            <li key={m.label} className="border-b lg:border-b-0 border-ink-100/10 lg:[&:not(:first-child)]:border-l">
+              <Link to={m.to} className="group flex items-center gap-2 h-16 px-2 lg:px-4 text-sm font-semibold text-ink-300 hover:text-ink-100 transition-colors">
+                <span className="text-ink-500 group-hover:text-gold transition-colors">{m.icon}</span>
+                {m.label}
+              </Link>
+            </li>
           ))}
         </ul>
       </div>
-      <BrandPanel className="min-h-[24rem] lg:min-h-0" showThemeToggle={false} />
     </section>
+  );
+}
+
+function SectionHead({ id, eyebrow, title, className = '' }: { id?: string; eyebrow: string; title: string; className?: string }) {
+  return (
+    <div className={className}>
+      <p className="eyebrow">{eyebrow}</p>
+      <h2 id={id} className="mt-2 text-3xl font-bold tracking-tight">{title}</h2>
+    </div>
   );
 }
 
 function WhatItIs() {
   return (
-    <section aria-labelledby="what-it-is" className="panel p-6 sm:p-8">
-      <h2 id="what-it-is" className="text-3xl font-light tracking-tight mb-4">What M4OS is</h2>
-      <div className="grid gap-6 lg:grid-cols-3 text-sm text-ink-300 leading-relaxed">
-        <div>
-          <h3 className="text-base text-ink-100 mb-2">A platform for site and office teams</h3>
+    <section aria-labelledby="what-it-is" className="panel p-6 sm:p-10">
+      <SectionHead id="what-it-is" eyebrow="The platform" title="What M4OS is" className="mb-8" />
+      <p className="text-base sm:text-lg text-ink-300 leading-relaxed mb-8">
+        M4OS is an engineering operations platform for construction companies. It ties 360° photos,
+        drawings, BIM models, issues, snags and RFIs to the building, level and location they belong to,
+        so site and office teams work from the same record. Site capture is provided by{' '}
+        <Link to="/product/reality-capture" className="text-ink-100 underline decoration-blueprint/60 underline-offset-4 hover:decoration-blueprint">Reality Capture by M4OS</Link>,
+        a module of the platform.
+      </p>
+      <div className="grid gap-8 lg:grid-cols-3 text-sm text-ink-300 leading-relaxed">
+        <div className="lg:border-r lg:border-ink-100/10 lg:pr-8">
+          <h3 className="text-lg font-bold text-ink-100 mb-2">A platform for site and office teams</h3>
           <p>
             M4OS is built for contractors and engineering teams that run construction projects, so that
             captures, drawings, BIM models and open items stay connected to the place they relate to instead of
             living in separate folders and spreadsheets.
           </p>
         </div>
-        <div>
-          <h3 className="text-base text-ink-100 mb-2">What it is not</h3>
+        <div className="lg:border-r lg:border-ink-100/10 lg:pr-8">
+          <h3 className="text-lg font-bold text-ink-100 mb-2">What it is not</h3>
           <p>
             It is not photogrammetry or 3D scanning software. It does not reconstruct 3D models from photographs
             or process laser scans. It registers photos, 360° imagery and video against a building, level and
@@ -83,7 +132,7 @@ function WhatItIs() {
           </p>
         </div>
         <div>
-          <h3 className="text-base text-ink-100 mb-2">Learn more</h3>
+          <h3 className="text-lg font-bold text-ink-100 mb-2">Learn more</h3>
           <p>
             Read the <Link to="/product" className="underline hover:text-ink-100">platform overview</Link> for how
             capture, coordination, resolution and reporting fit together, or see{' '}
@@ -110,12 +159,12 @@ function Capabilities() {
             BuildLens can play back how a location changed over time.
           </p>
           <div className="mt-auto pt-6 flex flex-wrap items-end gap-x-2 gap-y-2">
-            <span className="text-6xl font-light tracking-tight leading-none">360°</span>
+            <span className="text-6xl font-display font-extrabold tracking-tight leading-none text-blueprint">360°</span>
             <span className="text-sm text-ink-300 mb-2">photos, pinned in place</span>
           </div>
           <div className="flex gap-2 mt-4" aria-hidden="true">
             {['Building', 'Level', 'Room'].map((t, i) => (
-              <span key={t} className={`flex-1 h-10 rounded-full px-4 flex items-center text-xs font-medium ${i === 2 ? 'bg-sun text-noir' : 'border border-ink-500/50'}`}>{t}</span>
+              <span key={t} className={`flex-1 h-10 rounded-full px-4 flex items-center text-xs font-semibold ${i === 2 ? 'bg-blueprint/15 text-blueprint border border-blueprint/40' : 'border border-ink-500/40 text-ink-300'}`}>{t}</span>
             ))}
           </div>
         </DashCard>
@@ -156,24 +205,25 @@ function Capabilities() {
 }
 
 const WORKFLOW_STEPS = [
-  { label: 'Capture', body: '360° photos, standard photos, and video, registered against a precise location.', cls: 'bg-ink-100 text-base-800' },
-  { label: 'Coordinate', body: 'Issues, snags, and RFIs raised against the drawing and location they relate to.', cls: 'bg-sun text-noir' },
-  { label: 'Resolve', body: 'A two-step close: responded to, then confirmed by a different person.', cls: 'dash-stripes border border-base-600 text-ink-100' },
-  { label: 'Report', body: 'Risk scores and progress reports built from project records.', cls: 'border border-ink-500/50 text-ink-100' },
+  { label: 'Capture', body: '360° photos, standard photos, and video, registered against a precise location.' },
+  { label: 'Coordinate', body: 'Issues, snags, and RFIs raised against the drawing and location they relate to.' },
+  { label: 'Resolve', body: 'A two-step close: responded to, then confirmed by a different person.' },
+  { label: 'Report', body: 'Risk scores and progress reports built from project records.' },
 ];
 
 function WorkflowSequence() {
   return (
-    <section id="how-it-works" className="panel p-6 sm:p-8 scroll-mt-6">
-      <h2 className="text-3xl font-light tracking-tight mb-6">How it fits together</h2>
+    <section id="how-it-works" className="panel p-6 sm:p-10 scroll-mt-6">
+      <SectionHead eyebrow="How it works" title="How it fits together" className="mb-8" />
       <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {WORKFLOW_STEPS.map((step, i) => (
-          <li key={step.label}>
-            <div className={`h-12 rounded-full px-6 flex items-center justify-between text-sm font-medium ${step.cls}`}>
-              <span>{step.label}</span>
-              <span className="tabular-nums opacity-70">{i + 1}</span>
+          <li key={step.label} className="relative border-t border-ink-100/15 pt-6">
+            <span aria-hidden="true" className={`absolute -top-px left-0 h-px w-16 ${i === 0 ? 'bg-blueprint' : 'bg-ink-100/40'}`} />
+            <div className="flex items-baseline gap-4">
+              <span className="font-display text-3xl font-extrabold tabular-nums text-ink-500/70">{String(i + 1).padStart(2, '0')}</span>
+              <span className="text-lg font-bold text-ink-100">{step.label}</span>
             </div>
-            <p className="text-sm text-ink-300 leading-relaxed mt-4 px-2">{step.body}</p>
+            <p className="text-sm text-ink-300 leading-relaxed mt-2">{step.body}</p>
           </li>
         ))}
       </ol>
@@ -191,12 +241,12 @@ const FAQ = [
 
 function Faq() {
   return (
-    <section aria-labelledby="faq" className="panel p-6 sm:p-8">
-      <h2 id="faq" className="text-3xl font-light tracking-tight mb-6">Frequently asked questions</h2>
-      <dl className="grid gap-6 lg:grid-cols-2">
+    <section aria-labelledby="faq" className="panel p-6 sm:p-10">
+      <SectionHead id="faq" eyebrow="Questions" title="Frequently asked questions" className="mb-8" />
+      <dl className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
         {FAQ.map((f) => (
-          <div key={f.q}>
-            <dt className="text-base text-ink-100">{f.q}</dt>
+          <div key={f.q} className="border-t border-ink-100/10 pt-4">
+            <dt className="text-base font-bold text-ink-100">{f.q}</dt>
             <dd className="text-sm text-ink-300 leading-relaxed mt-2">{f.a}</dd>
           </div>
         ))}
@@ -207,16 +257,19 @@ function Faq() {
 
 function ClosingCta() {
   return (
-    <section className="dash-card-noir p-8 sm:p-12 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+    <section className="force-dark relative isolate overflow-hidden rounded-card border border-ink-100/10 bg-base-900 p-8 sm:p-12 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-grid-fine opacity-70" />
+      <div aria-hidden="true" className="gold-rule absolute inset-x-0 top-0" />
       <div>
-        <h2 className="text-4xl sm:text-5xl font-light tracking-tight text-on-noir">Bring your project into focus.</h2>
-        <p className="text-on-noir/80 text-base mt-4 max-w-xl">
+        <p className="eyebrow">Get started</p>
+        <h2 className="mt-2 text-4xl sm:text-5xl font-extrabold tracking-tight">Bring your project into focus.</h2>
+        <p className="text-ink-300 text-base mt-4 max-w-xl">
           Sign in to pick up where your team left off, or create an account with your company’s signup code.
         </p>
       </div>
       <div className="flex flex-wrap gap-4">
-        <Link to="/login" className="btn h-12 px-8 bg-signal text-on-signal text-base hover:bg-signal-hover">Sign in</Link>
-        <Link to="/signup" className="btn h-12 px-8 border border-on-noir/40 text-on-noir text-base hover:bg-noir-hover">Create an account</Link>
+        <Link to="/login" className="btn-primary !h-12 !px-8 text-base">Sign in</Link>
+        <Link to="/signup" className="btn-secondary !h-12 !px-8 text-base">Create an account</Link>
       </div>
     </section>
   );

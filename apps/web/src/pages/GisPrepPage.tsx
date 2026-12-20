@@ -2,7 +2,9 @@ import { AnimatedButton } from '../components/ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../store/confirm.store';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
+import { useAuthStore } from '../store/auth.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { StatusBadge } from '../components/ui/Badge';
@@ -21,6 +23,7 @@ import {
   type GisConvertSettings, type GisPrepJob, type GisPrepJobStatus, type GisPrepProfile, type GisPrepSettings,
 } from '../lib/api/gis-prep.api';
 import { Listbox } from '../components/ui/Listbox';
+import { CadQcPanel } from '../components/gis/CadQcPanel';
 
 // GIS Preparation (apps/adm-gis-prep as a built-in module). Every result is a
 // PRELIMINARY check: nothing on this page may say a drawing is ADM/DRM
@@ -36,6 +39,9 @@ const STATUS_LABEL: Record<GisPrepJobStatus, string> = {
   BLOCKED: 'Blocked', FAILED: 'Failed',
 };
 const ACTIVE: GisPrepJobStatus[] = ['QUEUED', 'RUNNING'];
+// The CAD step (DWG + official ADM QC) takes the prepared DXF drawings of a finished run.
+const hasPreparedDxf = (job: GisPrepJob) => job.outputs.some(o => /^output\/[^/]+\.dxf$/i.test(o.path));
+const gisFinished = (job: GisPrepJob) => !ACTIVE.includes(job.status) && job.status !== 'FAILED';
 
 const CRS_OPTIONS = [
   { value: '', label: 'Unknown (do not guess)' },
@@ -158,6 +164,8 @@ function buildSettings(f: FormState): GisPrepSettings | GisConvertSettings {
 }
 
 export default function GisPrepPage() {
+  // Workstation administration is for company administrators (the API enforces it; this only hides the link).
+  const canManageCad = useAuthStore((st) => (COMPANY_ROLE_WEIGHT[st.user?.companyRole as keyof typeof COMPANY_ROLE_WEIGHT] ?? 0) >= COMPANY_ROLE_WEIGHT.company_admin);
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => (projectId ? withoutDrawingSpecific(loadSavedForm(formKey(projectId), INITIAL, NEVER_RESTORE)) : INITIAL));
@@ -230,22 +238,25 @@ export default function GisPrepPage() {
         title="GIS preparation"
         subtitle="Prepare DXF/DWG drawings for ADM / DRM GIS submission and run preliminary checks."
         actions={
-          <button
-            className="btn-secondary"
-            onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
-          >
-            {selecting ? 'Cancel' : 'Select'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {canManageCad && <Link className="btn-ghost" to={`/projects/${projectId}/cad-workstations`}>CAD workstations</Link>}
+            <button
+              className="btn-secondary"
+              onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
+            >
+              {selecting ? 'Cancel selection' : 'Select jobs'}
+            </button>
+          </div>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="panel p-4 border border-warn/40 bg-warn/5 text-xs text-ink-100">
           {PROVISIONAL}. These are preliminary checks only. Acceptance is decided by the official ADM/DRM QC tool and review.
           The original drawing is stored unchanged; every change and open decision is listed in the job report.
         </div>
 
         <div className="panel tick-frame p-4 space-y-4">
-          <div className="text-sm font-medium text-ink-100">New job</div>
+          <h2 className="font-display text-base font-bold tracking-tight text-ink-100">New job</h2>
           <div className="flex flex-wrap gap-4 text-xs text-ink-300">
             {([['convert', 'Convert architectural floor plan → DRM BDMS draft'], ['prepare', 'Check an existing GIS drawing']] as const).map(([m, label]) => (
               <label key={m} className="flex items-center gap-2 font-medium">
@@ -301,12 +312,13 @@ export default function GisPrepPage() {
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="field-label border-t border-ink-100/10 pt-4">Location and building</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
             {fields.map(([key, label, placeholder]) => (
               <label key={key} className="text-xs text-ink-500 space-y-2">
                 <span>{label}</span>
                 <input
-                  className="field-input text-xs !py-2" placeholder={placeholder} value={form.meta[key] ?? ''}
+                  className="field-input text-xs !py-2 placeholder:italic" placeholder={placeholder ? `e.g. ${placeholder}` : undefined} value={form.meta[key] ?? ''}
                   onChange={e => setForm(f => ({
                     ...f, meta: { ...f.meta, [key]: upper(f.mode === 'convert' && UPPERCASE_META.has(key), e.target.value) },
                   }))}
@@ -314,8 +326,9 @@ export default function GisPrepPage() {
               </label>
             ))}
           </div>
+          {form.mode === 'convert' && <div className="field-label border-t border-ink-100/10 pt-4">Building facts, unit and title block</div>}
           {form.mode === 'convert' && (
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end">
               {[...FACT_FIELDS, ...UNIT_FIELDS, ...TITLE_FIELDS].map(([key, label, placeholder]) => (
                 <label key={key} className="text-xs text-ink-500 space-y-2">
                   <span>{label}</span>
@@ -329,7 +342,7 @@ export default function GisPrepPage() {
                     </Listbox>
                   ) : (
                     <input
-                      className="field-input text-xs !py-2" placeholder={placeholder} value={form.facts[key] ?? ''}
+                      className="field-input text-xs !py-2 placeholder:italic" placeholder={placeholder ? `e.g. ${placeholder}` : undefined} value={form.facts[key] ?? ''}
                       list={key === 'unit_usage_type' ? 'unit-usage-types' : undefined}
                       onChange={e => setForm(f => ({ ...f, facts: { ...f.facts, [key]: upper(UPPERCASE_FACTS.has(key), e.target.value) } }))}
                     />
@@ -339,7 +352,8 @@ export default function GisPrepPage() {
               <datalist id="unit-usage-types">{UNIT_USAGE_TYPES.map(t => <option key={t} value={t} />)}</datalist>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="field-label border-t border-ink-100/10 pt-4">Drawing setup</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
             {form.mode === 'prepare' && <label className="text-xs text-ink-500 space-y-2">
               <span>Source coordinate system</span>
               <Listbox aria-label="Source CRS" className="field-input text-xs !py-2" value={form.sourceCrs} onChange={e => setForm(f => ({ ...f, sourceCrs: e.target.value }))}>
@@ -358,14 +372,14 @@ export default function GisPrepPage() {
             {form.mode === 'convert' && (
               <label className="text-xs text-ink-500 space-y-2">
                 <span>Wall layers (only if the walls are not found; names, * allowed)</span>
-                <input className="field-input text-xs !py-2" placeholder="A-ARCH-KEYPLAN" value={form.facts.wall_layers ?? ''}
+                <input className="field-input text-xs !py-2 placeholder:italic" placeholder="e.g. A-ARCH-KEYPLAN" value={form.facts.wall_layers ?? ''}
                   onChange={e => setForm(f => ({ ...f, facts: { ...f.facts, wall_layers: e.target.value } }))} />
               </label>
             )}
             {form.mode === 'convert' && (
               <label className="text-xs text-ink-500 space-y-2">
                 <span>Building outline layer (only if the exterior is not closed linework; one closed polyline)</span>
-                <input className="field-input text-xs !py-2" placeholder="BUILDING_OUTLINE" value={form.facts.outline_layer ?? ''}
+                <input className="field-input text-xs !py-2 placeholder:italic" placeholder="e.g. BUILDING_OUTLINE" value={form.facts.outline_layer ?? ''}
                   onChange={e => setForm(f => ({ ...f, facts: { ...f.facts, outline_layer: e.target.value } }))} />
               </label>
             )}
@@ -605,6 +619,7 @@ function JobDetail({ projectId, jobId, onRerun }: { projectId: string; jobId: st
           {findings.length > 300 && <p className="text-xs text-ink-500 mt-2">Showing 300 of {findings.length}; the full list is in qc_report.html.</p>}
         </div>
       )}
+      <CadQcPanel projectId={projectId} gisJobId={job.id} gisFinished={gisFinished(job)} hasPreparedDxf={hasPreparedDxf(job)} />
     </div>
   );
 }
@@ -702,6 +717,7 @@ function ConversionDetail({ projectId, job, onRerun }: { projectId: string; job:
           </ul>
         </div>
       )}
+      <CadQcPanel projectId={projectId} gisJobId={job.id} gisFinished={gisFinished(job)} hasPreparedDxf={hasPreparedDxf(job)} />
     </div>
   );
 }

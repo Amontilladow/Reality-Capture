@@ -1,6 +1,6 @@
 import { Process, Processor } from '@nestjs/bull';
 import type { Job } from 'bull';
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import JSZip from 'jszip';
 import type { GisPrepCounts, GisPrepJobStatus, GisPrepOutputFile } from '@engineeringos/types';
@@ -8,6 +8,7 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { storedSettings, type GisPrepQueueJob } from './gis-prep.service';
 import { errorMessage } from '../../common/exceptions/error-message';
+import { CadJobsService } from '../cad-agents/cad-jobs.service';
 
 // A full drawing run (reading, checks, writing one DXF per dataset/floor)
 // can take minutes on large drawings. Kept comfortably ABOVE the GIS
@@ -53,7 +54,10 @@ export class GisPrepProcessor {
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
-    config: ConfigService,
+    private readonly config: ConfigService,
+    // CAD Agent hand-off (optional): when CAD_AGENT_ENABLED=true, a finished run's prepared DXFs are queued for
+    // DWG conversion and the official ADM QC on an approved CAD workstation. Absent or disabled, nothing changes.
+    @Optional() private readonly cadJobs?: CadJobsService,
   ) {
     this.baseUrl = config.get<string>('app.gisPrepServiceUrl') ?? 'http://localhost:8002';
     this.secret = config.get<string>('app.internalServiceSecret') ?? '';
@@ -116,6 +120,7 @@ export class GisPrepProcessor {
           WHERE id = ${jobId}
         `;
       });
+      await this.handOffToCad(companyId, projectId, jobId, statusFromLabel(toolStatus), outputs);
     } catch (err) {
       const message = errorMessage(err);
       this.logger.warn(`GIS preparation job ${jobId} failed: ${message}`);
@@ -125,6 +130,21 @@ export class GisPrepProcessor {
       // Bull's own retry/backoff takes over for transient failures (service
       // restarting, storage blip); a rejected input is final.
       if (!(err instanceof NonRetryableError)) throw err;
+    }
+  }
+
+  // GIS preparation completed -> CAD job created. Best-effort by design: the GIS job is already stored and
+  // final, so a problem here is logged and never turns a finished GIS run into a failed one. A blocked run is
+  // not sent automatically (the engineer can still send it from the page); its drawing needs decisions first.
+  private async handOffToCad(companyId: string, projectId: string, jobId: string, status: GisPrepJobStatus, outputs: GisPrepOutputFile[]): Promise<void> {
+    if (!this.cadJobs || this.config.get<string>('CAD_AGENT_ENABLED') !== 'true') return;
+    if (status !== 'READY_FOR_REVIEW' && status !== 'PREPARED_WITH_WARNINGS') return;
+    if (!outputs.some(o => /^output\/[^/]+\.dxf$/i.test(o.path))) return;
+    try {
+      const created = await this.cadJobs.createForGisJob(companyId, projectId, jobId, null);
+      this.logger.log(`GIS preparation job ${jobId}: ${created.length} CAD job(s) queued for DWG conversion and official QC.`);
+    } catch (err) {
+      this.logger.warn(`GIS preparation job ${jobId}: CAD hand-off skipped (${err instanceof Error ? err.message : String(err)}).`);
     }
   }
 

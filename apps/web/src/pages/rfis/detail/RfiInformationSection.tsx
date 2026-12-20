@@ -35,7 +35,7 @@ export function RfiInformationSection({ rfi, draft, setField, members, canEdit, 
           </AnimatedButton>
         )}
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-4 text-sm">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-2 gap-x-6 gap-y-4 text-sm">
         <InfoRow label="RFI number" value={rfi.rfiNumber ?? '—'} mono />
         <InfoRow label="Discipline" value={rfi.discipline ? RFI_DISCIPLINE_LABELS[rfi.discipline] : '—'} />
         <InfoRow label="Priority" value={RFI_PRIORITY_LABELS[rfi.priority]} />
@@ -46,7 +46,7 @@ export function RfiInformationSection({ rfi, draft, setField, members, canEdit, 
         {rfi.answeredAt && <InfoRow label="Answered" value={formatDateTime(rfi.answeredAt)} />}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-base-600">
+      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-1 gap-4 mt-4 pt-4 border-t border-ink-100/10">
         {canEdit ? (
           <>
             <ImpactEditor

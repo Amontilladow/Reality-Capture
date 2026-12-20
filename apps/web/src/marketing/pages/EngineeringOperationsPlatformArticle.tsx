@@ -29,8 +29,8 @@ export default function EngineeringOperationsPlatformArticle() {
         </ol>
       </nav>
       <article className="panel p-6 sm:p-10 space-y-8">
-        <header>
-          <h1 className="text-4xl sm:text-5xl font-light tracking-tight">What is an engineering operations platform?</h1>
+        <header className="article-head">
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">What is an engineering operations platform?</h1>
           <p className="text-ink-300 text-base sm:text-lg leading-relaxed max-w-measure mt-4">
             An engineering operations platform is software that keeps the day-to-day records of engineering and construction
             delivery connected: drawings, models, site captures, issues, RFIs, quality records and progress reports, each
@@ -40,7 +40,7 @@ export default function EngineeringOperationsPlatformArticle() {
         </header>
 
         <section aria-labelledby="problem">
-          <h2 id="problem" className="text-2xl font-light tracking-tight mb-4">The problem it addresses</h2>
+          <h2 id="problem" className="text-2xl font-bold tracking-tight mb-4">The problem it addresses</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             On many construction projects the records of day-to-day delivery are spread across messaging apps, email,
             spreadsheets, shared folders and individual photo libraries. A defect photographed on site, the drawing it
@@ -50,7 +50,7 @@ export default function EngineeringOperationsPlatformArticle() {
         </section>
 
         <section aria-labelledby="covers">
-          <h2 id="covers" className="text-2xl font-light tracking-tight mb-4">What it typically covers</h2>
+          <h2 id="covers" className="text-2xl font-bold tracking-tight mb-4">What it typically covers</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             The category is about operational records rather than planning or accounting. These usually include drawings and
             the issues and RFIs raised against them, snagging and defect tracking, quality records such as non-conformance
@@ -61,7 +61,7 @@ export default function EngineeringOperationsPlatformArticle() {
         </section>
 
         <section aria-labelledby="not">
-          <h2 id="not" className="text-2xl font-light tracking-tight mb-4">What it is not</h2>
+          <h2 id="not" className="text-2xl font-bold tracking-tight mb-4">What it is not</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             An engineering operations platform is not a replacement for a scheduling tool, a cost-control or estimating
             system, a procurement system or an enterprise project-management suite. It is also different from a
@@ -71,7 +71,7 @@ export default function EngineeringOperationsPlatformArticle() {
         </section>
 
         <section aria-labelledby="m4os">
-          <h2 id="m4os" className="text-2xl font-light tracking-tight mb-4">How M4OS applies the idea</h2>
+          <h2 id="m4os" className="text-2xl font-bold tracking-tight mb-4">How M4OS applies the idea</h2>
           <p className="text-sm text-ink-300 leading-relaxed max-w-measure">
             M4OS is an engineering operations platform for construction companies. It ties 360° photos, drawings, BIM models,
             issues, snags and RFIs to the building, level and location they belong to. Read more about{' '}
@@ -85,7 +85,7 @@ export default function EngineeringOperationsPlatformArticle() {
         </section>
 
         <section aria-labelledby="evaluate">
-          <h2 id="evaluate" className="text-2xl font-light tracking-tight mb-4">Five questions to ask when evaluating one</h2>
+          <h2 id="evaluate" className="text-2xl font-bold tracking-tight mb-4">Five questions to ask when evaluating one</h2>
           <ol className="space-y-4 max-w-measure">
             {QUESTIONS.map((q, i) => (
               <li key={q} className="text-sm text-ink-300 leading-relaxed">

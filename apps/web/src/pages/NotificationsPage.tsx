@@ -4,6 +4,7 @@ import { WhatsAppConsentCard } from '../components/notifications/WhatsAppConsent
 import { groupNotifications, groupTitle } from '../lib/notification-groups';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { FilterTabs } from '../components/layout/PageTabs';
 import { Listbox } from '../components/ui/Listbox';
 import { useAuthStore } from '../store/auth.store';
 import {
@@ -47,8 +48,11 @@ export default function NotificationsPage() {
   const [category, setCategory] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
-  const [showPreferences, setShowPreferences] = useState(false);
-  const [showAdminLogs, setShowAdminLogs] = useState(false);
+  // The list comes first; devices, preferences and delivery logs are tabs
+  // (user test 19 Dec 2026: the settings cards pushed the list down).
+  const [tab, setTab] = useState<'list' | 'devices' | 'preferences' | 'logs'>('list');
+  const showPreferences = tab === 'preferences';
+  const showAdminLogs = tab === 'logs';
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput), 300);
@@ -98,7 +102,9 @@ export default function NotificationsPage() {
   const preferencesQuery = useQuery({
     queryKey: ['notification-preferences'],
     queryFn: getNotificationPreferences,
-    enabled: showPreferences,
+    // Always loaded: it also says whether WhatsApp can send at all, which
+    // decides whether the WhatsApp opt-in is offered.
+
   });
   const updatePreferencesMutation = useMutation({
     mutationFn: updateNotificationPreferences,
@@ -163,28 +169,41 @@ export default function NotificationsPage() {
         breadcrumbs={[{ label: 'Notifications' }]}
         title="Notifications"
         subtitle="Everything the platform has notified you about, across every project."
+        tabs={
+          <FilterTabs
+            label="Notifications"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'list', label: 'Notifications' },
+              { value: 'devices', label: 'Devices & WhatsApp' },
+              { value: 'preferences', label: 'Preferences' },
+              ...(isCompanyAdmin ? [{ value: 'logs' as const, label: 'Delivery logs' }] : []),
+            ]}
+          />
+        }
         actions={
           <div className="flex items-center gap-2">
-            {isCompanyAdmin && (
-              <button onClick={() => setShowAdminLogs((v) => !v)} className="btn-secondary">
-                {showAdminLogs ? 'Hide delivery logs' : 'Delivery logs'}
-              </button>
-            )}
-            <button onClick={() => setShowPreferences((v) => !v)} className="btn-secondary">
-              {showPreferences ? 'Hide preferences' : 'Preferences'}
-            </button>
             <button onClick={() => markAllReadMutation.mutate()} disabled={markAllReadMutation.isPending} className="btn-secondary">
               Mark all read
             </button>
           </div>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
+        {tab === 'devices' && (<>
         <PushNotificationsCard />
-        <WhatsAppConsentCard />
+        {preferencesQuery.data?.whatsappAvailable === false ? (
+          <div className="panel p-4 text-xs text-ink-500" data-testid="whatsapp-unavailable">
+            WhatsApp updates aren't switched on for M4OS yet. You'll be able to opt in here once they are.
+          </div>
+        ) : (
+          <WhatsAppConsentCard />
+        )}
+        </>)}
         {showPreferences && (
           <div className="panel p-4 space-y-4">
-            <h3 className="text-sm font-medium text-ink-100">Notification preferences</h3>
+            <h3 className="text-sm font-semibold text-ink-100">Notification preferences</h3>
             {preferencesQuery.isLoading && <div className="text-xs text-ink-500">Loading…</div>}
             {preferencesQuery.data && (
               <>
@@ -196,13 +215,15 @@ export default function NotificationsPage() {
                     />
                     Email me high-priority and action-required notifications
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-ink-300">
-                    <input
-                      type="checkbox" checked={preferencesQuery.data.whatsappEnabled}
-                      onChange={(e) => updatePreferencesMutation.mutate({ whatsappEnabled: e.target.checked })}
-                    />
-                    WhatsApp me critical notifications (when WhatsApp is enabled for this company)
-                  </label>
+                  {preferencesQuery.data.whatsappAvailable !== false && (
+                    <label className="flex items-center gap-2 text-xs text-ink-300">
+                      <input
+                        type="checkbox" checked={preferencesQuery.data.whatsappEnabled}
+                        onChange={(e) => updatePreferencesMutation.mutate({ whatsappEnabled: e.target.checked })}
+                      />
+                      WhatsApp me critical notifications
+                    </label>
+                  )}
                   <label className="flex items-center gap-2 text-xs text-ink-300">
                     <input
                       type="checkbox" checked={chimeOn}
@@ -210,6 +231,22 @@ export default function NotificationsPage() {
                     />
                     Play a sound for new notifications while M4OS is open (this device)
                   </label>
+                </div>
+                <div>
+                  <div className="text-xs text-ink-500 mb-2">
+                    Lock screen and phone notifications show (applies to browser and phone push):
+                  </div>
+                  <div className="flex items-center gap-4 flex-wrap">
+                    {([['generic', 'Hidden: "You have a new notification."'], ['title', 'Title only'], ['full', 'Full text']] as const).map(([value, label]) => (
+                      <label key={value} className="flex items-center gap-2 text-xs text-ink-300">
+                        <input
+                          type="radio" name="push-preview" checked={(preferencesQuery.data.mobilePushPreview ?? 'generic') === value}
+                          onChange={() => updatePreferencesMutation.mutate({ mobilePushPreview: value })}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 <div>
                   <div className="text-xs text-ink-500 mb-2">
@@ -234,13 +271,14 @@ export default function NotificationsPage() {
 
         {showAdminLogs && isCompanyAdmin && (
           <div className="panel p-4 space-y-4">
-            <h3 className="text-sm font-medium text-ink-100">Delivery logs</h3>
+            <h3 className="text-sm font-semibold text-ink-100">Delivery logs</h3>
             <div>
               <div className="text-xs text-ink-500 mb-2">Email</div>
               <div className="divide-y divide-base-700/60 text-xs">
                 {(emailDeliveriesQuery.data?.data ?? []).map((d) => (
                   <div key={d.id} className="py-2 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-ink-300">{d.toEmail} · {d.notificationTitle}</span>
+                    <span className="text-ink-500 ml-auto">{new Date(d.lastAttemptedAt ?? d.createdAt).toLocaleString()}</span>
                     <span className={`badge text-xs ${d.status === 'delivered' ? 'bg-ok/15 text-ok' : d.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>
                       {d.status}{d.attempts > 1 ? ` (${d.attempts}x)` : ''}
                     </span>
@@ -261,12 +299,13 @@ export default function NotificationsPage() {
                 {(whatsappDeliveriesQuery.data?.data ?? []).map((d) => (
                   <div key={d.id} className="py-2 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-ink-300">{d.toPhone} · {d.notificationTitle}</span>
+                    <span className="text-ink-500 ml-auto">{new Date(d.lastAttemptedAt ?? d.createdAt).toLocaleString()}</span>
                     <span className={`badge text-xs ${d.status === 'delivered' || d.status === 'read' || d.status === 'sent' ? 'bg-ok/15 text-ok' : d.status === 'failed' ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>
                       {d.status}{d.attempts > 1 ? ` (${d.attempts}x)` : ''}
                     </span>
                   </div>
                 ))}
-                {whatsappDeliveriesQuery.data?.data.length === 0 && <div className="py-2 text-ink-500">No WhatsApp deliveries yet (channel inactive until Meta credentials are configured).</div>}
+                {whatsappDeliveriesQuery.data?.data.length === 0 && <div className="py-2 text-ink-500">No WhatsApp deliveries yet.</div>}
               </div>
               {(whatsappDeliveriesQuery.data?.meta?.totalPages ?? 1) > 1 && (
                 <div className="flex items-center justify-end gap-2 mt-2">
@@ -278,6 +317,7 @@ export default function NotificationsPage() {
           </div>
         )}
 
+        {tab === 'list' && (<>
         <div className="panel p-4 flex items-center gap-2 flex-wrap">
           <input
             type="text" placeholder="Search title or body…" value={searchInput}
@@ -360,6 +400,7 @@ export default function NotificationsPage() {
             )}
           </>
         )}
+        </>)}
       </div>
     </>
   );

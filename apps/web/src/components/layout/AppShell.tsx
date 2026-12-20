@@ -6,7 +6,6 @@ import { WithAnimatedIcon } from '../ui/AnimatedIcon';
 import { chain } from '../../lib/chain-handlers';
 import aGrid from 'react-useanimations/lib/grid';
 import aMessage from 'react-useanimations/lib/messageCircle';
-import aUsers from 'react-useanimations/lib/users';
 import aLayers from 'react-useanimations/lib/layers';
 import aTrending from 'react-useanimations/lib/trendingUp';
 import aAperture from 'react-useanimations/lib/aperture';
@@ -23,19 +22,18 @@ import { logout as apiLogout } from '../../lib/api/auth.api';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/api/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
-import { getMailStatus } from '../../lib/api/mail.api';
-import { applyOwnerNav, withoutSuperAdminOnlyItems } from './nav-visibility';
+import { applyOwnerNav, withoutSuperAdminOnlyItems, isNavItemActive } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
+import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settle-within';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
 import { ProjectSwitcher } from './ProjectContextPanel';
 import { useProjectContext } from './useProjectContext';
-import { CurvedGlassPanel } from './CurvedGlassPanel';
 import { AppBackdrop } from './AppBackdrop';
 import { ChatWidget } from '../chat/ChatWidget';
 import { M4OSMascot } from '../mascot/M4OSMascot';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow';
-import { LogoMark } from '../ui/LogoMark';
+import { LogoMark, Wordmark } from '../ui/LogoMark';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { clearAllOfflinePackages } from '../../lib/site-drawings-offline';
 
@@ -48,6 +46,8 @@ interface NavItem {
   label: string;
   icon: (props: { className?: string }) => JSX.Element;
   end?: boolean;
+  /** Other paths that light this row too: absolute (/mail) or relative to the project (risk). */
+  alsoActive?: string[];
 }
 // A group with a heading is a section: one row (its icon and heading) that
 // opens to show its pages on a tree line. A group without one lists its
@@ -61,9 +61,31 @@ interface NavGroup {
   items: NavItem[];
 }
 
-// The user's own tasks, calendar and saved items: personal, so the same
-// section appears inside a project (where the calendar adds that
-// project's deadlines) and outside one.
+// M4OS Share. Signed-in people open it inside the app (/projects/share),
+// with this sidebar; recipients of a link still use the public /share page.
+const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: 'Share files', icon: IconShare };
+
+// One sidebar, grouped by job, the same inside a project and outside one
+// (user test 19 Dec 2026: items listed twice, and Mail, Messages and
+// Workforce disappeared inside a project). Company-level pages use absolute
+// hrefs so they work from either place. Every item is an existing route.
+const TEAM_GROUP: NavGroup = {
+  id: 'team',
+  heading: 'Team & messages',
+  icon: IconMail,
+  anim: aMessage,
+  items: [
+    // One inbox: team messages and email open from this one row, with a
+    // switch at the top of the page (user test 19 Dec 2026).
+    { to: 'messages', href: '/projects/messages', label: 'Inbox', icon: IconMail, alsoActive: ['/mail'] },
+    { to: 'workforce', href: '/projects/workforce', label: 'Workforce', icon: IconGauge },
+  ],
+};
+
+// The user's own tasks, requests (leave and time off), calendar and saved
+// items: personal, so the same section appears inside a project (where the
+// calendar adds that project's deadlines) and outside one. The calendar is
+// listed here only, not again under Reports.
 const MY_WORKSPACE_GROUP: NavGroup = {
   id: 'my-workspace',
   heading: 'My workspace',
@@ -72,32 +94,20 @@ const MY_WORKSPACE_GROUP: NavGroup = {
   items: [
     { to: 'my-tasks', label: 'My tasks', icon: IconCheckList },
     { to: 'requests', label: 'Requests', icon: IconCheckList },
-    { to: 'my-calendar', label: 'My calendar', icon: IconCheckList },
-    { to: 'saved', label: 'My saved items', icon: IconCheckList },
+    { to: 'my-calendar', label: 'Calendar', icon: IconCheckList },
+    { to: 'saved', label: 'Saved items', icon: IconCheckList },
   ],
 };
 
-// M4OS Share: public page outside the app shell (live and stored file links).
-// Shown in both the company and the project sidebar.
-const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/share', label: 'Share files', icon: IconShare };
-
-// Company-level destinations, outside any project. Every item here is a
-// route that already exists; nothing added for show.
+// Company-level destinations, outside any project.
 const NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'workspace',
-    items: [
-      { to: '', label: 'Projects', icon: IconGrid, end: true, anim: aGrid },
-      { to: 'messages', label: 'Messages', icon: IconMail, anim: aMessage },
-      { to: 'workforce', label: 'Workforce', icon: IconGauge, anim: aUsers },
-      { to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook },
-      SHARE_NAV_ITEM,
-    ],
-  },
+  { id: 'workspace', items: [{ to: '', label: 'Projects', icon: IconGrid, end: true, anim: aGrid }] },
+  TEAM_GROUP,
+  // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
+  { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
+  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [SHARE_NAV_ITEM] },
 ];
-
-const MAIL_NAV_ITEM: NavItem = { to: 'mail', href: '/mail', label: 'Mail', icon: IconMail };
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
 // they're reachable from inside a project too. Every user connects their
@@ -116,60 +126,39 @@ const ADMIN_SETTINGS_ITEMS: NavItem[] = [
   { to: 'sharepoint-integration', label: 'SharePoint integration', icon: IconDrawingStack, end: false },
 ];
 
-// Ordered by how a project team works: the day-to-day records first, then
-// reporting, then the capture and engineering tools. Every item is an
-// existing route (App.tsx); this only groups and orders them.
+// Ordered by how a project team works: drawings, the quality records, site
+// capture, reporting, then files, team, personal and tools. Every item is
+// an existing route (App.tsx); this only groups and orders them.
 // Submittals/Transmittals/QA Inspections/Documents stay hidden from nav
 // per request, backend modules/routes untouched; still reachable by
 // direct URL, just not linked from the sidebar.
 const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
+  // Drawings, Site capture and Reports are one row each; the pages under
+  // them are tabs at the top of the page (PageTabs; user test 19 Dec 2026).
+  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack }] },
+  // Issues and Floor plans together, out of Quality (Moe, 19 Dec 2026):
+  // issues are pinned on the floor plans, so they are one page with tabs.
+  { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, alsoActive: ['drawings'] }] },
   {
     id: 'project',
-    heading: 'Project',
-    icon: IconGrid,
-    anim: aGrid,
+    heading: 'Quality',
+    icon: IconShield,
     items: [
-      { to: 'site-drawings', label: 'Site drawings', icon: IconDrawingStack },
-      { to: 'drawings', label: 'Floor plans', icon: IconMap },
-      { to: 'issues', label: 'Issues', icon: IconFlag },
+      { to: 'snagging', label: 'Snagging', icon: IconTag },
       { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
       { to: 'rfis', label: 'RFIs', icon: IconQuestion },
-      { to: 'snagging', label: 'Snagging', icon: IconTag },
     ],
   },
-  {
-    id: 'reporting',
-    heading: 'Reporting & insights',
-    icon: IconTrending,
-    anim: aTrending,
-    items: [
-      { to: 'progress-report', label: 'Progress report', icon: IconTrending },
-      { to: 'reports', label: 'Reports', icon: IconReport },
-      { to: 'risk', label: 'Risk', icon: IconShield },
-      // The project calendar: deadlines, inspections, reminders and (if
-      // connected) the user's meetings. Same page as My workspace's
-      // calendar outside a project.
-      { to: 'my-calendar', label: 'Calendar', icon: IconCheckList },
-    ],
-  },
-  {
-    // Two distinct BuildLens tools, both kept: "captures" is the
-    // plan-and-pin tool (camera-location pins on an uploaded plan, media
-    // attached per pin; CapturesPage.tsx), "buildlens" plays back each
-    // location's captures over time (BuildLensPage/BuildLensTimelinePage).
-    // Only the nav label of the latter gained "timeline" to tell them apart.
-    id: 'reality-capture',
-    heading: 'Reality capture',
-    icon: IconCamera,
-    anim: aAperture,
-    items: [
-      { to: 'bim', label: 'BIM models', icon: IconBim },
-      { to: 'captures', label: 'BuildLens captures', icon: IconCamera },
-      { to: 'buildlens', label: 'BuildLens timeline', icon: IconTimeline },
-    ],
-  },
-  { id: 'engineering-library', items: [{ to: 'library', label: 'Engineering library', icon: IconLibrary, anim: aBook }, SHARE_NAV_ITEM] },
+  // "captures" is the plan-and-pin tool (camera-location pins on an
+  // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
+  // plays back each location's captures over time, "bim" holds the models.
+  { id: 'reality-capture', items: [{ to: 'captures', label: 'Site capture', icon: IconCamera, anim: aAperture, alsoActive: ['bim', 'buildlens'] }] },
+  { id: 'reporting', items: [{ to: 'progress-report', label: 'Reports', icon: IconTrending, anim: aTrending, alsoActive: ['reports', 'risk'] }] },
+  // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
+  { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
+  { ...TEAM_GROUP, items: [...TEAM_GROUP.items, { to: 'meetings', label: 'Huddle', icon: IconMeetings }] },
+  MY_WORKSPACE_GROUP,
   {
     id: 'engineering-tools',
     heading: 'Toolbox',
@@ -179,14 +168,11 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'gis-prep', label: 'GIS preparation', icon: IconGlobe },
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
-      { to: 'meetings', label: 'Huddle', icon: IconMeetings },
-      { to: 'remote-desktop', label: 'Remote desktop', icon: IconRemote },
+      { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
       SHARE_NAV_ITEM,
     ],
   },
   { id: 'intelligence', items: [{ to: 'assistant', label: 'AI assistant', icon: IconSpark, anim: aZap }] },
-  // Inside a project the calendar lives under Reporting & insights.
-  { ...MY_WORKSPACE_GROUP, items: MY_WORKSPACE_GROUP.items.filter((i) => i.to !== 'my-calendar') },
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
@@ -226,20 +212,22 @@ export function AppShell() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
+  const [signingOut, setSigningOut] = useState(false);
   async function handleLogout() {
+    // One sign-out at a time: a second tap while the first is running did
+    // nothing useful and could leave the button looking dead.
+    if (signingOut) return;
+    setSigningOut(true);
     // Stop phone/browser notifications on this device first (needs the
     // session that's about to end), so a shared device doesn't keep
     // receiving the previous person's notifications. Best-effort.
-    try {
-      await disablePush();
-    } catch {
-      // never block sign-out
-    }
-    try {
-      await apiLogout();
-    } catch {
-      // best-effort: clear local session regardless
-    }
+    //
+    // Each server step gets a few seconds at most. On a phone either one
+    // could hang for a minute or more (weak signal, a 60 s request timeout,
+    // or a token refresh waiting on a lock held by a frozen background tab),
+    // which left Sign out looking stuck. The local sign-out never waits on them.
+    await settleWithin(disablePush(), SIGN_OUT_STEP_TIMEOUT_MS);
+    await settleWithin(apiLogout(), SIGN_OUT_STEP_TIMEOUT_MS);
     clear();
     // Site Drawing Hub offline packages (brief section 9: "Clear locally
     // cached protected data when the user signs out"). Best-effort and
@@ -271,13 +259,11 @@ export function AppShell() {
   });
   const isSubcontractor = (membersQuery.data ?? []).some((m) => m.userId === user?.id && m.role === 'subcontractor');
   const ownerStatus = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
-  const effectiveProjectNavGroups = isSubcontractor ? SUBCONTRACTOR_NAV_GROUPS : applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP);
   // Mail Centre: the link appears only while the API reports the feature as enabled (it answers 404 otherwise).
-  const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
-  const baseGroups = mailStatus.data?.enabled
-    ? NAV_GROUPS.map((g) => (g.id === 'workspace' ? { ...g, items: [...g.items, MAIL_NAV_ITEM] } : g))
-    : NAV_GROUPS;
-  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(baseGroups, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+  const effectiveProjectNavGroups = isSubcontractor
+    ? SUBCONTRACTOR_NAV_GROUPS
+    : withoutSuperAdminOnlyItems(applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">
@@ -285,7 +271,7 @@ export function AppShell() {
 
       {/* Solid and layered above the page (no backdrop-blur: a filter would
           trap fixed-position descendants inside this 56px bar). */}
-      <div className="relative z-30 h-14 flex md:hidden items-center gap-2 px-4 border-b border-base-600/70 bg-base-950 shrink-0">
+      <div className="relative z-30 h-14 flex md:hidden items-center gap-2 px-4 border-b border-ink-100/10 bg-base-900 shrink-0">
         <button
           onClick={() => setMobileNavOpen(true)}
           aria-label="Open navigation menu"
@@ -294,7 +280,9 @@ export function AppShell() {
           <IconMenu className="w-5 h-5" />
         </button>
         <LogoMark className="w-8 h-8" />
-        <div className="text-base font-semibold tracking-tight flex-1 truncate">Reality Capture</div>
+        {/* The app's name, short enough to show whole beside the bells on a
+            phone (user test 19 Dec 2026: it was cut to "Reality Cap..."). */}
+        <Wordmark className="text-lg flex-1 min-w-0" />
         <NotificationBell />
         <MessagesBell />
         <ThemeToggle />
@@ -308,22 +296,20 @@ export function AppShell() {
         />
       )}
 
-      {/* The curved glass sidebar: a drawer on phones, and pinned beside
-          the page (sticky, full height) from tablet up. */}
+      {/* The sidebar: a solid blue-black column, a drawer on phones, and
+          pinned beside the page (sticky, full height) from tablet up. */}
       <aside
-        className={`w-80 max-w-[calc(100vw-2rem)] shrink-0 fixed inset-y-0 left-0 z-50 p-2 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:p-4 md:pr-0 md:translate-x-0 ${
+        className={`w-72 max-w-[calc(100vw-3rem)] shrink-0 fixed inset-y-0 left-0 z-50 transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <CurvedGlassPanel className="h-full">
+        <div className="app-sidebar h-full">
           {/* The whole column scrolls when the window is short, and the menu keeps a usable minimum (min-h-64) instead of
               being squeezed to nothing by the rows pinned below it; on a tall window the menu takes the spare room. */}
-          <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-4">
+          <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-4 pt-6 pb-4">
             <div className="flex items-center gap-2">
               <LogoMark className="w-8 h-8" />
-              <div className="flex-1 min-w-0 text-eyebrow font-medium uppercase tracking-[0.16em] whitespace-nowrap truncate">
-                Reality Capture
-              </div>
+              <Wordmark className="flex-1 min-w-0 text-lg" />
               {/* Phones get the bells in the top bar instead. */}
               <div className="hidden md:flex items-center gap-2">
                 <NotificationBell buttonClassName={HEADER_TILE} />
@@ -366,9 +352,9 @@ export function AppShell() {
               <div className="flex items-center gap-2">
                 <WithAnimatedIcon animation={aLogOut} interaction="hover-replay">
                   {(ev, icon) => (
-                    <button type="button" {...ev} onClick={chain(() => void handleLogout(), ev.onClick)} className="nav-row flex-1">
+                    <button type="button" {...ev} onClick={chain(() => void handleLogout(), ev.onClick)} disabled={signingOut} aria-busy={signingOut} className="nav-row flex-1 disabled:opacity-60">
                       <span className="nav-tile">{icon}</span>
-                      Log out
+                      {signingOut ? 'Signing out…' : 'Log out'}
                     </button>
                   )}
                 </WithAnimatedIcon>
@@ -376,7 +362,7 @@ export function AppShell() {
               </div>
             </div>
           </div>
-        </CurvedGlassPanel>
+        </div>
       </aside>
 
       {/* pb-16 keeps the last row of a page clear of the phone tab bar. */}
@@ -454,7 +440,7 @@ function ProfileName({ name, role }: { name: string; role?: string }) {
     <div className="flex flex-wrap items-center gap-x-2 min-w-0">
       <span className="max-w-full text-lg font-semibold text-ink-100 truncate">{name}</span>
       {role && (
-        <span className="shrink-0 px-2 rounded-md bg-signal text-on-signal text-eyebrow leading-5 font-semibold uppercase tracking-wider">
+        <span className="shrink-0 px-2 rounded-md bg-blueprint/15 text-blueprint ring-1 ring-inset ring-blueprint/30 text-eyebrow leading-5 font-semibold uppercase tracking-wider">
           {role}
         </span>
       )}
@@ -479,7 +465,7 @@ export function HelpCard() {
           title="Opens Help & training in a new tab"
           className="group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10"
         >
-          <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-signal text-on-signal">{icon}</span>
+          <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-blueprint/15 text-blueprint">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink-100 truncate">Help &amp; training</span>
             <span className="block text-xs text-ink-500 truncate">Guides and videos</span>
@@ -511,11 +497,11 @@ function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string;
         ...(isSuperAdmin ? [{ to: 'workforce', label: 'Workforce', icon: IconGauge }] : []),
       ];
   const tabClass = (active: boolean) =>
-    `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold' : 'text-ink-500 hover:text-ink-100'}`;
+    `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold [&>svg]:text-[rgb(var(--rc-nav-accent))]' : 'text-ink-500 hover:text-ink-100'}`;
   return (
     <nav
       aria-label="Quick navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 flex bg-base-950 border-t border-base-600/70"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 flex bg-base-900 border-t border-ink-100/10"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {tabs.map((t) => (
@@ -561,11 +547,7 @@ const useNavOpenStore = create<{ open: Set<string>; set: (id: string, isOpen: bo
   },
 }));
 
-function isItemActive(pathname: string, basePath: string, item: NavItem): boolean {
-  const target = item.href ?? (item.to ? `${basePath}/${item.to}` : basePath);
-  const path = pathname.replace(/\/+$/, '');
-  return item.end ? path === target : path === target || path.startsWith(`${target}/`);
-}
+const isItemActive = isNavItemActive;
 
 // Top-level rows put their icon in a glass tile; a section is a row that
 // opens to show its pages on a tree line. The current page is a glossy
@@ -765,28 +747,11 @@ function IconFlag({ className }: { className?: string }) {
     </svg>
   );
 }
-function IconMap({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M9 3L3 5v16l6-2 6 2 6-2V3l-6 2-6-2z" strokeLinejoin="round" />
-      <path d="M9 3v16M15 5v16" />
-    </svg>
-  );
-}
 function IconDrawingStack({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
       <rect x="6" y="3" width="14" height="14" rx="1.5" />
       <path d="M4 7v12a1.5 1.5 0 0 0 1.5 1.5H17" />
-    </svg>
-  );
-}
-function IconTimeline({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M3 12h4l2-6 4 12 2-6h6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="7" cy="12" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="17" cy="12" r="1.3" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -845,15 +810,6 @@ function IconShield({ className }: { className?: string }) {
     </svg>
   );
 }
-function IconReport({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M7 3h7l4 4v14H7z" strokeLinejoin="round" />
-      <path d="M14 3v4h4" strokeLinejoin="round" />
-      <path d="M9.5 13l2 2 3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function IconTrending({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -864,14 +820,6 @@ function IconTrending({ className }: { className?: string }) {
 }
 // Open book, not another question mark; IconQuestion (RFI) already owns
 // that shape; Help & Training needs its own silhouette in the same nav.
-function IconBim({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" strokeLinejoin="round" />
-      <path d="M12 3v9m0 9v-9m-8-4.5L12 12l8-4.5" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function IconKey({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -922,7 +870,7 @@ function IconClose({ className }: { className?: string }) {
 
 function PageLoading() {
   return (
-    <div className="p-6 space-y-4" aria-busy="true" aria-label="Loading page">
+    <div className="p-4 sm:p-6 space-y-4" aria-busy="true" aria-label="Loading page">
       <div className="h-7 w-48 rounded bg-base-700/40 motion-safe:animate-pulse" />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (

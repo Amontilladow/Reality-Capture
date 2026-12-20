@@ -26,6 +26,7 @@ import {
   needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay,
 } from './siteDrawingDisplay';
 import { useAuthStore } from '../../store/auth.store';
+import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
 
 // Status controls are shown to any signed-in viewer; there's no
 // company-role -> OrgCategory mapping on the frontend to gate them with
@@ -103,6 +104,31 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
     },
   });
 
+  // Save the CURRENT revision as a PDF file. Offered to the Construction Team, Technical Coordinator and Technical
+  // Manager; the API refuses it for superseded revisions and writes an audit entry for every download.
+  const [pdfBusy, setPdfBusy] = useState(false);
+  async function downloadPdf(rev: SiteDrawingRevision) {
+    setViewerError('');
+    setPdfBusy(true);
+    try {
+      const { url } = await getSiteDrawingDownloadUrl(projectId, rev.id, 'download');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blobUrl = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${drawing?.drawingNumber ?? 'drawing'}_Rev-${rev.revisionNumber}.pdf`.replace(/[^\w.-]+/g, '_');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+    } catch (err) {
+      setViewerError(apiErrorMessage(err));
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   async function openViewer(rev: SiteDrawingRevision) {
     setViewerError('');
     setViewerUrl(null);
@@ -162,37 +188,58 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 
   return (
     <>
-      <Modal open onClose={onClose} title={drawing?.drawingTitle ?? 'Drawing'} wide>
+      <Modal open onClose={onClose} title={drawing?.drawingTitle ?? 'Drawing'} eyebrow="Drawing" wide>
         {!drawing ? (
           <p className="text-sm text-ink-500">Loading…</p>
         ) : (
           <div className="space-y-4">
-            {/* Identifier, revision, status, source, verification; all visible without leaving this view (brief section 7) */}
-            <div className="panel p-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-              <div><span className="text-xs text-ink-500 block">Drawing No.</span>{drawing.drawingNumber}</div>
-              <div><span className="text-xs text-ink-500 block">Revision</span>{revision?.revisionNumber ?? '—'}</div>
-              <div>
-                <span className="text-xs text-ink-500 block">Status</span>
-                {revision ? <StatusBadge tone={WORKFLOW_STATUS_TONE[revision.workflowStatus]} label={WORKFLOW_STATUS_LABELS[revision.workflowStatus]} dot /> : '—'}
+            {/* Identifier, revision, status, source, verification; all visible without leaving this view (brief section 7).
+                The number, revision and approval status lead, large enough to read across a site office. */}
+            <section aria-label="Drawing identity" className="panel overflow-hidden">
+              <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Drawing No.</p>
+                  <p className="mt-2 font-mono text-base sm:text-xl font-semibold text-ink-100 break-words">{drawing.drawingNumber}</p>
+                </div>
+                <div className="flex items-stretch gap-2 shrink-0">
+                  <div className="rounded-lg border border-ink-100/10 bg-base-900/60 px-4 py-2 min-w-24">
+                    <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Revision</p>
+                    <p className="mt-0 font-mono text-xl font-bold text-ink-100">{revision?.revisionNumber ?? '—'}</p>
+                  </div>
+                  <div className="rounded-lg border border-ink-100/10 bg-base-900/60 px-4 py-2">
+                    <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Approval status</p>
+                    <div className="mt-2">
+                      {revision ? <StatusBadge tone={WORKFLOW_STATUS_TONE[revision.workflowStatus]} label={WORKFLOW_STATUS_LABELS[revision.workflowStatus]} dot /> : '—'}
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div><span className="text-xs text-ink-500 block">Source</span>{sourceProviderLabel(drawing.sourceProvider)}</div>
-              <div><span className="text-xs text-ink-500 block">Last verified</span>{revision ? formatVerifiedAt(revision.lastVerifiedAt) : '—'}</div>
-              {revision?.isSuperseded && <StatusBadge tone="neutral" label="Superseded" />}
+              <dl className="grid grid-cols-2 sm:grid-cols-4 border-t border-ink-100/10 text-sm">
+                <div className="px-4 sm:px-6 py-2 border-ink-100/10 sm:border-r">
+                  <dt className="text-xs text-ink-500">Source</dt>
+                  <dd className="text-ink-100">{sourceProviderLabel(drawing.sourceProvider)}</dd>
+                </div>
+                <div className="px-4 sm:px-6 py-2 border-ink-100/10 sm:border-r">
+                  <dt className="text-xs text-ink-500">Last verified</dt>
+                  <dd className="text-ink-100">{revision ? formatVerifiedAt(revision.lastVerifiedAt) : '—'}</dd>
+                </div>
+                <div className="px-4 sm:px-6 py-2 border-ink-100/10 border-t sm:border-t-0 sm:border-r">
+                  <dt className="text-xs text-ink-500">Issued</dt>
+                  <dd className="text-ink-100">{revision ? formatDate(revision.issueDate) : '—'}</dd>
+                </div>
+                <div className="px-4 sm:px-6 py-2 border-ink-100/10 border-t sm:border-t-0">
+                  <dt className="text-xs text-ink-500">Lifecycle</dt>
+                  <dd>{revision?.isSuperseded ? <StatusBadge tone="neutral" label="Superseded" /> : revision ? <StatusBadge tone="info" label="Current revision" /> : '—'}</dd>
+                </div>
+              </dl>
+              <div className="border-t border-ink-100/10 bg-base-900/40 px-4 sm:px-6 py-2 flex flex-wrap items-center gap-2">
               <AnimatedButton animation={aBell} interaction="hover"
                 onClick={() => notifyMeMutation.mutate(!(notifyMeQuery.data?.notifying ?? true))}
                 disabled={notifyMeQuery.isLoading || notifyMeMutation.isPending}
                 title={notifyMeQuery.data?.notifying === false ? 'Muted -- click to resume notifications for this drawing' : 'Notifying -- click to mute this drawing for yourself'}
-                className={`btn-secondary ml-auto ${notifyMeQuery.data?.notifying === false ? '!text-ink-500' : ''}`}
+                className={`btn-secondary ${notifyMeQuery.data?.notifying === false ? '!text-ink-500' : ''}`}
               >
                 {notifyMeQuery.data?.notifying === false ? 'Notifications muted' : 'Notify me'}
-              </AnimatedButton>
-              <AnimatedButton animation={aRefresh} interaction="hover"
-                onClick={() => { setReExtractEmptyMessage(false); reExtractMutation.mutate(); }}
-                disabled={reExtractMutation.isPending}
-                title="Re-read this drawing's own stored file with the current extraction engine"
-                className="btn-secondary"
-              >
-                {reExtractMutation.isPending ? 'Re-extracting…' : 'Re-extract'}
               </AnimatedButton>
               <AnimatedButton animation={aEdit} interaction="hover"
                 onClick={() => setEditOpen(true)}
@@ -200,14 +247,23 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               >
                 Edit
               </AnimatedButton>
+              <AnimatedButton animation={aRefresh} interaction="hover"
+                onClick={() => { setReExtractEmptyMessage(false); reExtractMutation.mutate(); }}
+                disabled={reExtractMutation.isPending}
+                title="Re-read this drawing's own stored file with the current extraction engine"
+                className="btn-ghost"
+              >
+                {reExtractMutation.isPending ? 'Re-extracting…' : 'Re-extract'}
+              </AnimatedButton>
               <AnimatedButton animation={aTrash} interaction="hover"
                 onClick={async () => { if (await confirmDialog('Delete this drawing and its entire revision history? This cannot be undone.')) deleteMutation.mutate(); }}
                 disabled={deleteMutation.isPending}
-                className="btn-secondary !text-danger"
+                className="btn-ghost !text-danger sm:ml-auto"
               >
                 {deleteMutation.isPending ? 'Deleting…' : 'Delete drawing'}
               </AnimatedButton>
-            </div>
+              </div>
+            </section>
             {deleteMutation.isError && <p className="field-error">{apiErrorMessage(deleteMutation.error)}</p>}
             {notifyMeMutation.isError && <p className="field-error">{apiErrorMessage(notifyMeMutation.error)}</p>}
             {reExtractMutation.isError && <p className="field-error">{apiErrorMessage(reExtractMutation.error)}</p>}
@@ -232,11 +288,18 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 
             {revision && (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs text-ink-500">Set status:</span>
+                <span className="text-xs font-semibold text-ink-300">Set approval status</span>
                 {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => (
                   <button
-                    key={s} onClick={() => statusMutation.mutate(s)} disabled={statusMutation.isPending}
-                    className={`btn-secondary !px-2 !py-2 ${revision.workflowStatus === s ? '!bg-blueprint/20 !text-blueprint' : ''}`}
+                    key={s}
+                    // A status code is a document-control decision people act on,
+                    // so one stray click no longer sets it (user test 19 Dec 2026).
+                    onClick={async () => {
+                      if (revision.workflowStatus === s) return;
+                      if (await confirmDialog({ message: `Set this revision's status to ${WORKFLOW_STATUS_LABELS[s]}?`, confirmLabel: 'Set status' })) statusMutation.mutate(s);
+                    }}
+                    disabled={statusMutation.isPending}
+                    className={`btn-secondary !px-2 !py-2 ${revision.workflowStatus === s ? '!bg-blueprint/15 !text-blueprint ring-1 ring-inset ring-blueprint/50' : ''}`}
                   >
                     {WORKFLOW_STATUS_LABELS[s]}
                   </button>
@@ -245,9 +308,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             )}
             {statusMutation.isError && <p className="field-error">{apiErrorMessage(statusMutation.error)}</p>}
 
-            <div className="flex items-center gap-2 border-b border-base-600">
-              <button onClick={() => setTab('viewer')} className={`px-4 py-2 text-sm ${tab === 'viewer' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}>Viewer</button>
-              <button onClick={() => setTab('history')} className={`px-4 py-2 text-sm ${tab === 'history' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}>Revision history</button>
+            <div className="flex items-center gap-2 border-b border-ink-100/10">
+              <button onClick={() => setTab('viewer')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 ${tab === 'viewer' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Viewer</button>
+              <button onClick={() => setTab('history')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 ${tab === 'history' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Revision history</button>
               <div className="ml-auto flex items-center gap-2 py-2">
                 {revision && (
                   <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 ">Add revision</button>
@@ -290,6 +353,11 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                       {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
+                      {!revision.isSuperseded && user && canDownloadDrawingPdfByRole(user.companyRole) && (
+                        <button type="button" onClick={() => downloadPdf(revision)} disabled={pdfBusy} className="btn-secondary !px-2 !py-2">
+                          {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
+                        </button>
+                      )}
                       {!revision.isSuperseded && (
                         <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !px-2 !py-2">Share with QR</button>
                       )}
@@ -315,7 +383,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                   <div key={r.id} className="px-4 py-4 flex items-center justify-between gap-4 flex-wrap" data-testid={`revision-row-${r.revisionNumber}`}>
                     <div>
                       <div className="text-sm text-ink-100 flex items-center gap-2 flex-wrap">
-                        Rev {r.revisionNumber}
+                        <span className="font-mono font-semibold">Rev {r.revisionNumber}</span>
                         {/* Three separate dimensions: lifecycle (this badge), consultant workflow status (right), classification (below) */}
                         {r.isSuperseded
                           ? <StatusBadge tone="neutral" label="Superseded" />

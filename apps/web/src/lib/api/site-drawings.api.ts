@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete, apiDownload } from './client';
+import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete, apiDownload, apiDownloadPost } from './client';
 import type {
   SiteDrawingWithCurrentRevision, SiteDrawingRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth,
@@ -146,6 +146,8 @@ export interface SiteDrawingDashboardStats {
   newlyReceived: number;
   requiringAttention: number;
   recentRevisionActivity: number;
+  // Revisions waiting in the Review Queue (included in requiringAttention).
+  pendingReview?: number;
 }
 export const getSiteDrawingDashboardStats = (projectId: string) =>
   apiGet<SiteDrawingDashboardStats>(`${base(projectId)}/dashboard-stats`);
@@ -186,12 +188,21 @@ export interface UpdateSiteDrawingInput {
   drawingNumber?: string;
   drawingTitle?: string;
   revisionNumber?: string;
+  discipline?: string;
+  originator?: string;
+  buildingOrZone?: string;
+  floorOrLevel?: string;
+  responsibleSubcontractor?: string;
 }
 // Corrects a drawing already sitting plainly in the register -- the gap
 // resolveReview() doesn't cover (that flow only ever sees a revision
 // while it's still pending in the Review Queue).
 export const updateSiteDrawing = (projectId: string, drawingId: string, input: UpdateSiteDrawingInput) =>
   apiPatch<SiteDrawingWithCurrentRevision>(`${base(projectId)}/${drawingId}`, input);
+
+// The current revision of each selected drawing, as one ZIP of stamped PDFs (same people as the single Download PDF).
+export const bulkDownloadSiteDrawings = (projectId: string, drawingIds: string[]) =>
+  apiDownloadPost(`${base(projectId)}/bulk-download`, { ids: drawingIds }, `drawings_${new Date().toISOString().slice(0, 10)}.zip`);
 
 export const deleteSiteDrawing = (projectId: string, drawingId: string) =>
   apiDelete<{ message: string }>(`${base(projectId)}/${drawingId}`);

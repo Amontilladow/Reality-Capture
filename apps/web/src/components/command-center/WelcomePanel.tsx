@@ -98,7 +98,7 @@ export function WelcomePanel({ projectId, subtitle, onAddTask }: { projectId?: s
             onMonthChange={(d) => { setMonth(d); setSelected(d); }} />
         </div>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-500">
-          <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full ring-2 ring-signal" />Today</span>
+          <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full ring-2 ring-blueprint" />Today</span>
           <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-ink-300" />Due</span>
           <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-danger" />Overdue</span>
           <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-ok" />All done</span>

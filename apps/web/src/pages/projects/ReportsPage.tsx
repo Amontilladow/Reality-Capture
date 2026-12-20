@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DRAWING_UPDATE_STATUS_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { BarChart } from '../../components/charts/BarChart';
-import { BigStat, ColumnBars, DashCanvas, DashCard, DashHero, Glyph, NoirList, RadialGauge, SegmentBar } from '../../components/dash/Dash';
+import {
+  BigStat, ColumnBars, DashCanvas, DashCard, DashHero, Glyph, NoirList, RadialGauge, SegmentBar,
+} from '../../components/dash/Dash';
 import { HelpLink } from '../../components/help/HelpLink';
 import { StatTile } from '../../components/ui/StatTile';
 import { SectionHeader } from '../../components/ui/SectionHeader';
@@ -17,6 +19,9 @@ import { listDocuments, uploadDocumentFile } from '../../lib/api/documents.api';
 import { remindRfiDrawingUpdate } from '../../lib/api/rfis.api';
 import { getRiskSummary, getTopRisks, downloadRiskPdf, type RiskLevel } from '../../lib/api/risk.api';
 import { apiErrorMessage, apiDownload } from '../../lib/api/client';
+import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
+import { ISSUE_STATUS_TONE } from '../../lib/status-tone';
+import { PageTabs, reportTabs } from '../../components/layout/PageTabs';
 import {
   STATUS_LABELS, PRIORITY_LABELS, ISSUE_DISCIPLINE_LABELS, formatDateTime,
 } from '../../lib/constants/issue-constants';
@@ -205,8 +210,9 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Reports" tabs={reportTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
-        title="Reports"
+        title="Analytics"
         actions={
           <div className="flex items-center gap-4">
             <HelpLink slug="understanding-available-kpis" label="Understanding these KPIs" />
@@ -309,7 +315,7 @@ export default function ReportsPage() {
 
               <DashCard
                 title="Snag close-out"
-                aside={<span className="text-4xl font-light tabular-nums text-ink-100">{snagPct}%</span>}
+                aside={<span className="text-4xl font-display font-bold tabular-nums text-ink-100">{snagPct}%</span>}
               >
                 <p className="text-xs text-ink-500 -mt-2">of snag items fixed or verified</p>
                 <div className="mt-auto pt-6">
@@ -326,17 +332,18 @@ export default function ReportsPage() {
 
               <DashCard
                 tone="noir"
-                title="Awaiting close-out"
-                aside={<span className="text-4xl font-light tabular-nums text-on-noir">{openIssues.length}</span>}
+                title="Still open"
+                aside={<span className="text-4xl font-display font-bold tabular-nums text-on-noir">{openIssues.length}</span>}
                 className="xl:row-span-2"
                 to={`/projects/${projectId}/issues`}
                 openLabel="Go to Issues"
               >
-                {/* openList is every issue not yet closed or voided (resolved
-                    and under-review included), so it isn't the hero's "open"
-                    count and is titled for what it actually holds. */}
+                {/* openList is every issue not yet resolved, closed or
+                    voided: the same "open" every other count on this page
+                    uses (user test 19 Dec 2026: "Awaiting close-out 2" sat
+                    next to "Resolved 100%, 0 open"). */}
                 <NoirList
-                  empty="Every issue is closed."
+                  empty="No open issues."
                   items={openIssues.slice(0, 7).map((it) => ({
                     key: it.id,
                     title: it.title,
@@ -481,7 +488,7 @@ export default function ReportsPage() {
                 ], 'issues')}
               </p>
 
-              <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Total" value={kpis.issues.summary.total} />
                 <StatTile label="Open" value={kpis.issues.summary.open} />
                 <StatTile label="In progress" value={kpis.issues.summary.inProgress} />
@@ -510,7 +517,24 @@ export default function ReportsPage() {
               )}
 
               {kpis.issues.openList.length > 0 && (
-                <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+                <>
+                <div className="md:hidden">
+                  <RegisterList label="Open issues">
+                    {kpis.issues.openList.map((item) => {
+                      const label = STATUS_LABELS[item.status as keyof typeof STATUS_LABELS] ?? item.status;
+                      return (
+                        <RegisterRow
+                          key={item.id}
+                          code={shortStatusCode(label)} codeLabel={label} tone={ISSUE_STATUS_TONE[item.status as keyof typeof ISSUE_STATUS_TONE] ?? 'neutral'}
+                          number={item.issueNumber ?? item.id.slice(0, 8)} title={item.title}
+                          meta={{ top: PRIORITY_LABELS[item.priority as keyof typeof PRIORITY_LABELS] ?? item.priority, bottom: item.assignedToName ?? 'Unassigned' }}
+                          onOpen={() => navigate(`/projects/${projectId}/issues?issueId=${item.id}`)}
+                        />
+                      );
+                    })}
+                  </RegisterList>
+                </div>
+                <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -534,6 +558,7 @@ export default function ReportsPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </section>
             </MobileFold>
@@ -548,7 +573,7 @@ export default function ReportsPage() {
                 ], 'snag items')}
               </p>
 
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Total" value={kpis.snagging.summary.total} />
                 <StatTile label="Open" value={kpis.snagging.summary.open} />
                 <StatTile label="Fixed" value={kpis.snagging.summary.fixed} />
@@ -615,7 +640,7 @@ export default function ReportsPage() {
                 ], 'RFIs')}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Total" value={kpis.rfis.summary.total} />
                 <StatTile label="Open" value={kpis.rfis.summary.open} />
                 <StatTile label="Overdue" value={kpis.rfis.summary.overdue} tone="danger" />
@@ -721,7 +746,7 @@ export default function ReportsPage() {
                 ], 'QA/QC records')}
               </p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="stat-grid">
                 <StatTile label="Pending confirmation" value={kpis.qaqc.summary.pendingConfirmation} />
                 <StatTile label="Critical" value={kpis.qaqc.summary.critical} tone="danger" />
                 <StatTile label="Overdue" value={kpis.qaqc.summary.overdue} tone="danger" />

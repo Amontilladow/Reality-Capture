@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -31,10 +31,11 @@ describe('EngineeringLibraryPage', () => {
 
   it('a project team member can add, download and rename, and is never offered delete or erase', async () => {
     renderPage();
-    expect(await screen.findByText('Eurocode 2')).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('Eurocode 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add to library/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rename' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Download' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Rename' })).toBeInTheDocument();
     for (const name of ['Delete', 'Erase', 'Restore', '+ Category']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/show deleted/i)).not.toBeInTheDocument();
   });
@@ -43,13 +44,28 @@ describe('EngineeringLibraryPage', () => {
     state.isOwner = true;
     state.docs = [doc(), doc({ id: 'd2', title: 'Old manual', deletedAt: '2026-12-02T00:00:00Z' })];
     renderPage();
-    expect(await screen.findByRole('button', { name: 'Delete' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Restore' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Erase' })).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(await within(table).findByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'Erase' })).toBeInTheDocument();
   });
 
   it('shows the file name unchanged next to a renamed title (rename never touches the original file)', async () => {
     renderPage();
-    expect(await screen.findByText(/ec2\.pdf/)).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText(/ec2\.pdf/)).toBeInTheDocument();
+  });
+
+  it('on a phone each document is one register row, with its other actions under the row menu', async () => {
+    renderPage();
+    const list = await screen.findByRole('list', { name: 'Library' });
+    const row = within(list).getByRole('button', { name: /^PDF file/ });
+    expect(row).toHaveTextContent('PDF');
+    // The row itself carries no button strip: View, Download, Share and Rename sit under its menu.
+    expect(within(list).queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Actions for Eurocode 2' }));
+    const menu = await screen.findByRole('menu');
+    for (const name of ['View', 'Download', 'Share with QR', 'Rename']) expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument();
   });
 });

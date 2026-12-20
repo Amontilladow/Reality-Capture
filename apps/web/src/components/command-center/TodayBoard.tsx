@@ -90,7 +90,7 @@ export function TodayBoard() {
   return (
     <section aria-label="Today board" className="panel p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-base font-semibold">{items.length} {items.length === 1 ? 'item' : 'items'} today</h2>
+        <h2 className="text-base font-bold">{items.length} {items.length === 1 ? 'item' : 'items'} today</h2>
         <div className="flex items-center gap-2 text-sm text-ink-500">
           <span aria-live="polite">{safeIndex + 1}/{items.length}</span>
           <button type="button" className="btn-secondary h-8 px-4" onClick={prev} disabled={safeIndex === 0} aria-label="Previous note">&lt;</button>

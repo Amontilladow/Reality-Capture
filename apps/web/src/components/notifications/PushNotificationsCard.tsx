@@ -43,7 +43,7 @@ export function PushNotificationsCard() {
   return (
     <div className="panel p-4 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
       <div className="space-y-2">
-        <h3 className="text-sm font-medium text-ink-100">Notifications on this device</h3>
+        <h3 className="text-sm font-semibold text-ink-100">Notifications on this device</h3>
         <p className="text-xs text-ink-300">{message[state]}</p>
         {error && <p className="field-error">{error}</p>}
       </div>

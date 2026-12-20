@@ -112,3 +112,20 @@ export function listEmailMessages(
 ) {
   return apiGetWithMeta<EmailMessageRecord[]>(`/projects/${projectId}/emails`, { params: filters });
 }
+
+// Emails M4OS sent by itself (deadline warnings, escalations, assignment
+// notices), from the notification engine's delivery log.
+export interface AutomaticEmailRecord {
+  id: string;
+  toEmail: string;
+  status: 'pending' | 'delivered' | 'failed';
+  attempts: number;
+  lastAttemptedAt: string | null;
+  createdAt: string;
+  notificationType: string;
+  subject: string;
+}
+
+export function listAutomaticEmails(projectId: string, filters?: { relatedRecordType?: EmailRelatedRecordType; relatedRecordId?: string }) {
+  return apiGet<AutomaticEmailRecord[]>(`/projects/${projectId}/emails/automatic`, { params: filters });
+}

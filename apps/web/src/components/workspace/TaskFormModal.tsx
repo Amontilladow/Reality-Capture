@@ -1,4 +1,5 @@
 import { AnimatedButton } from '../ui/AnimatedIcon';
+import { confirmDialog } from '../../store/confirm.store';
 import aTrash from 'react-useanimations/lib/trash2';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -184,7 +185,7 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
         {error && <p role="alert" className="field-error">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 pt-2">
           {task && !received && (
-            <AnimatedButton animation={aTrash} interaction="hover" type="button" onClick={() => remove.mutate()} disabled={remove.isPending} className="btn-ghost text-danger mr-auto">Delete</AnimatedButton>
+            <AnimatedButton animation={aTrash} interaction="hover" type="button" onClick={async () => { if (await confirmDialog({ message: 'Delete this task? This cannot be undone.', tone: 'danger' })) remove.mutate(); }} disabled={remove.isPending} className="btn-ghost text-danger mr-auto">Delete</AnimatedButton>
           )}
           <button type="button" onClick={onClose} className="btn-secondary ml-auto">Cancel</button>
           <button type="submit" disabled={save.isPending} className="btn-primary">{save.isPending ? 'Saving…' : task ? 'Save' : 'Add'}</button>

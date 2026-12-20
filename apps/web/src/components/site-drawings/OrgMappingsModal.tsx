@@ -41,7 +41,7 @@ export function OrgMappingsModal({ open, onClose, projectId }: { open: boolean; 
   const canCreate = Boolean(pattern.trim() && organizationName.trim());
 
   return (
-    <Modal open={open} onClose={onClose} title="Manage organizations" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Manage organizations" wide>
       <div className="space-y-4">
         <p className="text-xs text-ink-500">
           Map a drawing-number prefix to an organization. New drawings whose number starts with the prefix (case-insensitive)

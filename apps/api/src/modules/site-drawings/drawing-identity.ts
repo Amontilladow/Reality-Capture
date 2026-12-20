@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { TransactionSql } from 'postgres';
 import type { DocSource, SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { parseDisciplineFromDrawingNumber } from '@engineeringos/types';
 import { DRAWING_NUMBER_WS_PATTERN, lockDrawingNumber } from './drawing-number';
 import { compareRevisionOrder } from './extraction/revision-order';
 import { resolveOrgMapping } from './extraction/org-mapping-lookup';
@@ -337,17 +338,32 @@ async function recordConflict(sql: TransactionSql, inc: IncomingRevision, drawin
   }
 }
 
+// The originator of a drawing is the user who uploaded it (owner decision); null when no user is involved
+// (a connector sync). An explicit originator, or one a project's org mapping resolves, is never overwritten here.
+async function uploaderName(sql: TransactionSql, userId: string | null | undefined): Promise<string | null> {
+  if (!userId) return null;
+  const [u] = await sql<{ firstName: string | null; lastName: string | null }[]>`SELECT first_name, last_name FROM users WHERE id = ${userId}`;
+  const name = [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim();
+  return name || null;
+}
+
+// The discipline code printed in the drawing number (...-SD-CW-...) wins; otherwise whatever the source supplied.
+function disciplineFor(inc: IncomingRevision): string | null | undefined {
+  return parseDisciplineFromDrawingNumber(inc.drawingNumber) ?? inc.discipline;
+}
+
 async function createDrawing(sql: TransactionSql, inc: IncomingRevision, label: string): Promise<ResolutionResult> {
   const needsMapping = inc.originator === undefined || inc.responsibleSubcontractor === undefined;
   const mapped = needsMapping ? await resolveOrgMapping(sql, inc.projectId, inc.drawingNumber) : { originator: undefined, responsibleSubcontractor: undefined };
   const title = clean(inc.drawingTitle) ?? inc.drawingNumber.trim();
+  const uploader = inc.originator === undefined ? await uploaderName(sql, inc.uploadedBy) : null;
   const [drawing] = await sql<{ id: string }[]>`
     INSERT INTO site_drawings (
       company_id, project_id, drawing_number, drawing_title, discipline, building_or_zone, floor_or_level,
       originator, responsible_subcontractor, source_provider, source_file_id, source_web_url, created_by, current_workflow_status
     ) VALUES (
-      ${inc.companyId}, ${inc.projectId}, ${inc.drawingNumber}, ${title}, ${clean(inc.discipline)}, ${clean(inc.buildingOrZone)}, ${clean(inc.floorOrLevel)},
-      ${inc.originator ?? mapped.originator ?? null}, ${inc.responsibleSubcontractor ?? mapped.responsibleSubcontractor ?? null},
+      ${inc.companyId}, ${inc.projectId}, ${inc.drawingNumber}, ${title}, ${clean(disciplineFor(inc))}, ${clean(inc.buildingOrZone)}, ${clean(inc.floorOrLevel)},
+      ${inc.originator ?? uploader ?? mapped.originator ?? null}, ${inc.responsibleSubcontractor ?? mapped.responsibleSubcontractor ?? null},
       ${inc.sourceProvider}, ${inc.sourceFileId ?? randomUUID()}, ${inc.sourceWebUrl ?? null}, ${inc.uploadedBy ?? null}, ${inc.workflowStatus}
     ) RETURNING id
   `;
@@ -419,10 +435,11 @@ async function fillMetadata(sql: TransactionSql, inc: IncomingRevision, d: Drawi
     if (!v) return existing;
     return authoritative ? v : (existing ?? v);
   };
+  const uploader = clean(inc.originator) ? null : await uploaderName(sql, inc.uploadedBy);
   const next = {
     title: authoritative ? (clean(inc.drawingTitle) ?? d.drawingTitle) : d.drawingTitle,
-    discipline: pick(d.discipline, inc.discipline), zone: pick(d.buildingOrZone, inc.buildingOrZone), level: pick(d.floorOrLevel, inc.floorOrLevel),
-    originator: pick(d.originator, inc.originator), responsible: pick(d.responsibleSubcontractor, inc.responsibleSubcontractor),
+    discipline: pick(d.discipline, disciplineFor(inc)), zone: pick(d.buildingOrZone, inc.buildingOrZone), level: pick(d.floorOrLevel, inc.floorOrLevel),
+    originator: pick(d.originator, inc.originator ?? uploader), responsible: pick(d.responsibleSubcontractor, inc.responsibleSubcontractor),
     url: pick(d.sourceWebUrl, inc.sourceWebUrl),
   };
   if (next.title === d.drawingTitle && next.discipline === d.discipline && next.zone === d.buildingOrZone && next.level === d.floorOrLevel

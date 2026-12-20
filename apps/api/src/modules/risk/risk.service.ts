@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { aiBriefingUnavailableReason } from '../ai/providers/provider-errors';
 import type { RiskLevel, RiskStatus, RiskDiscipline, RiskNodeType, RiskMatrixLevel, RiskDriver, RiskMatrixSettings } from '@engineeringos/types';
 import { RISK_DRIVERS, RISK_MATRIX_LEVELS, DEFAULT_RISK_MATRIX_THRESHOLDS, scoreToMatrixLevel } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
@@ -1199,7 +1200,8 @@ export class RiskService {
       return { narrative };
     } catch (err) {
       this.logger.warn(`AI briefing generation failed: ${errorMessage(err)}`);
-      return { unavailable: true, reason: 'AI briefing is not available right now.' };
+      await this.aiUsage.release(user.id);
+      return { unavailable: true, reason: aiBriefingUnavailableReason(err) };
     }
   }
 
@@ -1218,7 +1220,8 @@ export class RiskService {
       return { narrative };
     } catch (err) {
       this.logger.warn(`AI risk explanation failed: ${errorMessage(err)}`);
-      return { unavailable: true, reason: 'AI explanation is not available right now.' };
+      await this.aiUsage.release(user.id);
+      return { unavailable: true, reason: aiBriefingUnavailableReason(err, 'AI explanation') };
     }
   }
 }

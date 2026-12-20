@@ -218,7 +218,7 @@ export function PinPanel({
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6">
       <div className="dialog-backdrop-in absolute inset-0 bg-base-950/70 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Pin" tabIndex={-1} className="dialog-in relative w-full max-w-2xl max-h-[calc(100dvh-2rem)] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Pin" tabIndex={-1} className="dialog-in relative w-full max-w-2xl max-h-[calc(100dvh-2rem)] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none">
         <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-base-600 shrink-0">
           <div className="min-w-0 flex-1">
             <div className="text-xs text-ink-500 mb-0 font-medium">Pin</div>
@@ -238,7 +238,7 @@ export function PinPanel({
               </div>
             ) : (
               <button onClick={() => setEditingTitle(true)} className="flex items-center gap-2 min-w-0 hover:text-blueprint text-left">
-                <h3 className="text-base font-semibold truncate">{title || 'Untitled pin'}</h3>
+                <h3 className="text-base font-bold truncate">{title || 'Untitled pin'}</h3>
                 <EditIcon className="w-3.5 h-3.5 text-ink-500 shrink-0" />
               </button>
             )}
@@ -307,7 +307,7 @@ export function PinPanel({
           <p className="field-error px-6 pt-2">{apiErrorMessage(archiveMutation.error)}</p>
         )}
 
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {/* Note */}
           <div>
             <div className="field-label">Note</div>

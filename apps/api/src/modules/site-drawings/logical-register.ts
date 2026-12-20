@@ -116,7 +116,7 @@ export async function loadRegisterMembers(sql: Q, projectId: string, search: str
   const rows = await (sql as TransactionSql)<RegisterMember[]>`
     SELECT d.id,
            lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) AS number_key,
-           d.drawing_number, d.created_at, d.updated_at, d.discipline, d.building_or_zone, d.floor_or_level,
+           d.drawing_number, d.created_at, d.updated_at, COALESCE(d.discipline, upper(substring(d.drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, d.building_or_zone, d.floor_or_level,
            d.responsible_subcontractor, d.current_workflow_status, d.current_is_superseded, d.current_revision_id,
            r.revision_number AS current_revision_label, r.created_at AS current_revision_created_at,
            (${search}::text IS NULL OR d.search_vector @@ plainto_tsquery('english', ${search ?? ''})) AS search_match
@@ -138,7 +138,7 @@ export async function resolveLogicalGroup(sql: Q, projectId: string, drawingId: 
   const members = await (sql as TransactionSql)<RegisterMember[]>`
     SELECT d.id,
            lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) AS number_key,
-           d.drawing_number, d.created_at, d.updated_at, d.discipline, d.building_or_zone, d.floor_or_level,
+           d.drawing_number, d.created_at, d.updated_at, COALESCE(d.discipline, upper(substring(d.drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, d.building_or_zone, d.floor_or_level,
            d.responsible_subcontractor, d.current_workflow_status, d.current_is_superseded, d.current_revision_id,
            r.revision_number AS current_revision_label, r.created_at AS current_revision_created_at,
            true AS search_match

@@ -1,6 +1,8 @@
 // One shared KPI tile for the Projects dashboard, the Reports page's dense
-// per-section stat rows, and the per-project dashboard's Issues/BIM tiles.
-// 'lg' is the dashboard's spacious row; 'sm' (default) Reports' dense rows.
+// per-section stat rows, the per-project dashboard's Issues/BIM tiles, the
+// Issues list's count row and the Workforce figures.
+// 'lg' is the dashboard's spacious row; 'sm' (default) Reports' dense rows;
+// 'compact' a single-line label for a row of six counts on a phone.
 //
 // danger/warn/ok carry real status meaning and color the number plus a
 // small dot beside the label (status is never color alone: the label names
@@ -9,6 +11,22 @@
 // ratio) is shown as given; a grid of tiles should be quiet until a
 // number needs attention. No top bar or wash: the figure is the hierarchy.
 type StatTileTone = 'danger' | 'warn' | 'ok' | 'teal' | 'orange' | 'blueprint';
+
+const TONE_CLASSES: Record<StatTileTone, { text: string; dot: string }> = {
+  danger: { text: 'text-danger', dot: 'bg-danger' },
+  warn: { text: 'text-warn', dot: 'bg-warn' },
+  ok: { text: 'text-ok', dot: 'bg-ok' },
+  teal: { text: 'text-teal', dot: 'bg-teal' },
+  orange: { text: 'text-orange', dot: 'bg-orange' },
+  blueprint: { text: 'text-blueprint', dot: 'bg-blueprint' },
+};
+
+// Counts can arrive from the API as numeric strings; those count as numbers.
+// Any other string (a formatted time or ratio) is shown as given.
+function asCount(value: number | string): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  return value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+}
 
 export function StatTile({
   label,
@@ -20,27 +38,32 @@ export function StatTile({
   label: string;
   value: number | string;
   tone?: StatTileTone;
-  size?: 'sm' | 'lg';
+  size?: 'compact' | 'sm' | 'lg';
   suffix?: string;
 }) {
-  const active = tone !== undefined && (typeof value === 'string' || value > 0);
-  const toneClasses: Record<StatTileTone, { text: string; dot: string }> = {
-    danger: { text: 'text-danger', dot: 'bg-danger' },
-    warn: { text: 'text-warn', dot: 'bg-warn' },
-    ok: { text: 'text-ok', dot: 'bg-ok' },
-    teal: { text: 'text-teal', dot: 'bg-teal' },
-    orange: { text: 'text-orange', dot: 'bg-orange' },
-    blueprint: { text: 'text-blueprint', dot: 'bg-blueprint' },
-  };
-  const resolved = active ? toneClasses[tone] : { text: 'text-ink-100', dot: '' };
-  return (
-    <div className={`panel text-left ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
-      <div className="flex items-center gap-2 text-xs font-medium text-ink-500">
-        {resolved.dot && <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${resolved.dot}`} />}
-        <span className="truncate">{label}</span>
+  const n = asCount(value);
+  const active = tone !== undefined && (n === null || n > 0);
+  const resolved = active ? TONE_CLASSES[tone] : { text: 'text-ink-100', dot: '' };
+  const shown = n === null ? value : n.toLocaleString();
+  if (size === 'compact') {
+    return (
+      <div className="panel px-4 py-2 min-w-0">
+        <div className="text-xs text-ink-500 font-medium whitespace-nowrap truncate">{label}</div>
+        <div className={`text-xl font-semibold tabular-nums ${resolved.text}`}>{shown}{suffix}</div>
       </div>
-      <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-light tabular-nums tracking-tight ${resolved.text}`}>
-        {typeof value === 'number' ? value.toLocaleString() : value}{suffix}
+    );
+  }
+  return (
+    <div className={`panel text-left min-w-0 ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
+      {/* A long label wraps to a second line instead of being cut ("Revision
+          activity (7d)"); every label keeps room for two lines, so the
+          figures in a row of tiles still line up. */}
+      <div className="flex items-start gap-2 min-h-8 text-xs font-medium text-ink-500">
+        {resolved.dot && <span aria-hidden="true" className="flex h-4 shrink-0 items-center"><span className={`w-1.5 h-1.5 rounded-full ${resolved.dot}`} /></span>}
+        <span className="leading-4 break-words">{label}</span>
+      </div>
+      <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-display font-bold tabular-nums tracking-tight ${resolved.text}`}>
+        {shown}{suffix}
       </div>
     </div>
   );

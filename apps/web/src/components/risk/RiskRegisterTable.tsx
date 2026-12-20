@@ -85,7 +85,7 @@ export function RiskRegisterTable({
         </div>
       )}
 
-      <div className="panel p-4 flex items-center gap-2 flex-wrap">
+      <div className="panel p-4 filter-bar">
         <input
           type="text" placeholder="Search title, category, location, action…" value={filters.search}
           onChange={(e) => set('search', e.target.value)}

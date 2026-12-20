@@ -13,6 +13,8 @@ import { nameWithExtension } from '../../components/file-viewer/fileKind';
 import { getProject } from '../../lib/api/projects.api';
 import { DOC_TYPES, DOC_TYPE_LABELS, DOC_SOURCE_LABELS } from '../../lib/constants/document-constants';
 import { Listbox } from '../../components/ui/Listbox';
+import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
+import { Menu } from '../../components/ui/Menu';
 
 export default function DocumentsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -68,7 +70,7 @@ export default function DocumentsPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-4">
           <Listbox aria-label="Document type" className="field-input w-auto" value={docType} onChange={(e) => setDocType(e.target.value)}>
             <option value="">All types</option>
@@ -93,7 +95,29 @@ export default function DocumentsPage() {
         )}
 
         {(documentsQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Documents">
+              {(documentsQuery.data?.data ?? []).map((d) => {
+                const typeLabel = DOC_TYPE_LABELS[d.docType];
+                const open = () => {
+                  if (d.source === 'manual_link' || d.externalUrl) window.open(d.externalUrl, '_blank', 'noreferrer');
+                  else if (d.source === 'internal' && d.storageKey) void openDocument(d.id, d.title);
+                };
+                return (
+                  <RegisterRow
+                    key={d.id}
+                    code={shortStatusCode(typeLabel)} codeLabel={typeLabel} tone="info"
+                    number={d.documentNumber ?? (DOC_SOURCE_LABELS[d.source] ?? d.source)} title={d.title}
+                    meta={{ top: d.revision ? `Rev ${d.revision}` : undefined, bottom: DOC_SOURCE_LABELS[d.source] ?? d.source }}
+                    onOpen={open}
+                    trailing={d.source === 'internal' ? <Menu label={`Actions for ${d.title}`} buttonClassName="btn-ghost !px-2" buttonContent={<span aria-hidden="true">⋯</span>} sections={[{ items: [{ label: 'Share', onSelect: () => setShareTarget({ id: d.id, title: d.title }) }] }]} /> : undefined}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -144,6 +168,7 @@ export default function DocumentsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {documentsQuery.data?.meta && (
           <div className="mt-4">

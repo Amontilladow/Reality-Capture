@@ -17,6 +17,8 @@ import { usePage } from '../../lib/hooks/use-page';
 import { RfiFormModal } from '../../components/rfis/RfiFormModal';
 import { RfiNoticeLetterModal } from '../../components/rfis/RfiNoticeLetterModal';
 import { UploadRfiModal } from '../../components/rfis/UploadRfiModal';
+import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { PageTabs, rfiTabs } from '../../components/layout/PageTabs';
 import {
   listRfis, getRfiSummary, updateRfi, markRfiDrawingApplied, markRfiDrawingNotApplied,
   markRfiDrawingSentToSite, markRfiDrawingNotSentToSite, remindRfiDrawingUpdate, bulkDeleteRfis,
@@ -166,7 +168,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'RFIs', to: `/projects/${projectId}/rfis` }, { label: view === 'main' ? "Main Contractor's" : "Subcontractor's" }]}
+        tabs={<PageTabs label="RFI registers" tabs={rfiTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title={view === 'main' ? "Main Contractor's RFIs" : "Subcontractor's RFIs"}
         actions={
@@ -187,8 +189,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         }
       />
 
-      <div className="p-6 space-y-4">
-        <div className="flex items-center gap-4 flex-wrap">
+      <div className="p-4 sm:p-6 space-y-4">
+        <div className="filter-bar">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             {(['open', 'answered', 'closed', 'void'] as const).map((s) => (
@@ -287,10 +289,31 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         )}
 
         {(rfisQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="RFIs">
+              {rfiRows.map((r) => {
+                const overdue = isRfiOverdue(r.dueDate, r.status);
+                const hasImpact = r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no';
+                const label = RFI_WORKFLOW_STATUS_LABELS[r.status];
+                return (
+                  <RegisterRow
+                    key={r.id}
+                    code={shortStatusCode(label)} codeLabel={label} tone={RFI_WORKFLOW_STATUS_TONE[r.status]}
+                    number={r.rfiNumber ?? '—'} title={r.subject}
+                    meta={{ top: overdue ? 'Overdue' : r.dueDate ? `Due ${registerDate(r.dueDate)}` : undefined, bottom: r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : undefined }}
+                    flagged={hasImpact || overdue}
+                    onOpen={() => navigate(`/projects/${projectId}/rfis/${r.id}`)}
+                    selection={!readOnly && canDelete ? { checked: selectedIds.has(r.id), label: `Select ${r.rfiNumber ?? r.subject}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(r.id)) next.delete(r.id); else next.add(r.id); return next; }) } : undefined}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-ink-500 border-b border-base-600">
+                <tr className="text-left text-xs text-ink-500 border-b border-ink-100/10">
                   {!readOnly && canDelete && (
                     <th className="px-4 py-2 font-medium w-8">
                       <input
@@ -305,9 +328,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                   <th className="px-4 py-2 font-medium">Discipline</th>
                   <th className="px-4 py-2 font-medium">Status</th>
                   <th className="px-4 py-2 font-medium">Priority</th>
-                  <th className="px-4 py-2 font-medium">Cost impact</th>
-                  <th className="px-4 py-2 font-medium">Time impact</th>
-                  <th className="px-4 py-2 font-medium">Drawing/model updated</th>
+                  <th className="px-4 py-2 font-medium">Impact</th>
+                  <th className="px-4 py-2 font-medium">Drawing update</th>
                   <th className="px-4 py-2 font-medium">Sent to site</th>
                   <th className="px-4 py-2 font-medium">Assignee</th>
                   <th className="px-4 py-2 font-medium">Due</th>
@@ -346,23 +368,19 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                           />
                         </td>
                       )}
-                      <td className="px-4 py-2 font-mono text-xs text-ink-500">{r.rfiNumber ?? '—'}</td>
-                      <td className="px-4 py-2">{r.subject}</td>
-                      <td className="px-4 py-2 text-ink-300">{r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : '—'}</td>
+                      <td className="px-4 py-2 whitespace-nowrap font-mono text-xs font-semibold text-ink-100">{r.rfiNumber ?? '—'}</td>
+                      <td className="px-4 py-2 min-w-64 font-medium text-ink-100">{r.subject}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-ink-300">{r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : '—'}</td>
                       <td className="px-4 py-2"><StatusBadge tone={RFI_WORKFLOW_STATUS_TONE[r.status]} label={RFI_WORKFLOW_STATUS_LABELS[r.status]} /></td>
                       <td className="px-4 py-2"><StatusBadge tone={RFI_PRIORITY_TONE[r.priority]} label={RFI_PRIORITY_LABELS[r.priority]} /></td>
-                      <td className="px-4 py-2">
-                        {costImpacting ? (
-                          <span className={COST_IMPACT_BADGE_CLASS}>Cost</span>
+                      <td className="px-4 py-2 whitespace-nowrap">
+                        {hasImpact ? (
+                          <span className="inline-flex items-center gap-2">
+                            {costImpacting && <span className={COST_IMPACT_BADGE_CLASS}>Cost</span>}
+                            {timeImpacting && <span className={TIME_IMPACT_BADGE_CLASS}>⏱ Time</span>}
+                          </span>
                         ) : (
-                          <span className="text-ink-300">{RFI_IMPACT_LEVEL_LABELS[r.costImpactLevel]}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2">
-                        {timeImpacting ? (
-                          <span className={TIME_IMPACT_BADGE_CLASS}>⏱ Time</span>
-                        ) : (
-                          <span className="text-ink-300">{RFI_IMPACT_LEVEL_LABELS[r.timeImpactLevel]}</span>
+                          <span className="text-ink-500">None</span>
                         )}
                       </td>
                       <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
@@ -420,8 +438,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
                           </Listbox>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-ink-300">{r.assignedToName ?? 'Unassigned'}</td>
-                      <td className={`px-4 py-2 ${overdue ? 'text-danger' : 'text-ink-300'}`}>{formatDate(r.dueDate)}</td>
+                      <td className="px-4 py-2 whitespace-nowrap text-ink-300">{r.assignedToName ?? 'Unassigned'}</td>
+                      <td className={`px-4 py-2 whitespace-nowrap ${overdue ? 'text-danger' : 'text-ink-300'}`}>{formatDate(r.dueDate)}</td>
                       <td className="px-4 py-2"><span className={`badge ${TIMER_BADGE_CLASS[aging.state]}`}>{aging.label}</span></td>
                       <td className="px-4 py-2">
                         {!hasImpact ? (
@@ -448,6 +466,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {rfisQuery.data?.meta && (
           <div className="mt-4">

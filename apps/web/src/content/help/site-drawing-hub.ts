@@ -196,7 +196,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     keywords: ['revision history', 'add revision', 'open pdf', 'notify me', 'audit trail', 're-extract', 'edit', 'download'],
     whatItDoes:
       'The drawing window shows the current revision and status, a Viewer tab with the PDF, and a "Revision history" tab listing every revision with its status and a "Current revision" or "Superseded" badge.',
-    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": manage_project_records.',
+    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": Technical Coordinator, or manage_project_records (or Project Lead). "Edit" (number, title, revision, discipline, originator, zone, level, subcontractor): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin, or manage_project_records. Discipline is read from the drawing number (the letters after SD, e.g. CW or ST) and the originator is the user who uploaded it. "Download PDFs (ZIP)": tick up to 25 drawings in the list and download the current revision of each as one ZIP (same people as Download PDF). "Download PDF" (current revision only): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin. The downloaded file carries the same status stamp as the viewer, plus the download date; the original in storage is unchanged.',
     screenshots: [
       {
         file: 'sdh-detail.jpg',
@@ -251,7 +251,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     difficulty: 'intermediate',
     keywords: ['export', 'excel', 'xlsx', 'bulk status', 'bulk delete', 'filter', 'organizations', 'originator'],
     whatItDoes: 'You can export exactly what you filtered, set one status on many drawings, and map drawing-number prefixes to organizations.',
-    requiredPermissions: 'Filtering, export and bulk status: any project member. "Delete selected": manage_project_records.',
+    requiredPermissions: 'Filtering, export and bulk status: any project member. "Delete selected": Technical Coordinator, or manage_project_records (or Project Lead).',
     steps: [
       'Set the filters you need, for example Discipline "Structural" and Workflow status "Approved for Construction".',
       'Select "Export to Excel". The file is named from the project code, for example "MHT-DEMO-drawing-register-2026-12-02.xlsx", and contains the filtered rows.',

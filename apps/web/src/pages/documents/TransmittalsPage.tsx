@@ -11,6 +11,7 @@ import { TransmittalFormModal } from '../../components/transmittals/TransmittalF
 import { TransmittalDetailModal } from '../../components/transmittals/TransmittalDetailModal';
 import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals } from '../../lib/api/transmittals.api';
 import { getProject } from '../../lib/api/projects.api';
+import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
 import {
   TRANSMITTAL_STATUSES, TRANSMITTAL_STATUS_LABELS, TRANSMITTAL_STATUS_BADGE_CLASS,
   TRANSMITTAL_PURPOSE_LABELS, formatDate,
@@ -76,7 +77,7 @@ export default function TransmittalsPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-4 flex-wrap">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
@@ -118,7 +119,22 @@ export default function TransmittalsPage() {
         )}
 
         {(transmittalsQuery.data?.data.length ?? 0) > 0 && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Transmittals">
+              {transmittalRows.map((t) => (
+                <RegisterRow
+                  key={t.id}
+                  code={shortStatusCode(TRANSMITTAL_STATUS_LABELS[t.status])} codeLabel={TRANSMITTAL_STATUS_LABELS[t.status]} codeClass={TRANSMITTAL_STATUS_BADGE_CLASS[t.status]}
+                  number={t.transmittalNumber ?? '—'} title={t.subject}
+                  meta={{ top: registerDate(t.sentDate) || undefined, bottom: t.recipientCompany ?? t.recipientName ?? undefined }}
+                  onOpen={() => setSelectedId(t.id)}
+                  selection={{ checked: selectedIds.has(t.id), label: `Select ${t.transmittalNumber ?? t.subject}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(t.id)) next.delete(t.id); else next.add(t.id); return next; }) }}
+                />
+              ))}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-ink-500 border-b border-base-600">
@@ -166,6 +182,7 @@ export default function TransmittalsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {transmittalsQuery.data?.meta && (
           <div className="mt-4">

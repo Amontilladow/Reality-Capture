@@ -140,14 +140,14 @@ export function SnagDetail({
 
   const snag = snagQuery.data;
 
-  if (snagQuery.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
-  if (!snag) return <div className="p-6 text-sm text-danger">Snag item not found.</div>;
+  if (snagQuery.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
+  if (!snag) return <div className="p-4 sm:p-6 text-sm text-danger">Snag item not found.</div>;
 
   const timer = getSnagDeadlineTimer(snag.dueDate, snag.status);
   const members = membersQuery.data ?? [];
 
   return (
-    <div className="p-6 max-w-3xl space-y-6">
+    <div className="p-4 sm:p-6 max-w-5xl space-y-6">
       <AnimatedButton animation={aBack} onClick={onBack} className="btn-ghost !px-2 !py-2 ">
         Back to snagging
       </AnimatedButton>
@@ -157,7 +157,7 @@ export function SnagDetail({
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <div className="text-xs font-mono text-ink-500 mb-2">{snag.snagNumber ?? snag.id}</div>
-            <h2 className="text-lg font-semibold mb-2">{snag.title}</h2>
+            <h2 className="font-display text-xl font-bold tracking-tight text-ink-100 mb-4 max-w-3xl">{snag.title}</h2>
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge tone={SNAG_STATUS_TONE[snag.status]} label={SNAG_STATUS_LABELS[snag.status]} />
               <StatusBadge tone={SNAG_PRIORITY_TONE[snag.priority]} label={SNAG_PRIORITY_LABELS[snag.priority]} />
@@ -266,12 +266,12 @@ export function SnagDetail({
       </div>
 
       {/* Description + details */}
-      <div className="grid grid-cols-2 gap-6">
-        <div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="panel p-6">
           <div className="field-label">Description</div>
           <p className="text-sm text-ink-300">{snag.description || '—'}</p>
         </div>
-        <div className="space-y-2 text-sm">
+        <div className="panel p-6 space-y-2 text-sm">
           <div className="field-label">Details</div>
           <DetailRow label="Trade" value={snag.trade || '—'} />
           <DetailRow label="Location" value={snag.location || '—'} />
@@ -286,17 +286,17 @@ export function SnagDetail({
       <InlineRiskAssessment projectId={projectId} nodeType="snag_item" entityId={snagId} />
 
       {/* Email history: Phase 3G */}
-      <div>
+      <div className="panel p-6">
         <div className="field-label mb-2">Email history</div>
         <EmailHistoryList projectId={projectId} relatedRecordType="snag_item" relatedRecordId={snagId} />
       </div>
 
       {/* Activity / comments */}
-      <div>
+      <div className="panel p-6">
         <div className="field-label">Activity ({activitiesQuery.data?.length ?? 0})</div>
         <div className="space-y-2 mb-4">
           {(activitiesQuery.data ?? []).map((a) => (
-            <div key={a.id} className="panel p-4 text-sm">
+            <div key={a.id} className="rounded-lg border border-ink-100/10 bg-base-900/40 p-4 text-sm">
               <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
                 <span className="font-medium text-ink-300">{a.performedByName ?? 'Someone'}</span>
                 <span>{snagActivityLabel(a.activityType, a.fromValue, a.toValue)}</span>

@@ -81,7 +81,12 @@ export class AiController {
     } catch (err) {
       if (abort.signal.aborted) { res.end(); return; }
       const quota = err instanceof AssistantQuotaExceededError;
-      const code = quota ? (err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED') : 'AI_UNAVAILABLE';
+      const providerCode = err instanceof HttpException
+        ? (err.getResponse() as { code?: string } | string)
+        : undefined;
+      const code = quota
+        ? (err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED')
+        : (typeof providerCode === 'object' && providerCode?.code) || 'AI_UNAVAILABLE';
       const message = err instanceof Error ? err.message : 'The AI assistant is temporarily unavailable. Please try again shortly.';
       if (!res.headersSent) {
         const status = quota ? HttpStatus.TOO_MANY_REQUESTS

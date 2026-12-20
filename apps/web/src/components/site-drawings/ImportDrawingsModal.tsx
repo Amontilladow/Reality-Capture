@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
 import { apiErrorMessage } from '../../lib/api/client';
 import { uploadImportBatch, type DocSource, type SiteDrawingImportBatch } from '../../lib/api/site-drawings.api';
+import { listPackageCategories, setPackageDetails } from '../../lib/api/site-drawing-packages.api';
 import { sourceProviderLabel } from './siteDrawingDisplay';
 
 // Where a bulk-imported package actually came from (brief section 2:
@@ -63,6 +64,11 @@ export function ImportDrawingsModal({
   // a genuine stall (which the 15-minute upload timeout now also guards
   // against; see site-drawings.api.ts's own comment).
   const [uploadFraction, setUploadFraction] = useState(0);
+  // Optional label for the package this upload becomes. Offered only once names/categories are available.
+  const [packageName, setPackageName] = useState('');
+  const [packageCategoryId, setPackageCategoryId] = useState('');
+  const categories = useQuery({ queryKey: ['site-drawing-package-categories', projectId], queryFn: () => listPackageCategories(projectId), enabled: open });
+  const labelAvailable = (categories.data?.length ?? 0) > 0;
   // A file of an unsupported type (e.g. a .7z, a password-protected
   // archive) used to be dropped on the floor with zero feedback:
   // react-dropzone's own accept filter rejects it internally, so onDrop's
@@ -102,6 +108,14 @@ export function ImportDrawingsModal({
     },
     onSuccess: (batch) => {
       queryClient.invalidateQueries({ queryKey: ['site-drawing-import-batches', projectId] });
+      // The import is already queued and must never be affected by this optional label, so a failure here is
+      // ignored: the package keeps its upload name and can be named later from the package view.
+      if (labelAvailable && (packageName.trim() || packageCategoryId)) {
+        void setPackageDetails(projectId, batch.id, { name: packageName.trim() || null, categoryId: packageCategoryId || null })
+          .then(() => queryClient.invalidateQueries({ queryKey: ['site-drawing-packages', projectId] }))
+          .catch(() => undefined);
+      }
+      setPackageName(''); setPackageCategoryId('');
       writeLastUsedSource(projectId, sourceSystem);
       setFile(null); // keep sourceSystem as-is: the next package is very likely from the same source
       setUploadFraction(0);
@@ -111,7 +125,7 @@ export function ImportDrawingsModal({
   });
 
   return (
-    <Modal open={open} onClose={onClose} title="Import drawing package" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Import drawing package" wide>
       <div className="space-y-4">
         <p className="text-xs text-ink-500">
           Upload a ZIP or RAR package (hundreds of drawings at once) downloaded from Aconex, Procore, or another
@@ -123,7 +137,7 @@ export function ImportDrawingsModal({
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
-            isDragActive ? 'border-signal bg-signal/5' : 'border-base-600 hover:border-base-500'
+            isDragActive ? 'border-blueprint bg-blueprint/5' : 'border-base-600 hover:border-base-500'
           }`}
         >
           <input {...getInputProps()} />
@@ -153,6 +167,22 @@ export function ImportDrawingsModal({
             drawings instead of new revisions.
           </p>
         </div>
+
+        {labelAvailable && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="field-label" htmlFor="import-package-name">Package name (optional)</label>
+              <input id="import-package-name" className="field-input" maxLength={200} value={packageName} placeholder="Uses the file name" onChange={(e) => setPackageName(e.target.value)} />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="import-package-category">Category (optional)</label>
+              <Listbox id="import-package-category" className="field-input" value={packageCategoryId} onChange={(e) => setPackageCategoryId(e.target.value)}>
+                <option value="">No category</option>
+                {categories.data!.map((c) => <option key={c.id} value={c.id}>{c.groupName} · {c.name}</option>)}
+              </Listbox>
+            </div>
+          </div>
+        )}
 
         {mutation.isPending && (
           <div className="h-1.5 rounded-full bg-base-700 overflow-hidden" role="progressbar" aria-valuenow={Math.round(uploadFraction * 100)} aria-valuemin={0} aria-valuemax={100}>

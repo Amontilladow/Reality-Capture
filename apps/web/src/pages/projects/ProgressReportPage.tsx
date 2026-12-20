@@ -8,6 +8,7 @@ import { Modal } from '../../components/ui/Modal';
 import { StatTile } from '../../components/ui/StatTile';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { getProject, getHierarchy } from '../../lib/api/projects.api';
+import { PageTabs, reportTabs } from '../../components/layout/PageTabs';
 import {
   getProgressReport, downloadProgressReportPdf, createProgressReportShare,
   listProgressReportShares, revokeProgressReportShare,
@@ -177,6 +178,7 @@ export default function ProgressReportPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Reports" tabs={reportTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Progress report"
         actions={
@@ -192,7 +194,7 @@ export default function ProgressReportPage() {
         }
       />
 
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-6">
         {pdfError && <p className="field-error">{pdfError}</p>}
 
         <div className="panel p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">
@@ -232,7 +234,7 @@ export default function ProgressReportPage() {
               <p className="text-base text-ink-100 leading-relaxed font-medium">{progressConclusion(report)}</p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="stat-grid">
               <StatTile label="Captures" value={report.captureCount} />
               <StatTile label="New issues" value={report.newIssues.length} />
               <StatTile label="Closed issues" value={report.closedIssues.length} />
@@ -243,7 +245,7 @@ export default function ProgressReportPage() {
             <div className="space-y-2">
               <SectionHeader title={`Captures ${report.captureCount > report.captures.length ? `(showing ${report.captures.length} of ${report.captureCount})` : `(${report.captures.length})`}`} />
               {report.captures.length === 0 ? (
-                <p className="text-sm text-ink-500">No captures in this date range.</p>
+                <p className="panel border-dashed px-4 py-4 text-sm text-ink-500">No captures in this date range.</p>
               ) : (
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
                   {report.captures.map((c) => (
@@ -353,7 +355,7 @@ function ShareModal({
         <div>
           <div className="field-label !mb-2">Active and past links</div>
           {(sharesQuery.data?.length ?? 0) === 0 ? (
-            <p className="text-sm text-ink-500">No share links generated yet.</p>
+            <p className="panel border-dashed px-4 py-4 text-sm text-ink-500">No share links generated yet.</p>
           ) : (
             <div className="panel tick-frame divide-y divide-base-700/60">
               {(sharesQuery.data ?? []).map((s) => {

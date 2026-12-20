@@ -3,6 +3,8 @@ import type { TransactionSql } from 'postgres';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
+import { buildStampedDownloadCopy } from './drawing-stamp';
+import JSZip from 'jszip';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
 import { BadRequestException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
@@ -11,6 +13,7 @@ import type {
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
+import { siteDrawingOverlay, parseDisciplineFromDrawingNumber } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -286,9 +289,23 @@ export class SiteDrawingsService {
     });
   }
 
+  // The package view shows the SAME rows the flat register shows, so it loads them through the same query and
+  // mapping. Read-only; returns the drawings in the order of `ids` (ids not in this project are dropped).
+  async getDrawingsWithCurrentRevision(companyId: string, projectId: string, ids: string[]): Promise<SiteDrawingWithCurrentRevision[]> {
+    await assertProjectInCompany(this.db, companyId, projectId);
+    if (ids.length === 0) return [];
+    const rows = await this.db.withTenant(companyId, (sql) => this.loadDrawingRows(sql, projectId, ids));
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [{ ...toSiteDrawing(row), currentRevision: row.revisionId ? toSiteDrawingRevisionFromJoin(row) : null }] : [];
+    });
+  }
+
   private loadDrawingRows(sql: TransactionSql, projectId: string, ids: string[]) {
     return sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
-      SELECT d.*, r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
+      SELECT d.*, (SELECT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') FROM users u WHERE u.id = d.created_by) AS created_by_name,
+             r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
              r.source_status_raw, r.issue_date, r.source_modified_at, r.last_verified_at, r.content_hash,
              r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
              r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
@@ -307,7 +324,7 @@ export class SiteDrawingsService {
   async getFilterOptions(companyId: string, projectId: string) {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, sql => sql<{ discipline: string | null; buildingOrZone: string | null; floorOrLevel: string | null; responsibleSubcontractor: string | null }[]>`
-      SELECT DISTINCT discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
+      SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
     `).then((rows) => ({
       disciplines: Array.from(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))).sort(),
       buildingsOrZones: Array.from(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))).sort(),
@@ -341,10 +358,10 @@ export class SiteDrawingsService {
     const registerRows: SiteDrawingRegisterRow[] = rows.map((row) => ({
       drawingNumber: row.drawingNumber,
       drawingTitle: row.drawingTitle,
-      discipline: row.discipline ?? undefined,
+      discipline: row.discipline ?? parseDisciplineFromDrawingNumber(row.drawingNumber),
       buildingOrZone: row.buildingOrZone ?? undefined,
       floorOrLevel: row.floorOrLevel ?? undefined,
-      originator: row.originator ?? undefined,
+      originator: row.originator ?? row.createdByName ?? undefined,
       responsibleSubcontractor: row.responsibleSubcontractor ?? undefined,
       revisionNumber: row.revisionId ? row.revisionNumber : undefined,
       workflowStatus: row.currentWorkflowStatus,
@@ -386,7 +403,8 @@ export class SiteDrawingsService {
   // COALESCE keeps every omitted field exactly as it was, same pattern
   // resolveReview() itself uses.
   async updateDrawing(companyId: string, projectId: string, drawingId: string, dto: UpdateSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
-    if (dto.drawingNumber === undefined && dto.drawingTitle === undefined && dto.revisionNumber === undefined) {
+    const meta = (['discipline', 'originator', 'buildingOrZone', 'floorOrLevel', 'responsibleSubcontractor'] as const).filter(k => dto[k] !== undefined);
+    if (dto.drawingNumber === undefined && dto.drawingTitle === undefined && dto.revisionNumber === undefined && meta.length === 0) {
       throw new BadRequestException('Provide at least one field to update.');
     }
     await assertProjectInCompany(this.db, companyId, projectId);
@@ -398,7 +416,13 @@ export class SiteDrawingsService {
       const [updated] = await sql<SiteDrawingRow[]>`
         UPDATE site_drawings SET
           drawing_number = COALESCE(${dto.drawingNumber ?? null}, drawing_number),
-          drawing_title = COALESCE(${dto.drawingTitle ?? null}, drawing_title)
+          drawing_title = COALESCE(${dto.drawingTitle ?? null}, drawing_title),
+          discipline = CASE WHEN ${dto.discipline !== undefined} THEN ${(dto.discipline ?? '').trim() || null} ELSE discipline END,
+          originator = CASE WHEN ${dto.originator !== undefined} THEN ${(dto.originator ?? '').trim() || null} ELSE originator END,
+          building_or_zone = CASE WHEN ${dto.buildingOrZone !== undefined} THEN ${(dto.buildingOrZone ?? '').trim() || null} ELSE building_or_zone END,
+          floor_or_level = CASE WHEN ${dto.floorOrLevel !== undefined} THEN ${(dto.floorOrLevel ?? '').trim() || null} ELSE floor_or_level END,
+          responsible_subcontractor = CASE WHEN ${dto.responsibleSubcontractor !== undefined} THEN ${(dto.responsibleSubcontractor ?? '').trim() || null} ELSE responsible_subcontractor END,
+          updated_at = now()
         WHERE id = ${drawingId} RETURNING *
       `;
 
@@ -533,9 +557,11 @@ export class SiteDrawingsService {
     // produced the request fails; it never falls back to the unmarked original.
     const { url, expiresInSeconds } = revision.isSuperseded
       ? await this.getSupersededViewingCopyUrl(companyId, projectId, revision)
-      : revision.storageKey
-        ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
-        : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+      : purpose === 'download'
+        ? await this.getStampedDownloadUrl(companyId, projectId, revision)
+        : revision.storageKey
+          ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
+          : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
 
     await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : revision.isSuperseded ? 'site_drawing.viewed_superseded' : 'site_drawing.viewed');
     return { url, expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded, watermarked: revision.isSuperseded };
@@ -567,6 +593,97 @@ export class SiteDrawingsService {
       }
     }
     return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingSupersededCopy), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingSupersededCopy };
+  }
+
+  // A DOWNLOAD of a current revision is a generated copy carrying the same status stamp the viewer shows, plus the
+  // download date. The stored original is only read. The copy is cached per (revision, file content, status, day).
+  // A PDF that cannot be stamped fails the request; it never falls back to the unstamped original. A file that is
+  // not a PDF at all cannot carry the stamp and is handed out as it is.
+  private async getStampedDownloadUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow): Promise<{ url: string; expiresInSeconds: number }> {
+    const overlay = siteDrawingOverlay({ workflowStatus: revision.workflowStatus, isSuperseded: false, documentClassification: revision.documentClassification });
+    const today = new Date();
+    const day = today.toISOString().slice(0, 10);
+    const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
+    const statusKey = overlay.label.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
+    const copyKey = `${companyId}/derived/${projectId}/download-${revision.id}-${fingerprint}-${statusKey}-${day}.pdf`;
+    if ((await this.storage.getObjectSize(copyKey)) !== null) {
+      return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };
+    }
+    let original: Buffer;
+    try {
+      if (revision.storageKey) {
+        original = await this.storage.download(revision.storageKey);
+      } else {
+        const source = await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+        const res = await fetch(source.url);
+        if (!res.ok) throw new Error(`source responded ${res.status}`);
+        original = Buffer.from(await res.arrayBuffer());
+      }
+    } catch {
+      throw new ServiceUnavailableException('The drawing file could not be retrieved for download. Try again.');
+    }
+    if (original.subarray(0, 5).toString('latin1') !== '%PDF-') {
+      // Not a PDF: nothing to stamp. Same file the viewer would get.
+      return revision.storageKey
+        ? { url: await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision }
+        : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+    }
+    try {
+      const stamped = await buildStampedDownloadCopy(original, overlay, today);
+      await this.storage.upload(copyKey, stamped, 'application/pdf');
+    } catch {
+      throw new ServiceUnavailableException('The stamped copy of this drawing could not be prepared, so it is not downloaded. Try again.');
+    }
+    return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };
+  }
+
+  // Bulk download from the register: the CURRENT revision of each selected drawing, each exactly as a single
+  // "Download PDF" would hand it out (stamped copy, access audited per file), in one ZIP. The caller's role is
+  // checked by the controller. Limits keep one request from exhausting memory: at most BULK_DOWNLOAD_MAX_DRAWINGS
+  // drawings and BULK_DOWNLOAD_MAX_BYTES in total; anything left out is listed in NOT_INCLUDED.txt, never silently dropped.
+  async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[]): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
+    await assertProjectInCompany(this.db, companyId, projectId);
+    const unique = Array.from(new Set(ids));
+    if (unique.length === 0) throw new BadRequestException('Select at least one drawing.');
+    if (unique.length > BULK_DOWNLOAD_MAX_DRAWINGS) throw new BadRequestException(`Select at most ${BULK_DOWNLOAD_MAX_DRAWINGS} drawings per download.`);
+    const rows = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingNumber: string; revisionId: string | null; revisionNumber: string | null }[]>`
+      SELECT d.id, d.drawing_number, r.id AS revision_id, r.revision_number
+      FROM site_drawings d LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
+      WHERE d.project_id = ${projectId} AND d.id = ANY(${unique}::uuid[])
+    `);
+    const byId = new Map(rows.map(r => [r.id, r]));
+    const zip = new JSZip();
+    const skipped: string[] = [];
+    const usedNames = new Set<string>();
+    let total = 0;
+    for (const id of unique) {
+      const row = byId.get(id);
+      if (!row) { skipped.push(`${id}: drawing not found in this project`); continue; }
+      const label = `${row.drawingNumber}${row.revisionNumber ? ` Rev ${row.revisionNumber}` : ''}`;
+      if (!row.revisionId) { skipped.push(`${label}: no revision on file`); continue; }
+      try {
+        const { url } = await this.getAuthorizedDownloadUrl(companyId, projectId, userId, row.revisionId, 'download');
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`storage responded ${res.status}`);
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (total + bytes.length > BULK_DOWNLOAD_MAX_BYTES) { skipped.push(`${label}: skipped, the download would exceed ${Math.round(BULK_DOWNLOAD_MAX_BYTES / 1024 / 1024)} MB. Download it on its own.`); continue; }
+        total += bytes.length;
+        const base = `${row.drawingNumber}${row.revisionNumber ? `_Rev-${row.revisionNumber}` : ''}`.replace(/[^A-Za-z0-9._ -]+/g, '_');
+        let name = `${base}.pdf`;
+        for (let n = 2; usedNames.has(name.toLowerCase()); n += 1) name = `${base} (${n}).pdf`;
+        usedNames.add(name.toLowerCase());
+        zip.file(name, bytes);
+      } catch (err) {
+        skipped.push(`${label}: ${err instanceof ForbiddenException || err instanceof NotFoundException ? (err as Error).message : 'could not be prepared, try again'}`);
+      }
+    }
+    const included = Object.keys(zip.files).length;
+    if (skipped.length) zip.file('NOT_INCLUDED.txt', `These selected drawings are not in this ZIP:\r\n\r\n${skipped.join('\r\n')}\r\n`);
+    if (included === 0 && skipped.length) throw new BadRequestException(`Nothing could be downloaded: ${skipped.join('; ')}`);
+    // PDFs are already compressed: store them as they are.
+    const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
+    const stamp = new Date().toISOString().slice(0, 10);
+    return { buffer, filename: `drawings_${stamp}.zip`, included, skipped: skipped.length };
   }
 
   // The "not stored locally" branch above: resolves the revision's own
@@ -812,7 +929,7 @@ export class SiteDrawingsService {
   // second full client-side scan of whatever page happens to be loaded.
   async getDashboardStats(companyId: string, projectId: string): Promise<{
     total: number; currentAuthorized: number; superseded: number; underReview: number;
-    newlyReceived: number; requiringAttention: number; recentRevisionActivity: number;
+    newlyReceived: number; requiringAttention: number; recentRevisionActivity: number; pendingReview: number;
   }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
@@ -830,8 +947,19 @@ export class SiteDrawingsService {
         SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions
         WHERE project_id = ${projectId} AND created_at > now() - interval '7 days'
       `;
+      // Revisions waiting in the Review Queue (a value to check, or a
+      // conflict such as two different files for one revision) need a
+      // person, so they count as requiring attention too (user test 19 Dec
+      // 2026: one conflict in the queue, 0 requiring attention here).
+      const [{ pendingReview }] = await sql<{ pendingReview: string }[]>`
+        SELECT count(*) AS "pendingReview" FROM site_drawing_revisions
+        WHERE project_id = ${projectId} AND extraction_status IN ('NEEDS_REVIEW', 'CONFLICT')
+      `;
       return {
-        ...counts, recentRevisionActivity: Number(recentRevisionActivity),
+        ...counts,
+        requiringAttention: counts.requiringAttention + Number(pendingReview),
+        pendingReview: Number(pendingReview),
+        recentRevisionActivity: Number(recentRevisionActivity),
       };
     });
   }
@@ -872,9 +1000,22 @@ export class SiteDrawingsService {
   // An operational message for ONE person (for example the user who ran an import), not a project broadcast.
   async notifyUser(
     companyId: string, projectId: string, userId: string,
-    input: { type: string; title: string; resourceType: string; resourceId: string; priority?: NotificationPriority },
+    input: { type: string; title: string; resourceType: string; resourceId: string; priority?: NotificationPriority; oncePerResource?: boolean },
   ): Promise<void> {
-    await this.notifications.create(companyId, { ...input, category: 'drawing', userId, projectId });
+    const { oncePerResource, ...notification } = input;
+    // oncePerResource: a retried background job (the import runs up to 3
+    // attempts) must not tell the same person the same thing twice (user
+    // test 19 Dec 2026: one import email delivered twice).
+    if (oncePerResource) {
+      const [already] = await this.db.withTenant(companyId, sql => sql`
+        SELECT 1 FROM notifications
+        WHERE company_id = ${companyId} AND user_id = ${userId}
+          AND type = ${notification.type} AND resource_id = ${notification.resourceId}
+        LIMIT 1
+      `);
+      if (already) return;
+    }
+    await this.notifications.create(companyId, { ...notification, category: 'drawing', userId, projectId });
   }
 
   // ── Per-drawing "Notify me" toggle (watchers) ───────────────────────────
@@ -923,6 +1064,7 @@ interface SiteDrawingRow {
   sourceProvider: SiteDrawing['sourceProvider']; sourceFileId: string; sourceWebUrl: string | null;
   currentRevisionId: string | null; currentWorkflowStatus: SiteDrawingWorkflowStatus; currentIsSuperseded: boolean;
   createdBy: string | null; createdAt: string; updatedAt: string;
+  createdByName?: string | null; // only on rows loaded for the register list
 }
 
 interface SiteDrawingRevisionRow {
@@ -962,6 +1104,9 @@ interface SiteDrawingOrgMappingRow {
   role: SiteDrawingOrgMappingRole; createdBy: string; createdAt: string;
 }
 
+const BULK_DOWNLOAD_MAX_DRAWINGS = 25;
+const BULK_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024;
+
 function toOrgMapping(row: SiteDrawingOrgMappingRow): SiteDrawingOrgMapping {
   return {
     id: row.id, companyId: row.companyId, projectId: row.projectId, pattern: row.pattern,
@@ -976,8 +1121,8 @@ function toResolution(r: ResolutionResult): SiteDrawingResolution {
 function toSiteDrawing(row: SiteDrawingRow): SiteDrawing {
   return {
     id: row.id, companyId: row.companyId, projectId: row.projectId, drawingNumber: row.drawingNumber,
-    drawingTitle: row.drawingTitle, discipline: row.discipline ?? undefined, buildingOrZone: row.buildingOrZone ?? undefined,
-    floorOrLevel: row.floorOrLevel ?? undefined, originator: row.originator ?? undefined,
+    drawingTitle: row.drawingTitle, discipline: row.discipline ?? parseDisciplineFromDrawingNumber(row.drawingNumber), buildingOrZone: row.buildingOrZone ?? undefined,
+    floorOrLevel: row.floorOrLevel ?? undefined, originator: row.originator ?? row.createdByName ?? undefined,
     responsibleSubcontractor: row.responsibleSubcontractor ?? undefined,
     sourceProvider: row.sourceProvider, sourceFileId: row.sourceFileId,
     sourceWebUrl: row.sourceWebUrl ?? undefined, currentRevisionId: row.currentRevisionId ?? undefined,

@@ -4,6 +4,7 @@ import { ProgressBar } from './FileRow';
 import { formatBytes } from '../../lib/format';
 import { deleteMyShare, listMyShares, type StoredShareRow, type StoredUsage } from '../../lib/share/stored';
 import { apiErrorMessage } from '../../lib/api/client';
+import { confirmDialog } from '../../store/confirm.store';
 import { savedLinks } from '../../lib/share/saved-links';
 
 export function MyShares({ refreshKey }: { refreshKey: number }) {
@@ -28,6 +29,7 @@ export function MyShares({ refreshKey }: { refreshKey: number }) {
   useEffect(() => { void load(); }, [load, refreshKey]);
 
   async function remove(id: string) {
+    if (!(await confirmDialog({ message: 'Delete this share? Anyone with its link will no longer be able to download the files.' }))) return;
     setDeleting(id);
     try {
       await deleteMyShare(id);
@@ -72,6 +74,12 @@ export function MyShares({ refreshKey }: { refreshKey: number }) {
                 </span>
                 {link && s.status === 'ready' && (
                   <Button variant="secondary" onClick={() => void copy(s.id, link)}>{copied === s.id ? 'Copied' : 'Copy link'}</Button>
+                )}
+                {/* The link carries the decryption key, which never leaves the
+                    browser that made the share; say so instead of showing
+                    nothing (user test 19 Dec 2026). */}
+                {!link && s.status === 'ready' && (
+                  <span className="text-xs text-ink-500">Link available only on the device that made this share</span>
                 )}
                 <Button variant="ghost" loading={deleting === s.id} onClick={() => void remove(s.id)}>Delete</Button>
               </li>

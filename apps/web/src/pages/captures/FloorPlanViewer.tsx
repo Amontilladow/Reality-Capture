@@ -8,7 +8,9 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { DrawingViewer } from '../../components/drawing/DrawingViewer';
 import { DrawingUploadModal } from '../../components/drawing/DrawingUploadModal';
 import { PinPanel } from '../../components/drawing/PinPanel';
-import { listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDeleteDrawings, type Drawing, type Pin } from '../../lib/api/drawings.api';
+import {
+  listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDeleteDrawings, type Drawing, type Pin,
+} from '../../lib/api/drawings.api';
 import { getHierarchy, updateLocation, getMembers } from '../../lib/api/projects.api';
 import { Input, SelectField } from '../../components/ui/Field';
 import { HelpLink } from '../../components/help/HelpLink';
@@ -17,6 +19,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
+import { PageTabs, issueTabs } from '../../components/layout/PageTabs';
 
 export default function FloorPlanViewer() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -214,6 +217,7 @@ export default function FloorPlanViewer() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Issues" tabs={issueTabs(projectId ?? '')} />}
         eyebrow="Project"
         title="Floor plans"
         actions={

@@ -24,6 +24,7 @@ import type { PaginationQuery, QaqcRecordType } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { numericCounts } from '../../common/numeric-counts';
 
 
 // NCR/SOR and WIR/MIR run the two-step close with the issuer/responder
@@ -516,7 +517,7 @@ export class QaqcService {
       FROM qaqc_records
       WHERE project_id = ${projectId} AND company_id = ${companyId}
     `);
-    return summary;
+    return numericCounts(summary);
   }
 
   async getKpiBreakdown(companyId: string, projectId: string) {

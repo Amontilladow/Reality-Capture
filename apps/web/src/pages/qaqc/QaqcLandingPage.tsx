@@ -48,7 +48,7 @@ export default function QaqcLandingPage() {
     <>
       <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title="QAQC" />
 
-      <div className="p-6 max-w-4xl mx-auto">
+      <div className="p-4 sm:p-6 max-w-4xl mx-auto">
         <p className="text-sm text-ink-500 mb-6">
           Non-Conformance, Site Observation, Work Inspection, and Material Inspection records: restricted-issuer, risk-linked quality records.
         </p>
@@ -64,8 +64,9 @@ export default function QaqcLandingPage() {
                 className="panel tick-frame p-6 text-left hover:border-blueprint/50 transition-colors"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-base font-semibold">{QAQC_RECORD_TYPE_SHORT_LABELS[recordType]}</h3>
-                  <span className="badge bg-danger/15 text-danger">{open} open</span>
+                  <h3 className="text-base font-bold">{QAQC_RECORD_TYPE_SHORT_LABELS[recordType]}</h3>
+                  {/* Red only when something is open (user test 19 Dec 2026: "0 open" in alarm red). */}
+                  <span className={`badge ${Number(open) > 0 ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>{open} open</span>
                 </div>
                 <p className="text-xs text-ink-400 font-medium mb-2">{QAQC_RECORD_TYPE_LABELS[recordType]}</p>
                 <p className="text-sm text-ink-500 mb-4">{RECORD_TYPE_DESCRIPTION[recordType]}</p>

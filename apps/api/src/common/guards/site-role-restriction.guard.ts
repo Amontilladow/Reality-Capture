@@ -49,6 +49,14 @@ const ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-
 // issues and snag-items stay writable, as the matrix allows.
 const COMPANY_ROLE_ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items)(\/|$)`);
 
+// Correcting a drawing's register details (PATCH .../site-drawings/:id and nothing deeper). Owner decision: the
+// Construction Team may do this; the controller itself still checks the caller's role.
+const DRAWING_DETAILS_EDIT_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/site-drawings\/[^/]+\/?$/;
+
+// Bulk PDF download (POST .../site-drawings/bulk-download): a read in practice, POST only because it carries a list
+// of ids. The controller checks the caller's role.
+const DRAWING_BULK_DOWNLOAD_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/site-drawings\/bulk-download\/?$/;
+
 // The caller's own personal workspace (WorkspaceController: personal tasks,
 // reminders, saved items, dashboard preferences). Those routes only ever
 // read or write the authenticated user's own rows and touch no project
@@ -84,6 +92,8 @@ export class SiteRoleRestrictionGuard implements CanActivate {
     const isCompanyRoleRestricted = SITE_RESTRICTED_COMPANY_ROLES.includes(user.companyRole);
     const allowedPattern = isCompanyRoleRestricted ? COMPANY_ROLE_ALLOWED_PATH_PATTERN : ALLOWED_PATH_PATTERN;
     if (allowedPattern.test(path)) return true;
+    if (isCompanyRoleRestricted && request.method === 'PATCH' && DRAWING_DETAILS_EDIT_PATH_PATTERN.test(path)) return true;
+    if (isCompanyRoleRestricted && request.method === 'POST' && DRAWING_BULK_DOWNLOAD_PATH_PATTERN.test(path)) return true;
 
     throw new ForbiddenException({
       code: 'SITE_ROLE_RESTRICTED',

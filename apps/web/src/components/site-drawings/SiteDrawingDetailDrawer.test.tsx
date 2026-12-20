@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SiteDrawingDetailDrawer } from './SiteDrawingDetailDrawer';
+import { useAuthStore } from '../../store/auth.store';
 
 // Revision lifecycle (Current / Superseded), consultant workflow status and construction classification are three
 // separate things on screen; a superseded revision is view-only and unmistakably marked.
@@ -79,5 +80,20 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
     await userEvent.click(within(await screen.findByTestId('revision-row-01')).getByRole('button', { name: 'View' }));
     await screen.findByTestId('pdf-viewer');
     expect(screen.queryByTestId('superseded-view-banner')).not.toBeInTheDocument();
+  });
+
+  describe('Download PDF button (current revision only)', () => {
+    const asRole = (companyRole: string) => useAuthStore.setState({ user: { id: 'u1', companyId: 'c', companyRole } as never });
+    it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer'])('is offered to %s', async (role) => {
+      asRole(role);
+      renderIt();
+      expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    });
+    it.each(['bim_coordinator', 'qa_qc_manager', 'client_representative'])('is not offered to %s', async (role) => {
+      asRole(role);
+      renderIt();
+      await screen.findByRole('button', { name: 'Revision history' });
+      expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
+    });
   });
 });

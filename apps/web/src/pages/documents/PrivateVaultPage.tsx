@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { showToast } from '../../store/toast.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Modal } from '../../components/ui/Modal';
@@ -6,6 +7,8 @@ import { Listbox } from '../../components/ui/Listbox';
 import { NamePrompt } from '../../components/ui/NamePrompt';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
+import { Menu } from '../../components/ui/Menu';
+import { RegisterList, RegisterRow, registerDate } from '../../components/ui/Register';
 import {
   browseVault, createVaultFolder, deleteVaultFile, deleteVaultFolder, downloadVaultFile, getVaultAudit, getVaultFileUrl, getVaultUsage,
   listVaultFolders, updateVaultFile, updateVaultFolder, uploadVaultFile, type VaultFile, type VaultFolder,
@@ -34,7 +37,14 @@ export default function PrivateVaultPage() {
   const browse = useQuery({ queryKey: ['vault', 'browse', folderId], queryFn: () => browseVault(folderId) });
   const audit = useQuery({ queryKey: ['vault', 'audit'], queryFn: getVaultAudit, enabled: showAudit });
   const refresh = () => qc.invalidateQueries({ queryKey: ['vault'] });
-  const act = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onSuccess: refresh, onError: (e) => setError(apiErrorMessage(e)) });
+  // done: an optional message once the change has landed. The list can take
+  // a few seconds to show it, so the person is told straight away (user test
+  // 19 Dec 2026: no sign a folder was made or deleted).
+  const act = useMutation({
+    mutationFn: ({ run }: { run: () => Promise<unknown>; done?: string }) => run(),
+    onSuccess: (_r, v) => { refresh(); if (v.done) showToast(v.done, 'success'); },
+    onError: (e) => setError(apiErrorMessage(e)),
+  });
 
   async function uploadAll(files: FileList | null) {
     if (!files) return;
@@ -48,14 +58,14 @@ export default function PrivateVaultPage() {
     if (fileInput.current) fileInput.current.value = '';
     void refresh();
   }
-  const newFolder = () => setPrompt({ title: 'New folder', label: 'Folder name', confirmLabel: 'Create', run: (name) => act.mutate(() => createVaultFolder(name, folderId)) });
-  const renameFile = (f: VaultFile) => setPrompt({ title: 'Rename file', label: 'File name', initial: f.name, run: (name) => name !== f.name && act.mutate(() => updateVaultFile(f.id, { name })) });
-  const renameFolder = (f: VaultFolder) => setPrompt({ title: 'Rename folder', label: 'Folder name', initial: f.name, run: (name) => name !== f.name && act.mutate(() => updateVaultFolder(f.id, { name })) });
+  const newFolder = () => setPrompt({ title: 'New folder', label: 'Folder name', confirmLabel: 'Create', run: (name) => act.mutate({ run: () => createVaultFolder(name, folderId), done: `Folder "${name}" created` }) });
+  const renameFile = (f: VaultFile) => setPrompt({ title: 'Rename file', label: 'File name', initial: f.name, run: (name) => name !== f.name && act.mutate({ run: () => updateVaultFile(f.id, { name }), done: 'File renamed' }) });
+  const renameFolder = (f: VaultFolder) => setPrompt({ title: 'Rename folder', label: 'Folder name', initial: f.name, run: (name) => name !== f.name && act.mutate({ run: () => updateVaultFolder(f.id, { name }), done: 'Folder renamed' }) });
   async function removeFile(f: VaultFile) {
-    if (await confirmDialog({ message: `Delete "${f.name}"? The file is permanently removed from storage.`, tone: 'danger' })) act.mutate(() => deleteVaultFile(f.id));
+    if (await confirmDialog({ message: `Delete "${f.name}"? The file is permanently removed from storage.`, tone: 'danger' })) act.mutate({ run: () => deleteVaultFile(f.id), done: `"${f.name}" deleted` });
   }
   async function removeFolder(f: VaultFolder) {
-    if (await confirmDialog({ message: `Delete the folder "${f.name}"? It must be empty.`, tone: 'danger' })) act.mutate(() => deleteVaultFolder(f.id));
+    if (await confirmDialog({ message: `Delete the folder "${f.name}"? It must be empty.`, tone: 'danger' })) act.mutate({ run: () => deleteVaultFolder(f.id), done: `Folder "${f.name}" deleted` });
   }
 
   const u = usage.data;
@@ -76,7 +86,7 @@ export default function PrivateVaultPage() {
           </>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {error && <p className="field-error" role="alert">{error}</p>}
         {u && (
           <div className="panel tick-frame p-4 space-y-2">
@@ -102,7 +112,51 @@ export default function PrivateVaultPage() {
         {data && data.folders.length === 0 && data.files.length === 0 && <div className="tick-frame panel p-12 text-center text-sm text-ink-500">This folder is empty. Upload files or create a folder.</div>}
 
         {data && (data.folders.length > 0 || data.files.length > 0) && (
-          <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
+          <>
+          <div className="md:hidden">
+            <RegisterList label="Vault">
+              {data.folders.map((f) => (
+                <RegisterRow
+                  key={f.id}
+                  code="DIR" codeLabel="Folder" tone="neutral"
+                  number={`${f.fileCount} file${f.fileCount === 1 ? '' : 's'}`} title={f.name}
+                  meta={{ bottom: registerDate(f.createdAt) }}
+                  onOpen={() => setFolderId(f.id)}
+                  trailing={<Menu label={`Actions for ${f.name}`} buttonClassName="btn-ghost !px-2" buttonContent={<span aria-hidden="true">⋯</span>} sections={[{ items: [
+                    { label: 'Rename', onSelect: () => renameFolder(f) },
+                    { label: 'Delete', danger: true, onSelect: () => void removeFolder(f) },
+                  ] }]} />}
+                />
+              ))}
+              {data.files.map((f) => {
+                const kind = f.originalFilename.includes('.') ? f.originalFilename.split('.').pop()!.toUpperCase() : 'FILE';
+                const viewable = detectFileKind({ filename: f.originalFilename, mimeType: f.mimeType }) !== 'unsupported';
+                const view = () => setViewing({
+                  filename: f.originalFilename,
+                  mimeType: f.mimeType,
+                  getUrl: async () => (await getVaultFileUrl(f.id)).url,
+                  onDownload: () => act.mutate({ run: () => downloadVaultFile(f.id) }),
+                });
+                return (
+                  <RegisterRow
+                    key={f.id}
+                    code={kind} codeLabel={`${kind} file`} tone="info"
+                    number={f.originalFilename} title={f.name}
+                    meta={{ top: formatBytes(f.sizeBytes), bottom: registerDate(f.createdAt) }}
+                    onOpen={() => (viewable ? view() : act.mutate({ run: () => downloadVaultFile(f.id) }))}
+                    trailing={<Menu label={`Actions for ${f.name}`} buttonClassName="btn-ghost !px-2" buttonContent={<span aria-hidden="true">⋯</span>} sections={[{ items: [
+                      ...(viewable ? [{ label: 'View', onSelect: view }] : []),
+                      { label: 'Download', onSelect: () => act.mutate({ run: () => downloadVaultFile(f.id) }) },
+                      { label: 'Rename', onSelect: () => renameFile(f) },
+                      { label: 'Move', onSelect: () => setMoving(f) },
+                      { label: 'Delete', danger: true, onSelect: () => void removeFile(f) },
+                    ] }]} />}
+                  />
+                );
+              })}
+            </RegisterList>
+          </div>
+          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-500 border-b border-base-600">
                 <th className="px-4 py-2 font-medium">Name</th><th className="px-4 py-2 font-medium">Size</th><th className="px-4 py-2 font-medium">Added</th><th className="px-4 py-2 font-medium" />
@@ -130,10 +184,10 @@ export default function PrivateVaultPage() {
                           filename: f.originalFilename,
                           mimeType: f.mimeType,
                           getUrl: async () => (await getVaultFileUrl(f.id)).url,
-                          onDownload: () => act.mutate(() => downloadVaultFile(f.id)),
+                          onDownload: () => act.mutate({ run: () => downloadVaultFile(f.id) }),
                         })}>View</button>
                       )}
-                      <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate(() => downloadVaultFile(f.id))}>Download</button>
+                      <button className="btn-ghost !px-2 !py-2" onClick={() => act.mutate({ run: () => downloadVaultFile(f.id) })}>Download</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => renameFile(f)}>Rename</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => setMoving(f)}>Move</button>
                       <button className="btn-ghost !px-2 !py-2" onClick={() => void removeFile(f)}>Delete</button>
@@ -143,6 +197,7 @@ export default function PrivateVaultPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <div>
@@ -156,7 +211,7 @@ export default function PrivateVaultPage() {
         </div>
       </div>
       {prompt && <NamePrompt title={prompt.title} label={prompt.label} initial={prompt.initial} confirmLabel={prompt.confirmLabel} onSubmit={prompt.run} onClose={() => setPrompt(null)} />}
-      {moving && <MoveModal file={moving} onClose={() => setMoving(null)} onMove={(to) => { act.mutate(() => updateVaultFile(moving.id, { folderId: to })); setMoving(null); }} />}
+      {moving && <MoveModal file={moving} onClose={() => setMoving(null)} onMove={(to) => { act.mutate({ run: () => updateVaultFile(moving.id, { folderId: to }), done: 'File moved' }); setMoving(null); }} />}
       <FileViewerModal source={viewing} onClose={() => setViewing(null)} />
     </>
   );

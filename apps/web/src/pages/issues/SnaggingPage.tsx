@@ -12,8 +12,10 @@ import { SnagItemFormModal } from '../../components/snagging/SnagItemFormModal';
 import { SnagDetail } from '../../components/snagging/SnagDetail';
 import { listSnagItems, getSnagSummary, bulkDeleteSnagItems, type SnagListItem } from '../../lib/api/snagging.api';
 import { getProject, getMembers, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
+import { RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { FilterTabs } from '../../components/layout/PageTabs';
 import {
-  SNAG_STATUSES, SNAG_STATUS_LABELS,
+  SNAG_STATUS_LABELS,
   SNAG_PRIORITY_LABELS, isSnagOverdue, formatDate,
 } from '../../lib/constants/snagging-constants';
 import { SNAG_STATUS_TONE, SNAG_PRIORITY_TONE } from '../../lib/status-tone';
@@ -25,7 +27,9 @@ export default function SnaggingPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState('');
+  // Opens on the snags that still need work (user test 19 Dec 2026: the
+  // same Open, Fixed, Verified tabs as Issues, so both lists work alike).
+  const [status, setStatus] = useState<'open' | 'fixed' | 'verified' | ''>('open');
   const [createOpen, setCreateOpen] = useState(false);
   const [editSnag, setEditSnag] = useState<SnagListItem | null>(null);
   const [viewSnagId, setViewSnagId] = useState<string | null>(searchParams.get('snagId'));
@@ -184,6 +188,19 @@ export default function SnaggingPage() {
       <PageHeader
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Snagging"
+        tabs={
+          <FilterTabs
+            label="Snag status"
+            value={status}
+            onChange={setStatus}
+            tabs={[
+              { value: 'open', label: 'Open', count: summaryQuery.data?.open },
+              { value: 'fixed', label: 'Fixed', count: summaryQuery.data?.fixed },
+              { value: 'verified', label: 'Verified', count: summaryQuery.data?.verified },
+              { value: '', label: 'All', count: summaryQuery.data?.total },
+            ]}
+          />
+        }
         actions={
           <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
             New snag item
@@ -191,7 +208,7 @@ export default function SnaggingPage() {
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-4 flex-wrap">
           <Listbox aria-label="Building"
             className="field-input w-auto"
@@ -212,12 +229,6 @@ export default function SnaggingPage() {
             <option value="">{buildingFilter ? 'All levels' : 'Pick a building first'}</option>
             {levelOptionsForFilter.map((l) => (
               <option key={l.id} value={l.id}>{l.name}</option>
-            ))}
-          </Listbox>
-          <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
-            {SNAG_STATUSES.map((s) => (
-              <option key={s} value={s}>{SNAG_STATUS_LABELS[s]}</option>
             ))}
           </Listbox>
 
@@ -321,7 +332,34 @@ function SnagTable({
   onToggleSelect: (id: string) => void;
 }) {
   return (
-    <table className="w-full text-sm">
+    <>
+    {/* Phones: one dense register row per snag (status code, number, title,
+        due date), with the level as a small heading between groups. */}
+    <ul aria-label="Snag items" className="md:hidden divide-y divide-base-700/60">
+      {levelGroups.map((group) => (
+        <Fragment key={group.level?.id ?? '__no-level__'}>
+          {!hideLevelHeader && (
+            <li className="px-4 py-2 text-xs font-medium text-ink-500 bg-base-800/40">{group.level?.name ?? 'No level'}</li>
+          )}
+          {group.snags.map((s) => {
+            const overdue = isSnagOverdue(s.dueDate, s.status);
+            const label = SNAG_STATUS_LABELS[s.status];
+            return (
+              <RegisterRow
+                key={s.id}
+                code={shortStatusCode(label)} codeLabel={label} tone={SNAG_STATUS_TONE[s.status]}
+                number={s.snagNumber ?? '—'} title={s.title}
+                meta={{ top: overdue ? 'Overdue' : s.dueDate ? `Due ${registerDate(s.dueDate)}` : undefined, bottom: s.trade ?? s.location ?? undefined }}
+                flagged={overdue}
+                onOpen={() => onRowClick(s.id)}
+                selection={{ checked: selectedIds.has(s.id), label: `Select ${s.snagNumber ?? s.title}`, onToggle: () => onToggleSelect(s.id) }}
+              />
+            );
+          })}
+        </Fragment>
+      ))}
+    </ul>
+    <table className="hidden md:table w-full text-sm">
       <thead>
         <tr className="text-left text-xs text-ink-500 border-b border-base-600">
           <th className="px-4 py-2 font-medium w-8"></th>
@@ -351,6 +389,7 @@ function SnagTable({
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 

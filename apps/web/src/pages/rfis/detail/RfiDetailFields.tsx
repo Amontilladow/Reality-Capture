@@ -130,7 +130,7 @@ export function StampPanel({
   return (
     <div className="tick-frame bg-base-900/60 border border-base-600 rounded px-4 py-2">
       <div className="text-xs text-blueprint mb-2 font-medium">{title}</div>
-      <div className="grid grid-cols-3 gap-4 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
         <div>
           <div className="text-ink-500">Uploaded by</div>
           <div className="text-ink-100">{uploadedBy ?? '—'}</div>

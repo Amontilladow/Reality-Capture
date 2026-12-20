@@ -3,6 +3,7 @@ import { DatabaseService } from '../../database/database.service';
 import { CredentialEncryptionService } from '../../common/crypto/credential-encryption.service';
 import { ProviderFactory } from '../ai/providers/provider.factory';
 import type { AIProvider } from '../ai/providers/ai-provider.interface';
+import { describeAiProviderError } from '../ai/providers/provider-errors';
 import type { ConnectAiProviderDto, ByoAiProvider } from './dto/connect-ai-provider.dto';
 
 export interface AiConnectionStatus {
@@ -63,7 +64,10 @@ export class AiConnectionsService {
     const provider = this.providerFactory.buildFromCredentials(dto.provider, dto.model, dto.apiKey, dto.baseUrl);
     const validation = await provider.validateConnection();
     if (!validation.ok) {
-      throw new BadRequestException(`Could not connect: ${validation.error ?? 'the provider rejected these credentials.'}`);
+      const info = describeAiProviderError(validation.error ?? '', 'byo', dto.provider);
+      throw new BadRequestException(info.kind === 'unavailable'
+        ? `Could not connect: ${validation.error ?? 'the provider rejected these credentials.'}`
+        : `Could not connect. ${info.message}`);
     }
 
     const encrypted = this.encryption.encrypt(dto.apiKey ?? '');
@@ -94,7 +98,11 @@ export class AiConnectionsService {
     if (!connection) throw new BadRequestException('No AI provider connected.');
 
     const provider = this.providerFactory.buildFromCredentials(connection.provider, connection.model, connection.apiKey, connection.baseUrl ?? undefined);
-    const result = await provider.validateConnection();
+    const raw = await provider.validateConnection();
+    // Stored and returned as one plain sentence (e.g. "has run out of
+    // credit ... top it up in ..."), never the provider's raw JSON, which
+    // the settings page used to print twice.
+    const result = raw.ok ? raw : { ok: false, error: describeAiProviderError(raw.error ?? 'Unknown error', 'byo', connection.provider).message };
 
     await this.db.withTenant(companyId, (sql) => sql`
       UPDATE user_ai_connections SET last_validated_at = NOW(), last_validation_error = ${result.ok ? null : (result.error ?? 'Unknown error')}, updated_at = NOW()
@@ -102,6 +110,17 @@ export class AiConnectionsService {
     `);
 
     return result;
+  }
+
+  // Called when a real AI request on this connection fails because the
+  // account is out of credit or the key was rejected, so the status shown
+  // in Settings reflects what actually happened instead of the last manual
+  // test (user test 19 Dec: "Connected" for 9 days while every call failed).
+  async recordFailure(companyId: string, userId: string, message: string): Promise<void> {
+    await this.db.withTenant(companyId, (sql) => sql`
+      UPDATE user_ai_connections SET last_validated_at = NOW(), last_validation_error = ${message}, updated_at = NOW()
+      WHERE user_id = ${userId} AND company_id = ${companyId}
+    `);
   }
 
   async disconnect(companyId: string, userId: string): Promise<void> {

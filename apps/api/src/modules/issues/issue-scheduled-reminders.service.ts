@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DatabaseService } from '../../database/database.service';
+import { ISSUE_FINAL_STATUSES } from '@engineeringos/types';
 import { NotificationsService } from '../notifications/notifications.service';
 
 // Fires issue_reminders rows (migration 048) whose scheduled_for has
@@ -35,7 +36,7 @@ export class IssueScheduledRemindersService {
     }
   }
 
-  async fireDueReminders(): Promise<{ checked: number; fired: number }> {
+  async fireDueReminders(): Promise<{ checked: number; fired: number; cancelled: number }> {
     const due = await this.db.withSystemBypass(sql => sql`
       SELECT id, company_id, project_id, issue_id, sent_by, sent_to, message
       FROM issue_reminders
@@ -43,13 +44,21 @@ export class IssueScheduledRemindersService {
     `);
 
     let fired = 0;
+    let cancelled = 0;
     for (const reminder of due) {
       const companyId = reminder.companyId as string;
       const issueId = reminder.issueId as string | null;
       const issue = await this.db.withTenant(companyId, async (sql) => {
         const [row] = issueId
-          ? await sql`SELECT issue_number, title FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`
+          ? await sql`SELECT issue_number, title, status FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`
           : [undefined];
+        // A reminder scheduled before the issue was finished must never fire
+        // afterwards (owner's rule: a closed issue does not come back).
+        // Cancelled the same way a person cancels one: the pending row goes.
+        if (row && ISSUE_FINAL_STATUSES.includes(row.status as never)) {
+          await sql`DELETE FROM issue_reminders WHERE id = ${reminder.id} AND company_id = ${companyId} AND sent_at IS NULL`;
+          return null;
+        }
         await sql`UPDATE issue_reminders SET sent_at = NOW() WHERE id = ${reminder.id} AND company_id = ${companyId}`;
         if (issueId) {
           await sql`
@@ -59,6 +68,10 @@ export class IssueScheduledRemindersService {
         }
         return row;
       });
+      if (issue === null) {
+        cancelled++;
+        continue;
+      }
 
       if (reminder.sentTo) {
         await this.notifications.create(companyId, {
@@ -78,6 +91,6 @@ export class IssueScheduledRemindersService {
       fired++;
     }
 
-    return { checked: due.length, fired };
+    return { checked: due.length, fired, cancelled };
   }
 }

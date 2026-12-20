@@ -224,21 +224,21 @@ export default function BimViewerPage() {
             <button
               type="button"
               onClick={() => setSidebarTab('tree')}
-              className={`flex-1 px-4 py-2 ${sidebarTab === 'tree' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}
+              className={`flex-1 px-4 py-2 ${sidebarTab === 'tree' ? 'border-b-2 border-blueprint text-blueprint font-semibold' : 'border-b-2 border-transparent text-ink-500 hover:text-ink-100'}`}
             >
               Spatial tree
             </button>
             <button
               type="button"
               onClick={() => setSidebarTab('list')}
-              className={`flex-1 px-4 py-2 ${sidebarTab === 'list' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}
+              className={`flex-1 px-4 py-2 ${sidebarTab === 'list' ? 'border-b-2 border-blueprint text-blueprint font-semibold' : 'border-b-2 border-transparent text-ink-500 hover:text-ink-100'}`}
             >
               All elements
             </button>
             <button
               type="button"
               onClick={() => setSidebarTab('progress')}
-              className={`flex-1 px-4 py-2 ${sidebarTab === 'progress' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}
+              className={`flex-1 px-4 py-2 ${sidebarTab === 'progress' ? 'border-b-2 border-blueprint text-blueprint font-semibold' : 'border-b-2 border-transparent text-ink-500 hover:text-ink-100'}`}
             >
               Progress
             </button>

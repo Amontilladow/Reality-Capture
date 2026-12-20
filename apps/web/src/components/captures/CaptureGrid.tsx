@@ -216,7 +216,7 @@ export function CaptureGrid({
           {groupByLocationId(captures).map((group) => (
             <section key={group.key}>
               <div className="flex items-baseline gap-2 mb-4">
-                <h3 className="text-sm font-medium">{group.locationName}</h3>
+                <h3 className="text-sm font-semibold">{group.locationName}</h3>
                 <span className="text-xs text-ink-500">
                   {group.captures.length} capture{group.captures.length === 1 ? '' : 's'} · {dateRangeLabel(group.captures)}
                 </span>

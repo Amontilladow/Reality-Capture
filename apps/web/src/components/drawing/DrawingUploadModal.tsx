@@ -71,7 +71,7 @@ export function DrawingUploadModal({
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
-            isDragActive ? 'border-signal bg-signal/5' : 'border-base-600 hover:border-base-500'
+            isDragActive ? 'border-blueprint bg-blueprint/5' : 'border-base-600 hover:border-base-500'
           }`}
         >
           <input {...getInputProps()} />
@@ -92,7 +92,7 @@ export function DrawingUploadModal({
 
         <BuildingLevelRoomPicker projectId={projectId} hierarchy={hierarchy} value={place} onChange={setPlace} />
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="field-label" htmlFor="drawingType">Drawing type</label>
             <input

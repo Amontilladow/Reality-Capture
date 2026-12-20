@@ -37,13 +37,14 @@ export default function SavedItemsPage() {
             <h2 className="px-6 pt-6 pb-2 text-eyebrow font-medium uppercase text-ink-500">{group}</h2>
             <ul>
               {list.map((s) => {
-                const href = recordHref(s.itemType, s.projectId, s.itemId, s.recordType);
+                const href = s.missing ? null : recordHref(s.itemType, s.projectId, s.itemId, s.recordType);
                 return (
                   <li key={s.id} className="flex items-center gap-4 px-6 py-4 border-t border-ink-100/10">
                     <span className="w-24 shrink-0 text-xs font-medium text-ink-500">{RECORD_LABEL[s.itemType]}</span>
                     <div className="min-w-0 flex-1">
                       {href ? <Link to={href} className="block text-sm font-medium text-ink-100 hover:text-blueprint truncate">{s.label}</Link>
-                        : <span className="block text-sm font-medium text-ink-100 truncate">{s.label}</span>}
+                        : <span className={`block text-sm font-medium truncate ${s.missing ? 'text-ink-500 line-through' : 'text-ink-100'}`}>{s.label}</span>}
+                      {s.missing && <span className="block text-xs text-warn">This record was deleted. You can remove it from your list.</span>}
                       <span className="block text-xs text-ink-500">Saved {new Date(s.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}{s.note ? ` · ${s.note}` : ''}</span>
                     </div>
                     <button type="button" onClick={() => remove.mutate(s)} className="text-xs font-medium text-ink-500 hover:text-danger">Remove</button>

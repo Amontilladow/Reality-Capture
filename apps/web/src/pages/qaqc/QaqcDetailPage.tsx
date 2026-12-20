@@ -126,7 +126,7 @@ export default function QaqcDetailPage() {
     return (
       <>
         <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title={shortLabel} />
-        <div className="p-6 text-sm text-ink-500">Loading…</div>
+        <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>
       </>
     );
   }
@@ -135,7 +135,7 @@ export default function QaqcDetailPage() {
     return (
       <>
         <PageHeader eyebrow={projectQuery.data?.name ?? 'Project'} title={shortLabel} />
-        <div className="p-6 text-sm text-danger">{shortLabel} not found.</div>
+        <div className="p-4 sm:p-6 text-sm text-danger">{shortLabel} not found.</div>
       </>
     );
   }
@@ -202,9 +202,9 @@ export default function QaqcDetailPage() {
         <div className="px-6 pt-4 text-xs text-danger">{apiErrorMessage(deleteRecordMutation.error)}</div>
       )}
 
-      <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
         <div>
-          <h2 className="text-lg font-semibold mb-2">{record.subject}</h2>
+          <h2 className="font-display text-xl font-bold tracking-tight text-ink-100 mb-4 max-w-3xl">{record.subject}</h2>
           <div className="flex items-center gap-2 flex-wrap">
             <StatusBadge tone={QAQC_STATUS_TONE[record.status]} label={QAQC_STATUS_LABELS[record.status]} />
             <StatusBadge tone={QAQC_PRIORITY_TONE[record.priority]} label={QAQC_PRIORITY_LABELS[record.priority]} />

@@ -325,10 +325,25 @@ d('Drawing identity and revision management (real database)', () => {
     it('offline download of a superseded revision is rejected', async () => {
       await expect(service.startOfflinePackage(companyId, userId, p, rev00)).rejects.toMatchObject({ status: 403 });
     });
-    it('the current revision still downloads normally and un-watermarked', async () => {
-      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+    it('the current revision still VIEWS as its original, un-watermarked file', async () => {
+      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view');
       expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
       expect(out.url).not.toContain('/derived/');
+    });
+    it('the current revision DOWNLOADS as a stamped copy (never superseded-watermarked)', async () => {
+      const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
+      const before = await mkPdf('REV 01 CONTENT');
+      objects.set(cur.storageKey, before); // the ingest fixture stored no real bytes for this one
+      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+      expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
+      expect(out.url).toContain('/derived/');
+      expect(out.url).toContain('download-');
+      const copyKey = [...objects.keys()].find((k) => k.includes('/derived/') && k.includes('download-'))!;
+      const copy = await PDFDocument.load(objects.get(copyKey)!);
+      expect(textOf(copy, 0)).toContain('REV 01 CONTENT'); // the drawing's own content is still there
+      expect(textOf(copy, 0)).toContain('UNDER REVIEW'); // plus the status stamp
+      expect(textOf(copy, 0)).toMatch(/DOWNLOADED \d{2} [A-Z]{3} \d{4}/);
+      expect(objects.get(cur.storageKey)!.equals(before)).toBe(true); // original untouched
     });
     it('access to a superseded revision from another project is a 404 (no cross-project leak)', async () => {
       const other = await newProject();

@@ -39,71 +39,63 @@
    bootstrap script, which normally beats this by setting the attribute
    before first paint). */
 :root {
-  /* Palette (light): the brand's Jet Black #0B0B0C, Smoke Grey #8A8D93 and
-     Cherry Red #C8102E, set on a near-white canvas with white panels. Dark
-     (below) is the default; this is the opt-in light version of the same
-     three colours, every text tone chosen to clear WCAG AA on canvas and
-     panel. */
-  --rc-base-950: 244 244 245; /* page background (canvas) */
-  --rc-base-900: 236 236 238; /* chrome bars / secondary surface / input fill */
+  /* Palette (light): the opt-in light version of the Direction 1 identity
+     (approved 20 Dec 2026). Deep Navy text on a cool near-white canvas with
+     white panels, M4OS Red for actions, and the brand gold taken a step
+     darker so it still reads as small text on white. Every text tone clears
+     WCAG AA on canvas and panel. Dark (below) is the default. */
+  --rc-base-950: 244 246 250; /* page background (canvas) */
+  --rc-base-900: 236 240 246; /* chrome bars / secondary surface / input fill */
   --rc-base-800: 255 255 255; /* panel surface */
-  --rc-base-700: 231 231 234; /* raised surface / hover (field) */
-  --rc-base-600: 205 206 210; /* borders (hairline) */
-  --rc-base-500: 222 223 226; /* muted borders / dividers (hairline-soft) */
+  --rc-base-700: 229 234 242; /* raised surface / hover (field) */
+  --rc-base-600: 204 212 225; /* borders (hairline) */
+  --rc-base-500: 221 227 237; /* muted borders / dividers (hairline-soft) */
 
-  --rc-ink-100: 11 11 12; /* primary text (off-black, never #000) */
-  --rc-ink-300: 58 60 66; /* secondary text */
-  --rc-ink-500: 96 99 106; /* muted / captions -- AA (5.6:1) on the canvas */
+  --rc-ink-100: 10 15 31; /* primary text: Deep Navy, never #000 */
+  --rc-ink-300: 51 64 92; /* secondary text */
+  --rc-ink-500: 84 100 124; /* muted / captions -- AA (5.6:1) on the canvas */
 
-  --rc-signal: 200 16 46; /* primary action fill: Cherry Red */
+  --rc-signal: 200 16 46; /* primary action fill: M4OS Red #C8102E */
   --rc-signal-hover: 168 12 38;
-  --rc-signal-muted: 96 99 106;
-  --rc-on-signal: 255 255 255; /* text on a signal fill (5.9:1 on Cherry Red) */
+  --rc-signal-muted: 84 100 124;
+  --rc-on-signal: 255 255 255; /* text on a signal fill (5.9:1 on the red) */
 
-  /* One accent across the platform: Cherry Red. "blueprint" (links,
-     active, info) and "teal" (data accent) share it, a step deeper so it
-     reads as small text on white; Smoke Grey ("sun", below) is the
-     secondary fill. */
-  --rc-blueprint: 176 14 40;
-  --rc-blueprint-hover: 140 10 30;
-  --rc-blueprint-muted: 252 232 235;
+  /* The interactive accent (links, active rows, info) and the data accent
+     ("teal") share the brand gold, deepened to a bronze that reads as small
+     text on white (5.3:1). Slate ("sun", below) is the quiet secondary fill. */
+  --rc-blueprint: 138 98 0;
+  --rc-blueprint-hover: 110 78 0;
+  --rc-blueprint-muted: 253 243 210;
 
   /* Status: green, amber and red keep their meaning (success, warning,
      critical). All clear 4.5:1 as badge text on their own 15% tint. */
-  --rc-ok: 22 120 60;
-  --rc-warn: 138 92 10;
-  --rc-danger: 185 28 28;
+  --rc-ok: 22 120 70;
+  --rc-warn: 156 82 0;
+  --rc-danger: 185 28 40;
   --rc-high: 170 64 20; /* "High" risk: rust, between the amber warning and critical red */
 
-  /* Teal keeps its role (data accent) with the shared red; "orange"
-     keeps its role (AI-generated content) as a graphite grey. */
-  --rc-teal: 176 14 40;
-  --rc-teal-hover: 140 10 30;
-  --rc-teal-muted: 252 232 235;
+  --rc-teal: 138 98 0;
+  --rc-teal-hover: 110 78 0;
+  --rc-teal-muted: 253 243 210;
 
-  --rc-orange: 58 60 66;
-  --rc-orange-hover: 11 11 12;
-  --rc-orange-muted: 236 236 238;
+  --rc-orange: 51 64 92;
+  --rc-orange-hover: 10 15 31;
+  --rc-orange-muted: 236 240 246;
 
-  --rc-grid-line: rgba(20, 20, 20, 0.04);
+  --rc-grid-line: rgba(10, 15, 31, 0.05);
 
-  /* Dashboard theme: the Smoke Grey fill accent ("sun"), the Jet Black
-     card ("noir"), and the two ends of the page gradient. */
-  --rc-focus: 200 16 46; /* Cherry Red ring */
+  --rc-focus: 176 126 0; /* gold ring, deep enough for 3:1 on white */
   /* Liquid-metal logo tones (LiquidLogo shader): brushed silver, matching
-     the silver R of the brand artwork. */
-  --rc-metal-hi: 240 240 244;
-  --rc-metal-lo: 110 112 118;
-  --rc-sun: 138 141 147; /* Smoke Grey: Jet Black text on it clears 6.4:1 */
-  --rc-noir: 11 11 12;
-  --rc-shadow: 11 11 12; /* shadow tint: Jet Black, never flat #000 */
+     the silver R of the brand emblem. */
+  --rc-metal-hi: 240 242 248;
+  --rc-metal-lo: 112 124 146;
+  --rc-sun: 132 152 176; /* Slate: Deep Navy text on it clears 6:1 */
+  --rc-noir: 10 15 31; /* the Deep Navy card */
+  --rc-shadow: 10 15 31; /* shadow tint: navy, never flat #000 */
   --rc-measure: 48ch; /* longest comfortable line of running text */
-  /* Curved glass sidebar (CurvedGlassPanel): the glass tint and its
-     strength, and the edge-light colour and strength. Light theme: near
-     opaque white glass with a dark hairline edge. */
   --rc-glass: 255 255 255;
   --rc-glass-a: 0.85;
-  --rc-edge: 11 11 12;
+  --rc-edge: 10 15 31;
   --rc-edge-a: 0.3;
 
   /* Display type sizes (tailwind text-3xl..7xl), continuing the scale
@@ -114,79 +106,78 @@
   --rc-fs-5xl: 2.5rem; /* 40px */
   --rc-fs-6xl: 3rem; /* 48px */
   --rc-fs-7xl: 3rem; /* 48px */
-  --rc-noir-hover: 40 40 44;
-  --rc-on-noir: 244 244 245;
-  --rc-dash-from: 250 250 251;
-  --rc-dash-to: 232 232 235;
+  --rc-noir-hover: 25 35 62;
+  --rc-on-noir: 244 246 250;
+  --rc-dash-from: 246 248 252;
+  --rc-dash-to: 232 237 245;
 
+  /* Tight radii suit a dense engineering tool: cards are 12px, not the old
+     24px bubble (the brief: no excessive rounded cards). */
   --rc-radius-sm: 6px;
   --rc-radius-md: 8px;
   --rc-radius-lg: 12px;
-  --rc-radius-card: 24px; /* cards and panels */
+  --rc-radius-card: 12px; /* cards and panels */
   --rc-stripe: 2px;     /* hatch line width */
   --rc-stripe-gap: 8px; /* hatch repeat */
   --rc-stripe-light: rgb(255 255 255 / 0.22); /* hatch lines on a dark field */
+
+  /* The brand gold itself, fixed in both themes for the emblem's world:
+     the wordmark's 4, hairline gold rules, the hero's one gold word. */
+  --rc-gold: 244 180 0;
+  --rc-gold-deep: 192 126 11;
+  color-scheme: light;
 }
 
-/* Palette (dark, the default): a Jet Black canvas, graphite raised
-   surfaces, near-white text with Smoke Grey for muted text, Cherry Red for
-   actions. A clear 4-step elevation ladder (950 -> 900 -> 800 -> 700,
-   darkest to lightest) keeps cards, sidebars and hover states the same
-   "fill + hairline" hierarchy the light theme uses. */
+/* Palette (dark, the default): Direction 1, "Futuristic Modern Bold".
+   A Deep Navy canvas (#0A0F1F) with blue-black chrome, near-white text with
+   Slate for muted text, M4OS Red for primary actions and the metallic gold
+   for the interactive accent. A clear 4-step elevation ladder
+   (950 -> 900 -> 800 -> 700, darkest to lightest) keeps cards, sidebars and
+   hover states the same "fill + hairline" hierarchy the light theme uses.
+   Gold is an accent, used sparingly: active rows, links, focus and the
+   wordmark; never a page fill. */
 :root[data-theme='dark'] {
+  color-scheme: dark; /* native scrollbars, pickers and form controls in the dark palette */
   --rc-on-signal: 255 255 255;
-  --rc-metal-hi: 240 240 244;
-  --rc-metal-lo: 110 112 118;
-  --rc-focus: 240 74 92; /* the lifted red, so the ring shows on black */
-  --rc-base-950: 11 11 12; /* page background (canvas) */
-  --rc-base-900: 17 17 19; /* chrome bars / secondary surface */
-  --rc-base-800: 24 24 27; /* panel surface (elevated cards) */
-  --rc-base-700: 33 33 37; /* raised surface / hover / selected */
-  --rc-base-600: 54 55 60; /* borders (hairline) */
-  --rc-base-500: 38 38 42; /* muted borders / dividers -- closer to panel fill than base-600, so it reads as softer, same relative relationship as the light theme's 500 vs 600 */
-
-  --rc-ink-100: 244 244 245; /* primary text */
-  --rc-ink-300: 200 202 206; /* secondary text */
-  --rc-ink-500: 138 141 147; /* muted / placeholder: Smoke Grey, 5.9:1 on the canvas */
-
-  --rc-signal: 200 16 46; /* primary action fill: Cherry Red, white text on it */
+  --rc-metal-hi: 240 242 248;
+  --rc-metal-lo: 112 124 146;
+  --rc-focus: 244 180 0; /* M4OS Gold ring */
+  --rc-base-950: 10 15 31; /* page background: Deep Navy #0A0F1F */
+  --rc-base-900: 13 19 38; /* chrome bars / sidebar / secondary surface (blue-black) */
+  --rc-base-800: 17 25 47; /* panel surface (elevated cards) */
+  --rc-base-700: 25 35 62; /* raised surface / hover / selected */
+  --rc-base-600: 42 55 86; /* borders (hairline) */
+  --rc-base-500: 30 41 70; /* muted borders / dividers */
+  --rc-ink-100: 244 246 250; /* primary text: White #F4F6FA */
+  --rc-ink-300: 196 205 220; /* secondary text: cool light grey */
+  --rc-ink-500: 132 152 176; /* muted / captions: Slate #8498B0, 6.6:1 on the canvas */
+  --rc-signal: 200 16 46; /* primary action fill: M4OS Red #C8102E */
   --rc-signal-hover: 222 30 62;
-  --rc-signal-muted: 138 141 147;
-
-  /* Cherry Red is too dark to read as small text on black (3.3:1), so the
-     text accent is a lifted red (5.5:1); fills keep Cherry Red itself. */
-  --rc-blueprint: 240 74 92;
-  --rc-blueprint-hover: 255 110 125;
-  --rc-blueprint-muted: 45 18 22;
-
-  /* Status tones lifted so they stay legible on black. */
-  --rc-ok: 74 222 128;
-  --rc-warn: 230 200 120;
-  --rc-danger: 255 120 130;
-  --rc-high: 255 160 110;
-
-  /* Data accent and AI tone, lifted for the dark surface. */
-  --rc-teal: 240 74 92;
-  --rc-teal-hover: 255 110 125;
-  --rc-teal-muted: 45 18 22;
-
-  --rc-orange: 200 202 206;
-  --rc-orange-hover: 244 244 245;
-  --rc-orange-muted: 33 33 37;
-
-  --rc-grid-line: rgba(255, 255, 255, 0.05);
-
-  --rc-sun: 138 141 147;
-  --rc-noir: 6 6 7;
-  --rc-shadow: 3 3 5; /* shadow tint: a cool near-black, never flat #000 */
-  /* Smoky glass over the dark canvas, with a bright white edge light. */
+  --rc-signal-muted: 132 152 176;
+  --rc-blueprint: 244 180 0; /* interactive accent: M4OS Gold #F4B400 */
+  --rc-blueprint-hover: 255 201 51;
+  --rc-blueprint-muted: 44 36 12;
+  --rc-ok: 74 200 132; /* controlled green */
+  --rc-warn: 255 166 77; /* amber, kept clear of the brand gold */
+  --rc-danger: 255 107 122;
+  --rc-high: 255 140 92;
+  --rc-teal: 244 180 0;
+  --rc-teal-hover: 255 201 51;
+  --rc-teal-muted: 44 36 12;
+  --rc-orange: 196 205 220;
+  --rc-orange-hover: 244 246 250;
+  --rc-orange-muted: 25 35 62;
+  --rc-grid-line: rgba(132, 152, 176, 0.07);
+  --rc-sun: 132 152 176;
+  --rc-noir: 6 10 22;
+  --rc-shadow: 2 5 14;
   --rc-glass-a: 0.17;
   --rc-edge: 255 255 255;
   --rc-edge-a: 1;
-  --rc-noir-hover: 33 33 37;
-  --rc-on-noir: 244 244 245;
-  --rc-dash-from: 11 11 12;
-  --rc-dash-to: 26 26 29;
+  --rc-noir-hover: 25 35 62;
+  --rc-on-noir: 244 246 250;
+  --rc-dash-from: 10 15 31;
+  --rc-dash-to: 14 22 44;
 }
 
 /* Dark is the default theme. This covers the gap before index.html's
@@ -196,46 +187,95 @@
    render). Never overrides an explicit choice: :root[data-theme="light"]
    is excluded from this selector's match. */
 :root:not([data-theme='light']) {
+  color-scheme: dark;
   --rc-on-signal: 255 255 255;
-  --rc-metal-hi: 240 240 244;
-  --rc-metal-lo: 110 112 118;
-  --rc-focus: 240 74 92;
-  --rc-base-950: 11 11 12;
-  --rc-base-900: 17 17 19;
-  --rc-base-800: 24 24 27;
-  --rc-base-700: 33 33 37;
-  --rc-base-600: 54 55 60;
-  --rc-base-500: 38 38 42;
-  --rc-ink-100: 244 244 245;
-  --rc-ink-300: 200 202 206;
-  --rc-ink-500: 138 141 147;
-  --rc-signal: 200 16 46;
+  --rc-metal-hi: 240 242 248;
+  --rc-metal-lo: 112 124 146;
+  --rc-focus: 244 180 0; /* M4OS Gold ring */
+  --rc-base-950: 10 15 31; /* page background: Deep Navy #0A0F1F */
+  --rc-base-900: 13 19 38; /* chrome bars / sidebar / secondary surface (blue-black) */
+  --rc-base-800: 17 25 47; /* panel surface (elevated cards) */
+  --rc-base-700: 25 35 62; /* raised surface / hover / selected */
+  --rc-base-600: 42 55 86; /* borders (hairline) */
+  --rc-base-500: 30 41 70; /* muted borders / dividers */
+  --rc-ink-100: 244 246 250; /* primary text: White #F4F6FA */
+  --rc-ink-300: 196 205 220; /* secondary text: cool light grey */
+  --rc-ink-500: 132 152 176; /* muted / captions: Slate #8498B0, 6.6:1 on the canvas */
+  --rc-signal: 200 16 46; /* primary action fill: M4OS Red #C8102E */
   --rc-signal-hover: 222 30 62;
-  --rc-signal-muted: 138 141 147;
-  --rc-blueprint: 240 74 92;
-  --rc-blueprint-hover: 255 110 125;
-  --rc-blueprint-muted: 45 18 22;
-  --rc-ok: 74 222 128;
-  --rc-warn: 230 200 120;
-  --rc-danger: 255 120 130;
-  --rc-high: 255 160 110;
-  --rc-teal: 240 74 92;
-  --rc-teal-hover: 255 110 125;
-  --rc-teal-muted: 45 18 22;
-  --rc-orange: 200 202 206;
-  --rc-orange-hover: 244 244 245;
-  --rc-orange-muted: 33 33 37;
-  --rc-grid-line: rgba(255, 255, 255, 0.05);
-  --rc-sun: 138 141 147;
-  --rc-noir: 6 6 7;
-  --rc-shadow: 3 3 5;
+  --rc-signal-muted: 132 152 176;
+  --rc-blueprint: 244 180 0; /* interactive accent: M4OS Gold #F4B400 */
+  --rc-blueprint-hover: 255 201 51;
+  --rc-blueprint-muted: 44 36 12;
+  --rc-ok: 74 200 132; /* controlled green */
+  --rc-warn: 255 166 77; /* amber, kept clear of the brand gold */
+  --rc-danger: 255 107 122;
+  --rc-high: 255 140 92;
+  --rc-teal: 244 180 0;
+  --rc-teal-hover: 255 201 51;
+  --rc-teal-muted: 44 36 12;
+  --rc-orange: 196 205 220;
+  --rc-orange-hover: 244 246 250;
+  --rc-orange-muted: 25 35 62;
+  --rc-grid-line: rgba(132, 152, 176, 0.07);
+  --rc-sun: 132 152 176;
+  --rc-noir: 6 10 22;
+  --rc-shadow: 2 5 14;
   --rc-glass-a: 0.17;
   --rc-edge: 255 255 255;
   --rc-edge-a: 1;
-  --rc-noir-hover: 33 33 37;
-  --rc-on-noir: 244 244 245;
-  --rc-dash-from: 11 11 12;
-  --rc-dash-to: 26 26 29;
+  --rc-noir-hover: 25 35 62;
+  --rc-on-noir: 244 246 250;
+  --rc-dash-from: 10 15 31;
+  --rc-dash-to: 14 22 44;
+}
+
+/* A surface that stays in the dark Direction 1 palette whatever the theme:
+   the public hero and closing band, which sit on a photograph. Every token
+   resolves through var() at its point of use, so re-declaring them here
+   re-colours everything inside. */
+.force-dark {
+  --rc-on-signal: 255 255 255;
+  --rc-metal-hi: 240 242 248;
+  --rc-metal-lo: 112 124 146;
+  --rc-focus: 244 180 0; /* M4OS Gold ring */
+  --rc-base-950: 10 15 31; /* page background: Deep Navy #0A0F1F */
+  --rc-base-900: 13 19 38; /* chrome bars / sidebar / secondary surface (blue-black) */
+  --rc-base-800: 17 25 47; /* panel surface (elevated cards) */
+  --rc-base-700: 25 35 62; /* raised surface / hover / selected */
+  --rc-base-600: 42 55 86; /* borders (hairline) */
+  --rc-base-500: 30 41 70; /* muted borders / dividers */
+  --rc-ink-100: 244 246 250; /* primary text: White #F4F6FA */
+  --rc-ink-300: 196 205 220; /* secondary text: cool light grey */
+  --rc-ink-500: 132 152 176; /* muted / captions: Slate #8498B0, 6.6:1 on the canvas */
+  --rc-signal: 200 16 46; /* primary action fill: M4OS Red #C8102E */
+  --rc-signal-hover: 222 30 62;
+  --rc-signal-muted: 132 152 176;
+  --rc-blueprint: 244 180 0; /* interactive accent: M4OS Gold #F4B400 */
+  --rc-blueprint-hover: 255 201 51;
+  --rc-blueprint-muted: 44 36 12;
+  --rc-ok: 74 200 132; /* controlled green */
+  --rc-warn: 255 166 77; /* amber, kept clear of the brand gold */
+  --rc-danger: 255 107 122;
+  --rc-high: 255 140 92;
+  --rc-teal: 244 180 0;
+  --rc-teal-hover: 255 201 51;
+  --rc-teal-muted: 44 36 12;
+  --rc-orange: 196 205 220;
+  --rc-orange-hover: 244 246 250;
+  --rc-orange-muted: 25 35 62;
+  --rc-grid-line: rgba(132, 152, 176, 0.07);
+  --rc-sun: 132 152 176;
+  --rc-noir: 6 10 22;
+  --rc-shadow: 2 5 14;
+  --rc-glass-a: 0.17;
+  --rc-edge: 255 255 255;
+  --rc-edge-a: 1;
+  --rc-noir-hover: 25 35 62;
+  --rc-on-noir: 244 246 250;
+  --rc-dash-from: 10 15 31;
+  --rc-dash-to: 14 22 44;
+  color: rgb(var(--rc-ink-100));
 }
 
 /* Restrained theme-switch transition (owner request: "a subtle transition
@@ -276,8 +316,12 @@
   }
   /* Every screen sits on the soft canvas gradient of the dashboard
      theme; fixed so long pages don't stretch it into a flat band. */
+  /* Typography (Direction 1): the website and sign-in pages are Manrope
+     throughout; the application (data-surface="app", set by
+     lib/hooks/use-app-fonts.ts) sets body text, tables and forms in Inter. Every
+     heading is Manrope in both, bold and tight, never thin. */
   body {
-    @apply bg-base-950 text-ink-100 font-sans antialiased;
+    @apply bg-base-950 text-ink-100 font-display antialiased;
     background-image: linear-gradient(120deg, rgb(var(--rc-dash-from)) 0%, rgb(var(--rc-dash-from)) 18%, rgb(var(--rc-dash-to)) 85%);
     background-attachment: fixed;
     /* Animated icons (useAnimations) cut small gaps (a bell's badge ring,
@@ -285,8 +329,8 @@
     --ua-knockout: rgb(var(--rc-base-950));
   }
   /* Reading measure: running text never exceeds 75 characters a line.
-     Outfit's "0" (what ch measures) is wider than its average glyph, so
-     --rc-measure (48ch) lands at about 75 real characters. */
+     Manrope's and Inter's "0" (what ch measures) is wider than their average
+     glyph, so --rc-measure (48ch) lands at about 75 real characters. */
   p, dd, blockquote, figcaption {
     max-width: var(--rc-measure);
   }
@@ -313,10 +357,23 @@
     outline: 2px solid rgb(var(--rc-focus));
     outline-offset: 2px;
   }
+  :root[data-surface='app'] body {
+    @apply font-sans;
+  }
   /* Display heads break evenly instead of leaving a one-word last line. */
   h1, h2, h3 {
     text-wrap: balance;
+    font-family: theme('fontFamily.display');
+    letter-spacing: -0.015em;
   }
+  /* Drawing numbers, revisions and other technical identifiers: Inter with
+     tabular figures and a slashed zero, so 0 and O never get confused and
+     columns of numbers line up. */
+  .font-mono {
+    font-feature-settings: 'tnum' 1, 'zero' 1, 'cv01' 1;
+    letter-spacing: 0;
+  }
+
   /* Running text avoids a one-word last line. */
   p {
     text-wrap: pretty;
@@ -333,12 +390,14 @@
     position: relative;
   }
 
-  /* Buttons: 36px tall pills, one weight. Primary is the off-black ink
-     fill; secondary is a white surface with a hairline; ghost is text
-     until hovered. Every variant shares the same focus ring (base layer)
-     and the same disabled + pressed treatment. */
+  /* Buttons: 36px tall pills, one weight. Primary is the M4OS Red fill
+     with a faint top light; secondary is a navy surface with a hairline;
+     accent is the gold outline, kept for the one "create" action a screen
+     may want to lift (New upload, Register a drawing); ghost is text until
+     hovered. Every variant shares the same focus ring (base layer) and the
+     same disabled + pressed treatment. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full font-medium text-sm h-9 px-4 whitespace-nowrap transition-colors duration-150;
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold text-sm h-9 px-4 whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150;
   }
   /* Pressed and disabled, spelled out so every variant shares them. */
   .btn:active:not(:disabled):not([aria-disabled='true']) {
@@ -351,9 +410,13 @@
   }
   .btn-primary {
     @apply btn bg-signal text-on-signal hover:bg-signal-hover;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 18px -10px rgb(var(--rc-signal) / 0.8);
   }
   .btn-secondary {
-    @apply btn bg-base-800 text-ink-100 border border-base-600 hover:bg-base-700 hover:border-ink-500/40;
+    @apply btn bg-base-800/70 text-ink-100 border border-base-600 hover:bg-base-700 hover:border-ink-500/60;
+  }
+  .btn-accent {
+    @apply btn bg-transparent text-blueprint border border-blueprint/60 hover:bg-blueprint/10 hover:border-blueprint;
   }
   .btn-ghost {
     @apply btn text-ink-300 hover:text-ink-100 hover:bg-base-700;
@@ -365,6 +428,32 @@
   .field-label {
     @apply block text-xs font-medium text-ink-300 mb-2;
   }
+  /* A field-label on a div (not a <label>) names a section or group inside
+     a card or popup ("RFI information", "Activity", "Checklist"): set as a
+     Manrope SemiBold subhead, so a detail screen reads as titled sections
+     rather than a column of small grey captions. */
+  /* Native file pickers ("Choose file") get the secondary button's shape,
+     so an upload field reads as part of the form rather than a browser default. */
+  input[type='file'] {
+    @apply text-xs text-ink-300;
+  }
+  input[type='file']::file-selector-button {
+    @apply mr-4 rounded-full border border-base-600 bg-base-800 px-4 py-2 text-sm font-semibold text-ink-100 transition-colors cursor-pointer;
+  }
+  input[type='file']::file-selector-button:hover {
+    @apply bg-base-700 border-ink-500/60;
+  }
+  /* Expandable sections (<details>): a semibold summary with a gold marker. */
+  summary {
+    @apply cursor-pointer text-sm font-semibold text-ink-300 hover:text-ink-100;
+  }
+  summary::marker {
+    color: rgb(var(--rc-gold));
+  }
+  div.field-label {
+    @apply font-display text-sm font-semibold text-ink-100;
+    letter-spacing: -0.005em;
+  }
   .field-input {
     @apply w-full bg-base-800 border border-base-600 rounded-lg px-4 py-2 text-sm text-ink-100 placeholder:text-ink-500 hover:border-ink-500/50 focus:border-blueprint focus:ring-2 focus:ring-blueprint/20 focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-[invalid=true]:border-danger;
   }
@@ -372,14 +461,15 @@
     @apply text-xs text-danger mt-2;
   }
 
-  /* A card is a soft, slightly translucent surface with a large radius on
-     the gradient canvas, no shadow -- the dashboard theme's card. Overlays
-     (Modal) stay opaque so they read above the page. */
+  /* A card is a navy surface one step above the canvas, with a 12px radius
+     and a cool hairline, no drop shadow; depth comes from the elevation
+     ladder, not from glow. Overlays (Modal) stay opaque so they read above
+     the page. */
   .panel {
     @apply rounded-card border;
-    /* A faint ink hairline: visible on both the black and the white canvas. */
-    border-color: rgb(var(--rc-ink-100) / 0.08);
-    background-color: rgb(var(--rc-base-800) / 0.78);
+    /* A faint ink hairline: visible on both the navy and the white canvas. */
+    border-color: rgb(var(--rc-ink-100) / 0.09);
+    background-color: rgb(var(--rc-base-800) / 0.86);
   }
   /* An open MobileFold already draws the card and names the section, so a
      panel passed in as its body sheds its own frame and leading label. */
@@ -407,16 +497,99 @@
     background-color: rgb(var(--rc-base-700));
   }
 
+  /* A section's small label: gold, uppercase, measured tracking, led by a
+     short gold rule. Used on the public pages above section headings. */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 text-eyebrow font-bold uppercase tracking-[0.16em] text-blueprint;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 1.5rem;
+    height: 1px;
+    background-color: currentColor;
+  }
+
+  /* The head of a public article page: a short gold rule above the title,
+     a hairline under the intro. */
+  .article-head {
+    @apply relative pt-6 pb-8 border-b border-ink-100/10;
+  }
+  .article-head::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3rem;
+    height: 2px;
+    background-color: rgb(var(--rc-blueprint));
+  }
+
+  /* A hairline of light in the brand gold, brightest in the middle. */
+  .gold-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(var(--rc-gold) / 0.9) 45%, rgb(var(--rc-gold) / 0.9) 55%, transparent);
+  }
+
+  /* Brand: the emblem and the wordmark (components/ui/LogoMark.tsx). */
+  .emblem {
+    @apply inline-block shrink-0;
+  }
+  .emblem > img {
+    @apply block object-contain;
+  }
+  /* Light theme: the emblem keeps its Deep Navy tile, as in the artwork.
+     The inset sits on the image, not as padding on the tile: a percentage
+     padding is measured against the tile's parent (the whole header), which
+     blew the tile up and squeezed the emblem out of it (live, 20 Dec 2026).
+     A percentage on the image is measured against the tile itself. */
+  :root[data-theme='light'] .emblem {
+    @apply rounded-[28%] bg-noir;
+  }
+  :root[data-theme='light'] .emblem > img {
+    width: 88%;
+    height: 88%;
+    margin: 6%;
+  }
+  .wordmark {
+    @apply font-display font-extrabold whitespace-nowrap;
+    letter-spacing: 0.045em;
+    font-feature-settings: 'tnum' 0;
+  }
+  .wordmark-4 {
+    background-image: linear-gradient(180deg, #fbd13f 0%, rgb(var(--rc-gold)) 48%, rgb(var(--rc-gold-deep)) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Data tables inside a card (registers, logs, lists on desktop): a faint
+     header band, semibold column labels and a cool row hover. Selectors
+     carry .panel so they out-rank the per-table utility classes. */
+  .panel thead tr {
+    background-color: rgb(var(--rc-ink-100) / 0.03);
+  }
+  .panel thead th {
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .panel tbody tr {
+    transition: background-color 120ms ease;
+  }
+
   /* Status/tag chips: sentence case, sans, pill-shaped. The old mono +
      uppercase + wide tracking pill shouted on every row of every list. */
   .badge {
     @apply inline-flex items-center gap-2 px-2 py-0 rounded-full text-xs leading-5 font-medium whitespace-nowrap;
+    /* A hairline in the badge's own colour, so a status reads as a shape,
+       not only a tint (Approved, Under review, Pending QA...). */
+    border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
   }
 
 
   /* Dashboard pieces: the off-black card and the hatch pattern. */
   .dash-card-noir {
-    @apply rounded-card bg-noir text-on-noir;
+    @apply rounded-card bg-noir text-on-noir border border-ink-100/10;
     /* The page's focus ring can vanish on this near-black card, so
        controls inside it ring in the light on-noir tone instead. */
     --rc-focus: var(--rc-on-noir);
@@ -526,63 +699,70 @@
     }
   }
 
-  /* Curved glass sidebar (AppShell + CurvedGlassPanel). The panel is
-     tinted glass over the page backdrop; rows put their icon in a small
-     glass tile; the current page is a glossy Cherry Red pill; a section's
-     pages hang off a thin tree line with a dot each. */
-  .glass-panel {
-    background: linear-gradient(
-      180deg,
-      rgb(var(--rc-glass) / var(--rc-glass-a)) 0%,
-      rgb(var(--rc-glass) / calc(var(--rc-glass-a) * 0.38)) 28%,
-      rgb(var(--rc-glass) / calc(var(--rc-glass-a) * 0.3)) 70%,
-      rgb(var(--rc-glass) / calc(var(--rc-glass-a) * 0.7)) 100%
-    );
-    backdrop-filter: blur(20px) saturate(1.2);
+  /* The sidebar (AppShell): a solid blue-black column with a hairline edge,
+     the engineering command centre's spine. Rows carry a plain line icon;
+     the current page is marked with a gold rule on its left edge and a
+     faint gold wash, never a filled pill; a section's pages hang off a thin
+     tree line with a dot each. */
+  .app-sidebar {
+    background-color: rgb(var(--rc-base-900));
+    border-right: 1px solid rgb(var(--rc-ink-100) / 0.08);
   }
   .nav-label {
-    @apply flex items-center gap-4 pl-2 mb-2 text-eyebrow font-medium uppercase tracking-[0.3em] text-ink-500;
+    @apply flex items-center gap-4 pl-2 mb-2 text-eyebrow font-semibold uppercase tracking-[0.14em] text-ink-500;
   }
   .nav-label::after {
     content: '';
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, rgb(var(--rc-ink-100) / 0.22), transparent);
+    background: linear-gradient(90deg, rgb(var(--rc-ink-100) / 0.14), transparent);
   }
   .nav-row {
-    @apply w-full flex items-center gap-4 h-10 px-2 rounded-xl text-sm text-left text-ink-300 transition-colors duration-150;
+    @apply relative w-full flex items-center gap-2 h-10 px-2 rounded-lg text-sm text-left text-ink-300 transition-colors duration-150;
   }
   .nav-row:hover {
     @apply text-ink-100;
-    background-color: rgb(var(--rc-ink-100) / 0.06);
+    background-color: rgb(var(--rc-ink-100) / 0.05);
   }
   .nav-tile {
-    @apply w-8 h-8 rounded-lg grid place-items-center shrink-0 text-ink-100 border;
-    background-color: rgb(var(--rc-ink-100) / 0.08);
-    border-color: rgb(var(--rc-ink-100) / 0.16);
-    box-shadow: inset 0 1px 0 rgb(var(--rc-ink-100) / 0.12);
+    @apply w-8 h-8 rounded-lg grid place-items-center shrink-0 text-ink-500 transition-colors;
   }
-  /* A section holding the current page: bright label, inverted tile. */
+  button.nav-tile:hover,
+  a.nav-tile:hover {
+    background-color: rgb(var(--rc-ink-100) / 0.06);
+  }
+  .nav-row:hover .nav-tile {
+    @apply text-ink-100;
+  }
+  /* The menu's accent for the current page: gold on wide screens, and on
+     phones the M4OS red of the website (Moe, 20 Dec 2026). The label stays
+     ink, so only the rule, wash, dot and icon carry the colour. */
+  :root {
+    --rc-nav-accent: var(--rc-blueprint);
+  }
+  @media (max-width: 767px) {
+    :root {
+      --rc-nav-accent: var(--rc-signal);
+    }
+  }
+  /* A section holding the current page: bright label, accent icon. */
   .nav-row-current {
-    @apply text-ink-100 font-medium;
+    @apply text-ink-100 font-semibold;
   }
   .nav-row-current .nav-tile {
-    @apply bg-ink-100 text-base-950 border-ink-100 shadow-md;
+    color: rgb(var(--rc-nav-accent));
   }
-  /* Glossy raised accent pill: the current page. */
+  /* The current page: a gold rule on the left edge over a faint gold wash. */
   .nav-pill-active {
-    @apply text-on-signal font-medium;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 60%), rgb(var(--rc-signal));
-    border: 1px solid rgb(var(--rc-blueprint-hover) / 0.6);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 10px 22px -8px rgb(var(--rc-signal) / 0.6);
+    @apply text-ink-100 font-semibold;
+    background: linear-gradient(90deg, rgb(var(--rc-nav-accent) / 0.16), rgb(var(--rc-nav-accent) / 0.02));
+    box-shadow: inset 3px 0 0 rgb(var(--rc-nav-accent));
   }
   .nav-row.nav-pill-active:hover {
-    @apply text-on-signal;
+    @apply text-ink-100;
   }
   .nav-row.nav-pill-active .nav-tile {
-    @apply text-on-signal;
-    background-color: rgb(255 255 255 / 0.18);
-    border-color: rgb(255 255 255 / 0.3);
+    color: rgb(var(--rc-nav-accent));
   }
   .nav-tree {
     @apply relative ml-6 mb-2;
@@ -593,8 +773,8 @@
     left: 0;
     top: 4px;
     bottom: 16px;
-    width: 1.5px;
-    background: linear-gradient(180deg, rgb(var(--rc-ink-100) / 0.4), rgb(var(--rc-ink-100) / 0.2));
+    width: 1px;
+    background: rgb(var(--rc-ink-100) / 0.14);
   }
   .nav-child {
     @apply relative isolate flex items-center gap-2 h-9 pl-6 pr-4 text-sm text-ink-300 transition-colors;
@@ -604,40 +784,124 @@
   }
   .nav-dot {
     @apply absolute w-1.5 h-1.5 rounded-full;
-    left: -2.25px;
+    left: -2.5px;
     top: 50%;
     transform: translateY(-50%);
-    background-color: rgb(var(--rc-ink-100) / 0.5);
+    background-color: rgb(var(--rc-ink-100) / 0.32);
   }
   .nav-child.nav-pill-active,
   .nav-child.nav-pill-active:hover {
-    @apply text-on-signal;
+    @apply text-ink-100;
   }
   .nav-child.nav-pill-active {
     background: none;
-    border: 0;
     box-shadow: none;
   }
-  /* The child pill starts just right of the tree line, so its dot stays on the line. */
+  /* The child's wash starts just right of the tree line, so its dot stays on the line. */
   .nav-child.nav-pill-active::before {
     content: '';
     position: absolute;
     inset: 2px 0 2px 12px;
     z-index: -1;
-    border-radius: 12px;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 60%), rgb(var(--rc-signal));
-    border: 1px solid rgb(var(--rc-blueprint-hover) / 0.6);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 10px 22px -8px rgb(var(--rc-signal) / 0.6);
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgb(var(--rc-nav-accent) / 0.16), rgb(var(--rc-nav-accent) / 0.02));
   }
   .nav-child.nav-pill-active .nav-dot {
-    background-color: rgb(var(--rc-blueprint));
-    box-shadow: 0 0 0 3px rgb(var(--rc-ink-100) / 0.15), 0 0 10px rgb(var(--rc-blueprint));
+    background-color: rgb(var(--rc-nav-accent));
+    box-shadow: 0 0 0 3px rgb(var(--rc-nav-accent) / 0.18);
   }
   /* The list scrolls when the window is short; it fades out at the bottom
      instead of cutting off under the fixed rows. */
   .nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--rc-ink-100) / 0.18) transparent;
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  }
+
+  /* A set of number tiles. Each tile is at least 7rem wide and the last row
+     stretches to fill the width, so on a phone no tile sits alone beside
+     empty space and no label has to wrap (user test 19 Dec 2026). */
+  .stat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .stat-grid > * {
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+
+  /* Number tiles that take one sideways-scrolling line on a phone and wrap
+     into an even grid from tablet width up. */
+  .stat-strip {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stat-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .stat-strip > * {
+    flex: 0 0 8rem;
+    min-width: 0;
+  }
+  @media (min-width: 768px) {
+    .stat-strip {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+    .stat-strip > * {
+      flex: 1 1 7rem;
+    }
+  }
+
+  /* A row of chips, tabs or quick buttons: one line that scrolls sideways on a
+     phone instead of wrapping onto two or three rows (user test 19 Dec 2026).
+     On a wide screen everything usually fits, so nothing scrolls. */
+  .chip-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .chip-row > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* A row of list filters. Phones: one sideways-scrolling row, so six
+     selects don't stack into six full-width lines above the list (the
+     Procore/ACC pattern: filters in one strip, the list right under it).
+     768px and up: the usual wrapping row. */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-bar > * {
+    flex-shrink: 0;
+  }
+  @media (min-width: 768px) {
+    .filter-bar {
+      flex-wrap: wrap;
+      gap: 1rem;
+      overflow: visible;
+    }
   }
 
   /* Tiptap ProseMirror content area (RichTextEditor.tsx) -- matches

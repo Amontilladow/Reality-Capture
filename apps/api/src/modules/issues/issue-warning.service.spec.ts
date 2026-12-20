@@ -68,4 +68,17 @@ describe('IssueWarningService.checkOverdueIssues', () => {
     const result = await svc.checkOverdueIssues();
     expect(result).toEqual({ checked: 0, warned: 0, skipped: 0 });
   });
+
+  // User test 19 Dec 2026: an issue due "today" got "past its deadline" three
+  // minutes after it was raised, because a picked date was stored as midnight
+  // UTC. A date-only deadline now counts as due at the end of that day.
+  it('treats a midnight-UTC (date-only) deadline as due at the end of that day', async () => {
+    const { query, withTenant, withSystemBypass, calls } = makeQuery(() => []);
+    const svc = new IssueWarningService({ query, withTenant, withSystemBypass } as unknown as DatabaseService);
+    await svc.checkOverdueIssues();
+    const scan = calls.find(c => c.text.includes('FROM issues'))!;
+    expect(scan.text).toContain("deadline + INTERVAL '1 day' - INTERVAL '1 second'");
+    expect(scan.text).toContain("status NOT IN ('resolved', 'closed', 'void')");
+  });
 });
+

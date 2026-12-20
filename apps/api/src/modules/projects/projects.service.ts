@@ -49,7 +49,7 @@ export class ProjectsService {
         p.created_at, p.updated_at,
         COUNT(DISTINCT pm.user_id) AS member_count,
         COUNT(DISTINCT c.id)       AS capture_count,
-        COUNT(DISTINCT i.id) FILTER (WHERE i.status != 'closed') AS open_issue_count,
+        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count,
         COUNT(*) OVER() AS full_count
       FROM projects p
       LEFT JOIN project_members pm ON pm.project_id = p.id
@@ -72,7 +72,7 @@ export class ProjectsService {
       SELECT p.*,
         COUNT(DISTINCT pm.user_id) AS member_count,
         COUNT(DISTINCT c.id)       AS capture_count,
-        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('closed','void')) AS open_issue_count
+        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count
       FROM projects p
       LEFT JOIN project_members pm ON pm.project_id = p.id
       LEFT JOIN captures c ON c.project_id = p.id

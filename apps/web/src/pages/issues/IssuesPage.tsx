@@ -1,5 +1,5 @@
 import { confirmDialog } from '../../store/confirm.store';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import { AnimatedButton } from '../../components/ui/AnimatedIcon';
 import aDownload from 'react-useanimations/lib/download';
 import aPlus from 'react-useanimations/lib/plusCircle';
@@ -14,6 +14,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { usePage } from '../../lib/hooks/use-page';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
 import { IssueDetail } from '../../components/issues/IssueDetail';
+import { PageTabs, issueTabs } from '../../components/layout/PageTabs';
 import {
   listIssues, getIssueSummary, bulkCloseIssues, bulkDeleteIssues, bulkDownloadIssuesPdf, bulkDownloadIssuesXls, downloadIssuePdf, downloadIssueXls,
   listReminders, broadcastReminder, sendUserReminder, warnUser,
@@ -39,13 +40,13 @@ import { StatTile } from '../../components/ui/StatTile';
 import { invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 import { DotsIcon, SearchIcon } from '../../components/ui/icons';
 
-type QuickFilter = 'all' | 'overdue' | 'critical' | 'mine';
-type View = QuickFilter | 'resolved';
+type QuickFilter = 'open' | 'all' | 'overdue' | 'critical' | 'mine';
+type View = QuickFilter | 'resolved' | 'closed';
 type Tab = 'issues' | 'dashboard' | 'reminders';
 
 export default function IssuesPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const isManager = isIssueManager(currentUser?.companyRole);
@@ -53,7 +54,10 @@ export default function IssuesPage() {
   const [tab, setTab] = useState<Tab>('issues');
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+  // Opens on the Open view: what still needs work, not resolved or closed
+  // issues (user test 19 Dec 2026). A link with ?issueId= or a status still
+  // shows everything it asks for.
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('open');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -69,7 +73,17 @@ export default function IssuesPage() {
   const [dateTo, setDateTo] = useState('');
   const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1');
   const [editIssue, setEditIssue] = useState<IssueDetailItem | null>(null);
-  const [viewIssueId, setViewIssueId] = useState<string | null>(searchParams.get('issueId'));
+  // The open issue lives in the address (?issueId=…), so an issue has a link
+  // of its own and the browser's Back button returns to the list (user test
+  // 19 Dec 2026: the URL never changed and Back left the Issues page).
+  const viewIssueId = searchParams.get('issueId');
+  const setViewIssueId = useCallback((id: string | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id) next.set('issueId', id); else next.delete('issueId');
+      return next;
+    }, { replace: !id });
+  }, [setSearchParams]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // ── Building/level grouping (same treatment as the Floor plans sidebar);
@@ -109,6 +123,7 @@ export default function IssuesPage() {
         priority: priority || (quickFilter === 'critical' ? 'critical' : undefined),
         overdue: quickFilter === 'overdue' ? true : undefined,
         myIssues: quickFilter === 'mine' ? true : undefined,
+        openOnly: quickFilter === 'open' && !status ? true : undefined,
         search: debouncedSearch || undefined,
         assignedTo: assignedTo || undefined,
         discipline: discipline || undefined,
@@ -305,18 +320,22 @@ export default function IssuesPage() {
   // Views: one row of quick views with their counts, replacing the six
   // stat tiles and the separate quick-filter chips (Open, In progress and
   // Closed remain in the Status filter).
-  const activeView: View | null = quickFilter !== 'all' ? quickFilter : status === 'resolved' ? 'resolved' : status ? null : 'all';
+  const activeView: View | null = quickFilter !== 'all'
+    ? (status ? null : quickFilter)
+    : status === 'resolved' ? 'resolved' : status === 'closed' ? 'closed' : status ? null : 'all';
   const views: { key: View; label: string; count?: number }[] = [
-    { key: 'all', label: 'All', count: s?.total },
+    { key: 'open', label: 'Open', count: s?.active },
     { key: 'mine', label: 'My issues' },
     { key: 'overdue', label: 'Overdue', count: s?.overdue },
     { key: 'critical', label: 'Critical', count: s?.critical },
     { key: 'resolved', label: 'Resolved', count: s?.resolved },
+    { key: 'closed', label: 'Closed', count: s?.closed },
+    { key: 'all', label: 'All', count: s?.total },
   ];
   function selectView(view: View) {
-    if (view === 'resolved') {
+    if (view === 'resolved' || view === 'closed') {
       setQuickFilter('all');
-      setStatus('resolved');
+      setStatus(view);
     } else {
       setQuickFilter(view);
       setStatus('');
@@ -341,9 +360,10 @@ export default function IssuesPage() {
   return (
     <>
       <PageHeader
+        tabs={<PageTabs label="Issues" tabs={issueTabs(projectId ?? '')} />}
         eyebrow="Project"
         title="Issues"
-        subtitle={s ? `${s.total} issues · ${s.open} open · ${s.overdue} overdue` : undefined}
+        subtitle={s ? `${s.total} issues · ${Number(s.active ?? s.open)} open · ${s.overdue} overdue` : undefined}
         actions={
           <>
             <AnimatedButton animation={aDownload} onClick={handleExport} disabled={filteredIssues.length === 0} className="btn-secondary">
@@ -356,15 +376,15 @@ export default function IssuesPage() {
         }
       />
 
-      <div className="px-6 pt-4 flex items-center gap-2 border-b border-base-600">
+      <div className="px-6 pt-4 chip-row items-center border-b border-base-600">
         <TabButton active={tab === 'issues'} onClick={() => setTab('issues')}>Issues</TabButton>
         {isManager && <TabButton active={tab === 'dashboard'} onClick={() => setTab('dashboard')}>Dashboard</TabButton>}
         <TabButton active={tab === 'reminders'} onClick={() => setTab('reminders')}>Reminders</TabButton>
       </div>
 
       {tab === 'issues' && (
-        <div className="p-6 space-y-4">
-          <div role="group" aria-label="Issue views" className="flex flex-wrap items-center gap-2">
+        <div className="p-4 sm:p-6 space-y-4">
+          <div role="group" aria-label="Issue views" className="chip-row items-center">
             {views.map((v) => (
               <button
                 key={v.key}
@@ -713,7 +733,14 @@ export function IssueDashboard({
 }) {
   const queryClient = useQueryClient();
   const kpis = useMemo(() => computeUserKpis(dashboardIssues), [dashboardIssues]);
-  const completion = summary && summary.total > 0 ? Math.round((summary.closed / summary.total) * 100) : 0;
+  // Verified (resolved) and signed-off (closed) issues are both finished work
+  // (user test 19 Dec 2026: "Completion 0%" with 2 of 2 issues resolved).
+  // Number(): counts used to arrive as strings, so "2" + "0" read as 20 and
+  // showed "Completion 1000%" (user test 19 Dec 2026). Capped at 100.
+  const num = (v: unknown) => Number(v ?? 0) || 0;
+  const completion = summary && num(summary.total) > 0
+    ? Math.min(100, Math.round(((num(summary.resolved) + num(summary.closed)) / num(summary.total)) * 100))
+    : 0;
 
   const [warnedUserId, setWarnedUserId] = useState<string | null>(null);
   const warnMutation = useMutation({
@@ -756,22 +783,34 @@ export function IssueDashboard({
   const maxPriorityCount = Math.max(1, ...Object.values(priorityCounts));
 
   return (
-    <div className="p-6 space-y-6">
-      <p className="text-xs text-ink-500">
-        Per-user KPIs and the breakdowns below are computed from the {dashboardIssues.length} most recent issues
-        (backend list endpoint caps at 100 per page, so projects with more issues than that won’t be fully represented here).
-      </p>
+    <div className="p-4 sm:p-6 space-y-6">
+      {dashboardIssues.length >= 100 && (
+        <p className="text-xs text-ink-500">
+          The people and breakdowns below cover the {dashboardIssues.length} most recent issues.
+        </p>
+      )}
 
       {/* Stat tiles */}
       {summary && (
-        <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-          <StatTile label="Critical" value={summary.critical} tone="danger" />
-          <StatTile label="Open" value={summary.open} />
-          <StatTile label="In progress" value={summary.inProgress} />
-          <StatTile label="Resolved" value={summary.resolved} />
-          <StatTile label="Overdue" value={summary.overdue} tone="danger" />
-          <StatTile label="Closed" value={summary.closed} />
-          <StatTile label="Completion" value={completion} suffix="%" />
+        // Six counts in an even grid (3 across on a phone, 6 on a wide screen)
+        // and Completion as one full-width bar, so no tile sits alone and no
+        // label wraps (user test 19 Dec 2026).
+        <div className="space-y-2">
+          <div className="stat-grid">
+            <StatTile size="compact" label="Critical" value={summary.critical} tone="danger" />
+            <StatTile size="compact" label="Open" value={summary.open} />
+            <StatTile size="compact" label="In progress" value={summary.inProgress} />
+            <StatTile size="compact" label="Overdue" value={summary.overdue} tone="danger" />
+            <StatTile size="compact" label="Resolved" value={summary.resolved} />
+            <StatTile size="compact" label="Closed" value={summary.closed} />
+          </div>
+          <div className="panel px-4 py-2 flex items-center gap-4" data-testid="completion">
+            <span className="text-xs font-medium text-ink-500 whitespace-nowrap">Completion</span>
+            <div className="flex-1 h-2 rounded-full bg-base-700 overflow-hidden" role="progressbar" aria-label="Completion" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full bg-ok" style={{ width: `${completion}%` }} />
+            </div>
+            <span className="text-sm font-semibold tabular-nums text-ink-100">{completion}%</span>
+          </div>
         </div>
       )}
 
@@ -920,7 +959,7 @@ function RemindersPanel({
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
       {isManager && (
         <div className="grid grid-cols-2 gap-4">
           <div className="panel p-4 space-y-2">
@@ -1001,7 +1040,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       className={`px-4 py-2 text-sm border-b-2 transition-colors -mb-px ${
-        active ? 'border-signal text-blueprint font-medium' : 'border-transparent text-ink-500 hover:text-ink-100'
+        active ? 'border-blueprint text-blueprint font-medium' : 'border-transparent text-ink-500 hover:text-ink-100'
       }`}
     >
       {children}

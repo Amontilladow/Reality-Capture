@@ -45,12 +45,12 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
   const canSubmit = Boolean(file && revisionNumber.trim() && !resolutionNote);
 
   return (
-    <Modal open={open} onClose={onClose} title={`Add revision: ${drawingTitle}`}>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title={`Add revision: ${drawingTitle}`}>
       <div className="space-y-4">
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
-            isDragActive ? 'border-signal bg-signal/5' : 'border-base-600 hover:border-base-500'
+            isDragActive ? 'border-blueprint bg-blueprint/5' : 'border-base-600 hover:border-base-500'
           }`}
         >
           <input {...getInputProps()} />

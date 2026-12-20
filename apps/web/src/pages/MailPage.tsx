@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { decodeHtmlEntities } from '../lib/html-entities';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { InboxSwitch } from '../components/layout/InboxSwitch';
 import { Alert } from '../components/ui/Alert';
 import { MailBody } from '../components/mail/MailBody';
 import { ComposeModal, type ComposeSeed } from '../components/mail/ComposeModal';
@@ -74,9 +76,9 @@ export default function MailPage() {
   const open = (m: MailMessageSummary) => { setMessageId(m.id); setPane('reader'); if (!m.isRead) mark.mutate({ id: m.id, b: { isRead: true } }); };
   const startCompose = (mode: ReplyMode | 'new', original?: MailMessageDetail) => account && setCompose({ mode, original, ownEmail: account.email });
 
-  if (status.isLoading) return <div className="p-6 text-sm text-ink-500">Loading…</div>;
+  if (status.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
   if (!status.data?.enabled) {
-    return (<><PageHeader title="Mail Centre" /><div className="p-6"><Alert tone="info">Mail Centre is not enabled for this workspace yet.</Alert></div></>);
+    return (<><PageHeader eyebrow="Email" title="Inbox" /><div className="p-4 sm:p-6"><Alert tone="info">Mail Centre is not enabled for this workspace yet.</Alert></div></>);
   }
 
   const needsReconnect = account?.status === 'authorization_required' || (folders.error as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error?.code === 'MAIL_AUTHORIZATION_REQUIRED';
@@ -84,13 +86,13 @@ export default function MailPage() {
 
   return (
     <div className="flex flex-col h-[calc(100dvh-3.5rem)] md:h-screen">
-      <PageHeader title="Mail Centre" subtitle={account ? account.email : 'Your email accounts, in one place'}
-        actions={<button type="button" className="btn-primary" onClick={() => startCompose('new')} disabled={!account || needsReconnect}>Compose</button>} />
+      <PageHeader eyebrow="Email" title="Inbox" subtitle={account ? account.email : 'Your email accounts, in one place'}
+        actions={<div className="flex flex-wrap items-center gap-2"><InboxSwitch /><button type="button" className="btn-primary" onClick={() => startCompose('new')} disabled={!account || needsReconnect}>Compose</button></div>} />
       {notice && <div className="px-4 sm:px-6 pt-4"><Alert tone={notice.tone}>{notice.text} <button type="button" className="underline ml-2" onClick={() => setNotice(null)}>Dismiss</button></Alert></div>}
 
       {!accounts.isLoading && !accounts.data?.length ? (
-        <div className="p-6 max-w-xl space-y-4">
-          <h2 className="text-lg font-semibold text-ink-100">Connect your first email account</h2>
+        <div className="p-4 sm:p-6 max-w-xl space-y-4">
+          <h2 className="text-lg font-bold text-ink-100">Connect your first email account</h2>
           <p className="text-sm text-ink-300">Read and send email from your own Microsoft 365, Gmail or IMAP mailbox without leaving M4OS. Only you can see your mailbox; administrators cannot.</p>
           <Link to="/projects/email-settings" className="btn-primary">Add account</Link>
         </div>
@@ -112,7 +114,7 @@ export default function MailPage() {
               {folders.isLoading && <div className="px-2 text-sm text-ink-500">Loading…</div>}
               {sortedFolders.map((f: MailFolder) => (
                 <button key={f.id} type="button" onClick={() => { setFolderId(f.id); setMessageId(null); setPane('list'); }} aria-current={f.id === folderId} className={`w-full flex items-center justify-between gap-2 px-2 py-2 rounded-lg text-sm ${f.id === folderId ? 'bg-base-700 text-ink-100' : 'text-ink-300 hover:bg-base-800'}`}>
-                  <span className="truncate">{ROLE_LABEL[f.role] ?? f.name}</span>
+                  <span className="truncate">{ROLE_LABEL[f.role] ?? decodeHtmlEntities(f.name)}</span>
                   {f.unread > 0 && <span className="text-xs rounded-full bg-signal text-on-signal px-2 py-0">{f.unread}</span>}
                 </button>
               ))}
@@ -165,7 +167,7 @@ export default function MailPage() {
                 {detail.error ? <Alert tone="danger">{apiErrorMessage(detail.error)}</Alert> : null}
                 {d && (
                   <>
-                    <h2 className="text-lg font-semibold text-ink-100 break-words">{d.subject || '(no subject)'}</h2>
+                    <h2 className="text-lg font-bold text-ink-100 break-words">{d.subject || '(no subject)'}</h2>
                     <div className="text-sm text-ink-300 space-y-0">
                       <div><span className="text-ink-500">From </span>{d.from ? `${d.from.name ? d.from.name + ' ' : ''}<${d.from.address}>` : 'unknown'}</div>
                       {d.to.length > 0 && <div className="break-words"><span className="text-ink-500">To </span>{d.to.map((a) => a.address).join(', ')}</div>}

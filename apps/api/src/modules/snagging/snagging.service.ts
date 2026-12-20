@@ -15,6 +15,7 @@ import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXT
 import type { PaginationQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { numericCounts } from '../../common/numeric-counts';
 
 @Injectable()
 export class SnaggingService {
@@ -227,7 +228,7 @@ export class SnaggingService {
       FROM snag_items
       WHERE project_id = ${projectId} AND company_id = ${companyId}
     `);
-    return summary;
+    return numericCounts(summary);
   }
 
   // ── Reports KPI breakdown ────────────────────────────────────────────────

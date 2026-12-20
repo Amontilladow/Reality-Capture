@@ -9,6 +9,7 @@ import { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { AI_SYSTEM_PROMPT } from './ai-system-prompt';
 import { ContextMarkupFilter, stripContextMarkup } from './answer-sanitizer';
+import { describeAiProviderError } from './providers/provider-errors';
 import type { AskAssistantDto } from './dto/ask-assistant.dto';
 import type { AIMessage, AIProvider, ToolDefinition } from './providers/ai-provider.interface';
 import { errorMessage } from '../../common/exceptions/error-message';
@@ -341,7 +342,15 @@ export class AiService {
         errorMessage: errorMessage(err),
       });
       this.logger.error(`AI generate() failed: ${errorMessage(err)}`);
-      throw new ServiceUnavailableException('The AI assistant is temporarily unavailable. Please try again shortly.');
+      const providerName = provider.getModelInfo().provider;
+      const info = describeAiProviderError(err, mode, providerName);
+      if (mode === 'realitycapture') await this.usage.release(user.id);
+      // A BYO key that ran out of credit or was rejected is recorded on the
+      // connection, so Settings > AI provider stops saying "Connected".
+      if (mode === 'byo' && (info.kind === 'credit_exhausted' || info.kind === 'key_rejected')) {
+        await this.aiConnections.recordFailure(user.companyId, user.id, info.message).catch(() => undefined);
+      }
+      throw new ServiceUnavailableException({ code: info.code, message: info.message });
     }
   }
 

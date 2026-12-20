@@ -22,7 +22,7 @@ export function TodaysPriorities({ projectId, hour12 }: { projectId?: string; ho
     <section className="panel overflow-hidden" aria-labelledby="priorities-title">
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-4">
         <div>
-          <h2 id="priorities-title" className="text-base font-semibold text-ink-100">Today's priorities</h2>
+          <h2 id="priorities-title" className="text-base font-bold text-ink-100">Today's priorities</h2>
           <p className="text-xs text-ink-500">
             {query.isLoading ? 'Checking your work…'
               : query.isError ? "Couldn't load your priorities."

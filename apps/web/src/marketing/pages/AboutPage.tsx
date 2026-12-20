@@ -13,7 +13,7 @@ export default function AboutPage() {
   return (
     <MarketingLayout>
       <article className="panel p-6 sm:p-10 space-y-4">
-        <h1 className="text-4xl font-light tracking-tight">About M4OS</h1>
+        <h1 className="text-4xl font-extrabold tracking-tight">About M4OS</h1>
         <p className="text-ink-300 text-sm max-w-measure">M4OS develops Reality Capture by M4OS, an engineering and construction technology platform.</p>
         <dl className="text-sm text-ink-300 space-y-2">
           <div><dt className="inline text-ink-100">Legal name: </dt><dd className="inline">{COMPANY.legalName ?? placeholder('Legal company name')}</dd></div>

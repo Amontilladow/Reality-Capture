@@ -209,7 +209,7 @@ export function RiskGraphView({ projectId, initialRootNodeId, onClose }: { proje
   return (
     <Modal open onClose={onClose} title="Project risk graph" wide>
       <div className="space-y-4">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="filter-bar">
           {focusNodeId && (
             <button onClick={() => setFocusNodeId(undefined)} className="btn-secondary !px-2 !py-2 ">
               Show full graph

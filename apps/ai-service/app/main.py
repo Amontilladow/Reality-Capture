@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.knowledge.vector_store import init_collections
+from app.llm.provider import LLMProviderError
 from app.routers import drawing_extraction, gis_prep, ingest, reports, risk, search
 
 logging.basicConfig(level=logging.INFO)
@@ -27,6 +29,15 @@ app = FastAPI(
     version="1.1.0",
     lifespan=lifespan,
 )
+
+
+
+# A failed LLM call answers 502 with the provider's own reason, not a bare
+# 500, so apps/api can say "AI credit has run out" instead of "not available".
+@app.exception_handler(LLMProviderError)
+async def llm_provider_error_handler(_request, exc: LLMProviderError):
+    return JSONResponse(status_code=502, content={"detail": str(exc)[:500]})
+
 
 app.add_middleware(
     CORSMiddleware,

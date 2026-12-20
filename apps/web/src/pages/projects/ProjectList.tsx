@@ -56,12 +56,12 @@ export default function ProjectList() {
         }
       />
 
-      <div className="p-6 grid grid-cols-1 xl:grid-cols-4 gap-6">
+      <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-4 gap-6">
         <div className="xl:col-span-3">
           {projectsQuery.isSuccess && projects.length > 0 && <CompanyExecutiveBriefing />}
 
           {projectsQuery.isSuccess && projects.length > 0 && (
-            <div className="enter-stagger grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+            <div className="enter-stagger stat-grid mb-6">
               <StatTile size="lg" label="Projects" value={kpis.total} />
               <StatTile size="lg" label="Active" value={kpis.active} />
               <StatTile size="lg" label="Open issues" value={kpis.openIssues} tone={kpis.openIssues > 0 ? 'danger' : undefined} />

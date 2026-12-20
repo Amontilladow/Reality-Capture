@@ -42,14 +42,18 @@ def test_falls_back_and_logs_with_traceback(monkeypatch, no_hosted_keys, caplog)
     assert record.exc_info is not None
 
 
-def test_raises_the_last_error_when_every_provider_fails(monkeypatch, no_hosted_keys):
+def test_raises_the_first_providers_error_when_every_provider_fails(monkeypatch, no_hosted_keys):
+    async def first(*_):
+        raise ConnectionError("credit balance is too low")
+
     async def boom(*_):
         raise ConnectionError("down")
 
-    monkeypatch.setattr(provider, "_omniroute", boom)
+    monkeypatch.setattr(provider, "_omniroute", first)
     monkeypatch.setattr(provider, "_ollama", boom)
-    with pytest.raises(ConnectionError):
+    with pytest.raises(provider.LLMProviderError, match="credit balance is too low") as caught:
         run(provider.llm_complete("q"))
+    assert isinstance(caught.value.__cause__, ConnectionError)
 
 
 @pytest.mark.parametrize(

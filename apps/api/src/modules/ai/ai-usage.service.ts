@@ -99,6 +99,19 @@ export class AiUsageService implements OnModuleDestroy {
     return { allowed: true, dailyUsed, dailyLimit: limit.dailyLimit };
   }
 
+  // Gives back one reserved request when the provider call itself failed
+  // (credit ran out, key rejected, outage): the person got no answer, so the
+  // "X / Y requests today" count must not go up (user test 19 Dec, 4.11).
+  async release(userId: string): Promise<void> {
+    const dayKey = `ai:usage:day:${userId}:${new Date().toISOString().slice(0, 10)}`;
+    try {
+      const left = await this.redis.decr(dayKey);
+      if (left < 0) await this.redis.set(dayKey, '0', 'KEEPTTL');
+    } catch (err) {
+      this.logger.warn(`Failed to release AI usage reservation: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   async getRemaining(userId: string, role: string): Promise<{ dailyUsed: number; dailyLimit: number }> {
     const limit = this.limitForRole(role);
     const dayKey = `ai:usage:day:${userId}:${new Date().toISOString().slice(0, 10)}`;

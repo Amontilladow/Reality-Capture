@@ -82,7 +82,7 @@ export default function MyCalendarPage() {
                   className={`h-8 px-4 rounded-full text-xs font-medium capitalize ${view === v ? 'bg-ink-100 text-base-950' : 'text-ink-300 hover:text-ink-100'}`}>{v}</button>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2" aria-label="Show">
+            <div className="chip-row" aria-label="Show">
               {FILTERS.filter((f) => f.key !== 'meetings' || agenda.data?.meetingsAvailable).map((f) => (
                 <button key={f.key} type="button" aria-pressed={!hidden.has(f.key)} onClick={() => toggleFilter(f.key)}
                   className={`h-8 px-4 rounded-full text-xs font-medium border flex items-center gap-2 ${hidden.has(f.key) ? 'border-ink-100/10 text-ink-500 line-through' : 'border-ink-100/20 text-ink-100'}`}>
@@ -122,8 +122,8 @@ export default function MyCalendarPage() {
                 const list = byDay.get(d) ?? [];
                 return (
                   <button key={d} type="button" onClick={() => setSelected(d)}
-                    className={`text-left rounded-xl border p-2 min-h-32 ${d === selected ? 'border-signal' : 'border-ink-100/10'} ${d === today ? 'bg-signal/10' : ''}`}>
-                    <div className={`text-xs font-semibold ${d === today ? 'text-signal' : 'text-ink-300'}`}>{fmt(d, { weekday: 'short', day: 'numeric' })}</div>
+                    className={`text-left rounded-xl border p-2 min-h-32 ${d === selected ? 'border-blueprint' : 'border-ink-100/10'} ${d === today ? 'bg-blueprint/10' : ''}`}>
+                    <div className={`text-xs font-semibold ${d === today ? 'text-blueprint' : 'text-ink-300'}`}>{fmt(d, { weekday: 'short', day: 'numeric' })}</div>
                     <ul className="mt-2 space-y-2">
                       {list.slice(0, 4).map((i) => (
                         <li key={i.key} className={`text-xs truncate ${i.done ? 'line-through text-ink-500' : i.date < today ? 'text-danger' : 'text-ink-100'}`}>{i.reference ?? i.title}</li>
@@ -137,7 +137,7 @@ export default function MyCalendarPage() {
           )}
 
           <div className="pt-4 border-t border-ink-100/10">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">
+            <h2 className="text-base font-bold text-ink-100 mb-2">
               {selected === today ? 'Today' : fmt(selected, { weekday: 'long', day: 'numeric', month: 'long' })}
             </h2>
             {agenda.isError ? <p className="text-sm text-danger">Couldn't load the calendar.</p> : (
@@ -147,7 +147,7 @@ export default function MyCalendarPage() {
         </section>
 
         <aside className="panel p-6 space-y-4">
-          <h2 className="text-base font-semibold text-ink-100">Upcoming deadlines</h2>
+          <h2 className="text-base font-bold text-ink-100">Upcoming deadlines</h2>
           <AgendaList items={upcoming} today={today} hour12={hour12} showDate empty="Nothing coming up in this range." />
         </aside>
       </div>
