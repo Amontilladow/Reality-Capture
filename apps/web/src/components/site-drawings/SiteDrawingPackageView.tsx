@@ -314,7 +314,7 @@ function PackageDetailsDialog({ projectId, pkg, onClose }: { projectId: string; 
     },
   });
   return (
-    <Modal open onClose={onClose} title="Package details">
+    <Modal open onClose={onClose} eyebrow="Site Drawing Hub" title="Package details">
       <div className="space-y-4">
         <p className="text-xs text-ink-500">Optional. These only label the package; the drawings, revisions and statuses inside it are not changed.</p>
         <div>

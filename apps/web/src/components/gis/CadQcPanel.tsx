@@ -41,7 +41,7 @@ export function CadQcPanel({ projectId, gisJobId, gisFinished, hasPreparedDxf }:
     <section className="space-y-2 border-t border-base-700/60 pt-4" aria-label="DWG and official ADM QC">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-sm font-medium text-ink-100">DWG and official ADM QC</div>
+          <div className="font-display text-sm font-bold text-ink-100">DWG and official ADM QC</div>
           <div className="text-xs text-ink-500">AutoCAD 2018 DWG and the official DRM QC report, produced on an approved CAD workstation.</div>
         </div>
         {!anyOpen && (

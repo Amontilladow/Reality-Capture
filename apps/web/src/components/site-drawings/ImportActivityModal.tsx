@@ -74,13 +74,13 @@ export function ImportActivityModal({
   const reviewCount = reviewQueueQuery.data?.length ?? 0;
 
   return (
-    <Modal open={open} onClose={onClose} title="Import activity" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Import activity" wide>
       <div className="space-y-4">
         <div className="flex items-center gap-2 border-b border-base-600">
-          <button onClick={() => setTab('batches')} className={`px-4 py-2 text-sm ${tab === 'batches' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}>
+          <button onClick={() => setTab('batches')} className={`px-4 py-2 text-sm ${tab === 'batches' ? 'border-b-2 border-blueprint text-blueprint font-semibold' : 'border-b-2 border-transparent text-ink-500 hover:text-ink-100'}`}>
             Batches
           </button>
-          <button onClick={() => setTab('review')} className={`px-4 py-2 text-sm ${tab === 'review' ? 'border-b-2 border-blueprint text-blueprint' : 'text-ink-500 hover:text-ink-100'}`}>
+          <button onClick={() => setTab('review')} className={`px-4 py-2 text-sm ${tab === 'review' ? 'border-b-2 border-blueprint text-blueprint font-semibold' : 'border-b-2 border-transparent text-ink-500 hover:text-ink-100'}`}>
             Review Queue{reviewCount > 0 ? ` (${reviewCount})` : ''}
           </button>
         </div>

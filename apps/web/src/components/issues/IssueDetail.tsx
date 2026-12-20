@@ -457,7 +457,7 @@ export function IssueDetail({
       {/* Forward / reminder forms open here, from the menus. */}
       {canForward && forwardOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
-          <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
+          <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-card sm:rounded-card shadow-2xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-ink-100/10 flex items-center justify-between">
               <h2 id="forward-title" className="text-base font-bold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
               <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>

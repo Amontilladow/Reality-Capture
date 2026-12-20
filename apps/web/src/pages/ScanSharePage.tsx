@@ -356,7 +356,7 @@ export default function ScanSharePage() {
             </div>
             <div className="panel p-4 space-y-4">
               <div className="space-y-2">
-                <div className="text-sm font-medium text-ink-100">Look</div>
+                <div className="font-display text-sm font-bold text-ink-100">Look</div>
                 <div className="flex flex-wrap gap-2">
                   {SCAN_FILTERS.map((f) => (
                     <button
@@ -375,7 +375,7 @@ export default function ScanSharePage() {
                 )}
               </div>
               <div className="space-y-2">
-                <div className="text-sm font-medium text-ink-100">Page</div>
+                <div className="font-display text-sm font-bold text-ink-100">Page</div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => rotate(-1)}>Rotate left</button>
                   <button type="button" className="btn-secondary !px-4 !py-2" disabled={busy || !!editing} onClick={() => rotate(1)}>Rotate right</button>

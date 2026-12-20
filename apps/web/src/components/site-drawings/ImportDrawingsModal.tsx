@@ -125,7 +125,7 @@ export function ImportDrawingsModal({
   });
 
   return (
-    <Modal open={open} onClose={onClose} title="Import drawing package" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Import drawing package" wide>
       <div className="space-y-4">
         <p className="text-xs text-ink-500">
           Upload a ZIP or RAR package (hundreds of drawings at once) downloaded from Aconex, Procore, or another
