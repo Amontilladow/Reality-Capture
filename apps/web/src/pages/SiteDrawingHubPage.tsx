@@ -391,8 +391,8 @@ export default function SiteDrawingHubPage() {
                             })}
                           />
                         </td>
-                        <td className="px-4 py-2 font-mono text-xs font-semibold text-ink-100 whitespace-nowrap">{d.drawingNumber}</td>
-                        <td className="px-4 py-2 min-w-56 max-w-md">
+                        <td className="px-4 py-2 min-w-48 max-w-xs font-mono text-xs font-semibold text-ink-100 break-words">{d.drawingNumber}</td>
+                        <td className="px-4 py-2 min-w-48 max-w-md">
                           <div className="text-ink-100 leading-snug break-words">{d.drawingTitle}</div>
                           {d.buildingOrZone && <div className="text-xs text-ink-500 break-words">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
                         </td>
