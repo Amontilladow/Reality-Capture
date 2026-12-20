@@ -25,7 +25,7 @@ if (prerendered && prerendered.childNodes.length > 0) {
   observer.observe(rootEl, { childList: true });
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const start = () => ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -36,3 +36,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+// PREVIEW ONLY (branch redesign-preview): sample data instead of the API.
+if (import.meta.env.VITE_PREVIEW_MOCK === '1') {
+  void import('./preview/mock-api').then(({ installMockApi }) => { installMockApi(); start(); });
+} else {
+  start();
+}
