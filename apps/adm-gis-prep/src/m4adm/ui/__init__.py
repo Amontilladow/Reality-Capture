@@ -19,7 +19,7 @@ from m4adm.adapters import STATUS_UNAVAILABLE, DWGConverter
 from m4adm.audit import AuditLog
 from m4adm.convert import convert
 from m4adm.convert.settings import ConversionSettings
-from m4adm.io import sha256_file
+from m4adm.io import sha256_file, write_text_atomic
 from m4adm.jobs import (
     attach_official_qc, conversion_job_dir, export_package, job_dir, list_conversions, list_jobs, load_conversion_report,
     load_report, official_qc_status,
@@ -81,7 +81,7 @@ def create_app(workspace: Path) -> FastAPI:
     def remember(values: dict[str, str]) -> None:
         """Keep the last entries so they are not typed again for every drawing (not the drawing-specific ones)."""
         try:
-            saved_path.write_text(json.dumps({k: values.get(k, "").strip() for k in REMEMBERED}, indent=1), encoding="utf-8")
+            write_text_atomic(saved_path, json.dumps({k: values.get(k, "").strip() for k in REMEMBERED}, indent=1))
         except OSError:
             pass                              # not remembered; the conversion itself is unaffected
 
