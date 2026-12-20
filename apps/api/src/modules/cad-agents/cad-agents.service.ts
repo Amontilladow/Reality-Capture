@@ -36,7 +36,7 @@ export interface CadAgentDirectives {
 @Injectable()
 export class CadAgentsService {
   private readonly approvedQcToolSha256: string | null;
-  private readonly update: CadAgentDirectives['update'];
+  private readonly updateOffer: CadAgentDirectives['update'];
 
   constructor(private readonly db: DatabaseService, config: ConfigService) {
     const fas = (config.get<string>('CAD_QC_TOOL_SHA256') ?? '').trim().toLowerCase();
@@ -45,7 +45,7 @@ export class CadAgentsService {
     const version = (config.get<string>('CAD_AGENT_LATEST_VERSION') ?? '').trim();
     const url = (config.get<string>('CAD_AGENT_UPDATE_URL') ?? '').trim();
     const sha = (config.get<string>('CAD_AGENT_UPDATE_SHA256') ?? '').trim().toLowerCase();
-    this.update = /^\d+\.\d+\.\d+$/.test(version) && url.startsWith('https://') && /^[a-f0-9]{64}$/.test(sha) ? { version, url, sha256: sha } : null;
+    this.updateOffer = /^\d+\.\d+\.\d+$/.test(version) && url.startsWith('https://') && /^[a-f0-9]{64}$/.test(sha) ? { version, url, sha256: sha } : null;
   }
 
   get approvedQcTool(): string | null { return this.approvedQcToolSha256; }
@@ -182,7 +182,7 @@ export class CadAgentsService {
       leaseRenewSeconds: CAD_LEASE_RENEW_SECONDS,
       policy: { ...CAD_AGENT_DEFAULT_POLICY, ...stripUndefined((policy ?? {}) as Record<string, unknown>) } as Required<CadAgentPolicy>,
       approvedQcToolSha256: this.approvedQcToolSha256,
-      update: this.update,
+      update: this.updateOffer,
     };
   }
 }
