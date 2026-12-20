@@ -97,6 +97,7 @@ const CapturesPage = lazy(() => import('./pages/CapturesPage'));
 // bundle-splitting reason as the routes above.
 const SiteDrawingHubPage = lazy(() => import('./pages/SiteDrawingHubPage'));
 const GisPrepPage = lazy(() => import('./pages/GisPrepPage'));
+const CadWorkstationsPage = lazy(() => import('./pages/CadWorkstationsPage'));
 const ScanSharePage = lazy(() => import('./pages/ScanSharePage'));
 const ScriptReaderPage = lazy(() => import('./pages/ScriptReaderPage'));
 const MeetingsPage = lazy(() => import('./pages/MeetingsPage'));
@@ -259,6 +260,7 @@ export default function App() {
             <Route path="/projects/:projectId/risk" element={<RiskPage />} />
             <Route path="/projects/:projectId/site-drawings" element={<SiteDrawingHubPage />} />
             <Route path="/projects/:projectId/gis-prep" element={<GisPrepPage />} />
+            <Route path="/projects/:projectId/cad-workstations" element={<CadWorkstationsPage />} />
             <Route path="/projects/:projectId/scan" element={<ScanSharePage />} />
             <Route path="/projects/:projectId/script" element={<ScriptReaderPage />} />
             <Route path="/projects/:projectId/meetings" element={<MeetingsPage />} />

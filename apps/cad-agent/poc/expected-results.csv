@@ -1,0 +1,7 @@
+case,drawing_file,expected_official_qc_total_errors,expected_source,manual_baseline_err,automated_total_errors,automated_matches_manual,tested_by,tested_on
+K-G,KHALIFA CITY-SE45_01-C8-1-G.dxf,0,DRM-accepted drawing (apps/adm-gis-prep/docs/CALIBRATION.md),run manually on the same workstation,PENDING,PENDING,,
+K-F1,KHALIFA CITY-SE45_01-C8-1-F1.dxf,0,DRM-accepted drawing (apps/adm-gis-prep/docs/CALIBRATION.md),run manually on the same workstation,PENDING,PENDING,,
+K-F2,KHALIFA CITY-SE45_01-C8-1-F2.dxf,0,DRM-accepted drawing (apps/adm-gis-prep/docs/CALIBRATION.md),run manually on the same workstation,PENDING,PENDING,,
+K-F3,KHALIFA CITY-SE45_01-C8-1-F3.dxf,0,DRM-accepted drawing (apps/adm-gis-prep/docs/CALIBRATION.md),run manually on the same workstation,PENDING,PENDING,,
+T01,CONVERSION_DRAFT.dxf,104,Stored official report apps/adm-gis-prep/fixtures/adm_qc_trial/CONVERSION_DRAFT.err (15 rows),apps/adm-gis-prep/fixtures/adm_qc_trial/CONVERSION_DRAFT.err,PENDING,PENDING,,
+M19B,M19B As-Built floor (file chosen by the engineer),FROM MANUAL BASELINE,Manual QC run of the same drawing on the same workstation,save the manual .err as baseline\M19B.err,PENDING,PENDING,,

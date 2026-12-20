@@ -1,0 +1,16 @@
+# apps/api/src/modules/cad-agents/sql-tests/run-sql-tests.sh on PostgreSQL 16.16, 2026-12-20: migrations 001-129 applied to a scratch DB; real functions, no mocks.
+PASS T0 migrations 001..129 applied; 129 re-applied idempotently
+PASS T1 claim oldest own-company job
+PASS T2 one active job per workstation
+PASS T3 unique index enforces one active job per agent
+PASS T4 idle workstations preferred
+PASS T5 tenant separation and revoked agent refused
+PASS T6 lease-checked transitions
+PASS T7 lease expiry recovery
+PASS T8 max retries then FAILED, history kept
+PASS T9 execution timeout recovery
+PASS T10 one live job per GIS output
+PASS T11 GIS job delete keeps CAD history
+PASS T12 concurrent claims get different jobs without blocking (second claim 40 ms)
+PASS T13 row-level security separates companies
+ALL CAD QUEUE SQL TESTS PASSED

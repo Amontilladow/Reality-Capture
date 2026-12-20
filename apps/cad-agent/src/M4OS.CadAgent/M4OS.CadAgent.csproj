@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- WinExe: no console window when it starts at sign-in. Commands (enroll, health, poc) write to the log file and, when
+         launched from a console, to that console. -->
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>M4OS.CadAgent</RootNamespace>
+    <AssemblyName>M4OS.CadAgent</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\M4OS.CadAgent.Core\M4OS.CadAgent.Core.csproj" />
+  </ItemGroup>
+</Project>
