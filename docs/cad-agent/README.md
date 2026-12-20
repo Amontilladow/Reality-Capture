@@ -19,7 +19,7 @@ GIS preparation completed ──► CAD job created (WAITING) ──► agent cl
 
 | Part | Where | What it does |
 |---|---|---|
-| Queue tables and functions | `apps/api/src/database/pending-migrations/129_cad_agents.sql` | `cad_agents`, `cad_agent_enrollment_codes`, `cad_jobs`, `cad_job_events`; `cad_claim_job` (SKIP LOCKED), `cad_transition` (lease-checked), `cad_sweep_leases` (recovery). RLS on every table. |
+| Queue tables and functions | `apps/api/src/database/migrations/129_cad_agents.sql` | `cad_agents`, `cad_agent_enrollment_codes`, `cad_jobs`, `cad_job_events`; `cad_claim_job` (SKIP LOCKED), `cad_transition` (lease-checked), `cad_sweep_leases` (recovery). RLS on every table. |
 | API module | `apps/api/src/modules/cad-agents` | Agent protocol (`/api/v1/cad-agent/v1/*`, device token), admin (`/api/v1/cad-agents/*`), engineer (`/api/v1/projects/:id/gis-prep/jobs/:gisJobId/cad-jobs`), 30 s lease sweeper. |
 | GIS hand-off | `apps/api/src/modules/gis-prep/gis-prep.processor.ts` | After a run that is Ready for review or Prepared with warnings, creates CAD jobs. Best-effort; never fails a GIS job. Off unless `CAD_AGENT_ENABLED=true`. |
 | Windows agent | `apps/cad-agent` | .NET 8, runs in the signed-in user's session, pulls jobs over HTTPS, drives `accoreconsole.exe`. |
@@ -38,12 +38,10 @@ GIS preparation completed ──► CAD job created (WAITING) ──► agent cl
 | `CAD_QC_TOOL_SHA256` | none | SHA-256 of the approved `DRM_CPDQC_V2.3.fas` (from pilot Step 0). When set, a workstation whose FAS differs never receives a job. |
 | `CAD_AGENT_LATEST_VERSION`, `CAD_AGENT_UPDATE_URL`, `CAD_AGENT_UPDATE_SHA256` | none | Controlled update: offered only when all three are set; the agent installs it only if the SHA-256 matches and it is idle. |
 
-Release steps (each needs the owner's decision):
+Release: migration 129 ships with this change (ceiling 129; 127 and 128 stay held). To switch the feature on:
 
-1. Raise `APPROVED_MIGRATION_CEILING` to 129 in `apps/api/src/database/migration-selection.ts` (127 and 128 are
-   held too and would be released with it), move the files from `pending-migrations/` to `migrations/`, deploy.
-2. Set `CAD_QC_TOOL_SHA256` and `CAD_AGENT_ENABLED=true` on the API service.
-3. Enroll the pilot workstation (see IT-INSTALL.md).
+1. Set `CAD_AGENT_ENABLED=true` on the API service (and `CAD_QC_TOOL_SHA256` once the pilot's Step 0 recorded it).
+2. Enroll the pilot workstation (see IT-INSTALL.md) and run the pilot kit.
 
 ## Agent configuration (`%LOCALAPPDATA%\M4OS\CadAgent\agent.json`)
 

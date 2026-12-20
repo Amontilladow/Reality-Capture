@@ -4,7 +4,7 @@
 #   PGHOST=localhost PGUSER=postgres PGPASSWORD=... ./run-sql-tests.sh
 #
 # Creates a scratch database (cad_queue_test_<pid>), applies every migration in
-# apps/api/src/database/migrations plus pending-migrations 127..129, runs
+# apps/api/src/database/migrations and pending-migrations (in number order), runs
 # cad-queue.test.sql, then two tests that need more than one session:
 #   * concurrency: two agents claim at the same moment while one holds its row
 #     lock; the second must receive a DIFFERENT job and must not block;
@@ -22,11 +22,11 @@ trap cleanup EXIT
 
 createdb "$DB"
 "${PSQL[@]}" -d "$DB" -c "CREATE TABLE IF NOT EXISTS _migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now());"
-for f in $(ls "$DBDIR"/migrations/*.sql | sort) "$DBDIR"/pending-migrations/12[7-9]_*.sql; do
+for f in $(ls "$DBDIR"/migrations/*.sql "$DBDIR"/pending-migrations/*.sql | sort); do
   "${PSQL[@]}" -d "$DB" -f "$f" >/dev/null 2>&1 || { echo "migration failed: $f"; "${PSQL[@]}" -d "$DB" -f "$f"; exit 1; }
 done
 # Applying 129 a second time must be harmless (the runner may retry a failed deploy).
-"${PSQL[@]}" -d "$DB" -f "$DBDIR/pending-migrations/129_cad_agents.sql" >/dev/null 2>&1
+"${PSQL[@]}" -d "$DB" -f "$DBDIR/migrations/129_cad_agents.sql" >/dev/null 2>&1
 echo "PASS T0 migrations 001..129 applied; 129 re-applied idempotently"
 
 "${PSQL[@]}" -d "$DB" -f "$HERE/cad-queue.test.sql" 2>&1 | sed -n 's/.*NOTICE:  //p'
