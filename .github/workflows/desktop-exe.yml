@@ -40,7 +40,7 @@ jobs:
         run: |
           ./dist/m4adm.exe --version
           ./dist/m4adm.exe ui --check-window
-          python -c "from m4adm.fixtures import arch_floor; arch_floor(shaft=True).saveas('plan.dxf')"
+          python -c "from m4adm.testing.synthetic import arch_floor; arch_floor(shaft=True).saveas('plan.dxf')"
           ./dist/m4adm.exe convert plan.dxf --zone "SYNTH ZONE" --sector SE01_01 --plot C1 --building 1 --floor F1 \
             --unit-number 1 --jobs smoke-jobs
           ls smoke-jobs/*/output/

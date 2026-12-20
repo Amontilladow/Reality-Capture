@@ -211,28 +211,8 @@ def cmd_rules(a: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_matrix(a: argparse.Namespace) -> int:
-    from m4adm.matrix import MATRIX_FILES, ROOT, render_matrix
-    from m4adm.rules import load_profile
-
-    stale = False
-    for profile, rel in MATRIX_FILES.items():
-        text = render_matrix(load_profile(profile))
-        path = ROOT / rel
-        if a.check:
-            if (path.read_text(encoding="utf-8") if path.exists() else "") != text:
-                print(f"{rel} is out of date; run `m4adm matrix`.")
-                stale = True
-            continue
-        path.write_text(text, encoding="utf-8")
-        print(f"wrote {path}")
-    if a.check and not stale:
-        print("compliance matrices up to date")
-    return 1 if stale else 0
-
-
 def cmd_fixtures(a: argparse.Namespace) -> int:
-    from m4adm.fixtures import write_all
+    from m4adm.testing.synthetic import write_all
 
     for p in write_all(Path(a.out)):
         print(p)
@@ -429,10 +409,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true")
     s.add_argument("--profile", default=DEFAULT_PROFILE, choices=profiles)
     s.set_defaults(fn=cmd_rules)
-
-    s = sub.add_parser("matrix", help="Regenerate docs/COMPLIANCE_MATRIX.md from the manifest")
-    s.add_argument("--check", action="store_true")
-    s.set_defaults(fn=cmd_matrix)
 
     s = sub.add_parser("fixtures", help="Write synthetic DXF fixtures")
     s.add_argument("out")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 from m4adm.convert import ConversionSettings, convert
-from m4adm.fixtures import arch_floor
+from m4adm.testing.synthetic import arch_floor
 
 META = {"zone_name": "ZZ", "sector_number": "S1", "plot_number": "P1", "building_number": "1", "floor_id": "G"}
 

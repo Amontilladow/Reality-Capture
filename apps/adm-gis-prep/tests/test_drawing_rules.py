@@ -4,7 +4,6 @@ from __future__ import annotations
 import ezdxf
 from conftest import findings
 
-from m4adm import fixtures as fx
 from m4adm.adapters import (
     STATUS_LOADED,
     STATUS_PENDING,
@@ -13,7 +12,17 @@ from m4adm.adapters import (
     OfficialQC,
     OfficialTemplate,
 )
-from m4adm.fixtures import E0, N0, PLOT_VALUES, detail, new_doc, poly, square, title
+from m4adm.testing import synthetic as fx
+from m4adm.testing.synthetic import (
+    E0,
+    N0,
+    PLOT_VALUES,
+    detail,
+    new_doc,
+    poly,
+    square,
+    title,
+)
 
 
 def test_units_must_be_metres_and_confirmed(run, manifest):

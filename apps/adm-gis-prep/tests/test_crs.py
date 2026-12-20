@@ -4,10 +4,10 @@ from __future__ import annotations
 import ezdxf
 import pytest
 
-from m4adm import fixtures as fx
+from m4adm.testing import synthetic as fx
 from m4adm.audit import AuditLog
 from m4adm.crs import plausibility_window
-from m4adm.fixtures import E0, N0
+from m4adm.testing.synthetic import E0, N0
 
 from conftest import findings
 

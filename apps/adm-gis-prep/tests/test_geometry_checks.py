@@ -5,8 +5,8 @@ import math
 
 import pytest
 
-from m4adm import fixtures as fx
-from m4adm.fixtures import E0, N0, PLOT_VALUES, detail, new_doc, poly, square, title
+from m4adm.testing import synthetic as fx
+from m4adm.testing.synthetic import E0, N0, PLOT_VALUES, detail, new_doc, poly, square, title
 from m4adm.geometry import arc_points, densify_xyb
 
 from conftest import findings, rule_ids

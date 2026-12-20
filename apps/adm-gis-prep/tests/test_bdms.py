@@ -9,10 +9,10 @@ import ezdxf
 import pytest
 
 from m4adm.crs import fit_similarity
-from m4adm.fixtures import BDMS_META, E0, N0, bdms_floor, detail, finish, poly
 from m4adm.models import JobSettings
 from m4adm.pipeline import STATUS_BLOCKED_STRICT, STATUS_READY, prepare
 from m4adm.rules import load_profile
+from m4adm.testing.synthetic import BDMS_META, E0, N0, bdms_floor, detail, finish, poly
 
 
 @pytest.fixture(scope="module")

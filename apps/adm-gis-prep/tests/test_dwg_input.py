@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from m4adm.fixtures import BDMS_META, bdms_floor, finish
+from m4adm.testing.synthetic import BDMS_META, bdms_floor, finish
 from m4adm.models import JobSettings
 from m4adm.pipeline import STATUS_READY, prepare
 from m4adm.rules import load_profile
@@ -93,7 +93,7 @@ def test_dwg_input_converts_to_a_draft_through_the_converter(tmp_path, monkeypat
     """A floor plan uploaded as DWG goes through dwg2dxf and then the normal conversion."""
     from m4adm.convert import convert
     from m4adm.convert.settings import ConversionSettings
-    from m4adm.fixtures import arch_floor
+    from m4adm.testing.synthetic import arch_floor
     dxf = tmp_path / "plan.dxf"
     arch_floor(shaft=True).saveas(str(dxf))
     dwg = tmp_path / "plan.dwg"
@@ -125,7 +125,7 @@ def test_oversized_dxf_is_blocked_before_it_is_loaded(dwg_case, tmp_path, monkey
     from m4adm.adapters import dxf_size_blocker
     from m4adm.convert import convert
     from m4adm.convert.settings import ConversionSettings
-    from m4adm.fixtures import arch_floor
+    from m4adm.testing.synthetic import arch_floor
     dxf = tmp_path / "plan.dxf"
     arch_floor(shaft=True).saveas(str(dxf))
     assert dxf_size_blocker(dxf) is None                                  # no limit on the desktop

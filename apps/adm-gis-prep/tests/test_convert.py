@@ -12,7 +12,7 @@ from m4adm.convert import STATUS_BLOCKED, STATUS_DRAFT_BLOCKED, STATUS_DRAFT_LOC
 from m4adm.convert.georef import APPLIED, AWAITING_CONFIRMATION, BLOCKED, NOT_REQUESTED
 from m4adm.convert.rooms import HIGH, NOT_GENERATED, REVIEW, UNRESOLVED
 from m4adm.convert.settings import ConversionSettings
-from m4adm.fixtures import BDMS_META, arch_floor
+from m4adm.testing.synthetic import BDMS_META, arch_floor
 
 META = {k: v for k, v in BDMS_META.items() if k != "contractor_name"}
 E0, N0 = 257_600.0, 2_708_000.0          # inside the Abu Dhabi window, UTM 40N
@@ -232,7 +232,7 @@ def test_generated_draft_is_validated_not_the_source(tmp_path):
 
 
 def test_template_blocks_are_copied_when_given(tmp_path):
-    from m4adm.fixtures import bdms_floor
+    from m4adm.testing.synthetic import bdms_floor
     from m4adm.rules import load_profile
     tpl = tmp_path / "template.dxf"
     bdms_floor(load_profile("bdms_building")).saveas(str(tpl))

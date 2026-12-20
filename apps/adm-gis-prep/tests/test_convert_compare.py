@@ -11,7 +11,7 @@ import ezdxf
 from m4adm.convert import convert
 from m4adm.convert.compare import compare
 from m4adm.convert.settings import ConversionSettings
-from m4adm.fixtures import arch_floor
+from m4adm.testing.synthetic import arch_floor
 
 META = {"zone_name": "KHALIFA CITY", "sector_number": "SE45_01", "plot_number": "C8", "building_number": "1",
         "floor_id": "F1"}
