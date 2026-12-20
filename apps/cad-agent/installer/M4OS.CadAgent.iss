@@ -39,9 +39,11 @@ Source: "PRIVACY.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "M4OS CAD Agent"; ValueData: """{app}\M4OS.CadAgent.exe"" run"; Flags: uninsdeletevalue
 
-[Run]
-; Enrollment runs from [Messages]
-FinishedLabel=The M4OS CAD Agent is installed and running.%n%nIn M4OS open GIS preparation > CAD workstations: this computer should show as Online within a minute.
+; Enrollment and the first start of the agent run from the Code section (ssPostInstall), so the employee sees
+; whether enrollment worked and the agent never starts before it is enrolled.
+
+[Messages]
+FinishedLabel=The M4OS CAD Agent is installed and running.%n%nIn M4OS open GIS preparation > CAD workstations. This computer should show as Online within a minute.
 
 [Code]
 // The wizard asks for the enrollment code (from M4OS: GIS preparation > CAD workstations > Create enrollment code)
