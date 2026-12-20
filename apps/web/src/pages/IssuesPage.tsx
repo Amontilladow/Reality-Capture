@@ -1066,7 +1066,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       className={`px-4 py-2 text-sm border-b-2 transition-colors -mb-px ${
-        active ? 'border-signal text-blueprint font-medium' : 'border-transparent text-ink-500 hover:text-ink-100'
+        active ? 'border-blueprint text-blueprint font-medium' : 'border-transparent text-ink-500 hover:text-ink-100'
       }`}
     >
       {children}

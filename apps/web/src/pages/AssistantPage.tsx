@@ -190,7 +190,7 @@ export default function AssistantPage() {
             // the reason under it (user test 19 Dec: it vanished on error).
             // It is still in the box below, ready to send again.
             <div className="flex justify-end">
-              <div className="max-w-[75%] rounded-md px-4 py-2 text-sm bg-signal/60 text-base-950" data-testid="assistant-failed-question">
+              <div className="max-w-[75%] rounded-md px-4 py-2 text-sm bg-blueprint/60 text-base-950" data-testid="assistant-failed-question">
                 <p className="whitespace-pre-wrap">{askMutation.variables}</p>
                 <p className="text-xs mt-2 opacity-80">Not answered</p>
               </div>

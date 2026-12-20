@@ -22,7 +22,7 @@ export function SaveButton({ itemType, itemId, className = 'btn-secondary' }: { 
     <button type="button" onClick={() => toggle.mutate()} disabled={toggle.isPending || saved.isLoading} aria-pressed={isSaved} className={className}
       title={isSaved ? 'Remove from saved items' : 'Save for later'}>
       {/* Animates closed/open when the saved state changes. */}
-      <AnimatedIcon animation={aBookmark} active={isSaved} className={isSaved ? 'text-signal' : ''} />
+      <AnimatedIcon animation={aBookmark} active={isSaved} className={isSaved ? 'text-blueprint' : ''} />
       {isSaved ? 'Saved' : 'Save'}
     </button>
   );

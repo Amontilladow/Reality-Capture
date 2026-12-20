@@ -164,11 +164,11 @@ const SEPARATE = ['desktop_pc', 'laptop'];
 /** A large selectable card: the native input stays in the DOM (keyboard and screen readers), the card shows the state. */
 function ChoiceCard({ type, name, checked, onChange, label, hint, icon }: { type: 'checkbox' | 'radio'; name?: string; checked: boolean; onChange: () => void; label: string; hint?: string; icon: React.ReactNode }) {
   return (
-    <label className={`relative flex items-center gap-4 rounded-lg border p-4 cursor-pointer min-h-[4.5rem] focus-within:ring-2 focus-within:ring-signal ${checked ? 'border-signal bg-signal/10' : 'border-base-600 hover:bg-base-700'}`}>
+    <label className={`relative flex items-center gap-4 rounded-lg border p-4 cursor-pointer min-h-[4.5rem] focus-within:ring-2 focus-within:ring-blueprint ${checked ? 'border-blueprint bg-blueprint/10' : 'border-base-600 hover:bg-base-700'}`}>
       <input type={type} name={name} checked={checked} onChange={onChange} className="sr-only" />
       <span className="shrink-0 text-ink-100" aria-hidden="true">{icon}</span>
       <span className="min-w-0"><span className="block text-sm font-medium text-ink-100">{label}</span>{hint && <span className="block text-xs text-ink-500">{hint}</span>}</span>
-      <span aria-hidden="true" className={`ml-auto h-5 w-5 shrink-0 rounded-full border flex items-center justify-center text-xs ${checked ? 'border-signal bg-signal text-on-signal' : 'border-base-600'}`}>{checked ? '✓' : ''}</span>
+      <span aria-hidden="true" className={`ml-auto h-5 w-5 shrink-0 rounded-full border flex items-center justify-center text-xs ${checked ? 'border-blueprint bg-blueprint text-base-950' : 'border-base-600'}`}>{checked ? '✓' : ''}</span>
     </label>
   );
 }
