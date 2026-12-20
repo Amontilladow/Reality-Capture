@@ -241,3 +241,15 @@ def test_curves_are_never_flattened_silently(run, manifest, tmp_path):
     doc = ezdxf.readfile(str(res.job_dir / "output" / plot_file))
     bulged = [e for e in doc.modelspace().query("LWPOLYLINE") if any(b for *_, b in e.get_points("xyb"))]
     assert len(bulged) == 1, "arc segment must survive unless the DENSIFY_BULGES fix is accepted"
+
+
+def test_tolerance_overrides_reject_unknown_and_non_positive_values():
+    from m4adm.models import Tolerances
+
+    base = Tolerances()
+    assert base.with_overrides({"coincidence": 0.002}).coincidence == 0.002
+    assert base.with_overrides({}).snap_search == base.snap_search
+    with pytest.raises(ValueError, match="unknown tolerance"):
+        base.with_overrides({"coincidance": 0.002})
+    with pytest.raises(ValueError, match="positive"):
+        base.with_overrides({"arc_sagitta": 0})

@@ -163,8 +163,7 @@ def create_app(workspace: Path) -> FastAPI:
     ):
         if profile not in manifests:
             return _back(f"Unknown profile {profile!r}.")
-        if len(manifests[profile].all_categories) == 1:
-            category = [c.value for c in manifests[profile].all_categories]
+        category = manifests[profile].job_categories(category)
         source = await store_source(drawing, existing)
         if isinstance(source, str):
             return _back(source)
@@ -177,22 +176,20 @@ def create_app(workspace: Path) -> FastAPI:
         overrides = {k: v.strip() for k, v in (("coincidence", tol_coincidence), ("snap_search", tol_snap_search),
                                                ("arc_sagitta", tol_arc_sagitta)) if v and v.strip()}
         if overrides:
-            tol = manifests[profile].tolerances.model_dump()
             try:
-                tol.update({k: float(v) for k, v in overrides.items()})
+                tol = manifests[profile].tolerances.with_overrides({k: float(v) for k, v in overrides.items()})
             except ValueError:
-                return _back("Tolerances must be numbers in metres.")
+                return _back("Tolerances must be positive numbers in metres.")
         try:
             settings = JobSettings(
                 profile=profile,
                 strict=bool(strict),
                 categories=category,
-                metadata={"project_id": project_id.strip(), "submission_date": submission_date.strip(),
+                metadata={"project_id": project_id, "submission_date": submission_date,
                           "drawing_type": drawing_type, "spec_type": spec_type,
                           "consultant_name": consultant_name, "contractor_name": contractor_name,
-                          "prepared_by": prepared_by, "zone_name": zone_name.strip(),
-                          "sector_number": sector_number.strip(), "plot_number": plot_number.strip(),
-                          "building_number": building_number.strip(), "floor_id": floor_id.strip()},
+                          "prepared_by": prepared_by, "zone_name": zone_name, "sector_number": sector_number,
+                          "plot_number": plot_number, "building_number": building_number, "floor_id": floor_id},
                 crs={"source_crs": (source_crs_other.strip() or source_crs) or None,
                      "source_confirmed": bool(source_confirmed), "target_crs": target_crs,
                      "control_points": pairs, "confirm_transformation": bool(confirm_transformation)},

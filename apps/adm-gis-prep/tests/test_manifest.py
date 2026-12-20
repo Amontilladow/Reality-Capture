@@ -134,3 +134,11 @@ def test_compliance_matrix_is_up_to_date(manifest):
     assert path.read_text(encoding="utf-8") == render.render_matrix(manifest, APP_ROOT / "tests"), \
         "run `python scripts/render_matrix.py`"
     assert render.main(["--check"]) == 0
+
+
+def test_job_categories_default_only_for_single_category_profiles():
+    sdd, bdms = load_profile("sdd_planning"), load_profile("bdms_building")
+    assert bdms.job_categories([]) == ["building"]
+    assert bdms.job_categories(["plot"]) == ["building"]
+    assert sdd.job_categories(["roads"]) == ["roads"]
+    assert sdd.job_categories([]) == []

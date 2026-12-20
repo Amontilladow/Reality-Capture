@@ -245,6 +245,13 @@ class Manifest(BaseModel):
         """The categories this profile defines; a profile with a single one needs no category choice."""
         return [Category(c) for c in self.categories]
 
+    def job_categories(self, chosen: list[str]) -> list[str]:
+        """The categories a job runs: the profile's only category when it has one, otherwise the engineer's choice.
+        Every front end goes through here, so none of them special-cases a profile."""
+        if len(self.categories) == 1:
+            return [c.value for c in self.all_categories]
+        return chosen
+
     def layers_for(self, category: Category) -> list[LayerSpec]:
         return self.categories[category].layers
 

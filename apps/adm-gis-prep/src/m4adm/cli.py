@@ -28,13 +28,10 @@ def _load_mapping(path: str | None) -> tuple[dict, dict]:
 
 
 def _tolerances(items: list[str], base: Tolerances) -> Tolerances:
-    values = base.model_dump()
-    for item in items:
-        key, _, val = item.partition("=")
-        if key not in values:
-            raise SystemExit(f"unknown tolerance '{key}'; known: {', '.join(values)}")
-        values[key] = float(val)
-    return Tolerances(**values)
+    try:
+        return base.with_overrides({key: float(val) for key, _, val in (i.partition("=") for i in items)})
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 def _load_control_points(path: str | None) -> list:
@@ -58,7 +55,7 @@ def cmd_prepare(a: argparse.Namespace) -> int:
     from m4adm.rules import load_profile
 
     manifest = load_profile(a.profile)
-    categories = a.category or ([c.value for c in manifest.all_categories] if len(manifest.all_categories) == 1 else None)
+    categories = manifest.job_categories(a.category or [])
     if not categories:
         raise SystemExit("select at least one --category (plot, roads, services)")
     if a.profile == SDD_PROFILE and not (a.project_id and a.date and a.drawing_type):

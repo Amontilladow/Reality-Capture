@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from enum import Enum, StrEnum
+from collections.abc import Mapping
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class JobInputError(ValueError):
@@ -69,9 +70,19 @@ class Tolerances(BaseModel):
             raise ValueError("tolerances must be positive")
         return v
 
+    def with_overrides(self, overrides: Mapping[str, float]) -> Tolerances:
+        """A copy with the engineer's overrides applied; an unknown name is an error, not silently ignored."""
+        unknown = sorted(set(overrides) - set(type(self).model_fields))
+        if unknown:
+            raise ValueError(f"unknown tolerance {', '.join(unknown)}; known: {', '.join(type(self).model_fields)}")
+        return type(self).model_validate({**self.model_dump(), **overrides})
+
 
 class Metadata(BaseModel):
-    """Project / submission metadata entered by the engineer."""
+    """Project / submission metadata entered by the engineer. Surrounding spaces are dropped, whichever front end
+    collected the value."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     project_id: str = ""
     submission_date: str = ""          # YYYYMMDD
