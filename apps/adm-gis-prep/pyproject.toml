@@ -52,7 +52,6 @@ module = [
   "m4adm.convert.features",
   "m4adm.geometry.fixes",
   "m4adm.pipeline",
-  "m4adm.validate.bdms",
   "m4adm.validate.features",
 ]
 ignore_errors = true
