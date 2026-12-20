@@ -27,7 +27,7 @@ export function BrandPanel({ className = '', showThemeToggle = true }: { classNa
       {/* Theme toggle in the panel's top-right corner, above the content layer. */}
       {showThemeToggle && (
         <div className="absolute z-10 top-6 right-6 w-12 h-12 rounded-full border border-ink-100/15 bg-base-900/80 flex items-center justify-center">
-          <ThemeToggle tooltip={false} />
+          <ThemeToggle />
         </div>
       )}
 

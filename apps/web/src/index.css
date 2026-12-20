@@ -734,24 +734,35 @@
   .nav-row:hover .nav-tile {
     @apply text-ink-100;
   }
-  /* A section holding the current page: bright label, gold icon. */
+  /* The menu's accent for the current page: gold on wide screens, and on
+     phones the M4OS red of the website (Moe, 20 Dec 2026). The label stays
+     ink, so only the rule, wash, dot and icon carry the colour. */
+  :root {
+    --rc-nav-accent: var(--rc-blueprint);
+  }
+  @media (max-width: 767px) {
+    :root {
+      --rc-nav-accent: var(--rc-signal);
+    }
+  }
+  /* A section holding the current page: bright label, accent icon. */
   .nav-row-current {
     @apply text-ink-100 font-semibold;
   }
   .nav-row-current .nav-tile {
-    @apply text-blueprint;
+    color: rgb(var(--rc-nav-accent));
   }
   /* The current page: a gold rule on the left edge over a faint gold wash. */
   .nav-pill-active {
     @apply text-ink-100 font-semibold;
-    background: linear-gradient(90deg, rgb(var(--rc-blueprint) / 0.16), rgb(var(--rc-blueprint) / 0.02));
-    box-shadow: inset 3px 0 0 rgb(var(--rc-blueprint));
+    background: linear-gradient(90deg, rgb(var(--rc-nav-accent) / 0.16), rgb(var(--rc-nav-accent) / 0.02));
+    box-shadow: inset 3px 0 0 rgb(var(--rc-nav-accent));
   }
   .nav-row.nav-pill-active:hover {
     @apply text-ink-100;
   }
   .nav-row.nav-pill-active .nav-tile {
-    @apply text-blueprint;
+    color: rgb(var(--rc-nav-accent));
   }
   .nav-tree {
     @apply relative ml-6 mb-2;
@@ -793,11 +804,11 @@
     inset: 2px 0 2px 12px;
     z-index: -1;
     border-radius: 8px;
-    background: linear-gradient(90deg, rgb(var(--rc-blueprint) / 0.16), rgb(var(--rc-blueprint) / 0.02));
+    background: linear-gradient(90deg, rgb(var(--rc-nav-accent) / 0.16), rgb(var(--rc-nav-accent) / 0.02));
   }
   .nav-child.nav-pill-active .nav-dot {
-    background-color: rgb(var(--rc-blueprint));
-    box-shadow: 0 0 0 3px rgb(var(--rc-blueprint) / 0.18);
+    background-color: rgb(var(--rc-nav-accent));
+    box-shadow: 0 0 0 3px rgb(var(--rc-nav-accent) / 0.18);
   }
   /* The list scrolls when the window is short; it fades out at the bottom
      instead of cutting off under the fixed rows. */
