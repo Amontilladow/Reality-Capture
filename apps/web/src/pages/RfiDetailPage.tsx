@@ -525,7 +525,6 @@ export default function RfiDetailPage() {
         {/* Title + status strip */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <p className="font-mono text-xs font-semibold text-blueprint mb-2">{rfi.rfiNumber ?? 'RFI'}</p>
             <h2 className="font-display text-xl font-bold tracking-tight text-ink-100 mb-4 max-w-3xl">{rfi.subject}</h2>
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge tone={RFI_WORKFLOW_STATUS_TONE[rfi.status]} label={RFI_WORKFLOW_STATUS_LABELS[rfi.status]} />
