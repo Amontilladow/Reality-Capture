@@ -10,6 +10,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ShareSignalingService } from './share-signaling.service';
 import { ShareStoredService } from './share-stored.service';
 import { CreateStoredShareDto, SharePartUrlsDto, ShareSignalDto } from './dto/share.dto';
+import { ok } from '../../common/http/ok-response';
 
 const HEARTBEAT_MS = 20_000;
 
@@ -42,7 +43,7 @@ export class SharePublicController {
     } else if (turn.length && user) {
       list.push({ urls: turn, username: user, credential: this.config.get<string>('SHARE_TURN_CREDENTIAL') ?? '' });
     }
-    return { data: { iceServers: list }, error: null };
+    return ok({ iceServers: list });
   }
 
   @Public()
@@ -86,7 +87,7 @@ export class SharePublicController {
   @ApiOperation({ summary: 'Relay one encrypted signaling message to a peer in the share' })
   signal(@Param('room') room: string, @Body() dto: ShareSignalDto) {
     this.signaling.relay(room, dto);
-    return { data: { ok: true }, error: null };
+    return ok({ ok: true });
   }
 
   @Public()
@@ -94,7 +95,7 @@ export class SharePublicController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Download links (encrypted objects) for a stored share' })
   async download(@Param('id') id: string) {
-    return { data: await this.stored.publicDownload(id), error: null };
+    return ok(await this.stored.publicDownload(id));
   }
 }
 
@@ -106,30 +107,30 @@ export class SharePublicController {
 export class ShareStoredController {
   constructor(private readonly stored: ShareStoredService) {}
 
-  @Get() async list(@CurrentUser() u: AuthenticatedUser) { return { data: await this.stored.list(u), error: null }; }
+  @Get() async list(@CurrentUser() u: AuthenticatedUser) { return ok(await this.stored.list(u)); }
 
   @Post() @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async create(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateStoredShareDto) {
-    return { data: await this.stored.create(u, dto), error: null };
+    return ok(await this.stored.create(u, dto));
   }
 
   @Post(':id/objects/:obj/parts') @HttpCode(200) @Throttle({ default: { limit: 300, ttl: 60_000 } })
   async parts(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Param('obj') obj: string, @Body() dto: SharePartUrlsDto) {
-    return { data: await this.stored.partUrls(u, id, obj, dto.partNumbers), error: null };
+    return ok(await this.stored.partUrls(u, id, obj, dto.partNumbers));
   }
 
   @Post(':id/objects/:obj/complete') @HttpCode(200)
   async complete(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Param('obj') obj: string) {
-    return { data: await this.stored.completeObject(u, id, obj), error: null };
+    return ok(await this.stored.completeObject(u, id, obj));
   }
 
   @Post(':id/finalize') @HttpCode(200)
   async finalize(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.stored.finalize(u, id), error: null };
+    return ok(await this.stored.finalize(u, id));
   }
 
   @Delete(':id') @HttpCode(200)
   async remove(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.stored.remove(u, id), error: null };
+    return ok(await this.stored.remove(u, id));
   }
 }

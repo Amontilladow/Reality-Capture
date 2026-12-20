@@ -4,12 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { StatusBadge } from '../components/ui/Badge';
 import type { StatusTone } from '../lib/status-tone';
-import { apiErrorMessage } from '../lib/api';
+import { apiErrorMessage } from '../lib/api/client';
 import { confirmDialog } from '../store/confirm.store';
 import {
   cancelCadJob, createEnrollmentCode, listCadAgents, listCadQueue, retryCadJob, revokeCadAgent, updateCadAgent,
   type CadAgent, type CadAgentPolicy, type CadEnrollmentCode, type CadJob, type CadJobStatus,
-} from '../lib/cad-agents.api';
+} from '../lib/api/cad-agents.api';
 
 // CAD workstation administration: who can run the automated DWG conversion and official ADM QC, whether each
 // workstation is online, what it is doing, the job queue, failed jobs, and revocation. Register rows, one

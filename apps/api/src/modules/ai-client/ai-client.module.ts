@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
 import { AiClientService } from './ai-client.service';
 
 // No controller here: this module is now purely the internal HTTP client
@@ -9,7 +8,6 @@ import { AiClientService } from './ai-client.service';
 // now, behind the domain guard/usage tracking the old AiClientController
 // never had.
 @Module({
-  imports: [HttpModule],
   providers: [AiClientService],
   exports: [AiClientService],
 })

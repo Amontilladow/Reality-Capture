@@ -22,7 +22,7 @@ describe('safe bulk status isolation', () => {
     expect(src('bulk-status.service.ts')).not.toMatch(/DELETE FROM/);
   });
   it('the protected extractor files do not reference bulk status', () => {
-    for (const f of ['site-drawing-import.processor.ts', 'site-drawing-import.service.ts', 'drawing-identity.ts', 'drawing-number.ts']) {
+    for (const f of ['import/site-drawing-import.processor.ts', 'import/site-drawing-import.service.ts', 'drawing-identity.ts', 'drawing-number.ts']) {
       expect({ f, refs: /bulk-status|SafeBulkStatus/i.test(readFileSync(join(SITE_DRAWINGS, f), 'utf8')) }).toEqual({ f, refs: false });
     }
   });

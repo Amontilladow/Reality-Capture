@@ -15,7 +15,11 @@ export function readQueue(queuePath: string): IngestActivityItem[] {
   return readFileSync(queuePath, 'utf8')
     .split('\n')
     .filter(Boolean)
-    .map(line => JSON.parse(line) as IngestActivityItem);
+    .flatMap(line => {
+      // A torn write (crash mid-append) leaves one bad line; skip it rather
+      // than make every later flush fail on the same parse error.
+      try { return [JSON.parse(line) as IngestActivityItem]; } catch { return []; }
+    });
 }
 
 // Removes exactly the given number of items from the front of the queue;

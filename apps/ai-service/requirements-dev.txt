@@ -2,3 +2,4 @@
 # image (Dockerfile only COPYs and pip-installs requirements.txt).
 -r requirements.txt
 pytest==8.2.0
+mypy==2.5.0

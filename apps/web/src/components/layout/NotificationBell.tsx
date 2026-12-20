@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listNotifications, getUnreadCount, markNotificationRead, markAllNotificationsRead,
   lookupIssueProject, markNotificationGroupRead, type Notification,
-} from '../../lib/notifications.api';
+} from '../../lib/api/notifications.api';
 import { subscribeToNotificationSocket, getNotificationSocketSnapshot } from '../../lib/notification-socket';
 import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
@@ -13,21 +13,12 @@ import { createPortal } from 'react-dom';
 import { notificationRoute } from '@engineeringos/types';
 import { groupNotifications, groupTitle } from '../../lib/notification-groups';
 import { playNotificationChime } from '../../lib/notification-sound';
+import { timeAgo } from '../../lib/format';
 
 const PRIORITY_DOT: Record<Notification['priority'], string> = {
   critical: 'bg-danger', high: 'bg-warn', normal: 'bg-blueprint',
 };
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 /** buttonClassName restyles the icon button for where it sits (the sidebar's glass tiles). */
 export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: string }) {

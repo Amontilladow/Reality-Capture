@@ -1,4 +1,4 @@
-import type { Priority, RankedItem, UserTask } from './workspace.api';
+import type { Priority, RankedItem, UserTask } from './api/workspace.api';
 
 // "My Day", "Important" and "Planned" are views over data that already exists: the caller's own tasks and
 // reminders (user_tasks) and the project records assigned to them. Nothing new is stored. Pure functions so the

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { useElementWidth } from '../../lib/useElementWidth';
+import { useElementWidth } from '../../lib/hooks/use-element-width';
 
 // Horizontal bar chart following diagram-design's bar spec
 // (github.com/cathrynlavery/diagram-design, references/type-bar.md),

@@ -119,7 +119,6 @@ services:
       - ./apps/ai-service/.env
     environment:
       QDRANT_URL: http://qdrant:6333
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/engineeringos
       S3_ENDPOINT: http://minio:9000
     depends_on:
       qdrant:

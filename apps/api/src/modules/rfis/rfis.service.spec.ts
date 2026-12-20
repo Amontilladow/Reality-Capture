@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { insertedColumns, updatedColumns } from '../../test-utils/sql-columns';
 import { RfisService } from './rfis.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { DatabaseService } from '../../database/database.service';
@@ -6,6 +7,7 @@ import type { NotificationsService } from '../notifications/notifications.servic
 import type { StorageService } from '../storage/storage.service';
 import type { MessagingService } from '../messaging/messaging.service';
 import type { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
 
 // Generic tagged-template mock for this.db.withTenant's `sql` callback;
@@ -50,7 +52,7 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
     storage as unknown as StorageService,
     messaging as unknown as MessagingService,
     projectAuth,
-    risk as unknown as RiskService | undefined,
+    risk ? new RiskEntitySync(risk as unknown as RiskService) : RiskEntitySync.disabled,
   );
   return { svc, calls, notifications, db };
 }
@@ -93,8 +95,7 @@ describe('RfisService', () => {
 
       const insertCall = calls.find((c) => c.text.includes('INSERT INTO rfis'));
       expect(insertCall).toBeDefined();
-      // values = [companyId, projectId, rfiNumber, subject, question, ...]
-      expect(insertCall!.values[2]).toBe('P162-CSC-RFI-STR-0186');
+      expect(insertedColumns(insertCall!).rfi_number).toBe('P162-CSC-RFI-STR-0186');
     });
 
     it("defaults status to 'open' when the dto doesn't set initialStatus", async () => {
@@ -107,14 +108,9 @@ describe('RfisService', () => {
       } as CreateRfiDto);
 
       const insertCall = calls.find((c) => c.text.includes('INSERT INTO rfis'));
-      // status is now a bound parameter (dto.initialStatus ?? 'open'), not a
-      // literal in the query text; see the Upload-RFI quick-create path
-      // in RfisService.create(). values[22] = status (company_id, project_id,
-      // rfi_number, subject, question, priority, discipline, discipline_other,
-      // cost_impact, time_impact, cost_impact_level/amount/currency/description,
-      // time_impact_level/days/description, drawing_impact_level/description/
-      // owner, assigned_to, due_date, status).
-      expect(insertCall!.values[22]).toBe('open');
+      // status is a bound parameter (dto.initialStatus ?? 'open'); see the
+      // Upload-RFI quick-create path in RfisService.create().
+      expect(insertedColumns(insertCall!).status).toBe('open');
       expect(result.status).toBe('open');
     });
 
@@ -130,14 +126,10 @@ describe('RfisService', () => {
       } as CreateRfiDto);
 
       const insertCall = calls.find((c) => c.text.includes('INSERT INTO rfis'));
-      // values = [companyId, projectId, rfiNumber, subject, question, priority,
-      //   discipline, disciplineOther, costImpactBool, timeImpactBool,
-      //   costImpactLevel, costImpactAmount, costImpactCurrency, costImpactDescription,
-      //   timeImpactLevel, timeImpactDays, timeImpactDescription, assignedTo, dueDate, userId]
-      expect(insertCall!.values[8]).toBe(true);   // cost_impact (bool)
-      expect(insertCall!.values[10]).toBe('yes'); // cost_impact_level (derived)
-      expect(insertCall!.values[9]).toBe(false);  // time_impact (bool)
-      expect(insertCall!.values[14]).toBe('no');  // time_impact_level (derived)
+      expect(insertedColumns(insertCall!).cost_impact).toBe(true);   // cost_impact (bool)
+      expect(insertedColumns(insertCall!).cost_impact_level).toBe('yes'); // cost_impact_level (derived)
+      expect(insertedColumns(insertCall!).time_impact).toBe(false);  // time_impact (bool)
+      expect(insertedColumns(insertCall!).time_impact_level).toBe('no');  // time_impact_level (derived)
     });
 
     it('derives the legacy boolean from the *Level column when only the level is provided, keeping both in sync', async () => {
@@ -152,10 +144,10 @@ describe('RfisService', () => {
       } as CreateRfiDto);
 
       const insertCall = calls.find((c) => c.text.includes('INSERT INTO rfis'));
-      expect(insertCall!.values[10]).toBe('potential'); // cost_impact_level
-      expect(insertCall!.values[8]).toBe(false);         // cost_impact bool ('potential' !== 'yes')
-      expect(insertCall!.values[14]).toBe('yes');        // time_impact_level
-      expect(insertCall!.values[9]).toBe(true);          // time_impact bool
+      expect(insertedColumns(insertCall!).cost_impact_level).toBe('potential'); // cost_impact_level
+      expect(insertedColumns(insertCall!).cost_impact).toBe(false);         // cost_impact bool ('potential' !== 'yes')
+      expect(insertedColumns(insertCall!).time_impact_level).toBe('yes');        // time_impact_level
+      expect(insertedColumns(insertCall!).time_impact).toBe(true);          // time_impact bool
     });
   });
 
@@ -204,10 +196,6 @@ describe('RfisService', () => {
 
       const listCall = calls.find((c) => c.text.includes('FROM rfis r'));
       expect(listCall).toBeDefined();
-      // values = [projectId, companyId, status, status, priority, priority,
-      //   discipline, discipline, costImpactLevel, costImpactLevel,
-      //   timeImpactLevel, timeImpactLevel, assignedTo, assignedTo,
-      //   dateFrom, dateFrom, dateTo, dateTo, perPage, offset]
       expect(listCall!.values).toContain('structural');
       expect(listCall!.values).toContain('yes');
       expect(listCall!.values).toContain('tbd');
@@ -331,13 +319,11 @@ describe('RfisService', () => {
       expect(result.queryStamp).toBe('P1-ORG-RFI-CIV-0001-Q-001');
 
       const updateCall = calls.find((c) => c.text.includes('query_stamp = '));
-      // values = [queryStamp, rfiId, projectId, companyId]
-      expect(updateCall!.values[0]).toBe('P1-ORG-RFI-CIV-0001-Q-001');
+      expect(updatedColumns(updateCall!).query_stamp).toBe('P1-ORG-RFI-CIV-0001-Q-001');
 
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
       expect(auditCall).toBeDefined();
-      // values = [companyId, projectId, userId, action, rfiId, resourceLabel, changesJson, metadataJson]
-      expect(auditCall!.values[3]).toBe('rfi.submitted');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.submitted');
 
       expect(notifications.create).not.toHaveBeenCalled();
     });
@@ -390,7 +376,7 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('awaiting_clarification');
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.clarification_requested');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.clarification_requested');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_clarification_requested' }));
     });
 
@@ -433,8 +419,8 @@ describe('RfisService', () => {
 
       const auditCalls = calls.filter((c) => c.text.includes('INSERT INTO audit_log'));
       expect(auditCalls).toHaveLength(2);
-      expect(auditCalls[0].values[3]).toBe('rfi.response_submitted');
-      expect(auditCalls[1].values[3]).toBe('rfi.answer_stamp_generated');
+      expect(insertedColumns(auditCalls[0]).action).toBe('rfi.response_submitted');
+      expect(insertedColumns(auditCalls[1]).action).toBe('rfi.answer_stamp_generated');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_responded' }));
     });
 
@@ -469,7 +455,7 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('closed');
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.closed');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.closed');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_closed' }));
     });
 
@@ -520,10 +506,9 @@ describe('RfisService', () => {
       await svc.close(companyId, projectId, rfiId, 'user-reviewer', 'ldc');
 
       const updateCall = calls.find((c) => c.text.includes('closed_at'));
-      // values = [userId, organizationSlot, externalActorEmail, rfiId, projectId, companyId]
-      expect(updateCall!.values[0]).toBe('user-reviewer');
-      expect(updateCall!.values[1]).toBe('ldc');
-      expect(updateCall!.values[2]).toBeNull();
+      expect(updatedColumns(updateCall!).closed_by).toBe('user-reviewer');
+      expect(updatedColumns(updateCall!).closed_as_organization_slot).toBe('ldc');
+      expect(updatedColumns(updateCall!).closed_by_external_email).toBeNull();
     });
 
     it('records the external actor email instead when closed through the external front door', async () => {
@@ -540,8 +525,8 @@ describe('RfisService', () => {
       await svc.close(companyId, projectId, rfiId, 'system-user-1', 'pmc', { recipientEmail: 'consultant@example.com', organizationSlot: 'pmc' });
 
       const updateCall = calls.find((c) => c.text.includes('closed_at'));
-      expect(updateCall!.values[1]).toBe('pmc');
-      expect(updateCall!.values[2]).toBe('consultant@example.com');
+      expect(updatedColumns(updateCall!).closed_as_organization_slot).toBe('pmc');
+      expect(updatedColumns(updateCall!).closed_by_external_email).toBe('consultant@example.com');
     });
 
     it('leaves organizationSlot/externalActor null when the caller supplies neither -- the historical/backward-compatible case', async () => {
@@ -558,8 +543,8 @@ describe('RfisService', () => {
       await svc.close(companyId, projectId, rfiId, 'user-reviewer');
 
       const updateCall = calls.find((c) => c.text.includes('closed_at'));
-      expect(updateCall!.values[1]).toBeNull();
-      expect(updateCall!.values[2]).toBeNull();
+      expect(updatedColumns(updateCall!).closed_as_organization_slot).toBeNull();
+      expect(updatedColumns(updateCall!).closed_by_external_email).toBeNull();
     });
   });
 
@@ -582,7 +567,7 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('responded');
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.reopened');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.reopened');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_reopened' }));
     });
 
@@ -618,7 +603,7 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('under_review');
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.review_submitted');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.review_submitted');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_review_submitted' }));
     });
 
@@ -668,7 +653,7 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('closed');
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.review_approved');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.review_approved');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_review_approved' }));
     });
 
@@ -687,9 +672,8 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('awaiting_clarification');
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.review_rejected');
-      // values = [companyId, projectId, userId, action, rfiId, resourceLabel, changesJson, metadataJson]
-      expect(auditCall!.values[7]).toContain('Depth still unclear');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.review_rejected');
+      expect(insertedColumns(auditCall!).metadata).toContain('Depth still unclear');
       expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_review_rejected' }));
     });
 
@@ -720,10 +704,9 @@ describe('RfisService', () => {
       await svc.decideReview(companyId, projectId, rfiId, 'user-reviewer', { decision: 'approved', organizationSlot: 'client' });
 
       const updateCall = calls.find((c) => c.text.includes('closed_at'));
-      // values = [newStatus, isClosing, isClosing, userId, isClosing, organizationSlot, isClosing, externalEmail, rfiId, projectId, companyId]
-      expect(updateCall!.values[3]).toBe('user-reviewer');
-      expect(updateCall!.values[5]).toBe('client');
-      expect(updateCall!.values[7]).toBeNull();
+      expect(updatedColumns(updateCall!).closed_by).toBe('user-reviewer');
+      expect(updatedColumns(updateCall!).closed_as_organization_slot).toBe('client');
+      expect(updatedColumns(updateCall!).closed_by_external_email).toBeNull();
     });
 
     it("never trusts the external caller's own dto.organizationSlot -- sources it from the token's externalActor instead, the same rule commentExternal() already applies", async () => {
@@ -747,8 +730,8 @@ describe('RfisService', () => {
       );
 
       const updateCall = calls.find((c) => c.text.includes('closed_at'));
-      expect(updateCall!.values[5]).toBe('pmc');
-      expect(updateCall!.values[7]).toBe('consultant@example.com');
+      expect(updatedColumns(updateCall!).closed_as_organization_slot).toBe('pmc');
+      expect(updatedColumns(updateCall!).closed_by_external_email).toBe('consultant@example.com');
     });
   });
 
@@ -819,7 +802,7 @@ describe('RfisService', () => {
 
       expect(result.drawingUpdateApplied).toBe(true);
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.drawing_update_applied');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_update_applied');
     });
 
     it("rejects a 'no'-impact RFI rather than silently flipping a flag nothing reads", async () => {
@@ -850,7 +833,7 @@ describe('RfisService', () => {
 
       expect(result.drawingUpdateApplied).toBe(false);
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.drawing_update_unapplied');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_update_unapplied');
     });
 
     it("rejects a 'no'-impact RFI", async () => {
@@ -881,7 +864,7 @@ describe('RfisService', () => {
 
       expect(result.drawingUpdateSentToSite).toBe(true);
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.drawing_sent_to_site');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_sent_to_site');
     });
 
     it("rejects a 'no'-impact RFI", async () => {
@@ -912,7 +895,7 @@ describe('RfisService', () => {
 
       expect(result.drawingUpdateSentToSite).toBe(false);
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(auditCall!.values[3]).toBe('rfi.drawing_not_sent_to_site');
+      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_not_sent_to_site');
     });
 
     it("rejects a 'no'-impact RFI", async () => {
@@ -1040,6 +1023,7 @@ describe('RfisService', () => {
         storage as unknown as StorageService,
         {} as unknown as MessagingService,
         {} as unknown as ProjectAuthorizationService,
+        RiskEntitySync.disabled,
       );
       return { svc, query, getObjectSize, deleteIfExists };
     }
@@ -1050,8 +1034,6 @@ describe('RfisService', () => {
       await svc.addAttachment(companyId, projectId, rfiId, 'user-1', {
         storageKey: 'company-1/rfi-attachments/project-1/key-1.pdf', filename: 'spec.pdf', sizeBytes: 1,
       });
-
-      // values = [rfiId, companyId, storageKey, filename, sizeBytes, userId, kind, documentType, ...]
       expect(query.mock.calls[1]).toContain(1024); // the verified size, not the declared 1
       expect(query.mock.calls[1]).not.toContain(1);
     });
@@ -1134,6 +1116,7 @@ describe('RfisService', () => {
         storage as unknown as StorageService,
         {} as unknown as MessagingService,
         {} as unknown as ProjectAuthorizationService,
+        RiskEntitySync.disabled,
       );
       return { svc, query };
     }

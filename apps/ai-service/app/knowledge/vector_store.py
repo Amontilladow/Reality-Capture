@@ -1,15 +1,22 @@
 import logging
-import uuid
+from typing import Literal, get_args
+
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
-    Distance, VectorParams, PointStruct,
-    Filter, FieldCondition, MatchValue, HnswConfigDiff,
+    Distance,
+    FieldCondition,
+    Filter,
+    HnswConfigDiff,
+    MatchValue,
+    VectorParams,
 )
+
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 VECTOR_SIZE = 384
-COLLECTIONS = ["captures", "documents", "issues", "timeline", "bim_elements"]
+CollectionName = Literal["captures", "documents", "issues", "timeline", "bim_elements"]
+COLLECTIONS: list[str] = list(get_args(CollectionName))
 _client = None
 
 def get_client():
@@ -24,28 +31,31 @@ def get_client():
 async def init_collections():
     client = get_client()
     for name in COLLECTIONS:
-        try:
-            await client.get_collection(name)
-            logger.info(f"Collection {name!r} exists")
-        except Exception:
+        # A connection or auth failure must surface, not be mistaken for "missing".
+        if await client.collection_exists(name):
+            logger.info("Collection %r exists", name)
+        else:
             await client.create_collection(
                 collection_name=name,
                 vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
                 hnsw_config=HnswConfigDiff(m=16, ef_construct=200),
             )
-            logger.info(f"Collection {name!r} created")
+            logger.info("Collection %r created", name)
 
-async def upsert_vectors(collection: str, points: list):
+async def upsert_vectors(collection: str, points: list) -> None:
     await get_client().upsert(collection_name=collection, points=points, wait=True)
 
-async def search_vectors(collection, query_vector, company_id, project_id=None, limit=10, score_threshold=0.35):
+async def search_vectors(
+    collection: str, query_vector: list[float], company_id: str, project_id: str | None = None,
+    limit: int = 10, score_threshold: float = 0.35,
+) -> list[dict]:
     must = [FieldCondition(key="company_id", match=MatchValue(value=company_id))]
     if project_id:
         must.append(FieldCondition(key="project_id", match=MatchValue(value=project_id)))
     # AsyncQdrantClient.search() was removed in qdrant-client 1.19 in favor of
     # query_points(), which wraps results in a QueryResponse (.points) instead
     # of returning the list directly. Confirmed by hand: the old .search()
-    # call raised AttributeError, which the /assistant endpoint's
+    # call raised AttributeError, which a caller's
     # asyncio.gather(..., return_exceptions=True) silently swallowed per
     # collection: surfacing as an empty "no context found" answer instead
     # of a visible error.
@@ -59,7 +69,7 @@ async def search_vectors(collection, query_vector, company_id, project_id=None, 
     )
     return [{"id": str(r.id), "score": r.score, "payload": r.payload} for r in response.points]
 
-async def delete_by_resource(collection: str, resource_id: str, company_id: str, project_id: str = None):
+async def delete_by_resource(collection: str, resource_id: str, company_id: str, project_id: str | None = None):
     # Scoped by company_id (and project_id when given), matching search_vectors'
     # tenant scoping: previously this deleted by resource_id alone, so any
     # caller able to reach this service could delete ANY tenant's vector-store

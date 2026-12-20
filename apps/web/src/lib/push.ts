@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from './api';
+import { apiDelete, apiGet, apiPost } from './api/client';
 
 // Phone/browser push notifications (Web Push). The server mirrors every
 // in-platform notification to the devices a person switched on here; see

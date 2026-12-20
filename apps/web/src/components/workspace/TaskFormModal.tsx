@@ -7,11 +7,11 @@ import { Modal } from '../ui/Modal';
 import { Input, Textarea } from '../ui/Field';
 import { Listbox } from '../ui/Listbox';
 import { TimeOfDayField } from '../ui/TimeOfDayField';
-import { createMyTask, updateMyTask, deleteMyTask, type UserTask, type UserTaskInput, type TaskStep } from '../../lib/workspace.api';
-import { listProjects, getAssignableMembers } from '../../lib/projects.api';
+import { createMyTask, updateMyTask, deleteMyTask, type UserTask, type UserTaskInput, type TaskStep } from '../../lib/api/workspace.api';
+import { listProjects, getAssignableMembers } from '../../lib/api/projects.api';
 import { canDelegateTasks } from '@engineeringos/types';
 import { useAuthStore } from '../../store/auth.store';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { useInvalidateWorkspace } from '../command-center/hooks';
 

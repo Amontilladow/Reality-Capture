@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { SiteRoleService } from '../authorization/site-role.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { apiPath } from '../../config/api-prefix';
 
 // CTO spec sections 16-21: Site Engineer / Construction Manager / Project
 // Engineer have full working access ONLY to Floor Plans, Issues and
@@ -23,7 +24,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 //    project in the URL (e.g. GET /users, /subscription): those are
 //    governed by the user's company_role as before, to avoid a DB lookup on
 //    every single request in the app just to rule out a narrow case. If
-//    that broader reach is wanted later, extend case (b) below.
+//    that broader reach is wanted later, extend the project-role lookup in
+//    canActivate() below.
 //
 // This guard only ADDS restrictions: it never grants a bypass. A
 // restricted user still needs whatever grant (e.g. manage_issues,
@@ -33,25 +35,19 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 // Matches the project-nested base paths for the three full-working modules;
-//; see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
+// see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
 // for the exact @Controller() paths these mirror (snag-items, not snagging).
 //
-// Still the full set for the 'site_engineer' PROJECT role below; the
-// owner's org-category RBAC sprint didn't address that identity at all
-// (it's a separate axis from CompanyRole-derived categories; see
-// OrgCategory's own header comment in user.types.ts), so it keeps its
-// pre-sprint access unchanged.
-const ALLOWED_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/(issues|snag-items|drawings)(\/|$)/;
+// The full set applies to the 'site_engineer' PROJECT role, which is a
+// separate axis from the company-role categories (see OrgCategory in
+// user.types.ts).
+const ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items|drawings)(\/|$)`);
 
-// Narrower allowlist for the COMPANY-role-based restriction only
-// (construction_manager/project_engineer; now "Construction Team" org
-// category). Owner's RBAC sprint conflict resolution ("new matrix wins"):
-// the category matrix gives Construction Team view-only on Drawings, which
-// contradicted this guard's pre-sprint full-write Drawings access for
-// these two company roles specifically; narrowed here to match. Issues/
-// snag-items are unaffected (Construction Team still gets create/view/edit
-// there per the same matrix).
-const COMPANY_ROLE_ALLOWED_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/(issues|snag-items)(\/|$)/;
+// Narrower allowlist for the company-role restriction (construction_manager/
+// project_engineer, the "Construction Team" category): the category matrix
+// gives that category view-only Drawings, so drawings writes are excluded;
+// issues and snag-items stay writable, as the matrix allows.
+const COMPANY_ROLE_ALLOWED_PATH_PATTERN = apiPath(String.raw`\/projects\/[^/]+\/(issues|snag-items)(\/|$)`);
 
 // Correcting a drawing's register details (PATCH .../site-drawings/:id and nothing deeper). Owner decision: the
 // Construction Team may do this; the controller itself still checks the caller's role.
@@ -66,7 +62,7 @@ const DRAWING_BULK_DOWNLOAD_PATH_PATTERN = /^\/api\/v1\/projects\/[^/]+\/site-dr
 // read or write the authenticated user's own rows and touch no project
 // record, so "read-only access elsewhere" doesn't apply to them; otherwise
 // a site engineer couldn't even tick off their own to-do list.
-const PERSONAL_PATH_PATTERN = /^\/api\/v1\/me(\/|$)/;
+const PERSONAL_PATH_PATTERN = apiPath(String.raw`\/me(\/|$)`);
 
 @Injectable()
 export class SiteRoleRestrictionGuard implements CanActivate {

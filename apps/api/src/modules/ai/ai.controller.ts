@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AiService, AssistantQuotaExceededError } from './ai.service';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('assistant')
 @ApiBearerAuth()
@@ -24,7 +25,7 @@ export class AiController {
   async ask(@CurrentUser() u: AuthenticatedUser, @Param('projectId') projectId: string, @Body() dto: AskAssistantDto) {
     try {
       const result = await this.ai.ask(u, projectId, dto);
-      return { data: result, error: null };
+      return ok(result);
     } catch (err) {
       if (err instanceof AssistantQuotaExceededError) {
         throw new HttpException(
@@ -102,6 +103,6 @@ export class AiController {
   @ApiOperation({ summary: "Get the current user's remaining AI assistant quota for today" })
   async quota(@CurrentUser() u: AuthenticatedUser) {
     const remaining = await this.ai.getRemainingQuota(u);
-    return { data: remaining, error: null };
+    return ok(remaining);
   }
 }

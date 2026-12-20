@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listSaved, saveItem, unsaveItem, type RecordType } from '../../lib/workspace.api';
+import { listSaved, saveItem, unsaveItem, type RecordType } from '../../lib/api/workspace.api';
 import { showToast } from '../../store/toast.store';
 import { AnimatedIcon } from '../ui/AnimatedIcon';
 import aBookmark from 'react-useanimations/lib/bookmark';

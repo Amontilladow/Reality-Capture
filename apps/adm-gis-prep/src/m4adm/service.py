@@ -14,6 +14,7 @@ import hmac
 import os
 import shutil
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -27,7 +28,10 @@ MAX_UPLOAD = 500 * 1024 * 1024
 SAFE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._- ")
 
 app = FastAPI(title="M4 GIS Preparation service", docs_url=None, redoc_url=None, openapi_url=None)
-_MANIFESTS = {name: load_profile(name) for name in PROFILES}
+@lru_cache(maxsize=1)
+def _manifests() -> dict:
+    """Profiles load on first use, so importing the module reads no files and M4ADM_RULES_DIR set later counts."""
+    return {name: load_profile(name) for name in PROFILES}
 
 
 def _check_secret(header: str | None) -> None:
@@ -49,7 +53,7 @@ def health():
 def profiles(x_internal_service_secret: str | None = Header(None)):
     _check_secret(x_internal_service_secret)
     return [{"profile": name, "title": m.spec["title"], "version": m.version, "rules": len(m.rules),
-             "categories": list(m.categories)} for name, m in _MANIFESTS.items()]
+             "categories": list(m.categories)} for name, m in _manifests().items()]
 
 
 @app.post("/prepare")
@@ -72,7 +76,7 @@ async def run_prepare(
         source = tmp / name
         source.write_bytes(data)
         try:
-            meta = build_package(source, job_settings, tmp / "package.zip", _MANIFESTS[job_settings.profile])
+            meta = build_package(source, job_settings, tmp / "package.zip", _manifests()[job_settings.profile])
         except InputRejected as exc:
             raise HTTPException(422, str(exc)) from exc
         headers = {"X-M4ADM-Job": meta["job_id"], "X-M4ADM-Status": meta["status"], "X-M4ADM-Label": meta["label"],

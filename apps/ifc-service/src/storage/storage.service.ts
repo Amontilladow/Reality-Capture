@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import type { Readable } from 'stream';
@@ -7,9 +7,8 @@ import type { Readable } from 'stream';
 export class StorageService {
   private readonly s3: S3Client;
   private readonly bucket: string;
-  private readonly logger = new Logger(StorageService.name);
 
-  constructor(private readonly config: ConfigService) {
+  constructor(config: ConfigService) {
     this.bucket = config.get<string>('storage.bucket')!;
     this.s3 = new S3Client({
       endpoint: config.get<string>('storage.endpoint'),

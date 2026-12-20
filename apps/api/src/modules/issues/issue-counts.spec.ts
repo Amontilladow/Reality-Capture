@@ -3,6 +3,10 @@ import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
+import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
+import { webhooksStub } from '../../test-utils/webhooks-stub';
+import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 // User test 19 Dec 2026: with both issues resolved, the Projects list said
 // "2 open, 1 critical", the overview "1 critical issue open", the Issues
@@ -21,6 +25,10 @@ describe('Issue counts treat resolved issues as finished', () => {
       {} as unknown as AiClientService,
       {} as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
+      webhooksStub(),
+      new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+      projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
     );
     return { svc, calls };
   }

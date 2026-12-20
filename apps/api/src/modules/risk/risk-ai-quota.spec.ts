@@ -1,4 +1,5 @@
-import { RiskService, AI_QUOTA_REACHED } from './risk.service';
+import { RiskService } from './risk.service';
+import { AI_QUOTA_REACHED } from '../ai/ai-usage.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
 import type { AiUsageService } from '../ai/ai-usage.service';
 

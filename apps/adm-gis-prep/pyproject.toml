@@ -20,8 +20,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest==9.1.1", "httpx==0.28.1"]
+test = ["pytest==9.1.1", "httpx==0.28.1", "mypy==2.5.0"]
 tools = ["xlrd==2.0.1"]   # only for scripts/extract_drm_codelists.py
+desktop = ["pywebview==5.4.0"]   # the m4adm ui window and the PyInstaller desktop build
 
 [project.scripts]
 m4adm = "m4adm.cli:main"
@@ -35,3 +36,22 @@ m4adm = ["ui/templates/*.html", "report/*.html"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["m4adm"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+# Baseline: modules with errors when mypy was introduced. Remove a module from this list once it checks clean.
+[[tool.mypy.overrides]]
+module = [
+  "m4adm.classify",
+  "m4adm.convert.features",
+  "m4adm.geometry.fixes",
+  "m4adm.pipeline",
+  "m4adm.validate.features",
+]
+ignore_errors = true

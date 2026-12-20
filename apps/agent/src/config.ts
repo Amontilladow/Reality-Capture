@@ -3,9 +3,13 @@ import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import type { AgentConfig } from './types.js';
 
-export const CONFIG_DIR = process.env.AGENT_CONFIG_DIR ?? join(homedir(), '.reality-capture-agent');
-export const CONFIG_PATH = join(CONFIG_DIR, 'config.json');
-export const QUEUE_PATH = join(CONFIG_DIR, 'queue.jsonl');
+// Paths are worked out on each call, so AGENT_CONFIG_DIR is honoured
+// whenever it is set, not only if it was set before this module loaded.
+export function configDir(): string {
+  return process.env.AGENT_CONFIG_DIR ?? join(homedir(), '.reality-capture-agent');
+}
+const configPath = () => join(configDir(), 'config.json');
+export const queuePath = () => join(configDir(), 'queue.jsonl');
 // Presence of this file, not its contents, is the on/off switch; a
 // plain marker file rather than a field in config.json so `agent private
 // on|off` (run as a short-lived one-off process, same as `enroll`) can
@@ -13,19 +17,20 @@ export const QUEUE_PATH = join(CONFIG_DIR, 'queue.jsonl');
 // reads/writes. The running `start` loop just checks existsSync() on
 // every sample tick (see index.ts): no IPC/socket needed for a plain
 // Node process with no tray icon.
-export const PRIVATE_MODE_PATH = join(CONFIG_DIR, 'private-mode');
+const privateModePath = () => join(configDir(), 'private-mode');
 
 const DEFAULTS = { screenshotIntervalMinutes: 90, idleThresholdSeconds: 120 };
 
 export function configExists(): boolean {
-  return existsSync(CONFIG_PATH);
+  return existsSync(configPath());
 }
 
 export function loadConfig(): AgentConfig {
-  if (!existsSync(CONFIG_PATH)) {
-    throw new Error(`No agent config found at ${CONFIG_PATH}. Run "pnpm --filter agent enroll" first.`);
+  const path = configPath();
+  if (!existsSync(path)) {
+    throw new Error(`No agent config found at ${path}. Run "pnpm --filter agent enroll" first.`);
   }
-  const raw = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
   return { ...DEFAULTS, ...raw };
 }
 
@@ -39,9 +44,11 @@ export function loadConfig(): AgentConfig {
 // integration (skipped here as a real scope expansion (keychain APIs
 // differ per OS and need their own native bindings) not a trivial add).
 export function saveConfig(config: AgentConfig): void {
-  if (!existsSync(CONFIG_DIR)) mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), { mode: 0o600 });
-  chmodSync(CONFIG_PATH, 0o600);
+  const dir = configDir();
+  const path = configPath();
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(path, JSON.stringify(config, null, 2), { mode: 0o600 });
+  chmodSync(path, 0o600);
 }
 
 export function updateTokens(accessToken: string, refreshToken: string): void {
@@ -51,12 +58,12 @@ export function updateTokens(accessToken: string, refreshToken: string): void {
 
 // `path` defaults to the real marker file but is overridable, same as
 // queue.ts's functions, so tests can exercise this against a temp
-// directory instead of the real (or env-var-overridden) CONFIG_DIR.
-export function isPrivateModeOn(path: string = PRIVATE_MODE_PATH): boolean {
+// directory instead of the real (or env-var-overridden) config directory.
+export function isPrivateModeOn(path: string = privateModePath()): boolean {
   return existsSync(path);
 }
 
-export function setPrivateMode(on: boolean, path: string = PRIVATE_MODE_PATH): void {
+export function setPrivateMode(on: boolean, path: string = privateModePath()): void {
   if (on) {
     const dir = dirname(path);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });

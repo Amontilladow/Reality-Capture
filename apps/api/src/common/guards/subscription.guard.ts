@@ -27,12 +27,14 @@ export class SubscriptionGuard implements CanActivate {
     if (!user) return false;
 
     // Join subscription with plan to get feature flags; single query, indexed
-    // on company_id/status. Phase 7: this previously claimed to be "cached in
-    // Redis in production", which was never true; no cache exists here.
-    // Not adding one speculatively: there's no measured latency problem to
-    // justify it, and a stale cache risks a downgraded/cancelled company
-    // keeping feature access past its actual expiry.
-    const [sub] = await this.db.query`
+    // on company_id/status. Not cached: a stale cache risks a downgraded or
+    // cancelled company keeping feature access past its actual expiry.
+    //
+    // withTenant is required: company_subscriptions carries the
+    // tenant_isolation RLS policy, and a plain this.db.query() never sets
+    // app.current_company_id, so under the RLS-subject runtime role it would
+    // see no row and every gated route would 402 for every company.
+    const [sub] = await this.db.withTenant(user.companyId, sql => sql`
       SELECT
         sp.feature_flags,
         cs.status,
@@ -41,7 +43,7 @@ export class SubscriptionGuard implements CanActivate {
       JOIN subscription_plans sp ON sp.id = cs.plan_id
       WHERE cs.company_id = ${user.companyId}
         AND cs.status IN ('active', 'trial')
-    `;
+    `);
 
     if (!sub) throw new PaymentRequiredException(requiredFeature);
 

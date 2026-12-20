@@ -62,7 +62,7 @@ def test_prepare_with_three_categories_still_matches_single_category_output(run,
     intermediate structure through every category's own full re-read) to
     the SAME per-category output a single-category run produces -- the fix
     must change memory lifetime only, never which entities land where."""
-    import m4adm.fixtures as fx
+    import m4adm.testing.synthetic as fx
 
     single = run(fx.mixed(manifest), ["plot"])
     multi = run(fx.mixed(manifest), ["plot", "roads", "services"])

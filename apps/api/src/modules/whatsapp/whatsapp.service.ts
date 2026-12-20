@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface WhatsAppSendResult {
   messageId: string;
@@ -80,7 +81,7 @@ export class WhatsAppService {
       });
     } catch (err) {
       // Network failure: nothing reached Meta, safe and sensible to retry.
-      throw new WhatsAppSendError(`WhatsApp API unreachable: ${err instanceof Error ? err.message : String(err)}`, false);
+      throw new WhatsAppSendError(`WhatsApp API unreachable: ${errorMessage(err)}`, false);
     }
 
     if (!response.ok) {

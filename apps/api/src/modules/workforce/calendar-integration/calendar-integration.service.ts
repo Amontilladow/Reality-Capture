@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, Optional, BadRequestException } from '@n
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../../database/database.service';
 import { CredentialEncryptionService, type EncryptedCredential } from '../../../common/crypto/credential-encryption.service';
-import { GoogleCalendarClient, type CalendarEventSummary, type ExternalCalendarEvent, type GoogleTokens } from './google-calendar-client';
+import { GoogleCalendarClient, type CalendarEventSummary, type ExternalCalendarEvent, type OAuthTokens } from './google-calendar-client';
 import { OutlookCalendarClient } from './outlook-calendar-client';
 import { CalDavClient, CalDavError, type CalDavConfig } from './caldav-client';
 import { SsrfBlockedError, validateUrlShape } from '../../../common/net/ssrf-guard';
@@ -17,8 +17,8 @@ export type CalendarProvider = typeof CALENDAR_PROVIDERS[number];
 interface ProviderClient {
   isConfigured(): boolean;
   buildAuthorizeUrl(state: string): string;
-  exchangeCodeForTokens(code: string): Promise<GoogleTokens>;
-  refreshAccessToken(refreshToken: string): Promise<GoogleTokens>;
+  exchangeCodeForTokens(code: string): Promise<OAuthTokens>;
+  refreshAccessToken(refreshToken: string): Promise<OAuthTokens>;
   listEventsInRange(accessToken: string, timeMin: string, timeMax: string): Promise<ExternalCalendarEvent[]>;
 }
 
@@ -96,7 +96,7 @@ export class CalendarIntegrationService {
     if (returnTo === 'calendar' && !client.isConfigured()) {
       throw new BadRequestException({ code: 'CALENDAR_PROVIDER_NOT_CONFIGURED', message: 'This calendar provider has not been set up for your organisation yet.' });
     }
-    const state = signOAuthState(this.stateSecret, companyId, userId, returnTo);
+    const state = signOAuthState(this.stateSecret, companyId, userId, provider, returnTo);
     return client.buildAuthorizeUrl(state);
   }
 
@@ -117,7 +117,7 @@ export class CalendarIntegrationService {
   // user's browser ends up at, this service only ever deals in success or
   // a thrown error, never a partial/ambiguous state.
   async handleCallback(code: string, state: string, provider: CalendarProvider = 'google_calendar'): Promise<{ companyId: string }> {
-    const { companyId, userId } = verifyOAuthState(this.stateSecret, state);
+    const { companyId, userId } = verifyOAuthState(this.stateSecret, state, provider);
     const tokens = await this.client(provider).exchangeCodeForTokens(code);
     const refreshToken = tokens.refreshToken;
 
@@ -328,6 +328,16 @@ export class CalendarIntegrationService {
 
   // 60s safety margin against a token expiring mid-request rather than
   // racing the exact expiry instant.
+  /** Every provider with whether this deployment offers it and the caller's connection status. */
+  async listConnections(companyId: string, userId: string) {
+    const configured = this.configuredProviders();
+    return Promise.all(CALENDAR_PROVIDERS.map(async (provider) => ({
+      provider,
+      configured: configured[provider],
+      ...(await this.getStatus(companyId, userId, provider)),
+    })));
+  }
+
   private async ensureFreshAccessToken(companyId: string, integration: IntegrationRow, provider: CalendarProvider = 'google_calendar'): Promise<string> {
     const expiresAt = new Date(integration.tokenExpiresAt);
     if (expiresAt.getTime() > Date.now() + 60_000) {

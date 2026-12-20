@@ -18,7 +18,8 @@ INSERT INTO users (id,company_id,email,first_name,last_name,company_role) VALUES
  ('a0000000-0000-4000-8000-00000000000a','11111111-1111-4111-8111-111111111111','td@a.test','T','D','technical_director'),
  ('a0000000-0000-4000-8000-00000000000b','11111111-1111-4111-8111-111111111111','pd@a.test','P','D','project_director'),
  ('a0000000-0000-4000-8000-00000000000c','11111111-1111-4111-8111-111111111111','bm@a.test','B','M','bim_manager'),
- ('b0000000-0000-4000-8000-000000000006','22222222-2222-4222-8222-222222222222','ca@b.test','C','B','company_admin');
+ ('b0000000-0000-4000-8000-000000000006','22222222-2222-4222-8222-222222222222','ca@b.test','C','B','company_admin'),
+ ('b0000000-0000-4000-8000-000000000001','22222222-2222-4222-8222-222222222222','sa@b.test','S','B','super_admin');
 -- projects: A1 (assigned), A2 (unassigned), A3 (grant-only), B1 (other company)
 INSERT INTO projects (id,company_id,name,created_by) VALUES
  ('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1','11111111-1111-4111-8111-111111111111','A1','a0000000-0000-4000-8000-000000000001'),

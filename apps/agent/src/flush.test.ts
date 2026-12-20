@@ -74,3 +74,32 @@ test('caps a single flush at 500 items, leaving the rest queued', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('overlapping flushes run in turn and never drop unsent items', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-flush-test-'));
+  const queuePath = join(dir, 'queue.jsonl');
+  try {
+    enqueueActivity(queuePath, makeItem('a'));
+    enqueueActivity(queuePath, makeItem('b'));
+    const sent: string[][] = [];
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    const first = flushQueue(queuePath, async (items) => {
+      sent.push(items.map(i => i.clientEventId));
+      await gate; // still in flight when the second flush starts
+      return { total: items.length, inserted: items.length, duplicates: 0, rejected: 0 };
+    });
+    while (sent.length === 0) await new Promise(r => setImmediate(r)); // first ingest has read the queue
+    enqueueActivity(queuePath, makeItem('c'));
+    const second = flushQueue(queuePath, async (items) => {
+      sent.push(items.map(i => i.clientEventId));
+      return { total: items.length, inserted: items.length, duplicates: 0, rejected: 0 };
+    });
+    release();
+    await Promise.all([first, second]);
+    assert.deepEqual(sent, [['a', 'b'], ['c']]);
+    assert.equal(readQueue(queuePath).length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

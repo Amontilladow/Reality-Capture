@@ -17,7 +17,10 @@ import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 export interface MergeableAttachment {
   filename: string;
   storageKey?: string;
-  typeLabel: string;
+  /** Shown under the filename on the divider page; omitted when absent. */
+  typeLabel?: string;
+  /** The file type when `filename` is a display label with no extension (issue pin photos). */
+  extension?: string;
 }
 
 // Minimal shape this module needs from StorageService; accepting the
@@ -42,7 +45,7 @@ function getFileExtension(filename: string): string {
 // Full-page section-marker page: plain drawText(), not routed through
 // react-pdf: a functional section marker doesn't need to match the
 // summary's exact branded font. Bold heading + regular filename/type line.
-function addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bodyFont: PDFFont, filename: string, typeLabel: string): void {
+function addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bodyFont: PDFFont, filename: string, typeLabel: string | undefined): void {
   const [, pageHeight] = PageSizes.A4;
   const page = mainDoc.addPage(PageSizes.A4);
   const margin = 50;
@@ -60,7 +63,7 @@ function addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bo
     font: bodyFont,
     color: rgb(0.04, 0.08, 0.11),
   });
-  page.drawText(`(${typeLabel})`, {
+  if (typeLabel) page.drawText(`(${typeLabel})`, {
     x: margin,
     y: pageHeight - margin - 74,
     size: 10.5,
@@ -83,7 +86,7 @@ async function appendAttachmentPages(
   bodyFont: PDFFont,
 ): Promise<void> {
   const { filename, storageKey, typeLabel } = attachment;
-  const ext = getFileExtension(filename);
+  const ext = attachment.extension?.toLowerCase() ?? getFileExtension(filename);
   const isPdf = ext === 'pdf';
   const isMergeableImage = MERGEABLE_IMAGE_EXTENSIONS.has(ext);
   if (!storageKey || (!isPdf && !isMergeableImage)) return; // xls/xlsx/doc/docx/zip/unknown: text line only, no appendix page

@@ -70,9 +70,8 @@ export class IssueWarningService {
       const createdBy = issue.createdBy as string;
       const deadline  = new Date(issue.deadline as string);
 
-      // Unlike the overdue scan above, company_id IS known here (from the row just fetched),
-      // so these two are ordinary single-tenant operations, not part of the cross-tenant
-      // bootstrap problem; withTenant required, same as everywhere else in this codebase.
+      // Unlike the overdue scan above, company_id is known here (from the row just
+      // fetched), so these two are ordinary single-tenant operations.
       const [recent] = await this.db.withTenant(companyId, sql => sql`
         SELECT id FROM issue_activities
         WHERE issue_id = ${issueId}

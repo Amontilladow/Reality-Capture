@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WhatsAppConsentCard } from './WhatsAppConsentCard';
 
 const api = vi.hoisted(() => ({ getWhatsAppConsent: vi.fn(), setWhatsAppConsent: vi.fn() }));
-vi.mock('../../lib/notifications.api', () => api);
+vi.mock('../../lib/api/notifications.api', () => api);
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WhatsAppConsentCard /></QueryClientProvider>);
 const state = (o = {}) => ({ optedIn: false, phone: null, consentedAt: null, consentSource: null, optedOutAt: null, consentTextVersion: null, ...o });

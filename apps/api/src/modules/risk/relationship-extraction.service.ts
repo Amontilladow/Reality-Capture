@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   ISSUE_DISCIPLINE_TO_RISK_DISCIPLINE,
   RFI_DISCIPLINE_TO_RISK_DISCIPLINE,
@@ -81,7 +81,6 @@ export function computeInferredRfiIssueConfidence(
  */
 @Injectable()
 export class RelationshipExtractionService {
-  private readonly logger = new Logger(RelationshipExtractionService.name);
 
   constructor(
     private readonly db: DatabaseService,

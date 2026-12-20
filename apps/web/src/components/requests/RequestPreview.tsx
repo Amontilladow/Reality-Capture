@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { fetchRequestPdf } from '../../lib/requests.api';
+import { fetchRequestPdf } from '../../lib/api/requests.api';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 

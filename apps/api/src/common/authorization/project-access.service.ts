@@ -136,7 +136,7 @@ export class ProjectAccessService {
     });
   }
 
-  // Phase 2: for project ids that arrive OUTSIDE a /projects/:projectId route (query strings and
+  // For project ids that arrive OUTSIDE a /projects/:projectId route (query strings and
   // request bodies such as /me?projectId=, POST /messages, workforce attribution), where
   // ProjectAccessGuard cannot see them. Same policy and same off/log/enforce rollout as the guard,
   // plus two things the guard does not do: a malformed id is a 400, and an all-projects role is
@@ -168,7 +168,7 @@ export class ProjectAccessService {
     throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
   }
 
-  // Project chat and project email (Phase 2): the approved all-projects roles take part in every
+  // Project chat and project email: the approved all-projects roles take part in every
   // project of their own company; everyone else needs membership or an explicit grant. Not tied to
   // PROJECT_ACCESS_MODE: these channels were already strict, and this only widens access for the
   // approved management roles.

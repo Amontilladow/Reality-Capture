@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupNotifications } from './notification-groups';
-import type { Notification } from './notifications.api';
+import type { Notification } from './api/notifications.api';
 
 const n = (id: string, groupKey: string | null, readAt?: string): Notification => ({
   id, type: 'site_drawing_status_changed', title: 'Tower: x', createdAt: '2026-12-05T00:00:00Z', priority: 'normal', actionRequired: false, groupKey, readAt, projectId: 'p1',

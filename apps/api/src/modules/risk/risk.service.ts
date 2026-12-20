@@ -8,8 +8,9 @@ import { RelationshipExtractionService } from './relationship-extraction.service
 import { SignalsService } from './signals.service';
 import { ScoringService } from './scoring.service';
 import { AiClientService } from '../ai-client/ai-client.service';
-import { AiUsageService } from '../ai/ai-usage.service';
+import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai/ai-usage.service';
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Only NCR is risk-worthy among the four QAQC record types; SOR/WIR/MIR
 // are deliberately excluded (see qaqc.service.ts's own comment on the
@@ -1198,7 +1199,7 @@ export class RiskService {
       const { narrative } = await this.aiClient.generateRiskBriefing(companyId, projectId, context);
       return { narrative };
     } catch (err) {
-      this.logger.warn(`AI briefing generation failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`AI briefing generation failed: ${errorMessage(err)}`);
       await this.aiUsage.release(user.id);
       return { unavailable: true, reason: aiBriefingUnavailableReason(err) };
     }
@@ -1218,17 +1219,12 @@ export class RiskService {
       const { narrative } = await this.aiClient.explainRisk(companyId, projectId, context);
       return { narrative };
     } catch (err) {
-      this.logger.warn(`AI risk explanation failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`AI risk explanation failed: ${errorMessage(err)}`);
       await this.aiUsage.release(user.id);
       return { unavailable: true, reason: aiBriefingUnavailableReason(err, 'AI explanation') };
     }
   }
 }
-
-// The user an AI briefing/explanation is charged to (AiUsageService quota).
-export type AiQuotaSubject = { id: string; companyRole: string };
-
-export const AI_QUOTA_REACHED = "You've reached your AI usage limit for now. Please try again later.";
 
 // ── Pure context-building functions (exported for direct unit testing) ─────
 
@@ -1239,7 +1235,7 @@ export const AI_QUOTA_REACHED = "You've reached your AI usage limit for now. Ple
 // 12.7; barely distinguishable from "no real risk here"). This is still
 // a plain weighted average of the SAME real 0-100 scores already computed
 // by the deterministic engine, never a fabricated or AI-guessed number,
-// and it stays within [0,100] by construction (Phase 22).
+// and it stays within [0,100] by construction.
 const PROJECT_RISK_INDEX_LEVEL_WEIGHT: Record<RiskLevel, number> = { LOW: 1, MODERATE: 2, HIGH: 4, CRITICAL: 8 };
 
 /** The Project Risk Index (brief section 19/Phase 22): a severity-weighted average of open risks' automated scores, never their Risk Matrix (1-25) scores; the two scales are never mixed (see RiskRow's own comment). 0 when there are no open risks; never a fabricated non-zero baseline. */

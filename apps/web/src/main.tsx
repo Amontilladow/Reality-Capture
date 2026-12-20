@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
-import { queryClient } from './lib/queryClient';
+import { queryClient } from './lib/query-client';
 import { ToastViewport } from './components/ui/Toast';
 import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';

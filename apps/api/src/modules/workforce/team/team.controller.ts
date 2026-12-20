@@ -4,6 +4,7 @@ import { TeamService } from './team.service';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
@@ -15,6 +16,6 @@ export class TeamController {
   @Get()
   @ApiOperation({ summary: 'List everyone in the current user\'s downward reporting chain (empty for an individual contributor)' })
   async getMyTeam(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getMyTeam(u.companyId, u.id), error: null };
+    return ok(await this.svc.getMyTeam(u.companyId, u.id));
   }
 }

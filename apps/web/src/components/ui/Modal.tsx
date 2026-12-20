@@ -1,6 +1,6 @@
 import { useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 
 // Every popup window in the app. Rendered at the top of the page (a portal),
 // so a parent with a blur or transform can never push it off-centre or under

@@ -9,8 +9,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { StatusBadge } from '../components/ui/Badge';
 import type { StatusTone } from '../lib/status-tone';
-import { apiErrorMessage } from '../lib/api';
-import { getProject } from '../lib/projects.api';
+import { apiErrorMessage } from '../lib/api/client';
+import { getProject } from '../lib/api/projects.api';
 import { UNIT_USAGE_TYPES } from '../lib/unit-usage-types';
 import { loadSavedForm, saveForm } from '../lib/saved-form';
 import { detectDrawingFormat, drawingNote, type DrawingFormat } from '../lib/drawing-format';
@@ -21,7 +21,7 @@ import {
   getGisPrepJob, listGisPrepJobs, rerunGisPrepJob, uploadAndCreateGisPrepJob, deleteGisPrepJob, bulkDeleteGisPrepJobs,
   GIS_PREP_MAX_UPLOAD_MB, GIS_PREP_MAX_UPLOAD_BYTES,
   type GisConvertSettings, type GisPrepJob, type GisPrepJobStatus, type GisPrepProfile, type GisPrepSettings,
-} from '../lib/gis-prep.api';
+} from '../lib/api/gis-prep.api';
 import { Listbox } from '../components/ui/Listbox';
 import { CadQcPanel } from '../components/gis/CadQcPanel';
 

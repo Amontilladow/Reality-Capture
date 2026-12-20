@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
-import { STATUS_LABELS, PRIORITY_LABELS, DISCIPLINE_LABELS, formatDeadline } from './issue-constants';
-import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS, formatDate } from './snagging-constants';
-import type { ReportKpis } from './reports.api';
+import { STATUS_LABELS, PRIORITY_LABELS, ISSUE_DISCIPLINE_LABELS, formatDeadline } from './constants/issue-constants';
+import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS, formatDate } from './constants/snagging-constants';
+import type { ReportKpis } from './api/reports.api';
 import { INK, MUTED, BORDER, SECTION_FILL, BLUEPRINT, FONT } from './xls-brand';
 
 // Mirrors rfi-xls.ts's helper conventions exactly (same xls-brand.ts
@@ -65,7 +65,7 @@ function priorityLabel(priority: string): string {
   return (PRIORITY_LABELS as Record<string, string>)[priority] ?? priority;
 }
 function disciplineLabel(discipline: string): string {
-  return (DISCIPLINE_LABELS as Record<string, string>)[discipline] ?? discipline;
+  return (ISSUE_DISCIPLINE_LABELS as Record<string, string>)[discipline] ?? discipline;
 }
 function snagStatusLabel(status: string): string {
   return (SNAG_STATUS_LABELS as Record<string, string>)[status] ?? status;

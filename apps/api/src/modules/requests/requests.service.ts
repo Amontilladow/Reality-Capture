@@ -9,6 +9,7 @@ import {
   ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError, TEAMS,
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
 } from './request-rules';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 type Actor = { id: string; email: string; companyId: string; companyRole: string; firstName?: string; lastName?: string };
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -347,7 +348,7 @@ export class RequestsService {
           category: 'deadline', priority: n.kind === 'action' ? 'high' : 'normal', actionRequired: n.kind === 'action',
         });
       } catch (err) {
-        this.logger.warn(`Request notification failed for ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Request notification failed for ${userId}: ${errorMessage(err)}`);
       }
     }
   }
@@ -483,10 +484,9 @@ export class RequestsService {
     return this.get(u, id);
   }
 
-  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
   /** The printed form, in the official layout, for whoever may see the request. Safe at any stage: it shows a mark until fully approved. */
   async pdf(u: Actor, id: string): Promise<{ buffer: Buffer; filename: string }> {
-    const r = (await this.get(u, id)) as unknown as Row;
+    const r: Row = await this.get(u, id);
     const fetch = async (key: unknown): Promise<Buffer | null> => {
       if (typeof key !== 'string' || !key) return null;
       try { return await this.storage.download(key); } catch { return null; }
@@ -512,6 +512,7 @@ export class RequestsService {
     return { buffer, filename: `${prefix}-${String(r.number).padStart(4, '0')}.pdf` };
   }
 
+  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
   async updateHrData(u: Actor, id: string, raw: Row) {
     await this.db.withTenant(u.companyId, async (sql) => {
       await this.assertHr(sql, u);

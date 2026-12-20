@@ -2,12 +2,27 @@
 from __future__ import annotations
 
 import ezdxf
-
-from m4adm import fixtures as fx
-from m4adm.adapters import STATUS_LOADED, STATUS_PENDING, STATUS_UNAVAILABLE, DWGConverter, OfficialQC, OfficialTemplate
-from m4adm.fixtures import E0, N0, PLOT_VALUES, detail, new_doc, poly, square, title
-
 from conftest import findings
+
+from m4adm.adapters import (
+    STATUS_LOADED,
+    STATUS_PENDING,
+    STATUS_UNAVAILABLE,
+    DWGConverter,
+    OfficialQC,
+    OfficialTemplate,
+)
+from m4adm.testing import synthetic as fx
+from m4adm.testing.synthetic import (
+    E0,
+    N0,
+    PLOT_VALUES,
+    detail,
+    new_doc,
+    poly,
+    square,
+    title,
+)
 
 
 def test_units_must_be_metres_and_confirmed(run, manifest):
@@ -151,3 +166,36 @@ def test_output_verification_detects_incomplete_file(tmp_path, manifest):
     assert verify_output(path, handles)["ok"]
     bad = verify_output(path, handles | {"FFFF"})
     assert not bad["ok"] and bad["missing_handles"] == ["FFFF"]
+
+
+def test_dwg_converter_timeout_and_launch_failure_surface_as_runtime_error(monkeypatch, tmp_path):
+    # convert() and the pipeline catch RuntimeError around to_dxf to reject one file instead of the job;
+    # a converter timeout or an executable that will not start must reach them as RuntimeError too.
+    import subprocess
+
+    from m4adm.adapters import dwg as adapters
+
+    dwg = tmp_path / "a.dwg"
+    dwg.write_bytes(b"AC1027")
+    conv = DWGConverter("/opt/oda/ODAFileConverter")
+    monkeypatch.setattr(DWGConverter, "status", lambda self: STATUS_LOADED)
+
+    def timeout(*_a, **_k):
+        raise subprocess.TimeoutExpired(cmd="ODAFileConverter", timeout=600)
+
+    monkeypatch.setattr(adapters.subprocess, "run", timeout)
+    try:
+        conv.to_dxf(dwg, tmp_path)
+        raise AssertionError("a timeout must be reported")
+    except RuntimeError as exc:
+        assert "timed out after 600 s" in str(exc)
+
+    def missing(*_a, **_k):
+        raise FileNotFoundError(2, "No such file or directory", "/opt/oda/ODAFileConverter")
+
+    monkeypatch.setattr(adapters.subprocess, "run", missing)
+    try:
+        conv.to_dxf(dwg, tmp_path)
+        raise AssertionError("a launch failure must be reported")
+    except RuntimeError as exc:
+        assert "could not be run" in str(exc)

@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   listSiteDrawingOrgMappings, createSiteDrawingOrgMapping, deleteSiteDrawingOrgMapping,
   SITE_DRAWING_ORG_MAPPING_ROLES, type SiteDrawingOrgMappingRole,
-} from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
 
 const ROLE_LABELS: Record<SiteDrawingOrgMappingRole, string> = { originator: 'Originator', subcontractor: 'Subcontractor' };
 

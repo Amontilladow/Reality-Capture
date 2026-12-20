@@ -92,3 +92,18 @@ test('400 INVALID_PROJECT_ID: no refresh', async () => {
   await assert.rejects(() => http.get('/projects/x/issues'));
   assert.equal(refreshes(), 0);
 });
+
+test('refresh refused with 401: the session is cleared', async () => {
+  route = () => ({ status: 401, data: { error: { code: 'TOKEN_STALE' } } });
+  refresh = () => ({ status: 401, data: {} });
+  await assert.rejects(() => http.get('/projects/p1/issues'));
+  assert.equal(useAuthStore.getState().refreshToken, null);
+});
+
+test('refresh fails on a 5xx (server or connectivity trouble): the session is kept', async () => {
+  route = () => ({ status: 401, data: { error: { code: 'TOKEN_STALE' } } });
+  refresh = () => ({ status: 503, data: {} });
+  await assert.rejects(() => http.get('/projects/p1/issues'));
+  assert.equal(useAuthStore.getState().refreshToken, 'refresh-1');
+  assert.equal(useAuthStore.getState().accessToken, 'old-token');
+});

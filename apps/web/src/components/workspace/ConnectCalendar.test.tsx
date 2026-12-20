@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   disconnectCalendar: vi.fn(),
   connectCaldav: vi.fn(),
 }));
-vi.mock('../../lib/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/workspace.api')>()), ...api }));
+vi.mock('../../lib/api/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/workspace.api')>()), ...api }));
 
 function renderIt() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

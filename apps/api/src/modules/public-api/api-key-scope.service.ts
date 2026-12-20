@@ -5,7 +5,7 @@ import type { ApiKeyContext } from '../../common/decorators/current-api-key.deco
 
 export type ApiKeyScopeMode = 'off' | 'log' | 'enforce';
 
-// Security remediation (Phase 2): project-level scopes for Public API keys.
+// Security remediation: project-level scopes for Public API keys.
 //
 // Company isolation is separate and unchanged: every query still runs under withTenant(companyId)
 // with RLS, so a key can never reach another company however it is scoped. This adds the second

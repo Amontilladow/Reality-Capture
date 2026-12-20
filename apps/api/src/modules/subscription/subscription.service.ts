@@ -16,12 +16,6 @@ export class SubscriptionService {
     });
   }
 
-  // withTenant required: company_subscriptions and companies both carry the
-  // tenant_isolation RLS policy (subscription_plans does not, since it's a public,
-  // non-tenant-scoped catalog). A plain this.db.query() never sets
-  // app.current_company_id, so under any DB role that isn't the table owner/a
-  // superuser both SELECTs below see no rows; the subscription page would 404
-  // for every company in production.
   async getSubscription(companyId: string) {
     const { sub, usage } = await this.db.withTenant(companyId, async (sql) => {
       const [sub] = await sql`
@@ -84,13 +78,6 @@ export class SubscriptionService {
       ORDER BY price_monthly_usd NULLS LAST`;
   }
 
-  // withTenant required: company_subscriptions and companies both carry the
-  // tenant_isolation RLS policy. A plain this.db.query() never sets
-  // app.current_company_id, so under any DB role that isn't the table owner/a
-  // superuser this SELECT always sees no rows: checkLimit() is called before every
-  // project creation (projects.service.ts) and user invite (users.service.ts), so
-  // this alone would currently block ALL project creation and user invites in
-  // production with "No active subscription found."
   async checkLimit(companyId: string, resource: 'projects' | 'users' | 'storage', additionalBytes = 0): Promise<{ allowed: boolean; reason?: string }> {
     const [data] = await this.db.withTenant(companyId, sql => sql`
       SELECT
@@ -152,7 +139,7 @@ export class SubscriptionService {
 
   private assertAllowedReturnUrl(returnUrl: string): void {
     const allowedOrigins = new Set(
-      [this.config.get<string>('app.frontendUrl'), ...this.config.get<string>('ALLOWED_ORIGINS', '').split(',')]
+      [this.config.get<string>('app.frontendUrl'), ...(this.config.get<string[]>('app.allowedOrigins') ?? [])]
         .map(o => o?.trim())
         .filter((o): o is string => !!o)
         .map(o => { try { return new URL(o).origin; } catch { return null; } })

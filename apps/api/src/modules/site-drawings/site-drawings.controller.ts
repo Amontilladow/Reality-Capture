@@ -9,7 +9,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingSyncService } from './site-drawing-sync.service';
+import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
 import { ExtractSiteDrawingFieldsDto } from './dto/extract-fields.dto';
 import { RegisterSiteDrawingDto } from './dto/register-drawing.dto';
@@ -22,6 +22,7 @@ import { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
 import { BulkDownloadSiteDrawingsDto } from './dto/bulk-download.dto';
 import { StartOfflinePackageDto, CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import { TriggerSiteDrawingSyncDto } from './dto/trigger-sync.dto';
+import { ok } from '../../common/http/ok-response';
 
 // Reads are ungated (company-wide read visibility), consistent with every
 // other module in this app (risk, RFIs, issues, ...); see
@@ -67,21 +68,21 @@ export class SiteDrawingsController {
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Trigger an immediate sync against an external source (otherwise runs on its own 15-minute schedule)' })
   async triggerSync(@Param('projectId') pid: string, @CurrentUser() u: AuthenticatedUser, @Body() dto: TriggerSiteDrawingSyncDto) {
-    return { data: await this.sync.syncProject(u.companyId, pid, dto.provider ?? 'sharepoint'), error: null };
+    return ok(await this.sync.syncProject(u.companyId, pid, dto.provider ?? 'sharepoint'));
   }
 
   @Post('upload-url')
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Get a presigned URL for a drawing PDF upload (Local source only)' })
   async getUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() body: GetSiteDrawingUploadUrlDto) {
-    return { data: await this.svc.getUploadUrl(u.companyId, pid, body.filename), error: null };
+    return ok(await this.svc.getUploadUrl(u.companyId, pid, body.filename));
   }
 
   @Post()
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Register a new drawing with its first revision' })
   async register(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: RegisterSiteDrawingDto) {
-    return { data: await this.svc.registerDrawing(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.registerDrawing(u.companyId, pid, u.id, dto));
   }
 
   // Same embedded-text/OCR pipeline the bulk import path uses, run against
@@ -94,7 +95,7 @@ export class SiteDrawingsController {
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Extract drawing number/title/revision/date/discipline from an already-uploaded PDF, to pre-fill the registration form' })
   async extractFields(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: ExtractSiteDrawingFieldsDto) {
-    return { data: await this.svc.extractFields(u.companyId, pid, dto.storageKey), error: null };
+    return ok(await this.svc.extractFields(u.companyId, pid, dto.storageKey));
   }
 
   @Get()
@@ -117,26 +118,26 @@ export class SiteDrawingsController {
   @Get('filter-options')
   @ApiOperation({ summary: 'Distinct discipline/building/floor/subcontractor values present in this project\'s register' })
   async getFilterOptions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getFilterOptions(u.companyId, pid), error: null };
+    return ok(await this.svc.getFilterOptions(u.companyId, pid));
   }
 
   @Get('dashboard-stats')
   @ApiOperation({ summary: 'Register summary counts for the Hub landing dashboard' })
   async getDashboardStats(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getDashboardStats(u.companyId, pid), error: null };
+    return ok(await this.svc.getDashboardStats(u.companyId, pid));
   }
 
   @Get('org-mappings')
   @ApiOperation({ summary: 'Project-specific drawing-number-prefix -> organization mappings' })
   async listOrgMappings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.listOrgMappings(u.companyId, pid), error: null };
+    return ok(await this.svc.listOrgMappings(u.companyId, pid));
   }
 
   @Post('org-mappings')
   @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
   @ApiOperation({ summary: 'Create or update an organization mapping (same pattern + role replaces the existing one)' })
   async createOrgMapping(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateSiteDrawingOrgMappingDto) {
-    return { data: await this.svc.createOrgMapping(u.companyId, pid, u.id, dto.pattern, dto.organizationName, dto.role), error: null };
+    return ok(await this.svc.createOrgMapping(u.companyId, pid, u.id, dto.pattern, dto.organizationName, dto.role));
   }
 
   @Delete('org-mappings/:mappingId')
@@ -144,7 +145,7 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Remove an organization mapping' })
   async deleteOrgMapping(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('mappingId') mappingId: string) {
     await this.svc.deleteOrgMapping(u.companyId, pid, mappingId);
-    return { data: { removed: true }, error: null };
+    return ok({ removed: true });
   }
 
   // Same filters as list() above, no pagination -- every matching drawing,
@@ -172,13 +173,13 @@ export class SiteDrawingsController {
   @Get('source-health')
   @ApiOperation({ summary: 'Reachability and last-sync facts for the Local source' })
   async getSourceHealth(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getSourceHealth(u.companyId, pid), error: null };
+    return ok(await this.svc.getSourceHealth(u.companyId, pid));
   }
 
   @Get('offline-packages')
   @ApiOperation({ summary: "The current user's offline drawing packages for this project" })
   async listOfflinePackages(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.listOfflinePackages(u.companyId, u.id, pid), error: null };
+    return ok(await this.svc.listOfflinePackages(u.companyId, u.id, pid));
   }
 
   @Get('check-drawing-number')
@@ -187,19 +188,19 @@ export class SiteDrawingsController {
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string,
     @Query('drawingNumber') drawingNumber: string, @Query('excludeDrawingId') excludeDrawingId?: string,
   ) {
-    return { data: await this.svc.checkDrawingNumberExists(u.companyId, pid, drawingNumber, excludeDrawingId), error: null };
+    return ok(await this.svc.checkDrawingNumberExists(u.companyId, pid, drawingNumber, excludeDrawingId));
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a drawing with its current revision' })
   async getDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getDrawing(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getDrawing(u.companyId, pid, id));
   }
 
   @Get(':id/revisions')
   @ApiOperation({ summary: 'Full revision history for a drawing, most recent first' })
   async listRevisions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.listRevisions(u.companyId, pid, id), error: null };
+    return ok(await this.svc.listRevisions(u.companyId, pid, id));
   }
 
   // Read-only, same contract as extract-fields above: never writes
@@ -212,7 +213,7 @@ export class SiteDrawingsController {
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: "Re-run field extraction against a drawing's current revision file, in place" })
   async reExtractFields(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.reExtractFields(u.companyId, pid, id), error: null };
+    return ok(await this.svc.reExtractFields(u.companyId, pid, id));
   }
 
   // Correcting a mistake the extractor already made and nobody caught
@@ -225,7 +226,7 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Correct a drawing\'s number, title, current revision, discipline, originator, zone, level and/or subcontractor' })
   async updateDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateSiteDrawingDto) {
     await this.assertCanEditDrawingDetails(u, pid);
-    return { data: await this.svc.updateDrawing(u.companyId, pid, id, dto), error: null };
+    return ok(await this.svc.updateDrawing(u.companyId, pid, id, dto));
   }
 
   // Unlike addRevision()'s supersede-don't-delete model, this removes the
@@ -238,7 +239,7 @@ export class SiteDrawingsController {
   async deleteDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
     await this.assertCanDeleteDrawings(u, pid);
     await this.svc.delete(u.companyId, pid, id);
-    return { data: { message: 'Drawing deleted.' }, error: null };
+    return ok({ message: 'Drawing deleted.' });
   }
 
   // Several drawings' current-revision PDFs in one ZIP, picked straight from the register. Same people as the
@@ -258,7 +259,7 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Delete multiple drawings (and their revision histories) at once' })
   async bulkDeleteDrawings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
     await this.assertCanDeleteDrawings(u, pid);
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 
   @Post(':id/revisions')
@@ -268,7 +269,7 @@ export class SiteDrawingsController {
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string,
     @Body() dto: RegisterSiteDrawingRevisionDto,
   ) {
-    return { data: await this.svc.addRevision(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addRevision(u.companyId, pid, id, u.id, dto));
   }
 
   @Patch(':id/revisions/:revisionId/workflow-status')
@@ -278,13 +279,13 @@ export class SiteDrawingsController {
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Param('revisionId') revisionId: string,
     @Body() dto: SetSiteDrawingWorkflowStatusDto,
   ) {
-    return { data: await this.svc.setWorkflowStatus(u.companyId, pid, id, revisionId, dto.workflowStatus, u.id), error: null };
+    return ok(await this.svc.setWorkflowStatus(u.companyId, pid, id, revisionId, dto.workflowStatus, u.id));
   }
 
   @Get(':id/notify-me')
   @ApiOperation({ summary: 'Whether the current user is watching this drawing (gets notified of its revisions/status changes)' })
   async getNotifyMe(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: { notifying: await this.svc.isWatchingDrawing(u.companyId, pid, id, u.id) }, error: null };
+    return ok({ notifying: await this.svc.isWatchingDrawing(u.companyId, pid, id, u.id) });
   }
 
   @Patch(':id/notify-me')
@@ -292,14 +293,14 @@ export class SiteDrawingsController {
   async setNotifyMe(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: SetSiteDrawingNotifyMeDto,
   ) {
-    return { data: await this.svc.setWatchingDrawing(u.companyId, pid, id, u.id, dto.notify), error: null };
+    return ok(await this.svc.setWatchingDrawing(u.companyId, pid, id, u.id, dto.notify));
   }
 
   @Post('bulk-workflow-status')
   @RequireCategoryAction('drawings', 'approve', 'manage_project_records')
   @ApiOperation({ summary: 'Set the document-control status on every current revision of a batch of drawings at once' })
   async bulkSetWorkflowStatus(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkSetSiteDrawingWorkflowStatusDto) {
-    return { data: await this.svc.bulkSetWorkflowStatus(u.companyId, pid, dto.ids, dto.workflowStatus, u.id), error: null };
+    return ok(await this.svc.bulkSetWorkflowStatus(u.companyId, pid, dto.ids, dto.workflowStatus, u.id));
   }
 
   @Get('revisions/:revisionId/download')
@@ -308,13 +309,13 @@ export class SiteDrawingsController {
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('revisionId') revisionId: string,
     @Query('purpose') purpose?: 'view' | 'download',
   ) {
-    return { data: await this.svc.getAuthorizedDownloadUrl(u.companyId, pid, u.id, revisionId, purpose === 'download' ? 'download' : 'view'), error: null };
+    return ok(await this.svc.getAuthorizedDownloadUrl(u.companyId, pid, u.id, revisionId, purpose === 'download' ? 'download' : 'view'));
   }
 
   @Post('offline-packages')
   @ApiOperation({ summary: 'Start tracking an explicit offline download — opt-in, per user' })
   async startOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: StartOfflinePackageDto) {
-    return { data: await this.svc.startOfflinePackage(u.companyId, u.id, pid, dto.revisionId), error: null };
+    return ok(await this.svc.startOfflinePackage(u.companyId, u.id, pid, dto.revisionId));
   }
 
   @Patch('offline-packages/:packageId/complete')
@@ -322,19 +323,19 @@ export class SiteDrawingsController {
   async completeOfflinePackage(
     @CurrentUser() u: AuthenticatedUser, @Param('packageId') packageId: string, @Body() dto: CompleteOfflinePackageDto,
   ) {
-    return { data: await this.svc.completeOfflinePackage(u.companyId, u.id, packageId, dto), error: null };
+    return ok(await this.svc.completeOfflinePackage(u.companyId, u.id, packageId, dto));
   }
 
   @Post('offline-packages/:packageId/revalidate')
   @ApiOperation({ summary: 'Revalidate an offline package against the current register on reconnect' })
   async revalidateOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('packageId') packageId: string) {
-    return { data: await this.svc.revalidateOfflinePackage(u.companyId, u.id, packageId), error: null };
+    return ok(await this.svc.revalidateOfflinePackage(u.companyId, u.id, packageId));
   }
 
   @Patch('offline-packages/:packageId/remove')
   @ApiOperation({ summary: 'Remove an offline package record (the client deletes the local IndexedDB bytes)' })
   async removeOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('packageId') packageId: string) {
     await this.svc.removeOfflinePackage(u.companyId, u.id, packageId);
-    return { data: { removed: true }, error: null };
+    return ok({ removed: true });
   }
 }

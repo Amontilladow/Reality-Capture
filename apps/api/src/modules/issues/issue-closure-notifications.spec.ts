@@ -4,6 +4,10 @@ import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
+import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
+import { webhooksStub } from '../../test-utils/webhooks-stub';
+import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 // Owner's rule (19 Dec 2026), raised on YBV-STR-0001: "I cannot accept that
 // an issue which is already closed to come back and open again." When an
@@ -34,6 +38,10 @@ describe('Issue closure closes its pending notifications and stays closed', () =
       {} as unknown as AiClientService,
       notifications as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
+      webhooksStub(),
+      new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+      projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
     );
     const cancelledReminders = () => calls.filter(c => c.text.includes('DELETE FROM issue_reminders') && c.text.includes('sent_at IS NULL'));
     return { svc, calls, notifications, cancelledReminders };
@@ -67,7 +75,6 @@ describe('Issue closure closes its pending notifications and stays closed', () =
     it('bulkClose: every closed issue', async () => {
       const { svc, notifications } = build({ ...ybv, status: 'resolved' });
       // bulkClose reads its targets in one query; answer it directly.
-      jest.spyOn(svc as never, 'triggerRiskRecalc' as never).mockResolvedValue(undefined as never);
       const db = (svc as unknown as { db: { withTenant: jest.Mock } }).db;
       db.withTenant.mockImplementationOnce(async () => ({ closed: 2, issueIds: ['issue-a', 'issue-b'], skipped: 0 }));
       await svc.bulkClose('c', 'p', 'manager', 'company_admin', { issueIds: ['issue-a', 'issue-b'] });

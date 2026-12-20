@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   listSiteDrawingPackages: vi.fn(), listPackageDrawings: vi.fn(), listPackageCategories: vi.fn(),
   createPackageCategory: vi.fn(), setPackageDetails: vi.fn(), previewBulkStatus: vi.fn(), applyBulkStatus: vi.fn(),
 }));
-vi.mock('../../lib/site-drawing-packages.api', () => api);
+vi.mock('../../lib/api/site-drawing-packages.api', () => api);
 
 const pkg = (over: Partial<SiteDrawingPackageSummary> = {}): SiteDrawingPackageSummary => ({
   key: 'b1', importBatchId: 'b1', name: 'Columns Package', nameIsDefault: true, drawingCount: 5, matchedCount: 5,

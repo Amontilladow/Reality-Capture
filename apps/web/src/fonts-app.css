@@ -1,7 +1,7 @@
 /* Self-hosted Inter (SIL OFL 1.1, licence in assets/fonts/OFL-Inter.txt).
    The application face: UI labels, tables, drawing numbers, metadata, forms
    and engineering records. This stylesheet is NOT part of the main bundle:
-   lib/useAppFonts.ts imports it on demand once the visitor is on an
+   lib/hooks/use-app-fonts.ts imports it on demand once the visitor is on an
    application route, so public marketing pages never download or even
    declare it. Weights 100 to 900 in one variable file per script range. */
 @font-face {

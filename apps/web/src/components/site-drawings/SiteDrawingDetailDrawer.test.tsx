@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingDownloadUrl: vi.fn(), listOfflinePackages: vi.fn(),
   getSiteDrawingNotifyMe: vi.fn(), setSiteDrawingNotifyMe: vi.fn(), startOfflinePackage: vi.fn(),
 }));
-vi.mock('../../lib/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/site-drawings.api')>()), ...api }));
+vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
 vi.mock('./SiteDrawingPdfViewer', () => ({ SiteDrawingPdfViewer: ({ fileUrl }: { fileUrl: string }) => <div data-testid="pdf-viewer">{fileUrl}</div> }));
 
 const rev = (o: Record<string, unknown>) => ({

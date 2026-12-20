@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getMailStatus } from '../../lib/mail.api';
+import { getMailStatus } from '../../lib/api/mail.api';
 
 // One inbox for team messages and email (user test 19 Dec 2026): the sidebar
 // has a single Inbox row, and this switch at the top of either page moves

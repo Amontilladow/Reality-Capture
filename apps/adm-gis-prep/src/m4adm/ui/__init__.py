@@ -20,11 +20,14 @@ from m4adm.audit import AuditLog
 from m4adm.convert import convert
 from m4adm.convert.settings import ConversionSettings
 from m4adm.io import sha256_file
-from m4adm.jobs import JOB_ID_RE, attach_official_qc, export_package, job_dir, list_jobs, load_report, official_qc_status
+from m4adm.jobs import (
+    attach_official_qc, conversion_job_dir, export_package, job_dir, list_conversions, list_jobs, load_conversion_report,
+    load_report, official_qc_status,
+)
 from m4adm.mapping import EXCLUDE
 from m4adm.models import JobSettings
 from m4adm.pipeline import prepare
-from m4adm.rules import PROFILES, load_profile
+from m4adm.rules import BDMS_PROFILE, DEFAULT_PROFILE, PROFILES, load_profile
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]")
@@ -59,7 +62,7 @@ def create_app(workspace: Path) -> FastAPI:
     uploads.mkdir(parents=True, exist_ok=True)
     jobs_root.mkdir(parents=True, exist_ok=True)
     manifests = {name: load_profile(name) for name in PROFILES}
-    manifest = manifests["sdd_planning"]
+    manifest = manifests[DEFAULT_PROFILE]
     app = FastAPI(title="M4 ADM GIS Preparation", docs_url=None, redoc_url=None)
 
     def ctx(request: Request, **kw):
@@ -147,7 +150,7 @@ def create_app(workspace: Path) -> FastAPI:
         tol_coincidence: str = Form(""),
         tol_snap_search: str = Form(""),
         tol_arc_sagitta: str = Form(""),
-        profile: str = Form("sdd_planning"),
+        profile: str = Form(DEFAULT_PROFILE),
         strict: str = Form(""),
         zone_name: str = Form(""),
         sector_number: str = Form(""),
@@ -160,8 +163,7 @@ def create_app(workspace: Path) -> FastAPI:
     ):
         if profile not in manifests:
             return _back(f"Unknown profile {profile!r}.")
-        if profile == "bdms_building":
-            category = ["building"]
+        category = manifests[profile].job_categories(category)
         source = await store_source(drawing, existing)
         if isinstance(source, str):
             return _back(source)
@@ -174,22 +176,20 @@ def create_app(workspace: Path) -> FastAPI:
         overrides = {k: v.strip() for k, v in (("coincidence", tol_coincidence), ("snap_search", tol_snap_search),
                                                ("arc_sagitta", tol_arc_sagitta)) if v and v.strip()}
         if overrides:
-            tol = manifests[profile].tolerances.model_dump()
             try:
-                tol.update({k: float(v) for k, v in overrides.items()})
+                tol = manifests[profile].tolerances.with_overrides({k: float(v) for k, v in overrides.items()})
             except ValueError:
-                return _back("Tolerances must be numbers in metres.")
+                return _back("Tolerances must be positive numbers in metres.")
         try:
             settings = JobSettings(
                 profile=profile,
                 strict=bool(strict),
                 categories=category,
-                metadata={"project_id": project_id.strip(), "submission_date": submission_date.strip(),
+                metadata={"project_id": project_id, "submission_date": submission_date,
                           "drawing_type": drawing_type, "spec_type": spec_type,
                           "consultant_name": consultant_name, "contractor_name": contractor_name,
-                          "prepared_by": prepared_by, "zone_name": zone_name.strip(),
-                          "sector_number": sector_number.strip(), "plot_number": plot_number.strip(),
-                          "building_number": building_number.strip(), "floor_id": floor_id.strip()},
+                          "prepared_by": prepared_by, "zone_name": zone_name, "sector_number": sector_number,
+                          "plot_number": plot_number, "building_number": building_number, "floor_id": floor_id},
                 crs={"source_crs": (source_crs_other.strip() or source_crs) or None,
                      "source_confirmed": bool(source_confirmed), "target_crs": target_crs,
                      "control_points": pairs, "confirm_transformation": bool(confirm_transformation)},
@@ -198,11 +198,11 @@ def create_app(workspace: Path) -> FastAPI:
             )
         except ValueError as exc:
             return _back(f"Settings are invalid: {exc}")
-        return _run(settings, source)
+        return await _prepare_and_redirect(settings, source)
 
-    def _run(settings: JobSettings, source: Path):
+    async def _prepare_and_redirect(settings: JobSettings, source: Path):
         try:
-            res = prepare(source, settings, jobs_root, manifests[settings.profile])
+            res = await run_in_threadpool(prepare, source, settings, jobs_root, manifests[settings.profile])
         except Exception as exc:
             return _back(f"Processing failed ({type(exc).__name__}: {exc}). No output was produced; "
                          "the failed job folder is kept for diagnosis.")
@@ -210,39 +210,39 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def show_job(request: Request, job_id: str, sev: str | None = None, msg: str | None = None):
-        d = get_job(job_id)
-        r = load_report(d)
-        findings = [f for f in r["findings"] if not sev or f["severity"] == sev]
-        m = manifests[r["spec"].get("profile", "sdd_planning")]
-        adm_layers = sorted({l.name for c in r["job"]["categories"] for l in m.layers_for(c)})
-        exports = sorted(p.name for p in (d / "export").glob("*.zip")) if (d / "export").exists() else []
+        job_path = get_job(job_id)
+        report = load_report(job_path)
+        findings = [f for f in report["findings"] if not sev or f["severity"] == sev]
+        manifest = manifests[report["spec"].get("profile", DEFAULT_PROFILE)]
+        adm_layers = sorted({l.name for c in report["job"]["categories"] for l in manifest.layers_for(c)})
+        exports = sorted(p.name for p in (job_path / "export").glob("*.zip")) if (job_path / "export").exists() else []
         return TEMPLATES.TemplateResponse(request, "job.html", ctx(
-            request, r=r, findings=findings, sev=sev, adm_layers=adm_layers, exclude=EXCLUDE,
-            audit=AuditLog.read(d / "audit.jsonl"), official=official_qc_status(d), exports=exports, msg=msg))
+            request, r=report, findings=findings, sev=sev, adm_layers=adm_layers, exclude=EXCLUDE,
+            audit=AuditLog.read(job_path / "audit.jsonl"), official=official_qc_status(job_path), exports=exports, msg=msg))
 
     @app.post("/jobs/{job_id}/rerun")
     async def rerun(request: Request, job_id: str):
-        d = get_job(job_id)
-        r = load_report(d)
+        job_path = get_job(job_id)
+        report = load_report(job_path)
         form = await request.form()
-        settings = JobSettings(**r["job"]["settings"])
+        settings = JobSettings(**report["job"]["settings"])
         layer_mapping = dict(settings.layer_mapping)
         for key, value in form.multi_items():
-            if key.startswith("map::") and value:
+            if key.startswith("map::") and isinstance(value, str) and value:
                 layer_mapping[key[5:]] = value
         accepted = list(dict.fromkeys(settings.accepted_fixes + form.getlist("fix")))
         settings = settings.model_copy(update={"layer_mapping": layer_mapping, "accepted_fixes": accepted,
                                                "parent_job": job_id})
-        src = Path(r["source"]["original_path"])
-        copy = d / r["source"]["path"]
-        source = src if src.exists() and sha256_file(src) == r["source"]["sha256_before"] else copy
-        return _run(settings, source)
+        src = Path(report["source"]["original_path"])
+        copy = job_path / report["source"]["path"]
+        source = src if src.exists() and sha256_file(src) == report["source"]["sha256_before"] else copy
+        return await _prepare_and_redirect(settings, source)
 
     @app.post("/jobs/{job_id}/export")
     def do_export(job_id: str, by: str = Form(""), acknowledge: str = Form("")):
-        d = get_job(job_id)
+        job_path = get_job(job_id)
         try:
-            path = export_package(d, by, bool(acknowledge))
+            path = export_package(job_path, by, bool(acknowledge))
         except PermissionError as exc:
             return RedirectResponse(f"/jobs/{job_id}?msg={quote(str(exc))}", status_code=303)
         return RedirectResponse(f"/jobs/{job_id}?msg={quote('Package created: ' + path.name)}", status_code=303)
@@ -261,41 +261,34 @@ def create_app(workspace: Path) -> FastAPI:
             tmp.unlink(missing_ok=True)
         return RedirectResponse(f"/jobs/{job_id}?msg={quote('Official QC output attached')}", status_code=303)
 
+    def serve_job_file(folder: Path, path: str, inline: dict[str, str]) -> FileResponse:
+        """A file inside a job folder; inline types render in the browser, anything else downloads."""
+        root = folder.resolve()
+        target = (root / path).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            raise HTTPException(404, "file not found")
+        media = inline.get(target.suffix)
+        return FileResponse(target, media_type=media, filename=None if media else target.name)
+
     @app.get("/jobs/{job_id}/files/{path:path}")
     def job_file(job_id: str, path: str):
-        d = get_job(job_id).resolve()
-        p = (d / path).resolve()
-        if not p.is_relative_to(d) or not p.is_file():
-            raise HTTPException(404, "file not found")
-        media = "text/html" if p.suffix == ".html" else None
-        return FileResponse(p, media_type=media, filename=None if media else p.name)
+        return serve_job_file(get_job(job_id), path, {".html": "text/html"})
 
 
     # ------------------------------------------------------------------ floor plan -> DRM BDMS draft (conversion)
     def conversion_dir(job_id: str) -> Path:
-        if not JOB_ID_RE.fullmatch(job_id) or not (jobs_root / job_id / "conversion_report.json").exists():
-            raise HTTPException(404, f"conversion {job_id} not found or not complete")
-        return jobs_root / job_id
+        try:
+            return conversion_job_dir(jobs_root, job_id)
+        except (ValueError, FileNotFoundError):
+            raise HTTPException(404, f"conversion {job_id} not found or not complete") from None
 
-    def list_conversions(limit: int = 15) -> list[dict]:
-        out = []
-        for d in sorted((p for p in jobs_root.iterdir() if JOB_ID_RE.fullmatch(p.name)), reverse=True):
-            f = d / "conversion_report.json"
-            if f.exists():
-                r = json.loads(f.read_text(encoding="utf-8"))
-                out.append({"job_id": d.name, "status": r["status"], "source": r["source"]["name"],
-                            "output": (r.get("output") or {}).get("path")})
-                if len(out) >= limit:
-                    break
-        return out
-
-    bdms = manifests["bdms_building"]
+    bdms = manifests[BDMS_PROFILE]
 
     @app.get("/convert", response_class=HTMLResponse)
     def convert_form(request: Request, error: str | None = None):
         dwg = DWGConverter.from_env()
         return TEMPLATES.TemplateResponse(request, "convert.html", ctx(
-            request, error=error, uploads=uploaded_files(), conversions=list_conversions(),
+            request, error=error, uploads=uploaded_files(), conversions=list_conversions(jobs_root),
             usage_categories=bdms.domains["usage_category_type"], usage_types=bdms.domains["usage_type"],
             saved=load_saved(), unit_types=bdms.domains["unit_type"], unit_usage_types=_unit_usage_terms(bdms), unit_classifications=bdms.domains["unit_classification_suggested"],
             drawing_types=bdms.domains["drawing_type"], dwg_ready=dwg.status() != STATUS_UNAVAILABLE,
@@ -308,6 +301,7 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.post("/convert")
     async def do_convert(
+        request: Request,
         drawing: UploadFile | None = File(None),
         existing: str = Form(""),
         zone_name: str = Form(""), sector_number: str = Form(""), plot_number: str = Form(""),
@@ -325,9 +319,10 @@ def create_app(workspace: Path) -> FastAPI:
         control_points: str = Form(""), confirm_transformation: str = Form(""),
     ):
         def back(message: str) -> RedirectResponse:
-            return RedirectResponse(f"/convert?error={quote(message)}", status_code=303)
+            return _back(message, "/convert")
 
-        remember({k: v for k, v in locals().items() if k in REMEMBERED})
+        form = await request.form()   # already parsed for the parameters above; Starlette caches it
+        remember({k: str(form.get(k, "")) for k in REMEMBERED})
         source = await store_source(drawing, existing)
         if isinstance(source, str):
             return back(source)
@@ -365,24 +360,19 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.get("/conversions/{job_id}", response_class=HTMLResponse)
     def show_conversion(request: Request, job_id: str):
-        d = conversion_dir(job_id)
-        r = json.loads((d / "conversion_report.json").read_text(encoding="utf-8"))
-        outputs = sorted(p.name for p in (d / "output").glob("*")) if (d / "output").exists() else []
+        job_path = conversion_dir(job_id)
+        report = load_conversion_report(job_path)
+        outputs = sorted(p.name for p in (job_path / "output").glob("*")) if (job_path / "output").exists() else []
         return TEMPLATES.TemplateResponse(request, "conversion.html", ctx(
-            request, r=r, job_id=job_id, outputs=outputs, has_preview=(d / "preview.svg").exists(),
-            qc=(r.get("validation") or {}).get("qc_style_summary") or []))
+            request, r=report, job_id=job_id, outputs=outputs, has_preview=(job_path / "preview.svg").exists(),
+            qc=(report.get("validation") or {}).get("qc_style_summary") or []))
 
     @app.get("/conversions/{job_id}/files/{path:path}")
     def conversion_file(job_id: str, path: str):
-        d = conversion_dir(job_id).resolve()
-        p = (d / path).resolve()
-        if not p.is_relative_to(d) or not p.is_file():
-            raise HTTPException(404, "file not found")
-        media = {".html": "text/html", ".svg": "image/svg+xml"}.get(p.suffix)
-        return FileResponse(p, media_type=media, filename=None if media else p.name)
+        return serve_job_file(conversion_dir(job_id), path, {".html": "text/html", ".svg": "image/svg+xml"})
 
     @app.get("/rules", response_class=HTMLResponse)
-    def rules(request: Request, profile: str = "sdd_planning"):
+    def rules(request: Request, profile: str = DEFAULT_PROFILE):
         if profile not in manifests:
             raise HTTPException(404, "unknown profile")
         return TEMPLATES.TemplateResponse(request, "rules.html", ctx(request, m=manifests[profile],
@@ -394,7 +384,7 @@ def create_app(workspace: Path) -> FastAPI:
 
     @app.get("/api/jobs/{job_id}")
     def api_job(job_id: str):
-        return json.loads((get_job(job_id) / "qc_report.json").read_text(encoding="utf-8"))
+        return load_report(get_job(job_id))
 
     return app
 
@@ -416,5 +406,6 @@ def parse_control_points(text: str) -> list | str:
     return pairs
 
 
-def _back(message: str) -> RedirectResponse:
-    return RedirectResponse(f"/?error={quote(message)}", status_code=303)
+def _back(message: str, page: str = "/") -> RedirectResponse:
+    """Back to a form page with the error shown on it."""
+    return RedirectResponse(f"{page}?error={quote(message)}", status_code=303)

@@ -10,6 +10,7 @@ import type {
   IfcClassificationInput,
   IfcRelationshipInput,
 } from '@engineeringos/types';
+import { errorMessage } from '../common/error-message';
 
 const SPATIAL_TYPES = new Set(['IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY', 'IFCSPACE']);
 
@@ -60,7 +61,7 @@ export class IfcParserService {
     try {
       modelId = api.OpenModel(data);
     } catch (error) {
-      throw new Error(`web-ifc failed to open the file (${error instanceof Error ? error.message : String(error)}). The file may not be valid STEP/IFC.`);
+      throw new Error(`web-ifc failed to open the file (${errorMessage(error)}). The file may not be valid STEP/IFC.`);
     }
     if (modelId === -1 || modelId === undefined || modelId === null) {
       throw new Error('web-ifc rejected the file — it is not a well-formed IFC/STEP file.');
@@ -78,7 +79,7 @@ export class IfcParserService {
     try {
       api.CloseModel(modelId);
     } catch (error) {
-      this.logger.warn(`Failed to close model ${modelId} cleanly: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`Failed to close model ${modelId} cleanly: ${errorMessage(error)}`);
     }
   }
 
@@ -228,7 +229,7 @@ export class IfcParserService {
           if (guid) results.push({ elementGuid: guid, system, code, name });
         }
       } catch (error) {
-        this.logger.warn(`Skipping malformed classification relationship: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.warn(`Skipping malformed classification relationship: ${errorMessage(error)}`);
       }
     }
     return results;
@@ -255,7 +256,7 @@ export class IfcParserService {
       properties.description = unwrapIfcValue(basic.Description);
       properties.objectType = unwrapIfcValue(basic.ObjectType);
     } catch (error) {
-      this.logger.warn(`Failed to read basic attributes for element ${guid} (${ifcType}): ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`Failed to read basic attributes for element ${guid} (${ifcType}): ${errorMessage(error)}`);
     }
 
     try {
@@ -281,7 +282,7 @@ export class IfcParserService {
         }
       }
     } catch (error) {
-      this.logger.warn(`Failed to read property/quantity sets for element ${guid} (${ifcType}): ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`Failed to read property/quantity sets for element ${guid} (${ifcType}): ${errorMessage(error)}`);
     }
 
     try {
@@ -293,14 +294,14 @@ export class IfcParserService {
         });
       }
     } catch (error) {
-      this.logger.warn(`Failed to read materials for element ${guid} (${ifcType}): ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`Failed to read materials for element ${guid} (${ifcType}): ${errorMessage(error)}`);
     }
 
     let bbox: IfcElementInput['bbox'];
     try {
       bbox = this.computeBoundingBox(api, modelId, expressId) ?? undefined;
     } catch (error) {
-      this.logger.warn(`Failed to compute bounding box for element ${guid} (${ifcType}): ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(`Failed to compute bounding box for element ${guid} (${ifcType}): ${errorMessage(error)}`);
     }
 
     return {

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
+import { errorMessage } from '../exceptions/error-message';
 
 export interface OwnerCandidate { id: string; email?: string; companyId: string }
 
@@ -54,7 +55,7 @@ export class PlatformOwnerService {
       if (!row || !row.isActive || !row.emailVerified) return false;
       return this.ownerEmails.includes(row.email);
     } catch (err) {
-      this.logger.error(`Platform owner verification failed closed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Platform owner verification failed closed: ${errorMessage(err)}`);
       return false;
     }
   }

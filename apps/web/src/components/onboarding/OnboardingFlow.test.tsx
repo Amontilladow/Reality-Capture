@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-vi.mock('../../lib/users.api', () => ({ setOnboardingCompleted: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../../lib/api/users.api', () => ({ setOnboardingCompleted: vi.fn().mockResolvedValue(undefined) }));
 
 import { OnboardingFlow } from './OnboardingFlow';
 import { useAuthStore } from '../../store/auth.store';
-import { setOnboardingCompleted } from '../../lib/users.api';
+import { setOnboardingCompleted } from '../../lib/api/users.api';
 
 const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
 const user = { id: 'u1', email: 'a@b.co', companyId: 'c1', companyRole: 'engineering_manager', firstName: 'Moe', lastName: 'X', pendingApproval: false, onboardingCompleted: false } as never;

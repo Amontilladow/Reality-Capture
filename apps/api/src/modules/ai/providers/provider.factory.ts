@@ -5,6 +5,7 @@ import { AnthropicProvider } from './anthropic.provider';
 import { OpenAICompatibleProvider } from './openai-compatible.provider';
 import type { AIProvider } from './ai-provider.interface';
 import type { ByoAiProvider } from '../../ai-connections/dto/connect-ai-provider.dto';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 // The ONLY place that decides which concrete AIProvider the rest of the
 // app talks to. AI_PROVIDER=gemini|anthropic|openai forces that adapter;
@@ -46,7 +47,7 @@ export class ProviderFactory implements OnModuleInit {
       this.logger.log(`AI provider active: ${info.provider} (${info.model})`);
     } catch (err) {
       this.logger.warn(
-        `AI provider not available at startup -- AI requests will fail until this is fixed: ${err instanceof Error ? err.message : String(err)}`,
+        `AI provider not available at startup -- AI requests will fail until this is fixed: ${errorMessage(err)}`,
       );
     }
   }

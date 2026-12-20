@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { searchEverything, type SearchResult } from '../../lib/workspace.api';
+import { searchEverything, type SearchResult } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL } from '../../lib/record-links';
 import { OPEN_SEARCH_EVENT } from '../../lib/global-search';
 

@@ -10,9 +10,9 @@ from m4adm.classify import (
     CURVE_TYPES, PROHIBITED_TYPES, PROXY_TYPES, TEXT_TYPES, THREE_D_TYPES, EntityRecord,
     paperspace_entity_count, unused_block_names, unused_linetypes, xref_block_names,
 )
-from m4adm.models import Severity
+from m4adm.models import Category, Severity
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, where
 
 ARABIC = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]")
 UNSUPPORTED_TYPES = {"POINT", "IMAGE", "OLE2FRAME", "OLEFRAME", "WIPEOUT", "LEADER", "MLEADER", "MULTILEADER",
@@ -22,7 +22,7 @@ INSUNITS_NAMES = {0: "unitless", 1: "inches", 2: "feet", 4: "millimetres", 5: "c
                   14: "decimetres"}
 
 
-def layer_spec_for(manifest: Manifest, categories: list[str], name: str) -> LayerSpec | None:
+def layer_spec_for(manifest: Manifest, categories: list[Category], name: str) -> LayerSpec | None:
     for cat in categories:
         spec = manifest.layer(cat, name)
         if spec is not None:
@@ -108,7 +108,7 @@ def check_layer_properties(doc: Drawing, col: Collector, specs: dict[str, LayerS
 
 
 def check_entity_roles(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
-                       categories: list[str], col: Collector) -> None:
+                       categories: list[Category], col: Collector) -> None:
     """Evaluate each in-scope entity by the role of the ADM layer it is mapped to."""
     for r in records:
         tl = target.get(r.handle)
@@ -117,7 +117,7 @@ def check_entity_roles(records: list[EntityRecord], target: dict[str, str | None
         spec = layer_spec_for(manifest, categories, tl)
         if spec is None:
             continue
-        kw = dict(handle=r.handle, layer=tl, entity_type=r.structure, location=r.location)
+        kw = where(handle=r.handle, layer=tl, entity_type=r.structure, location=r.location)
         t = r.dxftype
         prohibited = set(manifest.prohibited_entities or PROHIBITED_TYPES)
         if t in prohibited:
@@ -194,7 +194,7 @@ def check_entity_roles(records: list[EntityRecord], target: dict[str, str | None
 
 
 def check_title(records: list[EntityRecord], target: dict[str, str | None], col: Collector) -> None:
-    tb = col.manifest.title_block
+    tb = col.manifest.required_title_block()
     tags = {f["tag"].upper() for f in tb["fields"]}
     candidates = [r for r in records if target.get(r.handle) == tb["layer"] and r.dxftype == "INSERT"
                   and tags & set(r.attribs_upper)]
@@ -220,7 +220,7 @@ def check_title(records: list[EntityRecord], target: dict[str, str | None], col:
                     "Enter title block details in English.", handle=r.handle, layer="Title", location=r.location)
 
 
-def check_shared_layers(records: list[EntityRecord], target: dict[str, str | None], categories: list[str],
+def check_shared_layers(records: list[EntityRecord], target: dict[str, str | None], categories: list[Category],
                         col: Collector) -> None:
     if len(categories) < 2:
         return

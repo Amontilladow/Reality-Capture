@@ -8,7 +8,7 @@ import { colors } from '../theme/colors';
 import { TextField } from '../components/TextField';
 import { Button } from '../components/Button';
 import { enqueueCapture } from '../lib/queue';
-import type { ProjectsStackParamList } from '../navigation/RootNavigator';
+import type { ProjectsStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, 'CaptureSession'>;
 

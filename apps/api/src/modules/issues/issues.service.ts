@@ -1,16 +1,11 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Optional } from '@nestjs/common';
-import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
-import JSZip from 'jszip';
-import sharp from 'sharp';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import { WebhooksService } from '../webhooks/webhooks.service';
-import { renderIssuePdf } from './issue-pdf.template';
-import { buildIssueWorkbookBuffer, type IssueXlsData } from './issue-xls';
 import type { CreateIssueDto } from './dto/create-issue.dto';
 import type { UpdateIssueDto } from './dto/update-issue.dto';
 import type { AddActivityDto } from './dto/add-activity.dto';
@@ -26,29 +21,14 @@ import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
-  type PaginationQuery, type CompanyRole, type IssueViewerActions,
+  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
-import { numericCounts } from '../../common/numeric-counts';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { errorMessage } from '../../common/exceptions/error-message';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
-// No shared label maps for these exist in @engineeringos/types (unlike RFI's
-// RFI_DISCIPLINE_LABELS): apps/web/src/lib/issue-constants.ts defines its
-// own copies locally and the API can't import a frontend-only file, so these
-// are duplicated here, display-only, for the PDF/XLS export's benefit alone.
-const ISSUE_DISCIPLINE_LABELS: Record<string, string> = {
-  MEP: 'MEP', ARC: 'Architectural', STR: 'Structural', CIV: 'Civil',
-  ELE: 'Electrical', INFRA: 'Infrastructure', LANDSCAPE: 'Landscape', OTHER: 'Other',
-};
-const ISSUE_CATEGORY_LABELS: Record<string, string> = {
-  design_issue: 'Design Issue', bim_modeling_issue: 'BIM Modeling Issue', coordination_issue: 'Coordination Issue',
-  clash_detection: 'Clash Detection', constructability_issue: 'Constructability Issue', shop_drawing_issue: 'Shop Drawing Issue',
-  site_issue: 'Site Issue', rfi: 'RFI', client_comment: 'Client Comment', consultant_comment: 'Consultant Comment', other: 'Other',
-};
-const ISSUE_TYPE_LABELS: Record<string, string> = {
-  defect: 'Defect', punch_item: 'Punch Item', rfi: 'RFI', coordination_clash: 'Coordination Clash',
-  safety_observation: 'Safety Observation', quality_hold: 'Quality Hold', inspection_point: 'Inspection Point', general: 'General',
-};
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
 
@@ -75,51 +55,11 @@ export class IssuesService {
     private readonly aiClient: AiClientService,
     private readonly notifications: NotificationsService,
     private readonly storage: StorageService,
-    // @Optional(): see RfisService's identical comment on its own
-    // constructor; keeps the many existing issues.service.spec.ts call
-    // sites (which construct IssuesService with the pre-existing 4-arg
-    // list) working unchanged; IssuesModule registers RiskModule as a real
-    // provider, so production always gets a live instance here.
-    @Optional() private readonly risk?: RiskService,
-    // @Optional(): same rationale as `risk` above; keeps every existing
-    // issues.service.spec.ts call site (built against the pre-F3 arg list)
-    // working unchanged.
-    @Optional() private readonly webhooks?: WebhooksService,
-    // @Optional(): same rationale again; see isPermittedApprover() below.
-    // Every existing spec call site only exercises the company-role-weight
-    // path, which this.projectAuth being undefined there doesn't change.
-    @Optional() private readonly projectAuth?: ProjectAuthorizationService,
-    // @Optional(): same rationale; when absent (older unit tests) the original project_members check applies.
-    @Optional() private readonly projectAccess?: ProjectAccessService,
+    private readonly riskSync: RiskEntitySync,
+    private readonly webhooks: WebhooksService,
+    private readonly projectAuth: ProjectAuthorizationService,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
-
-  // Event-driven incremental risk recalculation (brief section 41); see
-  // RfisService.triggerRiskRecalc()'s identical comment for the full
-  // rationale (fired after any write that can change an issue's overdue/
-  // severity/reopened/location/open-vs-closed state; never allowed to fail
-  // or slow down the issue write it's attached to).
-  private async triggerRiskRecalc(companyId: string, projectId: string, issueId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'issue', issueId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for issue ${issueId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // The removal half of the same event-driven pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted issue's risk, signals and graph edges
-  // don't linger forever, including through a full Risk Intelligence
-  // "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, issueId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'issue', issueId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for issue ${issueId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
 
   // ── Generate issue number ─────────────────────────────────────────────────
   // Sequential per (project, discipline): {projectCode}-{disciplineCode}-{0001}.
@@ -127,10 +67,6 @@ export class IssuesService {
   // ticket (2a) moves numbering to discipline to match the reference
   // issue-tracker's scheme. Existing rows' issue_number values are left
   // untouched; this only affects newly created issues.
-  // withTenant required; projects and issues both carry the tenant_isolation RLS policy.
-  // A plain this.db.query() never sets app.current_company_id, so under any DB role that
-  // isn't the table owner/a superuser both SELECTs see no rows: the project-code lookup
-  // silently falls back to the generic 'PRJ' prefix, and the sequence count is always 0.
   // Owner's rule (19 Dec 2026): "I cannot accept that an issue which is
   // already closed to come back and open again." Once an issue is finished
   // (resolved, closed or void), every pending action-required notification
@@ -148,7 +84,7 @@ export class IssuesService {
           AND scheduled_for IS NOT NULL AND sent_at IS NULL
       `);
     } catch (err) {
-      this.logger.warn(`Closing pending notifications failed for issue ${issueId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Closing pending notifications failed for issue ${issueId}: ${errorMessage(err)}`);
     }
   }
 
@@ -177,11 +113,7 @@ export class IssuesService {
   private async assertAssigneeIsProjectMember(companyId: string, projectId: string, assigneeId: string): Promise<void> {
     // Eligible = anyone the project-access policy admits to this project (all-projects roles, project
     // members, explicit grants), active only; see ProjectAccessService.listAssignableUsers().
-    const eligible = this.projectAccess
-      ? await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId)
-      : Boolean((await this.db.withTenant(companyId, sql => sql`
-          SELECT 1 FROM project_members WHERE project_id = ${projectId} AND user_id = ${assigneeId} AND company_id = ${companyId}
-        `))[0]);
+    const eligible = await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId);
     if (!eligible) {
       throw new BadRequestException({
         code: 'ASSIGNEE_NOT_PROJECT_MEMBER',
@@ -192,7 +124,7 @@ export class IssuesService {
 
   // ── Create ────────────────────────────────────────────────────────────────
   async create(companyId: string, projectId: string, userId: string, dto: CreateIssueDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Real post-upload size enforcement for the optional BIM-viewer
     // screenshot; getScreenshotUploadUrl() below signs a max size but
@@ -201,17 +133,7 @@ export class IssuesService {
     // or queued.
     if (dto.screenshotStorageKey) {
       assertStorageKeyOwnedBy(dto.screenshotStorageKey, companyId, projectId, ['issues']);
-      const actualSizeBytes = await this.storage.getObjectSize(dto.screenshotStorageKey);
-      if (actualSizeBytes === null) {
-        throw new BadRequestException('Uploaded screenshot not found in storage. Complete the upload before creating the issue.');
-      }
-      if (actualSizeBytes > ISSUE_SCREENSHOT_MAX_SIZE) {
-        await this.storage.deleteIfExists(dto.screenshotStorageKey);
-        throw new BadRequestException(
-          `Uploaded screenshot (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ` +
-          `${ISSUE_SCREENSHOT_MAX_SIZE / 1024 / 1024} MB limit. The upload has been rejected and removed.`,
-        );
-      }
+      await verifyUploadedSize(this.storage, dto.screenshotStorageKey, ISSUE_SCREENSHOT_MAX_SIZE, { noun: 'screenshot', before: 'creating the issue' });
     }
 
     if (dto.assignedTo) await this.assertAssigneeIsProjectMember(companyId, projectId, dto.assignedTo);
@@ -223,9 +145,6 @@ export class IssuesService {
 
     const issueNumber = await this.generateIssueNumber(companyId, projectId, dto.discipline);
 
-    // withTenant required: issues carries the tenant_isolation RLS policy. A plain
-    // this.db.query() never sets app.current_company_id, so under any DB role that isn't
-    // the table owner/a superuser the implicit WITH CHECK rejects this insert outright.
     const [issue] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO issues (
         company_id, project_id, building_id, level_id, location_id, element_id,
@@ -258,7 +177,7 @@ export class IssuesService {
       content: `Issue created: ${issueNumber}`,
     });
 
-    void this.webhooks?.emitEvent(companyId, 'issue.created', { issue });
+    void this.webhooks.emitEvent(companyId, 'issue.created', { issue });
 
     // Notify assignee if set
     if (dto.assignedTo && dto.assignedTo !== userId) {
@@ -291,7 +210,7 @@ export class IssuesService {
       discipline: issue.discipline as string | null,
     });
 
-    await this.triggerRiskRecalc(companyId, projectId, issue.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issue.id as string);
     return issue;
   }
 
@@ -340,7 +259,7 @@ export class IssuesService {
     // and void issues stop crowding it (user test 19 Dec 2026).
     const openOnly = query.openOnly === true || (query.openOnly as unknown) === 'true';
 
-    const rows = await this.db.withTenant(companyId, sql => sql`
+    const rows = await this.db.withTenant(companyId, sql => sql<IssueListItem[]>`
       SELECT
         i.*,
         u_creator.first_name || ' ' || u_creator.last_name AS created_by_name,
@@ -421,15 +340,8 @@ export class IssuesService {
     return issue;
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): every sub-resource route
-  // below (activities, evidence, capture-attach, attachments) used to scope
-  // its issue lookup only by company_id, so a user authorized for Project A
-  // could read/write Project B's issue sub-resources by guessing/enumerating
-  // an issueId; not a cross-company leak (company_id was always checked),
-  // but a same-company cross-project gap. This is the lightweight
-  // equivalent of findOne()'s own project_id check, without findOne()'s
-  // full join, for callers that only need to confirm ownership before
-  // touching a sub-resource, not render the issue itself.
+  // Ownership check for sub-resource routes (activities, evidence, attachments):
+  // the issue must belong to this project, without findOne()'s full join.
   private async assertIssueInProject(companyId: string, projectId: string, issueId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM issues WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -437,20 +349,10 @@ export class IssuesService {
     if (!row) throw new NotFoundException(`Issue ${issueId} not found.`);
   }
 
-  // H-1 follow-up: create()/update() accept several optional cross-resource
-  // references (building/level/location/element/capture/drawing), each with
-  // its own project_id (directly or via a join). None of these were
-  // checked; a user authorized for Project A could attach Project B's
-  // building/level/location/element/capture/drawing to an issue in Project
-  // A merely by supplying its id, and findOne() then joins through
-  // location_id/building_id/level_id/element_id and would display that
-  // other project's names/IFC metadata on an issue the Project-A user can
-  // see. Each branch mirrors the project-resolution path already
-  // established for that table elsewhere (buildings.service.ts's own
-  // asserts for the building/level/location chain; bim/drawings/captures'
-  // own direct project_id columns for the rest). Only provided (truthy)
-  // refs are checked, so update()'s elementId: null unlink path is
-  // unaffected.
+  // Every optional cross-resource reference (building/level/location/element/
+  // capture/drawing) must belong to this project, or findOne() would join
+  // another project's names onto this issue. Only provided refs are checked,
+  // so update()'s elementId: null unlink is unaffected.
   private async assertLinkedResourcesInProject(companyId: string, projectId: string, refs: {
     buildingId?: string | null; levelId?: string | null; locationId?: string | null;
     elementId?: string | null; captureId?: string | null; drawingId?: string | null;
@@ -504,7 +406,7 @@ export class IssuesService {
   // PUT URL, no DB row of its own. The resulting storageKey is passed
   // straight into create()'s screenshotStorageKey.
   async getScreenshotUploadUrl(companyId: string, projectId: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const key = this.storage.generateKey(companyId, projectId, 'issues', `${Date.now()}.png`);
     const url = await this.storage.getUploadUrl(key, 'image/png', ISSUE_SCREENSHOT_MAX_SIZE);
     return { ...url, storageKey: key };
@@ -540,7 +442,6 @@ export class IssuesService {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId, elementId: dto.elementId,
     });
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET
         title               = COALESCE(${dto.title ?? null}, title),
@@ -570,7 +471,7 @@ export class IssuesService {
         fromValue: existing.status as string,
         toValue: dto.status,
       });
-      void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
+      void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
       if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
@@ -603,7 +504,7 @@ export class IssuesService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -640,7 +541,6 @@ export class IssuesService {
       });
     }
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET
         status     = 'closed',
@@ -661,7 +561,7 @@ export class IssuesService {
     });
 
     await this.closeOutPendingNotifications(companyId, issueId);
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -686,7 +586,7 @@ export class IssuesService {
     if (result.count === 0) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
-    await this.triggerRiskRemoval(companyId, issueId);
+    await this.riskSync.remove(companyId, 'issue', issueId);
     return { message: `Issue ${issue.issueNumber as string} deleted.` };
   }
 
@@ -809,7 +709,6 @@ export class IssuesService {
     if (weight >= COMPANY_ROLE_WEIGHT.engineering_manager) return true;
     if (ISSUE_OPERATIONAL_CLOSE_ROLES.includes(userRole)) return true;
     if (categoryCan(getOrgCategory(userRole as CompanyRole), 'issues_snags', 'close')) return true;
-    if (!this.projectAuth) return false;
     return this.projectAuth.hasProjectPermission(companyId, userRole, userId, projectId, 'manage_issues');
   }
 
@@ -858,12 +757,8 @@ export class IssuesService {
   // ── Add evidence capture ──────────────────────────────────────────────────
   async addCapture(companyId: string, projectId: string, issueId: string, userId: string, captureId: string, isPrimary = false, caption?: string) {
     await this.assertIssueInProject(companyId, projectId, issueId);
-    // H-1 follow-up: captureId was never checked; a user authorized for
-    // Project A could link Project B's capture (by id) as evidence on a
-    // Project A issue. Mirrors assertLinkedResourcesInProject's own capture
-    // check.
+    // The evidence capture must belong to this project too.
     await this.assertLinkedResourcesInProject(companyId, projectId, { captureId });
-    // withTenant required: issue_captures carries the tenant_isolation RLS policy.
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO issue_captures (issue_id, capture_id, company_id, is_primary, caption, added_by)
       VALUES (${issueId}, ${captureId}, ${companyId}, ${isPrimary}, ${caption ?? null}, ${userId})
@@ -900,8 +795,8 @@ export class IssuesService {
   }
 
   // ── Dashboard summary ─────────────────────────────────────────────────────
-  async getSummary(companyId: string, projectId: string) {
-    const [summary] = await this.db.withTenant(companyId, sql => sql`
+  async getSummary(companyId: string, projectId: string): Promise<IssueSummary> {
+    const [summary] = await this.db.withTenant(companyId, sql => sql<IssueSummary[]>`
       SELECT
         COUNT(*)                                                               AS total,
         COUNT(*) FILTER (WHERE status = 'open')                               AS open,
@@ -918,7 +813,7 @@ export class IssuesService {
       FROM issues
       WHERE project_id = ${projectId} AND company_id = ${companyId}
     `);
-    return numericCounts(summary);
+    return summary;
   }
 
   // ── Reports KPI breakdown ────────────────────────────────────────────────
@@ -1007,7 +902,6 @@ export class IssuesService {
 
     await this.assertAssigneeIsProjectMember(companyId, projectId, dto.toUserId);
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET assigned_to = ${dto.toUserId}::uuid, updated_at = NOW()
       WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -1043,23 +937,33 @@ export class IssuesService {
   // Called when someone opens the issue DETAIL (never from a list). Only the current assignee triggers it, and the
   // single conditional UPDATE means a refresh, a second tab or a re-open can never log the transition twice.
   async markOpenedByAssignee(companyId: string, projectId: string, issueId: string, viewerId: string): Promise<boolean> {
-    const moved = await this.db.withTenant(companyId, async (sql) => {
+    // The audit trail needs the status the issue actually left (open, assigned or reopened),
+    // so it is read in the same statement, under the row lock the UPDATE takes.
+    const fromStatus = await this.db.withTenant(companyId, async (sql) => {
       const [row] = await sql`
-        UPDATE issues SET status = 'under_review', updated_at = NOW()
-        WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
-          AND assigned_to = ${viewerId}::uuid
-          AND status IN ('open', 'assigned', 'reopened')
-        RETURNING status
+        WITH prev AS (
+          SELECT id, status FROM issues
+          WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
+            AND assigned_to = ${viewerId}::uuid
+            AND status IN ('open', 'assigned', 'reopened')
+          FOR UPDATE
+        )
+        UPDATE issues i SET status = 'under_review', updated_at = NOW()
+        FROM prev WHERE i.id = prev.id
+        RETURNING prev.status AS from_status
       `;
-      return row ? true : false;
+      return row ? (row.fromStatus as string) : null;
     });
-    if (!moved) return false;
-    await this.addActivity(companyId, projectId, issueId, viewerId, { activityType: 'first_opened' });
+    if (!fromStatus) return false;
+    // A reopened issue has been opened before; only the first open is recorded as such.
+    if (fromStatus !== 'reopened') {
+      await this.addActivity(companyId, projectId, issueId, viewerId, { activityType: 'first_opened' });
+    }
     await this.addActivity(companyId, projectId, issueId, viewerId, {
-      activityType: 'status_change', fromValue: 'open', toValue: 'under_review',
+      activityType: 'status_change', fromValue: fromStatus, toValue: 'under_review',
       content: 'Moved to Under Review automatically when the assignee opened the issue.',
     });
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return true;
   }
 
@@ -1116,8 +1020,8 @@ export class IssuesService {
         category: 'issue', priority: toNotificationPriority(existing.priority as string | null), actionRequired: true,
       });
     }
-    void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    void this.webhooks.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -1169,8 +1073,8 @@ export class IssuesService {
       });
     }
     if (resolving) await this.closeOutPendingNotifications(companyId, issueId);
-    void this.webhooks?.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    void this.webhooks.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: 'pending_verification', toStatus: next });
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -1211,7 +1115,6 @@ export class IssuesService {
       }
     }
 
-    // withTenant required; see generateIssueNumber() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE issues SET
         status     = ${dto.status},
@@ -1230,7 +1133,7 @@ export class IssuesService {
     });
 
     if (dto.status !== existing.status) {
-      void this.webhooks?.emitEvent(companyId, 'issue.status_changed', {
+      void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
     }
@@ -1238,7 +1141,7 @@ export class IssuesService {
       await this.closeOutPendingNotifications(companyId, issueId);
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, issueId);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     return updated;
   }
 
@@ -1301,7 +1204,7 @@ export class IssuesService {
     // connection/transaction until it commits).
     for (const issueId of result.issueIds) {
       await this.closeOutPendingNotifications(companyId, issueId);
-      await this.triggerRiskRecalc(companyId, projectId, issueId);
+      await this.riskSync.recalc(companyId, projectId, 'issue', issueId);
     }
     return result;
   }
@@ -1422,7 +1325,7 @@ export class IssuesService {
   // declared size, then hand back a presigned PUT URL. The client uploads
   // directly to storage; our API never sees the file bytes.
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: IssueAttachmentUploadUrlDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
     if (!ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
@@ -1447,9 +1350,7 @@ export class IssuesService {
   // same pattern as documents.storageKey / issues.screenshotStorageKey,
   // resolved to a live presigned URL by the caller/read path when needed.
   async addAttachment(companyId: string, projectId: string, issueId: string, userId: string, dto: AddIssueAttachmentDto) {
-    // H-1 fix: projectId is now threaded through from issues.controller.ts
-    // and checked here, closing the same-company cross-project gap this
-    // comment used to document as an accepted limitation.
+    // The issue must belong to this project.
     await this.assertIssueInProject(companyId, projectId, issueId);
 
     // Real post-upload size enforcement: the client-declared dto.sizeBytes
@@ -1458,17 +1359,7 @@ export class IssuesService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['issues']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before adding the attachment.');
-    }
-    if (actualSizeBytes > ISSUE_ATTACHMENT_MAX_SIZE) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${ISSUE_ATTACHMENT_MAX_SIZE / 1024 / 1024} MB ` +
-        'limit for an attachment. The upload has been rejected and removed.',
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ISSUE_ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
     return this.db.withTenant(companyId, async (sql) => {
       const [activity] = await sql`
@@ -1484,369 +1375,6 @@ export class IssuesService {
       await sql`UPDATE issues SET updated_at = NOW() WHERE id = ${issueId} AND company_id = ${companyId}`;
       return activity;
     });
-  }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // Export: PDF/XLS, shared data-gathering + two renderers
-  // ══════════════════════════════════════════════════════════════════════
-
-  // Single shared query, used by both generatePdf() and generateXls();
-  // per the ticket's own decision, one server-side pipeline rather than
-  // mirroring RFI's PDF/XLS split. Unlike RFI (separate rfi_comments/
-  // rfi_attachments tables), everything here (comments, attachments,
-  // status changes) lives unified in issue_activities (see
-  // getActivities()); the export splits that single feed three ways.
-  private async getExportData(companyId: string, projectId: string, issueId: string) {
-    const issue = await this.findOne(companyId, projectId, issueId);
-    const activities = await this.db.withTenant(companyId, sql => sql`
-      SELECT a.*, u.first_name || ' ' || u.last_name AS performed_by_name
-      FROM issue_activities a
-      JOIN users u ON u.id = a.performed_by
-      WHERE a.issue_id = ${issueId} AND a.company_id = ${companyId}
-      ORDER BY a.created_at ASC
-    `);
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    // Photos/videos belonging to the pin (locations row) this issue was
-    // raised from, if any; captures.location_id = issue.locationId is
-    // the same relationship PinPanel.tsx's own "History" grid already
-    // reads from (listCaptures({ locationId })), not a new concept.
-    const pinCaptures = issue.locationId
-      ? await this.db.withTenant(companyId, sql => sql`
-          SELECT c.id, c.title, c.capture_type, c.original_key,
-            (SELECT cr.storage_key FROM capture_renditions cr
-             WHERE cr.capture_id = c.id AND cr.rendition_type = 'thumbnail_lg' LIMIT 1) AS thumb_key
-          FROM captures c
-          WHERE c.location_id = ${issue.locationId} AND c.company_id = ${companyId} AND c.status = 'ready'
-          ORDER BY c.captured_at ASC
-        `)
-      : [];
-    return { issue, activities: activities as Array<Record<string, unknown>>, project, pinCaptures: pinCaptures as Array<Record<string, unknown>> };
-  }
-
-  // Mirrors CaptureGrid.tsx's TYPE_LABEL exactly; display-only, kept as
-  // its own copy for the same reason the discipline/category/type label
-  // maps above are (no shared package export, and duplicating three
-  // literals isn't worth a cross-module import for it).
-  private static readonly CAPTURE_TYPE_LABELS: Record<string, string> = {
-    photo_360: '360° Photo', photo_standard: 'Photo', video: 'Video',
-  };
-
-  // Mirrors IssueDetail.tsx's own activityLabel() exactly, for the export's
-  // Activity Log section; kept as a separate copy since one lives in
-  // apps/web and the other here, same split as richTextToPlain() between
-  // rfi-pdf.template.ts and rfi-xls.ts.
-  private activityActionLabel(activityType: string, fromValue?: string, toValue?: string): string {
-    if (activityType === 'status_change') return `changed status: ${fromValue ?? '?'} → ${toValue ?? '?'}`;
-    if (activityType === 'status_force') return `force-changed status: ${fromValue ?? '?'} → ${toValue ?? '?'}`;
-    if (activityType === 'capture_added') return 'attached a photo';
-    if (activityType === 'assigned') return 'reassigned the issue';
-    if (activityType === 'closed') return 'closed the issue';
-    if (activityType === 'forward') return 'forwarded the issue';
-    if (activityType === 'reopened') return 'reopened the issue';
-    if (activityType === 'auto_warning') return 'sent an automatic deadline warning';
-    if (activityType === 'manual_warning') return 'sent a manual warning';
-    if (activityType === 'reminder') return 'sent a reminder';
-    return 'commented';
-  }
-
-  // A plain comment (activity_type='comment', no attachment) vs. an
-  // attachment (attachment_url set, regardless of activity_type; see
-  // addAttachment()'s own comment: it always inserts as 'comment') vs.
-  // everything else (status changes, forwards, reminders, etc.);
-  // three-way split shared by both generatePdf() and generateXls().
-  private splitActivitiesForExport(activities: Array<Record<string, unknown>>) {
-    const comments = activities.filter((a) => a.activityType === 'comment' && !a.attachmentUrl);
-    const attachments = activities.filter((a) => Boolean(a.attachmentUrl));
-    const statusEvents = activities.filter((a) => !(a.activityType === 'comment' && !a.attachmentUrl) && !a.attachmentUrl);
-    return { comments, attachments, statusEvents };
-  }
-
-  // Turns a pinCaptures row (see getExportData()) into the {attachmentName,
-  // attachmentUrl} shape appendAttachmentPages()/mergeAttachmentPdfs()
-  // already expect, so pin photos merge into the PDF appendix through the
-  // exact same tested code path as a regular attachment; not a parallel
-  // implementation. Prefers the thumbnail_lg rendition (a real, always-
-  // present-once-processed .jpg, cheap to download) over the original file
-  // (could be a multi-MB raw upload, and for a 360 photo isn't flat).
-  // Videos have no static rendition at all; attachmentUrl stays
-  // undefined, so appendAttachmentPages() skips the appendix page for them
-  // and the summary's own text line is their only representation.
-  private pinPhotoAttachmentRow(capture: Record<string, unknown>): Record<string, unknown> {
-    const typeLabel = IssuesService.CAPTURE_TYPE_LABELS[capture.captureType as string] ?? (capture.captureType as string);
-    const label = `${(capture.title as string | undefined) || 'Untitled'} (${typeLabel})`;
-    const key = capture.captureType === 'video' ? undefined : ((capture.thumbKey as string | undefined) ?? (capture.originalKey as string));
-    return { attachmentName: label, attachmentUrl: key };
-  }
-
-  async generatePdf(companyId: string, projectId: string, issueId: string): Promise<{ buffer: Buffer; filename: string }> {
-    const { issue, activities, project, pinCaptures } = await this.getExportData(companyId, projectId, issueId);
-    const { comments, attachments, statusEvents } = this.splitActivitiesForExport(activities);
-    const filename = `${(issue.issueNumber as string) ?? issueId}.pdf`;
-
-    const attachmentsWithImage = await Promise.all(attachments.map(async (a) => {
-      const filename = a.attachmentName as string;
-      const storageKey = a.attachmentUrl as string;
-      const imageBuffer = this.isImageFilename(filename)
-        ? await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined)
-        : undefined;
-      return { filename, imageBuffer };
-    }));
-
-    const pinPhotoRows = pinCaptures.map((c) => this.pinPhotoAttachmentRow(c));
-    const pinPhotosWithImage = await Promise.all(pinPhotoRows.map(async (row) => {
-      const filename = row.attachmentName as string;
-      const storageKey = row.attachmentUrl as string | undefined;
-      const imageBuffer = storageKey
-        ? await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined)
-        : undefined;
-      return { filename, imageBuffer };
-    }));
-
-    const summaryBuffer = await renderIssuePdf({
-      issueNumber: (issue.issueNumber as string) ?? (issue.id as string),
-      title: issue.title as string,
-      status: issue.status as string,
-      priority: issue.priority as string,
-      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as string] ?? (issue.issueType as string),
-      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as string] : undefined,
-      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as string] : undefined,
-      description: issue.description as string | undefined,
-      createdByName: issue.createdByName as string | undefined,
-      createdAt: new Date(issue.createdAt as string).toLocaleDateString('en-GB'),
-      assignedToName: issue.assignedToName as string | undefined,
-      deadline: issue.deadline ? new Date(issue.deadline as string).toLocaleDateString('en-GB') : undefined,
-      locationName: (issue.locationName as string | undefined) ?? (issue.buildingName as string | undefined),
-      closedAt: issue.closedAt ? new Date(issue.closedAt as string).toLocaleString('en-GB') : undefined,
-      attachments: attachmentsWithImage,
-      pinPhotos: pinPhotosWithImage,
-      comments: comments.map((c) => ({
-        userName: c.performedByName as string | undefined,
-        body: c.content as string,
-        createdAt: new Date(c.createdAt as string).toLocaleString('en-GB'),
-      })),
-      statusEvents: statusEvents.map((a) => ({
-        action: this.activityActionLabel(a.activityType as string, a.fromValue as string | undefined, a.toValue as string | undefined),
-        userName: a.performedByName as string | undefined,
-        occurredAt: new Date(a.createdAt as string).toLocaleString('en-GB'),
-      })),
-      projectName: (project?.name as string) ?? '—',
-      projectCode: project?.code as string | undefined,
-    });
-
-    const buffer = await this.mergeAttachmentPdfs(summaryBuffer, [...attachments, ...pinPhotoRows]);
-    return { buffer, filename };
-  }
-
-  // Factored out of generateXls() so generateBulkXls() (below) can gather
-  // each selected issue's data and add it as its own sheet on one shared
-  // workbook, rather than needing N separate un-combinable workbooks;
-  // exceljs has no supported way to merge sheets across workbooks after
-  // the fact, so sharing this step is the only way to avoid re-deriving
-  // the same field-mapping logic twice.
-  private async buildXlsDataForIssue(companyId: string, projectId: string, issueId: string): Promise<IssueXlsData> {
-    const { issue, activities, project, pinCaptures } = await this.getExportData(companyId, projectId, issueId);
-    const { comments, attachments, statusEvents } = this.splitActivitiesForExport(activities);
-
-    const attachmentsWithImage = await Promise.all(attachments.map(async (a) => {
-      const filename = a.attachmentName as string;
-      const storageKey = a.attachmentUrl as string;
-      const ext = this.getFileExtension(filename);
-      if (!this.isImageFilename(filename)) return { filename };
-      const imageBuffer = await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined);
-      return { filename, imageBuffer, imageExtension: (ext === 'png' ? 'png' : 'jpeg') as 'png' | 'jpeg' };
-    }));
-
-    // Renditions are always .jpg (image-processing.processor.ts always
-    // encodes them via sharp's .jpeg()): no need for the label-based
-    // getFileExtension()/isImageFilename() detection attachments use above,
-    // since a pin photo's label has no real extension at all.
-    const pinPhotosWithImage = await Promise.all(pinCaptures.map(async (c) => {
-      const row = this.pinPhotoAttachmentRow(c);
-      const filename = row.attachmentName as string;
-      const storageKey = row.attachmentUrl as string | undefined;
-      if (!storageKey) return { filename };
-      const imageBuffer = await this.storage.download(storageKey).then((raw) => this.resizeAttachmentImage(raw)).catch(() => undefined);
-      return { filename, imageBuffer, imageExtension: 'jpeg' as const };
-    }));
-
-    return {
-      issueNumber: (issue.issueNumber as string) ?? (issue.id as string),
-      title: issue.title as string,
-      status: issue.status as string,
-      priority: issue.priority as string,
-      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as string] ?? (issue.issueType as string),
-      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as string] : undefined,
-      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as string] : undefined,
-      description: issue.description as string | undefined,
-      createdByName: issue.createdByName as string | undefined,
-      createdAt: new Date(issue.createdAt as string).toLocaleDateString('en-GB'),
-      assignedToName: issue.assignedToName as string | undefined,
-      deadline: issue.deadline ? new Date(issue.deadline as string).toLocaleDateString('en-GB') : undefined,
-      locationName: (issue.locationName as string | undefined) ?? (issue.buildingName as string | undefined),
-      closedAt: issue.closedAt ? new Date(issue.closedAt as string).toLocaleString('en-GB') : undefined,
-      attachments: attachmentsWithImage,
-      pinPhotos: pinPhotosWithImage,
-      comments: comments.map((c) => ({
-        userName: c.performedByName as string | undefined,
-        body: c.content as string,
-        createdAt: new Date(c.createdAt as string).toLocaleString('en-GB'),
-      })),
-      activityEvents: statusEvents.map((a) => ({
-        action: this.activityActionLabel(a.activityType as string, a.fromValue as string | undefined, a.toValue as string | undefined),
-        userName: a.performedByName as string | undefined,
-        occurredAt: new Date(a.createdAt as string).toLocaleString('en-GB'),
-      })),
-      projectName: (project?.name as string) ?? '—',
-      projectCode: project?.code as string | undefined,
-    };
-  }
-
-  async generateXls(companyId: string, projectId: string, issueId: string): Promise<{ buffer: Buffer; filename: string }> {
-    const data = await this.buildXlsDataForIssue(companyId, projectId, issueId);
-    const buffer = await buildIssueWorkbookBuffer(data);
-    return { buffer: Buffer.from(buffer), filename: `${data.issueNumber}.xlsx` };
-  }
-
-  // ── Bulk export; mirrors bulkClose()'s selection model (a list of
-  // issue ids from the list page's checkboxes).
-  //
-  // Both PDF and XLS ship as a ZIP containing each selected issue's own
-  // export as its own separate file; deliberately NOT one merged PDF /
-  // one multi-sheet workbook (an earlier version did that for both; per
-  // explicit feedback, a bulk export of otherwise-independent documents
-  // reads better as separate, individually-shareable files than as one
-  // combined one, the same way downloading multiple invoices/photos from
-  // most apps gives you a zip). Reuses generatePdf() / buildIssueWorkbookBuffer()
-  // wholesale, unchanged, per issue.
-  async generateBulkPdf(companyId: string, projectId: string, issueIds: string[]): Promise<{ buffer: Buffer; filename: string }> {
-    const zip = new JSZip();
-    const usedNames = new Set<string>();
-    for (const issueId of issueIds) {
-      const { buffer, filename } = await this.generatePdf(companyId, projectId, issueId);
-      zip.file(this.uniqueZipEntryName(filename, usedNames), buffer);
-    }
-    const bytes = await zip.generateAsync({ type: 'nodebuffer' });
-    return { buffer: bytes, filename: `issues-export-${new Date().toISOString().slice(0, 10)}.zip` };
-  }
-
-  // Same "separate files in a zip" treatment as generateBulkPdf() above,
-  // per the same feedback; each selected issue gets its own .xlsx
-  // (reusing buildIssueWorkbookBuffer() wholesale, unchanged) rather than
-  // being folded into one multi-sheet workbook.
-  async generateBulkXls(companyId: string, projectId: string, issueIds: string[]): Promise<{ buffer: Buffer; filename: string }> {
-    const zip = new JSZip();
-    const usedNames = new Set<string>();
-    for (const issueId of issueIds) {
-      const data = await this.buildXlsDataForIssue(companyId, projectId, issueId);
-      const buffer = await buildIssueWorkbookBuffer(data);
-      zip.file(this.uniqueZipEntryName(`${data.issueNumber}.xlsx`, usedNames), buffer);
-    }
-    const bytes = await zip.generateAsync({ type: 'nodebuffer' });
-    return { buffer: bytes, filename: `issues-export-${new Date().toISOString().slice(0, 10)}.zip` };
-  }
-
-  // Shared by generateBulkPdf()/generateBulkXls() above; ensures two
-  // selected issues sharing an issue_number don't silently overwrite one
-  // another as the same zip entry.
-  private uniqueZipEntryName(filename: string, used: Set<string>): string {
-    if (!used.has(filename)) {
-      used.add(filename);
-      return filename;
-    }
-    const dot = filename.lastIndexOf('.');
-    const base = dot === -1 ? filename : filename.slice(0, dot);
-    const ext = dot === -1 ? '' : filename.slice(dot);
-    let i = 2;
-    let candidate = `${base} (${i})${ext}`;
-    while (used.has(candidate)) {
-      i++;
-      candidate = `${base} (${i})${ext}`;
-    }
-    used.add(candidate);
-    return candidate;
-  }
-
-  // Raster-image extensions eligible for inline PDF embedding; everything
-  // else (pdf, docx, dwg, etc.) keeps a plain "• filename" text line only.
-  // Mirrors RfisService's identical constant/method pair exactly.
-  private static readonly IMAGE_ATTACHMENT_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
-  private static readonly MERGEABLE_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png']);
-
-  private getFileExtension(filename: string): string {
-    return filename.split('.').pop()?.toLowerCase() ?? '';
-  }
-
-  private isImageFilename(filename: string): boolean {
-    return IssuesService.IMAGE_ATTACHMENT_EXTENSIONS.has(this.getFileExtension(filename));
-  }
-
-  private async resizeAttachmentImage(buffer: Buffer): Promise<Buffer> {
-    return sharp(buffer).rotate().resize(900, 900, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
-  }
-
-  // Full-page section-marker page: plain drawText(), not routed through
-  // react-pdf. Mirrors RfisService's identical method exactly.
-  private addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bodyFont: PDFFont, filename: string): void {
-    const [, pageHeight] = PageSizes.A4;
-    const page = mainDoc.addPage(PageSizes.A4);
-    const margin = 50;
-    page.drawText('ATTACHMENT', { x: margin, y: pageHeight - margin - 24, size: 20, font: headingFont, color: rgb(0.04, 0.08, 0.11) });
-    page.drawText(filename, { x: margin, y: pageHeight - margin - 54, size: 13, font: bodyFont, color: rgb(0.04, 0.08, 0.11) });
-  }
-
-  // Mirrors RfisService.appendAttachmentPages() exactly, adapted for
-  // issue_activities' attachment_url/attachment_name fields in place of
-  // rfi_attachments' storage_key/filename. Extension is read from the
-  // storage key, not the display name; for a real uploaded attachment
-  // those always match (generateKey() preserves the original extension),
-  // but a pin photo's "filename" here is a human label ("Crack near
-  // entrance (Photo)") with no real extension at all, while its storage
-  // key (a capture_renditions row) always ends .jpg.
-  private async appendAttachmentPages(mainDoc: PDFDocument, row: Record<string, unknown>, headingFont: PDFFont, bodyFont: PDFFont): Promise<void> {
-    const filename = row.attachmentName as string;
-    const storageKey = row.attachmentUrl as string | undefined;
-    const ext = this.getFileExtension(storageKey ?? '');
-    const isPdf = ext === 'pdf';
-    const isMergeableImage = IssuesService.MERGEABLE_IMAGE_EXTENSIONS.has(ext);
-    if (!storageKey || (!isPdf && !isMergeableImage)) return;
-
-    try {
-      const bytes = await this.storage.download(storageKey);
-      // MUST copy into a fresh Uint8Array before handing to pdf-lib; see
-      // RfisService.appendAttachmentPages()'s identical comment on the
-      // Buffer.concat / pdf-lib JpegEmbedder byteOffset bug.
-      const normalizedBytes = Uint8Array.from(bytes);
-
-      if (isPdf) {
-        const attachmentDoc = await PDFDocument.load(normalizedBytes);
-        const copiedPages = await mainDoc.copyPages(attachmentDoc, attachmentDoc.getPageIndices());
-        this.addAttachmentDividerPage(mainDoc, headingFont, bodyFont, filename);
-        copiedPages.forEach((p) => mainDoc.addPage(p));
-      } else {
-        const image = ext === 'png' ? await mainDoc.embedPng(normalizedBytes) : await mainDoc.embedJpg(normalizedBytes);
-        const [pageWidth, pageHeight] = PageSizes.A4;
-        const margin = 40;
-        const { width, height } = image.scaleToFit(pageWidth - margin * 2, pageHeight - margin * 2);
-        this.addAttachmentDividerPage(mainDoc, headingFont, bodyFont, filename);
-        const page = mainDoc.addPage(PageSizes.A4);
-        page.drawImage(image, { x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height });
-      }
-    } catch (err) {
-      this.logger.warn(`[generatePdf] Skipping attachment "${filename}" while merging PDF appendix: ${(err as Error)?.message ?? err}`);
-    }
-  }
-
-  private async mergeAttachmentPdfs(summaryBuffer: Buffer, attachmentRows: Array<Record<string, unknown>>): Promise<Buffer> {
-    const mainDoc = await PDFDocument.load(summaryBuffer);
-    const headingFont = await mainDoc.embedFont(StandardFonts.HelveticaBold);
-    const bodyFont = await mainDoc.embedFont(StandardFonts.Helvetica);
-    for (const row of attachmentRows) {
-      await this.appendAttachmentPages(mainDoc, row, headingFont, bodyFont);
-    }
-    const bytes = await mainDoc.save();
-    return Buffer.from(bytes);
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -1902,14 +1430,4 @@ export class IssuesService {
     return { message: 'Scheduled reminder cancelled.' };
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // issues.controller.ts has no @RequireProjectPermission gate on create/
-  // screenshot-upload-url/attachments-upload-url, unlike rfis/snagging's
-  // equivalents.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

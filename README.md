@@ -11,10 +11,10 @@ evidence → produce an auditable record
 
 **Current status:** actively implemented, not a v1.0 foundation-phase
 project. See [`engineering-review/CURRENT_STATUS.md`](engineering-review/CURRENT_STATUS.md)
-for the authoritative, source-verified status of every module, including
-what has and hasn't been browser/load-tested. This README gives the
-architecture and local-dev setup; that document is the one to trust for
-"is X actually built and does it actually work."
+for a source-verified status snapshot (dated 2026-09-28; it does not cover
+modules added since), including what had and hadn't been browser/load-tested.
+This README gives the architecture and local-dev setup. For anything newer
+than that snapshot, the code and CI are the reference.
 
 ## Current architecture
 
@@ -25,7 +25,7 @@ Monorepo (pnpm workspaces):
 | `apps/web` | React 18 + Vite + Tailwind SPA, the main product UI | Implemented but not browser-verified beyond the features explicitly noted in CURRENT_STATUS.md |
 | `apps/api` | NestJS REST API (`/api/v1`), the system of record | Implemented |
 | `apps/ifc-service` | NestJS worker consuming a Bull/Redis queue, parses IFC models into `.frag` geometry via `@thatopen/components`/`web-ifc` | Implemented |
-| `apps/ai-service` | Python/FastAPI RAG service (Qdrant-backed search + an LLM assistant) | Implemented; unusable in the deployed environment today because `render.yaml` configures no `ANTHROPIC_API_KEY` |
+| `apps/ai-service` | Python/FastAPI internal service: Qdrant-backed semantic search and ingestion, risk and report narratives, drawing title-block extraction, GIS preparation. The user-facing AI assistant is not here; it lives in `apps/api` (`modules/ai`), which calls this service only for search | Implemented; LLM-backed endpoints need a provider key set in the Render dashboard (`sync: false` in `render.yaml`) |
 | `apps/mobile` | Expo/React Native field-capture companion (camera, offline SQLite queue, background sync) | Implemented, phone/tablet capture-focused; not full web feature parity |
 | `apps/browser-extension` | Small browser extension | Implemented |
 | `apps/agent` | Desktop workforce-activity agent (idle/active detection, screenshot capture) | Implemented |
@@ -144,7 +144,7 @@ repository today.
 
 ## Known limitations
 
-See `engineering-review/CURRENT_STATUS.md` (current, verified) and
+See `engineering-review/CURRENT_STATUS.md` (verified snapshot, 2026-09-28) and
 `engineering-review/NEXT_STEPS.md` (prioritized follow-ups) for the full,
 current list. Headline items:
 - Presigned upload URLs don't enforce their declared size limits at the
@@ -153,9 +153,11 @@ current list. Headline items:
   environment this app currently runs in (production included, as
   configured in `render.yaml`). Tenant isolation rests on application-level
   `WHERE company_id = ...` filtering today. See `CURRENT_STATUS.md` §4.
-- No automated frontend or mobile test suite exists yet.
-- The AI assistant has no API key configured in the current production
-  deployment config.
+- Web (Vitest) and mobile tests exist but cover mainly shared logic and a
+  few workflow screens; most page-level workflows have no automated test.
+- AI features depend on `AI_PROVIDER` and its provider key, which are set
+  by hand in the Render dashboard (`sync: false` in `render.yaml`); with
+  none configured, AI requests fail closed.
 
 ## Deployment
 

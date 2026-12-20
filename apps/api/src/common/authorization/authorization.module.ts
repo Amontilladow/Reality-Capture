@@ -16,9 +16,8 @@ import { ProjectAccessService } from './project-access.service';
 // anything guard-specific; it's shared authorization logic, not routing.
 // SubcontractorRfiAccessService is its RFI-module counterpart, consumed by
 // SubcontractorRfiAccessGuard (also app-wide, via APP_GUARD).
-// OrgCategoryPermissionService is the owner's org-category RBAC sprint
-// counterpart, consumed by CategoryActionGuard (also app-wide, via
-// APP_GUARD).
+// OrgCategoryPermissionService (the org-category matrix) is consumed by
+// CategoryActionGuard (also app-wide, via APP_GUARD).
 @Global()
 @Module({
   providers: [ProjectAuthorizationService, ProjectAccessService, SiteRoleService, SubcontractorRfiAccessService, OrgCategoryPermissionService],

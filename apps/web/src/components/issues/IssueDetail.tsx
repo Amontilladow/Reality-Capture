@@ -8,21 +8,21 @@ import {
   forwardIssue, submitCorrectiveAction, verifyIssue, uploadIssueAttachment, downloadIssuePdf, downloadIssueXls,
   scheduleIssueReminder, listPendingIssueReminders, cancelIssueReminder, getIssueEvidence,
   type IssueDetailItem,
-} from '../../lib/issues.api';
-import { listCaptures } from '../../lib/captures.api';
-import { CaptureGrid } from '../CaptureGrid';
-import { EmailComposerModal } from '../EmailComposerModal';
-import { EmailHistoryList } from '../EmailHistoryList';
-import { InlineRiskAssessment } from '../RiskIntelligenceSection';
-import { getAssignableMembers } from '../../lib/projects.api';
+} from '../../lib/api/issues.api';
+import { listCaptures } from '../../lib/api/captures.api';
+import { CaptureGrid } from '../captures/CaptureGrid';
+import { EmailComposerModal } from '../email/EmailComposerModal';
+import { EmailHistoryList } from '../email/EmailHistoryList';
+import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
+import { getAssignableMembers } from '../../lib/api/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
-  ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, DISCIPLINE_LABELS, CATEGORY_LABELS,
+  ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
   getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, activityActor,
-} from '../../lib/issue-constants';
+} from '../../lib/constants/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Collapsible } from '../ui/Collapsible';
 import { AnimatedButton, WithAnimatedIcon } from '../ui/AnimatedIcon';
 import aEdit from 'react-useanimations/lib/edit';
@@ -41,6 +41,9 @@ import aPaperclip from 'react-useanimations/lib/paperclip';
 import { SaveButton } from '../workspace/SaveButton';
 import { Menu, type MenuSection } from '../ui/Menu';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { formatBytes } from '../../lib/format';
+import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
+import { ChevronLeftIcon, DotsIcon, PaperclipIcon } from '../ui/icons';
 
 export function IssueDetail({
   projectId,
@@ -76,12 +79,12 @@ export function IssueDetail({
   const navigate = useNavigate();
 
   const issueQuery = useQuery({
-    queryKey: ['issue', projectId, issueId],
+    queryKey: issueKeys.detail(projectId, issueId),
     queryFn: () => getIssue(projectId, issueId),
   });
 
   const activitiesQuery = useQuery({
-    queryKey: ['issue-activities', projectId, issueId],
+    queryKey: issueKeys.activities(projectId, issueId),
     queryFn: () => getActivities(projectId, issueId),
   });
 
@@ -91,7 +94,7 @@ export function IssueDetail({
   });
 
   const pendingRemindersQuery = useQuery({
-    queryKey: ['issue-scheduled-reminders', projectId, issueId],
+    queryKey: issueKeys.scheduledReminders(projectId, issueId),
     queryFn: () => listPendingIssueReminders(projectId, issueId),
   });
 
@@ -110,16 +113,12 @@ export function IssueDetail({
   // is the real enforcement point (close()/forceStatus()/bulkClose() all
   // reject with no evidence regardless of what this query returns).
   const evidenceQuery = useQuery({
-    queryKey: ['issue-evidence', projectId, issueId],
+    queryKey: issueKeys.evidence(projectId, issueId),
     queryFn: () => getIssueEvidence(projectId, issueId),
   });
 
   function invalidateAll() {
-    queryClient.invalidateQueries({ queryKey: ['issue', projectId, issueId] });
-    queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
-    queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['issue-evidence', projectId, issueId] });
+    invalidateIssue(queryClient, projectId, issueId);
   }
 
   // Statuses are automatic; these two are the only status-moving actions a person takes.
@@ -146,15 +145,14 @@ export function IssueDetail({
     mutationFn: () => addComment(projectId, issueId, comment.trim()),
     onSuccess: () => {
       setComment('');
-      queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteIssue(projectId, issueId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
+      invalidateProjectIssues(queryClient, projectId);
       onBack();
     },
   });
@@ -173,7 +171,7 @@ export function IssueDetail({
     mutationFn: (file: File) => uploadIssueAttachment(projectId, issueId, file, attachComment || undefined),
     onSuccess: () => {
       setAttachComment('');
-      queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
     },
   });
 
@@ -183,13 +181,13 @@ export function IssueDetail({
       setReminderOpen(false);
       setReminderWhen('');
       setReminderMessage('');
-      queryClient.invalidateQueries({ queryKey: ['issue-scheduled-reminders', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) });
     },
   });
 
   const cancelReminderMutation = useMutation({
     mutationFn: (reminderId: string) => cancelIssueReminder(projectId, issueId, reminderId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['issue-scheduled-reminders', projectId, issueId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) }),
   });
 
   const issue = issueQuery.data;
@@ -200,7 +198,7 @@ export function IssueDetail({
   if (!issue) return (
     <div className="px-6 pt-6 pb-10 space-y-4">
       <button onClick={onBack} className="flex items-center gap-2 text-xs text-ink-500 hover:text-ink-100 transition-colors">
-        <BackIcon /> Back to issues
+        <ChevronLeftIcon /> Back to issues
       </button>
       <div className="panel p-6 space-y-2" role="alert">
         <h1 className="text-base font-semibold text-ink-100">This issue isn't available</h1>
@@ -379,7 +377,7 @@ export function IssueDetail({
   return (
     <div className="px-6 pt-6 pb-10 space-y-6">
       <button onClick={onBack} className="flex items-center gap-2 text-xs text-ink-500 hover:text-ink-100 transition-colors">
-        <BackIcon /> Back to issues
+        <ChevronLeftIcon /> Back to issues
       </button>
 
       {/* Header: what the issue is and where, then the next step. */}
@@ -396,8 +394,8 @@ export function IssueDetail({
             <h1 className="font-display text-2xl font-bold tracking-tight text-ink-100 break-words">{issue.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-ink-300">
               {where && <span className="flex items-center gap-2"><PinIcon />{where}</span>}
-              {issue.discipline && DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{DISCIPLINE_LABELS[issue.discipline]}</span></>}
-              {issue.category && <><span className="text-ink-500" aria-hidden="true">·</span><span>{CATEGORY_LABELS[issue.category]}</span></>}
+              {issue.discipline && ISSUE_DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_DISCIPLINE_LABELS[issue.discipline]}</span></>}
+              {issue.category && <><span className="text-ink-500" aria-hidden="true">·</span><span>{ISSUE_CATEGORY_LABELS[issue.category]}</span></>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -687,12 +685,10 @@ export function IssueDetail({
                   {a.attachmentName && (
                     a.attachmentReadUrl ? (
                       <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
-                        <PaperclipIcon />
+                        <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                         <span className="underline">{a.attachmentName}</span>
                         {a.attachmentSizeBytes != null && (
-                          // BIGINT columns come back as strings over the wire (node-postgres avoids
-                          // precision loss on values outside the JS safe-integer range for BIGINT);
-                          // coerce rather than trust the declared `number` type.
+                          // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
                           <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
                         )}
                       </a>
@@ -700,7 +696,7 @@ export function IssueDetail({
                       // Defensive fallback: attachmentReadUrl absent: render name+size as plain,
                       // non-clickable text instead of a dead link.
                       <div className="mt-2 flex items-center gap-2 text-xs text-ink-300 bg-base-700/40 rounded px-2 py-2 w-fit">
-                        <PaperclipIcon />
+                        <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                         <span>{a.attachmentName}</span>
                         {a.attachmentSizeBytes != null && <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>}
                       </div>
@@ -763,7 +759,7 @@ export function IssueDetail({
               <DetailRow label="Assignee" value={issue.assignedToName ?? <span className="text-ink-500 font-normal">Not assigned</span>} />
               <DetailRow label="Due" value={<span className={timer.state === 'overdue' ? 'text-danger' : undefined}>{formatDeadline(issue.deadline)}</span>} />
               <DetailRow label="Type" value={ISSUE_TYPE_LABELS[issue.issueType]} />
-              {issue.category && <DetailRow label="Category" value={CATEGORY_LABELS[issue.category]} />}
+              {issue.category && <DetailRow label="Category" value={ISSUE_CATEGORY_LABELS[issue.category]} />}
               <DetailRow
                 label="Location"
                 value={
@@ -886,11 +882,6 @@ function activityLabel(type: string, from?: string, to?: string): string {
   return 'commented';
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; issueId: string; onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -902,8 +893,8 @@ function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; iss
   const attachMutation = useMutation({
     mutationFn: (captureId: string) => addEvidenceCapture(projectId, issueId, captureId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issue-activities', projectId, issueId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-evidence', projectId, issueId] });
+      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
+      queryClient.invalidateQueries({ queryKey: issueKeys.evidence(projectId, issueId) });
       onDone();
     },
   });
@@ -929,14 +920,6 @@ function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; iss
   );
 }
 
-function BackIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function Icon({ d, className = 'w-5 h-5' }: { d: string; className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -946,18 +929,3 @@ function Icon({ d, className = 'w-5 h-5' }: { d: string; className?: string }) {
 }
 const ChevronIcon = ({ className = 'w-4 h-4 opacity-70' }: { className?: string }) => <Icon d="M6 9l6 6 6-6" className={className} />;
 const PinIcon = () => <Icon d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" className="w-5 h-5 text-ink-500 shrink-0" />;
-function DotsIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
-      <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-    </svg>
-  );
-}
-
-function PaperclipIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M21 12.5l-8.5 8.5a4 4 0 01-5.7-5.7L15.3 6.8a2.7 2.7 0 013.8 3.8L10.6 19a1.3 1.3 0 01-1.9-1.9l7.5-7.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

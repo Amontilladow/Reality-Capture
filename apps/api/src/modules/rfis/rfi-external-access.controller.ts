@@ -10,6 +10,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 // ── Internal, authenticated side ──────────────────────────────────────────
 // Nested under the same projects/:projectId/rfis/:id prefix RfisController
@@ -30,14 +31,14 @@ export class RfiExternalAccessController {
     @Param('id') id: string,
     @Body() dto: GenerateExternalAccessDto,
   ) {
-    return { data: await this.svc.generate(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.generate(u.companyId, pid, id, u.id, dto));
   }
 
   @Get()
   @RequireProjectPermission('manage_rfis')
   @ApiOperation({ summary: 'List external access links generated for this RFI' })
   async list(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.list(u.companyId, pid, id), error: null };
+    return ok(await this.svc.list(u.companyId, pid, id));
   }
 
   @Delete(':accessId')
@@ -50,7 +51,7 @@ export class RfiExternalAccessController {
     @Param('id') id: string,
     @Param('accessId') accessId: string,
   ) {
-    return { data: await this.svc.revoke(u.companyId, pid, id, accessId, u.id), error: null };
+    return ok(await this.svc.revoke(u.companyId, pid, id, accessId, u.id));
   }
 }
 
@@ -71,7 +72,7 @@ export class RfiExternalAccessPublicController {
   @Get()
   @ApiOperation({ summary: "An external stakeholder's narrow view of the one RFI their link was issued for" })
   async getByToken(@Param('token') token: string) {
-    return { data: await this.svc.getByToken(token), error: null };
+    return ok(await this.svc.getByToken(token));
   }
 
   @Public()
@@ -79,7 +80,7 @@ export class RfiExternalAccessPublicController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Submit the formal response to an RFI via a 'respond'-action external link" })
   async respond(@Param('token') token: string, @Body() dto: RespondToRfiDto) {
-    return { data: await this.svc.respondExternal(token, dto), error: null };
+    return ok(await this.svc.respondExternal(token, dto));
   }
 
   @Public()
@@ -87,7 +88,7 @@ export class RfiExternalAccessPublicController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Approve or reject a response via a 'review'-action external link" })
   async review(@Param('token') token: string, @Body() dto: DecideReviewDto) {
-    return { data: await this.svc.reviewExternal(token, dto), error: null };
+    return ok(await this.svc.reviewExternal(token, dto));
   }
 
   @Public()
@@ -95,6 +96,6 @@ export class RfiExternalAccessPublicController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Add a comment via any external link, whatever action it authorizes' })
   async comment(@Param('token') token: string, @Body() dto: ExternalCommentDto) {
-    return { data: await this.svc.commentExternal(token, dto), error: null };
+    return ok(await this.svc.commentExternal(token, dto));
   }
 }

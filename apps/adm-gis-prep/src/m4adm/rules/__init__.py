@@ -15,15 +15,17 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-from m4adm.models import Evidence, Severity, Tolerances
+from m4adm.models import Category, Evidence, Severity, Tolerances
 
 DEFAULT_SPEC_VERSION = "1.18.2"
 # Profile name -> manifest file. Each profile is a complete, versioned rule set.
+SDD_PROFILE = "sdd_planning"      # ADM SDD Plot/Roads/Services v1.18.2
+BDMS_PROFILE = "bdms_building"    # DRM BDMS 4.1, one building floor per file
 PROFILES = {
-    "sdd_planning": "adm_v1.18.2.yaml",
-    "bdms_building": "drm_bdms_v4.1.yaml",
+    SDD_PROFILE: "adm_v1.18.2.yaml",
+    BDMS_PROFILE: "drm_bdms_v4.1.yaml",
 }
-DEFAULT_PROFILE = "sdd_planning"
+DEFAULT_PROFILE = SDD_PROFILE
 
 
 def rules_dir() -> Path:
@@ -200,6 +202,18 @@ class Manifest(BaseModel):
         return self
 
     # ------------------------------------------------------------------ lookups
+    def required_title_block(self) -> dict[str, Any]:
+        """The single title block of a profile that has one (SDD); a clear error for one that does not."""
+        if self.title_block is None:
+            raise ValueError(f"profile {self.profile!r} defines no title_block")
+        return self.title_block
+
+    def required_title_blocks(self) -> dict[str, Any]:
+        """The title-block set of a profile that has one (BDMS); a clear error for one that does not."""
+        if self.title_blocks is None:
+            raise ValueError(f"profile {self.profile!r} defines no title_blocks")
+        return self.title_blocks
+
     @property
     def version(self) -> str:
         return str(self.spec["version"])
@@ -222,10 +236,26 @@ class Manifest(BaseModel):
         except KeyError as exc:  # a check referencing a rule that is not in the manifest is a bug
             raise KeyError(f"rule {rule_id} is not defined in manifest {self.version}") from exc
 
-    def layers_for(self, category: str) -> list[LayerSpec]:
+    @property
+    def is_bdms(self) -> bool:
+        return self.profile == BDMS_PROFILE
+
+    @property
+    def all_categories(self) -> list[Category]:
+        """The categories this profile defines; a profile with a single one needs no category choice."""
+        return [Category(c) for c in self.categories]
+
+    def job_categories(self, chosen: list[str]) -> list[str]:
+        """The categories a job runs: the profile's only category when it has one, otherwise the engineer's choice.
+        Every front end goes through here, so none of them special-cases a profile."""
+        if len(self.categories) == 1:
+            return [c.value for c in self.all_categories]
+        return chosen
+
+    def layers_for(self, category: Category) -> list[LayerSpec]:
         return self.categories[category].layers
 
-    def layer(self, category: str, name: str) -> LayerSpec | None:
+    def layer(self, category: Category, name: str) -> LayerSpec | None:
         for layer in self.categories[category].layers:
             if layer.name == name:
                 return layer

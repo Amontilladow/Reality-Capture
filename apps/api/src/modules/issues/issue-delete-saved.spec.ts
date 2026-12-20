@@ -3,6 +3,10 @@ import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
+import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
+import { webhooksStub } from '../../test-utils/webhooks-stub';
+import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 // User test 19 Dec 2026: a deleted issue stayed in Saved items.
 describe('Deleting an issue', () => {
@@ -22,8 +26,11 @@ describe('Deleting an issue', () => {
       {} as unknown as AiClientService,
       { create: jest.fn(), resolveForResource: jest.fn() } as unknown as NotificationsService,
       {} as unknown as StorageService,
+      RiskEntitySync.disabled,
+      webhooksStub(),
+      new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
+      projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
     );
-    jest.spyOn(svc as never, 'triggerRiskRemoval' as never).mockResolvedValue(undefined as never);
     return { svc, calls };
   }
   const base = { id: 'issue-1', createdBy: 'creator', assignedTo: 'assignee', issueNumber: 'YBV-STR-0001', title: 'Sleeve' };

@@ -4,6 +4,7 @@ import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isValidTimeZone } from './priority-rules';
 import { isReminderDue, reminderKey } from './task-reminder-rules';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 const DEFAULT_TIME_ZONE = 'Asia/Dubai';
 
@@ -77,7 +78,7 @@ export class TaskReminderService {
         });
         sent++;
       } catch (err) {
-        this.logger.warn(`Reminder for task ${r.id as string} was claimed but could not be delivered: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Reminder for task ${r.id as string} was claimed but could not be delivered: ${errorMessage(err)}`);
       }
     }
     return { checked: rows.length, sent };

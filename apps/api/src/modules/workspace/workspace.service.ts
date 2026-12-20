@@ -87,16 +87,6 @@ export class WorkspaceService {
 
   // ── Connected calendars (Google / Outlook) ───────────────────────────────
 
-  async calendarConnections(companyId: string, userId: string) {
-    if (!this.calendars) return [];
-    const configured = this.calendars.configuredProviders();
-    return Promise.all(CALENDAR_PROVIDERS.map(async (provider) => ({
-      provider,
-      configured: configured[provider],
-      ...(await this.calendars!.getStatus(companyId, userId, provider)),
-    })));
-  }
-
   /**
    * The caller's connected-calendar events for [from, to] in their zone,
    * read live (never stored). A provider that fails is reported, not

@@ -6,7 +6,8 @@ import { ColumnBars, DashCard, NoirList, RadialGauge, SegmentBar } from './Dash'
 
 describe('SegmentBar', () => {
   it('computes shares from string counts as numbers, not concatenated text', () => {
-    // The reports API returns Postgres bigint counts as strings.
+    // Guard test: the API now sends counts as numbers, but SegmentBar still
+    // coerces in case a string count ever reaches it.
     const segs = [
       { key: 'open', label: 'Open', value: '6' as unknown as number, style: 'sun' as const },
       { key: 'fixed', label: 'Fixed', value: '3' as unknown as number, style: 'noir' as const },

@@ -14,6 +14,7 @@ import { IfcRepositoryService } from './ifc-repository.service';
 import { IfcReportService } from './ifc-report.service';
 import { JobMetrics } from './job-metrics';
 import { digest, captureGenerationVersions, type GenerationVersions } from './provenance.util';
+import { errorMessage } from '../common/error-message';
 
 // Elements are extracted and written in fixed-size batches so memory use
 // stays bounded by batch size, not total element count; see
@@ -84,8 +85,8 @@ export class IfcProcessingProcessor {
         sourceSizeBytes = sourceDigest.sizeBytes;
         versions = captureGenerationVersions();
       } catch (error) {
-        metrics.warnings.push(`Provenance capture (source hash/versions) failed: ${error instanceof Error ? error.message : String(error)}`);
-        this.logger.warn(`Model ${modelId} — provenance capture failed, continuing without it: ${error instanceof Error ? error.message : String(error)}`);
+        metrics.warnings.push(`Provenance capture (source hash/versions) failed: ${errorMessage(error)}`);
+        this.logger.warn(`Model ${modelId} — provenance capture failed, continuing without it: ${errorMessage(error)}`);
       }
       metrics.endStage('downloading');
 
@@ -159,7 +160,7 @@ export class IfcProcessingProcessor {
                 batchMaterials.push(...extracted.materials);
                 batchElementMaterials.push(...extracted.elementMaterials);
               } catch (error) {
-                metrics.recordSkippedElement(skeleton.guid, skeleton.ifcType, error instanceof Error ? error.message : String(error));
+                metrics.recordSkippedElement(skeleton.guid, skeleton.ifcType, errorMessage(error));
               }
             }
 
@@ -237,8 +238,8 @@ export class IfcProcessingProcessor {
           // a failure here is recorded as a warning, not a job failure,
           // since the model's hierarchy/properties/quantities are already
           // safely persisted by this point.
-          metrics.warnings.push(`Fragments generation/upload failed: ${error instanceof Error ? error.message : String(error)}`);
-          this.logger.warn(`Model ${modelId} — Fragments step failed, continuing without it: ${error instanceof Error ? error.message : String(error)}`);
+          metrics.warnings.push(`Fragments generation/upload failed: ${errorMessage(error)}`);
+          this.logger.warn(`Model ${modelId} — Fragments step failed, continuing without it: ${errorMessage(error)}`);
         }
       }
 
@@ -288,7 +289,7 @@ export class IfcProcessingProcessor {
       metrics.logJobEnd(metrics.elementsSkipped > 0 ? 'PARTIAL' : 'SUCCESS');
       this.logger.log(`Model ${modelId} — IFC processing complete.\n${text}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       this.logger.error(`Model ${modelId} — IFC processing failed: ${message}`);
       await this.repo.markFailed(companyId, modelId, message);
       metrics.logJobEnd('FAILED');

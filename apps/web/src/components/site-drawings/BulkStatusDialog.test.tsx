@@ -9,7 +9,7 @@ configure({ asyncUtilTimeout: 8000 });
 vi.setConfig({ testTimeout: 20000 });
 
 const api = vi.hoisted(() => ({ previewBulkStatus: vi.fn(), applyBulkStatus: vi.fn() }));
-vi.mock('../../lib/site-drawing-packages.api', () => api);
+vi.mock('../../lib/api/site-drawing-packages.api', () => api);
 
 const result = (over: Partial<SiteDrawingBulkStatusResult> = {}): SiteDrawingBulkStatusResult => ({
   operationId: 'op1', targetStatus: 'APPROVED', mode: 'ALL_OR_NOTHING', dryRun: true, applied: false,

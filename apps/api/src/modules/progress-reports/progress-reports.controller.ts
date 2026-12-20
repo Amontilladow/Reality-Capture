@@ -8,6 +8,7 @@ import { RequireProjectPermission } from '../../common/decorators/require-projec
 import { Public } from '../../common/decorators/public.decorator';
 import { ProgressReportsService } from './progress-reports.service';
 import { GenerateProgressReportShareDto } from './dto/generate-progress-report-share.dto';
+import { ok } from '../../common/http/ok-response';
 
 // ── Internal, authenticated side ────────────────────────────────────────────
 @ApiTags('progress-reports')
@@ -26,7 +27,7 @@ export class ProgressReportsController {
     @Query('buildingId') buildingId?: string,
     @Query('levelId') levelId?: string,
   ) {
-    return { data: await this.svc.generate(u.companyId, pid, { dateFrom, dateTo, buildingId, levelId }), error: null };
+    return ok(await this.svc.generate(u.companyId, pid, { dateFrom, dateTo, buildingId, levelId }));
   }
 
   @Get('pdf')
@@ -53,14 +54,14 @@ export class ProgressReportsController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Generate a public, expiring share link for an Automated Progress Report' })
   async createShare(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: GenerateProgressReportShareDto) {
-    return { data: await this.svc.createShare(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.createShare(u.companyId, pid, u.id, dto));
   }
 
   @Get('shares')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'List share links generated for this project\'s progress reports' })
   async listShares(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.listShares(u.companyId, pid), error: null };
+    return ok(await this.svc.listShares(u.companyId, pid));
   }
 
   @Delete('shares/:shareId')
@@ -68,7 +69,7 @@ export class ProgressReportsController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Revoke a progress report share link immediately' })
   async revokeShare(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('shareId') shareId: string) {
-    return { data: await this.svc.revokeShare(u.companyId, pid, shareId, u.id), error: null };
+    return ok(await this.svc.revokeShare(u.companyId, pid, shareId, u.id));
   }
 }
 
@@ -88,6 +89,6 @@ export class ProgressReportsPublicController {
   @Get()
   @ApiOperation({ summary: 'View an Automated Progress Report via its public share link' })
   async getByToken(@Param('token') token: string) {
-    return { data: await this.svc.generateByToken(token), error: null };
+    return ok(await this.svc.generateByToken(token));
   }
 }

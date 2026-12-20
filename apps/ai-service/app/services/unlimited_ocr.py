@@ -24,16 +24,20 @@ import httpx
 import numpy as np
 from PIL import Image
 
-from app.config import Settings
-from app.services.drawing_vision import TextRun
+from app.config import Settings, settings
+from app.services.ocr_text import TextRun
 
 logger = logging.getLogger(__name__)
 
-NEUTRAL_CONFIDENCE = 50.0
+# The model reports no confidence. Text runs use this module's 0-100 scale; the whole-page
+# contract (tesseract_whole_page_ocr, indra_whole_page_ocr) returns 0-1.
+NEUTRAL_RUN_CONFIDENCE = 50.0
+NEUTRAL_PAGE_CONFIDENCE = 0.5
 
 
 def _settings() -> Settings:
-    return Settings()
+    # The shared, import-time settings like every other module; tests swap this function out.
+    return settings
 
 
 def is_configured() -> bool:
@@ -49,7 +53,7 @@ def _to_data_url(gray: np.ndarray, max_edge: int) -> str:
     longest = max(img.size)
     if longest > max_edge:
         k = max_edge / longest
-        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format='PNG')
     return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
@@ -84,7 +88,7 @@ def _read_text(gray: np.ndarray) -> str:
 
 
 def unlimited_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_top: int) -> list[TextRun]:
-    """Same contract as ocr_cropped_image()/indra_ocr_cropped_image(): an already-cropped region in, runs out."""
+    """Same contract as tesseract_ocr_cropped_image()/indra_ocr_cropped_image(): an already-cropped region in, runs out."""
     text = _read_text(gray_crop)
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     if not lines:
@@ -92,11 +96,11 @@ def unlimited_ocr_cropped_image(gray_crop: np.ndarray, offset_left: int, offset_
     height, width = gray_crop.shape[:2]
     row = max(1, height // len(lines))
     return [
-        TextRun(text=ln, left=offset_left, top=offset_top + i * row, width=width, height=row, conf=NEUTRAL_CONFIDENCE, method='ocr')
+        TextRun(text=ln, left=offset_left, top=offset_top + i * row, width=width, height=row, conf=NEUTRAL_RUN_CONFIDENCE, method='ocr')
         for i, ln in enumerate(lines)
     ]
 
 
 def unlimited_whole_page_ocr(gray: np.ndarray) -> tuple[str, float]:
     text = _read_text(gray)
-    return (text, NEUTRAL_CONFIDENCE) if text else ('', 0.0)
+    return (text, NEUTRAL_PAGE_CONFIDENCE) if text else ('', 0.0)

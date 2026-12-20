@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
-import type { JoinResult } from '../../lib/meetings.api';
+import type { JoinResult } from '../../lib/api/meetings.api';
 
 const MeetingRoom = lazy(() => import('./MeetingRoom'));
 

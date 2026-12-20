@@ -1,22 +1,33 @@
 import hmac
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.routers import search, assistant, progress, change_detection, reports, ingest, risk, drawing_extraction, gis_prep
 from app.knowledge.vector_store import init_collections
 from app.llm.provider import LLMProviderError
+from app.routers import drawing_extraction, gis_prep, ingest, reports, risk, search
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    logger.info("Initialising Qdrant collections...")
+    await init_collections()
+    logger.info("AI Service ready")
+    yield
+
 
 app = FastAPI(
     title="M4OS AI Service",
     description="Knowledge layer and RAG pipeline for the Reality Capture Module",
     version="1.1.0",
+    lifespan=lifespan,
 )
 
 
@@ -55,20 +66,12 @@ async def require_service_auth(x_internal_service_secret: str = Header(default="
 _auth = [Depends(require_service_auth)]
 
 app.include_router(search.router,           prefix="/search",           tags=["search"],        dependencies=_auth)
-app.include_router(assistant.router,        prefix="/assistant",        tags=["assistant"],      dependencies=_auth)
-app.include_router(progress.router,         prefix="/progress",         tags=["progress"],       dependencies=_auth)
-app.include_router(change_detection.router, prefix="/change-detection", tags=["change-detection"], dependencies=_auth)
 app.include_router(reports.router,          prefix="/report",           tags=["reports"],        dependencies=_auth)
 app.include_router(ingest.router,           prefix="/ingest",           tags=["ingestion"],      dependencies=_auth)
 app.include_router(risk.router,             prefix="/risk",             tags=["risk"],           dependencies=_auth)
 app.include_router(drawing_extraction.router, prefix="/drawings",        tags=["drawings"],       dependencies=_auth)
 app.include_router(gis_prep.router,         prefix="/gis-prep",         tags=["gis-prep"],       dependencies=_auth)
 
-@app.on_event("startup")
-async def startup():
-    logger.info("Initialising Qdrant collections...")
-    await init_collections()
-    logger.info("AI Service ready")
 
 @app.get("/health")
 async def health():

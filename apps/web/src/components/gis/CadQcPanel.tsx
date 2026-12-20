@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StatusBadge } from '../ui/Badge';
 import type { StatusTone } from '../../lib/status-tone';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   CAD_JOB_OPEN_STATUSES, getCadJob, listCadJobs, sendToCadWorkstation, type CadJob, type CadJobStatus,
-} from '../../lib/cad-agents.api';
+} from '../../lib/api/cad-agents.api';
 
 // DWG and official ADM QC for one GIS preparation run, as one continuous step of the GIS workflow.
 // The engineer sees the status, the result and the downloads; which workstation ran it is shown for the

@@ -11,7 +11,7 @@ import ezdxf
 import pytest
 
 from m4adm import PROVISIONAL_LABEL
-from m4adm import fixtures as fx
+from m4adm.testing import synthetic as fx
 from m4adm.audit import AuditLog
 from m4adm.io import identify, sha256_file
 from m4adm.jobs import attach_official_qc, export_package, list_jobs, official_qc_status

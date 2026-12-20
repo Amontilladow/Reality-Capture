@@ -1,5 +1,5 @@
-import type { ProjectMember } from '../../lib/projects.api';
-import type { Risk, RiskLevel, RiskStatus } from '../../lib/risk.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { Risk, RiskLevel, RiskStatus } from '../../lib/api/risk.api';
 import type { RiskDiscipline } from '@engineeringos/types';
 
 // Lifted to RiskIntelligenceSection (the single source of truth) so the KPI

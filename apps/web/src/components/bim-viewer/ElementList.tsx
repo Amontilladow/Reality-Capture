@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { listElements, type BimElementDetail } from '../../lib/bim.api';
+import { listElements, type BimElementDetail } from '../../lib/api/bim.api';
 
 // A flat, searchable list of every element in a model; independent of the
 // spatial tree. Some models (infrastructure/MEP especially) dump everything

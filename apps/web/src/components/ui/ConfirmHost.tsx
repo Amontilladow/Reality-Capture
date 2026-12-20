@@ -1,7 +1,7 @@
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useConfirmStore, describe } from '../../store/confirm.store';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 import { AnimatedIcon } from './AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import aAlert from 'react-useanimations/lib/alertCircle';

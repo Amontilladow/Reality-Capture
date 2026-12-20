@@ -27,7 +27,7 @@
    tailwind.config.js wraps each one as rgb(var(--rc-x) / <alpha-value>);
    a plain var(--rc-x) referenced directly in this file (outside an @apply)
    needs the same rgb(...) wrapper -- see :focus-visible and .tick-frame
-   below. src/lib/useThemeColors.ts converts a resolved triplet back to a
+   below. src/lib/use-theme-colors.ts converts a resolved triplet back to a
    #rrggbb string for the few call sites (recharts, inline-style status
    chips) that need one.
 
@@ -318,7 +318,7 @@
      theme; fixed so long pages don't stretch it into a flat band. */
   /* Typography (Direction 1): the website and sign-in pages are Manrope
      throughout; the application (data-surface="app", set by
-     lib/useAppFonts.ts) sets body text, tables and forms in Inter. Every
+     lib/hooks/use-app-fonts.ts) sets body text, tables and forms in Inter. Every
      heading is Manrope in both, bold and tight, never thin. */
   body {
     @apply bg-base-950 text-ink-100 font-display antialiased;

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRiskSummary } from '../../lib/risk.api';
-import { getReportKpis } from '../../lib/reports.api';
-import { listBimModels } from '../../lib/bim.api';
+import { getRiskSummary } from '../../lib/api/risk.api';
+import { getReportKpis } from '../../lib/api/reports.api';
+import { listBimModels } from '../../lib/api/bim.api';
 import { buildSignals, deriveOverallStatus, buildConclusion } from '../../lib/executive-signals';
 
 // Executive Command Center (Minto Pyramid Principle): the conclusion first,

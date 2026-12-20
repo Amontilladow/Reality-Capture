@@ -7,6 +7,7 @@ import type { GisPrepCounts, GisPrepJobStatus, GisPrepOutputFile } from '@engine
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { storedSettings, type GisPrepQueueJob } from './gis-prep.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 import { CadJobsService } from '../cad-agents/cad-jobs.service';
 
 // A full drawing run (reading, checks, writing one DXF per dataset/floor)
@@ -39,6 +40,11 @@ class NonRetryableError extends Error {}
 // Runs the apps/adm-gis-prep service on one uploaded drawing and stores the
 // complete job package (prepared DXFs, QC report, manifests, audit log) under
 // <company>/gis-prep/<project>/<job>/. The original upload is never changed.
+// The package comes from our own private GIS service, but its contents are
+// still decompressed into memory here, so they are bounded like any archive
+// (see site-drawings' zip-extraction.util.ts for the user-upload equivalent).
+const OUTPUT_LIMITS = { maxEntries: 5000, maxFileBytes: 512 * 1024 * 1024, maxTotalBytes: 2 * 1024 * 1024 * 1024 };
+
 @Processor('gis-prep')
 export class GisPrepProcessor {
   private readonly logger = new Logger(GisPrepProcessor.name);
@@ -77,9 +83,17 @@ export class GisPrepProcessor {
       // A preparation job reports in qc_report.json; a conversion job in conversion_report.json (its draft's
       // preliminary QC is nested under validation/).
       const reportName = kind === 'conversion' ? 'conversion_report.json' : 'qc_report.json';
-      for (const entry of Object.values(files.files)) {
-        if (entry.dir || !isSafeEntryName(entry.name)) continue;
+      const entries = Object.values(files.files).filter(e => !e.dir && isSafeEntryName(e.name));
+      if (entries.length > OUTPUT_LIMITS.maxEntries) {
+        throw new NonRetryableError(`The GIS preparation package has ${entries.length} files; the limit is ${OUTPUT_LIMITS.maxEntries}.`);
+      }
+      let totalBytes = 0;
+      for (const entry of entries) {
         const body = await entry.async('nodebuffer');
+        totalBytes += body.length;
+        if (body.length > OUTPUT_LIMITS.maxFileBytes || totalBytes > OUTPUT_LIMITS.maxTotalBytes) {
+          throw new NonRetryableError(`The GIS preparation package is larger than allowed (${entry.name}).`);
+        }
         const storageKey = `${prefix}/${entry.name}`;
         await this.storage.upload(storageKey, body, contentType(entry.name));
         outputs.push({ path: entry.name, storageKey, sizeBytes: body.length });
@@ -108,7 +122,7 @@ export class GisPrepProcessor {
       });
       await this.handOffToCad(companyId, projectId, jobId, statusFromLabel(toolStatus), outputs);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       this.logger.warn(`GIS preparation job ${jobId} failed: ${message}`);
       await this.db.withTenant(companyId, sql => sql`
         UPDATE gis_prep_jobs SET status = 'FAILED', error_message = ${message.slice(0, 2000)}, finished_at = now() WHERE id = ${jobId}

@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingImportService } from './site-drawing-import.service';
+import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { resolveIncomingRevision, ConflictQueueUnavailableError } from './drawing-identity';
 import { DuplicateDrawingNumberException } from './drawing-number';
 import { PDFDocument } from 'pdf-lib';

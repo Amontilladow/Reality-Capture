@@ -6,6 +6,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
 
 // Assigning who-reports-to-whom is an org-structure decision, not
 // something a manager should self-serve; gated company_admin+ (unlike
@@ -22,12 +23,12 @@ export class ReportingLinesController {
   @Get()
   @ApiOperation({ summary: 'List the company\'s current reporting chain' })
   async list(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.list(u.companyId), error: null };
+    return ok(await this.svc.list(u.companyId));
   }
 
   @Post()
   @ApiOperation({ summary: 'Set (or change) one user\'s manager' })
   async upsert(@CurrentUser() u: AuthenticatedUser, @Body() dto: SetReportingLineDto) {
-    return { data: await this.svc.upsert(u.companyId, u.id, dto.userId, dto.managerId), error: null };
+    return ok(await this.svc.upsert(u.companyId, u.id, dto.userId, dto.managerId));
   }
 }

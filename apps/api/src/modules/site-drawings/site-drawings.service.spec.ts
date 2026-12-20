@@ -180,6 +180,28 @@ describe('SiteDrawingsService', () => {
     });
   });
 
+  describe('bulkDelete', () => {
+    it('reports each failed id with its reason, and hides server faults behind a generic one', async () => {
+      const { svc } = makeService([]);
+      jest.spyOn(svc, 'delete').mockImplementation(async (_c, _p, id) => {
+        if (id === 'gone') throw new NotFoundException('Drawing gone not found.');
+        if (id === 'boom') throw new Error('connection reset');
+        return { message: 'ok' } as never;
+      });
+
+      const result = await svc.bulkDelete(companyId, projectId, ['ok', 'gone', 'boom']);
+
+      expect(result).toEqual({
+        deleted: 1,
+        failed: 2,
+        failures: [
+          { id: 'gone', reason: 'Drawing gone not found.' },
+          { id: 'boom', reason: 'Unexpected error; see server logs.' },
+        ],
+      });
+    });
+  });
+
   describe('bulkSetWorkflowStatus', () => {
     it('updates every drawing\'s current revision, reusing setWorkflowStatus per drawing', async () => {
       const drawingA = 'drawing-a';
@@ -217,7 +239,7 @@ describe('SiteDrawingsService', () => {
 
       const result = await svc.bulkSetWorkflowStatus(companyId, projectId, [drawingA, drawingB], 'APPROVED', userId);
 
-      expect(result).toEqual({ updated: 2, failed: 0 });
+      expect(result).toEqual({ updated: 2, failed: 0, failures: [] });
       expect(withTenant).toHaveBeenCalledTimes(6);
     });
 
@@ -243,7 +265,7 @@ describe('SiteDrawingsService', () => {
 
       const result = await svc.bulkSetWorkflowStatus(companyId, projectId, [drawingA, drawingB], 'REJECTED', userId);
 
-      expect(result).toEqual({ updated: 1, failed: 1 });
+      expect(result).toEqual({ updated: 1, failed: 1, failures: [{ id: drawingB, reason: 'Drawing not found, or it has no current revision.' }] });
     });
   });
 
