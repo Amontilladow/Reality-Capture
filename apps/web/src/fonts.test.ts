@@ -18,12 +18,16 @@ describe('self-hosted fonts', () => {
         expect(existsSync(path.resolve(__dirname, m[1])), m[1]).toBe(true);
       }
     }
-    expect(existsSync(path.resolve(__dirname, 'assets/fonts/OFL-Outfit.txt'))).toBe(true);
+    for (const lic of ['OFL-Inter.txt', 'OFL-Orbitron.txt', 'OFL-Noto-Sans-Arabic.txt']) {
+      expect(existsSync(path.resolve(__dirname, 'assets/fonts', lic)), lic).toBe(true);
+    }
     expect(existsSync(path.resolve(__dirname, 'assets/fonts/OFL-IBM-Plex-Mono.txt'))).toBe(true);
   });
 
   it('keeps the family names the tailwind tokens expect, and Plex Mono out of the main stylesheet', () => {
-    expect(read('./fonts.css')).toContain("font-family: 'Outfit'");
+    expect(read('./fonts.css')).toContain("font-family: 'Inter'");
+    expect(read('./fonts.css')).toContain("font-family: 'Orbitron'");
+    expect(read('./fonts.css')).toContain("font-family: 'Noto Sans Arabic'");
     expect(read('./fonts.css')).not.toContain('IBM Plex Mono');
     expect(read('./fonts-mono.css')).toContain("font-family: 'IBM Plex Mono'");
     expect(read('./main.tsx')).not.toContain('fonts-mono');

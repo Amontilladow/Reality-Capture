@@ -49,7 +49,7 @@ function Kpi({ as, label, value, note, loading, danger, suffix }: {
       {loading ? (
         <span className="h-10 w-16 rounded bg-ink-100/10 animate-pulse" />
       ) : (
-        <span className={`text-2xl font-semibold tabular-nums ${danger && (value ?? 0) > 0 ? 'text-danger' : value === null ? 'text-ink-500' : 'text-ink-100'}`}>
+        <span className={`font-display text-2xl font-semibold tabular-nums ${danger && (value ?? 0) > 0 ? 'text-danger' : value === null ? 'text-ink-500' : 'text-ink-100'}`}>
           {value === null ? '–' : value === undefined ? '–' : `${value}${suffix ?? ''}`}
         </span>
       )}

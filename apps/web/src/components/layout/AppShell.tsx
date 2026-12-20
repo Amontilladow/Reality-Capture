@@ -281,7 +281,7 @@ export function AppShell() {
         <LogoMark className="w-8 h-8" />
         {/* The app's name, short enough to show whole beside the bells on a
             phone (user test 19 Dec 2026: it was cut to "Reality Cap..."). */}
-        <Wordmark className="text-base font-semibold tracking-tight flex-1 min-w-0 whitespace-nowrap" />
+        <Wordmark className="text-xl flex-1 min-w-0 whitespace-nowrap" />
         <NotificationBell />
         <MessagesBell />
         <ThemeToggle />
@@ -308,7 +308,7 @@ export function AppShell() {
           <div className="nav-scroll h-full flex flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-4">
             <div className="flex items-center gap-2">
               <LogoMark className="w-8 h-8" />
-              <Wordmark className="flex-1 min-w-0 text-base font-semibold tracking-tight whitespace-nowrap" />
+              <Wordmark className="flex-1 min-w-0 text-xl whitespace-nowrap" />
               {/* Phones get the bells in the top bar instead. */}
               <div className="hidden md:flex items-center gap-2">
                 <NotificationBell buttonClassName={HEADER_TILE} />
