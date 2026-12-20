@@ -27,7 +27,7 @@ const dwg = (i: number, num: string, title: string, disc: string, zone: string, 
 });
 const drawings = [
   dwg(1, 'SGR-ATK-ARC-DWG-B01-GF-0001', 'Ground floor general arrangement plan', 'Architecture', 'Building B01', 'Ground floor', 'C03', 'APPROVED', 0),
-  dwg(2, 'SGR-ATK-STR-DWG-B01-L01-0104', 'First floor slab reinforcement details', 'Structural', 'Building B01', 'Level 01', 'B02', 'UNDER_REVIEW', 1, 'Al Habtoor Steel'),
+  dwg(2, 'SGR-ATK-STR-DWG-B01-L01-TB-MJ-0104-SHT02', 'First floor slab reinforcement details at the transfer beam and podium movement joint, sheet 2 of 3', 'Structural', 'Building B01', 'Level 01', 'B02', 'UNDER_REVIEW', 1, 'Al Habtoor Steel'),
   dwg(3, 'SGR-ATK-MEP-DWG-B01-L02-0210', 'Level 02 chilled water and drainage layout', 'MEP', 'Building B01', 'Level 02', 'A01', 'APPROVED_WITH_COMMENTS', 1),
   dwg(4, 'SGR-ATK-ARC-DWG-B02-RF-0301', 'Roof plan and waterproofing details', 'Architecture', 'Building B02', 'Roof', 'D01', 'REVISE_RESUBMIT', 2),
   dwg(5, 'SGR-ATK-STR-DWG-B02-FD-0012', 'Pile cap and ground beam layout', 'Structural', 'Building B02', 'Foundation', 'C01', 'APPROVED', 3, 'Al Habtoor Steel'),
@@ -82,9 +82,17 @@ const rfiDetail = (r: any) => ({ ...r, companyId: 'c-1', question: 'The waterpro
 
 export const FIXTURES: Fix[] = [
   ['POST', /^\/auth\/refresh$/, () => d({ tokens: { accessToken: 'preview', expiresIn: 3600 } })],
-  ['GET', /^\/auth\/me$/, () => d({ id: 'u-1', companyId: 'c-1', companyRole: 'company_admin', firstName: 'Omar', lastName: 'Haddad', pendingApproval: false })],
+  ['GET', /^\/auth\/me$/, () => d({ id: 'u-1', companyId: 'c-1', companyRole: 'super_admin', firstName: 'Omar', lastName: 'Haddad', pendingApproval: false })],
   ['GET', /^\/(notifications|messages|chat)\/unread-count$/, (m) => d({ count: m[1] === 'notifications' ? 4 : 2 })],
-  ['GET', /^\/mail\/status$/, () => d({ enabled: false })],
+  ['GET', /^\/mail\/status$/, () => d({ enabled: true })],
+  ['GET', /^\/mail\/accounts$/, () => d([{ id: 'ma-1', email: 'omar.haddad@m4-demo.com', status: 'connected' }, { id: 'ma-2', email: 'site.office.saadiyat@m4-demo.com', status: 'authorization_required' }])],
+  ['GET', /^\/ai-connections$/, () => d({ connected: true, provider: 'anthropic', model: 'claude-sonnet', apiKeyLast4: '7Q2x', lastValidatedAt: '2026-12-19T08:12:00Z', lastValidationError: null })],
+  ['GET', /^\/email-integration\/outlook\/status$/, () => d({ status: 'connected', connectedEmail: 'omar.haddad@m4-demo.com' })],
+  ['GET', /^\/email-integration\/gmail\/status$/, () => d({ status: 'not_connected' })],
+  ['GET', /^\/site-drawings\/sharepoint-integration$/, () => d({ connected: true, isActive: true, tenantId: 'm4demo.onmicrosoft.com', lastSuccessfulSyncAt: '2026-12-20T06:00:00Z', lastAttemptedSyncAt: '2026-12-20T06:00:00Z', lastSyncError: null, projectSites: { 'p-saadiyat': { siteId: 'm4demo.sharepoint.com,1a2b,3c4d', driveId: 'b!Xy12-SGR-Drawings' } } })],
+  ['GET', /^\/company\/signup-code$/, () => d({ code: 'M4-SGR-7421' })],
+  ['GET', /^\/api-keys$/, () => d([{ id: 'k-1', name: 'Procore sync', keyPrefix: 'rc_live_8f2a', projectAccess: 'scoped', projectIds: ['p-saadiyat', 'p-yas'], revokedAt: null }, { id: 'k-2', name: 'Power BI reporting', keyPrefix: 'rc_live_31c9', projectAccess: 'legacy_all', projectIds: [], revokedAt: null }])],
+  ['GET', /^\/webhooks$/, () => d([{ id: 'w-1', url: 'https://hooks.m4-demo.com/reality-capture/issues', eventTypes: ['issue.created', 'issue.status_changed'], isActive: true }])],
   ['GET', /^\/platform-owner\/me$/, () => d({ isOwner: false, engineeringToolsPublic: true })],
   ['GET', /^\/subscription$/, () => d({ status: 'active', trialEndsAt: null, plan: { tier: 'enterprise', maxProjects: 50, maxUsers: 500, maxStorageBytes: 2e12 }, usage: { activeProjects: 4, activeUsers: 149, storageBytes: 6.4e11 } })],
   ['GET', /^\/projects$/, () => page(projects)],
