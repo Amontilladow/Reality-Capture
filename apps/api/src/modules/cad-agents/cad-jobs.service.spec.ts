@@ -69,7 +69,7 @@ function results(dwgHeader = 'AC1032', err: Buffer = ERR) {
   const files: Record<string, Buffer> = {};
   const outputs = Object.entries(body).map(([name, b]) => {
     files[`${prefix}/${name}`] = b;
-    return { kind: kinds[name] as 'dwg', name, storageKey: `${prefix}/${name}`, sha256: sha256Hex(b), sizeBytes: b.length };
+    return { kind: kinds[name] as 'dwg' | 'err' | 'log' | 'metadata', name, storageKey: `${prefix}/${name}`, sha256: sha256Hex(b), sizeBytes: b.length };
   });
   return { files, outputs, prefix };
 }

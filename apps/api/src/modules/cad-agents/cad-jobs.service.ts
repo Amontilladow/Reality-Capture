@@ -169,14 +169,16 @@ export class CadJobsService {
     return { status: row.status, leaseExpiresAt: iso(row.leaseExpiresAt)!, cancelled: false };
   }
 
-  async uploadUrls(agent: CadAgentContext, jobId: string, leaseToken: string, files: string[]): Promise<{ files: { name: string; storageKey: string; uploadUrl: string }[] }> {
+  /** contentType must be sent unchanged on the PUT: it is part of the presigned signature. */
+  async uploadUrls(agent: CadAgentContext, jobId: string, leaseToken: string, files: string[]): Promise<{ files: { name: string; storageKey: string; uploadUrl: string; contentType: string }[] }> {
     const row = await this.transition(agent, jobId, leaseToken, null, {});
     const out = [];
     for (const name of files) {
       if (!SAFE_NAME.test(name) || name.includes('..')) throw new BadRequestException(`File name "${name}" is not allowed.`);
       const storageKey = `${outputPrefix(row)}/${name}`;
-      const { uploadUrl } = await this.storage.getUploadUrl(storageKey, contentType(name), CAD_MAX_OUTPUT_BYTES);
-      out.push({ name, storageKey, uploadUrl });
+      const type = contentType(name);
+      const { uploadUrl } = await this.storage.getUploadUrl(storageKey, type, CAD_MAX_OUTPUT_BYTES);
+      out.push({ name, storageKey, uploadUrl, contentType: type });
     }
     return { files: out };
   }
