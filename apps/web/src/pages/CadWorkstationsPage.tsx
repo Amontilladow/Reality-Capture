@@ -86,7 +86,7 @@ export default function CadWorkstationsPage() {
             <div className="text-sm font-medium text-ink-100 mr-auto">Add a workstation</div>
             <a className="btn-secondary !px-4 !py-2" href={CAD_AGENT_INSTALLER_URL} rel="noopener noreferrer">Download installer (Windows)</a>
           </div>
-          <ol className="list-decimal pl-5 text-xs text-ink-300 space-y-1">
+          <ol className="list-decimal pl-4 text-xs text-ink-300 space-y-2">
             <li>Use a company Windows computer with its own commercial AutoCAD 2018 or later, and copy the official
               QC tool to it (for example C:\M4OS\QC\DRM_CPDQC_V2.3.fas). Nothing else needs installing.</li>
             <li>Create an enrollment code below. It works once and expires after 24 hours.</li>
