@@ -137,7 +137,7 @@ export default function MyCalendarPage() {
           )}
 
           <div className="pt-4 border-t border-ink-100/10">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">
+            <h2 className="text-base font-bold text-ink-100 mb-2">
               {selected === today ? 'Today' : fmt(selected, { weekday: 'long', day: 'numeric', month: 'long' })}
             </h2>
             {agenda.isError ? <p className="text-sm text-danger">Couldn't load the calendar.</p> : (
@@ -147,7 +147,7 @@ export default function MyCalendarPage() {
         </section>
 
         <aside className="panel p-6 space-y-4">
-          <h2 className="text-base font-semibold text-ink-100">Upcoming deadlines</h2>
+          <h2 className="text-base font-bold text-ink-100">Upcoming deadlines</h2>
           <AgendaList items={upcoming} today={today} hour12={hour12} showDate empty="Nothing coming up in this range." />
         </aside>
       </div>

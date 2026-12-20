@@ -92,7 +92,7 @@ export default function MailPage() {
 
       {!accounts.isLoading && !accounts.data?.length ? (
         <div className="p-4 sm:p-6 max-w-xl space-y-4">
-          <h2 className="text-lg font-semibold text-ink-100">Connect your first email account</h2>
+          <h2 className="text-lg font-bold text-ink-100">Connect your first email account</h2>
           <p className="text-sm text-ink-300">Read and send email from your own Microsoft 365, Gmail or IMAP mailbox without leaving M4OS. Only you can see your mailbox; administrators cannot.</p>
           <Link to="/projects/email-settings" className="btn-primary">Add account</Link>
         </div>
@@ -167,7 +167,7 @@ export default function MailPage() {
                 {detail.error ? <Alert tone="danger">{apiErrorMessage(detail.error)}</Alert> : null}
                 {d && (
                   <>
-                    <h2 className="text-lg font-semibold text-ink-100 break-words">{d.subject || '(no subject)'}</h2>
+                    <h2 className="text-lg font-bold text-ink-100 break-words">{d.subject || '(no subject)'}</h2>
                     <div className="text-sm text-ink-300 space-y-0">
                       <div><span className="text-ink-500">From </span>{d.from ? `${d.from.name ? d.from.name + ' ' : ''}<${d.from.address}>` : 'unknown'}</div>
                       {d.to.length > 0 && <div className="break-words"><span className="text-ink-500">To </span>{d.to.map((a) => a.address).join(', ')}</div>}

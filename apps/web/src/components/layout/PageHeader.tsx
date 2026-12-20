@@ -35,7 +35,7 @@ export function PageHeader({
             truncating to "Rep..." beside the actions; the actions drop to
             their own row underneath. */}
         <h1 className="text-xl md:text-2xl font-display font-bold tracking-tight break-words md:truncate">{title}</h1>
-        {subtitle && <p className="text-xs text-ink-500 mt-0 md:truncate">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-ink-500 mt-0 max-w-3xl">{subtitle}</p>}
       </div>
       {actions && (
         // min-w-0 lets this shrink below its content's natural width once

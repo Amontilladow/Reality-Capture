@@ -203,7 +203,7 @@ export default function QaqcDetailPage() {
 
       <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
         <div>
-          <h2 className="text-lg font-semibold mb-2">{record.subject}</h2>
+          <h2 className="font-display text-xl font-bold tracking-tight text-ink-100 mb-4 max-w-3xl">{record.subject}</h2>
           <div className="flex items-center gap-2 flex-wrap">
             <StatusBadge tone={QAQC_STATUS_TONE[record.status]} label={QAQC_STATUS_LABELS[record.status]} />
             <StatusBadge tone={QAQC_PRIORITY_TONE[record.priority]} label={QAQC_PRIORITY_LABELS[record.priority]} />
