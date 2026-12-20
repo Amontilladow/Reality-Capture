@@ -158,7 +158,7 @@ export default function WorkforcePage() {
         <TabPanel tabKey="activity" active={tab}><div className="space-y-8">
         {teamQuery.data && teamQuery.data.length > 0 && (
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold text-ink-100">Team</h2>
+            <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Team</h2>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setSelectedUserId(null)}
@@ -196,7 +196,7 @@ export default function WorkforcePage() {
 
         {summary && (
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold text-ink-100">Last 7 days</h2>
+            <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Last 7 days</h2>
 
             {summary.totalSeconds === 0 ? (
               <div className="panel tick-frame p-10 text-center text-sm text-ink-500">
@@ -292,7 +292,7 @@ export default function WorkforcePage() {
 
         {unattributed.length > 0 && (
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold text-ink-100">Unattributed activity</h2>
+            <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Unattributed activity</h2>
             <p className="text-xs text-ink-500">
               These activities have no confident project attribution yet. Assign one manually. A manual selection is always recorded at 100%
               confidence, since only you can say for certain.
@@ -392,7 +392,7 @@ function ScreenshotsPanel({ userId, from, to, screenshotsEnabled: enabledSetting
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-ink-100">Screenshots</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Screenshots</h2>
 
       {enabledSetting === undefined && <p className="text-sm text-ink-500">Loading screenshot settings…</p>}
       {enabledSetting === false && (
@@ -449,7 +449,7 @@ function MyScheduling() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">My schedule</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100">My schedule</h2>
 
       <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
         <table className="w-full text-sm">
@@ -515,7 +515,7 @@ function MyScheduling() {
       {preferenceMutation.isError && <p className="field-error">{apiErrorMessage(preferenceMutation.error)}</p>}
 
       <div>
-        <h3 className="text-xs font-semibold text-ink-300 mb-2">My upcoming shifts</h3>
+        <h3 className="text-sm font-semibold text-ink-100 mb-2">My upcoming shifts</h3>
         {shiftsQuery.data && shiftsQuery.data.length === 0 && <p className="text-sm text-ink-500">No shifts assigned yet.</p>}
         {shiftsQuery.data && shiftsQuery.data.length > 0 && (
           <ul className="text-sm space-y-2">
@@ -532,7 +532,7 @@ function MyScheduling() {
           approval chain runs (user test 19 Dec 2026). Absences raised here
           before stay listed below. */}
       <div className="space-y-2">
-        <h3 className="text-xs font-semibold text-ink-300">Time off</h3>
+        <h3 className="text-sm font-semibold text-ink-100">Time off</h3>
         <p className="text-sm text-ink-500">
           Ask for leave or time off in <Link to="/projects/requests" className="text-blueprint hover:text-blueprint-hover">Requests</Link>.
         </p>
@@ -540,7 +540,7 @@ function MyScheduling() {
 
       {absencesQuery.data && absencesQuery.data.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-ink-300 mb-2">Earlier absence requests</h3>
+          <h3 className="text-sm font-semibold text-ink-100 mb-2">Earlier absence requests</h3>
           <ul className="text-sm space-y-2">
             {absencesQuery.data.map((a) => (
               <li key={a.id} className="text-ink-300">
@@ -590,7 +590,7 @@ function CalendarIntegrationPanel() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Calendar integration</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Calendar integration</h2>
 
       {outcome && (
         <div className={`panel tick-frame p-4 text-sm flex items-center justify-between ${outcome === 'connected' ? 'text-ok' : 'text-danger'}`}>
@@ -623,7 +623,7 @@ function CalendarIntegrationPanel() {
               Disconnect
             </button>
           </div>
-          <h3 className="text-xs font-semibold text-ink-300">Today's meetings</h3>
+          <h3 className="text-sm font-semibold text-ink-100">Today's meetings</h3>
           {eventsQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
           {eventsQuery.isError && <p className="field-error">{apiErrorMessage(eventsQuery.error)}</p>}
           {eventsQuery.data && eventsQuery.data.length === 0 && <p className="text-sm text-ink-500">No events today.</p>}
@@ -661,7 +661,7 @@ function PrivacySettingsAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Privacy & monitoring settings (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Privacy & monitoring settings <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       {privacyQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
       {updateMutation.isError && <p className="field-error">{apiErrorMessage(updateMutation.error)}</p>}
       {settings && (
@@ -755,7 +755,7 @@ function ReportingLinesAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Reporting lines (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Reporting lines <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       <p className="text-xs text-ink-500">
         Sets who a manager sees in their Workforce team view: direct reports and, transitively, the people who report to them.
       </p>
@@ -847,7 +847,7 @@ function CompanyReportAdmin({ from, to }: { from: string; to: string }) {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink-100">Company report (admin)</h2>
+        <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Company report <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
         {rows.length > 0 && (
           <AnimatedButton animation={aDownload} className="btn-secondary !py-2 !px-4 " onClick={() => downloadCompanyReportCsv(rows, from, to)}>
             Export CSV
@@ -911,7 +911,7 @@ function ShiftSchedulingAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Shift schedule (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Shift schedule <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       <p className="text-xs text-ink-500">Assign a shift, and see everyone's assigned shifts for the next two weeks.</p>
 
       <div className="flex flex-wrap gap-2 items-end">
@@ -988,7 +988,7 @@ function AbsenceRequestsAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Absence requests (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Absence requests <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       {decideMutation.isError && <p className="field-error">{apiErrorMessage(decideMutation.error)}</p>}
       {absences.length === 0 ? (
         <p className="text-sm text-ink-500">No pending absence requests.</p>
@@ -1042,8 +1042,8 @@ function AbsenceRequestsAdmin() {
 function StatTile({ label, value, tone }: { label: string; value: string; tone?: 'signal' | 'ok' | 'danger' | 'warn' }) {
   return (
     <div className="panel p-4 text-left min-w-0">
-      <div className="text-xs text-ink-500 mb-0 font-medium whitespace-nowrap truncate" title={label}>{label}</div>
-      <div className={`text-xl font-semibold tabular-nums ${tone ? STAT_TILE_TONE_CLASS[tone] : 'text-ink-100'}`}>{value}</div>
+      <div className="text-xs text-ink-500 font-medium leading-4 break-words min-h-8">{label}</div>
+      <div className={`mt-2 font-display text-2xl font-bold tracking-tight tabular-nums ${tone ? STAT_TILE_TONE_CLASS[tone] : 'text-ink-100'}`}>{value}</div>
     </div>
   );
 }
@@ -1099,7 +1099,7 @@ function ApplicationsAdmin() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-ink-100">Application productivity (admin)</h2>
+      <h2 className="font-display text-base font-bold tracking-tight text-ink-100 flex flex-wrap items-center gap-2">Application productivity <span className="badge bg-blueprint/15 text-blueprint">Admin</span></h2>
       <p className="text-xs text-ink-500">
         Classify each app or executable the agent has reported as productive, neutral, or unproductive for your team’s work. This
         drives the productivity breakdown above. {unclassifiedCount > 0 && `${unclassifiedCount} app(s) still need review.`}

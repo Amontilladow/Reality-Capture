@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { SettingsLayout, SettingsSection } from '../components/ui/Settings';
 import { listApiKeys, createApiKey, revokeApiKey, setApiKeyProjects, type ApiKey } from '../lib/api-keys.api';
 import { listProjects } from '../lib/projects.api';
 import {
@@ -19,10 +20,10 @@ function SecretReveal({ label, secret }: { label: string; secret: string }) {
     setTimeout(() => setCopied(false), 2000);
   }
   return (
-    <div className="panel p-4 space-y-2">
+    <div className="rounded-lg border border-danger/40 bg-danger/10 p-4 space-y-2">
       <p className="text-xs text-danger font-medium">{label}: copy it now, it won’t be shown again.</p>
       <div className="flex items-center gap-2">
-        <input readOnly value={secret} className="field-input flex-1 text-xs font-mono" onFocus={(e) => e.target.select()} />
+        <input readOnly value={secret} className="field-input flex-1 min-w-0 text-xs font-mono" onFocus={(e) => e.target.select()} />
         <button onClick={handleCopy} className="btn-secondary !px-4 !py-2 ">{copied ? 'Copied!' : 'Copy'}</button>
       </div>
     </div>
@@ -83,37 +84,36 @@ function ApiKeysSection() {
   });
 
   return (
-    <div className="panel tick-frame p-6 space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-ink-100">Public API keys</h2>
-        <p className="text-xs text-ink-500 mt-2">
-          Authenticate read-only requests to projects, captures, issues and progress via the X-API-Key header.
-          A key can only read the projects you select.
-        </p>
-      </div>
-
+    <SettingsSection
+      title="Public API keys"
+      description="Authenticate read-only requests to projects, captures, issues and progress with the X-API-Key header. A key can only read the projects you select."
+    >
       <div className="space-y-4">
+        <div className="field-label">New key</div>
         <div>
           <label className="field-label" htmlFor="apikey-name">Name</label>
           <input id="apikey-name" className="field-input" placeholder="e.g. Procore sync" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <ProjectPicker projects={projects} selected={selected} onChange={setSelected} />
-        <button onClick={() => createMutation.mutate()} disabled={!name.trim() || selected.length === 0 || createMutation.isPending} className="btn-primary">
-          {createMutation.isPending ? 'Generating…' : 'Generate key'}
-        </button>
+        <div className="flex justify-end">
+          <button onClick={() => createMutation.mutate()} disabled={!name.trim() || selected.length === 0 || createMutation.isPending} className="btn-primary">
+            {createMutation.isPending ? 'Generating…' : 'Generate key'}
+          </button>
+        </div>
       </div>
       {createMutation.isError && <p className="field-error">{apiErrorMessage(createMutation.error)}</p>}
       {createMutation.data && <SecretReveal label="API key" secret={createMutation.data.apiKey} />}
 
+      <div className="field-label border-t border-base-700/60 pt-4">Keys</div>
       {(keysQuery.data?.length ?? 0) === 0 ? (
         <p className="text-sm text-ink-500">No API keys yet.</p>
       ) : (
-        <div className="divide-y divide-base-700/60">
+        <div className="divide-y divide-base-700/60 rounded-lg border border-base-700/60">
           {(keysQuery.data ?? []).map((k: ApiKey) => (
-            <div key={k.id} className="py-2 text-sm space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-ink-100">{k.name}</span>
+            <div key={k.id} className="px-4 py-2 text-sm space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-ink-100 font-medium">{k.name}</span>
                   <span className="text-ink-500 ml-2 text-xs font-mono">{k.keyPrefix}…</span>
                   {k.revokedAt && <span className="badge bg-base-700 text-ink-500 ml-2">Revoked</span>}
                   {!k.revokedAt && k.projectAccess === 'legacy_all' && <span className="badge bg-base-700 text-danger ml-2">Company-wide (assign projects)</span>}
@@ -145,7 +145,7 @@ function ApiKeysSection() {
           ))}
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -191,20 +191,17 @@ function WebhooksSection() {
   }
 
   return (
-    <div className="panel tick-frame p-6 space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-ink-100">Webhooks</h2>
-        <p className="text-xs text-ink-500 mt-2">
-          Receive an HMAC-signed POST (X-Webhook-Signature) on issue created, issue status changed, and capture uploaded.
-        </p>
-      </div>
-
-      <div className="space-y-2">
+    <SettingsSection
+      title="Webhooks"
+      description="Receive an HMAC-signed POST (X-Webhook-Signature) when an issue is created, an issue's status changes, or a capture is uploaded."
+    >
+      <div className="space-y-4">
+        <div className="field-label">New webhook</div>
         <div>
           <label className="field-label" htmlFor="webhook-url">Endpoint URL (https)</label>
           <input id="webhook-url" className="field-input" placeholder="https://example.com/webhooks/m4os" value={url} onChange={(e) => setUrl(e.target.value)} />
         </div>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
           {WEBHOOK_EVENT_TYPES.map((type) => (
             <label key={type} className="flex items-center gap-2 text-xs text-ink-300">
               <input type="checkbox" checked={eventTypes.includes(type)} onChange={() => toggleEventType(type)} />
@@ -212,26 +209,29 @@ function WebhooksSection() {
             </label>
           ))}
         </div>
-        <button
-          onClick={() => createMutation.mutate()}
-          disabled={!url.trim() || eventTypes.length === 0 || createMutation.isPending}
-          className="btn-primary"
-        >
-          {createMutation.isPending ? 'Creating…' : 'Add webhook'}
-        </button>
+        <div className="flex justify-end">
+          <button
+            onClick={() => createMutation.mutate()}
+            disabled={!url.trim() || eventTypes.length === 0 || createMutation.isPending}
+            className="btn-primary"
+          >
+            {createMutation.isPending ? 'Creating…' : 'Add webhook'}
+          </button>
+        </div>
       </div>
       {createMutation.isError && <p className="field-error">{apiErrorMessage(createMutation.error)}</p>}
       {createMutation.data && <SecretReveal label="Signing secret" secret={createMutation.data.secret} />}
 
+      <div className="field-label border-t border-base-700/60 pt-4">Endpoints</div>
       {(endpointsQuery.data?.length ?? 0) === 0 ? (
         <p className="text-sm text-ink-500">No webhook endpoints yet.</p>
       ) : (
-        <div className="panel tick-frame divide-y divide-base-700/60">
+        <div className="divide-y divide-base-700/60 rounded-lg border border-base-700/60">
           {(endpointsQuery.data ?? []).map((e: WebhookEndpoint) => (
             <div key={e.id}>
-              <div className="flex items-center justify-between px-4 py-2 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
                 <div className="min-w-0">
-                  <div className="text-ink-100 truncate">{e.url}</div>
+                  <div className="text-ink-100 font-mono text-xs break-all">{e.url}</div>
                   <div className="text-xs text-ink-500">{e.eventTypes.join(', ')}</div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -253,7 +253,7 @@ function WebhooksSection() {
           ))}
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -269,12 +269,16 @@ export default function DeveloperSettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Company settings" />
-      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
-        {isSuperAdmin && <div className="panel tick-frame p-6"><SignupLinkSection /></div>}
+      <PageHeader eyebrow="Settings" title="Company settings" subtitle="Sign-up, API keys and webhooks for your company." />
+      <SettingsLayout>
+        {isSuperAdmin && (
+          <SettingsSection title="Sign-up link" description="Only super admins can see and change this link.">
+            <SignupLinkSection />
+          </SettingsSection>
+        )}
         <ApiKeysSection />
         <WebhooksSection />
-      </div>
+      </SettingsLayout>
     </>
   );
 }

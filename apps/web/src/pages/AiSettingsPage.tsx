@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { SettingsLayout, SettingsSection, SettingsStatus } from '../components/ui/Settings';
 import {
   getAiConnectionStatus, connectAiProvider, testAiConnection, disconnectAiProvider,
   BYO_AI_PROVIDERS, BYO_AI_PROVIDER_LABELS, isAiConnectionCheckStale, type ByoAiProvider,
@@ -79,39 +80,48 @@ export default function AiSettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Account settings" title="AI provider" />
-      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
-        <div className="panel tick-frame p-6 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-ink-100">AI mode</h2>
-            <p className="text-xs text-ink-500 mt-2">
-              By default, the AI Assistant runs on RealityCapture’s own AI provider, nothing to set up.
-              Connect your own provider below to run the assistant on your account instead. Either way, the
-              assistant only answers within RealityCapture's own rules: the same domain guard, tools, and
-              project permissions apply regardless of which provider answers.
-            </p>
-          </div>
-
+      <PageHeader eyebrow="Account settings" title="AI provider" subtitle="Choose which AI answers the project assistant for your company." />
+      <SettingsLayout>
+        <SettingsSection
+          title="AI mode"
+          description={<>
+            By default, the AI Assistant runs on RealityCapture’s own AI provider, nothing to set up.
+            Connect your own provider to run the assistant on your account instead. Either way, the
+            assistant only answers within RealityCapture's own rules: the same domain guard, tools, and
+            project permissions apply regardless of which provider answers.
+          </>}
+          footer={connected ? (
+            <>
+              <button
+                onClick={() => disconnectMutation.mutate()}
+                disabled={disconnectMutation.isPending}
+                className="btn-ghost text-danger"
+              >
+                {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
+              </button>
+              <button
+                onClick={() => testMutation.mutate()}
+                disabled={testMutation.isPending}
+                className="btn-secondary"
+              >
+                {testMutation.isPending ? 'Testing…' : 'Test Connection'}
+              </button>
+            </>
+          ) : undefined}
+        >
           {statusQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
 
           {!statusQuery.isLoading && (
-            <div className="flex items-center justify-between rounded border border-base-700/60 px-4 py-2">
-              <div className="text-sm">
-                <span className="text-ink-100 font-medium">
-                  {connected ? 'My AI Provider' : 'RealityCapture AI'}
-                </span>
-                {connected && status?.provider && (
-                  <span className="text-ink-500 ml-2">
-                    {BYO_AI_PROVIDER_LABELS[status.provider]} · {status.model}
-                  </span>
-                )}
-              </div>
-              {connected && (
+            <SettingsStatus
+              label="Answering now"
+              value={connected ? 'My AI Provider' : 'RealityCapture AI'}
+              detail={connected && status?.provider ? `${BYO_AI_PROVIDER_LABELS[status.provider]} · ${status.model}` : undefined}
+              badge={connected ? (
                 <span className={status?.lastValidationError ? 'badge bg-danger/15 text-danger' : 'badge bg-ok/15 text-ok'}>
                   {status?.lastValidationError ? 'Connection issue' : 'Connected ✓'}
                 </span>
-              )}
-            </div>
+              ) : undefined}
+            />
           )}
 
           {connected && status?.apiKeyLast4 && (
@@ -123,25 +133,6 @@ export default function AiSettingsPage() {
           {connected && status?.lastValidationError && (
             <p className="field-error">{status.lastValidationError}</p>
           )}
-
-          {connected && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => testMutation.mutate()}
-                disabled={testMutation.isPending}
-                className="btn-secondary "
-              >
-                {testMutation.isPending ? 'Testing…' : 'Test Connection'}
-              </button>
-              <button
-                onClick={() => disconnectMutation.mutate()}
-                disabled={disconnectMutation.isPending}
-                className="btn-ghost text-danger"
-              >
-                {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
-              </button>
-            </div>
-          )}
           {/* The stored error above already says why a failed test failed; show only the OK line here,
               so the same message is not printed twice. */}
           {testMutation.isSuccess && testMutation.data.ok && (
@@ -151,20 +142,27 @@ export default function AiSettingsPage() {
             <p className="field-error">{testMutation.data.error ?? 'Connection failed.'}</p>
           )}
           {testMutation.isError && <p className="field-error">{apiErrorMessage(testMutation.error)}</p>}
-        </div>
+        </SettingsSection>
 
-        <div className="panel tick-frame p-6 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-ink-100">
-              {connected ? 'Replace Connection' : 'Connect My AI Provider'}
-            </h2>
-            <p className="text-xs text-ink-500 mt-2">
-              Credentials are encrypted at rest and never shown again after you submit them. Only a last-4
-              fingerprint is kept. We test the connection before saving it.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+        <SettingsSection
+          title={connected ? 'Replace Connection' : 'Connect My AI Provider'}
+          description="Credentials are encrypted at rest and never shown again after you submit them. Only a last-4 fingerprint is kept. We test the connection before saving it."
+          footer={
+            <button
+              onClick={() => connectMutation.mutate()}
+              disabled={
+                connectMutation.isPending
+                || !model.trim()
+                || (NEEDS_BASE_URL.has(provider) && !baseUrl.trim())
+                || (!NEEDS_NO_API_KEY.has(provider) && !apiKey.trim())
+              }
+              className="btn-primary"
+            >
+              {connectMutation.isPending ? 'Validating…' : connected ? 'Replace connection' : 'Connect'}
+            </button>
+          }
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label" htmlFor="ai-provider">Provider</label>
               <Listbox
@@ -205,21 +203,8 @@ export default function AiSettingsPage() {
           )}
 
           {connectMutation.isError && <p className="field-error">{apiErrorMessage(connectMutation.error)}</p>}
-
-          <button
-            onClick={() => connectMutation.mutate()}
-            disabled={
-              connectMutation.isPending
-              || !model.trim()
-              || (NEEDS_BASE_URL.has(provider) && !baseUrl.trim())
-              || (!NEEDS_NO_API_KEY.has(provider) && !apiKey.trim())
-            }
-            className="btn-primary"
-          >
-            {connectMutation.isPending ? 'Validating…' : connected ? 'Replace connection' : 'Connect'}
-          </button>
-        </div>
-      </div>
+        </SettingsSection>
+      </SettingsLayout>
     </>
   );
 }

@@ -9,8 +9,14 @@ describe('StatTile', () => {
     render(<StatTile label="Overdue" value={'3' as unknown as number} tone="danger" />);
     expect(screen.getByText('3')).toHaveClass('text-danger');
   });
-  it('keeps a long label on one line', () => {
-    render(<StatTile label="Pending confirmation" value={0} />);
-    expect(screen.getByText('Pending confirmation')).toHaveClass('whitespace-nowrap', 'truncate');
+  // Redesign (20 Dec 2026): a long label is shown in full, wrapping to a
+  // second line, and every label keeps two lines of room so the figures in
+  // a row of tiles stay level.
+  it('shows a long label in full, with room for two lines', () => {
+    render(<StatTile label="Revision activity (7d)" value={0} />);
+    const label = screen.getByText('Revision activity (7d)');
+    expect(label).not.toHaveClass('truncate');
+    expect(label).not.toHaveClass('whitespace-nowrap');
+    expect(label.parentElement).toHaveClass('min-h-8');
   });
 });

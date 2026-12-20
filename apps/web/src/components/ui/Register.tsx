@@ -84,8 +84,11 @@ export function RegisterRow({
       <button type="button" onClick={onOpen} className="flex-1 min-w-0 flex items-center gap-4 pr-4 py-2 text-left hover:bg-base-700/50 transition-colors">
         <CodeBadge code={code} label={codeLabel} tone={tone} codeClass={codeClass} />
         <span className="flex-1 min-w-0">
-          <span className="block font-mono text-xs font-semibold text-ink-300 whitespace-nowrap overflow-hidden" title={number}>{middleEllipsis(number)}</span>
-          <span className="block text-sm text-ink-100 truncate" title={title}>{title}</span>
+          {/* The whole number and title, never cut: a long number wraps at
+              its hyphens and a long title wraps, so a phone row grows taller
+              rather than hiding the part that tells two drawings apart. */}
+          <span className="block font-mono text-xs font-semibold text-ink-300 break-words">{number}</span>
+          <span className="block text-sm text-ink-100 leading-snug break-words">{title}</span>
         </span>
         {meta && (meta.top || meta.bottom) && (
           <span className="shrink-0 text-right text-xs tabular-nums">
