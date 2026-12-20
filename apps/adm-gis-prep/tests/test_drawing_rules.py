@@ -164,7 +164,7 @@ def test_dwg_converter_timeout_and_launch_failure_surface_as_runtime_error(monke
     # a converter timeout or an executable that will not start must reach them as RuntimeError too.
     import subprocess
 
-    from m4adm import adapters
+    from m4adm.adapters import dwg as adapters
 
     dwg = tmp_path / "a.dwg"
     dwg.write_bytes(b"AC1027")
