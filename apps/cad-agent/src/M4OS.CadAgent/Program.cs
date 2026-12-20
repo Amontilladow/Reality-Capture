@@ -93,6 +93,8 @@ public static class Program
             qcTool = new { path = config.QcToolPath, exists = File.Exists(config.QcToolPath), sha256 = File.Exists(config.QcToolPath) ? Hashing.Sha256File(config.QcToolPath) : null },
             checks = HealthCheck.Run(config, paths, install, new WindowsSystemProbe()),
             paused = File.Exists(paths.PauseFlag),
+            privacyPolicy = Path.Combine(AppContext.BaseDirectory, "PRIVACY.txt"),
+            endUserAgreement = Path.Combine(AppContext.BaseDirectory, "EULA.txt"),
         };
         Console.WriteLine(JsonSerializer.Serialize(report, AgentConfig.Json));
         return install is not null && File.Exists(config.QcToolPath) ? 0 : 3;

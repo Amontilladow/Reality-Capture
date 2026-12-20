@@ -1,0 +1,38 @@
+M4OS CAD AGENT - END USER AGREEMENT (INTERNAL USE)
+Version 1.0, 20 December 2026. Draft for review by M4 Contracting's legal adviser.
+
+Publisher: M4 Contracting S.A.R.L. ("M4").
+
+1. Licence. M4 grants you a personal, non-transferable, non-sublicensable, non-exclusive, limited licence to
+   install and use the M4OS CAD Agent ("the Agent") on one company workstation approved by M4, solely for M4
+   business, while you are an M4 employee or authorised contractor. The Agent has no trial or evaluation mode.
+
+2. Your AutoCAD licence. The Agent uses the Autodesk AutoCAD software installed on the workstation under your own
+   commercial Autodesk licence and is subject to Autodesk's terms for that software. Do not use the Agent with an
+   education licence, a shared or borrowed Autodesk account, or any credentials you are not authorised to use.
+   The Agent does not grant, extend or replace any Autodesk licence.
+
+3. Official QC tool. The Agent loads the official ADM/DRM QC tool unchanged. You must not modify, decompile or
+   redistribute that tool, and you may use it only as its owner permits.
+
+4. Restrictions. Do not copy, modify, reverse engineer, rent, lend or redistribute the Agent; do not use it to
+   process drawings for third parties outside M4's projects; do not attempt to bypass its security controls.
+
+5. Data. The Agent processes M4 project drawings and reports operational data as described in the M4OS CAD Agent
+   Privacy Policy (PRIVACY.txt, installed with the Agent). It does not capture screenshots, activity, application
+   usage, window titles, or keyboard or mouse input.
+
+6. Updates and revocation. M4 may update the Agent or revoke a workstation at any time; the Agent then stops.
+
+7. No warranty. The Agent is provided "as is". The official QC result and its review decide compliance; the Agent
+   only runs the official tool and preserves its report.
+
+8. Limitation of liability. To the extent permitted by law, M4 is not liable for indirect or consequential loss
+   arising from use of the Agent.
+
+9. Third-party components. The Agent includes Microsoft .NET runtime components (MIT licence). No component
+   licensed under GPL or LGPL terms is included.
+
+10. Governing law. The laws of the Emirate of Abu Dhabi and the federal laws of the United Arab Emirates.
+
+By installing or using the Agent you accept this agreement.

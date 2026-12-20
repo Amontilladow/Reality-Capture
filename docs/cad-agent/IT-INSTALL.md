@@ -16,6 +16,11 @@ to `api.m4os.com` and to Cloudflare R2 (`*.r2.cloudflarestorage.com`).
 
 ## Install and enroll (as the employee, not as administrator)
 
+The employee should read the end-user agreement (`installer/EULA.txt`) and privacy policy (`installer/PRIVACY.txt`)
+first. The interactive installer shows the agreement and requires acceptance; a silent install by IT accepts it on
+the employee's behalf, so give them the text beforehand. Both files are installed next to the program, and
+`M4OS.CadAgent.exe health` prints their paths.
+
 ```powershell
 .\Install-CadAgent.ps1 -Setup .\M4OS-CadAgent-Setup-0.1.0.exe -Code K7Q2-9MXA-4TRB-H3ZP -QcTool "C:\M4OS\QC\DRM_CPDQC_V2.3.fas"
 ```

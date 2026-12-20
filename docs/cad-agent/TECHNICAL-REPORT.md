@@ -80,6 +80,19 @@ App Store, but each point was checked:
 | Documentation | README, IT-INSTALL, TROUBLESHOOTING, SECURITY, pilot README. |
 | Autodesk discretion | Noted. |
 
+### Licensing rules provided (20 Dec 2026)
+
+| Rule | Status |
+|---|---|
+| Publisher licensing and copy protection | Access is controlled by M4OS: single-use enrollment code, DPAPI device token, revocation. No copy protection beyond that is needed for an internal tool. |
+| Immediate usability after install | Install and enrollment run in one step; the agent starts immediately and at every sign-in. No activation key. |
+| End-user agreement | `apps/cad-agent/installer/EULA.txt`, shown by the installer with required acceptance and installed with the program. Draft for M4's legal review. |
+| Privacy policy | `apps/cad-agent/installer/PRIVACY.txt`, installed with the program, path shown by `health`; summary on the CAD workstations page; full detail in SECURITY.md. |
+| Trials, payment, entitlement | Not applicable: internal, unpaid, no trial mode. |
+| Licence grant style | EULA grants a personal, non-transferable, non-sublicensable, non-exclusive licence for one approved workstation. |
+| No copyleft contamination | Shipped components: .NET 8 runtime (MIT), System.Security.Cryptography.ProtectedData (MIT). Test-only: xUnit (Apache-2.0), Microsoft.NET.Test.Sdk (MIT). Installer built with Inno Setup (its own permissive licence). No GPL or LGPL code. Nothing is linked into AutoCAD; the agent runs AutoCAD's own console as a separate process. |
+| Data and permissions | No confidential data beyond the job drawing, no password discovery; the only secret is the agent's own device token. |
+
 Open point: these criteria do not themselves state that background automation under named-user subscriptions
 is permitted. The feasibility report's licensing questions (section 7.4) remain the reference if Autodesk asks.
 

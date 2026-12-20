@@ -26,10 +26,14 @@ RestartApplications=no
 UninstallDisplayName=M4OS CAD Agent
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
+; The employee accepts the end-user agreement before installing (silent installs by IT accept it on their behalf with /SUPPRESSMSGBOXES).
+LicenseFile=EULA.txt
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "..\poc\*"; DestDir: "{app}\poc"; Flags: ignoreversion
+Source: "EULA.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "PRIVACY.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "M4OS CAD Agent"; ValueData: """{app}\M4OS.CadAgent.exe"" run"; Flags: uninsdeletevalue
