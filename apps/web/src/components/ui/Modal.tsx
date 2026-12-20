@@ -9,9 +9,11 @@ import { useDialog } from '../../lib/use-dialog';
 // screen, and it follows the light/dark theme tokens. Escape, focus and
 // scroll handling come from useDialog.
 export function Modal({
-  open, onClose, title, children, wide,
+  open, onClose, title, children, wide, eyebrow,
 }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean;
+  /** A short gold label above the title ("Drawing", "RFI"), naming the kind of record. */
+  eyebrow?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -26,10 +28,13 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`dialog-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[92dvh] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-t-2xl sm:rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
+        className={`dialog-in relative w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[92dvh] sm:max-h-[min(85dvh,calc(100dvh-3rem))] rounded-t-card sm:rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none`}
       >
-        <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10">
-          <h3 id={titleId} className="text-base font-semibold min-w-0 truncate">{title}</h3>
+        <div className="flex items-center justify-between gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4 shrink-0 border-b border-ink-100/10 bg-base-900/40">
+          <div className="min-w-0">
+            {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
+            <h3 id={titleId} className="font-display text-base font-bold tracking-tight min-w-0 truncate">{title}</h3>
+          </div>
           <button
             type="button"
             onClick={onClose}

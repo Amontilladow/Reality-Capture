@@ -20,6 +20,7 @@ describe('self-hosted fonts', () => {
     }
     expect(existsSync(path.resolve(__dirname, 'assets/fonts/OFL-Manrope.txt'))).toBe(true);
     expect(existsSync(path.resolve(__dirname, 'assets/fonts/OFL-Inter.txt'))).toBe(true);
+    expect(existsSync(path.resolve(__dirname, 'assets/fonts/OFL-NotoSansArabic.txt'))).toBe(true);
   });
 
   it('keeps the family names the tailwind tokens expect, and Inter out of the main stylesheet', () => {
