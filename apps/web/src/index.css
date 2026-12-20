@@ -285,7 +285,7 @@
     --ua-knockout: rgb(var(--rc-base-950));
   }
   /* Reading measure: running text never exceeds 75 characters a line.
-     Outfit's "0" (what ch measures) is wider than its average glyph, so
+     Inter's "0" (what ch measures) is wider than its average glyph, so
      --rc-measure (48ch) lands at about 75 real characters. */
   p, dd, blockquote, figcaption {
     max-width: var(--rc-measure);
@@ -316,6 +316,15 @@
   /* Display heads break evenly instead of leaving a one-word last line. */
   h1, h2, h3 {
     text-wrap: balance;
+  }
+  /* Page and section titles use the display face (Orbitron), which echoes
+     the wide M4OS wordmark; everything else stays in Inter. Text people
+     write themselves (rich-text content) keeps the text face. */
+  h1, h2 {
+    @apply font-display;
+  }
+  .rte-content h1, .rte-content h2 {
+    @apply font-sans;
   }
   /* Running text avoids a one-word last line. */
   p {

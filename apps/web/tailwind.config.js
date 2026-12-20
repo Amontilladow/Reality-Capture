@@ -81,11 +81,11 @@ export default {
         },
       },
       fontFamily: {
-        // "Outfit" stands in for the requested "Grift" (38-lineart, paid,
-        // no free/CDN license): a free geometric sans in the same rounded,
-        // circular-dot family. Swap this one token for the real Grift
-        // files via @font-face if/when a license is purchased.
-        sans: ['"Outfit"', 'system-ui', 'sans-serif'],
+        // Inter for text and interface, Orbitron for display (page and
+        // section titles, KPI numbers); both fall back to Noto Sans Arabic for
+        // Arabic, which neither covers. Self-hosted in src/fonts.css.
+        sans: ['"Inter"', '"Noto Sans Arabic"', 'system-ui', 'sans-serif'],
+        display: ['"Orbitron"', '"Noto Sans Arabic"', '"Inter"', 'system-ui', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       // Type scale: a 16px body stepping up by about 1.25 and rounded to the
