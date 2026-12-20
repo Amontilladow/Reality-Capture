@@ -2,7 +2,9 @@ import { AnimatedButton } from '../components/ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../store/confirm.store';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
+import { useAuthStore } from '../store/auth.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { StatusBadge } from '../components/ui/Badge';
@@ -21,6 +23,7 @@ import {
   type GisConvertSettings, type GisPrepJob, type GisPrepJobStatus, type GisPrepProfile, type GisPrepSettings,
 } from '../lib/gis-prep.api';
 import { Listbox } from '../components/ui/Listbox';
+import { CadQcPanel } from '../components/gis/CadQcPanel';
 
 // GIS Preparation (apps/adm-gis-prep as a built-in module). Every result is a
 // PRELIMINARY check: nothing on this page may say a drawing is ADM/DRM
@@ -36,6 +39,9 @@ const STATUS_LABEL: Record<GisPrepJobStatus, string> = {
   BLOCKED: 'Blocked', FAILED: 'Failed',
 };
 const ACTIVE: GisPrepJobStatus[] = ['QUEUED', 'RUNNING'];
+// The CAD step (DWG + official ADM QC) takes the prepared DXF drawings of a finished run.
+const hasPreparedDxf = (job: GisPrepJob) => job.outputs.some(o => /^output\/[^/]+\.dxf$/i.test(o.path));
+const gisFinished = (job: GisPrepJob) => !ACTIVE.includes(job.status) && job.status !== 'FAILED';
 
 const CRS_OPTIONS = [
   { value: '', label: 'Unknown (do not guess)' },
@@ -158,6 +164,8 @@ function buildSettings(f: FormState): GisPrepSettings | GisConvertSettings {
 }
 
 export default function GisPrepPage() {
+  // Workstation administration is for company administrators (the API enforces it; this only hides the link).
+  const canManageCad = useAuthStore((st) => (COMPANY_ROLE_WEIGHT[st.user?.companyRole as keyof typeof COMPANY_ROLE_WEIGHT] ?? 0) >= COMPANY_ROLE_WEIGHT.company_admin);
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => (projectId ? withoutDrawingSpecific(loadSavedForm(formKey(projectId), INITIAL, NEVER_RESTORE)) : INITIAL));
@@ -230,12 +238,15 @@ export default function GisPrepPage() {
         title="GIS preparation"
         subtitle="Prepare DXF/DWG drawings for ADM / DRM GIS submission and run preliminary checks."
         actions={
-          <button
-            className="btn-secondary"
-            onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
-          >
-            {selecting ? 'Cancel' : 'Select'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {canManageCad && <Link className="btn-ghost" to={`/projects/${projectId}/cad-workstations`}>CAD workstations</Link>}
+            <button
+              className="btn-secondary"
+              onClick={() => { setSelecting((s) => !s); setSelectedIds(new Set()); }}
+            >
+              {selecting ? 'Cancel' : 'Select'}
+            </button>
+          </div>
         }
       />
       <div className="p-4 sm:p-6 space-y-4">
@@ -605,6 +616,7 @@ function JobDetail({ projectId, jobId, onRerun }: { projectId: string; jobId: st
           {findings.length > 300 && <p className="text-xs text-ink-500 mt-2">Showing 300 of {findings.length}; the full list is in qc_report.html.</p>}
         </div>
       )}
+      <CadQcPanel projectId={projectId} gisJobId={job.id} gisFinished={gisFinished(job)} hasPreparedDxf={hasPreparedDxf(job)} />
     </div>
   );
 }
@@ -702,6 +714,7 @@ function ConversionDetail({ projectId, job, onRerun }: { projectId: string; job:
           </ul>
         </div>
       )}
+      <CadQcPanel projectId={projectId} gisJobId={job.id} gisFinished={gisFinished(job)} hasPreparedDxf={hasPreparedDxf(job)} />
     </div>
   );
 }
