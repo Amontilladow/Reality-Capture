@@ -14,6 +14,9 @@ import {
 // CAD workstation administration: who can run the automated DWG conversion and official ADM QC, whether each
 // workstation is online, what it is doing, the job queue, failed jobs, and revocation. Register rows, one
 // primary action, figures as a strip (docs: m4os-test/design-standard.md).
+// Rolling pre-release published by the "CAD Agent (Windows)" workflow on every change to the agent on main.
+const CAD_AGENT_INSTALLER_URL = 'https://github.com/Amontilladow/Reality-Capture/releases/download/cad-agent-latest/M4OS-CadAgent-Setup.exe';
+
 const JOB_TONE: Record<CadJobStatus, StatusTone> = {
   WAITING: 'neutral', CLAIMED: 'neutral', CONVERTING: 'progress', RUNNING_QC: 'progress', UPLOADING: 'progress',
   COMPLETED: 'success', REVIEW_REQUIRED: 'warning', FAILED: 'critical', CANCELLED: 'neutral',
@@ -79,21 +82,30 @@ export default function CadWorkstationsPage() {
         </div>
 
         <section className="panel p-4 space-y-2" aria-label="Add a workstation">
-          <div className="text-sm font-medium text-ink-100">Add a workstation</div>
-          <p className="text-xs text-ink-500">
-            Creates a single-use code, valid 24 hours. Use it only on a company workstation with its own commercial AutoCAD licence
-            and the approved official QC tool. The code is shown once.
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="text-sm font-medium text-ink-100 mr-auto">Add a workstation</div>
+            <a className="btn-secondary !px-4 !py-2" href={CAD_AGENT_INSTALLER_URL} rel="noopener noreferrer">Download installer (Windows)</a>
+          </div>
+          <ol className="list-decimal pl-4 text-xs text-ink-300 space-y-2">
+            <li>Use a company Windows computer with its own commercial AutoCAD 2018 or later, and copy the official
+              QC tool to it (for example C:\M4OS\QC\DRM_CPDQC_V2.3.fas). Nothing else needs installing.</li>
+            <li>Create an enrollment code below. It works once and expires after 24 hours.</li>
+            <li>On that computer, signed in as the employee who uses it, download the installer and run it. No administrator
+              rights are needed. If Windows shows &quot;Windows protected your PC&quot;, choose More info, then Run anyway.</li>
+            <li>Accept the agreement, enter the code, and choose the QC tool file. The computer then shows below as Online.</li>
+          </ol>
           <div className="flex flex-wrap gap-2">
             <input className="field-input text-sm !py-2 w-64 max-w-full" placeholder="Label (e.g. Moe's workstation)" value={label} onChange={e => setLabel(e.target.value)} />
             <button className="btn-primary" disabled={newCode.isPending} onClick={() => newCode.mutate()}>{newCode.isPending ? 'Creating…' : 'Create enrollment code'}</button>
           </div>
           {code?.code && (
             <div className="space-y-2 text-xs">
-              <div className="text-ink-300">Code (expires {new Date(code.expiresAt).toLocaleString()}):</div>
+              <div className="text-ink-300">Enrollment code, expires {new Date(code.expiresAt).toLocaleString()}. It is shown only once:</div>
               <div className="font-mono text-lg text-ink-100 select-all">{code.code}</div>
-              <div className="text-ink-300">On the workstation, signed in as the employee who uses it (PowerShell):</div>
-              <pre className="font-mono text-ink-100 whitespace-pre-wrap break-all panel p-2 select-all">{`.\\Install-CadAgent.ps1 -Setup .\\M4OS-CadAgent-Setup.exe -Code ${code.code} -QcTool "C:\\M4OS\\QC\\DRM_CPDQC_V2.3.fas"`}</pre>
+              <details>
+                <summary className="cursor-pointer text-ink-500">For IT: silent install from PowerShell</summary>
+                <pre className="font-mono text-ink-100 whitespace-pre-wrap break-all panel p-2 mt-2 select-all">{`.\\M4OS-CadAgent-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /CODE=${code.code} "/QCTOOL=C:\\M4OS\\QC\\DRM_CPDQC_V2.3.fas"`}</pre>
+              </details>
             </div>
           )}
         </section>

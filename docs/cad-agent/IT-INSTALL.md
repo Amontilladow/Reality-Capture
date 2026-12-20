@@ -8,13 +8,22 @@
    Do not edit, rename or redistribute it.
 3. A company administrator has created an enrollment code in M4OS: GIS preparation > CAD workstations >
    Create enrollment code. It is single-use and valid for 24 hours.
-4. The installer `M4OS-CadAgent-Setup-<version>.exe` comes from the "CAD Agent (Windows)" GitHub Actions run
-   (artifact `m4os-cad-agent-installer`). Check its SHA-256 against the run's log.
+4. The installer is the "Download installer (Windows)" button on the CAD workstations page, which points to
+   https://github.com/Amontilladow/Reality-Capture/releases/download/cad-agent-latest/M4OS-CadAgent-Setup.exe
+   (no sign-in). The release notes give its SHA-256. It is self-contained: no .NET or other runtime to install.
+   It is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC": choose More info > Run anyway.
 
 No administrator rights are needed and no firewall port is opened: the agent only makes outbound HTTPS calls
 to `api.m4os.com` and to Cloudflare R2 (`*.r2.cloudflarestorage.com`).
 
 ## Install and enroll (as the employee, not as administrator)
+
+Simplest way: run `M4OS-CadAgent-Setup.exe`, accept the agreement, enter the enrollment code, choose the QC tool
+file and finish. Setup enrolls the workstation, starts the agent and adds it to start at sign-in. If enrollment
+fails (wrong, used or expired code, or no internet), setup says so; create a new code and run it again.
+
+Silent install for IT (same result, no wizard):
+`M4OS-CadAgent-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /CODE=<CODE> "/QCTOOL=C:\M4OS\QC\DRM_CPDQC_V2.3.fas"`
 
 The employee should read the end-user agreement (`installer/EULA.txt`) and privacy policy (`installer/PRIVACY.txt`)
 first. The interactive installer shows the agreement and requires acceptance; a silent install by IT accepts it on
