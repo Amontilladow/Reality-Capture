@@ -199,7 +199,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end gap-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Drawing No.</p>
-                  <p className="mt-2 font-mono text-base sm:text-xl font-semibold text-ink-100 break-all">{drawing.drawingNumber}</p>
+                  <p className="mt-2 font-mono text-base sm:text-xl font-semibold text-ink-100 break-words">{drawing.drawingNumber}</p>
                 </div>
                 <div className="flex items-stretch gap-2 shrink-0">
                   <div className="rounded-lg border border-ink-100/10 bg-base-900/60 px-4 py-2 min-w-24">
