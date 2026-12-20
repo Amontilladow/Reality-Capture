@@ -9,9 +9,10 @@ import { Pagination } from '../../components/ui/Pagination';
 import { usePage } from '../../lib/hooks/use-page';
 import { TransmittalFormModal } from '../../components/transmittals/TransmittalFormModal';
 import { TransmittalDetailModal } from '../../components/transmittals/TransmittalDetailModal';
-import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals } from '../../lib/api/transmittals.api';
+import { listTransmittals, getTransmittalSummary, bulkDeleteTransmittals, type TransmittalListItem } from '../../lib/api/transmittals.api';
 import { getProject } from '../../lib/api/projects.api';
-import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { DataGrid, type DataGridColumn } from '../../components/ui/DataGrid';
 import {
   TRANSMITTAL_STATUSES, TRANSMITTAL_STATUS_LABELS, TRANSMITTAL_STATUS_BADGE_CLASS,
   TRANSMITTAL_PURPOSE_LABELS, formatDate,
@@ -63,7 +64,18 @@ export default function TransmittalsPage() {
   if (!projectId) return null;
 
   const transmittalRows = transmittalsQuery.data?.data ?? [];
-  const allSelected = transmittalRows.length > 0 && selectedIds.size === transmittalRows.length;
+
+  const transmittalColumns: DataGridColumn<TransmittalListItem>[] = [
+    { id: 'number', header: 'Number', size: 170, hideable: false, value: (t) => t.transmittalNumber, className: 'font-mono text-xs font-semibold text-ink-100 whitespace-nowrap text-ellipsis' },
+    { id: 'subject', header: 'Subject', size: 320, minSize: 160, hideable: false, value: (t) => t.subject, className: 'text-ink-100' },
+    { id: 'recipient', header: 'Recipient', size: 220, value: (t) => `${t.recipientName ?? ''}${t.recipientCompany ? ` (${t.recipientCompany})` : ''}`, className: 'text-ink-300' },
+    { id: 'purpose', header: 'Purpose', size: 150, value: (t) => TRANSMITTAL_PURPOSE_LABELS[t.purpose], className: 'text-ink-300' },
+    {
+      id: 'status', header: 'Status', size: 140, value: (t) => TRANSMITTAL_STATUS_LABELS[t.status],
+      cell: (t) => <span className={`badge ${TRANSMITTAL_STATUS_BADGE_CLASS[t.status]}`}>{TRANSMITTAL_STATUS_LABELS[t.status]}</span>,
+    },
+    { id: 'sent', header: 'Sent', size: 140, value: (t) => t.sentDate?.slice(0, 10), cell: (t) => <span className="text-ink-300">{formatDate(t.sentDate)}</span> },
+  ];
 
   return (
     <>
@@ -119,70 +131,26 @@ export default function TransmittalsPage() {
         )}
 
         {(transmittalsQuery.data?.data.length ?? 0) > 0 && (
-          <>
-          <div className="md:hidden">
-            <RegisterList label="Transmittals">
-              {transmittalRows.map((t) => (
-                <RegisterRow
-                  key={t.id}
-                  code={shortStatusCode(TRANSMITTAL_STATUS_LABELS[t.status])} codeLabel={TRANSMITTAL_STATUS_LABELS[t.status]} codeClass={TRANSMITTAL_STATUS_BADGE_CLASS[t.status]}
-                  number={t.transmittalNumber ?? '—'} title={t.subject}
-                  meta={{ top: registerDate(t.sentDate) || undefined, bottom: t.recipientCompany ?? t.recipientName ?? undefined }}
-                  onOpen={() => setSelectedId(t.id)}
-                  selection={{ checked: selectedIds.has(t.id), label: `Select ${t.transmittalNumber ?? t.subject}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(t.id)) next.delete(t.id); else next.add(t.id); return next; }) }}
-                />
-              ))}
-            </RegisterList>
-          </div>
-          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                  <th className="px-4 py-2 font-medium w-8">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={() => setSelectedIds(allSelected ? new Set() : new Set(transmittalRows.map((t) => t.id)))}
-                    />
-                  </th>
-                  <th className="px-4 py-2 font-medium">Number</th>
-                  <th className="px-4 py-2 font-medium">Subject</th>
-                  <th className="px-4 py-2 font-medium">Recipient</th>
-                  <th className="px-4 py-2 font-medium">Purpose</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                  <th className="px-4 py-2 font-medium">Sent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transmittalRows.map((t) => (
-                  <tr
-                    key={t.id}
-                    onClick={() => setSelectedId(t.id)}
-                    className="border-b border-base-700/60 last:border-0 hover:bg-base-700 cursor-pointer"
-                  >
-                    <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(t.id)}
-                        onChange={() => setSelectedIds((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(t.id)) next.delete(t.id); else next.add(t.id);
-                          return next;
-                        })}
-                      />
-                    </td>
-                    <td className="px-4 py-2 font-mono text-xs text-ink-500">{t.transmittalNumber ?? '—'}</td>
-                    <td className="px-4 py-2">{t.subject}</td>
-                    <td className="px-4 py-2 text-ink-300">{t.recipientName}{t.recipientCompany ? ` (${t.recipientCompany})` : ''}</td>
-                    <td className="px-4 py-2 text-ink-300">{TRANSMITTAL_PURPOSE_LABELS[t.purpose]}</td>
-                    <td className="px-4 py-2"><span className={`badge ${TRANSMITTAL_STATUS_BADGE_CLASS[t.status]}`}>{TRANSMITTAL_STATUS_LABELS[t.status]}</span></td>
-                    <td className="px-4 py-2 text-ink-300">{formatDate(t.sentDate)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </>
+          <DataGrid<TransmittalListItem>
+            id="transmittals"
+            label="Transmittals"
+            rows={transmittalRows}
+            getRowId={(t) => t.id}
+            onRowClick={(t) => setSelectedId(t.id)}
+            selection={{ selectedIds, onChange: setSelectedIds }}
+            exportFileName={`${projectQuery.data?.code ?? projectQuery.data?.name ?? 'project'}-transmittals`}
+            searchPlaceholder="Search number, subject, recipient…"
+            columns={transmittalColumns}
+            mobileRow={(t, { selected: checked, toggle }) => (
+              <RegisterRow
+                code={shortStatusCode(TRANSMITTAL_STATUS_LABELS[t.status])} codeLabel={TRANSMITTAL_STATUS_LABELS[t.status]} codeClass={TRANSMITTAL_STATUS_BADGE_CLASS[t.status]}
+                number={t.transmittalNumber ?? '—'} title={t.subject}
+                meta={{ top: registerDate(t.sentDate) || undefined, bottom: t.recipientCompany ?? t.recipientName ?? undefined }}
+                onOpen={() => setSelectedId(t.id)}
+                selection={{ checked, label: `Select ${t.transmittalNumber ?? t.subject}`, onToggle: toggle }}
+              />
+            )}
+          />
         )}
         {transmittalsQuery.data?.meta && (
           <div className="mt-4">

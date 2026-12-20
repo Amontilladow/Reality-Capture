@@ -17,16 +17,19 @@ export function middleEllipsis(text: string, max = 30): string {
 
 /** The short code a register shows for a status. "Code B – Approved with
  * comments" → "B"; a short word stays whole ("Open", "Closed"); a longer
- * label becomes its initials ("Under review" → "UR", "Revise and
- * resubmit" → "RR"). The full label always goes with it for screen readers
- * and on hover. */
+ * word becomes its first three letters ("Answered" → "ANS", "Submitted" →
+ * "SUB"); a longer label becomes its initials ("Under review" → "UR",
+ * "Revise and resubmit" → "RR"). The full label always goes with it for
+ * screen readers and on hover. Kept to a few letters so the badge column is
+ * the same width on every phone row and the titles line up (a full
+ * "Answered" squeezed titles until words broke mid-word, 20 Dec 2026). */
 export function shortStatusCode(label: string): string {
   const m = /^Code\s+(\w+)/i.exec(label);
   if (m) return m[1].toUpperCase();
   const clean = label.trim();
-  if (clean.length <= 8 && !/\s/.test(clean)) return clean;
+  if (clean.length <= 6 && !/\s/.test(clean)) return clean;
   const words = clean.split(/[\s/–-]+/).filter((w) => w && !/^(and|or|as|the|of|to|for)$/i.test(w));
-  if (words.length < 2) return clean.slice(0, 4);
+  if (words.length < 2) return clean.slice(0, 3).toUpperCase();
   return words.slice(0, 3).map((w) => w[0].toUpperCase()).join('');
 }
 
@@ -45,7 +48,7 @@ export function registerDate(iso: string | null | undefined): string {
 export function CodeBadge({ code, label, tone, codeClass }: { code: string; label: string; tone?: StatusTone; codeClass?: string }) {
   const color = codeClass ?? TONE_CLASS[tone ?? 'neutral'];
   return (
-    <span title={label} className={`inline-flex items-center justify-center shrink-0 min-w-8 h-8 px-2 rounded-lg text-xs font-semibold tabular-nums ${color}`}>
+    <span title={label} className={`inline-flex items-center justify-center shrink-0 min-w-16 h-8 px-2 rounded-lg text-xs font-semibold tabular-nums ${color}`}>
       <span aria-hidden="true">{code}</span>
       <span className="sr-only">{label}</span>
     </span>
@@ -91,9 +94,11 @@ export function RegisterRow({
           <span className="block text-sm text-ink-100 leading-snug break-words">{title}</span>
         </span>
         {meta && (meta.top || meta.bottom) && (
-          <span className="shrink-0 text-right text-xs tabular-nums">
-            {meta.top && <span className="block text-ink-300 whitespace-nowrap">{meta.top}</span>}
-            {meta.bottom && <span className="block text-ink-500 whitespace-nowrap">{meta.bottom}</span>}
+          // Capped, so a long company or discipline name is cut short
+          // rather than squeezing the title into one word per line.
+          <span className="shrink-0 max-w-32 text-right text-xs tabular-nums">
+            {meta.top && <span className="block text-ink-300 truncate" title={meta.top}>{meta.top}</span>}
+            {meta.bottom && <span className="block text-ink-500 truncate" title={meta.bottom}>{meta.bottom}</span>}
           </span>
         )}
       </button>
