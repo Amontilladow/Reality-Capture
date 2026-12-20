@@ -70,7 +70,7 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
   );
 
   return (
-    <Modal open={open} onClose={onClose} title="Correct drawing details">
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Correct drawing details">
       <div className="space-y-4">
         <p className="text-xs text-ink-500">
           Fix a mistake the extractor made -- this changes the register entry itself, not just this revision's pending review.

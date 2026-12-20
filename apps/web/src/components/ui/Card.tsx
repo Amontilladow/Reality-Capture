@@ -25,7 +25,7 @@ export function Card({
     <div className={`panel ${tickFrame ? 'tick-frame' : ''} ${className}`}>
       {(title || actions) && (
         <div className="flex items-center justify-between gap-4 px-6 pt-4 pb-4 border-b border-base-600">
-          {title && <h3 className="text-sm font-semibold truncate">{title}</h3>}
+          {title && <h3 className="font-display text-sm font-bold tracking-tight truncate">{title}</h3>}
           {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
         </div>
       )}

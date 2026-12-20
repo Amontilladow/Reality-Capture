@@ -30,7 +30,7 @@ export function MyWorkspacePanel({ projectId, hour12 }: { projectId?: string; ho
   return (
     <section className="panel overflow-hidden" aria-labelledby="workspace-title">
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
-        <h2 id="workspace-title" className="text-base font-semibold text-ink-100">My workspace</h2>
+        <h2 id="workspace-title" className="text-base font-bold text-ink-100">My workspace</h2>
         <Link to={tasksHref} className="text-xs font-medium text-blueprint hover:text-blueprint-hover">All my tasks</Link>
       </div>
       <div role="tablist" aria-label="My workspace" className="chip-row px-6 pb-4">

@@ -256,7 +256,7 @@ export default function GisPrepPage() {
         </div>
 
         <div className="panel tick-frame p-4 space-y-4">
-          <div className="text-sm font-medium text-ink-100">New job</div>
+          <h2 className="font-display text-base font-bold tracking-tight text-ink-100">New job</h2>
           <div className="flex flex-wrap gap-4 text-xs text-ink-300">
             {([['convert', 'Convert architectural floor plan → DRM BDMS draft'], ['prepare', 'Check an existing GIS drawing']] as const).map(([m, label]) => (
               <label key={m} className="flex items-center gap-2 font-medium">
@@ -312,7 +312,8 @@ export default function GisPrepPage() {
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="field-label border-t border-ink-100/10 pt-4">Location and building</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
             {fields.map(([key, label, placeholder]) => (
               <label key={key} className="text-xs text-ink-500 space-y-2">
                 <span>{label}</span>
@@ -325,8 +326,9 @@ export default function GisPrepPage() {
               </label>
             ))}
           </div>
+          {form.mode === 'convert' && <div className="field-label border-t border-ink-100/10 pt-4">Building facts, unit and title block</div>}
           {form.mode === 'convert' && (
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end">
               {[...FACT_FIELDS, ...UNIT_FIELDS, ...TITLE_FIELDS].map(([key, label, placeholder]) => (
                 <label key={key} className="text-xs text-ink-500 space-y-2">
                   <span>{label}</span>
@@ -350,7 +352,8 @@ export default function GisPrepPage() {
               <datalist id="unit-usage-types">{UNIT_USAGE_TYPES.map(t => <option key={t} value={t} />)}</datalist>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="field-label border-t border-ink-100/10 pt-4">Drawing setup</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
             {form.mode === 'prepare' && <label className="text-xs text-ink-500 space-y-2">
               <span>Source coordinate system</span>
               <Listbox aria-label="Source CRS" className="field-input text-xs !py-2" value={form.sourceCrs} onChange={e => setForm(f => ({ ...f, sourceCrs: e.target.value }))}>

@@ -78,7 +78,7 @@ export function CaptureLightbox({
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6">
       <div className="dialog-backdrop-in absolute inset-0 bg-base-950/80 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Capture" tabIndex={-1} className="dialog-in relative w-full max-w-3xl max-h-[calc(100dvh-2rem)] sm:max-h-[min(90dvh,calc(100dvh-3rem))] rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Capture" tabIndex={-1} className="dialog-in relative w-full max-w-3xl max-h-[calc(100dvh-2rem)] sm:max-h-[min(90dvh,calc(100dvh-3rem))] rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl overflow-hidden flex flex-col focus:outline-none">
         <div className="flex items-start justify-between gap-4 px-4 py-4 border-b border-base-600 shrink-0">
           <div className="min-w-0 flex-1">
           {editingTitle ? (

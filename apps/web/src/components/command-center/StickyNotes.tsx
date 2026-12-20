@@ -160,7 +160,7 @@ export function StickyNotes() {
     <section className="panel p-6 space-y-4" aria-label="Sticky notes">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-ink-100">Sticky notes</h2>
+          <h2 className="text-lg font-bold text-ink-100">Sticky notes</h2>
           <p className="text-xs text-ink-500">{notes.length === 0 ? 'Jot something down.' : `${notes.length} open ${notes.length === 1 ? 'note' : 'notes'}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

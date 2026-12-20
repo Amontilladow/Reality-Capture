@@ -43,7 +43,7 @@ export function BulkStatusDialog({
   const label = WORKFLOW_STATUS_LABELS[status];
 
   return (
-    <Modal open onClose={onClose} title={`Set status to ${label}`}>
+    <Modal open onClose={onClose} eyebrow="Site Drawing Hub" title={`Set status to ${label}`}>
       <div className="space-y-4">
         {preview.isLoading && <p className="text-sm text-ink-500">Checking each selected drawing…</p>}
         {preview.isError && <p className="field-error">{apiErrorMessage(preview.error)}</p>}

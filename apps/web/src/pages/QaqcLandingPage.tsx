@@ -64,7 +64,7 @@ export default function QaqcLandingPage() {
                 className="panel tick-frame p-6 text-left hover:border-blueprint/50 transition-colors"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-base font-semibold">{QAQC_RECORD_TYPE_SHORT_LABELS[recordType]}</h3>
+                  <h3 className="text-base font-bold">{QAQC_RECORD_TYPE_SHORT_LABELS[recordType]}</h3>
                   {/* Red only when something is open (user test 19 Dec 2026: "0 open" in alarm red). */}
                   <span className={`badge ${Number(open) > 0 ? 'bg-danger/15 text-danger' : 'bg-base-700 text-ink-500'}`}>{open} open</span>
                 </div>
