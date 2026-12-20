@@ -215,17 +215,17 @@ function PackageCard({
           <PackageCodeBadge pkg={pkg} />
           <span className="flex-1 min-w-0">
             <span className="flex items-center gap-2 min-w-0">
-              <span className="text-sm font-semibold text-ink-100 truncate" title={pkg.name}>{pkg.name}</span>
+              <span className="text-sm font-semibold text-ink-100 break-words min-w-0">{pkg.name}</span>
               {pkg.categoryName && <span className="shrink-0"><StatusBadge tone="info" label={pkg.categoryName} /></span>}
             </span>
             <span className="flex items-center gap-2 text-xs text-ink-500 min-w-0 whitespace-nowrap overflow-hidden">
               <span className="shrink-0">{countLabel}</span>
               {pkg.disciplines.length > 0 && <span className="shrink-0">{pkg.disciplines.join(', ')}</span>}
-              {pkg.uploadedAt && <span className="truncate">Uploaded {formatDate(pkg.uploadedAt)}{pkg.uploadedByName ? ` by ${pkg.uploadedByName}` : ''}</span>}
+              {pkg.uploadedAt && <span className="break-words">Uploaded {formatDate(pkg.uploadedAt)}{pkg.uploadedByName ? ` by ${pkg.uploadedByName}` : ''}</span>}
               {pkg.batchStatus && pkg.batchStatus !== 'COMPLETED' && <span className="shrink-0">Import {pkg.batchStatus.toLowerCase()}</span>}
             </span>
             {emptyPackageReason(pkg) && <span className="block text-xs text-ink-300" data-testid="empty-package-reason">{emptyPackageReason(pkg)}</span>}
-            {pkg.overallStatus === 'MIXED' && breakdown && <span className="block text-xs text-ink-300 truncate" data-testid="status-breakdown">{breakdown}</span>}
+            {pkg.overallStatus === 'MIXED' && breakdown && <span className="block text-xs text-ink-300 break-words" data-testid="status-breakdown">{breakdown}</span>}
           </span>
           <span aria-hidden="true" className={`text-ink-500 text-xs shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
         </button>
