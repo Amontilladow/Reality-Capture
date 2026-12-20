@@ -64,3 +64,35 @@ jobs:
           path: |
             apps/cad-agent/dist/*.exe
             apps/cad-agent/installer/*.ps1
+
+  # On main, publish the installer as the "cad-agent-latest" pre-release, so the CAD workstations page in M4OS can
+  # link to one fixed download address (no GitHub sign-in, no zip).
+  publish:
+    needs: build-test-package
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: m4os-cad-agent-installer
+          path: installer
+      - name: Publish the pre-release cad-agent-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          src=$(ls installer/dist/M4OS-CadAgent-Setup-*.exe 2>/dev/null || ls installer/M4OS-CadAgent-Setup-*.exe)
+          cp "$src" M4OS-CadAgent-Setup.exe
+          sha=$(sha256sum M4OS-CadAgent-Setup.exe | cut -d' ' -f1)
+          notes="M4OS CAD Agent installer for Windows. Run it as the employee who uses the workstation (no administrator rights needed) and enter the enrollment code from M4OS > CAD workstations. SHA-256: ${sha}. Built from ${GITHUB_SHA::7}."
+          if gh release view cad-agent-latest >/dev/null 2>&1; then
+            gh release upload cad-agent-latest M4OS-CadAgent-Setup.exe --clobber
+            gh release edit cad-agent-latest --notes "$notes"
+          else
+            gh release create cad-agent-latest M4OS-CadAgent-Setup.exe --prerelease --target "$GITHUB_SHA" \
+              --title "M4OS CAD Agent - Windows installer" --notes "$notes"
+          fi
+          echo "Installer SHA-256: ${sha}" >> "$GITHUB_STEP_SUMMARY"
