@@ -6,10 +6,12 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../../common/http/ok-response';
+import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
 @RequireFeature('workforce')
+@WorkforceSuperAdminOnly()
 @Controller('workforce/productivity')
 export class ProductivityController {
   constructor(private readonly svc: ProductivityService) {}

@@ -8,6 +8,7 @@ import { RequireFeature } from '../../../common/decorators/require-feature.decor
 import { Public } from '../../../common/decorators/public.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../../common/http/ok-response';
+import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
@@ -19,6 +20,7 @@ export class CalendarIntegrationController {
     private readonly config: ConfigService,
   ) {}
 
+  @WorkforceSuperAdminOnly()
   @Get('authorize-url')
   @ApiOperation({ summary: 'Get the Google OAuth consent URL to connect the current user\'s calendar' })
   async getAuthorizeUrl(@CurrentUser() u: AuthenticatedUser) {
@@ -60,12 +62,14 @@ export class CalendarIntegrationController {
     }
   }
 
+  @WorkforceSuperAdminOnly()
   @Get('status')
   @ApiOperation({ summary: 'Whether the current user has connected Google Calendar' })
   async getStatus(@CurrentUser() u: AuthenticatedUser) {
     return ok(await this.svc.getStatus(u.companyId, u.id));
   }
 
+  @WorkforceSuperAdminOnly()
   @Delete()
   @ApiOperation({ summary: 'Disconnect the current user\'s Google Calendar' })
   async disconnect(@CurrentUser() u: AuthenticatedUser) {
@@ -73,6 +77,7 @@ export class CalendarIntegrationController {
     return ok({ disconnected: true });
   }
 
+  @WorkforceSuperAdminOnly()
   @Get('events/today')
   @ApiOperation({ summary: 'The current user\'s calendar events for today (live read, not persisted into activities)' })
   async getTodayEvents(@CurrentUser() u: AuthenticatedUser) {

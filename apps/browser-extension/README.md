@@ -1,5 +1,10 @@
 # Workforce Intelligence browser extension (MVP)
 
+> **Superseded (Dec 2026).** This developer MVP is not what M4OS ships. Workforce capture now comes from the
+> Windows Workforce Agent in `apps/workforce-agent`, enrolled per PC with a code from M4OS > Workforce > Capture PCs
+> (see `docs/workforce-agent-api.md`). The session-based routes this extension calls are super admin only, so it no
+> longer works for employees.
+
 A plain Manifest V3 browser extension (no bundler, no build step, no
 store publishing) that reports the **domain** of the browser's active tab
 to EngineeringOS's Workforce Intelligence API. It exists to close the one

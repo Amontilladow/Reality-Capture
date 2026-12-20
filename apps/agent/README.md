@@ -1,5 +1,10 @@
 # Workforce Intelligence: Desktop Agent (MVP)
 
+> **Superseded (Dec 2026).** This developer MVP is not what M4OS ships. Workforce capture now comes from the
+> Windows Workforce Agent in `apps/workforce-agent`, enrolled per PC with a code from M4OS > Workforce > Capture PCs
+> (see `docs/workforce-agent-api.md`). The session-based routes this agent calls are super admin only, so it no
+> longer works for employees.
+
 A plain Node.js background process (not Electron) that reports active
 application / idle time to EngineeringOS's Workforce Intelligence API, and
 optionally captures periodic screenshots and/or the active window's title

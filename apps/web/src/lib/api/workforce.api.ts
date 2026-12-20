@@ -3,7 +3,7 @@ import type {
   Activity, ProductivityScore, WorkforcePrivacySettings, WorkforceTeamMember, WorkforceReportingLine,
   WorkforceScreenshotView, MonitoringLevel, ApplicationRegistryEntry, ProductivityClassification,
   WorkforceShiftPreference, WorkforceShiftAssignment, WorkforceAbsence, AbsenceType,
-  WorkforceCalendarStatus, CalendarEventSummary,
+  WorkforceCalendarStatus, CalendarEventSummary, WorkforceDeviceListItem, WorkforceEnrollmentCode,
 } from '@engineeringos/types';
 
 export interface ActivitySummary {
@@ -52,6 +52,7 @@ export function updateWorkforcePrivacySettings(dto: {
   windowTitleEnabled?: boolean;
   retentionDays?: number;
   selfViewEnabled?: boolean;
+  screenshotIntervalMinutes?: number;
 }) {
   return apiPatch<WorkforcePrivacySettings>('/workforce/privacy-settings', dto);
 }
@@ -218,4 +219,21 @@ export function disconnectGoogleCalendar() {
 
 export function getTodayCalendarEvents() {
   return apiGet<CalendarEventSummary[]>('/workforce/calendar-integration/google-calendar/events/today');
+}
+
+// ── Capture PCs (Windows Workforce Agent). Super admin only, enforced server-side. ──────────────────────
+// Screenshots and activity come only from the agent installed on each Windows PC; the website never captures.
+
+export function listWorkforceDevices() {
+  return apiGet<WorkforceDeviceListItem[]>('/workforce/devices');
+}
+
+/** A single-use code (7 days) that enrolls one PC for one employee. Shown once. */
+export function createWorkforceEnrollmentCode(userId: string) {
+  return apiPost<WorkforceEnrollmentCode>('/workforce/devices/enrollment-codes', { userId });
+}
+
+/** Removes a PC: its agent stops capturing on its next call. */
+export function revokeWorkforceDevice(deviceId: string) {
+  return apiDelete<unknown>(`/workforce/devices/${deviceId}`);
 }
