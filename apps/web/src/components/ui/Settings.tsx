@@ -32,7 +32,7 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="grid gap-4 py-6 first:pt-0 last:pb-0 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
+    <section className="grid items-start gap-4 py-6 first:pt-0 last:pb-0 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8">
       <div className="min-w-0">
         <h2 className="font-display text-base font-bold tracking-tight text-ink-100">{title}</h2>
         {description && <div className="text-sm text-ink-500 mt-2 leading-relaxed">{description}</div>}
