@@ -86,7 +86,7 @@ App Store, but each point was checked:
 |---|---|
 | Publisher licensing and copy protection | Access is controlled by M4OS: single-use enrollment code, DPAPI device token, revocation. No copy protection beyond that is needed for an internal tool. |
 | Immediate usability after install | Install and enrollment run in one step; the agent starts immediately and at every sign-in. No activation key. |
-| End-user agreement | `apps/cad-agent/installer/EULA.txt`, shown by the installer with required acceptance and installed with the program. Draft for M4's legal review. |
+| End-user agreement | `apps/cad-agent/installer/EULA.txt`, shown by the installer with required acceptance and installed with the program. Legal approval confirmed by M4 on 20 Dec 2026. |
 | Privacy policy | `apps/cad-agent/installer/PRIVACY.txt`, installed with the program, path shown by `health`; summary on the CAD workstations page; full detail in SECURITY.md. |
 | Trials, payment, entitlement | Not applicable: internal, unpaid, no trial mode. |
 | Licence grant style | EULA grants a personal, non-transferable, non-sublicensable, non-exclusive licence for one approved workstation. |
@@ -98,5 +98,5 @@ is permitted. The feasibility report's licensing questions (section 7.4) remain 
 
 ## 3. Release
 
-Migration 129 is released alone (ceiling 129; 127 and 128 held in `HELD_MIGRATION_NUMBERS`). The feature stays
-inactive until `CAD_AGENT_ENABLED=true` is set on the API service and a workstation is enrolled.
+Merged to main as #349 and deployed on 20 Dec 2026: migration 129 applied in production alone (127 and 128 still
+held), `CAD_AGENT_ENABLED=true` set on the API service. Jobs run once the first workstation is enrolled.
