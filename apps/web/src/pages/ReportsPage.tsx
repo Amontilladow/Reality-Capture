@@ -313,7 +313,7 @@ export default function ReportsPage() {
 
               <DashCard
                 title="Snag close-out"
-                aside={<span className="text-4xl font-light tabular-nums text-ink-100">{snagPct}%</span>}
+                aside={<span className="text-4xl font-display font-bold tabular-nums text-ink-100">{snagPct}%</span>}
               >
                 <p className="text-xs text-ink-500 -mt-2">of snag items fixed or verified</p>
                 <div className="mt-auto pt-6">
@@ -331,7 +331,7 @@ export default function ReportsPage() {
               <DashCard
                 tone="noir"
                 title="Still open"
-                aside={<span className="text-4xl font-light tabular-nums text-on-noir">{openIssues.length}</span>}
+                aside={<span className="text-4xl font-display font-bold tabular-nums text-on-noir">{openIssues.length}</span>}
                 className="xl:row-span-2"
                 to={`/projects/${projectId}/issues`}
                 openLabel="Go to Issues"

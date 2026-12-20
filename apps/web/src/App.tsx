@@ -139,7 +139,7 @@ export default function App() {
   // skipped for anonymous visitors on public marketing pages (see
   // lib/session-bootstrap.ts); every other route behaves exactly as before.
   useSessionBootstrap();
-  // IBM Plex Mono loads on demand, only on application routes (lib/useAppFonts.ts).
+  // Inter loads on demand, only on application routes (lib/useAppFonts.ts).
   useAppFonts();
   // Core Web Vitals monitoring (production only), skipped on anonymous public marketing pages.
   useWebVitalsGate();

@@ -29,12 +29,12 @@ export function PageHeader({
       <div className="min-w-0 shrink">
         {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
         {eyebrow && (
-          <div className="text-xs font-medium text-ink-500 mb-0 truncate">{eyebrow}</div>
+          <div className="text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-500 mb-0 truncate">{eyebrow}</div>
         )}
         {/* On a phone the title wraps (one scale step smaller) rather than
             truncating to "Rep..." beside the actions; the actions drop to
             their own row underneath. */}
-        <h1 className="text-xl md:text-2xl font-normal tracking-tight break-words md:truncate">{title}</h1>
+        <h1 className="text-xl md:text-2xl font-display font-bold tracking-tight break-words md:truncate">{title}</h1>
         {subtitle && <p className="text-xs text-ink-500 mt-0 md:truncate">{subtitle}</p>}
       </div>
       {actions && (

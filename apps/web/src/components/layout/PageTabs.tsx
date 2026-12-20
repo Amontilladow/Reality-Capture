@@ -15,7 +15,7 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
           to={t.to}
           end
           className={({ isActive }) =>
-            `inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors ${isActive ? 'bg-ink-100/10 text-ink-100' : 'text-ink-500 hover:text-ink-100'}`}
+            `inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${isActive ? 'bg-blueprint/10 text-ink-100 ring-1 ring-inset ring-blueprint/50' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
         >
           {t.label}
           {t.badge ? <span className="rounded-full bg-blueprint/20 px-2 text-xs tabular-nums text-ink-100">{t.badge}</span> : null}
@@ -60,7 +60,7 @@ export function FilterTabs<T extends string>({ label, value, onChange, tabs }: {
           role="tab"
           aria-selected={t.value === value}
           onClick={() => onChange(t.value)}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors ${t.value === value ? 'bg-ink-100/10 text-ink-100' : 'text-ink-500 hover:text-ink-100'}`}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${t.value === value ? 'bg-blueprint/10 text-ink-100 ring-1 ring-inset ring-blueprint/50' : 'text-ink-500 hover:text-ink-100 hover:bg-ink-100/5'}`}
         >
           {t.label}
           {t.count !== undefined && <span className="tabular-nums text-ink-500">{t.count}</span>}

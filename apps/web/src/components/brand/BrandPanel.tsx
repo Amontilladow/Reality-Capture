@@ -1,101 +1,60 @@
-import { useThemeStore } from '../../store/theme.store';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { Wordmark } from '../ui/LogoMark';
+import { LogoMark, Wordmark } from '../ui/LogoMark';
 
-// The brand visual shared by the auth screens and the public landing page:
-// a real project photo behind the mark, darkened at top and bottom (where
-// the chips sit) so every existing white-text element keeps the same
-// contrast it always had, with floating capability chips in the dashboard
-// theme. The photo itself follows the site's own light/dark toggle (not a
-// separate "panel theme") -- reality-capture-hero-dark.webp at night,
-// reality-capture-hero-light.webp by day; same crop, same treatment,
-// different time of day, so the panel never feels like a different mode
-// of its own.
+// The brand visual beside the sign-in forms (Direction 1, "Futuristic Modern
+// Bold"). Real M4 project renders at dusk under a Deep Navy wash, the gold
+// and silver emblem with the M4OS wordmark, the Reality Capture by M4OS
+// module identity, and three short lines on what the platform connects.
+// It stays in the dark palette (.force-dark) in both themes: it is a
+// photograph, and the emblem is drawn for a dark ground.
 //
-// The mark itself is the one real logo file (logo-mark.png, same asset the
-// header nav uses) -- not a second, separately-coloured rendering of it.
-// An earlier pass ran the bare ribbon shape through a WebGL "liquid glass"
-// shader here, dropping the tile and the red horizon stripe and recolouring
-// it; next to the header it read as two different logos, so that's gone.
-//
-// Layout: the chip stack, the centered mark/wordmark, and the bottom card
-// are stacked as ordinary flex children (top / flex-1 center / bottom),
-// not independently absolutely-positioned layers pinned to the panel's
-// corners. That's what actually stops them from ever overlapping -- the
-// previous version positioned the center block with no awareness of how
-// tall it rendered, so it collided with the chips or the card any time the
-// panel wasn't exactly the one height that was eyeballed during review.
+// Layout: the emblem block and the capability list are ordinary flex
+// children (top / flex-1 / bottom), never absolutely positioned against the
+// panel's corners, so they cannot overlap at any panel height.
+const LINES = [
+  { title: 'Drawings and revisions', body: 'One register for every sheet, with its approval status' },
+  { title: 'Issues, RFIs and snags', body: 'Raised against the drawing or location they relate to' },
+  { title: 'Reality Capture', body: '360° photos pinned to building, level and room' },
+];
+
 export function BrandPanel({ className = '', showThemeToggle = true }: { className?: string; showThemeToggle?: boolean }) {
-  const theme = useThemeStore((s) => s.theme);
-  const backgroundImage = theme === 'light' ? '/branding/reality-capture-hero-light.webp' : '/branding/reality-capture-hero-dark.webp';
-
   return (
-    <div className={`relative rounded-[2.5rem] overflow-hidden bg-black ${className}`}>
-      <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${backgroundImage})` }} />
-      {/* Same role a solid black field used to play: keeps every chip and
-          the wordmark at their original contrast regardless of which photo
-          (or which part of it) sits underneath. Darkest at top and bottom,
-          where the chips actually are; the middle band (behind the mark
-          and wordmark) is left lighter on purpose so the photo still reads
-          as a real place, not just a tinted backdrop. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/55 to-black/85" />
+    <div className={`force-dark relative isolate rounded-card overflow-hidden border border-ink-100/10 bg-base-950 ${className}`}>
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: 'url(/branding/reality-capture-hero-dark.webp)' }} />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-base-950/90 via-base-950/70 to-base-950" />
+      <div aria-hidden="true" className="gold-rule absolute inset-x-0 bottom-0" />
 
-      {/* Theme toggle in the panel's top-right corner, on a light disc. */}
+      {/* Theme toggle in the panel's top-right corner, above the content layer. */}
       {showThemeToggle && (
-        <div className="absolute z-10 top-5 right-5 w-14 h-14 rounded-full bg-base-950 flex items-center justify-center">
+        <div className="absolute z-10 top-6 right-6 w-12 h-12 rounded-full border border-ink-100/15 bg-base-900/80 flex items-center justify-center">
           <ThemeToggle tooltip={false} />
         </div>
       )}
 
-      <div className="relative h-full flex flex-col px-8 py-8 lg:py-10">
-        {/* Stacked chips, top left: a sun card over a noir one. They only show
-            where the panel is wide and tall enough (lg and up, 760px of height
-            or more); on a phone or a short window they'd crowd the mark. */}
-        <div aria-hidden="true" className="hidden lg:block [@media(max-height:759px)]:!hidden">
-          <div className="relative w-64 rounded-2xl bg-sun text-noir px-4 py-4">
-            <div className="flex items-start justify-between gap-4">
-              <span className="text-sm font-medium">360° site captures</span>
-              <span className="w-2 h-2 rounded-full bg-noir mt-2" />
-            </div>
-            <span className="block text-xs mt-2">Pinned to building, level and room</span>
+      <div className="relative h-full flex flex-col p-8 lg:p-12">
+        <div className="flex-1 min-h-0 flex flex-col justify-center gap-6">
+          <LogoMark className="w-24 h-24" alt="M4OS emblem" />
+          <div>
+            <Wordmark className="text-5xl text-ink-100" />
+            <p className="mt-4 text-sm font-semibold text-ink-300">Reality Capture by <Wordmark /></p>
           </div>
-          <div className="ml-8 -mt-2 w-60 rounded-b-2xl bg-noir text-on-noir px-4 pt-4 pb-4 flex items-center justify-between">
-            <span className="text-xs text-on-noir/80">Linked to BIM elements</span>
-            <span className="w-2 h-2 rounded-full bg-sun" />
-          </div>
-        </div>
-
-        {/* The real logo mark, wordmark and tagline, centered in whatever
-            room is left between the chips and the card. */}
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2">
-          <img
-            src="/logo-mark.png"
-            alt="Reality Capture logo"
-            className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl shadow-lg shadow-black/50"
-          />
-          <p className="mt-2 text-2xl sm:text-3xl tracking-[0.3em] text-white">
-            <span className="font-light">REALITY</span> <span className="font-semibold">CAPTURE</span>
+          <p className="max-w-sm text-2xl font-display font-bold tracking-tight leading-snug text-ink-100">
+            The engineering operations platform for construction companies.
           </p>
-          <p className="text-sm tracking-wide text-white/70">by <Wordmark /></p>
-          <p className="mt-2 text-sm text-white/60">Capture / Analyze / Automate / Single source of truth</p>
         </div>
 
-        {/* Hatched strip and a white card, bottom left. */}
-        <div aria-hidden="true" className="hidden lg:flex [@media(max-height:759px)]:!hidden items-end gap-4">
-          <div className="w-64 rounded-2xl bg-base-800 text-ink-100 px-4 py-4">
-            <div className="flex items-start justify-between gap-4">
-              <span className="text-sm font-medium">Issues, RFIs and snags</span>
-              <span className="w-2 h-2 rounded-full bg-sun mt-2" />
-            </div>
-            <span className="block text-xs text-ink-300 mt-2">Tracked against what was actually built</span>
-            <div className="flex gap-2 mt-4">
-              {['Capture', 'Analyze', 'Automate'].map((t) => (
-                <span key={t} className="badge bg-base-700 text-ink-300">{t}</span>
-              ))}
-            </div>
-          </div>
-          <div className="flex-1 h-16 rounded-2xl dash-stripes-light" />
-        </div>
+        <ul className="hidden lg:grid gap-4 [@media(max-height:719px)]:!hidden" aria-label="What M4OS connects">
+          {LINES.map((l) => (
+            <li key={l.title} className="flex items-start gap-4 border-t border-ink-100/10 pt-4">
+              <span aria-hidden="true" className="mt-2 w-1.5 h-1.5 rounded-full bg-gold shrink-0" />
+              <span>
+                <span className="block text-sm font-bold text-ink-100">{l.title}</span>
+                <span className="block text-xs text-ink-500">{l.body}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 text-eyebrow font-bold uppercase tracking-[0.2em] text-ink-500">Build smarter. Operate better.</p>
       </div>
     </div>
   );

@@ -54,7 +54,7 @@ export default function SharePage({ embedded = false }: { embedded?: boolean } =
         {!embedded && (
           <Link to="/" className="flex items-center gap-2 justify-center">
             <LogoMark className="w-9 h-9" />
-            <Wordmark className="font-semibold tracking-tight text-ink-100" />
+            <Wordmark className="text-lg text-ink-100" />
           </Link>
         )}
         <div className="text-center">

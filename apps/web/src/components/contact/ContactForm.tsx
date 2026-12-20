@@ -114,8 +114,8 @@ export function ContactSection() {
   return (
     <section id="contact" aria-labelledby="contact-h" className="panel p-6 sm:p-8 grid gap-8 lg:grid-cols-5 scroll-mt-6">
       <div className="lg:col-span-2">
-        <p className="text-xs uppercase tracking-widest text-signal">Contact us</p>
-        <h2 id="contact-h" className="text-3xl font-light tracking-tight mt-2">Talk to the M4OS team</h2>
+        <p className="eyebrow">Contact us</p>
+        <h2 id="contact-h" className="text-3xl font-bold tracking-tight mt-2">Talk to the M4OS team</h2>
         <p className="text-sm text-ink-300 leading-relaxed mt-4 max-w-md">Ask about the platform, pricing or a demo for your company. Email us directly or send the form and we will reply by email, phone or WhatsApp.</p>
         <div className="mt-6"><ContactEmails /></div>
       </div>

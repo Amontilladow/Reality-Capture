@@ -198,6 +198,7 @@ export default function SiteDrawingHubPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: projectQuery.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: 'Site drawings' }]}
         title="Site drawings"
+        subtitle="Register, import and verify the project's drawings and their approval status"
         actions={
           // One primary action; the rest sit under More (user test 19 Dec
           // 2026: five buttons filled half a phone screen).
@@ -387,7 +388,7 @@ export default function SiteDrawingHubPage() {
                             })}
                           />
                         </td>
-                        <td className="px-4 py-2 font-mono text-xs text-ink-500 whitespace-nowrap">{d.drawingNumber}</td>
+                        <td className="px-4 py-2 font-mono text-xs font-semibold text-ink-100 whitespace-nowrap">{d.drawingNumber}</td>
                         <td className="px-4 py-2 max-w-xs">
                           <div className="text-ink-100 truncate">{d.drawingTitle}</div>
                           {d.buildingOrZone && <div className="text-xs text-ink-500 truncate">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
@@ -395,7 +396,7 @@ export default function SiteDrawingHubPage() {
                         <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.discipline ?? '—'}</td>
                         <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.originator ?? '—'}</td>
                         <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.responsibleSubcontractor ?? '—'}</td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
+                        <td className="px-4 py-2 font-mono font-semibold text-ink-100 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
                         <td className="px-4 py-2">
                           <div className="flex items-center gap-2">
                             <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
