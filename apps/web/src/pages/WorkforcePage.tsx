@@ -17,6 +17,7 @@ import {
   setMyShiftPreference, getMyShiftPreferences, assignShift, getMyShifts, getCompanyShifts,
   getMyAbsences, listCompanyAbsences, decideAbsence,
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
+  listWorkforceDevices,
 } from '../lib/api/workforce.api';
 import { listProjects } from '../lib/api/projects.api';
 import { listUsers } from '../lib/api/users.api';
@@ -29,6 +30,8 @@ import {
 import { Listbox } from '../components/ui/Listbox';
 import { Tabs, TabPanel, type TabItem } from '../components/ui/Tabs';
 import { StatTile } from '../components/ui/StatTile';
+import { WorkforceDevicesAdmin } from '../components/workforce/WorkforceDevicesAdmin';
+import { deviceState } from '../components/workforce/device-state';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -72,12 +75,14 @@ function safeNumber(n: unknown): number | undefined {
   return Number.isFinite(v) ? v : undefined;
 }
 
-type WorkforceTab = 'activity' | 'schedule' | 'admin' | 'admin-apps' | 'admin-shifts';
+type WorkforceTab = 'activity' | 'schedule' | 'devices' | 'admin' | 'admin-apps' | 'admin-shifts';
 
 export default function WorkforcePage() {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
-  const isCompanyAdmin = currentUser?.companyRole === 'company_admin' || currentUser?.companyRole === 'super_admin';
+  // Workforce is super admin only (the route, the menu and every API call). The flag keeps the admin tabs
+  // honest if the page is ever rendered for anyone else: the API would refuse them anyway.
+  const isCompanyAdmin = currentUser?.companyRole === 'super_admin';
 
   const [attributingId, setAttributingId] = useState<string | null>(null);
   // null = viewing your own activity. Set to a team member's userId to
@@ -116,6 +121,8 @@ export default function WorkforcePage() {
     queryFn: () => getMyProductivityScore({ from, to }, selectedUserId ?? undefined),
   });
   const privacyQuery = useQuery({ queryKey: ['workforce', 'privacy-settings'], queryFn: getWorkforcePrivacySettings });
+  const devicesQuery = useQuery({ queryKey: ['workforce', 'devices'], queryFn: listWorkforceDevices, enabled: isCompanyAdmin });
+  const enrolledPcs = (devicesQuery.data ?? []).filter((d) => deviceState(d) !== 'removed').length;
   const projectsQuery = useQuery({ queryKey: ['projects', 'all'], queryFn: () => listProjects({ perPage: 100 }) });
 
   const attributeMutation = useMutation({
@@ -135,10 +142,11 @@ export default function WorkforcePage() {
   // (POST /workforce/activities/:activityId/attribute is caller-scoped
   // server-side): never shown while viewing a team member's data.
   const tabs: TabItem[] = [
-    { key: 'activity', label: 'My activity' },
+    { key: 'activity', label: 'Activity' },
     { key: 'schedule', label: 'My schedule' },
     // Team admin was one long page; it is three tabs now (user test 19 Dec 2026).
     ...(isCompanyAdmin ? [
+      { key: 'devices', label: 'Capture PCs' },
       { key: 'admin', label: 'Monitoring & people' },
       { key: 'admin-apps', label: 'Apps & reports' },
       { key: 'admin-shifts', label: 'Shifts & absences' },
@@ -157,6 +165,15 @@ export default function WorkforcePage() {
         <Tabs items={tabs} active={tab} onChange={(key) => setTab(key as WorkforceTab)} />
 
         <TabPanel tabKey="activity" active={tab}><div className="space-y-8">
+        {isCompanyAdmin && devicesQuery.isSuccess && enrolledPcs === 0 && (
+          <div className="panel tick-frame p-4 flex flex-wrap items-center gap-4" role="status">
+            <p className="text-sm text-ink-300 mr-auto">
+              No PC is enrolled yet, so no activity or screenshots can be recorded. They come only from the M4OS Workforce Agent on
+              each employee&apos;s Windows PC, not from using the website.
+            </p>
+            <button className="btn-primary" onClick={() => setTab('devices')}>Add a PC</button>
+          </div>
+        )}
         {teamQuery.data && teamQuery.data.length > 0 && (
           <section className="space-y-2">
             <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Team</h2>
@@ -186,8 +203,8 @@ export default function WorkforcePage() {
             <span className="text-ink-300">{privacyQuery.data.selfViewEnabled ? 'enabled' : 'disabled'}</span>. Screenshots{' '}
             <span className="text-ink-300">{privacyQuery.data.screenshotEnabled ? 'enabled' : 'not used'}</span>.{' '}
             {isSelf
-              ? 'This page shows only your own activity.'
-              : `You’re viewing ${selectedMember?.name ?? 'a team member'}’s activity as their manager or company leadership.`}
+              ? 'You are viewing your own activity. Choose a person above to see theirs.'
+              : `You’re viewing ${selectedMember?.name ?? 'a team member'}’s activity. Only the super admin can see this page.`}
           </p>
         )}
 
@@ -354,6 +371,9 @@ export default function WorkforcePage() {
 
         {isCompanyAdmin && (
           <>
+          <TabPanel tabKey="devices" active={tab}><div className="space-y-8">
+            <WorkforceDevicesAdmin />
+          </div></TabPanel>
           <TabPanel tabKey="admin" active={tab}><div className="space-y-8">
             <PrivacySettingsAdmin />
             <ReportingLinesAdmin />
@@ -695,6 +715,19 @@ function PrivacySettingsAdmin() {
                 {settings.screenshotEnabled ? 'On for this company.' : 'Off for this company.'} Confirm your company’s employee-monitoring disclosure requirements before turning this on.
               </span>
             </span>
+          </label>
+
+          <label className="block space-y-2">
+            <div className="text-xs text-ink-500 font-medium">Screenshot every</div>
+            <Listbox aria-label="Screenshot interval"
+              className="field-input"
+              value={String(settings.screenshotIntervalMinutes ?? 30)}
+              disabled={updateMutation.isPending || !settings.screenshotEnabled}
+              onChange={(e) => updateMutation.mutate({ screenshotIntervalMinutes: Number(e.target.value) })}
+            >
+              {[10, 15, 30, 60, 90, 120].map((m) => <option key={m} value={String(m)}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`}</option>)}
+            </Listbox>
+            <div className="text-xs text-ink-500">Each PC takes one screenshot of all its screens at about this interval, never while the PC is locked or idle.</div>
           </label>
 
           <label className="flex items-start gap-2">

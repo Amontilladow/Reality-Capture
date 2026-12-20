@@ -8,10 +8,12 @@ import { RequireFeature } from '../../../common/decorators/require-feature.decor
 import { Roles } from '../../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../../common/http/ok-response';
+import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
 @RequireFeature('workforce')
+@WorkforceSuperAdminOnly()
 @Controller('workforce/applications')
 export class ApplicationsController {
   constructor(private readonly svc: ApplicationsService) {}

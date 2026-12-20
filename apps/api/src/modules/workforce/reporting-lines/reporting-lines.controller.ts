@@ -7,6 +7,7 @@ import { RequireFeature } from '../../../common/decorators/require-feature.decor
 import { Roles } from '../../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../../common/http/ok-response';
+import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 
 // Assigning who-reports-to-whom is an org-structure decision, not
 // something a manager should self-serve; gated company_admin+ (unlike
@@ -16,6 +17,7 @@ import { ok } from '../../../common/http/ok-response';
 @ApiBearerAuth()
 @RequireFeature('workforce')
 @Roles('company_admin')
+@WorkforceSuperAdminOnly()
 @Controller('workforce/reporting-lines')
 export class ReportingLinesController {
   constructor(private readonly svc: ReportingLinesService) {}

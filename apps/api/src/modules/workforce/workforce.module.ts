@@ -26,6 +26,9 @@ import { CalendarIntegrationService } from './calendar-integration/calendar-inte
 import { GoogleCalendarClient } from './calendar-integration/google-calendar-client';
 import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-client';
 import { CalDavClient } from './calendar-integration/caldav-client';
+import { WorkforceAgentApiController } from './agent/workforce-agent-api.controller';
+import { WorkforceAgentService } from './agent/workforce-agent.service';
+import { WorkforceAgentAuthGuard } from './agent/workforce-agent-auth.guard';
 
 @Module({
   imports: [CryptoModule],
@@ -42,6 +45,7 @@ import { CalDavClient } from './calendar-integration/caldav-client';
     SchedulingController,
     CalendarIntegrationController,
     CalendarConnectionsController,
+    WorkforceAgentApiController,
   ],
   providers: [
     DevicesService,
@@ -58,6 +62,8 @@ import { CalDavClient } from './calendar-integration/caldav-client';
     GoogleCalendarClient,
     OutlookCalendarClient,
     CalDavClient,
+    WorkforceAgentService,
+    WorkforceAgentAuthGuard,
   ],
   exports: [ActivitiesService, ProductivityService, CalendarIntegrationService],
 })

@@ -7,6 +7,9 @@
  * ceiling is a code change that goes through review, so a migration can only run in the release that
  * explicitly raises it. Files at or below the ceiling behave exactly as before.
  *
+ * 130 = workforce_agent_enrollment (additive: one new RLS table for single-use Workforce Agent enrollment codes, two
+ * nullable columns on devices, one defaulted column on workforce_privacy_settings; nothing existing changed). Released
+ * only when the owner approves merging the workforce capture fix.
  * 129 = cad_agents (additive: four new RLS tables, two enums, three functions for the M4OS CAD Agent queue; nothing existing
  * touched; released 20 Dec 2026 on the owner's approval, "Keep on till it's live"). 127 and 128 are listed in
  * HELD_MIGRATION_NUMBERS so raising the ceiling to 129 releases 129 alone.
@@ -29,7 +32,7 @@
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 129;
+export const APPROVED_MIGRATION_CEILING = 130;
 
 /** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
  * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */
