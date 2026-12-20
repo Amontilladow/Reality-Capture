@@ -66,6 +66,6 @@ export function installMockApi(): void {
 }
 
 export const FIXTURES_USER = {
-  id: 'u-1', email: 'demo@m4os.com', companyId: 'c-1', companyRole: 'company_admin',
+  id: 'u-1', email: 'demo@m4os.com', companyId: 'c-1', companyRole: 'super_admin',
   firstName: 'Omar', lastName: 'Haddad', pendingApproval: false, onboardingCompleted: true,
 };
