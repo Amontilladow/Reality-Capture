@@ -92,10 +92,11 @@ export default {
         //    metadata (fonts-app.css, loaded on application routes only).
         //  - mono: Inter too, with tabular figures and a slashed zero (set in
         //    index.css), so drawing numbers and revisions stay one family.
-        // Arabic falls through to the system Arabic face in every stack.
-        display: ['"Manrope"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
-        sans: ['"Inter"', '"Manrope"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
-        mono: ['"Inter"', '"Manrope"', 'system-ui', 'sans-serif'],
+        // Arabic: Noto Sans Arabic (fonts.css) in every stack, right after the
+        // Latin face, so mixed English and Arabic text keeps one weight.
+        display: ['"Manrope"', '"Noto Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        sans: ['"Inter"', '"Manrope"', '"Noto Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        mono: ['"Inter"', '"Manrope"', '"Noto Sans Arabic"', 'system-ui', 'sans-serif'],
       },
       // Type scale: a 16px body stepping up by about 1.25 and rounded to the
       // 4px grid (16 / 20 / 24 / 32), with line heights of 1.4-1.5x:
