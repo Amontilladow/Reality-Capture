@@ -537,10 +537,18 @@
   .emblem > img {
     @apply block object-contain;
   }
-  /* Light theme: the emblem keeps its Deep Navy tile, as in the artwork. */
+  /* Light theme: the emblem keeps its Deep Navy tile, as in the artwork.
+     The inset sits on the image, not as padding on the tile: a percentage
+     padding is measured against the tile's parent (the whole header), which
+     blew the tile up and squeezed the emblem out of it (live, 20 Dec 2026).
+     A percentage on the image is measured against the tile itself. */
   :root[data-theme='light'] .emblem {
     @apply rounded-[28%] bg-noir;
-    padding: 6%;
+  }
+  :root[data-theme='light'] .emblem > img {
+    width: 88%;
+    height: 88%;
+    margin: 6%;
   }
   .wordmark {
     @apply font-display font-extrabold whitespace-nowrap;
