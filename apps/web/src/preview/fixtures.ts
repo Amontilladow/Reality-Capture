@@ -29,7 +29,7 @@ const drawings = [
   dwg(1, 'SGR-ATK-ARC-DWG-B01-GF-0001', 'Ground floor general arrangement plan', 'Architecture', 'Building B01', 'Ground floor', 'C03', 'APPROVED', 0),
   dwg(2, 'SGR-ATK-STR-DWG-B01-L01-0104', 'First floor slab reinforcement details', 'Structural', 'Building B01', 'Level 01', 'B02', 'UNDER_REVIEW', 1, 'Al Habtoor Steel'),
   dwg(3, 'SGR-ATK-MEP-DWG-B01-L02-0210', 'Level 02 chilled water and drainage layout', 'MEP', 'Building B01', 'Level 02', 'A01', 'APPROVED_WITH_COMMENTS', 1),
-  dwg(4, 'SGR-ATK-ARC-DWG-B02-RF-0301', 'Roof plan and waterproofing details', 'Architecture', 'Building B02', 'Roof', 'D01', 'REVISE_AND_RESUBMIT', 2),
+  dwg(4, 'SGR-ATK-ARC-DWG-B02-RF-0301', 'Roof plan and waterproofing details', 'Architecture', 'Building B02', 'Roof', 'D01', 'REVISE_RESUBMIT', 2),
   dwg(5, 'SGR-ATK-STR-DWG-B02-FD-0012', 'Pile cap and ground beam layout', 'Structural', 'Building B02', 'Foundation', 'C01', 'APPROVED', 3, 'Al Habtoor Steel'),
   dwg(6, 'SGR-ATK-ELE-DWG-B01-L03-0320', 'Level 03 lighting and small power layout', 'Electrical', 'Building B01', 'Level 03', 'B01', 'UNDER_REVIEW', 4),
   dwg(7, 'SGR-ATK-ARC-DWG-SITE-0002', 'Site arrangement and hard landscape plan', 'Architecture', 'Site', 'External', 'B04', 'APPROVED', 5, 'Green Oasis Landscaping'),
