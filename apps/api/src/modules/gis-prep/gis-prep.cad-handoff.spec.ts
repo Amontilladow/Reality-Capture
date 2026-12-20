@@ -29,7 +29,9 @@ async function mockService(toolStatus: string) {
   const zip = new JSZip();
   zip.file('qc_report.json', JSON.stringify(report));
   zip.file('output/A-F1.dxf', '0\nEOF\n');
-  global.fetch = jest.fn().mockResolvedValue(new Response(await zip.generateAsync({ type: 'nodebuffer' }), {
+  const body = await zip.generateAsync({ type: 'nodebuffer' });
+  // A fresh Response per call: a response body can only be read once.
+  global.fetch = jest.fn().mockImplementation(async () => new Response(body, {
     status: 200, headers: { 'x-m4adm-status': toolStatus },
   })) as never;
 }
