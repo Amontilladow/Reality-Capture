@@ -52,4 +52,16 @@ describe('RegisterRow', () => {
     expect(onToggle).toHaveBeenCalled();
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a long drawing number and title in full', () => {
+    const number = 'SGR-ATK-ARC-DWG-B02-RF-0301-PART-A';
+    const title = 'Roof plan and waterproofing details at the podium slab joint, sheet 2 of 3';
+    render(
+      <RegisterList label="Drawings">
+        <RegisterRow code="A" codeLabel="Code A – Approved" number={number} title={title} onOpen={() => {}} />
+      </RegisterList>,
+    );
+    expect(screen.getByText(number)).not.toHaveClass('truncate');
+    expect(screen.getByText(title)).not.toHaveClass('truncate');
+  });
 });

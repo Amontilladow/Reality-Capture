@@ -31,9 +31,12 @@ export function StatTile({
   const resolved = active ? toneClasses[tone] : { text: 'text-ink-100', dot: '' };
   return (
     <div className={`panel text-left min-w-0 ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
-      <div className="flex items-center gap-2 text-xs font-medium text-ink-500">
-        {resolved.dot && <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${resolved.dot}`} />}
-        <span className="truncate whitespace-nowrap" title={label}>{label}</span>
+      {/* A long label wraps to a second line instead of being cut ("Revision
+          activity (7d)"); every label keeps room for two lines, so the
+          figures in a row of tiles still line up. */}
+      <div className="flex items-start gap-2 min-h-8 text-xs font-medium text-ink-500">
+        {resolved.dot && <span aria-hidden="true" className="flex h-4 shrink-0 items-center"><span className={`w-1.5 h-1.5 rounded-full ${resolved.dot}`} /></span>}
+        <span className="leading-4 break-words">{label}</span>
       </div>
       <div className={`${size === 'lg' ? 'text-4xl mt-2' : 'text-2xl mt-2'} font-display font-bold tracking-tight ${resolved.text}`}>
         {n.toLocaleString()}

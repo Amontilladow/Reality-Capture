@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { SettingsLayout, SettingsSection, SettingsStatus } from '../components/ui/Settings';
 import { apiErrorMessage } from '../lib/api';
 import { listProjects } from '../lib/projects.api';
 import {
@@ -74,89 +75,100 @@ export default function SharePointIntegrationPage() {
   return (
     <>
       <PageHeader eyebrow="Admin" title="SharePoint integration" subtitle="Connect a company's SharePoint tenant and map projects to a document library for the Site Drawing Hub." />
-      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
-        <div className="panel tick-frame p-6 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-ink-100">Connection</h2>
-            <p className="text-xs text-ink-500 mt-2">
-              The tenant ID is verified with Microsoft before it's saved. There's no separate credential to enter here --
-              every customer reuses this app's own Microsoft Entra registration; a tenant admin grants it access to
-              specific SharePoint sites directly in Microsoft Entra / Graph, outside RealityCapture.
-            </p>
-          </div>
-
+      <SettingsLayout>
+        <SettingsSection
+          title="Connection"
+          description={<>
+            The tenant ID is verified with Microsoft before it's saved. There's no separate credential to enter here.
+            Every customer reuses this app's own Microsoft Entra registration; a tenant admin grants it access to
+            specific SharePoint sites directly in Microsoft Entra / Graph, outside RealityCapture.
+          </>}
+          footer={
+            <>
+              {status?.connected && status.isActive && (
+                <button onClick={() => disconnectMutation.mutate()} disabled={disconnectMutation.isPending} className="btn-ghost text-danger">
+                  {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
+                </button>
+              )}
+              <button onClick={() => connectMutation.mutate()} disabled={connectMutation.isPending || !tenantId.trim()} className="btn-primary">
+                {connectMutation.isPending ? 'Verifying…' : 'Connect'}
+              </button>
+            </>
+          }
+        >
           {statusQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
 
           {!statusQuery.isLoading && status && (
-            <div className="flex items-center justify-between rounded border border-base-700/60 px-4 py-2">
-              <div className="text-sm">
-                <span className="text-ink-100 font-medium">{status.connected ? status.tenantId : 'Not connected'}</span>
-                {status.connected && !status.isActive && <span className="text-ink-500 ml-2">(disconnected, mappings kept)</span>}
-              </div>
-              {status.connected && (
+            <SettingsStatus
+              label="Tenant"
+              value={status.connected ? status.tenantId : 'Not connected'}
+              detail={status.connected && !status.isActive ? 'Disconnected, mappings kept' : undefined}
+              badge={status.connected ? (
                 <span className={status.lastSyncError ? 'badge bg-danger/15 text-danger' : 'badge bg-ok/15 text-ok'}>
                   {status.lastSyncError ? 'Sync issue' : 'OK'}
                 </span>
-              )}
-            </div>
+              ) : undefined}
+            />
           )}
 
           {status?.connected && (
-            <div className="text-xs text-ink-500 space-y-0">
-              <p>Last successful sync: {formatTimestamp(status.lastSuccessfulSyncAt)}</p>
-              <p>Last attempted sync: {formatTimestamp(status.lastAttemptedSyncAt)}</p>
-              {status.lastSyncError && <p className="field-error">{status.lastSyncError}</p>}
-            </div>
-          )}
-
-          {status?.connected && status.isActive && (
-            <button onClick={() => disconnectMutation.mutate()} disabled={disconnectMutation.isPending} className="btn-ghost text-danger">
-              {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
-            </button>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div><dt className="text-ink-500">Last successful sync</dt><dd className="text-ink-100 mt-0">{formatTimestamp(status.lastSuccessfulSyncAt)}</dd></div>
+              <div><dt className="text-ink-500">Last attempted sync</dt><dd className="text-ink-100 mt-0">{formatTimestamp(status.lastAttemptedSyncAt)}</dd></div>
+              {status.lastSyncError && <p className="field-error sm:col-span-2">{status.lastSyncError}</p>}
+            </dl>
           )}
           {disconnectMutation.isError && <p className="field-error">{apiErrorMessage(disconnectMutation.error)}</p>}
 
-          <div className="pt-2 border-t border-base-700/60 space-y-2">
+          <div className="space-y-2">
             <label className="field-label" htmlFor="sp-tenant-id">{status?.connected ? 'Reconnect with a different tenant ID' : 'Tenant ID'}</label>
-            <div className="flex gap-2">
-              <input id="sp-tenant-id" className="field-input flex-1" value={tenantId} onChange={(e) => setTenantId(e.target.value)} placeholder="e.g. contoso.onmicrosoft.com or a tenant GUID" />
-              <button onClick={() => connectMutation.mutate()} disabled={connectMutation.isPending || !tenantId.trim()} className="btn-primary shrink-0">
-                {connectMutation.isPending ? 'Verifying…' : 'Connect'}
-              </button>
-            </div>
+            <input id="sp-tenant-id" className="field-input" value={tenantId} onChange={(e) => setTenantId(e.target.value)} placeholder="e.g. contoso.onmicrosoft.com or a tenant GUID" />
             {connectMutation.isError && <p className="field-error">{apiErrorMessage(connectMutation.error)}</p>}
           </div>
-        </div>
+        </SettingsSection>
 
-        <div className="panel tick-frame p-6 space-y-4">
+        <SettingsSection
+          title="Project site mapping"
+          description={<>
+            Map a project onto one SharePoint site and document library. The drive is checked for reachability before
+            the mapping is saved. Column overrides are optional. Without them, the drawing number and title fall back
+            to the filename, and the revision number falls back to SharePoint's own version label.
+          </>}
+          footer={selectedProjectId ? (
+            <button
+              onClick={() => mapMutation.mutate()}
+              disabled={mapMutation.isPending || !siteForm.siteId.trim() || !siteForm.driveId.trim()}
+              className="btn-primary"
+            >
+              {mapMutation.isPending ? 'Verifying…' : existingMapping ? 'Update mapping' : 'Save mapping'}
+            </button>
+          ) : undefined}
+        >
           <div>
-            <h2 className="text-sm font-semibold text-ink-100">Project site mapping</h2>
-            <p className="text-xs text-ink-500 mt-2">
-              Map a project onto one SharePoint site + document library. The drive is checked for reachability before
-              the mapping is saved. Column overrides are optional. Without them, the drawing number/title fall back
-              to the filename, and the revision number falls back to SharePoint's own version label.
-            </p>
+            <label className="field-label" htmlFor="sp-project">Project</label>
+            <Listbox id="sp-project" aria-label="Project" className="field-input" value={selectedProjectId} onChange={(e) => selectProject(e.target.value)}>
+              <option value="">Select a project…</option>
+              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Listbox>
           </div>
 
-          <Listbox aria-label="Project" className="field-input" value={selectedProjectId} onChange={(e) => selectProject(e.target.value)}>
-            <option value="">Select a project…</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </Listbox>
-
           {selectedProjectId && (
-            <div className="space-y-4 pt-2 border-t border-base-700/60">
+            <div className="space-y-4">
               {existingMapping && (
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-ok">Mapped to drive {existingMapping.driveId}.</p>
-                  <div className="flex gap-2">
-                    <button onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending} className="btn-secondary !px-2 !py-2 ">
-                      {syncMutation.isPending ? 'Syncing…' : 'Sync now'}
-                    </button>
-                    <button onClick={() => unmapMutation.mutate()} disabled={unmapMutation.isPending} className="btn-ghost !px-2 !py-2 text-danger">
-                      Unmap
-                    </button>
-                  </div>
-                </div>
+                <SettingsStatus
+                  label="Mapped drive"
+                  value={<span className="font-mono">{existingMapping.driveId}</span>}
+                  badge={
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending} className="btn-secondary !px-4 !py-2">
+                        {syncMutation.isPending ? 'Syncing…' : 'Sync now'}
+                      </button>
+                      <button onClick={() => unmapMutation.mutate()} disabled={unmapMutation.isPending} className="btn-ghost !px-4 !py-2 text-danger">
+                        Unmap
+                      </button>
+                    </div>
+                  }
+                />
               )}
               {syncMutation.isSuccess && (
                 <p className="text-xs text-ok">
@@ -168,14 +180,15 @@ export default function SharePointIntegrationPage() {
               {syncMutation.isError && <p className="field-error">{apiErrorMessage(syncMutation.error)}</p>}
               {unmapMutation.isError && <p className="field-error">{apiErrorMessage(unmapMutation.error)}</p>}
 
+              <div className="field-label border-t border-base-700/60 pt-4">Site and library</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Site ID" value={siteForm.siteId} onChange={(v) => setSiteForm((f) => ({ ...f, siteId: v }))} />
                 <Field label="Drive ID" value={siteForm.driveId} onChange={(v) => setSiteForm((f) => ({ ...f, driveId: v }))} />
                 <Field label="Folder path (optional)" value={siteForm.folderPath ?? ''} onChange={(v) => setSiteForm((f) => ({ ...f, folderPath: v }))} span2 />
               </div>
 
-              <details className="text-xs">
-                <summary className="cursor-pointer text-ink-500">Column name overrides (optional)</summary>
+              <details className="text-sm">
+                <summary className="cursor-pointer text-ink-300">Column name overrides (optional)</summary>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                   <Field label="Drawing number column" value={siteForm.drawingNumberField ?? ''} onChange={(v) => setSiteForm((f) => ({ ...f, drawingNumberField: v }))} />
                   <Field label="Drawing title column" value={siteForm.drawingTitleField ?? ''} onChange={(v) => setSiteForm((f) => ({ ...f, drawingTitleField: v }))} />
@@ -189,17 +202,10 @@ export default function SharePointIntegrationPage() {
               </details>
 
               {mapMutation.isError && <p className="field-error">{apiErrorMessage(mapMutation.error)}</p>}
-              <button
-                onClick={() => mapMutation.mutate()}
-                disabled={mapMutation.isPending || !siteForm.siteId.trim() || !siteForm.driveId.trim()}
-                className="btn-primary"
-              >
-                {mapMutation.isPending ? 'Verifying…' : existingMapping ? 'Update mapping' : 'Save mapping'}
-              </button>
             </div>
           )}
-        </div>
-      </div>
+        </SettingsSection>
+      </SettingsLayout>
     </>
   );
 }

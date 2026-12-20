@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { SettingsLayout, SettingsSection } from '../components/ui/Settings';
 import { HelpLink } from '../components/help/HelpLink';
 import { Alert } from '../components/ui/Alert';
 import { StatusBadge } from '../components/ui/Badge';
@@ -55,9 +56,9 @@ function ProviderCard({
   const connected = value !== 'not_connected';
 
   return (
-    <div className="panel tick-frame p-6 space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink-100">{name}</h2>
+    <div className="rounded-lg border border-base-700/60 bg-base-900/40 p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ink-100">{name}</h3>
         {!isLoading && <StatusBadge tone={STATUS_TONE[value]} label={STATUS_LABEL[value]} />}
       </div>
 
@@ -74,7 +75,7 @@ function ProviderCard({
       )}
 
       {!isLoading && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {!connected && (
             <button onClick={onConnect} disabled={connectPending} className="btn-primary ">
               {connectPending ? 'Connecting…' : `Connect ${name}`}
@@ -124,34 +125,35 @@ function MailboxesSection() {
   const list = accounts.data ?? [];
 
   return (
-    <div className="panel tick-frame p-6 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink-100">Your mailboxes</h2>
-        <div className="flex gap-2">
+    <SettingsSection
+      title="Your mailboxes"
+      description="Connect Microsoft 365, Gmail, Outlook.com or any IMAP mailbox, as many as you need. Only you can see your mailboxes, including administrators. Gmail uses a Google app password."
+      footer={
+        <>
           {list.length > 0 && <Link to="/mail" className="btn-secondary">Open Mail</Link>}
           <button type="button" className="btn-primary" onClick={() => setAdding(true)}>Add mailbox</button>
-        </div>
-      </div>
-      <p className="text-xs text-ink-500">
-        Connect Microsoft 365, Gmail, Outlook.com or any IMAP mailbox, as many as you need. Only you can see your mailboxes, including administrators. Gmail uses a Google app password.
-      </p>
+        </>
+      }
+    >
       {notice && <Alert tone="success" title="Done">{notice}</Alert>}
       {remove.isError && <p className="field-error">{apiErrorMessage(remove.error)}</p>}
       {accounts.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
       {!accounts.isLoading && list.length === 0 && <p className="text-sm text-ink-300">No mailbox connected yet.</p>}
-      <ul className="space-y-2">
-        {list.map((a) => (
-          <li key={a.id} className="flex items-center justify-between gap-2">
-            <span className="text-sm font-mono text-ink-100 break-all">{a.email}</span>
-            <span className="flex items-center gap-2 shrink-0">
-              <StatusBadge tone={MAILBOX_STATUS[a.status].tone} label={MAILBOX_STATUS[a.status].label} />
-              <button type="button" className="btn-ghost text-danger" disabled={remove.isPending} onClick={() => remove.mutate(a.id)}>Disconnect</button>
-            </span>
-          </li>
-        ))}
-      </ul>
+      {list.length > 0 && (
+        <ul className="divide-y divide-base-700/60 rounded-lg border border-base-700/60">
+          {list.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+              <span className="text-sm font-mono text-ink-100 break-all min-w-0">{a.email}</span>
+              <span className="flex items-center gap-2 shrink-0">
+                <StatusBadge tone={MAILBOX_STATUS[a.status].tone} label={MAILBOX_STATUS[a.status].label} />
+                <button type="button" className="btn-ghost text-danger" disabled={remove.isPending} onClick={() => remove.mutate(a.id)}>Disconnect</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <AddAccountModal open={adding} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setNotice('Mailbox connected.'); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); }} />
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -219,8 +221,9 @@ export default function EmailSettingsPage() {
         title="Email integration"
         actions={<HelpLink slug="connecting-outlook" label="How email integration works" />}
       />
-      <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
-        <p className="text-xs text-ink-500">
+      <SettingsLayout
+        intro={<div className="space-y-4">
+        <p>
           Connect your own Outlook or Gmail mailbox to send project-related email (RFIs, issues, submittals) from
           your own address, with every message recorded against the right project. We never see or store your
           email password, and access/refresh tokens are encrypted at rest and never sent to this page.
@@ -241,11 +244,16 @@ export default function EmailSettingsPage() {
             Something went wrong connecting {PROVIDER_DISPLAY_NAME[redirectOutcome.provider]}. Please try again.
           </Alert>
         )}
-
+        </div>}
+      >
         <MailboxesSection />
 
+        <SettingsSection
+          title="Project email (send-only)"
+          description="Older connections that only send project emails, such as RFIs, issues and submittals, from your own Outlook or Gmail address."
+        >
         <details className="space-y-4">
-          <summary className="cursor-pointer text-xs text-ink-500">Older send-only connections (project emails)</summary>
+          <summary className="cursor-pointer text-sm text-ink-300">Show the Outlook and Gmail connections</summary>
         <ProviderCard
           name="Microsoft Outlook"
           status={outlookStatusQuery.data}
@@ -274,7 +282,8 @@ export default function EmailSettingsPage() {
           testError={testGmailMutation.isError ? testGmailMutation.error : undefined}
         />
         </details>
-      </div>
+        </SettingsSection>
+      </SettingsLayout>
     </>
   );
 }
