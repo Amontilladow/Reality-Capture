@@ -45,10 +45,15 @@ describe('ThemeToggle', () => {
     expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument();
   });
 
-  it('shows an accessible tooltip on focus', async () => {
+  // Moe, 20 Dec 2026: the sun and moon need no words. No visible label and
+  // no tooltip on focus or hover; the name stays for screen readers.
+  it('shows no tooltip or visible label on focus or hover', async () => {
     const user = userEvent.setup();
     render(<ThemeToggle />);
     await user.tab();
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Switch to dark mode');
+    await user.hover(screen.getByRole('button', { name: 'Switch to dark mode' }));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.queryByText('Switch to dark mode')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).not.toHaveAttribute('title');
   });
 });

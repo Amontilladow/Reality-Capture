@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { useAuthStore } from '../../store/auth.store';
 import { logout as apiLogout } from '../../lib/auth.api';
+import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settleWithin';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
@@ -211,20 +212,22 @@ export function AppShell() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
+  const [signingOut, setSigningOut] = useState(false);
   async function handleLogout() {
+    // One sign-out at a time: a second tap while the first is running did
+    // nothing useful and could leave the button looking dead.
+    if (signingOut) return;
+    setSigningOut(true);
     // Stop phone/browser notifications on this device first (needs the
     // session that's about to end), so a shared device doesn't keep
     // receiving the previous person's notifications. Best-effort.
-    try {
-      await disablePush();
-    } catch {
-      // never block sign-out
-    }
-    try {
-      await apiLogout();
-    } catch {
-      // best-effort: clear local session regardless
-    }
+    //
+    // Each server step gets a few seconds at most. On a phone either one
+    // could hang for a minute or more (weak signal, a 60 s request timeout,
+    // or a token refresh waiting on a lock held by a frozen background tab),
+    // which left Sign out looking stuck. The local sign-out never waits on them.
+    await settleWithin(disablePush(), SIGN_OUT_STEP_TIMEOUT_MS);
+    await settleWithin(apiLogout(), SIGN_OUT_STEP_TIMEOUT_MS);
     clear();
     // Site Drawing Hub offline packages (brief section 9: "Clear locally
     // cached protected data when the user signs out"). Best-effort and
@@ -349,9 +352,9 @@ export function AppShell() {
               <div className="flex items-center gap-2">
                 <WithAnimatedIcon animation={aLogOut} interaction="hover-replay">
                   {(ev, icon) => (
-                    <button type="button" {...ev} onClick={chain(() => void handleLogout(), ev.onClick)} className="nav-row flex-1">
+                    <button type="button" {...ev} onClick={chain(() => void handleLogout(), ev.onClick)} disabled={signingOut} aria-busy={signingOut} className="nav-row flex-1 disabled:opacity-60">
                       <span className="nav-tile">{icon}</span>
-                      Log out
+                      {signingOut ? 'Signing out…' : 'Log out'}
                     </button>
                   )}
                 </WithAnimatedIcon>
@@ -494,7 +497,7 @@ function PhoneTabBar({ projectId, subcontractor, onMore }: { projectId?: string;
         ...(isSuperAdmin ? [{ to: 'workforce', label: 'Workforce', icon: IconGauge }] : []),
       ];
   const tabClass = (active: boolean) =>
-    `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-blueprint font-semibold' : 'text-ink-500 hover:text-ink-100'}`;
+    `flex-1 flex flex-col items-center justify-center gap-0 text-xs transition-colors ${active ? 'text-ink-100 font-semibold [&>svg]:text-[rgb(var(--rc-nav-accent))]' : 'text-ink-500 hover:text-ink-100'}`;
   return (
     <nav
       aria-label="Quick navigation"
