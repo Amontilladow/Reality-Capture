@@ -135,15 +135,14 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
   // Drawings, Site capture and Reports are one row each; the pages under
   // them are tabs at the top of the page (PageTabs; user test 19 Dec 2026).
-  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack, anim: aGrid }] },
+  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack }] },
   // Issues and Floor plans together, out of Quality (Moe, 19 Dec 2026):
   // issues are pinned on the floor plans, so they are one page with tabs.
-  { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, anim: aGrid, alsoActive: ['drawings'] }] },
+  { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, alsoActive: ['drawings'] }] },
   {
     id: 'project',
     heading: 'Quality',
-    icon: IconFlag,
-    anim: aGrid,
+    icon: IconShield,
     items: [
       { to: 'snagging', label: 'Snagging', icon: IconTag },
       { to: 'qaqc', label: 'QA/QC', icon: IconQaqc },
@@ -438,7 +437,7 @@ function ProfileName({ name, role }: { name: string; role?: string }) {
     <div className="flex flex-wrap items-center gap-x-2 min-w-0">
       <span className="max-w-full text-lg font-semibold text-ink-100 truncate">{name}</span>
       {role && (
-        <span className="shrink-0 px-2 rounded-md bg-signal text-on-signal text-eyebrow leading-5 font-semibold uppercase tracking-wider">
+        <span className="shrink-0 px-2 rounded-md bg-blueprint/15 text-blueprint ring-1 ring-inset ring-blueprint/30 text-eyebrow leading-5 font-semibold uppercase tracking-wider">
           {role}
         </span>
       )}
@@ -463,7 +462,7 @@ export function HelpCard() {
           title="Opens Help & training in a new tab"
           className="group flex items-center gap-4 shrink-0 mt-2 mb-2 p-2 pr-4 rounded-2xl border transition-colors border-ink-100/15 bg-ink-100/5 hover:bg-ink-100/10"
         >
-          <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-signal text-on-signal">{icon}</span>
+          <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-blueprint/15 text-blueprint">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink-100 truncate">Help &amp; training</span>
             <span className="block text-xs text-ink-500 truncate">Guides and videos</span>
