@@ -1,0 +1,66 @@
+name: CAD Agent (Windows)
+
+on:
+  pull_request:
+    paths:
+      - 'apps/cad-agent/**'
+      - 'apps/adm-gis-prep/fixtures/adm_qc_trial/**'
+      - '.github/workflows/cad-agent.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/cad-agent/**'
+  workflow_dispatch:
+
+concurrency:
+  group: cad-agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-package:
+    name: Build, test and package the Windows agent
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # Unit and failure-recovery tests (fake AutoCAD and fake M4OS; no Autodesk software on the runner).
+      - name: Test
+        working-directory: apps/cad-agent
+        run: dotnet test -c Release --logger "trx;LogFileName=cad-agent-tests.trx" --results-directory TestResults
+
+      - name: Publish single-file agent (win-x64, self-contained)
+        working-directory: apps/cad-agent
+        run: dotnet publish src/M4OS.CadAgent/M4OS.CadAgent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: Build installer (Inno Setup)
+        working-directory: apps/cad-agent/installer
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $default = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            if (-not (Test-Path $default)) { choco install innosetup -y --no-progress | Out-Null }
+            $iscc = $default
+          } else { $iscc = $iscc.Source }
+          & $iscc /DAppVersion=0.1.0 /DPublishDir=..\publish M4OS.CadAgent.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-FileHash -Algorithm SHA256 ..\dist\*.exe | Format-List
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cad-agent-test-results
+          path: apps/cad-agent/TestResults
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4os-cad-agent-installer
+          path: |
+            apps/cad-agent/dist/*.exe
+            apps/cad-agent/installer/*.ps1

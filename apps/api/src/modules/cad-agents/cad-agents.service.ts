@@ -27,6 +27,8 @@ export interface CadAgentDirectives {
   policy: Required<CadAgentPolicy>;
   /** SHA-256 of the approved official QC tool (CAD_QC_TOOL_SHA256). The agent refuses jobs if its FAS differs. */
   approvedQcToolSha256: string | null;
+  /** Controlled update offered by an administrator (CAD_AGENT_LATEST_VERSION + URL + SHA-256); null = none. */
+  update: { version: string; url: string; sha256: string } | null;
 }
 
 // Enrollment, heartbeat, revocation and the admin list for CAD workstations. Job scheduling lives in
@@ -34,10 +36,16 @@ export interface CadAgentDirectives {
 @Injectable()
 export class CadAgentsService {
   private readonly approvedQcToolSha256: string | null;
+  private readonly update: CadAgentDirectives['update'];
 
   constructor(private readonly db: DatabaseService, config: ConfigService) {
     const fas = (config.get<string>('CAD_QC_TOOL_SHA256') ?? '').trim().toLowerCase();
     this.approvedQcToolSha256 = /^[a-f0-9]{64}$/.test(fas) ? fas : null;
+    // An update is offered only when all three are set and well-formed; the agent re-checks the SHA-256 itself.
+    const version = (config.get<string>('CAD_AGENT_LATEST_VERSION') ?? '').trim();
+    const url = (config.get<string>('CAD_AGENT_UPDATE_URL') ?? '').trim();
+    const sha = (config.get<string>('CAD_AGENT_UPDATE_SHA256') ?? '').trim().toLowerCase();
+    this.update = /^\d+\.\d+\.\d+$/.test(version) && url.startsWith('https://') && /^[a-f0-9]{64}$/.test(sha) ? { version, url, sha256: sha } : null;
   }
 
   get approvedQcTool(): string | null { return this.approvedQcToolSha256; }
@@ -174,6 +182,7 @@ export class CadAgentsService {
       leaseRenewSeconds: CAD_LEASE_RENEW_SECONDS,
       policy: { ...CAD_AGENT_DEFAULT_POLICY, ...stripUndefined((policy ?? {}) as Record<string, unknown>) } as Required<CadAgentPolicy>,
       approvedQcToolSha256: this.approvedQcToolSha256,
+      update: this.update,
     };
   }
 }

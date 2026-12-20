@@ -87,6 +87,7 @@ describe('CadAgentsService', () => {
     expect(d.policy.idleMinutes).toBe(15);
     expect(d.policy.minFreeMemoryMb).toBe(CAD_AGENT_DEFAULT_POLICY.minFreeMemoryMb);
     expect(fake(() => [], 'not-a-hash').svc.directives({}).approvedQcToolSha256).toBeNull();
+    expect(d.update).toBeNull();   // no update unless an administrator configures one
   });
 
   it('online = heartbeat within 90 seconds; a revoked agent is never online', () => {
