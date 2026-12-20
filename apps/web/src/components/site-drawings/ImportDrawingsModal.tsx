@@ -137,7 +137,7 @@ export function ImportDrawingsModal({
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
-            isDragActive ? 'border-signal bg-signal/5' : 'border-base-600 hover:border-base-500'
+            isDragActive ? 'border-blueprint bg-blueprint/5' : 'border-base-600 hover:border-base-500'
           }`}
         >
           <input {...getInputProps()} />

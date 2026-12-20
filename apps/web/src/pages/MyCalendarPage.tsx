@@ -122,8 +122,8 @@ export default function MyCalendarPage() {
                 const list = byDay.get(d) ?? [];
                 return (
                   <button key={d} type="button" onClick={() => setSelected(d)}
-                    className={`text-left rounded-xl border p-2 min-h-32 ${d === selected ? 'border-signal' : 'border-ink-100/10'} ${d === today ? 'bg-signal/10' : ''}`}>
-                    <div className={`text-xs font-semibold ${d === today ? 'text-signal' : 'text-ink-300'}`}>{fmt(d, { weekday: 'short', day: 'numeric' })}</div>
+                    className={`text-left rounded-xl border p-2 min-h-32 ${d === selected ? 'border-blueprint' : 'border-ink-100/10'} ${d === today ? 'bg-blueprint/10' : ''}`}>
+                    <div className={`text-xs font-semibold ${d === today ? 'text-blueprint' : 'text-ink-300'}`}>{fmt(d, { weekday: 'short', day: 'numeric' })}</div>
                     <ul className="mt-2 space-y-2">
                       {list.slice(0, 4).map((i) => (
                         <li key={i.key} className={`text-xs truncate ${i.done ? 'line-through text-ink-500' : i.date < today ? 'text-danger' : 'text-ink-100'}`}>{i.reference ?? i.title}</li>

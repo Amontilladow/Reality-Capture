@@ -75,7 +75,7 @@ export default function SharePage({ embedded = false }: { embedded?: boolean } =
         {!target && signedIn && supported && <div className="panel p-6"><MyShares refreshKey={refresh} /></div>}
         {(target || invalidLink) && (
           <p className="text-center text-xs text-ink-500">
-            <Link to={embedded ? '/projects/share' : '/share'} onClick={() => setLink({ target: null, hadLink: false })} className="text-signal hover:underline">Send your own files</Link>
+            <Link to={embedded ? '/projects/share' : '/share'} onClick={() => setLink({ target: null, hadLink: false })} className="text-blueprint hover:underline">Send your own files</Link>
           </p>
         )}
       </div>

@@ -110,13 +110,13 @@ export function SendPanel({ signedIn, onStoredChange }: { signedIn: boolean; onS
     return (
       <div className="flex flex-col gap-4">
         <label
-          className={`flex flex-col items-center gap-2 text-center rounded-card border-2 border-dashed px-4 py-10 cursor-pointer transition-colors bg-base-900 ${dragOver ? 'border-signal' : 'border-base-600 hover:border-signal'}`}
+          className={`flex flex-col items-center gap-2 text-center rounded-card border-2 border-dashed px-4 py-10 cursor-pointer transition-colors bg-base-900 ${dragOver ? 'border-blueprint' : 'border-base-600 hover:border-blueprint'}`}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={(e) => { e.preventDefault(); setDragOver(false); void start([...e.dataTransfer.files]); }}
         >
           <input type="file" multiple className="sr-only" onChange={(e) => void start([...(e.target.files ?? [])])} />
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="w-8 h-8 text-signal" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="w-8 h-8 text-blueprint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
           </svg>
           <span className="text-sm font-medium text-ink-100">Drop files here or click to choose</span>
@@ -132,7 +132,7 @@ export function SendPanel({ signedIn, onStoredChange }: { signedIn: boolean; onS
           </label>
         ) : (
           <p className="text-xs text-ink-500">
-            <Link to="/login" className="text-signal hover:underline">Sign in</Link> to keep links working after you close this tab.
+            <Link to="/login" className="text-blueprint hover:underline">Sign in</Link> to keep links working after you close this tab.
           </p>
         )}
       </div>

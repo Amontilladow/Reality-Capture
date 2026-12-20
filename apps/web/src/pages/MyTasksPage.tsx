@@ -185,7 +185,7 @@ export default function MyTasksPage() {
               {tasks.isError && <p className="px-6 py-6 text-sm text-danger">Couldn't load your tasks.</p>}
               <ul>
                 {(view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).map((t) => (
-                  <li key={t.id} className={`flex items-center gap-4 px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-signal/10' : ''}`}>
+                  <li key={t.id} className={`flex items-center gap-4 px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-blueprint/10' : ''}`}>
                     <input type="checkbox" checked={t.status === 'done'} onChange={() => toggle.mutate(t)} disabled={!t.mine} aria-label={`Mark "${t.title}" ${t.status === 'done' ? 'not done' : 'done'}`}
                       className="w-5 h-5 shrink-0 accent-[rgb(var(--rc-signal))]" />
                     <button type="button" onClick={() => setEditing(t)} className="min-w-0 flex-1 text-left">

@@ -81,7 +81,7 @@ export default function RequestsPage() {
           <div className="chip-row items-center" role="group" aria-label="Filter by team">
             <span className="text-sm text-ink-500">Team:</span>
             {[['', 'All'], ['civil', 'Civil'], ['mep', 'MEP']].map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`px-4 py-2 rounded-full border text-sm ${team === k ? 'border-signal bg-signal/10 text-ink-100' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}>{l}</button>
+              <button key={k} type="button" aria-pressed={team === k} onClick={() => setTeam(k)} className={`px-4 py-2 rounded-full border text-sm ${team === k ? 'border-blueprint bg-blueprint/10 text-ink-100' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}>{l}</button>
             ))}
           </div>
         )}

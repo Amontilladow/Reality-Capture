@@ -283,7 +283,7 @@ export function IssueDetail({
                 ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setForwardOpen(true) }
                 : { tone: 'slate', eyebrow: 'In progress', text: `With ${issue.assignedToName ?? 'the assignee'}. No action required from you.` };
   const bannerClass = {
-    teal: 'bg-signal/10 border-signal/50', amber: 'bg-warn/10 border-warn/50', red: 'bg-danger/10 border-danger/50',
+    teal: 'bg-blueprint/10 border-blueprint/50', amber: 'bg-warn/10 border-warn/50', red: 'bg-danger/10 border-danger/50',
     green: 'bg-ok/10 border-ok/50', slate: 'bg-ink-100/[0.04] border-ink-100/15',
   }[banner?.tone ?? 'slate'];
   const showCreatorOnly = !va?.isCreator && !finished && issue.status !== 'void';
@@ -479,9 +479,9 @@ export function IssueDetail({
                   .map((m) => (
                     <li key={m.userId}>
                       <button type="button" role="radio" aria-checked={forwardTo === m.userId} onClick={() => setForwardTo(m.userId)}
-                        className={`w-full min-h-[44px] px-4 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-signal bg-signal/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
+                        className={`w-full min-h-[44px] px-4 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-blueprint bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
                         <span className="truncate">{memberLabel(m)}</span>
-                        <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-signal bg-signal' : 'border-ink-500'}`} />
+                        <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-blueprint bg-blueprint' : 'border-ink-500'}`} />
                       </button>
                     </li>
                   ))}

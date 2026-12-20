@@ -406,7 +406,7 @@ export default function ScanSharePage() {
                 <button
                   key={p.id} type="button" onClick={() => !editing && setSelectedId(p.id)} aria-label={`Page ${i + 1}`}
                   aria-current={p.id === selectedId}
-                  className={`shrink-0 border ${p.id === selectedId ? 'border-signal' : 'border-base-600'} bg-base-900 p-2`}
+                  className={`shrink-0 border ${p.id === selectedId ? 'border-blueprint' : 'border-base-600'} bg-base-900 p-2`}
                 >
                   <img src={p.thumb} alt="" className="h-24 w-auto" />
                   <span className="block text-xs text-ink-500 mt-2">{i + 1}</span>

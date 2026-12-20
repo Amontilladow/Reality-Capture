@@ -162,7 +162,7 @@ export default function WorkforcePage() {
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setSelectedUserId(null)}
-                className={`px-4 py-2 rounded text-xs border ${isSelf ? 'border-signal text-blueprint bg-signal/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
+                className={`px-4 py-2 rounded text-xs border ${isSelf ? 'border-blueprint text-blueprint bg-blueprint/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
               >
                 Me
               </button>
@@ -170,7 +170,7 @@ export default function WorkforcePage() {
                 <button
                   key={member.userId}
                   onClick={() => setSelectedUserId(member.userId)}
-                  className={`px-4 py-2 rounded text-xs border ${selectedUserId === member.userId ? 'border-signal text-blueprint bg-signal/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
+                  className={`px-4 py-2 rounded text-xs border ${selectedUserId === member.userId ? 'border-blueprint text-blueprint bg-blueprint/10' : 'border-base-600 text-ink-300 hover:bg-base-700'}`}
                 >
                   {member.name} <span className="text-ink-500">· {roleLabel(member.companyRole)}</span>
                 </button>
@@ -412,7 +412,7 @@ function ScreenshotsPanel({ userId, from, to, screenshotsEnabled: enabledSetting
             <button
               key={s.id}
               onClick={() => setEnlarged(s.url)}
-              className="w-28 h-20 overflow-hidden rounded border border-base-600 hover:border-signal shrink-0"
+              className="w-28 h-20 overflow-hidden rounded border border-base-600 hover:border-blueprint shrink-0"
               title={new Date(s.capturedAt).toLocaleString()}
             >
               <img src={s.url!} alt={`Screenshot captured ${new Date(s.capturedAt).toLocaleString()}`} loading="lazy" className="w-full h-full object-cover" />
