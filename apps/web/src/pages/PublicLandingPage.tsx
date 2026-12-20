@@ -55,7 +55,7 @@ function Hero() {
         width={1600}
         height={900}
         decoding="async"
-        className="absolute inset-0 -z-10 w-full h-full object-cover object-right"
+        className="absolute inset-x-0 top-0 -z-10 w-full h-[125%] object-cover object-[78%_0%]"
       />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-base-950 via-base-950/90 to-base-950/20" />
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-48 -z-10 bg-gradient-to-t from-base-950 to-transparent" />

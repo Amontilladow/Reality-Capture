@@ -125,6 +125,7 @@
      the wordmark's 4, hairline gold rules, the hero's one gold word. */
   --rc-gold: 244 180 0;
   --rc-gold-deep: 192 126 11;
+  color-scheme: light;
 }
 
 /* Palette (dark, the default): Direction 1, "Futuristic Modern Bold".
@@ -136,6 +137,7 @@
    Gold is an accent, used sparingly: active rows, links, focus and the
    wordmark; never a page fill. */
 :root[data-theme='dark'] {
+  color-scheme: dark; /* native scrollbars, pickers and form controls in the dark palette */
   --rc-on-signal: 255 255 255;
   --rc-metal-hi: 240 242 248;
   --rc-metal-lo: 112 124 146;
@@ -185,6 +187,7 @@
    render). Never overrides an explicit choice: :root[data-theme="light"]
    is excluded from this selector's match. */
 :root:not([data-theme='light']) {
+  color-scheme: dark;
   --rc-on-signal: 255 255 255;
   --rc-metal-hi: 240 242 248;
   --rc-metal-lo: 112 124 146;
@@ -765,6 +768,8 @@
   /* The list scrolls when the window is short; it fades out at the bottom
      instead of cutting off under the fixed rows. */
   .nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--rc-ink-100) / 0.18) transparent;
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   }
