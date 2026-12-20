@@ -65,7 +65,7 @@ export function SubmittalDetailModal({
           <span className="text-xs text-ink-500">Due {formatDate(submittal.dueDate)}</span>
         </div>
 
-        <h3 className="text-base font-semibold">{submittal.title}</h3>
+        <h3 className="text-base font-bold">{submittal.title}</h3>
 
         {submittal.description && (
           <div>

@@ -75,7 +75,7 @@ export default function MeetingDetailPage() {
           ) : null}
         >
           <div>
-            <h2 className="text-base text-ink-100">{m.title}</h2>
+            <h2 className="text-xl font-bold tracking-tight text-ink-100">{m.title}</h2>
             {m.description && <p className="text-sm text-ink-500">{m.description}</p>}
             <p className="text-xs text-ink-500">{m.scheduledFor ? `Scheduled for ${new Date(m.scheduledFor).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : 'Ready when you are.'}</p>
           </div>
@@ -98,7 +98,7 @@ export default function MeetingDetailPage() {
           {m.isHost && open && (
             <section className="panel p-4 space-y-4" aria-label="Invite colleagues">
               <div>
-                <h2 className="text-sm font-medium text-ink-100">Invite colleagues</h2>
+                <h2 className="text-sm font-semibold text-ink-100">Invite colleagues</h2>
                 <p className="text-xs text-ink-500">Choose people who already work on this project. They get a notification, and an email if they have email alerts on, with a link to this meeting.</p>
               </div>
               <label className="field-label" htmlFor="p-find">Find a person</label>
@@ -124,7 +124,7 @@ export default function MeetingDetailPage() {
           {m.isHost && open && (
             <section className="panel p-4 space-y-4" aria-label="Invite guests">
               <div>
-                <h2 className="text-sm font-medium text-ink-100">Invite a guest</h2>
+                <h2 className="text-sm font-semibold text-ink-100">Invite a guest</h2>
                 <p className="text-xs text-ink-500">A guest opens the link in any browser, types a name and joins. No account is needed. Teams or Zoom users join the same way, by link; this does not connect to their Teams or Zoom meetings.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -161,7 +161,7 @@ export default function MeetingDetailPage() {
           )}
 
           <section className="space-y-2" aria-label="People">
-            <h2 className="text-sm font-medium text-ink-100">People</h2>
+            <h2 className="text-sm font-semibold text-ink-100">People</h2>
             {m.participants.length === 0 ? <p className="text-xs text-ink-500">Nobody has joined yet.</p> : (
               <ul className="space-y-2">
                 {m.participants.map((p) => {

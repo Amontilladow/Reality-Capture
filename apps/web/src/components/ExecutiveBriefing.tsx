@@ -56,7 +56,7 @@ export function RiskIndexCard({ projectId, brief, closedThisWeek }: { projectId:
   return (
     <section className="panel p-6 flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-ink-100">Risk index</h2>
+        <h2 className="text-base font-bold text-ink-100">Risk index</h2>
         <Link to={`/projects/${projectId}/risk`} className="text-xs font-medium text-blueprint hover:text-blueprint-hover">View risk</Link>
       </div>
       <div className="flex items-center gap-4">

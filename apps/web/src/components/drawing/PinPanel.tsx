@@ -237,7 +237,7 @@ export function PinPanel({
               </div>
             ) : (
               <button onClick={() => setEditingTitle(true)} className="flex items-center gap-2 min-w-0 hover:text-blueprint text-left">
-                <h3 className="text-base font-semibold truncate">{title || 'Untitled pin'}</h3>
+                <h3 className="text-base font-bold truncate">{title || 'Untitled pin'}</h3>
                 <EditIcon className="w-3.5 h-3.5 text-ink-500 shrink-0" />
               </button>
             )}

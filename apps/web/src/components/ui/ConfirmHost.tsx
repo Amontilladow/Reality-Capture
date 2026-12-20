@@ -45,7 +45,7 @@ function ConfirmDialog({ id, request, onSettle }: { id: number; request: Paramet
             <AnimatedIcon animation={danger ? aTrash : request.alert ? aAlert : aHelp} size={24} interaction="loop" autoplay loop={false} />
           </span>
           <div className="min-w-0 flex-1 pt-2">
-            <h2 id={titleId} className="text-base font-semibold text-ink-100 break-words">{d.title}</h2>
+            <h2 id={titleId} className="text-base font-bold text-ink-100 break-words">{d.title}</h2>
             {d.body && <p id={bodyId} className="mt-2 text-sm text-ink-300 break-words">{d.body}</p>}
           </div>
         </div>

@@ -61,7 +61,7 @@ export function QaInspectionDetailModal({
           <span className="text-xs text-ink-500 ml-auto">{formatDate(inspection.inspectionDate)}</span>
         </div>
 
-        <h3 className="text-base font-semibold">{inspection.title}</h3>
+        <h3 className="text-base font-bold">{inspection.title}</h3>
 
         <div>
           <div className="field-label">Checklist</div>

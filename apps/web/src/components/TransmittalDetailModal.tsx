@@ -45,7 +45,7 @@ export function TransmittalDetailModal({
           {transmittal.dueDate && <span className="text-xs text-ink-500 ml-auto">Response due {formatDate(transmittal.dueDate)}</span>}
         </div>
 
-        <h3 className="text-base font-semibold">{transmittal.subject}</h3>
+        <h3 className="text-base font-bold">{transmittal.subject}</h3>
 
         <div className="text-xs text-ink-500 flex gap-4">
           <span>To {transmittal.recipientName}{transmittal.recipientCompany ? ` (${transmittal.recipientCompany})` : ''}</span>

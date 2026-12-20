@@ -292,7 +292,7 @@ export function IssueDetail({
   const stepperVertical = ISSUE_STATUS_FLOW.includes(issue.status) ? (
     <section className="panel p-6" aria-label="Lifecycle progress">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Progress</h2>
+        <h2 className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Progress</h2>
         <span className="text-xs text-ink-500">Automatic</span>
       </div>
       <ol className="space-y-4">
@@ -325,7 +325,7 @@ export function IssueDetail({
   const assignmentCard = (
     <section className="panel p-6 space-y-4" aria-label="Assignment and accountability">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-300">Who is responsible</h2>
+        <h2 className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Who is responsible</h2>
         {canForward && <button onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
       </div>
       <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
@@ -393,7 +393,7 @@ export function IssueDetail({
               <span className={`badge ${TIMER_BADGE_CLASS[timer.state]}`} title={`Due ${formatDeadline(issue.deadline)}`}>{timer.label}</span>
               {issue.status === 'reopened' && <span className="badge bg-danger/15 text-danger">Reopened, outside the normal flow</span>}
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink-100 break-words">{issue.title}</h1>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-ink-100 break-words">{issue.title}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-ink-300">
               {where && <span className="flex items-center gap-2"><PinIcon />{where}</span>}
               {issue.discipline && DISCIPLINE_LABELS[issue.discipline] && <><span className="text-ink-500" aria-hidden="true">·</span><span>{DISCIPLINE_LABELS[issue.discipline]}</span></>}
@@ -459,7 +459,7 @@ export function IssueDetail({
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
           <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-ink-100/10 flex items-center justify-between">
-              <h2 id="forward-title" className="text-base font-semibold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
+              <h2 id="forward-title" className="text-base font-bold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
               <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>
             </div>
             <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
@@ -504,7 +504,7 @@ export function IssueDetail({
 
       {reminderOpen && (
         <section className="panel p-6 space-y-4">
-          <div className="flex items-center justify-between"><h2 className="text-base font-semibold">Schedule a reminder</h2><button onClick={() => setReminderOpen(false)} className="btn-ghost">Cancel</button></div>
+          <div className="flex items-center justify-between"><h2 className="text-base font-bold">Schedule a reminder</h2><button onClick={() => setReminderOpen(false)} className="btn-ghost">Cancel</button></div>
           {!issue.assignedTo ? (
             <p className="text-sm text-ink-500">This issue has no assignee yet. Assign it to someone before scheduling a reminder.</p>
           ) : (
@@ -532,7 +532,7 @@ export function IssueDetail({
       {/* D. Corrective action and closure. Only the person it is assigned to (or an authorised engineer) sees the form. */}
       {canSubmit && (
         <section id="corrective-card" className="panel p-6 space-y-4">
-          <h2 className="text-base font-semibold text-ink-100">Corrective action</h2>
+          <h2 className="text-base font-bold text-ink-100">Corrective action</h2>
           {issue.status === 'reopened' && latestRejection && (
             <div className="rounded-xl border border-danger/50 bg-danger/10 p-4">
               <div className="flex items-center justify-between gap-2 text-eyebrow font-semibold uppercase tracking-wider text-danger">
@@ -556,7 +556,7 @@ export function IssueDetail({
       {!canSubmit && !canVerify && latestCorrective && (
         <section className="panel p-6 space-y-4" aria-label="Corrective action record">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-base font-semibold text-ink-100">Corrective action record</h2>
+            <h2 className="text-base font-bold text-ink-100">Corrective action record</h2>
             <span className="text-xs text-ink-500">{issue.status === 'resolved' ? 'Verified' : issue.status === 'pending_verification' ? 'Awaiting verification' : 'Latest submission'}</span>
           </div>
           <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
@@ -572,7 +572,7 @@ export function IssueDetail({
       {/* Verification: strictly the person who opened the issue. */}
       {canVerify && (
         <section id="verification-card" className="panel p-6 space-y-4 border-ok/30">
-          <h2 className="text-base font-semibold text-ink-100">Verify the corrective action</h2>
+          <h2 className="text-base font-bold text-ink-100">Verify the corrective action</h2>
           {latestCorrective && (
             <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
               <div className="text-eyebrow font-semibold uppercase tracking-wider text-teal">Submitted by {latestCorrective.performedByName ?? issue.assignedToName ?? 'the assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
@@ -622,7 +622,7 @@ export function IssueDetail({
           <div className="lg:hidden">{assignmentCard}</div>
 
           <section className="panel p-6">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">What's wrong</h2>
+            <h2 className="text-base font-bold text-ink-100 mb-2">What's wrong</h2>
             <p className="text-sm text-ink-300 whitespace-pre-line max-w-none">{issue.description || 'No description was given.'}</p>
           </section>
 
@@ -631,7 +631,7 @@ export function IssueDetail({
               above just mirrors it for the Close action's state). */}
           <section className="panel p-6 space-y-4">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-base font-semibold text-ink-100">
+              <h2 className="text-base font-bold text-ink-100">
                 Evidence <span className="ml-2 text-xs font-normal text-ink-500">{evidenceQuery.data?.length ?? 0}</span>
               </h2>
               {pickerOpen ? (
@@ -758,7 +758,7 @@ export function IssueDetail({
 
         <aside className="space-y-6 min-w-0">
           <section className="panel p-6">
-            <h2 className="text-base font-semibold text-ink-100 mb-2">Details</h2>
+            <h2 className="text-base font-bold text-ink-100 mb-2">Details</h2>
             <dl className="divide-y divide-ink-100/10">
               <DetailRow label="Assignee" value={issue.assignedToName ?? <span className="text-ink-500 font-normal">Not assigned</span>} />
               <DetailRow label="Due" value={<span className={timer.state === 'overdue' ? 'text-danger' : undefined}>{formatDeadline(issue.deadline)}</span>} />
@@ -803,7 +803,7 @@ export function IssueDetail({
 
           {(pendingRemindersQuery.data?.length ?? 0) > 0 && (
             <section className="panel p-6 space-y-2">
-              <h2 className="text-base font-semibold text-ink-100">Scheduled reminders</h2>
+              <h2 className="text-base font-bold text-ink-100">Scheduled reminders</h2>
               {pendingRemindersQuery.data!.map((r) => (
                 <div key={r.id} className="flex items-start gap-2 text-xs">
                   <div className="min-w-0 flex-1">

@@ -521,11 +521,12 @@ export default function RfiDetailPage() {
         />
       )}
 
-      <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
+      <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
         {/* Title + status strip */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="text-lg font-semibold mb-2">{rfi.subject}</h2>
+            <p className="font-mono text-xs font-semibold text-blueprint mb-2">{rfi.rfiNumber ?? 'RFI'}</p>
+            <h2 className="font-display text-xl font-bold tracking-tight text-ink-100 mb-4 max-w-3xl">{rfi.subject}</h2>
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge tone={RFI_WORKFLOW_STATUS_TONE[rfi.status]} label={RFI_WORKFLOW_STATUS_LABELS[rfi.status]} />
               <StatusBadge tone={RFI_PRIORITY_TONE[rfi.priority]} label={RFI_PRIORITY_LABELS[rfi.priority]} />
@@ -596,418 +597,426 @@ export default function RfiDetailPage() {
           </div>
         </div>
 
-        {/* 5-organization header row: live since Phase 4 (project_organizations
-            admin endpoints + ManageMembersModal's "Project Organizations"
-            section). See OrganizationSlotRow below. */}
-        <OrganizationSlotRow projectId={projectId} canEdit={canManageOrganizations} />
+        {/* Two columns on wide screens: the conversation (query, comments,
+            response, audit) on the left, the record's facts on the right.
+            Phones keep the original order: facts first, then the conversation. */}
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] items-start">
+          <aside aria-label="RFI facts" className="space-y-6 min-w-0 xl:col-start-2 xl:row-start-1">
+            {/* 5-organization header row: live since Phase 4 (project_organizations
+                admin endpoints + ManageMembersModal's "Project Organizations"
+                section). See OrganizationSlotRow below. */}
+            <OrganizationSlotRow projectId={projectId} canEdit={canManageOrganizations} />
 
-        {/* Email history: Phase 3G. Hidden for a subcontractor (see
-            isSubcontractor's own comment) rather than rendering and letting
-            its query 403. */}
-        {!isSubcontractor && (
-          <MobileFold title="Email history">
-          <section className="panel tick-frame p-6">
-            <div className="field-label mb-4">Email history</div>
-            <EmailHistoryList projectId={projectId} relatedRecordType="rfi" relatedRecordId={rfi.id} />
-          </section>
-          </MobileFold>
-        )}
-
-        {/* RFI Information */}
-        <section className="panel tick-frame p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="field-label !mb-0">RFI information</div>
-            {canEditQuery && (
-              <AnimatedButton animation={aSave}
-                onClick={() => saveDraftMutation.mutate()}
-                disabled={saveDraftMutation.isPending}
-                className="btn-secondary !px-4 !py-2 "
-              >
-                {saveDraftMutation.isPending ? 'Saving…' : 'Save'}
-              </AnimatedButton>
+            {/* Email history: Phase 3G. Hidden for a subcontractor (see
+                isSubcontractor's own comment) rather than rendering and letting
+                its query 403. */}
+            {!isSubcontractor && (
+              <MobileFold title="Email history">
+              <section className="panel tick-frame p-6">
+                <div className="field-label mb-4">Email history</div>
+                <EmailHistoryList projectId={projectId} relatedRecordType="rfi" relatedRecordId={rfi.id} />
+              </section>
+              </MobileFold>
             )}
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-4 text-sm">
-            <InfoRow label="RFI number" value={rfi.rfiNumber ?? '—'} mono />
-            <InfoRow label="Discipline" value={rfi.discipline ? RFI_DISCIPLINE_LABELS[rfi.discipline] : '—'} />
-            <InfoRow label="Priority" value={RFI_PRIORITY_LABELS[rfi.priority]} />
-            <InfoRow label="Raised by" value={rfi.createdByName ?? '—'} />
-            <InfoRow label="Assigned to" value={rfi.assignedToName ?? 'Unassigned'} />
-            <InfoRow label="Due date" value={formatDeadline(rfi.dueDate)} />
-            <InfoRow label="Created" value={formatDateTime(rfi.createdAt)} />
-            {rfi.answeredAt && <InfoRow label="Answered" value={formatDateTime(rfi.answeredAt)} />}
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-base-600">
-            {canEditQuery ? (
-              <>
-                <ImpactEditor
-                  title="Cost impact"
-                  level={costImpactLevel}
-                  onLevelChange={setCostImpactLevel}
-                  amount={costImpactAmount}
-                  onAmountChange={setCostImpactAmount}
-                  currency={costImpactCurrency}
-                  onCurrencyChange={setCostImpactCurrency}
-                  description={costImpactDescription}
-                  onDescriptionChange={setCostImpactDescription}
-                />
-                <ImpactEditor
-                  title="Time impact"
-                  level={timeImpactLevel}
-                  onLevelChange={setTimeImpactLevel}
-                  days={timeImpactDays}
-                  onDaysChange={setTimeImpactDays}
-                  description={timeImpactDescription}
-                  onDescriptionChange={setTimeImpactDescription}
-                />
-                <div>
-                  <ImpactEditor
-                    title="Drawing/model updated"
-                    level={drawingImpactLevel}
-                    onLevelChange={setDrawingImpactLevel}
-                    description={drawingImpactDescription}
-                    onDescriptionChange={setDrawingImpactDescription}
-                    labels={DRAWING_UPDATE_STATUS_LABELS}
-                  />
-                  {/* Only meaningfully shown once level isn't 'no', per the
-                      ticket; defaults to whoever assigned_to is already set
-                      to the first time impact is raised, editable from there. */}
-                  {drawingImpactLevel !== 'no' && (
-                    <div className="mt-2">
-                      <div className="text-xs text-ink-500 mb-2">Drawing update owner</div>
-                      <Listbox aria-label="Drawing update owner"
-                        className="field-input !py-2 text-xs w-full"
-                        value={drawingUpdateOwnerId}
-                        onChange={(e) => setDrawingUpdateOwnerId(e.target.value)}
-                      >
-                        <option value="">Unassigned</option>
-                        {(membersQuery.data ?? []).map((m) => (
-                          <option key={m.userId} value={m.userId}>{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</option>
-                        ))}
-                      </Listbox>
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                <ImpactSummary
-                  title="Cost impact"
-                  level={rfi.costImpactLevel}
-                  legacyBool={rfi.costImpact}
-                  amount={rfi.costImpactAmount}
-                  currency={rfi.costImpactCurrency}
-                  description={rfi.costImpactDescription}
-                />
-                <ImpactSummary
-                  title="Time impact"
-                  level={rfi.timeImpactLevel}
-                  legacyBool={rfi.timeImpact}
-                  days={rfi.timeImpactDays}
-                  description={rfi.timeImpactDescription}
-                />
-                <div>
-                  <ImpactSummary
-                    title="Drawing/model updated"
-                    level={rfi.drawingImpactLevel}
-                    description={rfi.drawingImpactDescription}
-                    labels={DRAWING_UPDATE_STATUS_LABELS}
-                  />
-                  {(rfi.drawingImpactLevel ?? 'no') !== 'no' && (
-                    <div className="mt-2 text-xs text-ink-500">
-                      Owner: <span className="text-ink-100">{rfi.drawingUpdateOwnerName ?? rfi.assignedToName ?? 'Unassigned'}</span>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* Human Risk Assessment */}
-        <MobileFold title="Risk assessment" summary="Probability × impact">
-        <section className="panel tick-frame p-6">
-          <InlineRiskAssessment projectId={projectId} nodeType="rfi" entityId={rfiId} />
-        </section>
-        </MobileFold>
-
-        {/* Query */}
-        <section className="panel tick-frame p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="field-label !mb-0">Query</div>
-            {canEditQuery && (
-              <AnimatedButton animation={aSave}
-                onClick={() => saveDraftMutation.mutate()}
-                disabled={saveDraftMutation.isPending}
-                className="btn-secondary !px-4 !py-2 "
-              >
-                {saveDraftMutation.isPending ? 'Saving…' : 'Save draft'}
-              </AnimatedButton>
-            )}
-          </div>
-          <RichTextEditor
-            value={questionDraft}
-            onChange={setQuestionDraft}
-            readOnly={!canEditQuery}
-            placeholder="Describe the question that needs a formal answer…"
-          />
-          {saveDraftMutation.isError && <p className="field-error">{apiErrorMessage(saveDraftMutation.error)}</p>}
-
-          {rfi.queryStamp && (
-            <StampPanel
-              title="Query upload stamp"
-              uploadedBy={rfi.createdByName}
-              // rfis.service.ts's submit() writes query_stamp but there is no
-              // dedicated submittedAt column; updatedAt is the closest
-              // available timestamp for "when the stamp was generated"
-              // (submit() is the only thing that updates the row at that
-              // point). Judgment call, flagged for review.
-              dateTime={rfi.updatedAt}
-              stamp={rfi.queryStamp}
-            />
-          )}
-
-          <AttachmentSection
-            projectId={projectId}
-            rfiId={rfiId}
-            kind="query"
-            attachments={queryAttachments}
-            canUpload
-            onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
-          />
-        </section>
-
-        {/* Communication / Clarifications */}
-        <section className="panel tick-frame p-6 space-y-4">
-          <div className="field-label">Communication / Clarifications ({commentsQuery.data?.length ?? 0})</div>
-          <div className="space-y-2">
-            {(commentsQuery.data ?? []).map((c) => (
-              <div key={c.id} className="bg-base-700/40 rounded px-4 py-2 text-sm">
-                <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
-                  <span className="font-medium text-ink-300">{c.userName ?? 'Someone'}</span>
-                  {c.organizationSlot && (
-                    <span className="badge bg-base-600 text-ink-500">{PROJECT_ORGANIZATION_SLOT_LABELS[c.organizationSlot]}</span>
-                  )}
-                  <span className="ml-auto">{formatDateTime(c.createdAt)}</span>
-                </div>
-                <p className="text-ink-100 whitespace-pre-wrap">{c.body}</p>
+            {/* RFI Information */}
+            <section className="panel tick-frame p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div className="field-label !mb-0">RFI information</div>
+                {canEditQuery && (
+                  <AnimatedButton animation={aSave}
+                    onClick={() => saveDraftMutation.mutate()}
+                    disabled={saveDraftMutation.isPending}
+                    className="btn-secondary !px-4 !py-2 "
+                  >
+                    {saveDraftMutation.isPending ? 'Saving…' : 'Save'}
+                  </AnimatedButton>
+                )}
               </div>
-            ))}
-            {commentsQuery.isSuccess && commentsQuery.data?.length === 0 && (
-              <p className="text-sm text-ink-500">No comments yet.</p>
-            )}
-          </div>
-
-          <div className="flex gap-2 items-start pt-2">
-            <Listbox aria-label="Comment as organization"
-              className="field-input w-auto shrink-0"
-              value={commentOrgSlot}
-              onChange={(e) => setCommentOrgSlot(e.target.value as ProjectOrganizationSlot | '')}
-              title="Speaking on behalf of…"
-            >
-              <option value="">No org tag</option>
-              {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
-                <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
-              ))}
-            </Listbox>
-            <input
-              className="field-input"
-              placeholder="Add a comment…"
-              value={commentBody}
-              onChange={(e) => setCommentBody(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && commentBody.trim()) commentMutation.mutate(); }}
-            />
-            <AnimatedButton animation={aSend}
-              onClick={() => commentMutation.mutate()}
-              disabled={!commentBody.trim() || commentMutation.isPending}
-              className="btn-primary !px-4 shrink-0"
-            >
-              Send
-            </AnimatedButton>
-          </div>
-          {commentMutation.isError && <p className="field-error">{apiErrorMessage(commentMutation.error)}</p>}
-        </section>
-
-        {/* Response / Answer */}
-        <section className="panel tick-frame p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="field-label !mb-0">Response</div>
-          </div>
-          <RichTextEditor
-            value={answerDraft}
-            onChange={setAnswerDraft}
-            readOnly={!canRespond}
-            placeholder="Write the formal response…"
-          />
-          {respondMutation.isError && <p className="field-error">{apiErrorMessage(respondMutation.error)}</p>}
-
-          {rfi.answerStamp && (
-            <StampPanel
-              title="Answer upload stamp"
-              uploadedBy={rfi.answeredByName}
-              dateTime={rfi.answeredAt}
-              stamp={rfi.answerStamp}
-            />
-          )}
-
-          <AttachmentSection
-            projectId={projectId}
-            rfiId={rfiId}
-            kind="response"
-            attachments={responseAttachments}
-            canUpload={canManageRfis}
-            onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
-          />
-        </section>
-
-        {/* External access: lets a Lead Design Consultant/PMC/Client respond
-            to or review this one RFI without an M4OS account. No
-            real email is sent here; the generated link is shown for
-            copy-paste into whatever email/WhatsApp the internal user already
-            uses (real transactional delivery is out of scope). */}
-        {canManageExternalAccess && (
-          <MobileFold title="External access" summary="Share this RFI with someone outside the platform">
-          <section className="panel tick-frame p-6 space-y-4">
-            <div className="field-label !mb-0">External access</div>
-            <p className="text-xs text-ink-500">
-              Generate a link for a stakeholder with no M4OS account (e.g. the Lead Design
-              Consultant, PMC, or Client) to respond to, review, or comment on this one RFI.
-            </p>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Action</div>
-                <Listbox aria-label="External access action"
-                  className="field-input !py-2 text-xs"
-                  value={extAction}
-                  onChange={(e) => {
-                    const action = e.target.value as RfiExternalAccessAction;
-                    setExtAction(action);
-                    setExtSlot(action === 'review' ? 'client' : 'ldc');
-                  }}
-                >
-                  {RFI_EXTERNAL_ACCESS_ACTIONS.map((a) => (
-                    <option key={a} value={a}>{RFI_EXTERNAL_ACCESS_ACTION_LABELS[a]}</option>
-                  ))}
-                </Listbox>
+              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                <InfoRow label="RFI number" value={rfi.rfiNumber ?? '—'} mono />
+                <InfoRow label="Discipline" value={rfi.discipline ? RFI_DISCIPLINE_LABELS[rfi.discipline] : '—'} />
+                <InfoRow label="Priority" value={RFI_PRIORITY_LABELS[rfi.priority]} />
+                <InfoRow label="Raised by" value={rfi.createdByName ?? '—'} />
+                <InfoRow label="Assigned to" value={rfi.assignedToName ?? 'Unassigned'} />
+                <InfoRow label="Due date" value={formatDeadline(rfi.dueDate)} />
+                <InfoRow label="Created" value={formatDateTime(rfi.createdAt)} />
+                {rfi.answeredAt && <InfoRow label="Answered" value={formatDateTime(rfi.answeredAt)} />}
               </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Organization</div>
-                <Listbox aria-label="Organization slot"
-                  className="field-input !py-2 text-xs"
-                  value={extSlot}
-                  onChange={(e) => {
-                    const slot = e.target.value as ProjectOrganizationSlot;
-                    setExtSlot(slot);
-                    const org = (organizationsQuery.data ?? []).find((o) => o.slot === slot);
-                    setExtEmail(org?.contactEmail ?? '');
-                    setExtName(org?.contactName ?? '');
-                  }}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-1 gap-4 mt-4 pt-4 border-t border-ink-100/10">
+                {canEditQuery ? (
+                  <>
+                    <ImpactEditor
+                      title="Cost impact"
+                      level={costImpactLevel}
+                      onLevelChange={setCostImpactLevel}
+                      amount={costImpactAmount}
+                      onAmountChange={setCostImpactAmount}
+                      currency={costImpactCurrency}
+                      onCurrencyChange={setCostImpactCurrency}
+                      description={costImpactDescription}
+                      onDescriptionChange={setCostImpactDescription}
+                    />
+                    <ImpactEditor
+                      title="Time impact"
+                      level={timeImpactLevel}
+                      onLevelChange={setTimeImpactLevel}
+                      days={timeImpactDays}
+                      onDaysChange={setTimeImpactDays}
+                      description={timeImpactDescription}
+                      onDescriptionChange={setTimeImpactDescription}
+                    />
+                    <div>
+                      <ImpactEditor
+                        title="Drawing/model updated"
+                        level={drawingImpactLevel}
+                        onLevelChange={setDrawingImpactLevel}
+                        description={drawingImpactDescription}
+                        onDescriptionChange={setDrawingImpactDescription}
+                        labels={DRAWING_UPDATE_STATUS_LABELS}
+                      />
+                      {/* Only meaningfully shown once level isn't 'no', per the
+                          ticket; defaults to whoever assigned_to is already set
+                          to the first time impact is raised, editable from there. */}
+                      {drawingImpactLevel !== 'no' && (
+                        <div className="mt-2">
+                          <div className="text-xs text-ink-500 mb-2">Drawing update owner</div>
+                          <Listbox aria-label="Drawing update owner"
+                            className="field-input !py-2 text-xs w-full"
+                            value={drawingUpdateOwnerId}
+                            onChange={(e) => setDrawingUpdateOwnerId(e.target.value)}
+                          >
+                            <option value="">Unassigned</option>
+                            {(membersQuery.data ?? []).map((m) => (
+                              <option key={m.userId} value={m.userId}>{[m.firstName, m.lastName].filter(Boolean).join(' ') || m.email}</option>
+                            ))}
+                          </Listbox>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <ImpactSummary
+                      title="Cost impact"
+                      level={rfi.costImpactLevel}
+                      legacyBool={rfi.costImpact}
+                      amount={rfi.costImpactAmount}
+                      currency={rfi.costImpactCurrency}
+                      description={rfi.costImpactDescription}
+                    />
+                    <ImpactSummary
+                      title="Time impact"
+                      level={rfi.timeImpactLevel}
+                      legacyBool={rfi.timeImpact}
+                      days={rfi.timeImpactDays}
+                      description={rfi.timeImpactDescription}
+                    />
+                    <div>
+                      <ImpactSummary
+                        title="Drawing/model updated"
+                        level={rfi.drawingImpactLevel}
+                        description={rfi.drawingImpactDescription}
+                        labels={DRAWING_UPDATE_STATUS_LABELS}
+                      />
+                      {(rfi.drawingImpactLevel ?? 'no') !== 'no' && (
+                        <div className="mt-2 text-xs text-ink-500">
+                          Owner: <span className="text-ink-100">{rfi.drawingUpdateOwnerName ?? rfi.assignedToName ?? 'Unassigned'}</span>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+
+            {/* Human Risk Assessment */}
+            <MobileFold title="Risk assessment" summary="Probability × impact">
+            <section className="panel tick-frame p-6">
+              <InlineRiskAssessment projectId={projectId} nodeType="rfi" entityId={rfiId} />
+            </section>
+            </MobileFold>
+          </aside>
+          <div className="space-y-6 min-w-0 xl:col-start-1 xl:row-start-1">
+            {/* Query */}
+            <section className="panel tick-frame p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="field-label !mb-0">Query</div>
+                {canEditQuery && (
+                  <AnimatedButton animation={aSave}
+                    onClick={() => saveDraftMutation.mutate()}
+                    disabled={saveDraftMutation.isPending}
+                    className="btn-secondary !px-4 !py-2 "
+                  >
+                    {saveDraftMutation.isPending ? 'Saving…' : 'Save draft'}
+                  </AnimatedButton>
+                )}
+              </div>
+              <RichTextEditor
+                value={questionDraft}
+                onChange={setQuestionDraft}
+                readOnly={!canEditQuery}
+                placeholder="Describe the question that needs a formal answer…"
+              />
+              {saveDraftMutation.isError && <p className="field-error">{apiErrorMessage(saveDraftMutation.error)}</p>}
+
+              {rfi.queryStamp && (
+                <StampPanel
+                  title="Query upload stamp"
+                  uploadedBy={rfi.createdByName}
+                  // rfis.service.ts's submit() writes query_stamp but there is no
+                  // dedicated submittedAt column; updatedAt is the closest
+                  // available timestamp for "when the stamp was generated"
+                  // (submit() is the only thing that updates the row at that
+                  // point). Judgment call, flagged for review.
+                  dateTime={rfi.updatedAt}
+                  stamp={rfi.queryStamp}
+                />
+              )}
+
+              <AttachmentSection
+                projectId={projectId}
+                rfiId={rfiId}
+                kind="query"
+                attachments={queryAttachments}
+                canUpload
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
+              />
+            </section>
+
+            {/* Communication / Clarifications */}
+            <section className="panel tick-frame p-6 space-y-4">
+              <div className="field-label">Communication / Clarifications ({commentsQuery.data?.length ?? 0})</div>
+              <div className="space-y-2">
+                {(commentsQuery.data ?? []).map((c) => (
+                  <div key={c.id} className="bg-base-700/40 rounded px-4 py-2 text-sm">
+                    <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
+                      <span className="font-medium text-ink-300">{c.userName ?? 'Someone'}</span>
+                      {c.organizationSlot && (
+                        <span className="badge bg-base-600 text-ink-500">{PROJECT_ORGANIZATION_SLOT_LABELS[c.organizationSlot]}</span>
+                      )}
+                      <span className="ml-auto">{formatDateTime(c.createdAt)}</span>
+                    </div>
+                    <p className="text-ink-100 whitespace-pre-wrap">{c.body}</p>
+                  </div>
+                ))}
+                {commentsQuery.isSuccess && commentsQuery.data?.length === 0 && (
+                  <p className="text-sm text-ink-500">No comments yet.</p>
+                )}
+              </div>
+
+              <div className="flex gap-2 items-start pt-2">
+                <Listbox aria-label="Comment as organization"
+                  className="field-input w-auto shrink-0"
+                  value={commentOrgSlot}
+                  onChange={(e) => setCommentOrgSlot(e.target.value as ProjectOrganizationSlot | '')}
+                  title="Speaking on behalf of…"
                 >
+                  <option value="">No org tag</option>
                   {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
                     <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
                   ))}
                 </Listbox>
-              </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Recipient email</div>
                 <input
-                  type="email"
-                  className="field-input !py-2 text-xs"
-                  placeholder="name@company.com"
-                  value={extEmail}
-                  onChange={(e) => setExtEmail(e.target.value)}
+                  className="field-input"
+                  placeholder="Add a comment…"
+                  value={commentBody}
+                  onChange={(e) => setCommentBody(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && commentBody.trim()) commentMutation.mutate(); }}
                 />
-              </div>
-              <div>
-                <div className="text-xs text-ink-500 mb-2">Recipient name (optional)</div>
-                <input
-                  className="field-input !py-2 text-xs"
-                  placeholder="Jane Doe"
-                  value={extName}
-                  onChange={(e) => setExtName(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <AnimatedButton animation={aLink}
-              onClick={() => generateExternalAccessMutation.mutate()}
-              disabled={!extEmail.trim() || generateExternalAccessMutation.isPending}
-              className="btn-primary !px-4 !py-2 "
-            >
-              {generateExternalAccessMutation.isPending ? 'Generating…' : 'Generate link'}
-            </AnimatedButton>
-            {generateExternalAccessMutation.isError && (
-              <p className="field-error">{apiErrorMessage(generateExternalAccessMutation.error)}</p>
-            )}
-            {extGeneratedUrl && (
-              <div className="flex items-center gap-2">
-                <input readOnly className="field-input !py-2 text-xs font-mono" value={extGeneratedUrl} onFocus={(e) => e.target.select()} />
-                <AnimatedButton animation={aCopy}
-                  onClick={() => navigator.clipboard.writeText(extGeneratedUrl)}
-                  className="btn-secondary !px-4 !py-2 shrink-0"
+                <AnimatedButton animation={aSend}
+                  onClick={() => commentMutation.mutate()}
+                  disabled={!commentBody.trim() || commentMutation.isPending}
+                  className="btn-primary !px-4 shrink-0"
                 >
-                  Copy
+                  Send
                 </AnimatedButton>
               </div>
-            )}
-            {extGeneratedUrl && (
-              <p className="text-xs text-ink-500">
-                No email is sent automatically. Copy this link and paste it into an email or message to the recipient.
-              </p>
-            )}
+              {commentMutation.isError && <p className="field-error">{apiErrorMessage(commentMutation.error)}</p>}
+            </section>
 
-            <div className="pt-2 border-t border-base-600 space-y-2">
-              {(externalAccessQuery.data ?? []).length === 0 && (
-                <p className="text-xs text-ink-500">No external access links generated yet.</p>
-              )}
-              {(externalAccessQuery.data ?? []).map((a) => {
-                const isRevoked = Boolean(a.revokedAt);
-                const isExpired = !isRevoked && new Date(a.expiresAt) <= new Date();
-                const statusLabel = isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Active';
-                const statusClass = isRevoked || isExpired ? 'bg-base-700 text-ink-500' : 'bg-ok/15 text-ok';
-                return (
-                  <div key={a.id} className="flex items-center gap-2 text-xs flex-wrap bg-base-700/40 rounded px-4 py-2">
-                    <span className={`badge ${statusClass}`}>{statusLabel}</span>
-                    <span className="badge bg-base-600 text-ink-500">{PROJECT_ORGANIZATION_SLOT_LABELS[a.organizationSlot]}</span>
-                    <span className="text-ink-300">{RFI_EXTERNAL_ACCESS_ACTION_LABELS[a.action]}</span>
-                    <span className="text-ink-500">{a.recipientEmail}</span>
-                    <span className="ml-auto text-ink-500">Expires {formatDateTime(a.expiresAt)}</span>
-                    {!isRevoked && !isExpired && (
-                      <button
-                        onClick={() => revokeExternalAccessMutation.mutate(a.id)}
-                        disabled={revokeExternalAccessMutation.isPending}
-                        className="text-danger hover:text-danger/80"
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              {revokeExternalAccessMutation.isError && <p className="field-error">{apiErrorMessage(revokeExternalAccessMutation.error)}</p>}
-            </div>
-          </section>
-          </MobileFold>
-        )}
-
-        {/* Audit trail */}
-        <MobileFold title="Audit trail" summary={rfiAudit.length === 0 ? 'No events yet' : `${rfiAudit.length} events`}>
-        <section className="panel tick-frame p-6 space-y-2">
-          <div className="field-label">Audit trail</div>
-          {rfiAudit.length === 0 && <p className="text-sm text-ink-500">No audit events recorded for this RFI yet.</p>}
-          <div className="space-y-2">
-            {rfiAudit.map((a) => (
-              <div key={a.id} className="flex items-center gap-2 text-xs text-ink-500">
-                <span className="font-mono text-ink-300">{a.action}</span>
-                <span>{a.userName ?? 'System'}</span>
-                <span className="ml-auto">{formatDateTime(a.occurredAt)}</span>
+            {/* Response / Answer */}
+            <section className="panel tick-frame p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="field-label !mb-0">Response</div>
               </div>
-            ))}
+              <RichTextEditor
+                value={answerDraft}
+                onChange={setAnswerDraft}
+                readOnly={!canRespond}
+                placeholder="Write the formal response…"
+              />
+              {respondMutation.isError && <p className="field-error">{apiErrorMessage(respondMutation.error)}</p>}
+
+              {rfi.answerStamp && (
+                <StampPanel
+                  title="Answer upload stamp"
+                  uploadedBy={rfi.answeredByName}
+                  dateTime={rfi.answeredAt}
+                  stamp={rfi.answerStamp}
+                />
+              )}
+
+              <AttachmentSection
+                projectId={projectId}
+                rfiId={rfiId}
+                kind="response"
+                attachments={responseAttachments}
+                canUpload={canManageRfis}
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ['rfi-attachments', projectId, rfiId] })}
+              />
+            </section>
+
+            {/* External access: lets a Lead Design Consultant/PMC/Client respond
+                to or review this one RFI without an M4OS account. No
+                real email is sent here; the generated link is shown for
+                copy-paste into whatever email/WhatsApp the internal user already
+                uses (real transactional delivery is out of scope). */}
+            {canManageExternalAccess && (
+              <MobileFold title="External access" summary="Share this RFI with someone outside the platform">
+              <section className="panel tick-frame p-6 space-y-4">
+                <div className="field-label !mb-0">External access</div>
+                <p className="text-xs text-ink-500">
+                  Generate a link for a stakeholder with no M4OS account (e.g. the Lead Design
+                  Consultant, PMC, or Client) to respond to, review, or comment on this one RFI.
+                </p>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
+                  <div>
+                    <div className="text-xs text-ink-500 mb-2">Action</div>
+                    <Listbox aria-label="External access action"
+                      className="field-input !py-2 text-xs"
+                      value={extAction}
+                      onChange={(e) => {
+                        const action = e.target.value as RfiExternalAccessAction;
+                        setExtAction(action);
+                        setExtSlot(action === 'review' ? 'client' : 'ldc');
+                      }}
+                    >
+                      {RFI_EXTERNAL_ACCESS_ACTIONS.map((a) => (
+                        <option key={a} value={a}>{RFI_EXTERNAL_ACCESS_ACTION_LABELS[a]}</option>
+                      ))}
+                    </Listbox>
+                  </div>
+                  <div>
+                    <div className="text-xs text-ink-500 mb-2">Organization</div>
+                    <Listbox aria-label="Organization slot"
+                      className="field-input !py-2 text-xs"
+                      value={extSlot}
+                      onChange={(e) => {
+                        const slot = e.target.value as ProjectOrganizationSlot;
+                        setExtSlot(slot);
+                        const org = (organizationsQuery.data ?? []).find((o) => o.slot === slot);
+                        setExtEmail(org?.contactEmail ?? '');
+                        setExtName(org?.contactName ?? '');
+                      }}
+                    >
+                      {PROJECT_ORGANIZATION_SLOTS.map((slot) => (
+                        <option key={slot} value={slot}>{PROJECT_ORGANIZATION_SLOT_LABELS[slot]}</option>
+                      ))}
+                    </Listbox>
+                  </div>
+                  <div>
+                    <div className="text-xs text-ink-500 mb-2">Recipient email</div>
+                    <input
+                      type="email"
+                      className="field-input !py-2 text-xs"
+                      placeholder="name@company.com"
+                      value={extEmail}
+                      onChange={(e) => setExtEmail(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <div className="text-xs text-ink-500 mb-2">Recipient name (optional)</div>
+                    <input
+                      className="field-input !py-2 text-xs"
+                      placeholder="Jane Doe"
+                      value={extName}
+                      onChange={(e) => setExtName(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <AnimatedButton animation={aLink}
+                  onClick={() => generateExternalAccessMutation.mutate()}
+                  disabled={!extEmail.trim() || generateExternalAccessMutation.isPending}
+                  className="btn-primary !px-4 !py-2 "
+                >
+                  {generateExternalAccessMutation.isPending ? 'Generating…' : 'Generate link'}
+                </AnimatedButton>
+                {generateExternalAccessMutation.isError && (
+                  <p className="field-error">{apiErrorMessage(generateExternalAccessMutation.error)}</p>
+                )}
+                {extGeneratedUrl && (
+                  <div className="flex items-center gap-2">
+                    <input readOnly className="field-input !py-2 text-xs font-mono" value={extGeneratedUrl} onFocus={(e) => e.target.select()} />
+                    <AnimatedButton animation={aCopy}
+                      onClick={() => navigator.clipboard.writeText(extGeneratedUrl)}
+                      className="btn-secondary !px-4 !py-2 shrink-0"
+                    >
+                      Copy
+                    </AnimatedButton>
+                  </div>
+                )}
+                {extGeneratedUrl && (
+                  <p className="text-xs text-ink-500">
+                    No email is sent automatically. Copy this link and paste it into an email or message to the recipient.
+                  </p>
+                )}
+
+                <div className="pt-2 border-t border-base-600 space-y-2">
+                  {(externalAccessQuery.data ?? []).length === 0 && (
+                    <p className="text-xs text-ink-500">No external access links generated yet.</p>
+                  )}
+                  {(externalAccessQuery.data ?? []).map((a) => {
+                    const isRevoked = Boolean(a.revokedAt);
+                    const isExpired = !isRevoked && new Date(a.expiresAt) <= new Date();
+                    const statusLabel = isRevoked ? 'Revoked' : isExpired ? 'Expired' : 'Active';
+                    const statusClass = isRevoked || isExpired ? 'bg-base-700 text-ink-500' : 'bg-ok/15 text-ok';
+                    return (
+                      <div key={a.id} className="flex items-center gap-2 text-xs flex-wrap bg-base-700/40 rounded px-4 py-2">
+                        <span className={`badge ${statusClass}`}>{statusLabel}</span>
+                        <span className="badge bg-base-600 text-ink-500">{PROJECT_ORGANIZATION_SLOT_LABELS[a.organizationSlot]}</span>
+                        <span className="text-ink-300">{RFI_EXTERNAL_ACCESS_ACTION_LABELS[a.action]}</span>
+                        <span className="text-ink-500">{a.recipientEmail}</span>
+                        <span className="ml-auto text-ink-500">Expires {formatDateTime(a.expiresAt)}</span>
+                        {!isRevoked && !isExpired && (
+                          <button
+                            onClick={() => revokeExternalAccessMutation.mutate(a.id)}
+                            disabled={revokeExternalAccessMutation.isPending}
+                            className="text-danger hover:text-danger/80"
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {revokeExternalAccessMutation.isError && <p className="field-error">{apiErrorMessage(revokeExternalAccessMutation.error)}</p>}
+                </div>
+              </section>
+              </MobileFold>
+            )}
+
+            {/* Audit trail */}
+            <MobileFold title="Audit trail" summary={rfiAudit.length === 0 ? 'No events yet' : `${rfiAudit.length} events`}>
+            <section className="panel tick-frame p-6 space-y-2">
+              <div className="field-label">Audit trail</div>
+              {rfiAudit.length === 0 && <p className="text-sm text-ink-500">No audit events recorded for this RFI yet.</p>}
+              <div className="space-y-2">
+                {rfiAudit.map((a) => (
+                  <div key={a.id} className="flex items-center gap-2 text-xs text-ink-500">
+                    <span className="font-mono text-ink-300">{a.action}</span>
+                    <span>{a.userName ?? 'System'}</span>
+                    <span className="ml-auto">{formatDateTime(a.occurredAt)}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            </MobileFold>
           </div>
-        </section>
-        </MobileFold>
+        </div>
 
         {downloadError && <p className="field-error">{downloadError}</p>}
         {xlsError && <p className="field-error">{xlsError}</p>}
