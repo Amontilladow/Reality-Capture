@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
+import { asPercent, contentTypeOf, putToStorage } from './storage-upload';
 
 export interface LibraryCategory { id: string; slug: string; name: string; sortOrder: number; isSystem: boolean; documentCount: number }
 export interface LibraryDocument {
@@ -43,12 +43,9 @@ interface UploadUrl { uploadUrl: string; storageKey: string; contentType: string
 
 /** upload-url → PUT to a temporary key → register (the server validates, then promotes it to its final key). */
 async function putToTemporaryKey(file: File, onProgress?: (pct: number) => void): Promise<{ storageKey: string; contentType: string }> {
-  const declared = file.type || 'application/octet-stream';
+  const declared = contentTypeOf(file);
   const u = await apiPost<UploadUrl>('/library/upload-url', { filename: file.name, contentType: declared, declaredSizeBytes: file.size });
-  await axios.put(u.uploadUrl, file, {
-    headers: { 'Content-Type': u.contentType },
-    onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded / e.total) * 100)),
-  });
+  await putToStorage(u.uploadUrl, file, { contentType: u.contentType, onProgress: asPercent(onProgress) });
   return { storageKey: u.storageKey, contentType: u.contentType };
 }
 

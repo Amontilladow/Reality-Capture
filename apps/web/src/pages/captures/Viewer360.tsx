@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { Listbox } from '../../components/ui/Listbox';
 import { ArrowLeftIcon } from '../../components/ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function Viewer360() {
   const { projectId, locationId } = useParams<{ projectId: string; locationId: string }>();
@@ -22,7 +23,7 @@ export default function Viewer360() {
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

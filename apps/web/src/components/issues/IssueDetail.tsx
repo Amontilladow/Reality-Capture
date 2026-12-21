@@ -44,6 +44,7 @@ import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 import { ChevronLeftIcon, DotsIcon, PaperclipIcon } from '../ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 export function IssueDetail({
   projectId,
@@ -89,7 +90,7 @@ export function IssueDetail({
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId, 'assignable'],
+    queryKey: projectKeys.assignableMembers(projectId),
     queryFn: () => getAssignableMembers(projectId),
   });
 

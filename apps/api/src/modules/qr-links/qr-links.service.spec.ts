@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles stand in for the database client and services */
-import type { AuthenticatedUser } from '@engineeringos/types';
+import type { Actor } from '@engineeringos/types';
 import { BadRequestException, ForbiddenException, GoneException, NotFoundException } from '@nestjs/common';
 import { PDFDocument } from 'pdf-lib';
 import { QrLinksService } from './qr-links.service';
@@ -7,7 +7,6 @@ import { generateToken, hashToken } from './qr-link-token';
 
 const COMPANY = 'c0000000-0000-0000-0000-000000000001';
 const OTHER_COMPANY = 'c0000000-0000-0000-0000-000000000002';
-type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
 const USER: Actor = { id: 'u0000000-0000-0000-0000-000000000001', companyId: COMPANY, companyRole: 'engineer' as Actor['companyRole'] };
 const MANAGER: Actor = { ...USER, companyRole: 'company_admin' };
 

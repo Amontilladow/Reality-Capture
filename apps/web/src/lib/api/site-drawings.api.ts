@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete, apiDownload, apiDownloadPost } from './client';
 import type {
   SiteDrawingWithCurrentRevision, SiteDrawingRevision, SiteDrawingWorkflowStatus,
@@ -16,6 +15,7 @@ export {
   SITE_DRAWING_WORKFLOW_STATUSES, SITE_DRAWING_SELECTABLE_STATUSES, VALID_FOR_SITE_USE_STATUSES, SITE_DRAWING_DOCUMENT_CLASSIFICATIONS,
   SITE_DRAWING_EXTRACTION_STATUSES, SITE_DRAWING_ORG_MAPPING_ROLES,
 } from '@engineeringos/types';
+import { presignedUpload } from './storage-upload';
 
 const base = (projectId: string) => `/projects/${projectId}/site-drawings`;
 
@@ -31,14 +31,6 @@ const UPLOAD_TIMEOUT_MS = 15 * 60 * 1000;
 
 export type UploadProgressCallback = (fractionComplete: number) => void;
 
-function uploadProgressConfig(onProgress?: UploadProgressCallback) {
-  return {
-    timeout: UPLOAD_TIMEOUT_MS,
-    onUploadProgress: onProgress
-      ? (e: { loaded: number; total?: number }) => { if (e.total) onProgress(e.loaded / e.total); }
-      : undefined,
-  };
-}
 
 export interface SiteDrawingFilters {
   search?: string;
@@ -84,9 +76,10 @@ export const checkSiteDrawingNumberExists = (projectId: string, drawingNumber: s
 // result, and only call registerSiteDrawing() once the uploader has
 // reviewed/corrected the pre-filled fields.
 export async function uploadSiteDrawingFile(projectId: string, file: File, onProgress?: UploadProgressCallback): Promise<{ storageKey: string }> {
-  const { uploadUrl, storageKey } = await getSiteDrawingUploadUrl(projectId, file.name);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': 'application/pdf' }, ...uploadProgressConfig(onProgress) });
-  return { storageKey };
+  return presignedUpload(file, {
+    requestUrl: () => getSiteDrawingUploadUrl(projectId, file.name),
+    register: async (storageKey) => ({ storageKey }),
+  }, { contentType: 'application/pdf', timeoutMs: UPLOAD_TIMEOUT_MS, onProgress });
 }
 
 // The same embedded-text/OCR pipeline the bulk import pipeline already
@@ -113,9 +106,10 @@ export async function uploadAndRegisterSiteDrawing(projectId: string, file: File
 }
 
 export async function uploadAndAddSiteDrawingRevision(projectId: string, drawingId: string, file: File, meta: Omit<AddRevisionInput, 'storageKey'>): Promise<SiteDrawingWithCurrentRevision> {
-  const { uploadUrl, storageKey } = await getSiteDrawingUploadUrl(projectId, file.name);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': 'application/pdf' }, timeout: UPLOAD_TIMEOUT_MS });
-  return addSiteDrawingRevision(projectId, drawingId, { ...meta, storageKey });
+  return presignedUpload(file, {
+    requestUrl: () => getSiteDrawingUploadUrl(projectId, file.name),
+    register: (storageKey) => addSiteDrawingRevision(projectId, drawingId, { ...meta, storageKey }),
+  }, { contentType: 'application/pdf', timeoutMs: UPLOAD_TIMEOUT_MS });
 }
 
 export const listSiteDrawings = (projectId: string, filters: SiteDrawingFilters) =>
@@ -294,11 +288,12 @@ export const createImportBatch = (projectId: string, input: CreateImportBatchInp
 // .rar -> application/x-rar-compressed, else application/pdf), or the
 // presigned PUT's signature won't match.
 export async function uploadImportBatch(projectId: string, file: File, sourceSystem: DocSource, onProgress?: UploadProgressCallback): Promise<SiteDrawingImportBatch> {
-  const { uploadUrl, storageKey } = await getImportBatchUploadUrl(projectId, file.name);
   const lowerName = file.name.toLowerCase();
   const contentType = lowerName.endsWith('.zip') ? 'application/zip' : lowerName.endsWith('.rar') ? 'application/x-rar-compressed' : 'application/pdf';
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': contentType }, ...uploadProgressConfig(onProgress) });
-  return createImportBatch(projectId, { storageKey, originalFilename: file.name, sourceSystem });
+  return presignedUpload(file, {
+    requestUrl: () => getImportBatchUploadUrl(projectId, file.name),
+    register: (storageKey) => createImportBatch(projectId, { storageKey, originalFilename: file.name, sourceSystem }),
+  }, { contentType, timeoutMs: UPLOAD_TIMEOUT_MS, onProgress });
 }
 
 export const listImportBatches = (projectId: string) =>

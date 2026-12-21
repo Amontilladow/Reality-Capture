@@ -10,6 +10,7 @@ import {
   getEmployeeProfile, getProjectDirectors, getRequestMeta, getRoleHolders, saveEmployeeProfile,
   setProjectDirectors, setRoleHolders, type EmployeeProfile,
 } from '../../lib/api/requests.api';
+import { projectKeys } from '../../lib/query-keys';
 
 export function RequestsSettings({ isAdmin }: { isAdmin: boolean }) {
   const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
@@ -96,7 +97,7 @@ function RoleHolders() {
 }
 
 function ProjectDirectors() {
-  const projects = useQuery({ queryKey: ['projects', 'picker'], queryFn: () => listProjects({ perPage: 100 }) });
+  const projects = useQuery({ queryKey: projectKeys.picker(), queryFn: () => listProjects({ perPage: 100 }) });
   const users = useQuery({ queryKey: ['requests', 'users'], queryFn: () => listUsers().then((r) => r.data) });
   const [projectId, setProjectId] = useState('');
   const [picked, setPicked] = useState<string[]>([]);

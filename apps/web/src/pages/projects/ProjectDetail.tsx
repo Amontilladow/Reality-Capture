@@ -35,6 +35,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { issueKeys } from '../../lib/issue-queries';
 import { EditIcon, PlusIcon, SearchIcon } from '../../components/ui/icons';
 import { canDeleteBuildingByRole } from '@engineeringos/types';
+import { projectKeys } from '../../lib/query-keys';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
 
@@ -62,12 +63,12 @@ export default function ProjectDetail() {
   };
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
-  // Same ['members', projectId] query AppShell/ProjectContextPanel already
+  // Same projectKeys.members(projectId) query AppShell/ProjectContextPanel already
   // run; shares their cache entry. This Overview page pulls from several
   // modules (hierarchy, captures) a 'subcontractor' project member has no
   // access to (SubcontractorRfiAccessGuard): they land here the same way
@@ -75,7 +76,7 @@ export default function ProjectDetail() {
   // to the one page they actually have, rather than showing an Overview
   // that's mostly 403s. AppShell's own nav never links here for them.
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });
@@ -103,19 +104,19 @@ export default function ProjectDetail() {
   const buildingPhaseMutation = useMutation({
     mutationFn: ({ buildingId, phase }: { buildingId: string; phase: ProjectPhase | '' }) =>
       updateBuilding(projectId!, buildingId, { phase: phase || undefined }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) }),
   });
 
   const [buildingDeleteError, setBuildingDeleteError] = useState<string | null>(null);
   const canDeleteBuilding = Boolean(currentUser) && (canDeleteBuildingByRole(currentUser!.companyRole as never) || myProjectRole === 'project_lead');
   const deleteBuildingMutation = useMutation({
     mutationFn: (buildingId: string) => deleteBuilding(projectId!, buildingId),
-    onSuccess: () => { setBuildingDeleteError(null); queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] }); },
+    onSuccess: () => { setBuildingDeleteError(null); queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) }); },
     onError: (e: unknown) => setBuildingDeleteError(e instanceof Error ? e.message : 'The building could not be deleted.'),
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId) && !isSubcontractor,
   });

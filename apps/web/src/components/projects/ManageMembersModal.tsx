@@ -18,6 +18,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../ui/Listbox';
 import { CategoryRolePicker } from '../ui/CategoryRolePicker';
 import { SignupLinkSection } from './SignupLinkSection';
+import { projectKeys } from '../../lib/query-keys';
 
 export function ManageMembersModal({
   open,
@@ -47,7 +48,7 @@ export function ManageMembersModal({
   const [overrideRole, setOverrideRole] = useState<Record<string, CompanyRole>>({});
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId),
     enabled: open,
   });
@@ -77,7 +78,7 @@ export function ManageMembersModal({
 
   const addMutation = useMutation({
     mutationFn: (vars: { userId: string; role: ProjectRole }) => addMember(projectId, vars),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['members', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) }),
   });
 
   // Several people, one action: membership and organization are written together on the server.
@@ -88,8 +89,8 @@ export function ManageMembersModal({
       ...(addSlot ? { organizationSlot: addSlot } : {}),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.organizationMembers(projectId) });
       setPicked(new Set());
       setMakeLead(false);
       setSearch('');
@@ -99,7 +100,7 @@ export function ManageMembersModal({
   const bulkOrgMutation = useMutation({
     mutationFn: () => bulkSetOrganization(projectId, { userIds: [...ticked], slot: bulkSlot || null }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.organizationMembers(projectId) });
       setTicked(new Set());
       setBulkSlot('');
     },
@@ -108,9 +109,9 @@ export function ManageMembersModal({
   const removeMutation = useMutation({
     mutationFn: (userId: string) => removeMember(projectId, userId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
       // The organization designation is removed with the membership on the server; refresh it too.
-      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.organizationMembers(projectId) });
     },
   });
 
@@ -118,8 +119,8 @@ export function ManageMembersModal({
     mutationFn: (vars: { email: string; organizationSlot?: ProjectOrganizationSlot; companyRole?: CompanyRole }) => inviteToProject(projectId, vars),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
-      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.organizationMembers(projectId) });
     },
   });
 
@@ -141,8 +142,8 @@ export function ManageMembersModal({
     mutationFn: (userId: string) => cancelInvitation(userId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
-      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.organizationMembers(projectId) });
     },
   });
 
@@ -150,7 +151,7 @@ export function ManageMembersModal({
     mutationFn: (userId: string) => deactivateUser(userId),
     onSuccess: (_data, userId) => {
       queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
-      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
       setPicked((prev) => { const next = new Set(prev); next.delete(userId); return next; });
     },
   });
@@ -174,7 +175,7 @@ export function ManageMembersModal({
     mutationFn: (vars: { userId: string; companyRole: CompanyRole }) => approveUserRole(vars.userId, vars.companyRole),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['companyUsers'] });
-      queryClient.invalidateQueries({ queryKey: ['members', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
     },
   });
 
@@ -219,7 +220,7 @@ export function ManageMembersModal({
   const canManageOrganizations = isSuperAdmin || isProjectLead || hasManageTeamGrant;
 
   const organizationsQuery = useQuery({
-    queryKey: ['project-organizations', projectId],
+    queryKey: projectKeys.organizations(projectId),
     queryFn: () => getOrganizations(projectId),
     enabled: open && canManageOrganizations,
   });
@@ -230,7 +231,7 @@ export function ManageMembersModal({
   // rows above. Same manage_team gate as those, since assigning membership
   // is the same kind of project-team administration.
   const organizationMembersQuery = useQuery({
-    queryKey: ['organizationMembers', projectId],
+    queryKey: projectKeys.organizationMembers(projectId),
     queryFn: () => getOrganizationMembers(projectId),
     enabled: open && canManageOrganizations,
   });
@@ -241,7 +242,7 @@ export function ManageMembersModal({
       vars.slot
         ? addOrganizationMember(projectId, vars.slot, vars.userId)
         : removeOrganizationMember(projectId, vars.userId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organizationMembers', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.organizationMembers(projectId) }),
   });
 
   return (
@@ -787,7 +788,7 @@ function OrganizationRow({
   }, [org]);
 
   function invalidate() {
-    queryClient.invalidateQueries({ queryKey: ['project-organizations', projectId] });
+    queryClient.invalidateQueries({ queryKey: projectKeys.organizations(projectId) });
   }
 
   const saveMutation = useMutation({

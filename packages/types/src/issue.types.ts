@@ -213,3 +213,24 @@ export interface IssueSummary {
   createdThisWeek: number;
   closedThisWeek: number;
 }
+
+/** One person's figures on the manager dashboard: issues they raised, and issues assigned to them by state. */
+export interface IssueDashboardPerson {
+  userId: string;
+  name: string;
+  raised: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+  overdue: number;
+  /** Mean days from creation to close over their closed issues, or null when none is closed. */
+  avgCloseDays: number | null;
+}
+
+/** Manager dashboard counts over every issue in the project (GET /projects/:projectId/issues/dashboard). */
+export interface IssueDashboard {
+  byStatus: Record<string, number>;
+  byPriority: Record<string, number>;
+  people: IssueDashboardPerson[];
+}

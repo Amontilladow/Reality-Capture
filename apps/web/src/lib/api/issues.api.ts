@@ -1,10 +1,10 @@
-import axios from 'axios';
 import type {
-  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
+  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, apiDownload, apiDownloadPost } from './client';
+import { presignedUpload } from './storage-upload';
 
-export type { IssueListItem, IssueDetailItem, IssueSummary } from '@engineeringos/types';
+export type { IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueDashboardPerson } from '@engineeringos/types';
 
 export interface IssueFilters {
   status?: string;
@@ -28,6 +28,11 @@ export function listIssues(projectId: string, filters?: IssueFilters) {
 
 export function getIssueSummary(projectId: string) {
   return apiGet<IssueSummary>(`/projects/${projectId}/issues/summary`);
+}
+
+/** Manager dashboard: counts and per-person figures over every issue in the project. */
+export function getIssueDashboard(projectId: string) {
+  return apiGet<IssueDashboard>(`/projects/${projectId}/issues/dashboard`);
 }
 
 export function getIssue(projectId: string, issueId: string) {
@@ -82,10 +87,11 @@ export function getIssueScreenshotUploadUrl(projectId: string) {
 // a screenshot is a nice-to-have, never worth blocking issue creation over.
 export async function uploadIssueScreenshot(projectId: string, dataUrl: string): Promise<string | null> {
   try {
-    const { uploadUrl, storageKey } = await getIssueScreenshotUploadUrl(projectId);
     const blob = await (await fetch(dataUrl)).blob();
-    await axios.put(uploadUrl, blob, { headers: { 'Content-Type': 'image/png' } });
-    return storageKey;
+    return await presignedUpload(blob, {
+      requestUrl: () => getIssueScreenshotUploadUrl(projectId),
+      register: async (storageKey) => storageKey,
+    }, { contentType: 'image/png' });
   } catch {
     return null;
   }
@@ -248,9 +254,10 @@ export async function uploadIssueAttachment(
   file: File,
   comment?: string,
 ): Promise<IssueActivity> {
-  const { uploadUrl, storageKey } = await getIssueAttachmentUploadUrl(projectId, issueId, file.name, file.size);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return addIssueAttachment(projectId, issueId, { storageKey, filename: file.name, sizeBytes: file.size, comment });
+  return presignedUpload(file, {
+    requestUrl: () => getIssueAttachmentUploadUrl(projectId, issueId, file.name, file.size),
+    register: (storageKey) => addIssueAttachment(projectId, issueId, { storageKey, filename: file.name, sizeBytes: file.size, comment }),
+  });
 }
 
 export function getActivities(projectId: string, issueId: string) {

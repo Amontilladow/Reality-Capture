@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { createProject, type CreateProjectPayload } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { projectKeys } from '../../lib/query-keys';
 
 export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -16,7 +17,7 @@ export function CreateProjectModal({ open, onClose }: { open: boolean; onClose: 
   const mutation = useMutation({
     mutationFn: createProject,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.list() });
       reset();
       onClose();
     },

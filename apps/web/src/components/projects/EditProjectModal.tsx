@@ -7,6 +7,7 @@ import { Modal } from '../ui/Modal';
 import { updateProject, uploadProjectBranding } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 interface EditProjectForm {
   name: string;
@@ -104,8 +105,8 @@ export function EditProjectModal({
         subcontractor: values.subcontractor || undefined,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['project', project!.id] });
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.detail(project!.id) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.list() });
       onClose();
     },
   });
@@ -115,11 +116,11 @@ export function EditProjectModal({
   // pattern used elsewhere, not tied into react-hook-form's state.
   const logoMutation = useMutation({
     mutationFn: (file: File) => uploadProjectBranding(project!.id, file, 'logo'),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project', project!.id] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.detail(project!.id) }),
   });
   const stampMutation = useMutation({
     mutationFn: (file: File) => uploadProjectBranding(project!.id, file, 'stamp'),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['project', project!.id] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.detail(project!.id) }),
   });
 
   if (!project) return null;
