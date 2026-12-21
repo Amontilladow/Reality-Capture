@@ -7,14 +7,17 @@ import { fetchFileBytes, FileTooLargeError } from './fetchFile';
 import { formatBytes } from '../../lib/format';
 
 // One viewer for every stored file in the app: Documents, the Engineering
-// Library, the Private Vault and external share links all open files here.
-// Heavy renderers (Word, Excel, DXF) are separate chunks loaded only when a
+// Library, the Private Vault, external share links and record attachments
+// (RFIs, issues, snags, QA/QC) all open files here.
+// Heavy renderers (Word, PowerPoint, Excel, DXF, STL) are separate chunks loaded only when a
 // file of that kind is opened.
 
 const DocxPreview = lazy(() => import('./DocxPreview'));
 const SheetPreview = lazy(() => import('./SheetPreview'));
 const CadPreview = lazy(() => import('./CadPreview'));
 const TextPreview = lazy(() => import('./TextPreview'));
+const PptxPreview = lazy(() => import('./PptxPreview'));
+const StlPreview = lazy(() => import('./StlPreview'));
 
 export interface FileViewerSource {
   /** Display name, ideally with its extension (used to pick the viewer). */
@@ -26,7 +29,7 @@ export interface FileViewerSource {
   onDownload?: () => void;
 }
 
-const NEEDS_BYTES: FileKind[] = ['docx', 'sheet', 'csv', 'dxf', 'dwg', 'text'];
+const NEEDS_BYTES: FileKind[] = ['docx', 'pptx', 'sheet', 'csv', 'dxf', 'dwg', 'stl', 'text'];
 
 export function FileViewerModal({ source, onClose }: { source: FileViewerSource | null; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -123,6 +126,8 @@ function FileViewerBody({ source, titleId, onClose }: { source: FileViewerSource
       {kind === 'csv' && <SheetPreview bytes={bytes} format="csv" />}
       {(kind === 'dxf' || kind === 'dwg') && <CadPreview bytes={bytes} format={kind} />}
       {kind === 'text' && <TextPreview bytes={bytes} />}
+      {kind === 'pptx' && <PptxPreview bytes={bytes} />}
+      {kind === 'stl' && <StlPreview bytes={bytes} />}
     </Suspense>
   );
 

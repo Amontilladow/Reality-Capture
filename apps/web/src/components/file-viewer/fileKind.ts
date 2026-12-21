@@ -11,10 +11,12 @@ export type FileKind =
   | 'video'
   | 'audio'
   | 'docx'
+  | 'pptx'
   | 'sheet'
   | 'csv'
   | 'dxf'
   | 'dwg'
+  | 'stl'
   | 'text'
   | 'unsupported';
 
@@ -24,10 +26,12 @@ const BY_EXTENSION: Record<string, FileKind> = {
   mp4: 'video', webm: 'video', mov: 'video', m4v: 'video', ogv: 'video',
   mp3: 'audio', wav: 'audio', m4a: 'audio', ogg: 'audio', aac: 'audio',
   docx: 'docx',
+  pptx: 'pptx',
   xlsx: 'sheet', xlsm: 'sheet',
   csv: 'csv',
   dxf: 'dxf',
   dwg: 'dwg',
+  stl: 'stl',
   txt: 'text', md: 'text', json: 'text', xml: 'text', log: 'text',
 };
 
@@ -43,10 +47,12 @@ const BY_MIME: Array<[RegExp, FileKind]> = [
   [/^video\/(mp4|webm|quicktime|ogg)$/, 'video'],
   [/^audio\/(mpeg|wav|x-wav|mp4|ogg|aac)$/, 'audio'],
   [/^application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document$/, 'docx'],
+  [/^application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation$/, 'pptx'],
   [/^application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet$/, 'sheet'],
   [/^text\/csv$/, 'csv'],
   [/^(image\/vnd\.dxf|application\/dxf)$/, 'dxf'],
   [/^(image\/vnd\.dwg|application\/acad|application\/x-dwg)$/, 'dwg'],
+  [/^(model\/stl|application\/(vnd\.ms-pki\.stl|sla))$/, 'stl'],
   [/^text\/plain$/, 'text'],
 ];
 
@@ -82,17 +88,19 @@ export const MAX_PREVIEW_BYTES: Record<FileKind, number> = {
   video: Infinity, // the browser streams it
   audio: Infinity,
   docx: 40 * 1024 * 1024,
+  pptx: 60 * 1024 * 1024,
   sheet: 40 * 1024 * 1024,
   csv: 20 * 1024 * 1024,
   dxf: 150 * 1024 * 1024,
   dwg: 80 * 1024 * 1024,
+  stl: 100 * 1024 * 1024,
   text: 5 * 1024 * 1024,
   unsupported: 0,
 };
 
 export const KIND_LABEL: Record<FileKind, string> = {
-  pdf: 'PDF', image: 'Image', video: 'Video', audio: 'Audio', docx: 'Word document',
-  sheet: 'Spreadsheet', csv: 'CSV', dxf: 'DXF drawing', dwg: 'DWG drawing', text: 'Text', unsupported: 'File',
+  pdf: 'PDF', image: 'Image', video: 'Video', audio: 'Audio', docx: 'Word document', pptx: 'PowerPoint',
+  sheet: 'Spreadsheet', csv: 'CSV', dxf: 'DXF drawing', dwg: 'DWG drawing', stl: '3D model', text: 'Text', unsupported: 'File',
 };
 
 /**
