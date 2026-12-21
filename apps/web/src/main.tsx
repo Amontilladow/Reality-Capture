@@ -6,8 +6,17 @@ import { queryClient } from './lib/query-client';
 import { ToastViewport } from './components/ui/Toast';
 import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';
+import { AppUpdate } from './components/AppUpdate';
+import { installChunkErrorReload } from './lib/app-update';
 import './fonts.css';
 import './index.css';
+
+// Public marketing pages ship prerendered HTML inside #prerender (see
+// scripts/prerender.mjs) so crawlers and link previews get real text without
+// running JavaScript. It stays visible until React has painted its own
+// A page left open across a release can ask for code the new release no
+// longer has; reload onto the new release instead of going blank.
+installChunkErrorReload();
 
 // Public marketing pages ship prerendered HTML inside #prerender (see
 // scripts/prerender.mjs) so crawlers and link previews get real text without
@@ -30,6 +39,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <App />
+        <AppUpdate />
         <ToastViewport />
         <ConfirmHost />
       </BrowserRouter>
