@@ -15,6 +15,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from m4adm.io import write_text_atomic
 from m4adm.models import Evidence
 from m4adm.rules import Manifest, load_profile
 
@@ -126,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{rel} is out of date; run `python scripts/render_matrix.py`.")
                 stale = True
             continue
-        path.write_text(text, encoding="utf-8")
+        write_text_atomic(path, text)
         print(f"wrote {path}")
     if a.check and not stale:
         print("compliance matrices up to date")

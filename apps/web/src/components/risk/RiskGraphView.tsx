@@ -9,6 +9,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getRiskGraph, getGraphNodeDetail, type RiskGraphNode, type RiskLevel } from '../../lib/api/risk.api';
 import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
 import { Listbox } from '../ui/Listbox';
+import { naturalSorted } from '@engineeringos/types';
 
 function riskLevelColors(colors: ThemeColors): Record<RiskLevel, string> {
   return { LOW: colors.ok, MODERATE: colors.warn, HIGH: colors.high, CRITICAL: colors.danger };
@@ -93,13 +94,13 @@ export function RiskGraphView({ projectId, initialRootNodeId, onClose }: { proje
   const disciplines = useMemo(() => {
     const set = new Set<string>();
     (graphQuery.data?.nodes ?? []).forEach((n) => { if (n.discipline) set.add(n.discipline); });
-    return [...set].sort();
+    return naturalSorted(set);
   }, [graphQuery.data]);
 
   const nodeTypes = useMemo(() => {
     const set = new Set<string>();
     (graphQuery.data?.nodes ?? []).forEach((n) => set.add(n.nodeType));
-    return [...set].sort();
+    return naturalSorted(set);
   }, [graphQuery.data]);
 
   const containerRef = useRef<HTMLDivElement>(null);

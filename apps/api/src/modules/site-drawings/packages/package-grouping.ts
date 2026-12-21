@@ -1,5 +1,5 @@
 import {
-  rollUpPackageStatus, SITE_DRAWING_UNGROUPED_PACKAGE_KEY,
+  naturalSorted, rollUpPackageStatus, SITE_DRAWING_UNGROUPED_PACKAGE_KEY,
   type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus,
 } from '@engineeringos/types';
 import type { LogicalDrawing } from '../logical-register';
@@ -117,7 +117,7 @@ export function summarisePackage(pkg: PackageGroup, matched: LogicalDrawing[]): 
     const s = g.representative.currentWorkflowStatus as SiteDrawingWorkflowStatus;
     statusCounts[s] = (statusCounts[s] ?? 0) + 1;
   }
-  const disciplines = [...new Set(pkg.drawings.map((g) => g.representative.discipline).filter((x): x is string => Boolean(x)))].sort();
+  const disciplines = naturalSorted(new Set(pkg.drawings.map((g) => g.representative.discipline).filter((x): x is string => Boolean(x))));
   const date = packageDate(pkg);
   return {
     key: pkg.key,
