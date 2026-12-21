@@ -17,7 +17,8 @@ import { usePage } from '../../lib/hooks/use-page';
 import { RfiFormModal } from '../../components/rfis/RfiFormModal';
 import { RfiNoticeLetterModal } from '../../components/rfis/RfiNoticeLetterModal';
 import { UploadRfiModal } from '../../components/rfis/UploadRfiModal';
-import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { DataGrid, type DataGridColumn } from '../../components/ui/DataGrid';
 import { PageTabs, rfiTabs } from '../../components/layout/PageTabs';
 import {
   listRfis, getRfiSummary, updateRfi, markRfiDrawingApplied, markRfiDrawingNotApplied,
@@ -164,7 +165,134 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   if (!projectId) return null;
 
   const rfiRows = rfisQuery.data?.data ?? [];
-  const allSelected = rfiRows.length > 0 && selectedIds.size === rfiRows.length;
+
+  // The desktop grid's columns. Number and subject always show; the rest
+  // can be hidden under Columns. The drawing-update and notice cells keep
+  // their own controls, so a tap there doesn't open the RFI.
+  const rfiColumns: DataGridColumn<RfiListItem>[] = [
+    { id: 'number', header: 'Number', size: 170, hideable: false, value: (r) => r.rfiNumber, className: 'font-mono text-xs font-semibold text-ink-100 whitespace-nowrap text-ellipsis' },
+    { id: 'subject', header: 'Subject', size: 320, minSize: 160, hideable: false, value: (r) => r.subject, className: 'font-medium text-ink-100' },
+    { id: 'discipline', header: 'Discipline', size: 140, value: (r) => (r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : ''), className: 'text-ink-300' },
+    {
+      id: 'status', header: 'Status', size: 200, value: (r) => RFI_WORKFLOW_STATUS_LABELS[r.status],
+      cell: (r) => <StatusBadge tone={RFI_WORKFLOW_STATUS_TONE[r.status]} label={RFI_WORKFLOW_STATUS_LABELS[r.status]} />,
+    },
+    {
+      id: 'priority', header: 'Priority', size: 120, value: (r) => RFI_PRIORITY_LABELS[r.priority],
+      cell: (r) => <StatusBadge tone={RFI_PRIORITY_TONE[r.priority]} label={RFI_PRIORITY_LABELS[r.priority]} />,
+    },
+    {
+      id: 'impact', header: 'Impact', size: 140,
+      value: (r) => [r.costImpactLevel !== 'no' ? 'Cost' : '', r.timeImpactLevel !== 'no' ? 'Time' : ''].filter(Boolean).join(' + ') || 'None',
+      cell: (r) => {
+        const costImpacting = r.costImpactLevel !== 'no';
+        const timeImpacting = r.timeImpactLevel !== 'no';
+        return costImpacting || timeImpacting ? (
+          <span className="inline-flex items-center gap-2 flex-wrap">
+            {costImpacting && <span className={COST_IMPACT_BADGE_CLASS}>Cost</span>}
+            {timeImpacting && <span className={TIME_IMPACT_BADGE_CLASS}>⏱ Time</span>}
+          </span>
+        ) : <span className="text-ink-500">None</span>;
+      },
+    },
+    {
+      id: 'drawingUpdate', header: 'Drawing update', size: 260, interactive: true,
+      value: (r) => DRAWING_UPDATE_STATUS_LABELS[r.drawingImpactLevel ?? 'no'] + ((r.drawingImpactLevel ?? 'no') !== 'no' ? (r.drawingUpdateApplied ? ' (applied)' : ' (not applied)') : ''),
+      cell: (r) => (
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Editable right from the list, not just the RFI form; same
+              PATCH the detail page's own edit view already sends. */}
+          <Listbox aria-label="Drawing impact"
+            value={r.drawingImpactLevel ?? 'no'}
+            onChange={(e) => updateDrawingLevelMutation.mutate({ rfiId: r.id, level: e.target.value as RfiImpactLevel })}
+            disabled={updateDrawingLevelMutation.isPending || readOnly}
+            title={DRAWING_UPDATE_STATUS_LABELS[r.drawingImpactLevel ?? 'no']}
+            className={`field-input w-auto !py-2 !text-xs ${(r.drawingImpactLevel ?? 'no') === 'no' ? '!text-ink-300' : '!border-warn/40 !text-warn'}`}
+          >
+            {RFI_IMPACT_LEVELS.map((l) => (
+              <option key={l} value={l}>{DRAWING_UPDATE_STATUS_LABELS[l]}</option>
+            ))}
+          </Listbox>
+          {(r.drawingImpactLevel ?? 'no') !== 'no' && (
+            <>
+              <button
+                type="button"
+                onClick={() => toggleDrawingAppliedMutation.mutate({ rfiId: r.id, applied: Boolean(r.drawingUpdateApplied) })}
+                disabled={toggleDrawingAppliedMutation.isPending || readOnly}
+                className={r.drawingUpdateApplied ? 'text-ok text-xs underline' : 'text-blueprint hover:text-blueprint-hover text-xs underline'}
+              >
+                {r.drawingUpdateApplied ? 'Applied' : 'Not applied'}
+              </button>
+              {!r.drawingUpdateApplied && (
+                <button
+                  type="button"
+                  onClick={() => remindDrawingMutation.mutate(r.id)}
+                  disabled={remindDrawingMutation.isPending || readOnly}
+                  className="text-ink-500 hover:text-ink-300 text-xs underline"
+                >
+                  Remind
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'sentToSite', header: 'Sent to site', size: 140, interactive: true,
+      value: (r) => ((r.drawingImpactLevel ?? 'no') === 'no' ? 'None' : r.drawingUpdateSentToSite ? 'Sent' : 'Not sent'),
+      cell: (r) => ((r.drawingImpactLevel ?? 'no') === 'no' ? (
+        <span className="text-ink-500">None</span>
+      ) : (
+        <Listbox aria-label="Drawing update sent to site"
+          value={r.drawingUpdateSentToSite ? 'yes' : 'no'}
+          onChange={() => toggleDrawingSentToSiteMutation.mutate({ rfiId: r.id, sent: Boolean(r.drawingUpdateSentToSite) })}
+          disabled={toggleDrawingSentToSiteMutation.isPending || readOnly}
+          className={`field-input w-auto !py-2 !text-xs ${r.drawingUpdateSentToSite ? '!border-ok/40 !text-ok' : '!text-ink-300'}`}
+        >
+          <option value="no">Not sent</option>
+          <option value="yes">Sent</option>
+        </Listbox>
+      )),
+    },
+    { id: 'assignee', header: 'Assignee', size: 160, value: (r) => r.assignedToName ?? 'Unassigned', className: 'text-ink-300' },
+    {
+      id: 'due', header: 'Due', size: 140, value: (r) => r.dueDate?.slice(0, 10),
+      cell: (r) => <span className={isRfiOverdue(r.dueDate, r.status) ? 'text-danger' : 'text-ink-300'}>{formatDate(r.dueDate)}</span>,
+    },
+    {
+      id: 'aging', header: 'Aging', size: 130,
+      // getDeadlineTimer is typed for IssueStatus, but its only status-aware
+      // branch is a plain check against 'closed'/'void', which are also
+      // RfiWorkflowStatus values; the same cast RfiDetailPage uses.
+      value: (r) => getDeadlineTimer(r.dueDate, r.status as never).label,
+      cell: (r) => {
+        const aging = getDeadlineTimer(r.dueDate, r.status as never);
+        return <span className={`badge ${TIMER_BADGE_CLASS[aging.state]}`}>{aging.label}</span>;
+      },
+    },
+    {
+      id: 'notice', header: 'Notice', size: 140, interactive: true,
+      value: (r) => (r.costImpactLevel === 'no' && r.timeImpactLevel === 'no' ? 'None' : r.noticeLetterStatus === 'shared' ? `Shared ${formatDate(r.noticeLetterSharedAt)}` : r.noticeLetterStatus === 'draft' ? 'Draft' : 'Not started'),
+      cell: (r) => {
+        const hasImpact = r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no';
+        if (!hasImpact) return <span className="text-ink-500">None</span>;
+        if (r.noticeLetterStatus === 'shared') {
+          return (
+            <span className="inline-flex items-center gap-2 text-ok text-xs" title={`Shared ${formatDate(r.noticeLetterSharedAt)}`}>
+              <CheckIcon className="w-3.5 h-3.5" strokeWidth={2.5} /> {formatDate(r.noticeLetterSharedAt)}
+            </span>
+          );
+        }
+        if (readOnly) return <span className="text-ink-500">None</span>;
+        return (
+          <button type="button" onClick={() => setLetterRfi(r)} className="text-blueprint hover:text-blueprint-hover text-xs underline">
+            {r.noticeLetterStatus === 'draft' ? 'Edit letter' : 'Create letter'}
+          </button>
+        );
+      },
+    },
+  ];
 
   return (
     <>
@@ -290,184 +418,33 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         )}
 
         {(rfisQuery.data?.data.length ?? 0) > 0 && (
-          <>
-          <div className="md:hidden">
-            <RegisterList label="RFIs">
-              {rfiRows.map((r) => {
-                const overdue = isRfiOverdue(r.dueDate, r.status);
-                const hasImpact = r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no';
-                const label = RFI_WORKFLOW_STATUS_LABELS[r.status];
-                return (
-                  <RegisterRow
-                    key={r.id}
-                    code={shortStatusCode(label)} codeLabel={label} tone={RFI_WORKFLOW_STATUS_TONE[r.status]}
-                    number={r.rfiNumber ?? '—'} title={r.subject}
-                    meta={{ top: overdue ? 'Overdue' : r.dueDate ? `Due ${registerDate(r.dueDate)}` : undefined, bottom: r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : undefined }}
-                    flagged={hasImpact || overdue}
-                    onOpen={() => navigate(`/projects/${projectId}/rfis/${r.id}`)}
-                    selection={!readOnly && canDelete ? { checked: selectedIds.has(r.id), label: `Select ${r.rfiNumber ?? r.subject}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(r.id)) next.delete(r.id); else next.add(r.id); return next; }) } : undefined}
-                  />
-                );
-              })}
-            </RegisterList>
-          </div>
-          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-ink-500 border-b border-ink-100/10">
-                  {!readOnly && canDelete && (
-                    <th className="px-4 py-2 font-medium w-8">
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        onChange={() => setSelectedIds(allSelected ? new Set() : new Set(rfiRows.map((r) => r.id)))}
-                      />
-                    </th>
-                  )}
-                  <th className="px-4 py-2 font-medium">Number</th>
-                  <th className="px-4 py-2 font-medium">Subject</th>
-                  <th className="px-4 py-2 font-medium">Discipline</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                  <th className="px-4 py-2 font-medium">Priority</th>
-                  <th className="px-4 py-2 font-medium">Impact</th>
-                  <th className="px-4 py-2 font-medium">Drawing update</th>
-                  <th className="px-4 py-2 font-medium">Sent to site</th>
-                  <th className="px-4 py-2 font-medium">Assignee</th>
-                  <th className="px-4 py-2 font-medium">Due</th>
-                  <th className="px-4 py-2 font-medium">Aging</th>
-                  <th className="px-4 py-2 font-medium">Notice</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rfiRows.map((r) => {
-                  const overdue = isRfiOverdue(r.dueDate, r.status);
-                  // getDeadlineTimer is typed for IssueStatus, but its only status-aware
-                  // branch is a plain string check against 'closed'/'void'; both of
-                  // which are also legal RfiWorkflowStatus values, so this is
-                  // functionally correct at runtime; same cast RfiDetailPage already
-                  // uses for its own Aging badge.
-                  const aging = getDeadlineTimer(r.dueDate, r.status as never);
-                  const costImpacting = r.costImpactLevel !== 'no';
-                  const timeImpacting = r.timeImpactLevel !== 'no';
-                  const hasImpact = costImpacting || timeImpacting;
-                  return (
-                    <tr
-                      key={r.id}
-                      onClick={() => navigate(`/projects/${projectId}/rfis/${r.id}`)}
-                      className={`border-b border-base-700/60 last:border-0 hover:bg-base-700 cursor-pointer ${hasImpact ? 'border-l-2 border-l-warn bg-warn/5' : ''}`}
-                    >
-                      {!readOnly && canDelete && (
-                        <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(r.id)}
-                            onChange={() => setSelectedIds((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(r.id)) next.delete(r.id); else next.add(r.id);
-                              return next;
-                            })}
-                          />
-                        </td>
-                      )}
-                      <td className="px-4 py-2 whitespace-nowrap font-mono text-xs font-semibold text-ink-100">{r.rfiNumber ?? '—'}</td>
-                      <td className="px-4 py-2 min-w-64 font-medium text-ink-100">{r.subject}</td>
-                      <td className="px-4 py-2 whitespace-nowrap text-ink-300">{r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : '—'}</td>
-                      <td className="px-4 py-2"><StatusBadge tone={RFI_WORKFLOW_STATUS_TONE[r.status]} label={RFI_WORKFLOW_STATUS_LABELS[r.status]} /></td>
-                      <td className="px-4 py-2"><StatusBadge tone={RFI_PRIORITY_TONE[r.priority]} label={RFI_PRIORITY_LABELS[r.priority]} /></td>
-                      <td className="px-4 py-2 whitespace-nowrap">
-                        {hasImpact ? (
-                          <span className="inline-flex items-center gap-2">
-                            {costImpacting && <span className={COST_IMPACT_BADGE_CLASS}>Cost</span>}
-                            {timeImpacting && <span className={TIME_IMPACT_BADGE_CLASS}>⏱ Time</span>}
-                          </span>
-                        ) : (
-                          <span className="text-ink-500">None</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {/* Editable right from the list, not just the RFI
-                              form; same PATCH the detail page's own edit
-                              view already sends for this field. */}
-                          <Listbox aria-label="Drawing impact"
-                            value={r.drawingImpactLevel ?? 'no'}
-                            onChange={(e) => updateDrawingLevelMutation.mutate({ rfiId: r.id, level: e.target.value as RfiImpactLevel })}
-                            disabled={updateDrawingLevelMutation.isPending || readOnly}
-                            title={DRAWING_UPDATE_STATUS_LABELS[r.drawingImpactLevel ?? 'no']}
-                            className={`field-input w-auto !py-2 !text-xs ${(r.drawingImpactLevel ?? 'no') === 'no' ? '!text-ink-300' : '!border-warn/40 !text-warn'}`}
-                          >
-                            {RFI_IMPACT_LEVELS.map((l) => (
-                              <option key={l} value={l}>{DRAWING_UPDATE_STATUS_LABELS[l]}</option>
-                            ))}
-                          </Listbox>
-                          {(r.drawingImpactLevel ?? 'no') !== 'no' && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => toggleDrawingAppliedMutation.mutate({ rfiId: r.id, applied: Boolean(r.drawingUpdateApplied) })}
-                                disabled={toggleDrawingAppliedMutation.isPending || readOnly}
-                                className={r.drawingUpdateApplied ? 'text-ok text-xs underline' : 'text-blueprint hover:text-blueprint-hover text-xs underline'}
-                              >
-                                {r.drawingUpdateApplied ? 'Applied' : 'Not applied'}
-                              </button>
-                              {!r.drawingUpdateApplied && (
-                                <button
-                                  type="button"
-                                  onClick={() => remindDrawingMutation.mutate(r.id)}
-                                  disabled={remindDrawingMutation.isPending || readOnly}
-                                  className="text-ink-500 hover:text-ink-300 text-xs underline"
-                                >
-                                  Remind
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                        {(r.drawingImpactLevel ?? 'no') === 'no' ? (
-                          <span className="text-ink-500">None</span>
-                        ) : (
-                          <Listbox aria-label="Drawing update sent to site"
-                            value={r.drawingUpdateSentToSite ? 'yes' : 'no'}
-                            onChange={() => toggleDrawingSentToSiteMutation.mutate({ rfiId: r.id, sent: Boolean(r.drawingUpdateSentToSite) })}
-                            disabled={toggleDrawingSentToSiteMutation.isPending || readOnly}
-                            className={`field-input w-auto !py-2 !text-xs ${r.drawingUpdateSentToSite ? '!border-ok/40 !text-ok' : '!text-ink-300'}`}
-                          >
-                            <option value="no">Not sent</option>
-                            <option value="yes">Sent</option>
-                          </Listbox>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 whitespace-nowrap text-ink-300">{r.assignedToName ?? 'Unassigned'}</td>
-                      <td className={`px-4 py-2 whitespace-nowrap ${overdue ? 'text-danger' : 'text-ink-300'}`}>{formatDate(r.dueDate)}</td>
-                      <td className="px-4 py-2"><span className={`badge ${TIMER_BADGE_CLASS[aging.state]}`}>{aging.label}</span></td>
-                      <td className="px-4 py-2">
-                        {!hasImpact ? (
-                          <span className="text-ink-500">None</span>
-                        ) : r.noticeLetterStatus === 'shared' ? (
-                          <span className="inline-flex items-center gap-2 text-ok text-xs" title={`Shared ${formatDate(r.noticeLetterSharedAt)}`}>
-                            <CheckIcon className="w-3.5 h-3.5" strokeWidth={2.5} /> {formatDate(r.noticeLetterSharedAt)}
-                          </span>
-                        ) : readOnly ? (
-                          <span className="text-ink-500">None</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setLetterRfi(r); }}
-                            className="text-blueprint hover:text-blueprint-hover text-xs underline"
-                          >
-                            {r.noticeLetterStatus === 'draft' ? 'Edit letter' : 'Create letter'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
+          <DataGrid<RfiListItem>
+            id={`rfis-${view}`}
+            label="RFIs"
+            rows={rfiRows}
+            getRowId={(r) => r.id}
+            onRowClick={(r) => navigate(`/projects/${projectId}/rfis/${r.id}`)}
+            rowFlagged={(r) => r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no' || isRfiOverdue(r.dueDate, r.status)}
+            selection={!readOnly && canDelete ? { selectedIds, onChange: setSelectedIds } : undefined}
+            exportFileName={`${projectQuery.data?.code ?? projectQuery.data?.name ?? 'project'}-rfis`}
+            searchPlaceholder="Search number, subject, assignee…"
+            columns={rfiColumns}
+            mobileRow={(r, { selected, toggle }) => {
+              const overdue = isRfiOverdue(r.dueDate, r.status);
+              const hasImpact = r.costImpactLevel !== 'no' || r.timeImpactLevel !== 'no';
+              const label = RFI_WORKFLOW_STATUS_LABELS[r.status];
+              return (
+                <RegisterRow
+                  code={shortStatusCode(label)} codeLabel={label} tone={RFI_WORKFLOW_STATUS_TONE[r.status]}
+                  number={r.rfiNumber ?? '—'} title={r.subject}
+                  meta={{ top: overdue ? 'Overdue' : r.dueDate ? `Due ${registerDate(r.dueDate)}` : undefined, bottom: r.discipline ? RFI_DISCIPLINE_LABELS[r.discipline] : undefined }}
+                  flagged={hasImpact || overdue}
+                  onOpen={() => navigate(`/projects/${projectId}/rfis/${r.id}`)}
+                  selection={!readOnly && canDelete ? { checked: selected, label: `Select ${r.rfiNumber ?? r.subject}`, onToggle: toggle } : undefined}
+                />
+              );
+            }}
+          />
         )}
         {rfisQuery.data?.meta && (
           <div className="mt-4">

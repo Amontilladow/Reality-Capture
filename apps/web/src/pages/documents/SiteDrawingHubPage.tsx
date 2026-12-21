@@ -13,11 +13,12 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getProject } from '../../lib/api/projects.api';
 import { FilterTabs } from '../../components/layout/PageTabs';
 import { Menu } from '../../components/ui/Menu';
-import { RegisterList, RegisterRow } from '../../components/ui/Register';
+import { RegisterRow } from '../../components/ui/Register';
+import { DataGrid, type DataGridColumn } from '../../components/ui/DataGrid';
 import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
   revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkDownloadSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
-  type SiteDrawingFilters, type SiteDrawingWorkflowStatus,
+  type SiteDrawingFilters, type SiteDrawingWorkflowStatus, type SiteDrawingWithCurrentRevision,
 } from '../../lib/api/site-drawings.api';
 import {
   WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, DOCUMENT_CLASSIFICATION_LABELS, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning, drawingRegisterFields,
@@ -128,7 +129,45 @@ export default function SiteDrawingHubPage() {
   const total = listQuery.data?.meta?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const drawings = listQuery.data?.data ?? [];
-  const allSelected = drawings.length > 0 && drawings.every((d) => selectedIds.has(d.id));
+
+  // The register's columns: number, title, revision and approval status
+  // first, so the status is always on screen; the least used start hidden
+  // and can be turned on under Columns.
+  const drawingColumns: DataGridColumn<SiteDrawingWithCurrentRevision>[] = [
+    { id: 'number', header: 'Drawing No.', size: 270, minSize: 140, hideable: false, value: (d) => d.drawingNumber, className: 'font-mono text-xs font-semibold text-ink-100' },
+    {
+      id: 'title', header: 'Title', size: 300, minSize: 160, hideable: false, value: (d) => d.drawingTitle,
+      cell: (d) => (
+        <>
+          <div className="text-ink-100 leading-snug">{d.drawingTitle}</div>
+          {d.buildingOrZone && <div className="text-xs text-ink-500">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
+        </>
+      ),
+    },
+    { id: 'revision', header: 'Rev.', size: 100, minSize: 80, value: (d) => d.currentRevision?.revisionNumber, className: 'font-mono font-semibold text-ink-100' },
+    {
+      id: 'status', header: 'Status', size: 300, value: (d) => WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus],
+      cell: (d) => (
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
+          {d.currentRevision && d.currentRevision.documentClassification !== 'CONSTRUCTION' && <StatusBadge tone="neutral" label={DOCUMENT_CLASSIFICATION_LABELS[d.currentRevision.documentClassification]} />}
+          {needsApprovalWarning(d.currentWorkflowStatus) && <span title="Approval status needs attention" className="inline-flex text-warn"><svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3 2 21h20L12 3Z" strokeLinejoin="round" /><path d="M12 10v5M12 18h.01" strokeLinecap="round" /></svg><span className="sr-only">Approval status needs attention</span></span>}
+        </div>
+      ),
+    },
+    { id: 'discipline', header: 'Discipline', size: 140, value: (d) => d.discipline, className: 'text-ink-300' },
+    { id: 'subcontractor', header: 'Subcontractor', size: 170, value: (d) => d.responsibleSubcontractor, className: 'text-ink-300' },
+    { id: 'originator', header: 'Originator', size: 150, defaultHidden: true, value: (d) => d.originator, className: 'text-ink-300' },
+    { id: 'source', header: 'Source', size: 140, defaultHidden: true, value: (d) => sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider), className: 'text-ink-300' },
+    {
+      id: 'verified', header: 'Last verified', size: 150, value: (d) => d.currentRevision?.lastVerifiedAt ?? d.currentRevision?.updatedAt,
+      cell: (d) => <span className="text-ink-500">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt ?? d.currentRevision?.updatedAt)}</span>,
+    },
+    {
+      id: 'offline', header: 'Offline', size: 110, defaultHidden: true, value: (d) => (offlineDrawingIds.has(d.id) ? 'Offline' : ''),
+      cell: (d) => (offlineDrawingIds.has(d.id) ? <StatusBadge tone="info" label="Offline" /> : null),
+    },
+  ];
 
   // Bulk PDF download: offered to the same people as the single "Download PDF" button. The server checks again.
   const user = useAuthStore((st) => st.user);
@@ -259,11 +298,6 @@ export default function SiteDrawingHubPage() {
         {view === 'flat' && (
         <>
         <div className="space-y-2">
-          <input
-            type="search" placeholder="Search drawing number, title…" aria-label="Search drawings" value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="field-input w-full text-sm"
-          />
           <div className="chip-row items-center">
           <Listbox aria-label="Workflow status"
             value={filters.workflowStatus ?? ''}
@@ -350,99 +384,31 @@ export default function SiteDrawingHubPage() {
               </div>
             )}
 
-            {/* Desktop/tablet: table */}
-            <div className="panel tick-frame overflow-hidden hidden md:block">
-              <div className="overflow-x-auto" tabIndex={0}>
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                      <th className="px-4 py-2 font-medium w-8">
-                        <input
-                          type="checkbox"
-                          checked={allSelected}
-                          onChange={() => setSelectedIds(allSelected ? new Set() : new Set(drawings.map((d) => d.id)))}
-                        />
-                      </th>
-                      {/* Number, title, revision and approval status first, so the
-                          status is always on screen; the supporting columns follow
-                          and the least used drop out below very wide screens. */}
-                      <th className="px-4 py-2 font-medium">Drawing No.</th>
-                      <th className="px-4 py-2 font-medium">Title</th>
-                      <th className="px-4 py-2 font-medium">Rev.</th>
-                      <th className="px-4 py-2 font-medium">Status</th>
-                      <th className="px-4 py-2 font-medium">Discipline</th>
-                      <th className="px-4 py-2 font-medium hidden xl:table-cell">Subcontractor</th>
-                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Originator</th>
-                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Source</th>
-                      <th className="px-4 py-2 font-medium">Last verified</th>
-                      <th className="px-4 py-2 font-medium hidden 2xl:table-cell">Offline</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {drawings.map((d) => (
-                      <tr key={d.id} onClick={() => setSelectedDrawingId(d.id)} className="border-b border-base-700/60 last:border-0 cursor-pointer hover:bg-base-700">
-                        <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(d.id)}
-                            onChange={() => setSelectedIds((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(d.id)) next.delete(d.id); else next.add(d.id);
-                              return next;
-                            })}
-                          />
-                        </td>
-                        <td className="px-4 py-2 min-w-48 max-w-xs font-mono text-xs font-semibold text-ink-100 break-words">{d.drawingNumber}</td>
-                        <td className="px-4 py-2 min-w-48 max-w-md">
-                          <div className="text-ink-100 leading-snug break-words">{d.drawingTitle}</div>
-                          {d.buildingOrZone && <div className="text-xs text-ink-500 break-words">{d.buildingOrZone}{d.floorOrLevel ? ` · ${d.floorOrLevel}` : ''}</div>}
-                        </td>
-                        <td className="px-4 py-2 font-mono font-semibold text-ink-100 whitespace-nowrap">{d.currentRevision?.revisionNumber ?? '—'}</td>
-                        <td className="px-4 py-2">
-                          <div className="flex items-center gap-2">
-                            <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
-                            {d.currentRevision && d.currentRevision.documentClassification !== 'CONSTRUCTION' && <StatusBadge tone="neutral" label={DOCUMENT_CLASSIFICATION_LABELS[d.currentRevision.documentClassification]} />}
-                            {needsApprovalWarning(d.currentWorkflowStatus) && <span title="Approval status needs attention" className="inline-flex text-warn"><svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3 2 21h20L12 3Z" strokeLinejoin="round" /><path d="M12 10v5M12 18h.01" strokeLinecap="round" /></svg><span className="sr-only">Approval status needs attention</span></span>}
-                          </div>
-                        </td>
-                        <td className="px-4 py-2 text-ink-300 whitespace-nowrap">{d.discipline ?? '—'}</td>
-                        <td className="px-4 py-2 hidden xl:table-cell text-ink-300 whitespace-nowrap">{d.responsibleSubcontractor ?? '—'}</td>
-                        <td className="px-4 py-2 hidden 2xl:table-cell text-ink-300 whitespace-nowrap">{d.originator ?? '—'}</td>
-                        <td className="px-4 py-2 hidden 2xl:table-cell text-ink-300 whitespace-nowrap">{sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider)}</td>
-                        <td className="px-4 py-2 text-ink-500 whitespace-nowrap">{formatVerifiedAt(d.currentRevision?.lastVerifiedAt ?? d.currentRevision?.updatedAt)}</td>
-                        <td className="px-4 py-2 hidden 2xl:table-cell whitespace-nowrap">{offlineDrawingIds.has(d.id) && <StatusBadge tone="info" label="Offline" />}</td>
-                      </tr>
-                    ))}
-                    {drawings.length === 0 && (
-                      <tr><td colSpan={11} className="px-4 py-10 text-center text-ink-500">No drawings match the current filters.</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Phones: the register, one dense row per drawing. */}
-            <div className="md:hidden">
-              {drawings.length === 0 ? (
-                <div className="panel p-8 text-center text-sm text-ink-500">No drawings match the current filters.</div>
-              ) : (
-                <RegisterList label="Drawings">
-                  {drawings.map((d) => {
-                    const f = drawingRegisterFields(d);
-                    return (
-                      <RegisterRow
-                        key={d.id} code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
-                        number={d.drawingNumber} title={d.drawingTitle} onOpen={() => setSelectedDrawingId(d.id)}
-                        selection={mobileSelecting ? {
-                          checked: selectedIds.has(d.id), label: `Select drawing ${d.drawingNumber}`,
-                          onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(d.id)) next.delete(d.id); else next.add(d.id); return next; }),
-                        } : undefined}
-                      />
-                    );
-                  })}
-                </RegisterList>
-              )}
-            </div>
+            <DataGrid<SiteDrawingWithCurrentRevision>
+              id="site-drawings"
+              label="Drawings"
+              rows={drawings}
+              getRowId={(d) => d.id}
+              onRowClick={(d) => setSelectedDrawingId(d.id)}
+              rowFlagged={(d) => needsApprovalWarning(d.currentWorkflowStatus)}
+              selection={{ selectedIds, onChange: setSelectedIds }}
+              // Search runs on the server, across the whole register; the
+              // full register's Excel export sits under More.
+              search={{ value: searchInput, onChange: setSearchInput, placeholder: 'Search drawing number, title…' }}
+              exportable={false}
+              emptyMessage="No drawings match the current filters."
+              columns={drawingColumns}
+              mobileRow={(d, { selected, toggle }) => {
+                const f = drawingRegisterFields(d);
+                return (
+                  <RegisterRow
+                    code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
+                    number={d.drawingNumber} title={d.drawingTitle} onOpen={() => setSelectedDrawingId(d.id)}
+                    selection={mobileSelecting ? { checked: selected, label: `Select drawing ${d.drawingNumber}`, onToggle: toggle } : undefined}
+                  />
+                );
+              }}
+            />
 
             {totalPages > 1 && (
               <div className="flex items-center justify-between text-xs text-ink-500 px-2">

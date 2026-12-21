@@ -13,7 +13,8 @@ import {
   listSubmittals, getSubmittalSummary, bulkDeleteSubmittals, type SubmittalListItem,
 } from '../../lib/api/submittals.api';
 import { getProject, getMembers } from '../../lib/api/projects.api';
-import { RegisterList, RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { RegisterRow, registerDate, shortStatusCode } from '../../components/ui/Register';
+import { DataGrid, type DataGridColumn } from '../../components/ui/DataGrid';
 import {
   SUBMITTAL_STATUSES, SUBMITTAL_STATUS_LABELS, SUBMITTAL_STATUS_BADGE_CLASS,
   SUBMITTAL_PRIORITY_LABELS, SUBMITTAL_PRIORITY_BADGE_CLASS,
@@ -68,7 +69,25 @@ export default function SubmittalsPage() {
   if (!projectId) return null;
 
   const submittalRows = submittalsQuery.data?.data ?? [];
-  const allSelected = submittalRows.length > 0 && selectedIds.size === submittalRows.length;
+
+  const submittalColumns: DataGridColumn<SubmittalListItem>[] = [
+    { id: 'number', header: 'Number', size: 200, hideable: false, value: (s) => s.submittalNumber, className: 'font-mono text-xs font-semibold text-ink-100 whitespace-nowrap text-ellipsis' },
+    { id: 'title', header: 'Title', size: 280, minSize: 160, hideable: false, value: (s) => s.title, className: 'text-ink-100' },
+    { id: 'spec', header: 'Spec', size: 130, value: (s) => s.specSection, className: 'text-ink-300' },
+    {
+      id: 'status', header: 'Status', size: 190, value: (s) => SUBMITTAL_STATUS_LABELS[s.status],
+      cell: (s) => <span className={`badge ${SUBMITTAL_STATUS_BADGE_CLASS[s.status]}`}>{SUBMITTAL_STATUS_LABELS[s.status]}</span>,
+    },
+    {
+      id: 'priority', header: 'Priority', size: 120, value: (s) => SUBMITTAL_PRIORITY_LABELS[s.priority],
+      cell: (s) => <span className={`badge ${SUBMITTAL_PRIORITY_BADGE_CLASS[s.priority]}`}>{SUBMITTAL_PRIORITY_LABELS[s.priority]}</span>,
+    },
+    { id: 'reviewer', header: 'Reviewer', size: 170, value: (s) => s.assignedToName ?? 'Unassigned', className: 'text-ink-300' },
+    {
+      id: 'due', header: 'Due', size: 140, value: (s) => s.dueDate?.slice(0, 10),
+      cell: (s) => <span className={isSubmittalOverdue(s.dueDate, s.status) ? 'text-danger' : 'text-ink-300'}>{formatDate(s.dueDate)}</span>,
+    },
+  ];
 
   return (
     <>
@@ -123,80 +142,32 @@ export default function SubmittalsPage() {
         )}
 
         {(submittalsQuery.data?.data.length ?? 0) > 0 && (
-          <>
-          <div className="md:hidden">
-            <RegisterList label="Submittals">
-              {submittalRows.map((s) => {
-                const overdue = isSubmittalOverdue(s.dueDate, s.status);
-                const label = SUBMITTAL_STATUS_LABELS[s.status];
-                return (
-                  <RegisterRow
-                    key={s.id}
-                    code={shortStatusCode(label)} codeLabel={label} codeClass={SUBMITTAL_STATUS_BADGE_CLASS[s.status]}
-                    number={s.submittalNumber ?? '—'} title={s.title}
-                    meta={{ top: overdue ? 'Overdue' : s.dueDate ? `Due ${registerDate(s.dueDate)}` : undefined, bottom: s.specSection ?? undefined }}
-                    flagged={overdue}
-                    onOpen={() => setSelected(s)}
-                    selection={{ checked: selectedIds.has(s.id), label: `Select ${s.submittalNumber ?? s.title}`, onToggle: () => setSelectedIds((prev) => { const next = new Set(prev); if (next.has(s.id)) next.delete(s.id); else next.add(s.id); return next; }) }}
-                  />
-                );
-              })}
-            </RegisterList>
-          </div>
-          <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                  <th className="px-4 py-2 font-medium w-8">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={() => setSelectedIds(allSelected ? new Set() : new Set(submittalRows.map((s) => s.id)))}
-                    />
-                  </th>
-                  <th className="px-4 py-2 font-medium">Number</th>
-                  <th className="px-4 py-2 font-medium">Title</th>
-                  <th className="px-4 py-2 font-medium">Spec</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                  <th className="px-4 py-2 font-medium">Priority</th>
-                  <th className="px-4 py-2 font-medium">Reviewer</th>
-                  <th className="px-4 py-2 font-medium">Due</th>
-                </tr>
-              </thead>
-              <tbody>
-                {submittalRows.map((s) => {
-                  const overdue = isSubmittalOverdue(s.dueDate, s.status);
-                  return (
-                    <tr
-                      key={s.id}
-                      onClick={() => setSelected(s)}
-                      className="border-b border-base-700/60 last:border-0 hover:bg-base-700 cursor-pointer"
-                    >
-                      <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.has(s.id)}
-                          onChange={() => setSelectedIds((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(s.id)) next.delete(s.id); else next.add(s.id);
-                            return next;
-                          })}
-                        />
-                      </td>
-                      <td className="px-4 py-2 font-mono text-xs text-ink-500">{s.submittalNumber ?? '—'}</td>
-                      <td className="px-4 py-2">{s.title}</td>
-                      <td className="px-4 py-2 text-ink-300">{s.specSection ?? '—'}</td>
-                      <td className="px-4 py-2"><span className={`badge ${SUBMITTAL_STATUS_BADGE_CLASS[s.status]}`}>{SUBMITTAL_STATUS_LABELS[s.status]}</span></td>
-                      <td className="px-4 py-2"><span className={`badge ${SUBMITTAL_PRIORITY_BADGE_CLASS[s.priority]}`}>{SUBMITTAL_PRIORITY_LABELS[s.priority]}</span></td>
-                      <td className="px-4 py-2 text-ink-300">{s.assignedToName ?? 'Unassigned'}</td>
-                      <td className={`px-4 py-2 ${overdue ? 'text-danger' : 'text-ink-300'}`}>{formatDate(s.dueDate)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
+          <DataGrid<SubmittalListItem>
+            id="submittals"
+            label="Submittals"
+            rows={submittalRows}
+            getRowId={(s) => s.id}
+            onRowClick={setSelected}
+            rowFlagged={(s) => isSubmittalOverdue(s.dueDate, s.status)}
+            selection={{ selectedIds, onChange: setSelectedIds }}
+            exportFileName={`${projectQuery.data?.code ?? projectQuery.data?.name ?? 'project'}-submittals`}
+            searchPlaceholder="Search number, title, spec, reviewer…"
+            columns={submittalColumns}
+            mobileRow={(s, { selected: checked, toggle }) => {
+              const overdue = isSubmittalOverdue(s.dueDate, s.status);
+              const label = SUBMITTAL_STATUS_LABELS[s.status];
+              return (
+                <RegisterRow
+                  code={shortStatusCode(label)} codeLabel={label} codeClass={SUBMITTAL_STATUS_BADGE_CLASS[s.status]}
+                  number={s.submittalNumber ?? '—'} title={s.title}
+                  meta={{ top: overdue ? 'Overdue' : s.dueDate ? `Due ${registerDate(s.dueDate)}` : undefined, bottom: s.specSection ?? undefined }}
+                  flagged={overdue}
+                  onOpen={() => setSelected(s)}
+                  selection={{ checked, label: `Select ${s.submittalNumber ?? s.title}`, onToggle: toggle }}
+                />
+              );
+            }}
+          />
         )}
         {submittalsQuery.data?.meta && (
           <div className="mt-4">
