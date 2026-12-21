@@ -53,10 +53,11 @@ services:
         value: production
       - key: PORT
         value: 3000
-      # Project-level access control. 'log' records would-be denials without blocking;
-      # the owner flips to 'enforce' after reviewing logs (see docs/security).
+      # Project-level access control. 'enforce' refuses project routes to users who are
+      # not members (all-projects roles such as super_admin still see every project).
+      # Switched from 'log' on 21 Dec 2026 at the owner's instruction (see docs/security).
       - key: PROJECT_ACCESS_MODE
-        value: log
+        value: enforce
       # Platform Owner (Engineering Library destructive actions, Private Vault, Engineering Tools/GIS).
       # Set in the Render dashboard; with no value nobody is the owner and the vault stays sealed (fail closed).
       - key: PLATFORM_OWNER_EMAILS
