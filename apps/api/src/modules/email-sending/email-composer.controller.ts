@@ -38,7 +38,7 @@ export class EmailComposerController {
     @Param('projectId') pid: string,
     @Query() query: { relatedRecordType?: string; relatedRecordId?: string },
   ) {
-    return { data: await this.svc.listAutomaticEmails(u.companyId, u.id, u.companyRole, pid, query), error: null };
+    return ok(await this.svc.listAutomaticEmails(u.companyId, u.id, u.companyRole, pid, query));
   }
 
   @Post()

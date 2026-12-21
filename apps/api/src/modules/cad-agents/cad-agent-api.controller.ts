@@ -8,6 +8,7 @@ import { CadJobsService } from './cad-jobs.service';
 import {
   CadClaimDto, CadCompleteDto, CadFailDto, CadHeartbeatDto, CadProgressDto, CadUploadUrlsDto, EnrollCadAgentDto,
 } from './dto/cad-agent.dto';
+import { ok } from '../../common/http/ok-response';
 
 // The machine-to-machine API the Windows CAD agent calls. Every call is outbound from the workstation
 // (HTTPS pull); M4OS never connects to a workstation. @Public() turns the JWT/tenancy/role guards off for this
@@ -23,35 +24,35 @@ export class CadAgentApiController {
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async enroll(@Body() dto: EnrollCadAgentDto) {
-    return { data: await this.agents.enroll(dto), error: null };
+    return ok(await this.agents.enroll(dto));
   }
 
   @Post('heartbeat')
   @HttpCode(200)
   @UseGuards(CadAgentAuthGuard)
   async heartbeat(@CurrentCadAgent() agent: CadAgentContext, @Body() dto: CadHeartbeatDto) {
-    return { data: await this.agents.heartbeat(agent.companyId, agent.agentId, dto), error: null };
+    return ok(await this.agents.heartbeat(agent.companyId, agent.agentId, dto));
   }
 
   @Post('jobs/claim')
   @HttpCode(200)
   @UseGuards(CadAgentAuthGuard)
   async claim(@CurrentCadAgent() agent: CadAgentContext, @Body() dto: CadClaimDto) {
-    return { data: { job: await this.jobs.claim(agent, dto.idle) }, error: null };
+    return ok({ job: await this.jobs.claim(agent, dto.idle) });
   }
 
   @Post('jobs/:jobId/progress')
   @HttpCode(200)
   @UseGuards(CadAgentAuthGuard)
   async progress(@CurrentCadAgent() agent: CadAgentContext, @Param('jobId', ParseUUIDPipe) jobId: string, @Body() dto: CadProgressDto) {
-    return { data: await this.jobs.progress(agent, jobId, dto), error: null };
+    return ok(await this.jobs.progress(agent, jobId, dto));
   }
 
   @Post('jobs/:jobId/upload-urls')
   @HttpCode(200)
   @UseGuards(CadAgentAuthGuard)
   async uploadUrls(@CurrentCadAgent() agent: CadAgentContext, @Param('jobId', ParseUUIDPipe) jobId: string, @Body() dto: CadUploadUrlsDto) {
-    return { data: await this.jobs.uploadUrls(agent, jobId, dto.leaseToken, dto.files), error: null };
+    return ok(await this.jobs.uploadUrls(agent, jobId, dto.leaseToken, dto.files));
   }
 
   @Post('jobs/:jobId/complete')
@@ -59,13 +60,13 @@ export class CadAgentApiController {
   @UseGuards(CadAgentAuthGuard)
   async complete(@CurrentCadAgent() agent: CadAgentContext, @Param('jobId', ParseUUIDPipe) jobId: string, @Body() dto: CadCompleteDto) {
     const job = await this.jobs.complete(agent, jobId, dto);
-    return { data: { status: job.status, qcErrorCount: job.qcErrorCount ?? null, qcReportParsed: job.qcReportParsed ?? false }, error: null };
+    return ok({ status: job.status, qcErrorCount: job.qcErrorCount ?? null, qcReportParsed: job.qcReportParsed ?? false });
   }
 
   @Post('jobs/:jobId/fail')
   @HttpCode(200)
   @UseGuards(CadAgentAuthGuard)
   async fail(@CurrentCadAgent() agent: CadAgentContext, @Param('jobId', ParseUUIDPipe) jobId: string, @Body() dto: CadFailDto) {
-    return { data: await this.jobs.fail(agent, jobId, dto), error: null };
+    return ok(await this.jobs.fail(agent, jobId, dto));
   }
 }

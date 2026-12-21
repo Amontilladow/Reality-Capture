@@ -287,10 +287,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   fm_document_controller: 'FM Document Controller',
 };
 
-export const ISSUE_STATUSES: IssueStatus[] = [
-  'open', 'assigned', 'in_progress', 'under_review', 'pending_verification', 'waiting_for_information',
-  'resolved', 'closed', 'reopened', 'void',
-];
+export { ISSUE_STATUSES } from '@engineeringos/types';
 export const ISSUE_PRIORITIES: IssuePriority[] = ['critical', 'high', 'medium', 'low'];
 
 export const STATUS_LABELS: Record<IssueStatus, string> = {
