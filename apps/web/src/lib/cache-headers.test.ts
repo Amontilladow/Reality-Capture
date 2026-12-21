@@ -18,6 +18,13 @@ describe('render.yaml caching headers for the website', () => {
     expect(web).toMatch(rule('/assets/*', 'public, max-age=31536000, immutable'));
   });
 
+  it('specific paths come before /*, because Render uses the first rule that matches', () => {
+    const at = (p: string) => web.search(new RegExp(`path: ${p.replace(/[.*/]/g, '\\$&')}\\n\\s+name: Cache-Control`));
+    expect(at('/assets/*')).toBeGreaterThan(-1);
+    expect(at('/assets/*')).toBeLessThan(at('/*'));
+    expect(at('/version.json')).toBeLessThan(at('/*'));
+  });
+
   it('version.json is never stored', () => {
     expect(web).toMatch(rule('/version.json', 'no-store'));
   });

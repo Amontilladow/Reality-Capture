@@ -631,16 +631,19 @@ services:
       # version.json is how open copies of the app notice a release
       # (src/lib/app-update.ts), so it is never stored. sw.js and the
       # manifest fall under /* (no-cache) like the pages.
+      # Render uses the first rule that matches a path (seen live on 21 Dec:
+      # with /* listed first, /assets/ files also got no-cache), so the
+      # specific paths come before /*.
       # apps/web/src/lib/cache-headers.test.ts checks this block.
-      - path: /*
-        name: Cache-Control
-        value: no-cache
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
       - path: /version.json
         name: Cache-Control
         value: no-store
+      - path: /*
+        name: Cache-Control
+        value: no-cache
       - path: /*
         name: Content-Security-Policy
         value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
