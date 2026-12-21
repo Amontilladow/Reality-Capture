@@ -79,8 +79,29 @@ describe('Project team: organization designation', () => {
     expect(screen.getByText(/does not change their company role/i)).toBeTruthy();
     await user.click(screen.getByRole('combobox', { name: 'Invitee organization' }));
     await user.click(await screen.findByRole('option', { name: 'Main Contractor' }));
-    await user.click(screen.getByRole('button', { name: /create invite link/i }));
+    await user.click(screen.getByRole('button', { name: /send invite/i }));
     await waitFor(() => expect(inviteToProject).toHaveBeenCalledWith('p1', expect.objectContaining({ email: 'new@x.co', organizationSlot: 'main_contractor', companyRole: expect.any(String) })));
+  });
+
+  it('says the invitation was emailed when it was, and shows the copy link only when it was not', async () => {
+    const user = userEvent.setup();
+    (inviteToProject as unknown as { mockResolvedValueOnce: (v: unknown) => void }).mockResolvedValueOnce({ id: 'u2', email: 'new@x.co', invitationSent: true, userId: 'u2', organizationSlot: null });
+    renderModal();
+    await user.click(await screen.findByText('+ Or invite one person by email'));
+    await user.type(screen.getByPlaceholderText('their.email@company.com'), 'new@x.co');
+    await user.click(screen.getByRole('button', { name: /send invite/i }));
+    expect(await screen.findByText(/invitation emailed to new@x\.co/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+  });
+
+  it('falls back to a link to copy when the email could not be sent', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(await screen.findByText('+ Or invite one person by email'));
+    await user.type(screen.getByPlaceholderText('their.email@company.com'), 'new@x.co');
+    await user.click(screen.getByRole('button', { name: /send invite/i }));
+    expect(await screen.findByText(/the email could not be sent/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('an invitee who never accepted can be cancelled from the Company members list; an active account keeps Deactivate', async () => {

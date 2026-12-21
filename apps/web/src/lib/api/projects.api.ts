@@ -257,7 +257,7 @@ export function revokePermission(projectId: string, userId: string, permission: 
 // Invite a person and, in the same action, record which party they represent on this project. The slot is a
 // project designation only; it never changes the invitee's company role.
 export function inviteToProject(projectId: string, payload: { email: string; organizationSlot?: ProjectOrganizationSlot; companyRole?: CompanyRole }) {
-  return apiPost<{ id?: string; email?: string; invitationToken?: string; userId: string | null; organizationSlot: ProjectOrganizationSlot | null; message?: string }>(
+  return apiPost<{ id?: string; email?: string; invitationSent?: boolean; invitationToken?: string; userId: string | null; organizationSlot: ProjectOrganizationSlot | null; message?: string }>(
     `/projects/${projectId}/invitations`, payload);
 }
 

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { buildPasswordResetEmail } from './password-reset-email';
+import { buildInvitationEmail } from './invitation-email';
 
 export interface EmailReceipt {
   messageId: string;
@@ -9,7 +10,8 @@ export interface EmailReceipt {
   rejected: string[];
 }
 
-// Small, single-purpose: real email delivery for password resets, via
+// Small, single-purpose: real email delivery for password resets and
+// invitations, via
 // nodemailer's SMTP transport (already an installed dependency, never
 // previously used anywhere in this app). Deliberately throws on any
 // failure (not configured, can't connect, rejected send) rather than
@@ -73,6 +75,11 @@ export class EmailService {
 
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<EmailReceipt> {
     const { subject, text, html } = buildPasswordResetEmail(to, resetLink);
+    return this.send(to, subject, text, html);
+  }
+
+  async sendInvitationEmail(to: string, acceptLink: string, personalMessage?: string | null): Promise<EmailReceipt> {
+    const { subject, text, html } = buildInvitationEmail(to, acceptLink, personalMessage);
     return this.send(to, subject, text, html);
   }
 }

@@ -264,3 +264,68 @@ describe('UsersService.deactivate', () => {
     expect(sessionRevocation.denyFutureAccess).not.toHaveBeenCalled();
   });
 });
+
+describe('UsersService.invite email delivery', () => {
+  const accepted = { messageId: 'm-1', accepted: ['invitee@aecom.com'], rejected: [] };
+  function makeService(sendInvitationEmail: jest.Mock | null, existing: Array<Record<string, unknown>> = []) {
+    const withTenant = jest.fn()
+      .mockResolvedValueOnce(existing) // existing-user lookup
+      .mockResolvedValueOnce([{ id: 'new-user-9', email: 'invitee@aecom.com' }]); // insert, or the re-issue UPDATE
+    const db = { withTenant };
+    const subscription = { checkLimit: jest.fn().mockResolvedValue({ allowed: true }) };
+    const auth = { buildInvitationLink: (token: string) => `https://app.example.com/accept-invitation?token=${token}` };
+    const svc = new UsersService(
+      db as unknown as DatabaseService,
+      subscription as never,
+      auth as unknown as AuthService,
+      { denyFutureAccess: jest.fn(), allowFutureAccess: jest.fn() } as unknown as SessionRevocationService,
+      undefined,
+      sendInvitationEmail ? ({ sendInvitationEmail } as never) : undefined,
+    );
+    return svc;
+  }
+
+  it('emails the accept link and does NOT hand the token back to the inviting admin', async () => {
+    const send = jest.fn().mockResolvedValue(accepted);
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'Invitee@aecom.com', message: 'Welcome aboard' });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const [to, link, message] = send.mock.calls[0] as [string, string, string];
+    expect(to).toBe('invitee@aecom.com');
+    expect(link).toMatch(/^https:\/\/app\.example\.com\/accept-invitation\?token=[0-9a-f]{64}$/);
+    expect(message).toBe('Welcome aboard');
+    expect(result.invitationSent).toBe(true);
+    expect(result).not.toHaveProperty('invitationToken');
+  });
+
+  it('falls back to returning the token, with invitationSent false, when the send fails', async () => {
+    const send = jest.fn().mockRejectedValue(new Error('SMTP is not configured'));
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+
+    expect(result.invitationSent).toBe(false);
+    expect(result).toHaveProperty('invitationToken');
+  });
+
+  it('treats a message the mail server did not accept as not sent', async () => {
+    const send = jest.fn().mockResolvedValue({ messageId: 'm-2', accepted: [], rejected: ['invitee@aecom.com'] });
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+
+    expect(result.invitationSent).toBe(false);
+    expect(result).toHaveProperty('invitationToken');
+  });
+
+  it('reports not-sent with a manual-link fallback when no email service is wired in', async () => {
+    const result = await makeService(null).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+    expect(result.invitationSent).toBe(false);
+    expect(result).toHaveProperty('invitationToken');
+  });
+
+  it('also emails a re-issued invitation for someone who was removed', async () => {
+    const send = jest.fn().mockResolvedValue(accepted);
+    const result = await makeService(send, [{ id: 'old-user-3', isActive: false }]).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result.invitationSent).toBe(true);
+    expect(result).not.toHaveProperty('invitationToken');
+  });
+});

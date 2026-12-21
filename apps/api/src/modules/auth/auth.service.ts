@@ -320,6 +320,11 @@ export class AuthService {
 
   // Same frontend-URL convention RfiExternalAccessService uses for its own
   // token-bearing links (app.frontendUrl + a path + the token).
+  buildInvitationLink(token: string): string {
+    const frontendUrl = this.config.get<string>('app.frontendUrl');
+    return `${frontendUrl}/accept-invitation?token=${token}`;
+  }
+
   buildPasswordResetLink(token: string): string {
     const frontendUrl = this.config.get<string>('app.frontendUrl');
     return `${frontendUrl}/reset-password?token=${token}`;

@@ -117,8 +117,9 @@ export class UsersService {
         WHERE id = ${existing.id} AND company_id = ${companyId}
       `);
       await this.sessionRevocation.allowFutureAccess(existing.id as string);
-      this.logger.log(`Invitation re-issued for ${dto.email}`);
-      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: false, invitationToken: reToken };
+      const reSent = await this.deliverInvitation(existing.id as string, dto.email.toLowerCase(), reToken, dto.message);
+      this.logger.log(`Invitation re-issued for ${dto.email} (emailed: ${reSent})`);
+      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: reSent, ...(reSent ? {} : { invitationToken: reToken }) };
     }
 
     // The position the inviter assigned. It is stored as the invitation's requested role, which locks it: the person
@@ -147,14 +148,28 @@ export class UsersService {
       RETURNING id, email
     `);
 
-    // No invitation email is sent yet, so invitationSent is false: the caller (an
-    // authenticated admin) gets the raw token back in the response below so
-    // they can build/share the accept-invitation link themselves. It must
-    // not also go to the server log; a bearer credential for completing
-    // account setup has no business sitting in plaintext log output.
-    this.logger.log(`Invitation created for ${dto.email}`);
+    // The token is a bearer credential: when the email goes out it travels only
+    // to the invited mailbox and is not returned to the inviting admin or
+    // logged. If email is unconfigured or the send fails, the admin gets the
+    // token back to share the link by hand, and invitationSent says so.
+    const sent = await this.deliverInvitation(newUser.id as string, newUser.email as string, token, dto.message);
+    this.logger.log(`Invitation created for ${dto.email} (emailed: ${sent})`);
+    return { id: newUser.id, email: newUser.email, invitationSent: sent, ...(sent ? {} : { invitationToken: token }) };
+  }
 
-    return { id: newUser.id, email: newUser.email, invitationSent: false, invitationToken: token };
+  // Emails the accept-invitation link. True only when the mail server accepted
+  // the message; any failure (SMTP not configured, unreachable, rejected) is
+  // logged (user id only, no token or address) and returns false so the caller falls back to
+  // handing the link to the inviting admin.
+  private async deliverInvitation(userId: string, to: string, token: string, message?: string): Promise<boolean> {
+    if (!this.email) return false;
+    try {
+      const receipt = await this.email.sendInvitationEmail(to, this.auth.buildInvitationLink(token), message);
+      return receipt.accepted.length > 0;
+    } catch (err) {
+      this.logger.error(`Failed to send invitation email to user ${userId}: ${errorMessage(err)}`);
+      return false;
+    }
   }
 
   async update(companyId: string, requestingUserId: string, requestingUserRole: string, targetUserId: string, dto: UpdateUserDto) {

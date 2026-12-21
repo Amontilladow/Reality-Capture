@@ -21,11 +21,11 @@ export function listUsers() {
 export interface InviteResult {
   id: string;
   email: string;
-  /** False until invitation email exists: share the accept-invitation link built from invitationToken. */
+  /** True when the invitation email went out; false means share the link built from invitationToken. */
   invitationSent: boolean;
-  // Real email delivery isn't wired up yet; this is the raw token so the
-  // caller can build a shareable /accept-invitation?token=... link.
-  invitationToken: string;
+  // Present only when the invitation email could not be delivered: the raw
+  // token so the caller can share an /accept-invitation?token=... link by hand.
+  invitationToken?: string;
 }
 
 export function inviteUser(payload: { email: string; message?: string }) {
