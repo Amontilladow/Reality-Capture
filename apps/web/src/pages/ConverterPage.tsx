@@ -155,7 +155,7 @@ export default function ConverterPage() {
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold text-ink-100 break-words" dir="auto">{file.name}</div>
                   <div className="text-sm text-ink-500">
-                    {formatBytes(file.size)}{source ? ` · ${source.name}, ${categoryLabel(source.category).toLowerCase()}` : ''}
+                    {formatBytes(file.size)}{source ? ` · ${source.name} · ${categoryLabel(source.category)}` : ''}
                   </div>
                 </div>
                 <Button variant="ghost" onClick={reset} disabled={busy}>Change file</Button>
@@ -174,7 +174,7 @@ export default function ConverterPage() {
             {source && targets.length > 0 && stage.kind !== 'done' && (
               <div className="flex flex-col gap-4">
                 <div className="text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-500">Convert to</div>
-                {common.length > 0 && (
+                {common.length > 0 && !showAll && (
                   <div className="flex flex-wrap gap-2">
                     {common.map((t) => <FormatChip key={t.id} format={t} selected={t.id === target} onSelect={() => setTarget(t.id)} />)}
                   </div>
@@ -195,12 +195,15 @@ export default function ConverterPage() {
                     Show all {targets.length} formats
                   </button>
                 )}
+                {/* Stays in view at the bottom of the screen while the full list of formats is open. */}
+                <div className="sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 py-4 bg-base-800/95 backdrop-blur border-t border-base-600/60 flex flex-col gap-2">
                 <Button onClick={() => void run()} loading={busy} disabled={!chosen} className="w-full sm:w-auto sm:self-start justify-center min-h-11">
                   {stage.kind === 'uploading' ? `Uploading ${Math.round(stage.fraction * 100)}%`
                     : stage.kind === 'converting' ? 'Converting…'
                       : chosen ? `Convert to ${chosen.name}` : 'Choose a format'}
                 </Button>
                 {busy && <p className="text-sm text-ink-500">Large drawings and PDFs can take up to a few minutes.</p>}
+                </div>
               </div>
             )}
 
