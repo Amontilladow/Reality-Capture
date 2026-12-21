@@ -7,9 +7,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          dig +short www.m4os.com; dig +short m4os.com; dig +short engineeringos-web.onrender.com
+          show() { echo "===== $1"; curl -sI "$1" | grep -i -E '^(HTTP|cache-control|cf-cache-status|age|server|etag|location)' | tr -d '\r'; }
           asset=$(curl -s https://www.m4os.com/login | grep -o '/assets/[^"]*\.js' | head -1)
           css=$(curl -s https://www.m4os.com/login | grep -o '/assets/[^"]*\.css' | head -1)
-          for u in https://www.m4os.com/ https://www.m4os.com/login https://www.m4os.com/version.json "https://www.m4os.com$asset" "https://www.m4os.com$css" https://www.m4os.com/favicon.png https://www.m4os.com/robots.txt "https://engineeringos-web.onrender.com$asset" https://engineeringos-web.onrender.com/version.json; do
-            echo "===== $u"; curl -sI "$u"
-          done
+          echo "asset=$asset css=$css"
+          for n in 1 2 3; do show "https://www.m4os.com$asset"; sleep 2; done
+          for n in 1 2; do show "https://www.m4os.com$css"; sleep 2; done
+          for n in 1 2; do show https://www.m4os.com/; show https://www.m4os.com/login; show https://www.m4os.com/projects; sleep 2; done
+          show "https://www.m4os.com/version.json?t=$(date +%s)"
+          show https://m4os.com/
+          echo "===== login page body markers"
+          curl -s https://www.m4os.com/login | grep -o -E '<title>[^<]*</title>|/assets/index-[^"]*\.js' | head -3
+          echo "===== API health"
+          curl -s -w ' HTTP %{http_code}\n' https://api.m4os.com/api/v1/health/ready
+          echo "===== API CORS preflight for sign-in from www.m4os.com"
+          curl -s -o /dev/null -D - -X OPTIONS https://api.m4os.com/api/v1/auth/login -H 'Origin: https://www.m4os.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' | grep -i -E '^(HTTP|access-control-allow-origin|access-control-allow-methods|server|cf-cache-status)' | tr -d '\r'
