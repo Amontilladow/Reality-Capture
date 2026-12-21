@@ -196,7 +196,7 @@ export default function ConverterPage() {
                   </button>
                 )}
                 {/* Stays in view at the bottom of the screen while the full list of formats is open. */}
-                <div className="sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 py-4 bg-base-800/95 backdrop-blur border-t border-base-600/60 flex flex-col gap-2">
+                <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 py-4 bg-base-800/95 backdrop-blur border-t border-base-600/60 flex flex-col gap-2">
                 <Button onClick={() => void run()} loading={busy} disabled={!chosen} className="w-full sm:w-auto sm:self-start justify-center min-h-11">
                   {stage.kind === 'uploading' ? `Uploading ${Math.round(stage.fraction * 100)}%`
                     : stage.kind === 'converting' ? 'Converting…'
