@@ -1,7 +1,7 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsBoolean, IsNumber, MinLength, MaxLength, IsIn, ValidateIf } from 'class-validator';
 import {
-  RFI_DISCIPLINES, RFI_IMPACT_LEVELS, PROJECT_ORGANIZATION_SLOTS, RFI_ORIGINS,
-  type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin,
+  RFI_DISCIPLINES, RFI_IMPACT_LEVELS, PROJECT_ORGANIZATION_SLOTS, RFI_ORIGINS, PRIORITY_LEVELS,
+  type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin, type PriorityLevel,
 } from '@engineeringos/types';
 
 export class CreateRfiDto {
@@ -11,7 +11,7 @@ export class CreateRfiDto {
   @IsString() @MinLength(3)
   question: string;
 
-  @IsOptional() @IsIn(['critical', 'high', 'medium', 'low']) priority?: string;
+  @IsOptional() @IsIn(PRIORITY_LEVELS) priority?: PriorityLevel;
 
   // Required: the numbering scheme (see rfis.service.ts generateRfiNumber)
   // needs a discipline code for every RFI.

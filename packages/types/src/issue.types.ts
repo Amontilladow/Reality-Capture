@@ -124,6 +124,15 @@ export const ISSUE_OPERATIONAL_CLOSE_ROLES: readonly string[] = [
 // Statuses in which the work is finished or voided: no forwarding, submitting or verifying any more.
 export const ISSUE_FINAL_STATUSES: readonly IssueStatus[] = ['resolved', 'closed', 'void'];
 
+/** The four priority levels used by issues, RFIs, snags, QA/QC records and submittals. */
+export const PRIORITY_LEVELS = ['critical', 'high', 'medium', 'low'] as const;
+export type PriorityLevel = typeof PRIORITY_LEVELS[number];
+
+/** True for resolved, closed and void: the work is finished or voided. */
+export function isFinalIssueStatus(status: string | null | undefined): boolean {
+  return (ISSUE_FINAL_STATUSES as readonly string[]).includes(status ?? '');
+}
+
 // What the signed-in viewer may do with one issue right now, computed server-side and returned with the issue
 // so the screen never shows a button the API would refuse.
 export interface IssueViewerActions {

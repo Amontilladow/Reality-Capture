@@ -1,4 +1,4 @@
-import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
+import { COMPANY_ROLE_WEIGHT, isFinalIssueStatus } from '@engineeringos/types';
 import type { IssueStatus, IssuePriority, CompanyRole, OrgCategory, ProjectRole, ProjectPermission } from '@engineeringos/types';
 import { TONE_CLASS, ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../status-tone';
 
@@ -383,7 +383,7 @@ export function deadlineInstant(deadline: string): number {
 
 export function isOverdue(deadline: string | undefined, status: IssueStatus): boolean {
   if (!deadline) return false;
-  if (status === 'resolved' || status === 'closed' || status === 'void') return false;
+  if (isFinalIssueStatus(status)) return false;
   return deadlineInstant(deadline) < Date.now();
 }
 
