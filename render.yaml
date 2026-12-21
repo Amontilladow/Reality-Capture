@@ -624,24 +624,131 @@ services:
     # R2 presigned-URL and web-ifc WASM origins): it blocks framing
     # (clickjacking), <base> hijacking, plugins and off-site form posts.
     headers:
-      # Caching. Pages (HTML) must be checked with the server on every load,
-      # or browsers and phones keep showing an old release after a deploy.
+      # Caching. Pages must be checked with the server on every load, or
+      # browsers and phones keep showing an old release after a deploy.
       # Files under /assets/ have the build's hash in their names, so a new
-      # release always has new names and these can be kept for a year.
-      # version.json is how open copies of the app notice a release
-      # (src/lib/app-update.ts), so it is never stored. sw.js and the
-      # manifest fall under /* (no-cache) like the pages.
-      # Render uses the first rule that matches a path (seen live on 21 Dec:
-      # with /* listed first, /assets/ files also got no-cache), so the
-      # specific paths come before /*.
-      # apps/web/src/lib/cache-headers.test.ts checks this block.
+      # release always has new names and they can be kept for a year.
+      #
+      # Render does not let a specific rule beat a general one for the same
+      # header: with a /* Cache-Control rule present, /assets/ files got the
+      # /* value whatever the order (seen live on 21 Dec 2026 after #369 and
+      # #370). So no Cache-Control rule here may overlap another: pages are
+      # listed by path (every rewrite source above, the home page, any .html
+      # file, version.json, sw.js and the manifest) and /assets/* has its own.
+      # apps/web/src/lib/cache-headers.test.ts keeps this list in step with
+      # the rewrites and checks that nothing overlaps /assets/*.
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
+      - path: /
+        name: Cache-Control
+        value: no-cache
+      - path: /product
+        name: Cache-Control
+        value: no-cache
+      - path: /product/reality-capture
+        name: Cache-Control
+        value: no-cache
+      - path: /product/drawing-management
+        name: Cache-Control
+        value: no-cache
+      - path: /product/bim-coordination
+        name: Cache-Control
+        value: no-cache
+      - path: /product/construction-project-management
+        name: Cache-Control
+        value: no-cache
+      - path: /resources
+        name: Cache-Control
+        value: no-cache
+      - path: /resources/what-is-an-engineering-operations-platform
+        name: Cache-Control
+        value: no-cache
+      - path: /login
+        name: Cache-Control
+        value: no-cache
+      - path: /forgot-password
+        name: Cache-Control
+        value: no-cache
+      - path: /reset-password
+        name: Cache-Control
+        value: no-cache
+      - path: /accept-invitation
+        name: Cache-Control
+        value: no-cache
+      - path: /signup
+        name: Cache-Control
+        value: no-cache
+      - path: /register-company
+        name: Cache-Control
+        value: no-cache
+      - path: /pending-approval
+        name: Cache-Control
+        value: no-cache
+      - path: /notifications
+        name: Cache-Control
+        value: no-cache
+      - path: /workforce
+        name: Cache-Control
+        value: no-cache
+      - path: /rfi
+        name: Cache-Control
+        value: no-cache
+      - path: /rfi/*
+        name: Cache-Control
+        value: no-cache
+      - path: /share
+        name: Cache-Control
+        value: no-cache
+      - path: /q
+        name: Cache-Control
+        value: no-cache
+      - path: /q/*
+        name: Cache-Control
+        value: no-cache
+      - path: /m
+        name: Cache-Control
+        value: no-cache
+      - path: /m/*
+        name: Cache-Control
+        value: no-cache
+      - path: /progress-report
+        name: Cache-Control
+        value: no-cache
+      - path: /progress-report/*
+        name: Cache-Control
+        value: no-cache
+      - path: /documents
+        name: Cache-Control
+        value: no-cache
+      - path: /documents/*
+        name: Cache-Control
+        value: no-cache
+      - path: /projects
+        name: Cache-Control
+        value: no-cache
+      - path: /projects/*
+        name: Cache-Control
+        value: no-cache
+      - path: /mail
+        name: Cache-Control
+        value: no-cache
+      - path: /mail/*
+        name: Cache-Control
+        value: no-cache
+      - path: /*.html
+        name: Cache-Control
+        value: no-cache
+      - path: /**/*.html
+        name: Cache-Control
+        value: no-cache
       - path: /version.json
         name: Cache-Control
-        value: no-store
-      - path: /*
+        value: no-cache
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /manifest.webmanifest
         name: Cache-Control
         value: no-cache
       - path: /*
