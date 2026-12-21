@@ -1,0 +1,15 @@
+name: Diag cache headers (temporary)
+on:
+  push:
+    branches: [diag/cache-headers]
+jobs:
+  headers:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          dig +short www.m4os.com; dig +short m4os.com; dig +short engineeringos-web.onrender.com
+          asset=$(curl -s https://www.m4os.com/login | grep -o '/assets/[^"]*\.js' | head -1)
+          css=$(curl -s https://www.m4os.com/login | grep -o '/assets/[^"]*\.css' | head -1)
+          for u in https://www.m4os.com/ https://www.m4os.com/login https://www.m4os.com/version.json "https://www.m4os.com$asset" "https://www.m4os.com$css" https://www.m4os.com/favicon.png https://www.m4os.com/robots.txt "https://engineeringos-web.onrender.com$asset" https://engineeringos-web.onrender.com/version.json; do
+            echo "===== $u"; curl -sI "$u"
+          done
