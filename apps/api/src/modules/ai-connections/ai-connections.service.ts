@@ -1,9 +1,9 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { CredentialEncryptionService } from '../../common/crypto/credential-encryption.service';
-import { ProviderFactory } from '../ai/providers/provider.factory';
-import type { AIProvider } from '../ai/providers/ai-provider.interface';
-import { describeAiProviderError } from '../ai/providers/provider-errors';
+import { ProviderFactory } from '../ai-platform/providers/provider.factory';
+import type { AIProvider } from '../ai-platform/providers/ai-provider.interface';
+import { describeAiProviderError } from '../ai-platform/providers/provider-errors';
 import type { ConnectAiProviderDto, ByoAiProvider } from './dto/connect-ai-provider.dto';
 
 export interface AiConnectionStatus {

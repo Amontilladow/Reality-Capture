@@ -1,138 +1,46 @@
-# Raycast design system
+# M4OS design system
 
-> Extracted by [Inspo](https://github.com/Nutlope/inspo) (open source, MIT, powered by Together AI). Reference material for *intentional* design decisions: adapt, don't copy.
+The design contract for m4os.com: the website, the sign-in pages and the
+application. The code is the source of truth. This page says where each part
+lives and the rules that keep screens consistent.
 
-> Save this as `DESIGN.md` in your project and re-reference it as you build; re-fetch anytime at https://inspomcp.dev/d/raycast-com/DESIGN.md
+Direction 1, "Futuristic Modern Bold", approved on 20 Dec 2026.
 
-- **Source:** https://raycast.com
-- **Captured:** 2026-05-01
-- **Mode:** dark
-- **Macrostructure:** Marquee Hero
+## 1. Where it lives
 
-## Tone
-
-The page uses a full-screen, dynamic background with bold typography to immediately convey a sense of speed and efficiency. The stark contrast and limited color palette contribute to a technical, almost terminal-like aesthetic.  ·  dark saas, developer tools, productivity app, terminal aesthetic, minimalist interface, shortcut manager, raycast design, dark mode saas
-
-## Colors
-
-| Hex | Role (heuristic) |
+| Part | File |
 |---|---|
-| `#ce1326` | support |
-| `#770e18` | support |
-| `#fc6464` | accent |
-| `#b25660` | support |
-| `#beb4b4` | support |
+| Colour tokens (light and dark) | `apps/web/src/index.css` (`--rc-*` variables) |
+| Tailwind names for the tokens, fonts and type scale | `apps/web/tailwind.config.js` |
+| Fonts | `apps/web/src/fonts.css` (Manrope, Noto Sans Arabic), `fonts-app.css` (Inter, application routes only) |
+| Shared components | `apps/web/src/components/ui/` (Button, StatTile, Badge, Modal, Listbox, RecordRow, Tabs and others) |
+| Page layout | `apps/web/src/components/layout/` (AppShell, PageHeader, PageTabs) |
+| Status colours for issues and other records | `apps/web/src/lib/status-tone.ts` |
 
-Color words: *neon*, *high-contrast*, *monochrome*
+## 2. Colour
 
-## Typography
+1. **Deep Navy** `#0A0F1F` is the dark page background and the light theme's primary text. Text is never pure black.
+2. **M4OS Red** `#C8102E` (`signal`) fills the one primary action on a screen.
+3. **M4OS Gold** `#F4B400` is the interactive accent in dark mode and the focus ring. In light mode the accent and ring use a deeper gold so they keep 3:1 contrast on white.
+4. Status colours (`ok`, `warn`, `danger`, `high`) mean state only. Amber `warn` stays visibly apart from brand gold.
+5. Always use a token (`bg-base-800`, `text-ink-300`, `text-signal`), never a literal hex value, so light and dark themes both work. The theme follows the device unless the user picks one; `data-theme` on `<html>` records the choice.
 
-Detected typefaces: **Inter**, **GeistMono**
+## 3. Type
 
-| Role | Family | Size | Weight | Line-height | Letter-spacing |
-|---|---|---|---|---|---|
-| h1 | Inter | 64px | 600 | 1.1 | 0 |
-| h2 | Inter | 20px | 500 | 1.4 | 0.2px |
-| h3 | Inter | 24px | 500 | 1.4 | 0.2px |
-| body | Inter | 16px | 400 | 1.15 | 0 |
-| button | GeistMono | 12px | 400 | 1.6 | 0.2px |
+1. **Manrope** (`font-display`) is the brand face: the website, sign-in pages and every heading, bold and tight.
+2. **Inter** (`font-sans`) is the application face: labels, tables, forms and metadata. Figures are tabular with a slashed zero, so drawing numbers and revisions line up.
+3. **Noto Sans Arabic** follows the Latin face in every stack, so mixed English and Arabic text keeps one weight.
+4. Type scale on a 4px grid: 14/20 secondary text, 16/24 body, 20/28 card titles, 24/34 sub-page titles, 32/44 page titles and KPI numbers, 12/18 small uppercase labels.
 
-## Spacing scale
+## 4. Layout and components
 
-`8px` · `16px` · `24px` · `40px` · `48px` · `64px` · `200px` · `224px`
+1. Every page starts with `PageHeader`; project pages add `PageTabs`.
+2. Numbers that matter are `StatTile`s in a `stat-grid`: 3 across on a phone, 6 on a wide screen, with no tile left alone on a row.
+3. Lists use `RecordRow` on phones and a table on wider screens. Tables never squeeze into a phone width.
+4. One primary (red) button per screen. Secondary actions use `btn-secondary`; destructive ones ask first through `confirmDialog`.
+5. Labels are written out in full. Drawing numbers, titles and names are never cut off with an ellipsis where the full text fits on two lines.
 
-Base step looks like **4px**.
+## 5. Checking a screen
 
-## Border radius
-
-`0px` · `4px` · `6px` · `8px` · `12px` · `16px` · `20px`
-
-## Container
-
-Max content width: **1440px**
-
-## CSS variables exposed by the source
-
-```css
-:root {
-  --spacing-4: 32px;
-  --color-blue-transparent: hsla(202,100%,67%,0.15);
-  --spacing-1: 8px;
-  --spacing-9: 80px;
-  --spacing-13: 224px;
-  --color-bg-100: rgb(16,17,17);
-  --spacing-6: 48px;
-  --color-bg: #07080a;
-  --spacing-1-5: 12px;
-  --spacing-12: 168px;
-  --color-button-fg: rgb(24,25,26);
-  --background: #07080a;
-  --color-yellow: hsl(43,100%,60%);
-  --spacing-8: 64px;
-  --spacing-none: 0px;
-  --font-color-rgb: 255,255,255;
-  --spacing-2: 16px;
-  --color-fg-300: #78787c;
-  --font-jetbrains-mono: "JetBrains Mono","JetBrains Mono Fallback";
-  --spacing-3: 24px;
-  --color-button-bg-hover: hsl(0,0%,100%);
-  --spacing-11: 112px;
-  --color-button-bg: hsla(0,0%,100%,0.815);
-  --color-border: hsl(195,5%,15%);
-  --color-red: hsl(0,100%,69%);
-  --color-bg-400: rgb(73,75,77);
-  --color-green: hsl(151,59%,59%);
-  --font-geist-mono: "GeistMono",ui-monospace,SFMono-Regular,Roboto Mono,Menlo,Monaco,Liberation Mono,DejaVu Sans Mono,Courier New,monospace;
-  --font-inter: "Inter","Inter Fallback";
-  --color-blue: hsl(202,100%,67%);
-  --spacing-5: 40px;
-  --color-fg: hsl(240,11%,96%);
-  --color-red-transparent: hsla(0,100%,69%,0.15);
-  --spacing-7: 56px;
-  --color-green-transparent: hsla(151,59%,59%,0.15);
-  --spacing-10: 96px;
-  --color-yellow-transparent: hsla(43,100%,60%,0.15);
-  --spacing-0-5: 4px;
-  --color-fg-400: rgb(94,99,102);
-  --radius-md: 6px;
-  --spacing-2-5: 20px;
-  --color-bg-200: rgb(24,25,26);
-  --color-fg-200: rgb(194,199,202);
-  --color-bg-300: rgb(49,49,51);
-  --rounding-lg: 16px;
-  --rounding-xl: 20px;
-  --key-bg-end-color: rgb(13, 13, 13);
-  --container-xs-width: 746px;
-  --rounding-normal: 8px;
-  --grey-900: #07080a;
-  --grey-400: #434345;
-  --key-bg-start-color: rgb(18, 18, 18);
-  --main-font: "Inter","Inter Fallback",sans-serif;
-  --grey-200: #9c9c9d;
-  --removed-body-scroll-bar-size: 0px;
-  --reverse-background: #ffffff;
-  --rounding-xs: 4px;
-  --grey-50: #e6e6e6;
-  --r2: 0deg;
-  --grid-gap: 32px;
-}
-```
-
-## Components present
-
-- hero fullbleed
-- hero with cta
-- logo cloud
-- sticky nav
-
-## Notes for the agent
-
-- **Adapt, don't copy.** The type ramp is a *starting point*. Scale it to your project's base size; preserve the *ratio*, not the literal pixels.
-- **Color roles are heuristic** (luminance + dominance). Verify against the source URL before committing tokens.
-- **Spacing** assumes a constant base step; round detected values to your project's scale (4 / 8 / 16) when implementing.
-- **CSS variables** dumped above (when present) are the source's *actual* tokens - those are higher signal than guesses.
-- This page's macrostructure is **Marquee Hero**.
-
----
-
-*Generated by Inspo. Open source under MIT, owned and operated by [Together AI](https://www.together.ai). Original site copyright remains with its authors.*
+Before a screen ships, check it on a phone width (390px) and a desktop width,
+in light and dark mode, with an Arabic name in at least one field.

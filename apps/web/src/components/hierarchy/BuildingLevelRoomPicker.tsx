@@ -4,6 +4,7 @@ import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { createBuilding, createLevel, createLocation } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 export interface HierarchySelection {
   buildingId: string;
@@ -28,7 +29,7 @@ export function BuildingLevelRoomPicker({
   const level = building?.levels?.find((l) => l.id === value.levelId);
 
   function invalidateHierarchy() {
-    return queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] });
+    return queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) });
   }
 
   const createBuildingMutation = useMutation({

@@ -13,7 +13,7 @@ import type {
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
-import { siteDrawingOverlay, parseDisciplineFromDrawingNumber } from '@engineeringos/types';
+import { siteDrawingOverlay, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -22,7 +22,7 @@ import { NotificationsService, type NotificationPriority } from '../notification
 import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
 import { SIGNED_URL_TTL_SECONDS } from '../storage/signed-url-ttl';
 import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
-import { AiClientService } from '../ai-client/ai-client.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { isConfirmedCurrent } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
 import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';
@@ -326,10 +326,10 @@ export class SiteDrawingsService {
     return this.db.withTenant(companyId, sql => sql<{ discipline: string | null; buildingOrZone: string | null; floorOrLevel: string | null; responsibleSubcontractor: string | null }[]>`
       SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
     `).then((rows) => ({
-      disciplines: Array.from(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))).sort(),
-      buildingsOrZones: Array.from(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))).sort(),
-      floorsOrLevels: Array.from(new Set(rows.map(r => r.floorOrLevel).filter((v): v is string => Boolean(v)))).sort(),
-      subcontractors: Array.from(new Set(rows.map(r => r.responsibleSubcontractor).filter((v): v is string => Boolean(v)))).sort(),
+      disciplines: naturalSorted(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))),
+      buildingsOrZones: naturalSorted(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))),
+      floorsOrLevels: naturalSorted(new Set(rows.map(r => r.floorOrLevel).filter((v): v is string => Boolean(v)))),
+      subcontractors: naturalSorted(new Set(rows.map(r => r.responsibleSubcontractor).filter((v): v is string => Boolean(v)))),
     }));
   }
 

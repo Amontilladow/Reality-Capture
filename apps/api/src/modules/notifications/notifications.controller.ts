@@ -104,13 +104,13 @@ export class NotificationsController {
   @Get('mobile-devices/config')
   @ApiOperation({ summary: 'Which phone platforms can receive native push on this deployment' })
   mobileConfig() {
-    return { data: this.mobilePush.config(), error: null };
+    return ok(this.mobilePush.config());
   }
 
   @Post('mobile-devices')
   @ApiOperation({ summary: 'Register (or refresh the token of) this phone for native push' })
   async registerMobileDevice(@CurrentUser() u: AuthenticatedUser, @Body() dto: RegisterMobileDeviceDto) {
-    return { data: await this.mobilePush.register(u.companyId, u.id, dto), error: null };
+    return ok(await this.mobilePush.register(u.companyId, u.id, dto));
   }
 
   @Delete('mobile-devices/installation')
@@ -123,7 +123,7 @@ export class NotificationsController {
   @Get('mobile-devices')
   @ApiOperation({ summary: 'List your registered phones (company admins see every phone in the company)' })
   async listMobileDevices(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.mobilePush.list(u.companyId, u.id, u.companyRole), error: null };
+    return ok(await this.mobilePush.list(u.companyId, u.id, u.companyRole));
   }
 
   @Patch('mobile-devices/:id/enabled')

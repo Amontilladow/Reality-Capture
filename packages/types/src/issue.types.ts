@@ -3,6 +3,14 @@ export type IssueType = 'defect' | 'punch_item' | 'rfi' | 'coordination_clash' |
 export type IssuePriority = 'critical' | 'high' | 'medium' | 'low';
 export type IssueStatus = 'open' | 'assigned' | 'in_progress' | 'resolved' | 'under_review' | 'closed' | 'void' | 'waiting_for_information' | 'reopened' | 'pending_verification';
 
+// Every IssueStatus once, in the order lists show them. Typed as a Record so
+// adding a status to IssueStatus fails to compile until it is listed here.
+const ISSUE_STATUS_ORDER: Record<IssueStatus, true> = {
+  open: true, assigned: true, in_progress: true, under_review: true, pending_verification: true,
+  waiting_for_information: true, resolved: true, closed: true, reopened: true, void: true,
+};
+export const ISSUE_STATUSES = Object.keys(ISSUE_STATUS_ORDER) as IssueStatus[];
+
 // Distinct from IssueType above (defect/rfi/coordination_clash/etc, which
 // existed already): this is a separate classification axis added by the
 // issue-tracker reconciliation (ticket 2a).
@@ -116,6 +124,15 @@ export const ISSUE_OPERATIONAL_CLOSE_ROLES: readonly string[] = [
 // Statuses in which the work is finished or voided: no forwarding, submitting or verifying any more.
 export const ISSUE_FINAL_STATUSES: readonly IssueStatus[] = ['resolved', 'closed', 'void'];
 
+/** The four priority levels used by issues, RFIs, snags, QA/QC records and submittals. */
+export const PRIORITY_LEVELS = ['critical', 'high', 'medium', 'low'] as const;
+export type PriorityLevel = typeof PRIORITY_LEVELS[number];
+
+/** True for resolved, closed and void: the work is finished or voided. */
+export function isFinalIssueStatus(status: string | null | undefined): boolean {
+  return (ISSUE_FINAL_STATUSES as readonly string[]).includes(status ?? '');
+}
+
 // What the signed-in viewer may do with one issue right now, computed server-side and returned with the issue
 // so the screen never shows a button the API would refuse.
 export interface IssueViewerActions {
@@ -212,4 +229,25 @@ export interface IssueSummary {
   overdue: number;
   createdThisWeek: number;
   closedThisWeek: number;
+}
+
+/** One person's figures on the manager dashboard: issues they raised, and issues assigned to them by state. */
+export interface IssueDashboardPerson {
+  userId: string;
+  name: string;
+  raised: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+  overdue: number;
+  /** Mean days from creation to close over their closed issues, or null when none is closed. */
+  avgCloseDays: number | null;
+}
+
+/** Manager dashboard counts over every issue in the project (GET /projects/:projectId/issues/dashboard). */
+export interface IssueDashboard {
+  byStatus: Record<string, number>;
+  byPriority: Record<string, number>;
+  people: IssueDashboardPerson[];
 }

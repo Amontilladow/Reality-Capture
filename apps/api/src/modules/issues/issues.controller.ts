@@ -68,6 +68,14 @@ export class IssuesController {
     return ok(await this.svc.getSummary(u.companyId, pid));
   }
 
+  // Declared before ':id' (like 'summary') so the router doesn't read it as an id.
+  @Get('dashboard')
+  @Roles('engineering_manager')
+  @ApiOperation({ summary: 'Manager dashboard: status and priority counts and per-person figures over every issue in the project' })
+  async getDashboard(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    return ok(await this.svc.getDashboard(u.companyId, pid));
+  }
+
   // ── Bulk close (ticket 2b) ──────────────────────────────────────────────
   // Declared before ':id' below (like 'summary' above it) so it isn't
   // swallowed by the ':id' param route.

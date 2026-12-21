@@ -20,6 +20,7 @@ import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, issueTabs } from '../../components/layout/PageTabs';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function FloorPlanViewer() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -52,7 +53,7 @@ export default function FloorPlanViewer() {
   const [titleSearch, setTitleSearch] = useState('');
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });
@@ -64,7 +65,7 @@ export default function FloorPlanViewer() {
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { createBuilding, createLevel, createLocation } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { projectKeys } from '../../lib/query-keys';
 
 type Kind = 'building' | 'level' | 'location';
 
@@ -52,7 +53,7 @@ export function AddHierarchyNodeModal({ open, onClose, kind, projectId, building
       throw new Error('Missing parent for this node.');
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) });
       reset();
       onClose();
     },

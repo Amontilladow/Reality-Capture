@@ -32,6 +32,7 @@ import {
 } from '../../lib/api/risk.api';
 import { Listbox } from '../ui/Listbox';
 import { timeAgo } from '../../lib/format';
+import { projectKeys } from '../../lib/query-keys';
 
 // Risk levels map onto the theme's status ladder: ok (low), warn
 // (moderate/medium), high (rust, for High and Very High) and danger
@@ -132,7 +133,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
   const discrepanciesQuery = useQuery({ queryKey: ['risk-discrepancies', projectId], queryFn: () => getMatrixDiscrepancies(projectId) });
   const heatmapQuery = useQuery({ queryKey: ['risk-heatmap', projectId], queryFn: () => getRiskHeatmap(projectId) });
   const movementQuery = useQuery({ queryKey: ['risk-movement', projectId, movementDays], queryFn: () => getRiskMovement(projectId, movementDays) });
-  const membersQuery = useQuery({ queryKey: ['members', projectId], queryFn: () => getMembers(projectId) });
+  const membersQuery = useQuery({ queryKey: projectKeys.members(projectId), queryFn: () => getMembers(projectId) });
 
   const recalcMutation = useMutation({
     mutationFn: () => recalculateRisk(projectId),
@@ -141,7 +142,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
 
   const aiBriefingMutation = useMutation({ mutationFn: () => getAiBriefing(projectId) });
 
-  const projectQuery = useQuery({ queryKey: ['project', projectId], queryFn: () => getProject(projectId) });
+  const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId) });
 
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [pdfError, setPdfError] = useState('');

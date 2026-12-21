@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { IssuesService } from './issues.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
@@ -104,7 +104,7 @@ describe('Issue closure closes its pending notifications and stays closed', () =
     for (const status of ['resolved', 'closed']) {
       it(`forceStatus refuses to move a ${status} issue back to an open status, even for an administrator`, async () => {
         const { svc, calls } = build({ ...ybv, status });
-        for (const target of ['reopened', 'open', 'in_progress', 'waiting_for_information']) {
+        for (const target of ['reopened', 'open', 'in_progress', 'waiting_for_information'] as const) {
           await expect(svc.forceStatus('c', 'p', 'issue-ybv', 'creator', { status: target }))
             .rejects.toMatchObject({ response: { code: 'ISSUE_CLOSED' } });
         }

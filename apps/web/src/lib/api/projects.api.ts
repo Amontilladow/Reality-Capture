@@ -1,6 +1,6 @@
-import axios from 'axios';
 import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete, type MessageResponse } from './client';
+import { presignedUpload } from './storage-upload';
 
 export function listProjects(query?: PaginationQuery) {
   return apiGetWithMeta<Project[]>('/projects', { params: query });
@@ -52,9 +52,10 @@ export function getBrandingUploadUrl(projectId: string, filename: string, sizeBy
 // to storage, then save the resulting key on the project (reusing the
 // normal update path; no separate "register" endpoint for branding).
 export async function uploadProjectBranding(projectId: string, file: File, kind: 'logo' | 'stamp'): Promise<Project> {
-  const { uploadUrl, storageKey } = await getBrandingUploadUrl(projectId, file.name, file.size, kind);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return updateProject(projectId, kind === 'logo' ? { logoStorageKey: storageKey } : { stampStorageKey: storageKey });
+  return presignedUpload(file, {
+    requestUrl: () => getBrandingUploadUrl(projectId, file.name, file.size, kind),
+    register: (storageKey) => updateProject(projectId, kind === 'logo' ? { logoStorageKey: storageKey } : { stampStorageKey: storageKey }),
+  });
 }
 
 export type { ProjectHierarchy } from '@engineeringos/types';
@@ -150,9 +151,10 @@ export function getOrganizationLogoUploadUrl(projectId: string, slot: ProjectOrg
 // the resulting key on the organization row (reusing the normal upsert
 // path; no separate "register" endpoint).
 export async function uploadOrganizationLogo(projectId: string, slot: ProjectOrganizationSlot, file: File): Promise<ProjectOrganization> {
-  const { uploadUrl, storageKey } = await getOrganizationLogoUploadUrl(projectId, slot, file.name, file.size);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return upsertOrganization(projectId, slot, { logoStorageKey: storageKey });
+  return presignedUpload(file, {
+    requestUrl: () => getOrganizationLogoUploadUrl(projectId, slot, file.name, file.size),
+    register: (storageKey) => upsertOrganization(projectId, slot, { logoStorageKey: storageKey }),
+  });
 }
 
 // ── Project organization membership (RBAC Phase 4) ─────────────────────────

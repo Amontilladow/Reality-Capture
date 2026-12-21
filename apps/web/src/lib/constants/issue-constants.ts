@@ -1,4 +1,4 @@
-import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
+import { COMPANY_ROLE_WEIGHT, isFinalIssueStatus } from '@engineeringos/types';
 import type { IssueStatus, IssuePriority, CompanyRole, OrgCategory, ProjectRole, ProjectPermission } from '@engineeringos/types';
 import { TONE_CLASS, ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../status-tone';
 
@@ -287,10 +287,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   fm_document_controller: 'FM Document Controller',
 };
 
-export const ISSUE_STATUSES: IssueStatus[] = [
-  'open', 'assigned', 'in_progress', 'under_review', 'pending_verification', 'waiting_for_information',
-  'resolved', 'closed', 'reopened', 'void',
-];
+export { ISSUE_STATUSES } from '@engineeringos/types';
 export const ISSUE_PRIORITIES: IssuePriority[] = ['critical', 'high', 'medium', 'low'];
 
 export const STATUS_LABELS: Record<IssueStatus, string> = {
@@ -386,7 +383,7 @@ export function deadlineInstant(deadline: string): number {
 
 export function isOverdue(deadline: string | undefined, status: IssueStatus): boolean {
   if (!deadline) return false;
-  if (status === 'resolved' || status === 'closed' || status === 'void') return false;
+  if (isFinalIssueStatus(status)) return false;
   return deadlineInstant(deadline) < Date.now();
 }
 

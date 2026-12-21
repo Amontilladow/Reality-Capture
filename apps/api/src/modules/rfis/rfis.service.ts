@@ -18,6 +18,7 @@ import type { DecideReviewDto } from './dto/decide-review.dto';
 import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dto';
 import {
   RFI_DISCIPLINE_CODES,
+  RFI_TERMINAL_STATUSES, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES,
   type PaginationQuery, type RfiImpactLevel, type RfiSummary,
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -28,15 +29,8 @@ import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 // untouched create() method (which still always sets status='open') can
 // walk through these same transitions without ever being renamed at the
 // data layer; only the app-layer state machine treats them as equivalent.
-const RFI_TERMINAL_STATUSES = new Set(['closed', 'rejected', 'cancelled', 'void']);
-
-// Statuses a request-clarification / respond call may legally start from.
-const CLARIFICATION_SOURCE_STATUSES = new Set(['submitted', 'open', 'under_review']);
-const RESPOND_SOURCE_STATUSES = new Set(['submitted', 'open', 'under_review', 'awaiting_clarification']);
-
-// (responded|answered) -> under_review. 'answered' is the legacy name for
-// the same lifecycle position as 'responded' (see the file header comment).
-const REVIEW_SOURCE_STATUSES = new Set(['responded', 'answered']);
+// The status sets (RFI_TERMINAL_STATUSES and the *_SOURCE_STATUSES) live in
+// packages/types/src/rfi.types.ts, shared with the web app.
 
 // Carries an external token holder's real identity into the audit row an
 // already-existing internal method (respond/decideReview/addComment) would
@@ -757,7 +751,7 @@ export class RfisService {
   async requestClarification(companyId: string, projectId: string, rfiId: string, userId: string, dto: RequestClarificationDto) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status as string;
-    if (!CLARIFICATION_SOURCE_STATUSES.has(oldStatus)) {
+    if (!RFI_CLARIFICATION_SOURCE_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI cannot move to 'awaiting_clarification' from status '${oldStatus}'.`);
     }
 
@@ -799,7 +793,7 @@ export class RfisService {
   async respond(companyId: string, projectId: string, rfiId: string, userId: string, dto: RespondToRfiDto, externalActor?: ExternalActorAttribution) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status as string;
-    if (!RESPOND_SOURCE_STATUSES.has(oldStatus)) {
+    if (!RFI_RESPOND_SOURCE_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI cannot move to 'responded' from status '${oldStatus}'.`);
     }
 
@@ -853,7 +847,7 @@ export class RfisService {
 
   // (responded|answered) -> under_review. The "PMC or client reviews the
   // answer" stage; the status value has existed in the CHECK constraint
-  // and RESPOND_SOURCE_STATUSES since migration 028, but nothing ever
+  // and RFI_RESPOND_SOURCE_STATUSES since migration 028, but nothing ever
   // transitioned an RFI into it until now. Route-gated with
   // @RequireProjectPermission('manage_rfis') for the internal front door;
   // the external front door (RfiExternalAccessService) calls this same
@@ -862,7 +856,7 @@ export class RfisService {
   async submitForReview(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status as string;
-    if (!REVIEW_SOURCE_STATUSES.has(oldStatus)) {
+    if (!RFI_REVIEW_SOURCE_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI cannot move to 'under_review' from status '${oldStatus}'.`);
     }
 
@@ -901,7 +895,7 @@ export class RfisService {
   // reviewer's own form of "this needs more from the engineer before I can
   // accept it," the exact same lifecycle position requestClarification()
   // already puts an RFI in, and 'awaiting_clarification' is already a legal
-  // predecessor to respond() (RESPOND_SOURCE_STATUSES), so the engineer can
+  // predecessor to respond() (RFI_RESPOND_SOURCE_STATUSES), so the engineer can
   // simply re-answer and the RFI can be sent for review again. Because of
   // that, `comment` is required on rejection for the same reason
   // RequestClarificationDto.reason is required; see DecideReviewDto.

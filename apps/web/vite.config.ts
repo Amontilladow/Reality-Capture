@@ -1,9 +1,39 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import type { Plugin } from 'vite';
+
+// One id per build. Render sets RENDER_GIT_COMMIT during its build; the time
+// keeps two local builds of the same commit apart. The running app compares
+// its own id with /version.json (written below) to notice a new release; see
+// src/lib/app-update.ts.
+const BUILD_ID = `${(process.env.RENDER_GIT_COMMIT || 'local').slice(0, 12)}-${Date.now().toString(36)}`;
+
+// Writes dist/version.json: { build, commit, builtAt }. Served with
+// Cache-Control: no-cache (render.yaml), and fetched with cache: 'no-store'.
+function versionFile(): Plugin {
+  return {
+    name: 'm4os-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({
+          build: BUILD_ID,
+          commit: process.env.RENDER_GIT_COMMIT || null,
+          builtAt: new Date().toISOString(),
+        }),
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), versionFile()],
+  define: {
+    __APP_BUILD__: JSON.stringify(BUILD_ID),
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

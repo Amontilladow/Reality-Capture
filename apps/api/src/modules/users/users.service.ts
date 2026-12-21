@@ -118,7 +118,7 @@ export class UsersService {
       `);
       await this.sessionRevocation.allowFutureAccess(existing.id as string);
       this.logger.log(`Invitation re-issued for ${dto.email}`);
-      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: true, invitationToken: reToken };
+      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: false, invitationToken: reToken };
     }
 
     // The position the inviter assigned. It is stored as the invitation's requested role, which locks it: the person
@@ -147,14 +147,14 @@ export class UsersService {
       RETURNING id, email
     `);
 
-    // TODO: send invitation email; until that exists, the caller (an
+    // No invitation email is sent yet, so invitationSent is false: the caller (an
     // authenticated admin) gets the raw token back in the response below so
     // they can build/share the accept-invitation link themselves. It must
     // not also go to the server log; a bearer credential for completing
     // account setup has no business sitting in plaintext log output.
     this.logger.log(`Invitation created for ${dto.email}`);
 
-    return { id: newUser.id, email: newUser.email, invitationSent: true, invitationToken: token };
+    return { id: newUser.id, email: newUser.email, invitationSent: false, invitationToken: token };
   }
 
   async update(companyId: string, requestingUserId: string, requestingUserRole: string, targetUserId: string, dto: UpdateUserDto) {

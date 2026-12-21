@@ -33,6 +33,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function QaqcDetailPage() {
   const { projectId, recordType, id } = useParams<{ projectId: string; recordType: QaqcRecordType; id: string }>();
@@ -49,7 +50,7 @@ export default function QaqcDetailPage() {
   const [downloading, setDownloading] = useState(false);
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });

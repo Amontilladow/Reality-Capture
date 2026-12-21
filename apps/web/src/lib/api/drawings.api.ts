@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { apiGet, apiPost, apiDelete } from './client';
+import { presignedUpload, type PresignedTarget } from './storage-upload';
 
 // A pin is a place someone marked on a drawing; it can exist before any
 // photo does.
@@ -116,22 +116,18 @@ export async function uploadDrawing(
     heightPx?: number;
   },
 ): Promise<Drawing> {
-  const { uploadUrl, storageKey } = await apiPost<{ uploadUrl: string; storageKey: string; expiresIn: number }>(
-    `/projects/${projectId}/drawings/upload-url`,
-    { filename: file.name },
-  );
-
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/pdf' } });
-
-  return apiPost<Drawing>(`/projects/${projectId}/drawings`, {
-    storageKey,
-    title: meta.title,
-    levelId: meta.levelId,
-    locationId: meta.locationId,
-    drawingType: meta.drawingType,
-    drawingNumber: meta.drawingNumber,
-    revision: meta.revision,
-    widthPx: meta.widthPx,
-    heightPx: meta.heightPx,
-  });
+  return presignedUpload(file, {
+    requestUrl: () => apiPost<PresignedTarget>(`/projects/${projectId}/drawings/upload-url`, { filename: file.name }),
+    register: (storageKey) => apiPost<Drawing>(`/projects/${projectId}/drawings`, {
+      storageKey,
+      title: meta.title,
+      levelId: meta.levelId,
+      locationId: meta.locationId,
+      drawingType: meta.drawingType,
+      drawingNumber: meta.drawingNumber,
+      revision: meta.revision,
+      widthPx: meta.widthPx,
+      heightPx: meta.heightPx,
+    }),
+  }, { contentType: file.type || 'application/pdf' });
 }

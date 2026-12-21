@@ -36,6 +36,7 @@ import { OnboardingFlow } from '../onboarding/OnboardingFlow';
 import { LogoMark, Wordmark } from '../ui/LogoMark';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { clearAllOfflinePackages } from '../../lib/site-drawings-offline';
+import { projectKeys } from '../../lib/query-keys';
 
 interface NavItem {
   /** Animated version of the icon, played when the row is hovered or focused. */
@@ -253,7 +254,7 @@ export function AppShell() {
   // to RFIs-only for a subcontractor project member, rather than showing
   // every link and letting each one 403 when clicked.
   const membersQuery = useQuery({
-    queryKey: ['members', params.projectId],
+    queryKey: projectKeys.members(params.projectId),
     queryFn: () => getMembers(params.projectId!),
     enabled: inProject,
   });

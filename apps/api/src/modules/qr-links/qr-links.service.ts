@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import type { Actor } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
@@ -12,7 +12,6 @@ import type { CreateQrLinkDto, QrAccessMode, QrEntityType } from './dto/qr-links
 // indefinitely; the caller's catch turns the abort into a 503.
 const SOURCE_FETCH_TIMEOUT_MS = 60_000;
 
-type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
 
 interface LinkRow {
   id: string; companyId: string; entityType: QrEntityType; entityId: string; projectId: string | null; revisionId: string | null;

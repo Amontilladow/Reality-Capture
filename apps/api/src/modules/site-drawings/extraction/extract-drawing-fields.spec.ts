@@ -1,5 +1,5 @@
 import type { StorageService } from '../../storage/storage.service';
-import type { AiClientService, DrawingExtractionResult } from '../../ai-client/ai-client.service';
+import type { AiClientService, DrawingExtractionResult } from '../../ai-platform/ai-service-client/ai-client.service';
 import { extractDrawingFields } from './extract-drawing-fields';
 
 // Covers the wiring extractDrawingFields itself owns (Drawing

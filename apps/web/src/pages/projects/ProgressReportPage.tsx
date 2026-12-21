@@ -16,6 +16,7 @@ import {
 } from '../../lib/api/progress-reports.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 function isoDateDaysAgo(days: number): string {
   const d = new Date();
@@ -127,8 +128,8 @@ export default function ProgressReportPage() {
   const [levelId, setLevelId] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
 
-  const projectQuery = useQuery({ queryKey: ['project', projectId], queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
-  const hierarchyQuery = useQuery({ queryKey: ['hierarchy', projectId], queryFn: () => getHierarchy(projectId!), enabled: Boolean(projectId) });
+  const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
+  const hierarchyQuery = useQuery({ queryKey: projectKeys.hierarchy(projectId), queryFn: () => getHierarchy(projectId!), enabled: Boolean(projectId) });
 
   const filters: ProgressReportFilters = {
     dateFrom: new Date(`${dateFrom}T00:00:00`).toISOString(),

@@ -61,7 +61,7 @@ data endpoint). Does **not** contain any IFC parsing logic.
 Key modules touched/added across sessions:
 - `modules/bim/`: `bim.service.ts`, `bim.controller.ts`, `bim.module.ts`
 - `modules/notifications/`: real notifications (table+service+API)
-- `modules/ai-client/`: fire-and-forget calls into `apps/ai-service`
+- `modules/ai-platform/ai-service-client/`: fire-and-forget calls into `apps/ai-service`
 
 ### `apps/ifc-service` (NestJS, TypeScript): standalone, independently deployable
 Owns the entire IFC processing pipeline. Zero code dependency on
@@ -100,16 +100,16 @@ all wired into navigation from `ProjectDetail`.
 Key new files:
 ```
 apps/web/src/
-  lib/bim.api.ts                          — all BIM REST client functions
-  components/BimModelUploadModal.tsx
+  lib/api/bim.api.ts                      — all BIM REST client functions
   components/bim-viewer/
+    BimModelUploadModal.tsx
     BimViewer.tsx        — core Three.js/@thatopen canvas, imperative
                             handle: fitToModel(), selectByGuid()
     SpatialTree.tsx       — hierarchy tree UI
     PropertyPanel.tsx     — properties/quantities/materials/classifications UI
     ElementSearch.tsx     — search box, wired to viewer highlight
-  pages/BimModelsPage.tsx  — list + upload + status polling
-  pages/BimViewerPage.tsx  — full-bleed viewer page (tree + canvas + panel)
+  pages/bim/BimModelsPage.tsx  — list + upload + status polling
+  pages/bim/BimViewerPage.tsx  — full-bleed viewer page (tree + canvas + panel)
 ```
 
 Routing (`App.tsx`): `/projects/:projectId/bim` (models list, inside
@@ -174,9 +174,9 @@ React Router, `AppShell` layout for most routes, full-bleed routes (no
 sidebar chrome) for immersive viewers (360 photo viewer, BIM viewer);
 both follow the same pattern. React Query for all server state, no global
 Redux-style store beyond `zustand` (used elsewhere, not by the BIM
-viewer). API client convention: one `lib/<domain>.api.ts` file per
+viewer). API client convention: one `lib/api/<domain>.api.ts` file per
 backend domain, using shared `apiGet`/`apiPost`/`apiPatch`/
-`apiGetWithMeta` helpers from `lib/api.ts`.
+`apiGetWithMeta` helpers from `lib/api/client.ts`.
 
 ## Services / Integrations
 

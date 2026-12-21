@@ -37,6 +37,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { CheckIcon } from '../../components/ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 // Warning-colored badge classes for the Cost/Time impact columns; uses
 // this codebase's `warn` token, same as RFI_WORKFLOW_STATUS_BADGE_CLASS's
@@ -65,13 +66,13 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const [letterRfi, setLetterRfi] = useState<RfiListItem | null>(null);
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });

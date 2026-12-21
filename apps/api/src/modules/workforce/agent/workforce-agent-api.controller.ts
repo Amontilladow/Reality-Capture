@@ -9,6 +9,7 @@ import { WorkforceAgentService } from './workforce-agent.service';
 import {
   EnrollWorkforceAgentDto, WorkforceAgentActivitiesDto, WorkforceAgentHeartbeatDto, WorkforceAgentRecordScreenshotDto,
 } from './dto/agent.dto';
+import { ok } from '../../../common/http/ok-response';
 
 // The machine-to-machine API the Windows Workforce Agent calls (docs/workforce-agent-api.md). @Public() turns
 // the JWT/tenancy/role guards off; the device token guard is the authentication instead, except for enroll,
@@ -29,14 +30,14 @@ export class WorkforceAgentApiController {
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async enroll(@Body() dto: EnrollWorkforceAgentDto) {
-    return { data: await this.agents.enroll(dto), error: null };
+    return ok(await this.agents.enroll(dto));
   }
 
   @Post('heartbeat')
   @HttpCode(200)
   @UseGuards(WorkforceAgentAuthGuard)
   async heartbeat(@CurrentWorkforceAgent() a: WorkforceAgentContext, @Body() dto: WorkforceAgentHeartbeatDto) {
-    return { data: await this.agents.heartbeat(a.companyId, a.deviceId, dto), error: null };
+    return ok(await this.agents.heartbeat(a.companyId, a.deviceId, dto));
   }
 
   @Post('activities')
@@ -48,14 +49,14 @@ export class WorkforceAgentApiController {
       activities: dto.activities.map(item => ({ ...item, deviceId: a.deviceId })),
     });
     await this.agents.touch(a.companyId, a.deviceId);
-    return { data: result, error: null };
+    return ok(result);
   }
 
   @Post('screenshots/upload-url')
   @HttpCode(200)
   @UseGuards(WorkforceAgentAuthGuard)
   async screenshotUploadUrl(@CurrentWorkforceAgent() a: WorkforceAgentContext) {
-    return { data: await this.screenshots.getUploadUrl(a.companyId, a.userId), error: null };
+    return ok(await this.screenshots.getUploadUrl(a.companyId, a.userId));
   }
 
   @Post('screenshots')
@@ -63,6 +64,6 @@ export class WorkforceAgentApiController {
   @UseGuards(WorkforceAgentAuthGuard)
   async screenshotRecord(@CurrentWorkforceAgent() a: WorkforceAgentContext, @Body() dto: WorkforceAgentRecordScreenshotDto) {
     const row = await this.screenshots.record(a.companyId, a.userId, { ...dto, deviceId: a.deviceId });
-    return { data: { id: row.id, capturedAt: row.capturedAt }, error: null };
+    return ok({ id: row.id, capturedAt: row.capturedAt });
   }
 }

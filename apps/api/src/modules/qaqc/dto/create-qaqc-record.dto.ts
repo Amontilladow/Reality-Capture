@@ -1,5 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsIn, MinLength, MaxLength, ValidateIf } from 'class-validator';
-import { QAQC_RECORD_TYPES, RFI_DISCIPLINES, type QaqcRecordType, type RfiDiscipline } from '@engineeringos/types';
+import { QAQC_RECORD_TYPES, RFI_DISCIPLINES, type QaqcRecordType, type RfiDiscipline, PRIORITY_LEVELS, type PriorityLevel } from '@engineeringos/types';
 
 // Field set deliberately mirrors CreateRfiDto's "subject/question(->description)/
 // priority/discipline+disciplineOther/assignedTo/dueDate" shape (the brief's
@@ -21,7 +21,7 @@ export class CreateQaqcRecordDto {
   @IsString() @MinLength(3)
   description: string;
 
-  @IsOptional() @IsIn(['critical', 'high', 'medium', 'low']) priority?: string;
+  @IsOptional() @IsIn(PRIORITY_LEVELS) priority?: PriorityLevel;
 
   // Reuses RFI_DISCIPLINES wholesale: no QAQC-specific discipline values
   // were needed (civil/structural/architectural/.../other already covers

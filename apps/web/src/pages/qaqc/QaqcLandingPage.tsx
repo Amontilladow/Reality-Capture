@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { getProject } from '../../lib/api/projects.api';
 import { getQaqcSummary, type QaqcRecordType, type QaqcSummary } from '../../lib/api/qaqc-records.api';
 import { QAQC_RECORD_TYPES, QAQC_RECORD_TYPE_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
+import { projectKeys } from '../../lib/query-keys';
 
 const RECORD_TYPE_DESCRIPTION: Record<QaqcRecordType, string> = {
   ncr: 'Formally record and track a quality non-conformance through to close-out.',
@@ -31,7 +32,7 @@ export default function QaqcLandingPage() {
   const navigate = useNavigate();
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });

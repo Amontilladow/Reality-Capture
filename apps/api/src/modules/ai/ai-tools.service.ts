@@ -8,7 +8,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { ProjectsService } from '../projects/projects.service';
 import { DrawingsService } from '../drawings/drawings.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
-import { AiClientService } from '../ai-client/ai-client.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { QaqcService } from '../qaqc/qaqc.service';
 import type { QaqcRecordType } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
