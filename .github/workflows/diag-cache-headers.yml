@@ -22,3 +22,4 @@ jobs:
           curl -s -w ' HTTP %{http_code}\n' https://api.m4os.com/api/v1/health/ready
           echo "===== API CORS preflight for sign-in from www.m4os.com"
           curl -s -o /dev/null -D - -X OPTIONS https://api.m4os.com/api/v1/auth/login -H 'Origin: https://www.m4os.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' | grep -i -E '^(HTTP|access-control-allow-origin|access-control-allow-methods|server|cf-cache-status)' | tr -d '\r'
+# run 1797838574
