@@ -1,17 +1,21 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsArray, IsIn } from 'class-validator';
+import { ISSUE_STATUSES, type IssueStatus } from '@engineeringos/types';
+
+const UPDATABLE_ISSUE_STATUSES = ISSUE_STATUSES.filter((s) => s !== 'closed');
 
 export class UpdateIssueDto {
   @IsOptional() @IsString()  title?: string;
   @IsOptional() @IsString()  description?: string;
   @IsOptional() @IsIn(['critical','high','medium','low']) priority?: string;
 
-  // 'closed' deliberately excluded; closing an issue is restricted to its
-  // creator (or an admin) and only reachable through the dedicated
-  // POST :id/close endpoint, not this generic PATCH. See IssuesService.close().
+  // Any status except 'closed' passes validation, so a client can send the
+  // issue's current status back unchanged. IssuesService.update() only lets
+  // the status CHANGE to waiting_for_information or void; every other move
+  // happens through the workflow (opening, submitting, verifying), and
+  // closing only through POST :id/close.
   @IsOptional()
-  @IsIn(['open','assigned','in_progress','resolved','under_review','void',
-    'waiting_for_information','reopened'])
-  status?: string;
+  @IsIn(UPDATABLE_ISSUE_STATUSES)
+  status?: IssueStatus;
 
   @IsOptional() @IsIn(['MEP','ARC','STR','CIV','ELE','INFRA','LANDSCAPE','OTHER']) discipline?: string;
 

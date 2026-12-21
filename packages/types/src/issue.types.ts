@@ -3,6 +3,14 @@ export type IssueType = 'defect' | 'punch_item' | 'rfi' | 'coordination_clash' |
 export type IssuePriority = 'critical' | 'high' | 'medium' | 'low';
 export type IssueStatus = 'open' | 'assigned' | 'in_progress' | 'resolved' | 'under_review' | 'closed' | 'void' | 'waiting_for_information' | 'reopened' | 'pending_verification';
 
+// Every IssueStatus once, in the order lists show them. Typed as a Record so
+// adding a status to IssueStatus fails to compile until it is listed here.
+const ISSUE_STATUS_ORDER: Record<IssueStatus, true> = {
+  open: true, assigned: true, in_progress: true, under_review: true, pending_verification: true,
+  waiting_for_information: true, resolved: true, closed: true, reopened: true, void: true,
+};
+export const ISSUE_STATUSES = Object.keys(ISSUE_STATUS_ORDER) as IssueStatus[];
+
 // Distinct from IssueType above (defect/rfi/coordination_clash/etc, which
 // existed already): this is a separate classification axis added by the
 // issue-tracker reconciliation (ticket 2a).

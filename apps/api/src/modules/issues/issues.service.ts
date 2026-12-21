@@ -61,12 +61,6 @@ export class IssuesService {
     private readonly projectAccess: ProjectAccessService,
   ) {}
 
-  // ── Generate issue number ─────────────────────────────────────────────────
-  // Sequential per (project, discipline): {projectCode}-{disciplineCode}-{0001}.
-  // Previously keyed off issue type ({projectCode}-{typeCode}-{0001}); this
-  // ticket (2a) moves numbering to discipline to match the reference
-  // issue-tracker's scheme. Existing rows' issue_number values are left
-  // untouched; this only affects newly created issues.
   // Owner's rule (19 Dec 2026): "I cannot accept that an issue which is
   // already closed to come back and open again." Once an issue is finished
   // (resolved, closed or void), every pending action-required notification
@@ -88,6 +82,12 @@ export class IssuesService {
     }
   }
 
+  // ── Generate issue number ─────────────────────────────────────────────────
+  // Sequential per (project, discipline): {projectCode}-{disciplineCode}-{0001}.
+  // Previously keyed off issue type ({projectCode}-{typeCode}-{0001}); this
+  // ticket (2a) moves numbering to discipline to match the reference
+  // issue-tracker's scheme. Existing rows' issue_number values are left
+  // untouched; this only affects newly created issues.
   private async generateIssueNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
