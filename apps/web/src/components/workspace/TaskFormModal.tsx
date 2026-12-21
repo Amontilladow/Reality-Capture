@@ -14,6 +14,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { useInvalidateWorkspace } from '../command-center/hooks';
+import { projectKeys } from '../../lib/query-keys';
 
 // Create or edit one of the caller's own tasks or reminders. These are
 // private: only their owner ever sees them.
@@ -39,7 +40,7 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, task]);
 
-  const projects = useQuery({ queryKey: ['projects', 'picker'], queryFn: () => listProjects({ perPage: 100 }), enabled: open });
+  const projects = useQuery({ queryKey: projectKeys.picker(), queryFn: () => listProjects({ perPage: 100 }), enabled: open });
 
   const me = useAuthStore((s) => s.user);
   // A task someone else gave me can be worked (status, notes, steps) but only they can rewrite, reassign or delete it.

@@ -31,6 +31,7 @@ import { Listbox } from '../../components/ui/Listbox';
 import { SiteDrawingPackageView } from '../../components/site-drawings/SiteDrawingPackageView';
 import { useAuthStore } from '../../store/auth.store';
 import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
+import { projectKeys } from '../../lib/query-keys';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
@@ -85,7 +86,7 @@ export default function SiteDrawingHubPage() {
   }, [searchInput]);
   useEffect(() => { setPage(1); }, [filters]);
 
-  const projectQuery = useQuery({ queryKey: ['project', projectId], queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
+  const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
   const dashboardStatsQuery = useQuery({ queryKey: ['site-drawing-dashboard-stats', projectId], queryFn: () => getSiteDrawingDashboardStats(projectId!), enabled: Boolean(projectId) });
   const filterOptionsQuery = useQuery({ queryKey: ['site-drawing-filter-options', projectId], queryFn: () => getSiteDrawingFilterOptions(projectId!), enabled: Boolean(projectId) });
   const sourceHealthQuery = useQuery({ queryKey: ['site-drawing-source-health', projectId], queryFn: () => getSiteDrawingSourceHealth(projectId!), enabled: Boolean(projectId) });

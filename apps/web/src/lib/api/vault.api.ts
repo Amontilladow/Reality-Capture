@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
+import { asPercent, putToStorage } from './storage-upload';
 
 export interface VaultFolder { id: string; name: string; createdAt: string; fileCount: number }
 export interface VaultFile { id: string; name: string; originalFilename: string; mimeType: string; sizeBytes: string | number; notes: string | null; createdAt: string; updatedAt: string }
@@ -30,11 +30,7 @@ export function getVaultFileUrl(id: string) {
 
 export async function uploadVaultFile(file: File, folderId: string | undefined, onProgress?: (pct: number) => void) {
   const u = await apiPost<{ uploadUrl: string; storageKey: string; contentType: string }>('/vault/upload-url', { filename: file.name, declaredSizeBytes: file.size });
-  await axios.put(u.uploadUrl, file, {
-    headers: { 'Content-Type': u.contentType },
-    onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded / e.total) * 100)),
-    maxBodyLength: Infinity, maxContentLength: Infinity,
-  });
+  await putToStorage(u.uploadUrl, file, { contentType: u.contentType, onProgress: asPercent(onProgress) });
   return apiPost<VaultFile>('/vault/files', { storageKey: u.storageKey, originalFilename: file.name, folderId });
 }
 

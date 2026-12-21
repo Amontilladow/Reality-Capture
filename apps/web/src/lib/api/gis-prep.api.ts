@@ -1,6 +1,6 @@
-import axios from 'axios';
 import { apiGet, apiPost, apiDelete } from './client';
 import { GIS_PREP_MAX_UPLOAD_BYTES, GIS_PREP_MAX_UPLOAD_MB, type GisConvertSettings, type GisPrepJob, type GisPrepSettings } from '@engineeringos/types';
+import { DEFAULT_CONTENT_TYPE, presignedUpload, type PresignedTarget } from './storage-upload';
 export type { GisConvertSettings, GisPrepJob, GisPrepJobStatus, GisPrepProfile, GisPrepSettings, GisPrepOutputFile } from '@engineeringos/types';
 export { GIS_PREP_MAX_UPLOAD_BYTES, GIS_PREP_MAX_UPLOAD_MB };
 
@@ -28,9 +28,8 @@ export async function uploadAndCreateGisPrepJob(projectId: string, file: File, s
   if (file.size > GIS_PREP_MAX_UPLOAD_BYTES) {
     throw new Error(`This drawing is ${(file.size / 1024 / 1024).toFixed(1)} MB, over the ${GIS_PREP_MAX_UPLOAD_MB} MB limit for GIS preparation.`);
   }
-  const { uploadUrl, storageKey } = await apiPost<{ uploadUrl: string; storageKey: string }>(
-    `${base(projectId)}/upload-url`, { filename: file.name, declaredSizeBytes: file.size },
-  );
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': 'application/octet-stream' } });
-  return apiPost<GisPrepJob>(`${base(projectId)}/jobs`, { storageKey, originalFilename: file.name, settings });
+  return presignedUpload(file, {
+    requestUrl: () => apiPost<PresignedTarget>(`${base(projectId)}/upload-url`, { filename: file.name, declaredSizeBytes: file.size }),
+    register: (storageKey) => apiPost<GisPrepJob>(`${base(projectId)}/jobs`, { storageKey, originalFilename: file.name, settings }),
+  }, { contentType: DEFAULT_CONTENT_TYPE });
 }

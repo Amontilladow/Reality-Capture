@@ -16,16 +16,16 @@ import { IssueFormModal } from '../../components/issues/IssueFormModal';
 import { IssueDetail } from '../../components/issues/IssueDetail';
 import { PageTabs, issueTabs } from '../../components/layout/PageTabs';
 import {
-  listIssues, getIssueSummary, bulkCloseIssues, bulkDeleteIssues, bulkDownloadIssuesPdf, bulkDownloadIssuesXls, downloadIssuePdf, downloadIssueXls,
+  listIssues, getIssueSummary, getIssueDashboard, bulkCloseIssues, bulkDeleteIssues, bulkDownloadIssuesPdf, bulkDownloadIssuesXls, downloadIssuePdf, downloadIssueXls,
   listReminders, broadcastReminder, sendUserReminder, warnUser,
-  type IssueListItem, type IssueDetailItem,
+  type IssueListItem, type IssueDetailItem, type IssueDashboard as IssueDashboardData,
 } from '../../lib/api/issues.api';
 import { getAssignableMembers, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_STATUSES, ISSUE_PRIORITIES, ISSUE_DISCIPLINE_LABELS,
-  isOverdue, formatDeadline, formatDateTime, getDeadlineTimer, isIssueManager,
+  formatDeadline, formatDateTime, getDeadlineTimer, isIssueManager,
 } from '../../lib/constants/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -39,6 +39,7 @@ import { useDebouncedValue } from '../../lib/hooks/use-debounced-value';
 import { StatTile } from '../../components/ui/StatTile';
 import { invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 import { DotsIcon, SearchIcon } from '../../components/ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 type QuickFilter = 'open' | 'all' | 'overdue' | 'critical' | 'mine';
 type View = QuickFilter | 'resolved' | 'closed';
@@ -96,13 +97,13 @@ export default function IssuesPage() {
   const [levelFilter, setLevelFilter] = useState('');
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId, 'assignable'],
+    queryKey: projectKeys.assignableMembers(projectId),
     queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId),
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });
@@ -198,16 +199,11 @@ export default function IssuesPage() {
     return { buildingGroups, unassigned };
   }, [filteredIssues, hierarchy]);
 
-  // Dashboard needs the full (unfiltered) project issue set to compute the
-  // per-user KPI table and status/priority breakdown client-side; there's
-  // no dedicated backend aggregate endpoint for those (only getSummary(),
-  // which is project-wide totals, not per-user). Capped at 100 rows by the
-  // backend's own perPage clamp (issues.service.ts findAll(): `Math.min(
-  // query.perPage ?? 20, 100)`); see the "Deviations" note in the final
-  // report for projects with more than 100 issues.
-  const dashboardIssuesQuery = useQuery({
+  // Manager dashboard figures are counted by the API over every issue in the
+  // project (one page of the list only ever held the latest 100).
+  const dashboardQuery = useQuery({
     queryKey: issueKeys.dashboard(projectId),
-    queryFn: () => listIssues(projectId!, { perPage: 100 }),
+    queryFn: () => getIssueDashboard(projectId!),
     enabled: Boolean(projectId) && isManager && tab === 'dashboard',
   });
 
@@ -648,7 +644,7 @@ export default function IssuesPage() {
       )}
 
       {tab === 'dashboard' && isManager && (
-        <IssueDashboard projectId={projectId!} summary={s} dashboardIssues={dashboardIssuesQuery.data?.data ?? []} isLoading={dashboardIssuesQuery.isLoading} />
+        <IssueDashboard projectId={projectId!} summary={s} dashboard={dashboardQuery.data} isLoading={dashboardQuery.isLoading} />
       )}
 
       {tab === 'reminders' && (
@@ -673,66 +669,19 @@ export default function IssuesPage() {
 }
 
 // ── Manager-only dashboard ────────────────────────────────────────────────
-interface UserKpiRow {
-  userId: string;
-  name: string;
-  raised: number;
-  open: number;
-  inProgress: number;
-  resolved: number;
-  closed: number;
-  overdue: number;
-  avgCloseDays: number | null;
-}
-
-function computeUserKpis(issues: IssueListItem[]): UserKpiRow[] {
-  const map = new Map<string, UserKpiRow & { closeDurationsMs: number[] }>();
-  function row(id: string, name: string) {
-    if (!map.has(id)) {
-      map.set(id, {
-        userId: id, name, raised: 0, open: 0, inProgress: 0, resolved: 0, closed: 0, overdue: 0,
-        avgCloseDays: null, closeDurationsMs: [],
-      });
-    }
-    return map.get(id)!;
-  }
-  for (const issue of issues) {
-    if (issue.createdBy) row(issue.createdBy, issue.createdByName ?? 'Unknown').raised += 1;
-    if (issue.assignedTo) {
-      const r = row(issue.assignedTo, issue.assignedToName ?? 'Unknown');
-      if (issue.status === 'open') r.open += 1;
-      if (issue.status === 'in_progress' || issue.status === 'assigned') r.inProgress += 1;
-      if (issue.status === 'resolved') r.resolved += 1;
-      if (issue.status === 'closed') r.closed += 1;
-      if (isOverdue(issue.deadline, issue.status)) r.overdue += 1;
-      if (issue.status === 'closed' && issue.closedAt) {
-        r.closeDurationsMs.push(new Date(issue.closedAt).getTime() - new Date(issue.createdAt).getTime());
-      }
-    }
-  }
-  return [...map.values()]
-    .map((r) => ({
-      ...r,
-      avgCloseDays: r.closeDurationsMs.length
-        ? r.closeDurationsMs.reduce((a, b) => a + b, 0) / r.closeDurationsMs.length / (1000 * 60 * 60 * 24)
-        : null,
-    }))
-    .sort((a, b) => b.raised + b.open + b.inProgress - (a.raised + a.open + a.inProgress));
-}
-
 export function IssueDashboard({
   projectId,
   summary,
-  dashboardIssues,
+  dashboard,
   isLoading,
 }: {
   projectId: string;
   summary?: { total: number; open: number; inProgress: number; resolved: number; closed: number; critical: number; overdue: number };
-  dashboardIssues: IssueListItem[];
+  dashboard: IssueDashboardData | undefined;
   isLoading: boolean;
 }) {
   const queryClient = useQueryClient();
-  const kpis = useMemo(() => computeUserKpis(dashboardIssues), [dashboardIssues]);
+  const kpis = dashboard?.people ?? [];
   // Verified (resolved) and signed-off (closed) issues are both finished work
   // (user test 19 Dec 2026: "Completion 0%" with 2 of 2 issues resolved).
   // Number(): counts used to arrive as strings, so "2" + "0" read as 20 and
@@ -751,17 +700,8 @@ export function IssueDashboard({
     },
   });
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const i of dashboardIssues) counts[i.status] = (counts[i.status] ?? 0) + 1;
-    return counts;
-  }, [dashboardIssues]);
-
-  const priorityCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const i of dashboardIssues) counts[i.priority] = (counts[i.priority] ?? 0) + 1;
-    return counts;
-  }, [dashboardIssues]);
+  const statusCounts = dashboard?.byStatus ?? {};
+  const priorityCounts = dashboard?.byPriority ?? {};
 
   const renderWarn = (k: { userId: string; overdue: number }) =>
     warnedUserId === k.userId && warnMutation.isSuccess ? (
@@ -784,12 +724,6 @@ export function IssueDashboard({
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
-      {dashboardIssues.length >= 100 && (
-        <p className="text-xs text-ink-500">
-          The people and breakdowns below cover the {dashboardIssues.length} most recent issues.
-        </p>
-      )}
-
       {/* Stat tiles */}
       {summary && (
         // Six counts in an even grid (3 across on a phone, 6 on a wide screen)

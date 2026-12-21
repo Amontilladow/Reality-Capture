@@ -10,6 +10,7 @@ import { listProjects } from '../../lib/api/projects.api';
 import { getSubscription } from '../../lib/api/subscription.api';
 import { useAuthStore } from '../../store/auth.store';
 import { PlusIcon } from '../../components/ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function ProjectList() {
   const [createOpen, setCreateOpen] = useState(false);
@@ -17,7 +18,7 @@ export default function ProjectList() {
   const canCreateProject = useAuthStore((s) => s.user?.companyRole === 'super_admin');
 
   const projectsQuery = useQuery({
-    queryKey: ['projects'],
+    queryKey: projectKeys.list(),
     queryFn: () => listProjects({ perPage: 50 }),
   });
 

@@ -10,6 +10,7 @@ import { IssueFormModal } from '../components/issues/IssueFormModal';
 import { SnagItemFormModal } from '../components/snagging/SnagItemFormModal';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { projectKeys } from '../lib/query-keys';
 
 interface ChatMessage extends AssistantMessage {
   blocked?: boolean;
@@ -41,19 +42,19 @@ export default function AssistantPage() {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId, 'assignable'],
+    queryKey: projectKeys.assignableMembers(projectId),
     queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId),
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

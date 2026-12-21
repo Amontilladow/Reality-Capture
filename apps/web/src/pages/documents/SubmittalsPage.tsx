@@ -21,6 +21,7 @@ import {
 } from '../../lib/constants/submittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function SubmittalsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -31,13 +32,13 @@ export default function SubmittalsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });

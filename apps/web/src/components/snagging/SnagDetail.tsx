@@ -35,6 +35,7 @@ import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { PaperclipIcon } from '../ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 export function SnagDetail({
   projectId,
@@ -70,7 +71,7 @@ export function SnagDetail({
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId),
   });
 

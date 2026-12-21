@@ -22,6 +22,7 @@ import { SNAG_STATUS_TONE, SNAG_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function SnaggingPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -44,19 +45,19 @@ export default function SnaggingPage() {
   const [levelFilter, setLevelFilter] = useState('');
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

@@ -1,8 +1,8 @@
-import axios from 'axios';
 import type { RfiDiscipline, RfiDocumentType } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './client';
 
 import type { QaqcRecordType } from '@engineeringos/types';
+import { presignedUpload } from './storage-upload';
 export type { QaqcRecordType };
 export type QaqcPriority = 'critical' | 'high' | 'medium' | 'low';
 // Two-step close: 'open' (issued, awaiting a response) -> 'pending_confirmation'
@@ -179,9 +179,10 @@ export async function uploadQaqcAttachment(
   file: File,
   extra?: Omit<AddQaqcAttachmentPayload, 'storageKey' | 'filename' | 'sizeBytes'>,
 ): Promise<QaqcAttachment> {
-  const { uploadUrl, storageKey } = await getQaqcAttachmentUploadUrl(projectId, qaqcId, file.name, file.size);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return addQaqcAttachment(projectId, qaqcId, { storageKey, filename: file.name, sizeBytes: file.size, ...extra });
+  return presignedUpload(file, {
+    requestUrl: () => getQaqcAttachmentUploadUrl(projectId, qaqcId, file.name, file.size),
+    register: (storageKey) => addQaqcAttachment(projectId, qaqcId, { storageKey, filename: file.name, sizeBytes: file.size, ...extra }),
+  });
 }
 
 // ── Quick photo picker ("+Add photo"): links an already-uploaded Capture

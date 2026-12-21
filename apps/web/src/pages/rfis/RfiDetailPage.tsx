@@ -29,6 +29,7 @@ import { RfiCommentsSection } from './detail/RfiCommentsSection';
 import { RfiAuditTrail } from './detail/RfiAuditTrail';
 import { RfiStatusStrip } from './detail/RfiStatusStrip';
 import { RfiInformationSection } from './detail/RfiInformationSection';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function RfiDetailPage() {
   const { projectId, rfiId } = useParams<{ projectId: string; rfiId: string }>();
@@ -46,7 +47,7 @@ export default function RfiDetailPage() {
   });
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
@@ -55,7 +56,7 @@ export default function RfiDetailPage() {
   // page opened from a project a user is already a member of very likely
   // hits a warm cache instead of firing new requests.
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });
@@ -74,7 +75,7 @@ export default function RfiDetailPage() {
   // Same queryKey as OrganizationSlotRow, so both share one cached fetch;
   // the external-access panel needs the organizations too.
   const organizationsQuery = useQuery({
-    queryKey: ['project-organizations', projectId],
+    queryKey: projectKeys.organizations(projectId),
     queryFn: () => getOrganizations(projectId!),
     enabled: Boolean(projectId),
     retry: false,

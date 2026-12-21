@@ -5,12 +5,13 @@ import { RiskIntelligenceSection } from '../../components/risk/RiskIntelligenceS
 import { DashCanvas } from '../../components/dash/Dash';
 import { getProject } from '../../lib/api/projects.api';
 import { PageTabs, reportTabs } from '../../components/layout/PageTabs';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function RiskPage() {
   const { projectId } = useParams<{ projectId: string }>();
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });

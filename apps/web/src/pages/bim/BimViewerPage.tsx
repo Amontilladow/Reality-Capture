@@ -14,6 +14,7 @@ import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import type { CameraVector } from '../../components/bim-viewer/BimViewer';
 import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function BimViewerPage() {
   const { projectId, modelId } = useParams<{ projectId: string; modelId: string }>();
@@ -90,13 +91,13 @@ export default function BimViewerPage() {
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId, 'assignable'],
+    queryKey: projectKeys.assignableMembers(projectId),
     queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId) && raiseIssueOpen,
   });
 
   const projectHierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId) && raiseIssueOpen,
   });
