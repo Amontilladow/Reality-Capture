@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, PARTY_PICKER_GROUP_IDS, DORMANT_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { SELF_REQUESTABLE_COMPANY_ROLES, ASSIGNABLE_COMPANY_ROLES, COMPANY_ROLE_PICKER_GROUPS, PARTY_PICKER_GROUP_IDS, DORMANT_COMPANY_ROLES, COMPANY_ROLE_WEIGHT, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { CategoryRolePicker } from './CategoryRolePicker';
-import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
+import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
 
 function Harness({ initial }: { initial: CompanyRole }) {
   const [role, setRole] = useState<CompanyRole>(initial);
@@ -41,9 +41,10 @@ describe('CategoryRolePicker', () => {
     await user.click(screen.getByRole('combobox', { name: 'Role' }));
     const names = screen.getAllByRole('option').map((o) => o.textContent);
     expect(names).toEqual([
-      'Sr. Mechanical (HVAC) Engineer', 'Mechanical (HVAC) Engineer', 'Sr. Electrical Engineer', 'Electrical Engineer',
+      'Sr. Mechanical (HVAC) Engineer', 'Mechanical (HVAC) Engineer', 'Sr. Mechanical Engineer (General)', 'Mechanical Engineer (General)',
+      'Sr. Electrical Engineer', 'Electrical Engineer',
       'Sr. Plumbing & Drainage Engineer', 'Plumbing & Drainage Engineer', 'Sr. Fire Fighting Engineer', 'Fire Fighting Engineer',
-      'MEP Coordinator', 'MEP Draftsman', 'MEP BIM Modeler',
+      'MEP Coordinator', 'MEP Draftsman',
     ]);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('combobox', { name: 'Team' }));
@@ -101,5 +102,52 @@ describe('dormant parties stay hidden until switched on', () => {
       expect(listed.has(r), r).toBe(false);
       expect((ASSIGNABLE_COMPANY_ROLES as readonly string[]).includes(r), r).toBe(false);
     }
+  });
+});
+
+describe('BIM and Technical positions sit in one group per party', () => {
+  const group = (id: string) => COMPANY_ROLE_PICKER_GROUPS.find((g) => g.id === id)!;
+
+  it('every contractor BIM title is under Engineering – BIM & Technical, and under no other group', () => {
+    const bim = ['bim_manager', 'bim_lead', 'bim_coordinator', 'civil_bim_coordinator', 'architectural_bim_modeler', 'civil_bim_modeler', 'mep_bim_modeler'];
+    for (const r of bim) {
+      expect(group('eng_bim').roles, r).toContain(r);
+      expect(COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes(r)).map((g) => g.id), r).toEqual(['eng_bim']);
+    }
+  });
+
+  it('every subcontractor BIM title is under Subcontractor – BIM & Technical', () => {
+    const bim = ['sub_bim_manager', 'sub_bim_lead', 'sub_bim_coordinator', 'sub_civil_bim_coordinator', 'sub_architectural_bim_modeler', 'sub_civil_bim_modeler', 'sub_mep_bim_modeler'];
+    for (const r of bim) expect(COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes(r)).map((g) => g.id), r).toEqual(['sub_bim']);
+  });
+
+  it('no BIM title is left behind in the architecture, civil or MEP groups', () => {
+    for (const id of ['eng_architecture', 'eng_civil', 'eng_mep', 'sub_architecture', 'sub_civil', 'sub_mep']) {
+      expect(group(id).roles.filter((r) => /bim/.test(r)), id).toEqual([]);
+    }
+  });
+
+  it('Technical Coordinator is offered once, in BIM & Technical, assignable, with the same access as BIM Coordinator', () => {
+    const listed = COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('technical_coordinator'));
+    expect(listed.map((g) => g.id)).toEqual(['eng_bim']);
+    expect((ASSIGNABLE_COMPANY_ROLES as readonly string[]).includes('technical_coordinator')).toBe(true);
+    expect(COMPANY_ROLE_WEIGHT.technical_coordinator).toBe(COMPANY_ROLE_WEIGHT.bim_coordinator);
+    expect(getOrgCategory('technical_coordinator')).toBe(getOrgCategory('bim_coordinator'));
+  });
+  it('Architectural BIM Coordinator sits once in BIM & Technical with the same access as Civil BIM Coordinator', () => {
+    const listed = COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('architectural_bim_coordinator'));
+    expect(listed.map((g) => g.id)).toEqual(['eng_bim']);
+    expect((ASSIGNABLE_COMPANY_ROLES as readonly string[]).includes('architectural_bim_coordinator')).toBe(true);
+    expect(COMPANY_ROLE_WEIGHT.architectural_bim_coordinator).toBe(COMPANY_ROLE_WEIGHT.civil_bim_coordinator);
+    expect(getOrgCategory('architectural_bim_coordinator')).toBe(getOrgCategory('civil_bim_coordinator'));
+  });
+
+  it('Mechanical Engineer (General) sits once in MEP beside the HVAC engineer, with the same access, and plumbing is not duplicated', () => {
+    const listed = COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('mechanical_engineer_general'));
+    expect(listed.map((g) => g.id)).toEqual(['eng_mep']);
+    expect(COMPANY_ROLE_WEIGHT.mechanical_engineer_general).toBe(COMPANY_ROLE_WEIGHT.mechanical_engineer);
+    expect(getOrgCategory('mechanical_engineer_general')).toBe(getOrgCategory('mechanical_engineer'));
+    // plumbing already exists as its own position; no second plumbing role was added
+    expect(COMPANY_ROLE_PICKER_GROUPS.filter((g) => (g.roles as readonly string[]).includes('plumbing_engineer'))).toHaveLength(1);
   });
 });

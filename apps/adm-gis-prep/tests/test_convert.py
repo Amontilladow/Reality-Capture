@@ -12,7 +12,7 @@ from m4adm.convert import STATUS_BLOCKED, STATUS_DRAFT_BLOCKED, STATUS_DRAFT_LOC
 from m4adm.convert.georef import APPLIED, AWAITING_CONFIRMATION, BLOCKED, NOT_REQUESTED
 from m4adm.convert.rooms import HIGH, NOT_GENERATED, REVIEW, UNRESOLVED
 from m4adm.convert.settings import ConversionSettings
-from m4adm.fixtures import BDMS_META, arch_floor
+from m4adm.testing.synthetic import BDMS_META, arch_floor
 
 META = {k: v for k, v in BDMS_META.items() if k != "contractor_name"}
 E0, N0 = 257_600.0, 2_708_000.0          # inside the Abu Dhabi window, UTM 40N
@@ -232,7 +232,7 @@ def test_generated_draft_is_validated_not_the_source(tmp_path):
 
 
 def test_template_blocks_are_copied_when_given(tmp_path):
-    from m4adm.fixtures import bdms_floor
+    from m4adm.testing.synthetic import bdms_floor
     from m4adm.rules import load_profile
     tpl = tmp_path / "template.dxf"
     bdms_floor(load_profile("bdms_building")).saveas(str(tpl))
@@ -291,16 +291,16 @@ def test_output_is_named_by_the_bdms_file_name_and_blocks_sit_well_inside(tmp_pa
 def test_opening_inside_a_room_is_not_written_as_a_sliver():
     """M19B ground floor: two door openings lay inside a room; clipping left ~0 m2 slivers that crashed noding."""
     from shapely.geometry import box
-    from m4adm.convert.features import Feature
-    from m4adm.convert.topology import clip_openings, node
-    room = Feature("SPACE_1", "Space", HIGH, [], poly=box(0, 0, 5, 5))
-    inside = Feature("DOOR_1", "Door", REVIEW, [], poly=box(1, 1, 2, 1.2))
-    edge = Feature("DOOR_2", "Door", REVIEW, [], poly=box(4.8, 2, 5.2, 3))
+    from m4adm.convert.features import GeneratedFeature
+    from m4adm.convert.topology import clip_openings, insert_shared_vertices
+    room = GeneratedFeature("SPACE_1", "Space", HIGH, [], poly=box(0, 0, 5, 5))
+    inside = GeneratedFeature("DOOR_1", "Door", REVIEW, [], poly=box(1, 1, 2, 1.2))
+    edge = GeneratedFeature("DOOR_2", "Door", REVIEW, [], poly=box(4.8, 2, 5.2, 3))
     feats = [room, inside, edge]
     assert clip_openings(feats) == 2
     assert inside.status == NOT_GENERATED and "leaves no opening" in inside.reasons[-1]
     assert edge.exported and abs(edge.poly.area - 0.2) < 1e-6
-    node(feats)        # must not raise on what is left
+    insert_shared_vertices(feats)        # must not raise on what is left
 
 
 def test_blocks_use_the_official_template_order_and_the_roof_repeats_the_outline(tmp_path):

@@ -1,0 +1,8 @@
+Before (main @ 76602ba): dist/index.html as built by `pnpm --filter web build`
+  <h1> elements in raw HTML : 0
+  visible words in raw HTML : 67 (almost all the font <noscript> and boilerplate; no product copy)
+  <div id="root"></div>     : empty, all page text injected by JavaScript
+  JSON-LD blocks            : 0
+  robots.txt                : see robots.txt (Disallow: / with Allow: /$ for every crawler)
+  sitemap.xml               : none
+  render.yaml routes        : see render-routes.txt (catch-all /* -> /index.html, so unknown URLs returned 200)

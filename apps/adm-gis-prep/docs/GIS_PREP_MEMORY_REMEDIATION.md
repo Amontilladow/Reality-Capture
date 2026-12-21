@@ -173,7 +173,7 @@ not a guaranteed-worst-case, number — see §7's caveat on real architectural o
 No real 50-100 MB customer DXF was available in this environment, so four representative,
 **valid** (passes the engine's own format/metadata gating, not garbage bytes) synthetic drawings
 were generated at the requested sizes using the project's own fixture primitives
-(`m4adm.fixtures.new_doc/poly/detail/title` — the same shapes `valid_plot()` already uses:
+(`m4adm.testing.synthetic.new_doc/poly/detail/title` — the same shapes `valid_plot()` already uses:
 closed 4-vertex LWPOLYLINE plot boundaries + an attributed `PlotDetail` block reference each),
 arranged on a grid spaced apart so cross-layer snapping/topology checks run at realistic (not
 pathologically all-touching) density. Generator: `gen_large_dxf.py` (kept in this PR's scratch

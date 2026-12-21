@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 // Manual correction of an already-registered drawing's identity fields --
 // the gap ResolveReviewDto's own flow doesn't cover: a mistake discovered
@@ -19,4 +19,20 @@ export class UpdateSiteDrawingDto {
 
   @IsOptional() @IsString() @IsNotEmpty()
   revisionNumber?: string;
+
+  // The other register columns. An empty string clears the value.
+  @IsOptional() @IsString() @MaxLength(120)
+  discipline?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  originator?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  buildingOrZone?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  floorOrLevel?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  responsibleSubcontractor?: string;
 }

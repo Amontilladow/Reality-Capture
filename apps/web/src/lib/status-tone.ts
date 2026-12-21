@@ -48,6 +48,7 @@ export const ISSUE_STATUS_TONE: Record<IssueStatus, StatusTone> = {
   assigned: 'progress',
   in_progress: 'progress',
   under_review: 'progress',
+  pending_verification: 'warning',
   waiting_for_information: 'progress',
   resolved: 'success',
   closed: 'neutral',

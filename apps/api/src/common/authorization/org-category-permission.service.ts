@@ -5,37 +5,12 @@ import {
   type CompanyRole, type OrgModule, type OrgAction,
 } from '@engineeringos/types';
 
-// Single source of truth for "does this user's organizational CATEGORY grant
-// them this action on this module"; the owner's RBAC sprint. Deliberately
-// separate from ProjectAuthorizationService (the pre-existing, per-project
-// DISCRETIONARY grant system: project_permission_grants rows a
-// company_admin/super_admin hands out one project at a time). The two are
-// composed with OR, never AND, by CategoryActionGuard: category membership
-// is now an ADDITIONAL, automatic way to gain access on every project
-// company-wide, on top of (never narrower than) the pre-existing ability to
-// grant someone an exception on one specific project. Neither this service
-// nor the guard built on it ever removes or disables the pre-existing
-// grant system; see CategoryActionGuard's own header comment.
-//
-// Bypass order (checked before ever consulting the category matrix):
-//  1. super_admin; unchanged existing precedent (ProjectAuthorizationService).
-//  2. The project's own project_lead; same precedent: someone deliberately,
-//     explicitly put in charge of THIS project keeps running it regardless
-//     of their company-wide category, same as they already bypass the
-//     discretionary grant system today.
-//  3. engineering_manager; the owner's named, explicit exception: full
-//     create/view/edit/approve/close on every module. This is a hard bypass
-//     of the category matrix lookup, not a row within it, so a future edit
-//     to CATEGORY_PERMISSION_MATRIX can never accidentally narrow it.
-// Below those three, every other company role is resolved to its
-// OrgCategory (getOrgCategory) and checked against CATEGORY_PERMISSION_MATRIX.
-//
-// A 'subcontractor' project member is NOT resolved through this service at
-// all; Subcontractor/"External" is project-scoped, not company-wide (see
-// OrgCategory's own header comment in user.types.ts), and every module that
-// grants it anything requires an ownership check this flat category lookup
-// can't express. See SubcontractorRfiAccessGuard instead, which now covers
-// every module the owner's matrix grants a subcontractor any access to.
+// Whether a user's organizational category grants an action on a module.
+// Bypass: super_admin, engineering_manager, and the project's own
+// project_lead; otherwise CATEGORY_PERMISSION_MATRIX for the user's category.
+// CategoryActionGuard ORs this with per-project grants
+// (ProjectAuthorizationService), so it never narrows an explicit grant.
+// Subcontractor project members are decided by SubcontractorRfiAccessGuard.
 @Injectable()
 export class OrgCategoryPermissionService {
   constructor(private readonly db: DatabaseService) {}
@@ -54,13 +29,8 @@ export class OrgCategoryPermissionService {
         SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${user.id}
       `);
       if (membership?.role === 'project_lead') return true;
-      // A 'subcontractor' project member is never resolved through the
-      // CompanyRole-derived category matrix below (see this service's own
-      // header comment): defer entirely to SubcontractorRfiAccessGuard,
-      // which runs after this guard in the chain and is solely responsible
-      // for what a subcontractor can do (ownership-scoped per module, per
-      // the owner's matrix). Returning true here just means "this guard
-      // doesn't block it"; it is NOT a grant of access on its own.
+      // Deferred to SubcontractorRfiAccessGuard, later in the chain: true here
+      // means "not blocked by this guard", not a grant.
       if (membership?.role === 'subcontractor') return true;
     }
 

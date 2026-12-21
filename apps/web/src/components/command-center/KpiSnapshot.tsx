@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { CommandCenterSummary } from '../../lib/workspace.api';
+import type { CommandCenterSummary } from '../../lib/api/workspace.api';
 
 // Four numbers, all aggregated server-side from live records. Each says
 // how it's counted, right under the number, so nobody has to guess.

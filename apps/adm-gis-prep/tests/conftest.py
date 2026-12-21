@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from ezdxf.document import Drawing
 
-from m4adm.fixtures import finish
 from m4adm.models import JobSettings
 from m4adm.pipeline import JobResult, prepare
 from m4adm.rules import load_manifest
+from m4adm.testing.synthetic import finish
 
 
 @pytest.fixture(scope="session")

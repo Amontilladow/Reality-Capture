@@ -55,7 +55,7 @@ describe('controllers call the check before any service work', () => {
   const assertSpy = () => ({ assertProjectAccess: jest.fn().mockRejectedValue(new ForbiddenException('denied')) }) as unknown as ProjectAccessService;
   it('/me workspace routes and task writes', async () => {
     const svc = { listTasks: jest.fn(), createTask: jest.fn(), updateTask: jest.fn(), agenda: jest.fn(), priorities: jest.fn(), workspace: jest.fn() };
-    const c = new WorkspaceController(svc as never, assertSpy());
+    const c = new WorkspaceController(svc as never, assertSpy(), {} as never);
     const u = user('civil_engineer');
     await expect(c.listTasks(u, undefined, undefined, P2)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(c.agenda(u, '2026-01-01', '2026-01-02', P2)).rejects.toBeInstanceOf(ForbiddenException);

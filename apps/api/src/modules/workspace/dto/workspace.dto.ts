@@ -1,9 +1,18 @@
-import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString, IsBoolean, ValidateIf, IsArray, ArrayMaxSize, ValidateNested, IsUrl } from 'class-validator';
+import { Type } from 'class-transformer';
+import { REPEAT_RULES } from '../task-repeat-rules';
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'];
 const STATUSES = ['todo', 'in_progress', 'done'];
+export const NOTE_COLORS = ['yellow', 'green', 'pink', 'blue', 'purple', 'orange'];
+export const REMIND_CHOICES = [5, 10, 15, 30, 60, 120, 1440];
 const LINK_TYPES = ['issue', 'rfi', 'snag', 'qaqc', 'submittal', 'inspection', 'drawing'];
 export const SAVE_TYPES = [...LINK_TYPES, 'task'];
+
+export class TaskStepDto {
+  @IsString() @MinLength(1) @MaxLength(300) text: string;
+  @IsBoolean() done: boolean;
+}
 
 export class CreateUserTaskDto {
   @IsString() @MinLength(1) @MaxLength(300) title: string;
@@ -15,8 +24,20 @@ export class CreateUserTaskDto {
   @IsOptional() @IsIn(PRIORITIES) priority?: string;
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsUUID() projectId?: string | null;
+  /** Give the task to someone else; omit to keep it for yourself. Draftsmen and Modelers cannot assign. */
+  @IsOptional() @IsUUID() assigneeId?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(NOTE_COLORS) color?: string | null;
+  @IsOptional() @IsBoolean() pinned?: boolean;
+  /** Minutes before the due time to send a reminder; null = no reminder. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(REMIND_CHOICES) remindMinutes?: number | null;
   @IsOptional() @IsIn(LINK_TYPES) linkedType?: string | null;
   @IsOptional() @IsUUID() linkedId?: string | null;
+  /** daily | weekdays | weekly | monthly; completing the task creates the next one. null = does not repeat. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn([...REPEAT_RULES]) repeatRule?: string | null;
+  /** A small checklist inside the task. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => TaskStepDto) steps?: TaskStepDto[];
+  /** Link back to where the task came from (an email in any mail system, a document, a page). */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUrl({ protocols: ['http', 'https'], require_protocol: true }) @MaxLength(2000) sourceUrl?: string | null;
 }
 
 export class UpdateUserTaskDto {
@@ -29,6 +50,18 @@ export class UpdateUserTaskDto {
   @IsOptional() @IsIn(PRIORITIES) priority?: string;
   @IsOptional() @IsIn(STATUSES) status?: string;
   @IsOptional() @IsUUID() projectId?: string | null;
+  /** Give the task to someone else; omit to keep it for yourself. Draftsmen and Modelers cannot assign. */
+  @IsOptional() @IsUUID() assigneeId?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(NOTE_COLORS) color?: string | null;
+  @IsOptional() @IsBoolean() pinned?: boolean;
+  /** Minutes before the due time to send a reminder; null = no reminder. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(REMIND_CHOICES) remindMinutes?: number | null;
+  /** daily | weekdays | weekly | monthly; completing the task creates the next one. null = does not repeat. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn([...REPEAT_RULES]) repeatRule?: string | null;
+  /** A small checklist inside the task. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => TaskStepDto) steps?: TaskStepDto[];
+  /** Link back to where the task came from (an email in any mail system, a document, a page). */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUrl({ protocols: ['http', 'https'], require_protocol: true }) @MaxLength(2000) sourceUrl?: string | null;
 }
 
 export class SaveItemDto {

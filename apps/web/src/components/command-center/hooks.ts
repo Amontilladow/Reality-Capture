@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getPreferences, updatePreferences, getAgenda, browserTimeZone, type WorkspacePreferences, type AgendaItem } from '../../lib/workspace.api';
+import { getPreferences, updatePreferences, getAgenda, browserTimeZone, type WorkspacePreferences, type AgendaItem } from '../../lib/api/workspace.api';
 import type { DayMarks } from './MiniCalendar';
 import { useNow, zonedParts, hour12For } from './time';
 

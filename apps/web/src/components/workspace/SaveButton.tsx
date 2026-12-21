@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listSaved, saveItem, unsaveItem, type RecordType } from '../../lib/workspace.api';
+import { listSaved, saveItem, unsaveItem, type RecordType } from '../../lib/api/workspace.api';
 import { showToast } from '../../store/toast.store';
 import { AnimatedIcon } from '../ui/AnimatedIcon';
 import aBookmark from 'react-useanimations/lib/bookmark';
@@ -22,7 +22,7 @@ export function SaveButton({ itemType, itemId, className = 'btn-secondary' }: { 
     <button type="button" onClick={() => toggle.mutate()} disabled={toggle.isPending || saved.isLoading} aria-pressed={isSaved} className={className}
       title={isSaved ? 'Remove from saved items' : 'Save for later'}>
       {/* Animates closed/open when the saved state changes. */}
-      <AnimatedIcon animation={aBookmark} active={isSaved} className={isSaved ? 'text-signal' : ''} />
+      <AnimatedIcon animation={aBookmark} active={isSaved} className={isSaved ? 'text-blueprint' : ''} />
       {isSaved ? 'Saved' : 'Save'}
     </button>
   );

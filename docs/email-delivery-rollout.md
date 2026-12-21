@@ -1,9 +1,9 @@
 # Email delivery rollout (invitations, password reset, notifications)
 
-## What changed on this branch (claude/invite-email-delivery)
-1. Invitations are now emailed. `UsersService.invite()` sends the accept link through `EmailService`. On success the token is NOT returned to the inviting admin; `invitationSent` is `true`. If SMTP is unconfigured or the send fails, `invitationSent` is `false` and the token is returned as a manual-link fallback.
-2. Accepting an invitation now requires the invited email address (`email` in `AcceptInvitationDto`). The consuming `UPDATE` matches token AND email, so a leaked or forwarded link cannot be redeemed under another identity. A mismatch returns "issued to a different email address".
-3. Web: the invite modal says the email was sent (or shows the fallback link); the accept page asks for the email address.
+## What changed (PR 235)
+1. Invitations are now emailed, both new ones and re-issued ones. `UsersService.invite()` sends the accept link through `EmailService`, with an M4OS-branded message built like the password-reset email (`email/invitation-email.ts`). It counts as sent only when the mail server accepts it. On success the token is NOT returned to the inviting admin; `invitationSent` is `true`. If SMTP is unconfigured or the send fails, `invitationSent` is `false` and the token is returned as a manual-link fallback.
+2. Accepting an invitation is unchanged: the token alone is enough, as on main. (An earlier version of this branch also asked the invitee to type their email address, but main's `GET /auth/invitation` already returns that address to anyone holding the link, so the extra field protected nothing and was dropped.)
+3. Web: the project team invite says the email was sent (or shows the fallback link). Project invitations (`POST /projects/:id/invitations`) go through the same `invite()`, so they are emailed too.
 4. No new dependency: the existing generic SMTP `EmailService` is reused, so the provider is purely configuration.
 
 ## Provider layering
@@ -19,7 +19,7 @@ Layer 2, future, marketing and newsletters: BillionMail on its own VPS and its o
 
 ## Verification after deploy
 1. Invite a mailbox you control; confirm the email arrives, is not in spam, and the modal says it was emailed (no link shown).
-2. Open the link, enter a different email: expect rejection. Enter the invited email: expect account creation in pending-approval state.
+2. Open the link and set up the account: expect it to be created in the pending-approval state (or approved, when a super admin assigned the position).
 3. Reuse the link: expect "already used".
 4. Run "Forgot password" for a test user; confirm that email arrives too.
 5. Check Resend logs for bounces and the Gmail "show original" headers for SPF, DKIM and DMARC = pass.

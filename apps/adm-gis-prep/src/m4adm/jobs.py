@@ -29,7 +29,7 @@ def list_jobs(root: Path) -> list[dict]:
     if index.exists():
         with open(index, encoding="utf-8") as fh:
             entries = [json.loads(line) for line in fh if line.strip()]
-    failed = [{"job_id": p.name.removesuffix(".failed"), "status": "Failed (no valid output)", "finished": None,
+    failed: list[dict] = [{"job_id": p.name.removesuffix(".failed"), "status": "Failed (no valid output)", "finished": None,
                "source": None, "categories": []} for p in root.glob("*.failed")] if root.exists() else []
     return sorted(entries + failed, key=lambda e: e["job_id"], reverse=True)
 
@@ -45,6 +45,37 @@ def job_dir(root: Path, job_id: str) -> Path:
 
 def load_report(job: Path) -> dict:
     return json.loads((Path(job) / "qc_report.json").read_text(encoding="utf-8"))
+
+
+# Conversion jobs (floor plan -> BDMS draft) share the jobs root and id format;
+# they are the folders holding conversion_report.json instead of qc_report.json.
+def conversion_job_dir(root: Path, job_id: str) -> Path:
+    if not JOB_ID_RE.fullmatch(job_id):
+        raise ValueError("invalid job id")
+    d = Path(root) / job_id
+    if not (d / "conversion_report.json").exists():
+        raise FileNotFoundError(f"conversion {job_id} not found or not complete")
+    return d
+
+
+def load_conversion_report(job: Path) -> dict:
+    return json.loads((Path(job) / "conversion_report.json").read_text(encoding="utf-8"))
+
+
+def list_conversions(root: Path, limit: int = 15) -> list[dict]:
+    root = Path(root)
+    out: list[dict] = []
+    if not root.exists():
+        return out
+    for d in sorted((p for p in root.iterdir() if JOB_ID_RE.fullmatch(p.name)), reverse=True):
+        if not (d / "conversion_report.json").exists():
+            continue
+        report = load_conversion_report(d)
+        out.append({"job_id": d.name, "status": report["status"], "source": report["source"]["name"],
+                    "output": (report.get("output") or {}).get("path")})
+        if len(out) >= limit:
+            break
+    return out
 
 
 def official_qc_status(job: Path) -> dict:

@@ -52,7 +52,7 @@ clipped by any container limit), using the same `/proc/<pid>/status` VmRSS-polli
 `gis_prep.py` already uses in production (here polled every 50 ms). No real 5-30 MB engineering
 DXF was found in the repository (`apps/adm-gis-prep/fixtures/*.dxf` are all under 200 KB, built
 for logic tests, not size); six representative, **valid** synthetic drawings (same
-closed-LWPolyline-plot + attributed-block shape as `m4adm.fixtures.valid_plot()`, scaled to a
+closed-LWPolyline-plot + attributed-block shape as `m4adm.testing.synthetic.valid_plot()`, scaled to a
 grid) were generated and actually run twice each, 12 runs total, not estimated or extrapolated
 between them.
 

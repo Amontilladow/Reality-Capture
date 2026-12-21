@@ -1,6 +1,7 @@
-import { RiskService, AI_QUOTA_REACHED } from './risk.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
-import type { AiUsageService } from '../ai/ai-usage.service';
+import { RiskService } from './risk.service';
+import { AI_QUOTA_REACHED } from '../ai-platform/usage/ai-usage.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 
 // The risk briefing/explanation endpoints are paid LLM calls on the shared
 // provider: they must draw on the same per-role AiUsageService quota as the

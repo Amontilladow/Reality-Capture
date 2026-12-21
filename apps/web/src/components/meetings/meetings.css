@@ -1,0 +1,17 @@
+/* The LiveKit room takes its colours from the M4OS theme variables, so it follows light and dark mode and the
+   same accent as every other button in the app. */
+.m4os-room[data-lk-theme='default'] {
+  --lk-bg: rgb(var(--rc-base-950));
+  --lk-bg2: rgb(var(--rc-base-900));
+  --lk-bg3: rgb(var(--rc-base-800));
+  --lk-control-bg: rgb(var(--rc-base-800));
+  --lk-control-hover-bg: rgb(var(--rc-base-700));
+  --lk-accent-bg: rgb(var(--rc-signal));
+  --lk-accent2: rgb(var(--rc-signal-hover));
+  --lk-accent3: rgb(var(--rc-signal-hover));
+  --lk-accent-fg: rgb(var(--rc-on-signal));
+  --lk-fg: rgb(var(--rc-ink-100));
+  --lk-fg2: rgb(var(--rc-ink-300));
+  --lk-border-color: rgb(var(--rc-base-600) / 0.6);
+  height: 100%;
+}

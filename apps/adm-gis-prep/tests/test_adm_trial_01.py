@@ -13,11 +13,11 @@ import pytest
 
 from m4adm.convert import convert
 from m4adm.convert.settings import ConversionSettings
-from m4adm.fixtures import arch_floor
 from m4adm.io import sha256_file
 from m4adm.models import JobSettings
 from m4adm.pipeline import prepare
 from m4adm.rules import load_profile
+from m4adm.testing.synthetic import arch_floor
 
 ROOT = Path(__file__).resolve().parents[1]
 TRIAL = ROOT / "fixtures" / "adm_qc_trial"

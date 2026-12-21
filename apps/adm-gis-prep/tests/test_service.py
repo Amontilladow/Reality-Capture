@@ -8,9 +8,9 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from m4adm.fixtures import BDMS_META, bdms_floor, finish
 from m4adm.rules import load_profile
 from m4adm.service import app
+from m4adm.testing.synthetic import BDMS_META, bdms_floor, finish
 
 SECRET = "test-secret"
 

@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { uploadDrawing } from '../../lib/drawings.api';
-import { apiErrorMessage } from '../../lib/api';
-import type { ProjectHierarchy } from '../../lib/projects.api';
+import { uploadDrawing } from '../../lib/api/drawings.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 
 export function DrawingUploadModal({
@@ -71,7 +71,7 @@ export function DrawingUploadModal({
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
-            isDragActive ? 'border-signal bg-signal/5' : 'border-base-600 hover:border-base-500'
+            isDragActive ? 'border-blueprint bg-blueprint/5' : 'border-base-600 hover:border-base-500'
           }`}
         >
           <input {...getInputProps()} />
@@ -92,7 +92,7 @@ export function DrawingUploadModal({
 
         <BuildingLevelRoomPicker projectId={projectId} hierarchy={hierarchy} value={place} onChange={setPlace} />
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="field-label" htmlFor="drawingType">Drawing type</label>
             <input

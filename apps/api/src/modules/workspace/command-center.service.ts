@@ -58,7 +58,7 @@ export class CommandCenterService {
         SELECT
           COUNT(*) FILTER (WHERE current_workflow_status NOT IN ('SUPERSEDED', 'WITHDRAWN'))::int AS current,
           COUNT(*) FILTER (WHERE current_workflow_status NOT IN ('SUPERSEDED', 'WITHDRAWN', 'UNKNOWN'))::int AS known,
-          COUNT(*) FILTER (WHERE current_workflow_status IN ('APPROVED', 'APPROVED_FOR_CONSTRUCTION'))::int AS approved,
+          COUNT(*) FILTER (WHERE current_workflow_status IN ('APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'))::int AS approved,
           COUNT(*) FILTER (WHERE current_workflow_status = 'UNDER_REVIEW')::int AS under_review
         FROM site_drawings WHERE company_id = ${companyId} AND project_id = ${projectId}
       `;

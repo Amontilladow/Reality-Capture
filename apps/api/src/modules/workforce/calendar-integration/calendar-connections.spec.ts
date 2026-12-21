@@ -45,7 +45,7 @@ function make(sqlMock: jest.Mock, opts: { googleConfigured?: boolean; outlookCon
 describe('calendar connections', () => {
   it('reports which providers are configured', () => {
     const { svc } = make(jest.fn(), { googleConfigured: true, outlookConfigured: false });
-    expect(svc.configuredProviders()).toEqual({ google_calendar: true, outlook_calendar: false });
+    expect(svc.configuredProviders()).toEqual({ google_calendar: true, outlook_calendar: false, caldav: false });
   });
 
   it('refuses a calendar connect for a provider with no credentials set up', () => {
@@ -63,7 +63,7 @@ describe('calendar connections', () => {
     // A tampered or missing state falls back to the original Workforce page.
     expect(svc.returnToFromState(state.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')))).toBe('workforce');
     expect(svc.returnToFromState(undefined)).toBe('workforce');
-    expect(svc.returnToFromState(signOAuthState(secret, companyId, userId))).toBe('workforce');
+    expect(svc.returnToFromState(signOAuthState(secret, companyId, userId, 'outlook_calendar'))).toBe('workforce');
   });
 
   it('stores an Outlook connection under its own provider, encrypted', async () => {
@@ -71,12 +71,19 @@ describe('calendar connections', () => {
     const { svc, outlook } = make(sqlMock, {
       outlook: { exchangeCodeForTokens: jest.fn().mockResolvedValue({ accessToken: 'ms-access', refreshToken: 'ms-refresh', expiresAt: '2030-01-01T00:00:00Z' }) },
     });
-    await svc.handleCallback('code', signOAuthState(secret, companyId, userId, 'calendar'), 'outlook_calendar');
+    await svc.handleCallback('code', signOAuthState(secret, companyId, userId, 'outlook_calendar', 'calendar'), 'outlook_calendar');
     expect(outlook.exchangeCodeForTokens).toHaveBeenCalledWith('code');
     const values = sqlMock.mock.calls[0].slice(1);
     expect(values).toContain('outlook_calendar');
     expect(values).not.toContain('ms-access');
     expect(values).not.toContain('ms-refresh');
+  });
+
+  it('refuses a state started for another calendar provider', async () => {
+    const { svc, outlook } = make(jest.fn());
+    const googleState = signOAuthState(secret, companyId, userId, 'google_calendar', 'calendar');
+    await expect(svc.handleCallback('code', googleState, 'outlook_calendar')).rejects.toThrow(/different provider/);
+    expect(outlook.exchangeCodeForTokens).not.toHaveBeenCalled();
   });
 
   it('keeps the rotated refresh token Microsoft returns on refresh', async () => {

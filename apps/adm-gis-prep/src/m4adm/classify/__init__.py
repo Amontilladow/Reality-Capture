@@ -156,7 +156,7 @@ def classify_entity(e: DXFGraphic, doc: Drawing) -> EntityRecord:
                 try:
                     rec.location = _xy(e.dxf.get(attr))
                 except (TypeError, IndexError):
-                    pass
+                    pass        # a malformed point: fall back to the first vertex below
                 break
     if rec.location is None and rec.points:
         rec.location = rec.points[0]

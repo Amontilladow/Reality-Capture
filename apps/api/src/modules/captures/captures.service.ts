@@ -8,13 +8,16 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { TenancyService } from '../tenancy/tenancy.service';
-import { AiClientService } from '../ai-client/ai-client.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { UploadUrlDto } from './dto/upload-url.dto';
 import type { RegisterCaptureDto } from './dto/register-capture.dto';
 import type { UpdateCaptureDto } from './dto/update-capture.dto';
 import type { CreateHotspotDto } from './dto/create-hotspot.dto';
 import type { SyncCapturesDto } from './dto/sync-captures.dto';
 import type { PaginationQuery } from '@engineeringos/types';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 // Max file sizes
 const MAX_SIZE_360   = 100 * 1024 * 1024; // 100 MB
@@ -42,7 +45,7 @@ export class CapturesService {
   // Client uploads directly to S3; our API never handles the binary data.
   // On completion, client calls registerCapture() to create the DB record.
   async getUploadUrl(companyId: string, projectId: string, dto: UploadUrlDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Validate file type
     if (!ALLOWED_MIME.has(dto.mimeType)) {
@@ -74,7 +77,7 @@ export class CapturesService {
 
   // ── Register capture after upload ─────────────────────────────────────────
   async register(companyId: string, projectId: string, userId: string, dto: RegisterCaptureDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // The presigned PUT this app hands out has no enforced size limit (see
     // StorageService.getUploadUrl's comment): a client can declare one
@@ -88,17 +91,7 @@ export class CapturesService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['captures']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the capture.');
-    }
-    if (actualSizeBytes > maxSize) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the limit for ` +
-        `${dto.captureType} (${maxSize / 1024 / 1024} MB). The upload has been rejected and removed.`,
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, maxSize, { noun: 'file', before: 'registering the capture', limitFor: dto.captureType });
 
     // Validate location belongs to this project if provided. A location
     // reaches a project either via the building hierarchy (level_id) or,
@@ -127,9 +120,6 @@ export class CapturesService {
       throw new ForbiddenException(limitCheck.reason);
     }
 
-    // withTenant required: captures carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this INSERT
-    // would be rejected outright under any DB role that isn't the table owner/a superuser.
     const [capture] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO captures (
         company_id, project_id, location_id, captured_by,
@@ -166,7 +156,7 @@ export class CapturesService {
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
       removeOnComplete: true,
-      // Phase 7: was `false` (keep forever): the only Bull queue in this
+      // Was `false` (keep forever): the only Bull queue in this
       // codebase without a bound on failed-job retention (ifc-processing and
       // webhook-delivery both cap at 100). On a free-tier Redis plan,
       // permanently-failed jobs (corrupted uploads, unsupported formats)
@@ -272,8 +262,8 @@ export class CapturesService {
       return {
         ...row,
         renditions: rends?.map(r => ({ ...r, url: urlMap.get(r.key) })),
-        thumbnailUrl: (rends?.find(r => r.type === 'thumbnail_sm') ? urlMap.get(rends.find(r => r.type === 'thumbnail_sm')!.key) : undefined) ?? originalUrl,
-        previewUrl: (rends?.find(r => r.type === 'preview') ? urlMap.get(rends.find(r => r.type === 'preview')!.key) : undefined) ?? originalUrl,
+        thumbnailUrl: renditionUrl(rends, 'thumbnail_sm', urlMap) ?? originalUrl,
+        previewUrl: renditionUrl(rends, 'preview', urlMap) ?? originalUrl,
       };
     });
 
@@ -322,18 +312,15 @@ export class CapturesService {
       ...capture,
       originalUrl: urlMap.get(capture.originalKey as string),
       renditions: rends?.map(r => ({ ...r, url: urlMap.get(r.key) })),
-      thumbnailUrl: (rends?.find(r => r.type === 'thumbnail_sm') ? urlMap.get(rends.find(r => r.type === 'thumbnail_sm')!.key) : undefined) ?? urlMap.get(capture.originalKey as string),
-      previewUrl: (rends?.find(r => r.type === 'preview') ? urlMap.get(rends.find(r => r.type === 'preview')!.key) : undefined) ?? urlMap.get(capture.originalKey as string),
+      thumbnailUrl: renditionUrl(rends, 'thumbnail_sm', urlMap) ?? urlMap.get(capture.originalKey as string),
+      previewUrl: renditionUrl(rends, 'preview', urlMap) ?? urlMap.get(capture.originalKey as string),
     };
   }
 
   // ── Update capture metadata ───────────────────────────────────────────────
   async update(companyId: string, projectId: string, captureId: string, dto: UpdateCaptureDto) {
-    await this.findOne(companyId, projectId, captureId);
-    // H-1 follow-up: create() validates locationId against this project
-    // (see its own comment above) but update() never did; a user
-    // authorized for Project A could re-point a Project A capture's
-    // location_id at Project B's location by supplying its id.
+    await this.assertCaptureInProject(companyId, projectId, captureId);
+    // A new location must belong to this project, as create() checks.
     if (dto.locationId) {
       const [loc] = await this.db.withTenant(companyId, sql => sql`
         SELECT l.id FROM locations l
@@ -345,9 +332,6 @@ export class CapturesService {
       `);
       if (!loc) throw new BadRequestException('Location does not belong to this project.');
     }
-    // withTenant required: captures carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this UPDATE
-    // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE captures SET
         title       = COALESCE(${dto.title ?? null}, title),
@@ -365,13 +349,12 @@ export class CapturesService {
 
   // ── Delete capture ────────────────────────────────────────────────────────
   async delete(companyId: string, projectId: string, captureId: string) {
-    const capture = await this.findOne(companyId, projectId, captureId);
+    const [captureRow] = await this.db.withTenant(companyId, sql => sql<{ originalKey: string; originalSizeBytes: number }[]>`
+      SELECT original_key, original_size_bytes FROM captures
+      WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
+    `);
+    if (!captureRow) throw new NotFoundException(`Capture ${captureId} not found.`);
 
-    // withTenant required: capture_renditions and captures both carry the tenant_isolation
-    // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-    // role that isn't the table owner/a superuser the renditions SELECT would see no rows
-    // (skipping storage cleanup for renditions; an S3 leak) and the DELETE would silently
-    // match 0 rows (reporting success while the capture row stays in the DB forever).
     const result = await this.db.withTenant(companyId, async (sql) => {
       // Get all storage keys (original + renditions) for cleanup
       const renditions = await sql`
@@ -392,14 +375,11 @@ export class CapturesService {
     const renditions = result.renditions;
 
     // Clean up storage (fire-and-forget; don't fail delete if storage cleanup fails)
-    const captureRow = capture as unknown as { originalKey: string; originalSizeBytes: number };
     const keys = [
       captureRow.originalKey,
       ...renditions.map(r => r.storageKey as string),
     ];
-    Promise.allSettled(keys.map(k => this.storage.delete(k))).catch(err =>
-      this.logger.error('Storage cleanup failed', err),
-    );
+    void deleteInBackground(keys, k => this.storage.delete(k), this.logger);
 
     // Update storage usage
     await this.tenancy.decrementStorage(companyId, captureRow.originalSizeBytes);
@@ -437,19 +417,10 @@ export class CapturesService {
 
   // ── Hotspots ──────────────────────────────────────────────────────────────
   async createHotspot(companyId: string, projectId: string, captureId: string, userId: string, dto: CreateHotspotDto) {
-    // H-1 fix: this previously had no existence/ownership check at all for
-    // captureId; findOne() both confirms the capture exists and that it
-    // belongs to the project named in the URL (project_id = projectId AND
-    // company_id = companyId), the same boundary used throughout the rest
-    // of this codebase for sub-resource routes.
-    await this.findOne(companyId, projectId, captureId);
-    // H-1 follow-up: the optional targetCaptureId (the capture a 360 hotspot
-    // navigates to) was never checked; a user authorized for Project A
-    // could point a hotspot at Project B's capture by supplying its id.
+    // The capture must exist and belong to this project.
+    await this.assertCaptureInProject(companyId, projectId, captureId);
+    // The hotspot's target capture must belong to this project too.
     if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
-    // withTenant required: hotspots carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this INSERT
-    // would be rejected outright under any DB role that isn't the table owner/a superuser.
     const [hotspot] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO hotspots (
         source_capture_id, target_capture_id, company_id,
@@ -467,13 +438,10 @@ export class CapturesService {
   }
 
   async updateHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string, dto: Partial<CreateHotspotDto>) {
-    // H-1 fix: see createHotspot()'s identical comment above.
-    await this.findOne(companyId, projectId, captureId);
-    // H-1 follow-up: see createHotspot()'s identical targetCaptureId comment above.
+    // The capture must exist and belong to this project.
+    await this.assertCaptureInProject(companyId, projectId, captureId);
+    // The hotspot's target capture must belong to this project too.
     if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
-    // withTenant required: hotspots carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this UPDATE
-    // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE hotspots SET
         label            = COALESCE(${dto.label ?? null}, label),
@@ -489,11 +457,8 @@ export class CapturesService {
   }
 
   async deleteHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string) {
-    // H-1 fix: see createHotspot()'s identical comment above.
-    await this.findOne(companyId, projectId, captureId);
-    // withTenant required: hotspots carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id, so this DELETE
-    // would silently match 0 rows under any DB role that isn't the table owner/a superuser.
+    // The capture must exist and belong to this project.
+    await this.assertCaptureInProject(companyId, projectId, captureId);
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM hotspots
       WHERE id = ${hotspotId} AND source_capture_id = ${captureId} AND company_id = ${companyId}
@@ -513,9 +478,6 @@ export class CapturesService {
     for (const item of dto.captures) {
       try {
         // Check if already processed (idempotency)
-        // withTenant required; captures carries the tenant_isolation RLS policy;
-        // a plain this.db.query() never sets app.current_company_id, so this SELECT
-        // would see no rows under any DB role that isn't the table owner/a superuser.
         const [existing] = await this.db.withTenant(companyId, sql => sql`
           SELECT id FROM captures
           WHERE company_id = ${companyId}
@@ -602,30 +564,11 @@ export class CapturesService {
       : MAX_SIZE_PHOTO;
   }
 
-  // Every capture-upload entry point takes a client-supplied projectId with
-  // no route-level guard verifying it belongs to the caller's company (see
-  // captures.controller.ts; unlike issues/rfis/snagging, nothing here is
-  // gated by @RequireProjectPermission). Without this, a request naming a
-  // foreign project's id would still insert a row (with the caller's own,
-  // correct company_id) that's an orphan under neither company's queries;
-  // not a cross-tenant data leak, but a real "upload against a project you
-  // have no relationship to" gap. This is deliberately just a company-
-  // ownership check, not a permission grant check: it must not change who is
-  // otherwise allowed to upload into a project they legitimately belong to.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 
   private async checkStorageLimit(companyId: string, additionalBytes: number): Promise<{ allowed: boolean; reason?: string }> {
-    // HIGH SEVERITY: withTenant required. companies and company_subscriptions both
-    // carry the tenant_isolation RLS policy; a plain this.db.query() never sets
-    // app.current_company_id, so under any DB role that isn't the table owner/a superuser
-    // this SELECT always returns undefined, meaning checkStorageLimit always returns
-    // {allowed:false, reason:'Company not found.'}; every single capture upload is
-    // currently blocked in production.
+    // withTenant is required: companies and company_subscriptions carry the
+    // tenant_isolation RLS policy, so a plain db.query() would see no row and
+    // every upload would be refused as 'Company not found.'.
     const [data] = await this.db.withTenant(companyId, sql => sql`
       SELECT c.storage_used_bytes,
              COALESCE(cs.custom_storage_bytes, sp.max_storage_bytes) AS max_bytes
@@ -641,4 +584,14 @@ export class CapturesService {
     }
     return { allowed: true };
   }
+}
+
+// The signed URL of one rendition type, if the capture has it.
+function renditionUrl(
+  rends: Array<{ type: string; key: string }> | null | undefined,
+  type: string,
+  urlMap: Map<string, string>,
+): string | undefined {
+  const rendition = rends?.find(r => r.type === type);
+  return rendition ? urlMap.get(rendition.key) : undefined;
 }

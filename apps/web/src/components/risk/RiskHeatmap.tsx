@@ -1,5 +1,5 @@
-import type { Risk, RiskHeatmapCell, RiskMatrixLevel } from '../../lib/risk.api';
-import { useThemeColors } from '../../lib/useThemeColors';
+import type { Risk, RiskHeatmapCell, RiskMatrixLevel } from '../../lib/api/risk.api';
+import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 
 const MATRIX_LEVEL_LABELS: Record<RiskMatrixLevel, string> = {
   LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', VERY_HIGH: 'Very High', CRITICAL: 'Critical',
@@ -100,7 +100,7 @@ export function RiskHeatmap({ cells, risks, onSelectRisk, onFilterCell }: {
   return (
     <figure className="panel p-6 h-full flex flex-col" aria-labelledby="risk-matrix-title">
       <div className="mb-4">
-        <div id="risk-matrix-title" className="text-xl font-normal tracking-tight text-ink-100">Risk matrix</div>
+        <div id="risk-matrix-title" className="text-xl font-display font-bold tracking-tight text-ink-100">Risk matrix</div>
         <p className="text-xs text-ink-500 mt-2">Where open risks sit by probability and impact</p>
       </div>
 

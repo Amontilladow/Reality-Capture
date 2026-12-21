@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BimElementDetail } from '../../lib/bim.api';
+import type { BimElementDetail } from '../../lib/api/bim.api';
 import {
   getCapturesForElement, getIssuesForElement, createPinForElement,
   updateElementStatus, getElementStatusHistory, CONSTRUCTION_STATUS_OPTIONS,
-} from '../../lib/bim.api';
-import { updateLocation, convertPinToSnag } from '../../lib/projects.api';
-import type { ProjectPinResult } from '../../lib/drawings.api';
+} from '../../lib/api/bim.api';
+import { updateLocation, convertPinToSnag } from '../../lib/api/projects.api';
+import type { ProjectPinResult } from '../../lib/api/drawings.api';
 import { PinSearch } from './PinSearch';
-import { STATUS_LABELS, STATUS_BADGE_CLASS, PRIORITY_LABELS, PRIORITY_BADGE_CLASS, formatDateTime } from '../../lib/issue-constants';
+import { STATUS_LABELS, STATUS_BADGE_CLASS, PRIORITY_LABELS, PRIORITY_BADGE_CLASS, formatDateTime } from '../../lib/constants/issue-constants';
 import type { IssueStatus, IssuePriority } from '@engineeringos/types';
 import { Listbox } from '../ui/Listbox';
 

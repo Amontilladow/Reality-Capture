@@ -5,8 +5,9 @@
 //     (IFCLENGTHMEASURE, IFCAREAMEASURE, etc.)
 //   - an array, for list-valued attributes
 // This unwraps any of those into a plain JS value, recursively for arrays.
-// Never throws; malformed/unexpected shapes resolve to null rather than
-// crashing a batch over one bad attribute.
+// Never throws: null/undefined become null, and an object of any other
+// shape is passed through unchanged, so one odd attribute cannot crash a
+// batch. Callers that need a scalar must check the type themselves.
 export function unwrapIfcValue(raw: unknown): unknown {
   if (raw === null || raw === undefined) return null;
   if (Array.isArray(raw)) return raw.map(unwrapIfcValue);

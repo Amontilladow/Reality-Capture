@@ -4,8 +4,8 @@ import type { DatabaseService } from '../../database/database.service';
 import type { RelationshipExtractionService } from './relationship-extraction.service';
 import type { SignalsService } from './signals.service';
 import type { ScoringService } from './scoring.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
-import type { AiUsageService } from '../ai/ai-usage.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 
 // The other six dependencies are never exercised by removeEntityNode();
 // stubbed out purely so the constructor is satisfied.

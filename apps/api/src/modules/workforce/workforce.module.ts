@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
 import { CryptoModule } from '../../common/crypto/crypto.module';
 import { DevicesController } from './devices/devices.controller';
 import { DevicesService } from './devices/devices.service';
@@ -22,12 +21,17 @@ import { ReportsService } from './reports/reports.service';
 import { SchedulingController } from './scheduling/scheduling.controller';
 import { SchedulingService } from './scheduling/scheduling.service';
 import { CalendarIntegrationController } from './calendar-integration/calendar-integration.controller';
+import { CalendarConnectionsController } from './calendar-integration/calendar-connections.controller';
 import { CalendarIntegrationService } from './calendar-integration/calendar-integration.service';
 import { GoogleCalendarClient } from './calendar-integration/google-calendar-client';
 import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-client';
+import { CalDavClient } from './calendar-integration/caldav-client';
+import { WorkforceAgentApiController } from './agent/workforce-agent-api.controller';
+import { WorkforceAgentService } from './agent/workforce-agent.service';
+import { WorkforceAgentAuthGuard } from './agent/workforce-agent-auth.guard';
 
 @Module({
-  imports: [HttpModule, CryptoModule],
+  imports: [CryptoModule],
   controllers: [
     DevicesController,
     ApplicationsController,
@@ -40,6 +44,8 @@ import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-c
     ReportsController,
     SchedulingController,
     CalendarIntegrationController,
+    CalendarConnectionsController,
+    WorkforceAgentApiController,
   ],
   providers: [
     DevicesService,
@@ -55,6 +61,9 @@ import { OutlookCalendarClient } from './calendar-integration/outlook-calendar-c
     CalendarIntegrationService,
     GoogleCalendarClient,
     OutlookCalendarClient,
+    CalDavClient,
+    WorkforceAgentService,
+    WorkforceAgentAuthGuard,
   ],
   exports: [ActivitiesService, ProductivityService, CalendarIntegrationService],
 })

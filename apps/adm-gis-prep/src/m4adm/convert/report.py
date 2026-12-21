@@ -4,14 +4,14 @@ from __future__ import annotations
 import html
 from collections import Counter
 
-from m4adm.convert.features import Feature
+from m4adm.convert.features import GeneratedFeature
 from m4adm.convert.rooms import HIGH, NOT_GENERATED, REVIEW, UNRESOLVED, Detection, polygons
 
 STATUS_COLOR = {HIGH: "#1a8f3a", REVIEW: "#e08600", UNRESOLVED: "#c62828", NOT_GENERATED: "#bdbdbd",
                 "USER_ACCEPTED": "#1565c0", "USER_REJECTED": "#757575"}
 
 
-def preview_svg(det: Detection, feats: list[Feature], width: int = 1600) -> str:
+def preview_svg(det: Detection, feats: list[GeneratedFeature], width: int = 1600) -> str:
     geoms = [f.poly for f in feats if f.poly is not None]
     if det.envelope is not None:
         geoms.append(det.envelope)
@@ -65,7 +65,7 @@ def preview_svg(det: Detection, feats: list[Feature], width: int = 1600) -> str:
     return "\n".join(out)
 
 
-def summary(feats: list[Feature]) -> dict:
+def summary(feats: list[GeneratedFeature]) -> dict:
     by_layer: dict[str, Counter] = {}
     for f in feats:
         by_layer.setdefault(f.layer, Counter())[f.status] += 1

@@ -18,7 +18,7 @@ Legend for Status: **PASS** / **FAIL** / **BLOCKED** (credentials/infra unavaila
 | TC-BASE-05 | apps/web | `pnpm lint` | 0 errors | 0 errors, 2 pre-existing warnings (react-refresh, exhaustive-deps) | PASS |
 | TC-BASE-06 | apps/web | `pnpm test` (Vitest) | all pass | 2/2 files, 20/20 tests passing | PASS |
 | TC-BASE-07 | monorepo | `pnpm build` | all 4 workspace projects (types, api, ifc-service, web) build | all succeed; web emits chunk-size warnings (see L-5) | PASS (with noted warning) |
-| TC-BASE-08 | apps/api | e2e test suite | — | **0 e2e-spec.ts files exist**, despite a `test:e2e` script being configured | **GAP**: flagged, not a failure of any existing test |
+| TC-BASE-08 | apps/api | e2e test suite | — | No e2e suite; HTTP-level coverage lives in the *.http.spec.ts and *.pg.spec.ts suites (the dead `test:e2e` script was removed) | Covered elsewhere |
 | TC-BASE-09 | apps/web | component/unit test coverage | — | Only 2 test files exist for a large React app (`issue-constants.test.ts`, `Modal.test.tsx`) | **GAP**: flagged |
 
 ## 2. Authentication, authorization, multi-tenancy

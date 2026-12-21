@@ -3,7 +3,8 @@ import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { EmailService } from '../../email/email.service';
-import { buildNotificationEmail } from '../notification-email-templates';
+import { ConfigService } from '@nestjs/config';
+import { buildNotificationEmail, buildRecordUrl } from '../notification-email-templates';
 import type { NotificationCategory, NotificationPriority } from '../notifications.service';
 import type { NotificationEmailJobData } from '../notification-email.constants';
 
@@ -20,6 +21,7 @@ export class NotificationEmailProcessor {
   constructor(
     private readonly db: DatabaseService,
     private readonly email: EmailService,
+    private readonly config: ConfigService,
   ) {}
 
   @Process('deliver')
@@ -27,9 +29,12 @@ export class NotificationEmailProcessor {
     const { companyId, deliveryId } = job.data;
 
     const [row] = await this.db.withTenant(companyId, sql => sql`
-      SELECT d.id, d.to_email, n.title, n.body, n.category, n.priority, n.action_required
+      SELECT d.id, d.to_email, n.title, n.body, n.category, n.priority, n.action_required,
+             n.resource_type, n.resource_id, n.project_id, p.name AS project_name, q.record_type AS qaqc_record_type
       FROM notification_email_deliveries d
       JOIN notifications n ON n.id = d.notification_id
+      LEFT JOIN projects p ON p.id = n.project_id
+      LEFT JOIN qaqc_records q ON n.resource_type = 'qaqc_record' AND q.id::text = n.resource_id::text
       WHERE d.id = ${deliveryId} AND d.company_id = ${companyId}
     `);
     if (!row) {
@@ -43,6 +48,14 @@ export class NotificationEmailProcessor {
       category: row.category as NotificationCategory | null,
       priority: row.priority as NotificationPriority,
       actionRequired: row.actionRequired as boolean,
+      projectName: (row.projectName as string | null) ?? null,
+      link: buildRecordUrl(
+        this.config.get<string>('app.frontendUrl'),
+        row.resourceType as string | null,
+        row.projectId as string | null,
+        row.resourceId as string | null,
+        (row.qaqcRecordType as string | null) ?? null,
+      ),
     });
 
     try {

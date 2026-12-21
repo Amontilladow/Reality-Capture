@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from pathlib import Path
 
 import ezdxf
 import pytest
 
 from m4adm.crs import fit_similarity
-from m4adm.fixtures import BDMS_META, E0, N0, bdms_floor, detail, finish, poly
 from m4adm.models import JobSettings
 from m4adm.pipeline import STATUS_BLOCKED_STRICT, STATUS_READY, prepare
 from m4adm.rules import load_profile
+from m4adm.testing.synthetic import BDMS_META, E0, N0, bdms_floor, detail, finish, poly
 
 
 @pytest.fixture(scope="module")
@@ -315,3 +314,23 @@ def test_one_floor_per_file(brun, bm):
     detail(doc, "FloorDetail", "FloorDetail", (E0 + 23, N0 + 1),
            {"FLOORNUMBER": "F2", "BUILDINGNUMBER": "1", "FLOORHEIGHT": "3.6"})
     assert ids(brun(doc), "ERROR")["DRM-SPEC-ONEFLOOR"] >= 1
+
+
+def test_package_reports_only_genuine_input_errors_as_rejected(tmp_path, monkeypatch):
+    """A ValueError from inside the pipeline is a failed run, not 'your input was rejected'."""
+    import m4adm.package as package
+
+    def boom(*_a, **_k):
+        raise ValueError("shapely: invalid geometry in an internal step")
+
+    monkeypatch.setattr(package, "prepare", boom)
+    with pytest.raises(ValueError) as exc:
+        package.build_package(tmp_path / "x.dxf", JobSettings(categories=["plot"]), tmp_path / "out.zip")
+    assert not isinstance(exc.value, package.InputRejected)
+
+    def missing(*_a, **_k):
+        raise package.JobInputError("source drawing not found: x.dxf")
+
+    monkeypatch.setattr(package, "prepare", missing)
+    with pytest.raises(package.InputRejected, match="source drawing not found"):
+        package.build_package(tmp_path / "x.dxf", JobSettings(categories=["plot"]), tmp_path / "out.zip")

@@ -4,10 +4,13 @@ import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { WebPushService } from './web-push.service';
+import { WebPushService, type PushNotificationInput } from './web-push.service';
+import { MobilePushService, type MobilePushPreview } from './mobile-push.service';
+import { NOTIFICATION_MOBILE_PUSH_JOB_NAME, type NotificationMobilePushJobData } from './notification-mobile-push.constants';
 import { NOTIFICATION_EMAIL_QUEUE, NOTIFICATION_EMAIL_JOB_NAME, type NotificationEmailJobData } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import type { PaginationQuery } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Meta's WhatsApp Cloud API wants plain digits with country code, no
 // leading '+', spaces, or punctuation. users.phone is free-text (whatever
@@ -33,7 +36,7 @@ export type NotificationPriority = typeof NOTIFICATION_PRIORITIES[number];
 // from shipping while its category gets sorted out.
 export const NOTIFICATION_CATEGORIES = [
   'drawing', 'issue', 'ncr', 'sor', 'rfi', 'submittal', 'assignment', 'approval', 'deadline', 'announcement',
-  // Phase 4: NotificationEscalationService's own category, for the
+  // NotificationEscalationService's own category, for the
   // unacknowledged-critical-item notification it creates for a manager --
   // never set by any other caller.
   'escalation',
@@ -54,12 +57,15 @@ export interface NotificationPreferences {
   emailEnabled: boolean;
   whatsappEnabled: boolean;
   mutedCategories: NotificationCategory[];
+  // What a phone's lock screen may show. Default 'generic' reveals nothing; the person may choose more.
+  mobilePushPreview: MobilePushPreview;
 }
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   emailEnabled: true,
   whatsappEnabled: false,
   mutedCategories: [],
+  mobilePushPreview: 'generic',
 };
 
 function parsePreferences(raw: unknown): NotificationPreferences {
@@ -68,6 +74,8 @@ function parsePreferences(raw: unknown): NotificationPreferences {
     emailEnabled: stored.emailEnabled ?? DEFAULT_NOTIFICATION_PREFERENCES.emailEnabled,
     whatsappEnabled: stored.whatsappEnabled ?? DEFAULT_NOTIFICATION_PREFERENCES.whatsappEnabled,
     mutedCategories: stored.mutedCategories ?? DEFAULT_NOTIFICATION_PREFERENCES.mutedCategories,
+    mobilePushPreview: (['generic', 'title', 'full'] as const).includes(stored.mobilePushPreview as MobilePushPreview)
+      ? stored.mobilePushPreview as MobilePushPreview : DEFAULT_NOTIFICATION_PREFERENCES.mobilePushPreview,
   };
 }
 
@@ -104,11 +112,12 @@ export class NotificationsService {
     private readonly db: DatabaseService,
     private readonly gateway: NotificationsGateway,
     private readonly whatsapp: WhatsAppService,
-    @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData>,
+    @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData | NotificationMobilePushJobData>,
     @InjectQueue(NOTIFICATION_WHATSAPP_QUEUE) private readonly whatsappQueue: Queue<NotificationWhatsAppJobData>,
     // Optional so the many specs that build this service by hand keep
     // working unchanged; always provided by NotificationsModule.
     @Optional() private readonly webPush?: WebPushService,
+    @Optional() private readonly mobilePush?: MobilePushService,
   ) {}
 
   // Called synchronously from other services (e.g. IssuesService on
@@ -136,7 +145,7 @@ export class NotificationsService {
     try {
       this.gateway.emitToUser(input.userId, row);
     } catch (err) {
-      this.logger.warn(`Failed to push real-time notification to user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to push real-time notification to user ${input.userId}: ${errorMessage(err)}`);
     }
 
     // Phases 2/3 (email + WhatsApp channels): best-effort, never allowed to
@@ -152,7 +161,7 @@ export class NotificationsService {
     try {
       await this.dispatchChannels(companyId, row.id as string, input.userId, priority, input.actionRequired ?? false, input.category ?? null);
     } catch (err) {
-      this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${errorMessage(err)}`);
     }
 
     // Phone/browser push (Web Push): fire-and-forget so a slow push service
@@ -167,13 +176,16 @@ export class NotificationsService {
   private async pushToDevices(
     companyId: string, row: Record<string, unknown>, input: CreateNotificationInput, priority: NotificationPriority,
   ): Promise<void> {
-    if (!this.webPush?.isConfigured()) return;
+    const webOn = this.webPush?.isConfigured() ?? false;
+    const mobileOn = this.mobilePush?.isConfigured() ?? false;
+    if (!webOn && !mobileOn) return;
     try {
-      if (priority !== 'critical' && input.category) {
-        const prefs = await this.getPreferences(companyId, input.userId);
-        if (prefs.mutedCategories.includes(input.category)) return;
-      }
-      await this.webPush.sendToUser(companyId, input.userId, {
+      // One preferences read serves both channels: muted categories skip both,
+      // 'critical' always goes through, and the lock-screen preview setting
+      // only applies to phones.
+      const prefs = await this.getPreferences(companyId, input.userId);
+      if (priority !== 'critical' && input.category && prefs.mutedCategories.includes(input.category)) return;
+      const payload = {
         id: String(row.id),
         title: input.title,
         body: input.body ?? null,
@@ -181,10 +193,36 @@ export class NotificationsService {
         resourceId: input.resourceId ?? null,
         projectId: input.projectId ?? null,
         priority,
-      });
+      };
+      // Web Push and native phone push coexist; neither throws, and a failure in one never blocks the other.
+      // Both honour the same lock-screen preview (default: nothing about the notification is shown).
+      await Promise.all([
+        webOn ? this.webPush!.sendToUser(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(0),
+        mobileOn ? this.enqueueMobilePush(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(),
+      ]);
     } catch (err) {
-      this.logger.warn(`Push notification for user ${input.userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Push notification for user ${input.userId} failed: ${errorMessage(err)}`);
     }
+  }
+
+  // Native phone push runs as a named job on the existing delivery queue, so a provider outage is retried durably
+  // with backoff instead of being lost. If the queue itself is unavailable, one inline attempt is made instead.
+  private async enqueueMobilePush(companyId: string, userId: string, payload: PushNotificationInput, preview: MobilePushPreview): Promise<void> {
+    try {
+      const data: NotificationMobilePushJobData = { companyId, userId, notificationId: payload.id };
+      await this.emailQueue.add(NOTIFICATION_MOBILE_PUSH_JOB_NAME, data);
+    } catch (err) {
+      this.logger.warn(`Mobile push queue unavailable for user ${userId} (${err instanceof Error ? err.message : String(err)}); sending inline.`);
+      await this.mobilePush!.deliver(companyId, userId, payload, preview, 2);
+    }
+  }
+
+  // Whether WhatsApp can send at all on this server (Meta Business
+  // credentials configured). The screen offers the WhatsApp opt-in only
+  // then (user test 19 Dec 2026: opt-in offered while the delivery log said
+  // the channel was inactive).
+  isWhatsAppAvailable(): boolean {
+    try { return this.whatsapp.isConfigured(); } catch { return false; }
   }
 
   async getPreferences(companyId: string, userId: string): Promise<NotificationPreferences> {
@@ -200,6 +238,7 @@ export class NotificationsService {
       emailEnabled: patch.emailEnabled ?? current.emailEnabled,
       whatsappEnabled: patch.whatsappEnabled ?? current.whatsappEnabled,
       mutedCategories: patch.mutedCategories ?? current.mutedCategories,
+      mobilePushPreview: patch.mobilePushPreview ?? current.mobilePushPreview,
     };
     await this.db.withTenant(companyId, (sql) => {
       // sql.json(), not JSON.stringify() -- see webhooks.service.ts's
@@ -217,6 +256,7 @@ export class NotificationsService {
   private async dispatchChannels(
     companyId: string, notificationId: string, userId: string,
     priority: NotificationPriority, actionRequired: boolean, category: NotificationCategory | null,
+    options: { skipWhatsApp?: boolean } = {},
   ): Promise<void> {
     const [recipient] = await this.db.withTenant(companyId, sql => sql`
       SELECT email, phone, preferences FROM users WHERE id = ${userId} AND is_active = true
@@ -236,7 +276,7 @@ export class NotificationsService {
         `);
         await this.emailQueue.add(NOTIFICATION_EMAIL_JOB_NAME, { companyId, deliveryId: delivery.id as string });
       } catch (err) {
-        this.logger.warn(`Failed to enqueue notification email for user ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Failed to enqueue notification email for user ${userId}: ${errorMessage(err)}`);
       }
     }
 
@@ -245,7 +285,9 @@ export class NotificationsService {
     // call Meta's API, so a WhatsApp channel without real credentials (or
     // a user who hasn't opted in) costs nothing and leaves no delivery-log
     // noise -- master spec section 10's zero-unapproved-cost requirement.
-    const shouldWhatsApp = priority === 'critical' && prefs.whatsappEnabled && this.whatsapp.isConfigured();
+    // Drawing-change events never take this legacy critical-only path: their WhatsApp delivery is decided by
+    // DrawingChangeNotificationService against explicit consent records.
+    const shouldWhatsApp = !options.skipWhatsApp && priority === 'critical' && prefs.whatsappEnabled && this.whatsapp.isConfigured();
     const toPhone = shouldWhatsApp ? toWhatsAppPhone(recipient.phone as string | null) : null;
     if (toPhone) {
       try {
@@ -256,9 +298,60 @@ export class NotificationsService {
         `);
         await this.whatsappQueue.add(NOTIFICATION_WHATSAPP_JOB_NAME, { companyId, deliveryId: delivery.id as string });
       } catch (err) {
-        this.logger.warn(`Failed to enqueue notification WhatsApp message for user ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Failed to enqueue notification WhatsApp message for user ${userId}: ${errorMessage(err)}`);
       }
     }
+  }
+
+  // ── Drawing-change events ────────────────────────────────────────────────
+  // The in-app notification for one project member and one drawing event. The (user_id, event_id) unique
+  // index makes a retried worker job a no-op: the existing row is returned with `created: false` and no
+  // channel side effect runs a second time. Never routed through create()'s legacy WhatsApp rule.
+  async createForDrawingEvent(
+    companyId: string,
+    input: CreateNotificationInput & { eventId: string; groupKey?: string | null; secondaryChannels?: boolean },
+  ): Promise<{ id: string; created: boolean }> {
+    const priority = input.priority ?? 'normal';
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      INSERT INTO notifications
+        (company_id, user_id, type, title, body, resource_type, resource_id, project_id, created_by,
+         category, priority, action_required, event_id, group_key)
+      VALUES
+        (${companyId}, ${input.userId}, ${input.type}, ${input.title}, ${input.body ?? null}, ${input.resourceType ?? null},
+         ${input.resourceId ?? null}, ${input.projectId ?? null}, ${input.createdBy ?? null},
+         ${input.category ?? 'drawing'}, ${priority}, ${input.actionRequired ?? false}, ${input.eventId}, ${input.groupKey ?? null})
+      ON CONFLICT (user_id, event_id) WHERE event_id IS NOT NULL DO NOTHING
+      RETURNING id, user_id, type, title, body, resource_type, resource_id, project_id, read_at, created_at,
+                category, priority, action_required, acknowledged_at, group_key
+    `);
+    if (!row) {
+      const [existing] = await this.db.withTenant(companyId, sql => sql`
+        SELECT id FROM notifications WHERE user_id = ${input.userId} AND event_id = ${input.eventId}
+      `);
+      return { id: existing.id as string, created: false };
+    }
+    try { this.gateway.emitToUser(input.userId, row); } catch { /* socket-less client falls back to polling */ }
+    if (input.secondaryChannels !== false) {
+      try {
+        await this.dispatchChannels(companyId, row.id as string, input.userId, priority, false, 'drawing', { skipWhatsApp: true });
+      } catch (err) {
+        this.logger.warn(`Failed to dispatch secondary channels for user ${input.userId}: ${errorMessage(err)}`);
+      }
+      void this.pushToDevices(companyId, row, input, priority);
+    }
+    return { id: row.id as string, created: true };
+  }
+
+  // Grouping columns exist only once migration 115 is applied; until then the original queries run unchanged.
+  private groupingKnown: { value: boolean; checkedAt: number } | null = null;
+  private async groupingAvailable(companyId: string): Promise<boolean> {
+    const now = Date.now();
+    if (this.groupingKnown && (this.groupingKnown.value || now - this.groupingKnown.checkedAt < 60_000)) return this.groupingKnown.value;
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'notifications' AND column_name = 'group_key') AS present
+    `);
+    this.groupingKnown = { value: Boolean(row?.present), checkedAt: now };
+    return this.groupingKnown.value;
   }
 
   async findAll(companyId: string, userId: string, query: PaginationQuery & { unreadOnly?: boolean; category?: string; search?: string }) {
@@ -278,10 +371,12 @@ export class NotificationsService {
     const category = query.category || null;
     const search = query.search?.trim() || null;
 
+    const grouped = await this.groupingAvailable(companyId);
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT
         id, type, title, body, resource_type, resource_id, project_id, read_at, created_at,
         category, priority, action_required, acknowledged_at,
+        ${grouped ? sql`group_key` : sql`NULL::text AS group_key`},
         COUNT(*) OVER() AS full_count
       FROM notifications
       WHERE user_id = ${userId}
@@ -296,7 +391,13 @@ export class NotificationsService {
   }
 
   async getUnreadCount(companyId: string, userId: string) {
-    const [row] = await this.db.withTenant(companyId, sql => sql`
+    // A bulk operation's per-drawing notifications share a group_key and count as ONE unread item; the
+    // individual rows stay in the history so every drawing's change remains inspectable.
+    const grouped = await this.groupingAvailable(companyId);
+    const [row] = await this.db.withTenant(companyId, sql => grouped ? sql`
+      SELECT COUNT(DISTINCT COALESCE(group_key, id::text))::int AS count FROM notifications
+      WHERE user_id = ${userId} AND read_at IS NULL
+    ` : sql`
       SELECT COUNT(*)::int AS count FROM notifications
       WHERE user_id = ${userId} AND read_at IS NULL
     `);
@@ -320,6 +421,13 @@ export class NotificationsService {
       return existing;
     }
     return row;
+  }
+
+  async markGroupRead(companyId: string, userId: string, groupKey: string) {
+    const rows = await this.db.withTenant(companyId, sql => sql`
+      UPDATE notifications SET read_at = NOW() WHERE user_id = ${userId} AND group_key = ${groupKey} AND read_at IS NULL RETURNING id
+    `);
+    return { updated: rows.length };
   }
 
   async markAllRead(companyId: string, userId: string) {
@@ -349,6 +457,24 @@ export class NotificationsService {
     return row;
   }
 
+  // Closes every pending action-required notification about one resource,
+  // escalations included, once the work behind it is finished (e.g. an issue
+  // verified and closed). action_required goes to false because the action
+  // is genuinely no longer required; acknowledged_at is left alone because
+  // no human acknowledged anything, so the record stays honest. Marked read
+  // so it stops counting as unread. Notifications already acknowledged are
+  // untouched. Returns how many were closed.
+  async resolveForResource(companyId: string, resourceType: string, resourceId: string): Promise<number> {
+    const rows = await this.db.withTenant(companyId, sql => sql`
+      UPDATE notifications
+      SET action_required = false, read_at = COALESCE(read_at, NOW())
+      WHERE company_id = ${companyId} AND resource_type = ${resourceType} AND resource_id = ${resourceId}
+        AND action_required = true AND acknowledged_at IS NULL
+      RETURNING id
+    `);
+    return rows.length;
+  }
+
   // Admin console (master spec section 8): company_admin-gated in the
   // controller via @Roles(), not here -- same split as every other
   // company_admin-only service method in this codebase (e.g.
@@ -376,7 +502,7 @@ export class NotificationsService {
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
     const rows = await this.db.withTenant(companyId, sql => sql`
-      SELECT d.id, d.to_phone, d.status, d.provider_message_id, d.attempts, d.last_attempted_at, d.last_error, d.created_at,
+      SELECT d.id, '***' || right(d.to_phone, 4) AS to_phone, d.status, d.provider_message_id, d.attempts, d.last_attempted_at, d.last_error, d.created_at,
              n.type AS notification_type, n.title AS notification_title,
              COUNT(*) OVER() AS full_count
       FROM notification_whatsapp_deliveries d

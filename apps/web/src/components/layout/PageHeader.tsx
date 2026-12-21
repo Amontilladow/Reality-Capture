@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import type { Crumb } from '../ui/Breadcrumbs';
 
@@ -9,30 +9,33 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  tabs,
 }: {
   breadcrumbs?: Crumb[];
   eyebrow?: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** A tab bar (PageTabs) drawn under the title, inside the sticky header. */
+  tabs?: ReactNode;
 }) {
   useDocumentTitle(title);
 
-  return (
-    <div className={`border-b border-base-600/60 bg-base-950/60 backdrop-blur px-4 sm:px-6 flex flex-col items-stretch md:flex-row md:items-center justify-between gap-2 md:gap-4 sticky top-0 z-10 ${breadcrumbs || subtitle ? 'py-4' : 'min-h-16 py-4'}`}>
+  const bar = (
+    <div className={`${tabs ? '' : 'border-b border-base-600/60 bg-base-950/60 backdrop-blur md:sticky md:top-0 z-10 '}px-4 sm:px-6 flex flex-col items-stretch md:flex-row md:items-center justify-between gap-2 md:gap-4 ${breadcrumbs || subtitle ? 'py-4' : 'min-h-16 py-4'}`}>
       {/* Title block: breadcrumbs or a quiet eyebrow above one strong title.
           No accent bar or chip; the title's size and weight are the
           hierarchy, and the page's own content gets the color. */}
       <div className="min-w-0 shrink">
         {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
         {eyebrow && (
-          <div className="text-xs font-medium text-ink-500 mb-0 truncate">{eyebrow}</div>
+          <div className="text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-500 mb-0 truncate">{eyebrow}</div>
         )}
         {/* On a phone the title wraps (one scale step smaller) rather than
             truncating to "Rep..." beside the actions; the actions drop to
             their own row underneath. */}
-        <h1 className="text-xl md:text-2xl font-normal tracking-tight break-words md:truncate">{title}</h1>
-        {subtitle && <p className="text-xs text-ink-500 mt-0 md:truncate">{subtitle}</p>}
+        <h1 className="text-xl md:text-2xl font-display font-bold tracking-tight break-words md:truncate">{title}</h1>
+        {subtitle && <p className="text-xs text-ink-500 mt-0 max-w-3xl">{subtitle}</p>}
       </div>
       {actions && (
         // min-w-0 lets this shrink below its content's natural width once
@@ -47,6 +50,13 @@ export function PageHeader({
         // the actions row instead of disappearing first.
         <div className="flex flex-wrap md:justify-end items-center gap-2 min-w-0 shrink">{actions}</div>
       )}
+    </div>
+  );
+  if (!tabs) return bar;
+  return (
+    <div className="border-b border-base-600/60 bg-base-950/60 backdrop-blur md:sticky md:top-0 z-10">
+      {bar}
+      <div className="px-4 sm:px-6 pb-4">{tabs}</div>
     </div>
   );
 }

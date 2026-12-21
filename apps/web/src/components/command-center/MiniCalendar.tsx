@@ -77,7 +77,7 @@ export function MiniCalendar({
                   isSelected
                     ? 'bg-signal text-on-signal font-semibold'
                     : isToday
-                      ? 'ring-2 ring-signal text-ink-100 font-semibold'
+                      ? 'ring-2 ring-blueprint text-ink-100 font-semibold'
                       : inMonth
                         ? 'text-ink-100 group-hover:bg-ink-100/10'
                         : 'text-ink-500/60 group-hover:bg-ink-100/5'

@@ -5,6 +5,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { StorageModule } from '../storage/storage.module';
 import { RiskModule } from '../risk/risk.module';
 
+// Scope: formal QA/QC workflow at /projects/:projectId/qaqc: work inspection
+// requests (WIRs), NCRs and their sign-off gates. Simple pass/fail inspection
+// outcomes are the sibling qa module (qa_inspections).
 @Module({
   imports: [NotificationsModule, StorageModule, RiskModule],
   controllers: [QaqcController],

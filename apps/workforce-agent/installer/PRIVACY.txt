@@ -1,0 +1,44 @@
+M4OS WORKFORCE AGENT - PRIVACY NOTICE
+Version 1.0, 20 December 2026. Publisher: M4 Contracting S.A.R.L.
+
+What the agent is
+The M4OS Workforce Agent is a small background program for company PCs. It records which program is in use, when
+the PC is active or idle, and (only if your company turns it on) occasional screenshots, and sends this to your
+company's M4OS account. It is installed for one Windows user and starts when that user signs in.
+
+What is recorded
+1. The name of the program in the foreground, for example acad.exe or excel.exe, with the start and end time of
+   each period of use.
+2. Whether the PC was ACTIVE or IDLE. IDLE means no keyboard or mouse input for 5 minutes, or the PC is locked
+   (recorded as "locked"). Only the time since the last input is checked; what you type or click is never read.
+3. Window titles (for example a drawing or document name) ONLY if your company turns this option on. When the
+   option is off, titles are not read at all.
+4. Screenshots ONLY if your company turns screenshots on. A screenshot shows all your monitors and is taken at
+   the interval your company sets (5 to 240 minutes), at varying times. No screenshot is taken while the PC is
+   locked or idle. Screenshots are sent straight to M4OS and are never saved on the PC.
+5. The PC name, Windows version and agent version.
+
+What is NOT recorded
+Keystrokes or typed text, passwords, mouse movements or clicks, the clipboard, the microphone, the camera, the
+contents of your files, browsing history (other than a browser's window title when titles are on), or location.
+
+Who can see it
+Only your company's super admin in M4OS (Workforce). Other M4OS users, including managers and colleagues, cannot
+see it.
+
+Where it goes
+To M4OS over HTTPS. Activity is stored by M4OS; screenshots are stored in M4's cloud storage. It is not sold or
+shared with third parties. Ask your company how long it is kept.
+
+On this PC
+In %LOCALAPPDATA%\M4OS\WorkforceAgent: settings, activity not yet sent (kept while the PC is offline, at most
+20,000 entries; includes window titles only when titles are on), a log of what the agent did (kept 7 days; it never
+contains window titles or screenshots), and the device key, encrypted with Windows for your user account.
+
+Stopping it
+1. Uninstall: Windows Settings > Apps > Installed apps > M4OS Workforce Agent > Uninstall. No administrator rights
+   are needed. This removes the program, its start-at-sign-in entry and the data listed under "On this PC".
+2. The super admin can revoke this PC in M4OS > Workforce > Devices. The agent then stops recording, deletes its
+   device key and does nothing further until it is enrolled again.
+
+Questions: ask your company's M4OS super admin or HR.

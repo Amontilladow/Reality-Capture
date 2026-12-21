@@ -32,7 +32,7 @@ export function SectionHeader({ eyebrow, title, tone = 'teal', actions, size = '
             {eyebrow}
           </div>
         )}
-        <h2 className={`font-semibold text-ink-100 tracking-tight truncate ${size === 'sm' ? 'text-sm' : 'text-base'}`}>
+        <h2 className={`font-bold text-ink-100 tracking-tight truncate ${size === 'sm' ? 'text-sm' : 'text-base'}`}>
           {title}
         </h2>
       </div>

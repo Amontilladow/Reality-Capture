@@ -111,12 +111,16 @@ def collect_labels(prims: list[Prim], settings: ConversionSettings) -> tuple[lis
     names = [p for p in texts if not pattern.match(p.text)]
     used: set[int] = set()
     labels = []
+    def at(p: Prim) -> tuple[float, float]:
+        assert p.at is not None, "text prims always carry their insertion point"
+        return p.at
+
     for n in names:
         best, best_d = None, settings.tolerances.label_pair_distance
         for i, num in enumerate(numbers):
             if i in used:
                 continue
-            d = math.dist(n.at, num.at)
+            d = math.dist(at(n), at(num))
             if d <= best_d:
                 best, best_d = i, d
         handles = [n.source_handle]
@@ -125,7 +129,7 @@ def collect_labels(prims: list[Prim], settings: ConversionSettings) -> tuple[lis
             used.add(best)
             number = numbers[best].text.strip()
             handles.append(numbers[best].source_handle)
-        labels.append(Label(n.text.strip().upper(), number, n.at, handles))
+        labels.append(Label(n.text.strip().upper(), number, at(n), handles))
     return labels, layers
 
 

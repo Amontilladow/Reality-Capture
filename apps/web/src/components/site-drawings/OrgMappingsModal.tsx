@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   listSiteDrawingOrgMappings, createSiteDrawingOrgMapping, deleteSiteDrawingOrgMapping,
   SITE_DRAWING_ORG_MAPPING_ROLES, type SiteDrawingOrgMappingRole,
-} from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
 
 const ROLE_LABELS: Record<SiteDrawingOrgMappingRole, string> = { originator: 'Originator', subcontractor: 'Subcontractor' };
 
@@ -41,7 +41,7 @@ export function OrgMappingsModal({ open, onClose, projectId }: { open: boolean; 
   const canCreate = Boolean(pattern.trim() && organizationName.trim());
 
   return (
-    <Modal open={open} onClose={onClose} title="Manage organizations" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Manage organizations" wide>
       <div className="space-y-4">
         <p className="text-xs text-ink-500">
           Map a drawing-number prefix to an organization. New drawings whose number starts with the prefix (case-insensitive)

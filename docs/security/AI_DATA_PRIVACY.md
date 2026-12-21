@@ -32,3 +32,7 @@ Nothing was disabled. Data classification beyond this is in `docs/DATA_INVENTORY
 4. Redact emails/phone numbers before provider calls where the answer does not need them.
 5. Mint a separate secret per internal service instead of one `INTERNAL_SERVICE_SECRET`.
 6. Customer-facing notice listing providers used. Needs legal review before any compliance statement.
+
+## Optional OCR fallback: Unlimited OCR (UNLIMITED_OCR_BASE_URL)
+
+Drawing text extraction tries Tesseract, then Indra (in-container, nothing leaves the service), and only if both read nothing and `UNLIMITED_OCR_BASE_URL` is set, sends the drawing region or page image to that endpoint (Baidu Unlimited OCR 2, which needs a GPU, so it is hosted outside this service). Disabled by default: with the variable unset no image is sent. Owner decisions before enabling: host it yourself (images stay under your control) or use a third-party provider (images go to that provider); set `UNLIMITED_OCR_API_KEY`; add the provider to the data-processor list. The tier never raises: failures simply fall back to "no text".

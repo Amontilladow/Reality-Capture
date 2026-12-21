@@ -2,27 +2,19 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
+import { InboxSwitch } from '../components/layout/InboxSwitch';
 import { Modal } from '../components/ui/Modal';
 import {
   listInbox, listSent, getThread, sendMessage, replyToThread, markThreadRead,
   snippetOf, type ThreadSummary,
-} from '../lib/messaging.api';
-import { listUsers, type CompanyUser } from '../lib/users.api';
-import { listProjects } from '../lib/projects.api';
-import { EmailHistoryList } from '../components/EmailHistoryList';
+} from '../lib/api/messaging.api';
+import { listUsers, type CompanyUser } from '../lib/api/users.api';
+import { listProjects } from '../lib/api/projects.api';
+import { EmailHistoryList } from '../components/email/EmailHistoryList';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
+import { timeAgo } from '../lib/format';
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 function userLabel(u: CompanyUser): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(' ');
@@ -101,7 +93,7 @@ export default function MessagesPage() {
     return (
       <>
         <PageHeader
-          eyebrow="Messages"
+          eyebrow="Inbox · Team messages"
           title={messages[0]?.subject ?? 'Thread'}
           actions={
             <button onClick={closeThread} className="btn-ghost ">
@@ -109,7 +101,7 @@ export default function MessagesPage() {
             </button>
           }
         />
-        <div className="p-6 space-y-4 max-w-3xl">
+        <div className="p-4 sm:p-6 space-y-4 max-w-3xl">
           {threadQuery.isLoading && <div className="text-sm text-ink-500">Loading…</div>}
 
           {!threadQuery.isLoading && messages.length === 0 && (
@@ -157,16 +149,19 @@ export default function MessagesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Company-wide"
-        title="Messages"
+        eyebrow="Team messages"
+        title="Inbox"
         actions={
-          <button onClick={() => setComposeOpen(true)} className="btn-primary">
-            + Compose
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <InboxSwitch />
+            <button onClick={() => setComposeOpen(true)} className="btn-primary">
+              + Compose
+            </button>
+          </div>
         }
       />
 
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setTab('inbox')}

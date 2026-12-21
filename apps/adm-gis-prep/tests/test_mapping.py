@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import ezdxf
 
-from m4adm import fixtures as fx
+from m4adm.testing import synthetic as fx
 from m4adm.classify import classify_layout
-from m4adm.fixtures import E0, N0, PLOT_VALUES, detail, new_doc, poly, square, title
+from m4adm.testing.synthetic import E0, N0, PLOT_VALUES, detail, new_doc, poly, square, title
 from m4adm.mapping import EXCLUDE, build_mapping
 
 from conftest import findings

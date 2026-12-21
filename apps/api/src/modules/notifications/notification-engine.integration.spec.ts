@@ -38,6 +38,9 @@ class FakeDb {
   emailDeliveries: Record<string, unknown>[] = [];
   whatsappDeliveries: Record<string, unknown>[] = [];
   managerOf = new Map<string, string>();
+  // Just enough of the issues table for the escalation engine's
+  // "finished issue" checks: id -> { companyId, status }.
+  issues = new Map<string, { companyId: string; status: string }>();
 
   private nextId(prefix: string): string {
     return `${prefix}-${++this.seq}`;
@@ -88,13 +91,40 @@ class FakeDb {
     }
 
     // Escalation's own overdue scan: the only SELECT ... FROM notifications
-    // with this exact predicate shape.
+    // with this exact predicate shape. Mirrors its NOT EXISTS clause: a
+    // notification about a finished issue is never a candidate.
     if (text.includes('escalated_at IS NULL') && text.includes('FROM notifications')) {
       const cutoff = values.find((v): v is Date => v instanceof Date);
+      const finished = values.find((v): v is string[] => Array.isArray(v)) ?? [];
       const overdue = this.notifications.filter((n) =>
         n.priority === 'critical' && n.actionRequired === true && !n.acknowledgedAt && !n.escalatedAt
-        && cutoff !== undefined && (n.createdAt as Date) <= cutoff);
+        && cutoff !== undefined && (n.createdAt as Date) <= cutoff
+        && !(n.resourceType === 'issue' && finished.includes(this.issues.get(n.resourceId as string)?.status ?? '')));
       return Promise.resolve(overdue);
+    }
+
+    // Escalation's close-out sweep: pending action-required notifications
+    // about finished issues, one row per (company, issue).
+    if (text.includes('JOIN issues i') && text.includes('FROM notifications n')) {
+      const finished = values.find((v): v is string[] => Array.isArray(v)) ?? [];
+      const seen = new Map<string, Record<string, unknown>>();
+      for (const n of this.notifications) {
+        const issue = n.resourceType === 'issue' ? this.issues.get(n.resourceId as string) : undefined;
+        if (!issue || issue.companyId !== n.companyId || !finished.includes(issue.status)) continue;
+        if (n.actionRequired !== true || n.acknowledgedAt) continue;
+        seen.set(`${n.companyId as string}:${n.resourceId as string}`, { companyId: n.companyId, resourceId: n.resourceId });
+      }
+      return Promise.resolve([...seen.values()]);
+    }
+
+    // NotificationsService.resolveForResource().
+    if (text.includes('SET action_required = false')) {
+      const [companyId, resourceType, resourceId] = values;
+      const hit = this.notifications.filter((n) =>
+        n.companyId === companyId && n.resourceType === resourceType && n.resourceId === resourceId
+        && n.actionRequired === true && !n.acknowledgedAt);
+      for (const n of hit) { n.actionRequired = false; n.readAt ??= new Date(); }
+      return Promise.resolve(hit.map((n) => ({ id: n.id })));
     }
 
     if (text.includes('FROM users')) {
@@ -149,6 +179,16 @@ class FakeDb {
       return Promise.resolve([row]);
     }
 
+    if (text.includes("SET status = 'sending'")) {
+      // The sender's at-most-once claim: pending/failed -> sending, returning what to send.
+      const id = this.findId(values, (v) => this.whatsappDeliveries.some((d) => d.id === v));
+      const delivery = this.whatsappDeliveries.find((d) => d.id === id);
+      if (!delivery || !['pending', 'failed'].includes(delivery.status as string)) return Promise.resolve([]);
+      delivery.status = 'sending';
+      const n = this.notifications.find((x) => x.id === delivery.notificationId);
+      return Promise.resolve([{ id: delivery.id, toPhone: delivery.toPhone, userId: null, kind: 'notification', attempts: (delivery.attempts as number) + 1, title: n?.title, body: n?.body }]);
+    }
+
     if (text.includes('FROM notification_whatsapp_deliveries d')) {
       const id = this.findId(values, (v) => this.whatsappDeliveries.some((d) => d.id === v));
       const delivery = this.whatsappDeliveries.find((d) => d.id === id);
@@ -183,8 +223,8 @@ function makeHarness() {
   const emailService = { send: jest.fn().mockResolvedValue(undefined) };
   const whatsapp = { isConfigured: jest.fn().mockReturnValue(true), sendTemplateMessage: jest.fn().mockResolvedValue({ messageId: 'wamid.e2e-1' }) };
 
-  const emailProcessor = new NotificationEmailProcessor(db as unknown as DatabaseService, emailService as unknown as EmailService);
-  const whatsappProcessor = new NotificationWhatsAppProcessor(db as unknown as DatabaseService, whatsapp as unknown as WhatsAppService);
+  const emailProcessor = new NotificationEmailProcessor(db as unknown as DatabaseService, emailService as unknown as EmailService, { get: () => undefined } as never);
+  const whatsappProcessor = new NotificationWhatsAppProcessor(db as unknown as DatabaseService, whatsapp as unknown as WhatsAppService, { get: () => undefined } as never);
 
   // Stand-in for Bull: runs the real processor synchronously instead of
   // scheduling a worker job, so the whole create() -> enqueue -> deliver
@@ -234,7 +274,7 @@ describe('Notification engine (Phase 5 integration)', () => {
 
     expect(emailService.send).toHaveBeenCalledTimes(1);
     expect(db.emailDeliveries[0].status).toBe('delivered');
-    expect(whatsapp.sendTemplateMessage).toHaveBeenCalledWith('15559876543', 'Critical safety issue', 'Scaffold failure reported.', expect.any(String));
+    expect(whatsapp.sendTemplateMessage).toHaveBeenCalledWith('15559876543', 'Critical safety issue', 'Scaffold failure reported.', expect.any(String), undefined);
     expect(db.whatsappDeliveries[0].status).toBe('sent');
     expect(db.whatsappDeliveries[0].providerMessageId).toBe('wamid.e2e-1');
   });
@@ -269,7 +309,7 @@ describe('Notification engine (Phase 5 integration)', () => {
 
     const result = await escalation.escalateOverdue();
 
-    expect(result).toEqual({ checked: 1, escalated: 1 });
+    expect(result).toEqual({ checked: 1, escalated: 1, closedOut: 0 });
     expect(stored.escalatedAt).toBeInstanceOf(Date);
     const escalated = db.notifications.find((n) => n.type === 'issue_assigned_escalated');
     expect(escalated).toMatchObject({ userId: 'user-boss', category: 'escalation', priority: 'critical', actionRequired: true });
@@ -296,6 +336,53 @@ describe('Notification engine (Phase 5 integration)', () => {
 
     const result = await escalation.escalateOverdue();
 
-    expect(result).toEqual({ checked: 0, escalated: 0 });
+    expect(result).toEqual({ checked: 0, escalated: 0, closedOut: 0 });
+  });
+  // Reproduces YBV-STR-0001 (Yamm Beach Villas, sleeve for conduits): the
+  // issue was verified and closed by its creator, yet the escalations to
+  // the assignee's manager stayed open and kept the issue alive. Owner's
+  // rule: once an issue is closed, nothing about it comes back.
+  it('closes every escalation about an issue once it is verified and closed, and never escalates it again', async () => {
+    const { db, notifications, escalation } = makeHarness();
+    db.users.set('user-assignee', { id: 'user-assignee', email: 'assignee@example.com', isActive: true });
+    db.users.set('user-manager', { id: 'user-manager', email: 'manager@example.com', isActive: true });
+    db.users.set('user-director', { id: 'user-director', email: 'director@example.com', isActive: true });
+    db.managerOf.set('user-assignee', 'user-manager');
+    db.managerOf.set('user-manager', 'user-director');
+    db.issues.set('issue-ybv', { companyId, status: 'in_progress' });
+    const backdate = (id: unknown) => { db.notifications.find((n) => n.id === id)!.createdAt = new Date(Date.now() - 3 * 60 * 60 * 1000); };
+
+    // Three critical, action-required notifications about the issue
+    // (assignment, forward, corrective action requested), all ignored.
+    for (const type of ['issue_assigned', 'issue_forwarded', 'issue_updated']) {
+      const n = await notifications.create(companyId, {
+        userId: 'user-assignee', type, title: 'YBV-STR-0001: Sleeve for conduits', priority: 'critical', actionRequired: true,
+        resourceType: 'issue', resourceId: 'issue-ybv', category: 'issue',
+      });
+      backdate(n.id);
+    }
+    expect(await escalation.escalateOverdue()).toEqual({ checked: 3, escalated: 3, closedOut: 0 });
+    const toManager = db.notifications.filter((n) => n.userId === 'user-manager');
+    expect(toManager).toHaveLength(3);
+    expect(toManager.every((n) => n.actionRequired === true && !n.acknowledgedAt)).toBe(true);
+
+    // The creator verifies and closes the issue.
+    db.issues.set('issue-ybv', { companyId, status: 'resolved' });
+    toManager.forEach((n) => backdate(n.id));
+
+    const result = await escalation.escalateOverdue();
+
+    // All six pending notifications (three originals, three escalations)
+    // are closed, and the manager's escalations do not climb to the
+    // director even though they are overdue and unacknowledged.
+    expect(result).toEqual({ checked: 0, escalated: 0, closedOut: 6 });
+    const aboutIssue = db.notifications.filter((n) => n.resourceId === 'issue-ybv');
+    expect(aboutIssue.every((n) => n.actionRequired === false && n.readAt instanceof Date)).toBe(true);
+    // Nobody acknowledged anything, and the record says so.
+    expect(aboutIssue.every((n) => !n.acknowledgedAt)).toBe(true);
+    expect(db.notifications.some((n) => n.userId === 'user-director')).toBe(false);
+
+    // Later ticks stay quiet: nothing reopens.
+    expect(await escalation.escalateOverdue()).toEqual({ checked: 0, escalated: 0, closedOut: 0 });
   });
 });

@@ -48,7 +48,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     commonMistakes: [
       'Building from a drawing whose status is "Under Review" or "Status Unknown". Only "Approved" and "Approved for Construction" are valid for site use.',
       'Looking in "Floor plans" for the drawing register. Floor plans is for placing Issue and Snag pins; the controlled register is "Site drawings".',
-      'Assuming a "Final" or "As-Built" document is the current construction drawing. Those classifications are never shown as "Current" even when approved.',
+      'Assuming a "Final" or "As-Built" document is the current construction drawing. Those classifications are never shown as "Valid for site use" even when approved.',
     ],
     troubleshootingSteps: [
       { problem: 'The table says "No drawings match the current filters."', likelyCause: 'A filter or search term is still active.', fix: 'Select "Reset filters" at the right of the filter bar.' },
@@ -162,7 +162,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     slug: 'understanding-drawing-status-and-revisions',
     category: 'site-drawing-hub',
     title: 'Drawing statuses, GFC and superseded revisions',
-    summary: 'What each status means, which drawings are valid for site use, and what "Superseded" and "Current" mean.',
+    summary: 'What each status means, which drawings are valid for site use, and what "Superseded", "Current revision" and "Valid for site use" mean.',
     difficulty: 'beginner',
     videoChapter: 'drawings',
     keywords: ['status', 'approved for construction', 'gfc', 'superseded', 'current', 'under review', 'withdrawn', 'status unknown', 'as-built'],
@@ -181,7 +181,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     reviewEditApproveClose:
       'Open the drawing and select a status under "Set status:". For many drawings at once, select the checkboxes and use "Set status" at the top of the table; you are asked to confirm.',
     commonMistakes: [
-      'Treating "Approved" as current when a later revision exists. Check the "Current" badge in the Revision history tab.',
+      'Treating "Approved" as current when a later revision exists. Check the "Current revision" and "Valid for site use" badges in the Revision history tab.',
       'Confusing document classification with status. "Final" and "As-Built" documents can be approved but are never shown as "Current construction".',
     ],
     relatedSlugs: ['opening-a-drawing-and-checking-revisions', 'understanding-the-site-drawing-hub'],
@@ -195,8 +195,8 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     videoChapter: 'drawings',
     keywords: ['revision history', 'add revision', 'open pdf', 'notify me', 'audit trail', 're-extract', 'edit', 'download'],
     whatItDoes:
-      'The drawing window shows the current revision and status, a Viewer tab with the PDF, and a "Revision history" tab listing every revision with its status and a "Current" or "Superseded" badge.',
-    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": manage_project_records.',
+      'The drawing window shows the current revision and status, a Viewer tab with the PDF, and a "Revision history" tab listing every revision with its status and a "Current revision" or "Superseded" badge.',
+    requiredPermissions: 'Opening, adding a revision, setting a status and "Notify me": any project member. "Delete drawing": Technical Coordinator, or manage_project_records (or Project Lead). "Edit" (number, title, revision, discipline, originator, zone, level, subcontractor): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin, or manage_project_records. Discipline is read from the drawing number (the letters after SD, e.g. CW or ST) and the originator is the user who uploaded it. "Download PDFs (ZIP)": tick up to 25 drawings in the list and download the current revision of each as one ZIP (same people as Download PDF). "Download PDF" (current revision only): Construction Team, Technical Coordinator, Technical Manager, Company Admin and Super Admin. The downloaded file carries the same status stamp as the viewer, plus the download date; the original in storage is unchanged.',
     screenshots: [
       {
         file: 'sdh-detail.jpg',
@@ -208,7 +208,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
       'In the register, select the drawing\'s row. The drawing window opens.',
       'Read the header: Drawing No., Revision, Status, Source and Last verified.',
       'Select "Open PDF" on the Viewer tab to view the drawing in the browser.',
-      'Select the "Revision history" tab to see every revision, its status and the "Current" or "Superseded" badge.',
+      'Select the "Revision history" tab to see every revision, its status and the "Current revision" or "Superseded" badge.',
       'To issue a new revision, select "Add revision". Drop the new revision\'s PDF into the window (required), enter the Revision (required), optionally the Issue date, choose the Workflow status and select "Add revision" again to save. The new revision supersedes the current one.',
       'Select "Notify me" to be told about revisions and status changes for this drawing; select it again to mute.',
       'Use "Edit" to correct the drawing number, title or current revision, and "Re-extract" to re-read the details from the stored PDF.',
@@ -251,7 +251,7 @@ export const siteDrawingHubArticles: HelpArticle[] = [
     difficulty: 'intermediate',
     keywords: ['export', 'excel', 'xlsx', 'bulk status', 'bulk delete', 'filter', 'organizations', 'originator'],
     whatItDoes: 'You can export exactly what you filtered, set one status on many drawings, and map drawing-number prefixes to organizations.',
-    requiredPermissions: 'Filtering, export and bulk status: any project member. "Delete selected": manage_project_records.',
+    requiredPermissions: 'Filtering, export and bulk status: any project member. "Delete selected": Technical Coordinator, or manage_project_records (or Project Lead).',
     steps: [
       'Set the filters you need, for example Discipline "Structural" and Workflow status "Approved for Construction".',
       'Select "Export to Excel". The file is named from the project code, for example "MHT-DEMO-drawing-register-2026-12-02.xlsx", and contains the filtered rows.',

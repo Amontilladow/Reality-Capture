@@ -1,3 +1,4 @@
+import { insertedColumns } from '../../test-utils/sql-columns';
 import { IssueWarningService } from './issue-warning.service';
 import type { DatabaseService } from '../../database/database.service';
 
@@ -37,10 +38,9 @@ describe('IssueWarningService.checkOverdueIssues', () => {
     expect(result).toEqual({ checked: 1, warned: 1, skipped: 0 });
     const insertCall = calls.find(c => c.text.includes('INSERT INTO issue_activities'));
     expect(insertCall).toBeDefined();
-    // values = [issueId, companyId, message, performedBy]
-    expect(insertCall!.values[0]).toBe('issue-1');
-    expect(insertCall!.values[1]).toBe('company-1');
-    expect(insertCall!.values[3]).toBe('user-1'); // performed_by = issue creator (no system-user concept in this schema)
+    expect(insertedColumns(insertCall!).issue_id).toBe('issue-1');
+    expect(insertedColumns(insertCall!).company_id).toBe('company-1');
+    expect(insertedColumns(insertCall!).performed_by).toBe('user-1'); // performed_by = issue creator (no system-user concept in this schema)
   });
 
   it('dedupes: skips an issue that already has an auto_warning activity within the last 24h', async () => {
@@ -68,4 +68,17 @@ describe('IssueWarningService.checkOverdueIssues', () => {
     const result = await svc.checkOverdueIssues();
     expect(result).toEqual({ checked: 0, warned: 0, skipped: 0 });
   });
+
+  // User test 19 Dec 2026: an issue due "today" got "past its deadline" three
+  // minutes after it was raised, because a picked date was stored as midnight
+  // UTC. A date-only deadline now counts as due at the end of that day.
+  it('treats a midnight-UTC (date-only) deadline as due at the end of that day', async () => {
+    const { query, withTenant, withSystemBypass, calls } = makeQuery(() => []);
+    const svc = new IssueWarningService({ query, withTenant, withSystemBypass } as unknown as DatabaseService);
+    await svc.checkOverdueIssues();
+    const scan = calls.find(c => c.text.includes('FROM issues'))!;
+    expect(scan.text).toContain("deadline + INTERVAL '1 day' - INTERVAL '1 second'");
+    expect(scan.text).toContain("status NOT IN ('resolved', 'closed', 'void')");
+  });
 });
+

@@ -6,7 +6,7 @@ import type { Capture } from '@engineeringos/types';
 import { colors } from '../theme/colors';
 import { getViewerData, getCapture } from '../lib/captures.api';
 import { buildPanoramaHtml } from '../lib/panoramaHtml';
-import type { ProjectsStackParamList } from '../navigation/RootNavigator';
+import type { ProjectsStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, 'Viewer360'>;
 

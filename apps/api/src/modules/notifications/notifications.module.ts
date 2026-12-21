@@ -5,11 +5,14 @@ import { NotificationsService } from './notifications.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { WebPushService } from './web-push.service';
+import { MobilePushService } from './mobile-push.service';
+import { NotificationMobilePushProcessor } from './processors/notification-mobile-push.processor';
 import { NotificationEmailProcessor } from './processors/notification-email.processor';
 import { NotificationWhatsAppProcessor } from './processors/notification-whatsapp.processor';
 import { NotificationEscalationService } from './notification-escalation.service';
 import { NOTIFICATION_EMAIL_QUEUE } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_QUEUE } from './notification-whatsapp.constants';
+import { WhatsAppConsentService } from './whatsapp-consent.service';
 
 const DELIVERY_QUEUE_JOB_OPTIONS = {
   attempts: 5,
@@ -17,6 +20,11 @@ const DELIVERY_QUEUE_JOB_OPTIONS = {
   removeOnComplete: 100,
   removeOnFail: 100,
 };
+
+const deliveryQueues = BullModule.registerQueue(
+  { name: NOTIFICATION_EMAIL_QUEUE, defaultJobOptions: DELIVERY_QUEUE_JOB_OPTIONS },
+  { name: NOTIFICATION_WHATSAPP_QUEUE, defaultJobOptions: DELIVERY_QUEUE_JOB_OPTIONS },
+);
 
 @Module({
   imports: [
@@ -30,13 +38,15 @@ const DELIVERY_QUEUE_JOB_OPTIONS = {
     // webhook delivery uses. WhatsAppModule is @Global (like EmailModule),
     // so WhatsAppService is available to NotificationWhatsAppProcessor and
     // NotificationsService without importing it here.
-    BullModule.registerQueue(
-      { name: NOTIFICATION_EMAIL_QUEUE, defaultJobOptions: DELIVERY_QUEUE_JOB_OPTIONS },
-      { name: NOTIFICATION_WHATSAPP_QUEUE, defaultJobOptions: DELIVERY_QUEUE_JOB_OPTIONS },
-    ),
+    deliveryQueues,
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, NotificationsGateway, WebPushService, NotificationEmailProcessor, NotificationWhatsAppProcessor, NotificationEscalationService],
-  exports: [NotificationsService],
+  providers: [
+    NotificationsService, NotificationsGateway, WebPushService, MobilePushService, NotificationMobilePushProcessor, NotificationEmailProcessor, NotificationWhatsAppProcessor, NotificationEscalationService,
+    WhatsAppConsentService,
+  ],
+  // Delivery queues re-exported so the drawing-change fan-out in SiteDrawingsModule
+  // enqueues WhatsApp deliveries with DELIVERY_QUEUE_JOB_OPTIONS.
+  exports: [NotificationsService, deliveryQueues],
 })
 export class NotificationsModule {}

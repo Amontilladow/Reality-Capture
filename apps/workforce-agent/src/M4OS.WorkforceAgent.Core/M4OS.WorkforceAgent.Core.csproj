@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>M4OS.WorkforceAgent.Core</RootNamespace>
+    <!-- System.Drawing (screen capture), SystemInformation.VirtualScreen and SystemEvents (session lock). -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="M4OS.WorkforceAgent.Tests" />
+  </ItemGroup>
+</Project>

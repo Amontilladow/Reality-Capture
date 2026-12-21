@@ -12,15 +12,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 import shapely
-from shapely.geometry import LineString, MultiPoint, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.strtree import STRtree
 
 from m4adm.classify import EntityRecord
 from m4adm.geometry import dedupe_consecutive, polyline_length, record_vertices, to_shape
-from m4adm.models import Severity, Tolerances
+from m4adm.models import Category, Severity, Tolerances
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, Where, where
 from m4adm.validate.drawing import ARABIC, layer_spec_for
 
 _COORD = re.compile(r"\[\s*(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)")
@@ -32,7 +32,7 @@ REPEAT_RE = re.compile(r"([A-Za-z\W_])\1{3,}")
 
 
 @dataclass
-class Feature:
+class SourceFeature:
     rec: EntityRecord
     layer: str
     spec: LayerSpec
@@ -66,7 +66,7 @@ class Feature:
 
 @dataclass
 class FeatureContext:
-    features: dict[str, list[Feature]] = field(default_factory=lambda: defaultdict(list))  # by ADM layer
+    features: dict[str, list[SourceFeature]] = field(default_factory=lambda: defaultdict(list))  # by ADM layer
     detail_owner: dict[str, str] = field(default_factory=dict)  # detail handle -> feature handle
 
 
@@ -93,8 +93,8 @@ def _segment_self_crossing(pts: list[tuple[float, float]]) -> tuple[float, float
 
 
 # --------------------------------------------------------------------------- build
-def build_features(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
-                   categories: list[str], tol: Tolerances) -> FeatureContext:
+def index_source_features(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
+                   categories: list[Category], tol: Tolerances) -> FeatureContext:
     ctx = FeatureContext()
     for r in records:
         tl = target.get(r.handle)
@@ -109,7 +109,7 @@ def build_features(records: list[EntityRecord], target: dict[str, str | None], m
             if (spec.is_closed and not r.closed and len(verts) >= 4
                     and math.dist(verts[0], verts[-1]) <= tol.coincidence):
                 shape = Polygon(verts[:-1])  # ends on its start vertex: checked as the area it encloses
-            ctx.features[tl].append(Feature(r, tl, spec, verts, shape))
+            ctx.features[tl].append(SourceFeature(r, tl, spec, verts, shape))
     return ctx
 
 
@@ -118,7 +118,7 @@ def check_feature_geometry(ctx: FeatureContext, tol: Tolerances, col: Collector)
     for layer, feats in ctx.features.items():
         for f in feats:
             r = f.rec
-            kw = dict(handle=r.handle, layer=layer, entity_type=r.structure, location=r.location)
+            kw = where(handle=r.handle, layer=layer, entity_type=r.structure, location=r.location)
             if abs(r.elevation) > 0:
                 col.add("ADM-CAP-008", f"Polyline has elevation {r.elevation}.",
                         "Set elevation to 0 (PROPERTIES > Elevation). The tool does not change elevations.", **kw)
@@ -159,11 +159,10 @@ def check_feature_geometry(ctx: FeatureContext, tol: Tolerances, col: Collector)
                                               math.dist(f.vertices[0], f.vertices[-1]) <= tol.coincidence else 0)
                 poly = f.shape if isinstance(f.shape, Polygon) else None
                 usable = poly is not None and distinct >= 3 and shapely.make_valid(poly).area > tol.overlap_area
-                reason = shapely.is_valid_reason(poly) if usable else "Valid Geometry"
                 if not usable:
                     col.add("ENG-GEO-007", "Degenerate polygon (fewer than three distinct vertices or no area).",
                             "Redraw or remove the degenerate polygon.", **kw)
-                elif reason != "Valid Geometry":
+                elif (reason := shapely.is_valid_reason(poly)) != "Valid Geometry":
                     col.add("ADM-CAP-001F", f"Polygon is self-intersecting or invalid: {reason}.",
                             "Fix the boundary so it does not cross itself.", handle=r.handle, layer=layer,
                             entity_type=r.structure, location=_reason_location(reason) or r.location)
@@ -186,7 +185,7 @@ def check_layer_topology(ctx: FeatureContext, tol: Tolerances, col: Collector,
         _vertex_snapping(layer, feats, tol, col)
 
 
-def _polygon_pairs(layer: str, polys: list[Feature], tol: Tolerances, col: Collector, clipped: set[str]) -> None:
+def _polygon_pairs(layer: str, polys: list[SourceFeature], tol: Tolerances, col: Collector, clipped: set[str]) -> None:
     if len(polys) < 2:
         return
     geoms = [f.polygon for f in polys]
@@ -238,11 +237,11 @@ def _polygon_pairs(layer: str, polys: list[Feature], tol: Tolerances, col: Colle
                     other=a.handle, overlap_area=inter.area)
 
 
-def _is_vertex(p: Point, f: Feature, tol: float) -> bool:
+def _is_vertex(p: Point, f: SourceFeature, tol: float) -> bool:
     return any(math.dist((p.x, p.y), v) <= tol for v in f.vertices)
 
 
-def _line_pairs(layer: str, lines: list[Feature], tol: Tolerances, col: Collector) -> None:
+def _line_pairs(layer: str, lines: list[SourceFeature], tol: Tolerances, col: Collector) -> None:
     if not lines:
         return
     geoms = [f.line for f in lines]
@@ -292,7 +291,7 @@ def _line_pairs(layer: str, lines: list[Feature], tol: Tolerances, col: Collecto
                             handle=f.handle, layer=layer, entity_type=f.rec.structure, location=end, gap=d)
 
 
-def _vertex_snapping(layer: str, feats: list[Feature], tol: Tolerances, col: Collector) -> None:
+def _vertex_snapping(layer: str, feats: list[SourceFeature], tol: Tolerances, col: Collector) -> None:
     pts, owner = [], []
     for k, f in enumerate(feats):
         for v in f.vertices:
@@ -343,7 +342,7 @@ def _vertex_snapping(layer: str, feats: list[Feature], tol: Tolerances, col: Col
 
 # --------------------------------------------------------------------------- attribute blocks
 def associate_and_check_details(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
-                                categories: list[str], ctx: FeatureContext, tol: Tolerances,
+                                categories: list[Category], ctx: FeatureContext, tol: Tolerances,
                                 col: Collector) -> None:
     details_by_layer: dict[str, list[EntityRecord]] = defaultdict(list)
     for r in records:
@@ -375,7 +374,7 @@ def associate_and_check_details(records: list[EntityRecord], target: dict[str, s
             _associate_linear(spec, dets, parents, all_linear, tol, col, ctx)
 
 
-def _associate_polygon(spec: LayerSpec, dets: list[EntityRecord], parents: list[Feature], tol: Tolerances,
+def _associate_polygon(spec: LayerSpec, dets: list[EntityRecord], parents: list[SourceFeature], tol: Tolerances,
                        col: Collector, ctx: FeatureContext) -> None:
     rule_outside = "ADM-ATT-012" if spec.standalone_point else "ADM-CAP-006"
     if spec.standalone_point and dets and not parents:
@@ -413,13 +412,13 @@ def _associate_polygon(spec: LayerSpec, dets: list[EntityRecord], parents: list[
         _count_details(spec, p, [d for d in p.details if d.handle in det_handles], col)
 
 
-def _associate_linear(spec: LayerSpec, dets: list[EntityRecord], parents: list[Feature],
-                      all_linear: list[Feature], tol: Tolerances, col: Collector, ctx: FeatureContext) -> None:
+def _associate_linear(spec: LayerSpec, dets: list[EntityRecord], parents: list[SourceFeature],
+                      all_linear: list[SourceFeature], tol: Tolerances, col: Collector, ctx: FeatureContext) -> None:
     for d in dets:
         on_vertex = [f for f in parents if any(math.dist(d.location, v) <= tol.attribute_vertex for v in f.vertices)]
         snapped_lines = [f for f in all_linear if any(math.dist(d.location, v) <= tol.attribute_vertex
                                                       for v in f.vertices)]
-        kw = dict(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
+        kw = where(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
         if not on_vertex:
             on_line = [f for f in parents if f.line is not None and f.line.distance(Point(d.location)) <= tol.attribute_vertex]
             col.add("ADM-CAP-006B",
@@ -442,8 +441,8 @@ def _associate_linear(spec: LayerSpec, dets: list[EntityRecord], parents: list[F
         _count_details(spec, p, [d for d in p.details if d.handle in det_handles], col)
 
 
-def _count_details(spec: LayerSpec, feature: Feature, own: list[EntityRecord], col: Collector) -> None:
-    kw = dict(handle=feature.handle, layer=feature.layer, entity_type=feature.rec.structure,
+def _count_details(spec: LayerSpec, feature: SourceFeature, own: list[EntityRecord], col: Collector) -> None:
+    kw = where(handle=feature.handle, layer=feature.layer, entity_type=feature.rec.structure,
               location=_loc(feature.shape) if feature.shape is not None else feature.rec.location)
     if not own:
         col.add("ADM-ATT-001", f"{feature.layer} feature has no {spec.name} attribute block.",
@@ -457,7 +456,7 @@ def _count_details(spec: LayerSpec, feature: Feature, own: list[EntityRecord], c
 def check_block_attributes(d: EntityRecord, spec: LayerSpec, col: Collector) -> None:
     m = col.manifest
     block = m.blocks[spec.block]
-    kw = dict(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
+    kw = where(handle=d.handle, layer=spec.name, entity_type="INSERT", location=d.location)
     names_ok = {spec.block, spec.name, *spec.aliases}
     if d.block_name != spec.block:
         if d.block_name and d.block_name.lower() in {n.lower() for n in names_ok}:
@@ -525,7 +524,7 @@ def check_block_attributes(d: EntityRecord, spec: LayerSpec, col: Collector) -> 
                 col.add("ADM-ATT-011", f"{a.tag} contains no Arabic script.", "Enter the Arabic value.", **kw, tag=a.tag)
 
 
-def _check_type(a, val: str, col: Collector, kw: dict) -> None:
+def _check_type(a, val: str, col: Collector, kw: Where) -> None:
     if a.type == "integer" and not INT_RE.match(val):
         col.add("ADM-ATT-005", f"{a.tag} = '{val}' is not an integer.", f"Enter a whole number for {a.tag}.",
                 **kw, tag=a.tag, value=val)

@@ -1,5 +1,5 @@
 import { selectMigrations, migrationNumber, APPROVED_MIGRATION_CEILING, HELD_MIGRATION_NUMBERS } from './migration-selection';
-import { existsSync, readdirSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 describe('selectMigrations (release control for the pre-deploy runner)', () => {
@@ -18,7 +18,7 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
   it('a held file stays held even when it is the only pending one, and an applied file above the ceiling is only skipped', () => {
     expect(selectMigrations(['109_y.sql'], none, 107)).toEqual({ run: [], skipped: [], held: ['109_y.sql'] });
     expect(selectMigrations(['109_y.sql'], new Set(['109_y.sql']), 107)).toEqual({ run: [], skipped: ['109_y.sql'], held: [] });
-    expect(HELD_MIGRATION_NUMBERS.size).toBe(0);
+    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 128]);
   });
   it('an unnumbered or malformed name is never approved implicitly; non-sql files are ignored', () => {
     expect(migrationNumber('notes.sql')).toBe(Number.POSITIVE_INFINITY);
@@ -38,16 +38,55 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
 
 describe('migration 108 (Engineering Library + Private Vault) release control', () => {
   const files = readdirSync(join(__dirname, 'migrations')).filter((f) => f.endsWith('.sql'));
-  it('is released: lives in the executed folder, nothing remains staged, and the ceiling is 108', () => {
+  it('is released: lives in the executed folder, nothing remains staged, and the ceiling covers it', () => {
     expect(files.filter((f) => f.startsWith('108_'))).toEqual(['108_engineering_library_and_private_vault.sql']);
     const staged = join(__dirname, 'pending-migrations');
-    expect(existsSync(staged) ? readdirSync(staged).filter((f) => f.endsWith('.sql')) : []).toEqual([]);
-    expect(APPROVED_MIGRATION_CEILING).toBe(108);
+    // Only 108 must be out of staging; later migrations (114+) legitimately wait there, held above the ceiling, until a reviewed change raises it.
+    expect(existsSync(staged) ? readdirSync(staged).filter((f) => f.startsWith('108_')) : []).toEqual([]);
+    expect(APPROVED_MIGRATION_CEILING).toBeGreaterThanOrEqual(108);
   });
-  it('runs once when pending, and is skipped when already applied; anything above 108 stays held', () => {
+  it('runs once when pending, and is skipped when already applied; anything above the ceiling stays held', () => {
     const f = '108_engineering_library_and_private_vault.sql';
     expect(selectMigrations([f], new Set<string>()).run).toEqual([f]);
     expect(selectMigrations([f], new Set([f])).run).toEqual([]);
-    expect(selectMigrations(['109_x.sql'], new Set<string>()).held).toEqual(['109_x.sql']);
+    expect(selectMigrations([`${APPROVED_MIGRATION_CEILING + 1}_x.sql`], new Set<string>()).held).toEqual([`${APPROVED_MIGRATION_CEILING + 1}_x.sql`]);
+  });
+});
+
+describe('migration 129 (CAD Agent) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  it('is released alone: 129 runs, 127 and 128 stay held even though they sit below the ceiling', () => {
+    expect(existsSync(join(dir, '129_cad_agents.sql'))).toBe(true);
+    expect(existsSync(join(__dirname, 'pending-migrations', '129_cad_agents.sql'))).toBe(false);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', '129_cad_agents.sql'], new Set<string>());
+    expect(p.run).toEqual(['129_cad_agents.sql']);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive: nothing existing is dropped, truncated, deleted or rewritten', () => {
+    const sql = readFileSync(join(dir, '129_cad_agents.sql'), 'utf8').replace(/^\s*--.*$/gm, '');
+    expect(sql).not.toMatch(/\bDROP\s+(TABLE|COLUMN)\b/i);
+    expect(sql).not.toMatch(/\bTRUNCATE\b/i);
+    expect(sql).not.toMatch(/\bDELETE\s+FROM\b/i);
+    expect(sql).not.toMatch(/\bALTER\s+TABLE\s+(?!cad_|%I)/i);
+  });
+});
+
+describe('migration 130 (Workforce Agent enrollment) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '130_workforce_agent_enrollment.sql';
+  it('runs once the ceiling is 130, with 127 and 128 still held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive: only new columns, a new table and its policies', () => {
+    const sql = readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+    expect(sql).not.toMatch(/\bDROP\s+(TABLE|COLUMN)\b/i);
+    expect(sql).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b/i);
+    for (const m of sql.matchAll(/ALTER\s+TABLE\s+(\w+)\s+(\w+(?:\s+\w+)?)/gi)) {
+      expect(['ADD COLUMN', 'ENABLE ROW']).toContain(m[2].toUpperCase());
+    }
+    expect(sql).toMatch(/CREATE POLICY tenant_isolation ON workforce_agent_enrollment_codes/);
   });
 });

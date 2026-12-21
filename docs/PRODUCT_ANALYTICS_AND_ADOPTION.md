@@ -1,7 +1,7 @@
 # EngineeringOS: Product Analytics and Adoption
 
 **Phase 7: Continuous Improvement, AI Optimization & Product Growth**
-Based on a direct read of `apps/api/src/common/interceptors/audit.interceptor.ts` and `apps/api/src/modules/ai/ai-usage.service.ts`. The platform already has two production, RLS-protected, company/project-scoped event tables (`audit_log`, `ai_usage_log`) that cover a good part of what's being asked for here. **The core design principle of this document: extend what exists and duplicate nothing.** No third-party analytics SaaS (PostHog, Mixpanel, Segment, Amplitude) is proposed. Everything here runs on the existing Postgres instance at no new recurring cost.
+Based on a direct read of `apps/api/src/common/interceptors/audit.interceptor.ts` and `apps/api/src/modules/ai-platform/usage/ai-usage.service.ts`. The platform already has two production, RLS-protected, company/project-scoped event tables (`audit_log`, `ai_usage_log`) that cover a good part of what's being asked for here. **The core design principle of this document: extend what exists and duplicate nothing.** No third-party analytics SaaS (PostHog, Mixpanel, Segment, Amplitude) is proposed. Everything here runs on the existing Postgres instance at no new recurring cost.
 
 ---
 

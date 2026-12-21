@@ -1,8 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { buildPasswordResetEmail } from './password-reset-email';
+import { buildInvitationEmail } from './invitation-email';
 
-// Small, single-purpose: real email delivery for password resets, via
+export interface EmailReceipt {
+  messageId: string;
+  accepted: string[];
+  rejected: string[];
+}
+
+// Small, single-purpose: real email delivery for password resets and
+// invitations, via
 // nodemailer's SMTP transport (already an installed dependency, never
 // previously used anywhere in this app). Deliberately throws on any
 // failure (not configured, can't connect, rejected send) rather than
@@ -45,46 +54,32 @@ export class EmailService {
   // Generic entry point, added for the notification engine's email channel
   // (NotificationEmailProcessor) so it isn't locked to password-reset
   // copy; sendPasswordResetEmail below is now just a canned call into this.
-  async send(to: string, subject: string, text: string, html: string): Promise<void> {
+  async send(to: string, subject: string, text: string, html: string, replyTo?: string): Promise<EmailReceipt> {
     if (!this.isConfigured()) {
       throw new Error('SMTP is not configured (SMTP_HOST/SMTP_USER/SMTP_PASSWORD/SMTP_FROM) -- cannot send email.');
     }
-    await this.getTransporter().sendMail({
+    const info = await this.getTransporter().sendMail({
       from: this.config.get<string>('email.smtpFrom'),
       to,
       subject,
       text,
       html,
+      ...(replyTo ? { replyTo } : {}),
     });
-    this.logger.log(`Email "${subject}" sent to ${to}`);
+    const accepted = (info.accepted ?? []).map(String);
+    const rejected = (info.rejected ?? []).map(String);
+    // The provider message id is what mail-tenant administrators need for a message trace.
+    this.logger.log(`Email "${subject}" sent to ${to} (messageId ${String(info.messageId)}, accepted ${accepted.length}, rejected ${rejected.length})`);
+    return { messageId: String(info.messageId ?? ''), accepted, rejected };
   }
 
-  async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
-    await this.send(
-      to,
-      'Reset your RealityCapture password',
-      `We received a request to reset your RealityCapture password. Follow this link to choose a new one (it expires in 1 hour):\n\n${resetLink}\n\nIf you didn't request this, you can safely ignore this email.`,
-      `
-        <p>We received a request to reset your RealityCapture password.</p>
-        <p><a href="${resetLink}">Click here to choose a new password</a> (this link expires in 1 hour).</p>
-        <p>If you didn't request this, you can safely ignore this email.</p>
-      `,
-    );
+  async sendPasswordResetEmail(to: string, resetLink: string): Promise<EmailReceipt> {
+    const { subject, text, html } = buildPasswordResetEmail(to, resetLink);
+    return this.send(to, subject, text, html);
   }
 
-  async sendInvitationEmail(to: string, acceptLink: string, personalMessage?: string): Promise<void> {
-    const note = personalMessage?.trim();
-    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    await this.send(
-      to,
-      'You have been invited to join RealityCapture',
-      `You have been invited to join a RealityCapture workspace.\n\n${note ? `Message from the sender: ${note}\n\n` : ''}Follow this link to set up your account (it expires in 7 days):\n\n${acceptLink}\n\nWhen you sign up, enter this email address. If you were not expecting this invitation, you can safely ignore this email.`,
-      `
-        <p>You have been invited to join a RealityCapture workspace.</p>
-        ${note ? `<p>Message from the sender: ${esc(note)}</p>` : ''}
-        <p><a href="${acceptLink}">Click here to set up your account</a> (this link expires in 7 days).</p>
-        <p>When you sign up, enter this email address. If you were not expecting this invitation, you can safely ignore this email.</p>
-      `,
-    );
+  async sendInvitationEmail(to: string, acceptLink: string, personalMessage?: string | null): Promise<EmailReceipt> {
+    const { subject, text, html } = buildInvitationEmail(to, acceptLink, personalMessage);
+    return this.send(to, subject, text, html);
   }
 }

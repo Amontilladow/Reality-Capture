@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { searchProjectPins, type ProjectPinResult } from '../../lib/drawings.api';
+import { searchProjectPins, type ProjectPinResult } from '../../lib/api/drawings.api';
 
 export function PinSearch({
   projectId,

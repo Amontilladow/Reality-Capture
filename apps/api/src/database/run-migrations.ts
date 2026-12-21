@@ -11,6 +11,7 @@ import postgres from 'postgres';
 import * as dotenv from 'dotenv';
 import { selectMigrations, APPROVED_MIGRATION_CEILING } from './migration-selection';
 import { purgePreLaunchFiles, s3FromEnv, TASK_NAME as PURGE_TASK_NAME } from './purge-pre-launch-files';
+import { buildPgSsl } from './pg-ssl';
 
 // __dirname is apps/api/src/database: two levels up is apps/api, where
 // .env.local/.env actually live. This was previously '../../../../' (four
@@ -41,17 +42,12 @@ async function runMigrations() {
     database: process.env.DB_NAME     ?? 'engineeringos',
     username: migratorUser,
     password: migratorPassword,
-    // Verify the server certificate; see database.module.ts's identical fix,
-    // including the checkServerIdentity override's own comment for why it's
-    // needed (Render's self-signed cert's CN doesn't match the "dpg-..."
-    // connection hostname).
-    ssl: process.env.DB_SSL === 'true'
-      ? {
-          rejectUnauthorized: true,
-          ca: process.env.DB_CA_CERT || undefined,
-          checkServerIdentity: () => undefined,
-        }
-      : false,
+    // Same TLS mode as the app pool; see pg-ssl.ts.
+    ssl: buildPgSsl({
+      ssl: process.env.DB_SSL,
+      mode: process.env.DB_SSL_MODE,
+      caCert: process.env.DB_CA_CERT,
+    }),
     max:      1,
   });
 

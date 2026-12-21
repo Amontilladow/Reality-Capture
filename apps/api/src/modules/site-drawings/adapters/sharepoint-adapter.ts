@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { AxiosError } from 'axios';
+import { HttpRequestError } from '../../../common/http/request-json';
 import { DatabaseService } from '../../../database/database.service';
 import { SharePointGraphClient } from './sharepoint-graph-client';
 import type { DiscoveredDrawing, DrawingSourceAdapter, SourceHealthCheck } from './drawing-source-adapter.interface';
@@ -271,13 +271,13 @@ export class SiteDrawingSharePointAdapter implements DrawingSourceAdapter {
   }
 
   private describeGraphError(err: unknown): string {
-    if (err instanceof AxiosError) {
-      const status = err.response?.status;
+    if (err instanceof HttpRequestError) {
+      const status = err.status;
       if (status === 401 || status === 403) {
         return 'SharePoint rejected this request -- the app registration may be missing Sites.Selected access to this site, or admin consent has not been granted.';
       }
       if (status === 404) return 'The configured SharePoint site or drive could not be found.';
-      return `SharePoint request failed (HTTP ${status ?? 'unknown'}).`;
+      return `SharePoint request failed (HTTP ${status}).`;
     }
     return err instanceof Error ? err.message : 'Unknown error contacting SharePoint.';
   }

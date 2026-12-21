@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole } from '@engineeringos/types';
+import type { IssueType, IssuePriority, IssueDiscipline, IssueCategory, ProjectRole, CompanyRole } from '@engineeringos/types';
 import { Modal } from '../ui/Modal';
 import { HelpLink } from '../help/HelpLink';
-import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/issues.api';
-import { uploadCapture } from '../../lib/captures.api';
+import { createIssue, updateIssue, addEvidenceCapture, type IssueDetailItem } from '../../lib/api/issues.api';
+import { uploadCapture } from '../../lib/api/captures.api';
 import type { CameraVector } from '../bim-viewer/BimViewer';
-import type { ProjectMember } from '../../lib/projects.api';
-import type { ProjectHierarchy } from '../../lib/projects.api';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 import {
   ISSUE_TYPES, ISSUE_TYPE_LABELS, ISSUE_PRIORITIES, PRIORITY_LABELS,
-  ISSUE_DISCIPLINES, DISCIPLINE_LABELS, ISSUE_CATEGORIES, CATEGORY_LABELS,
-  PROJECT_ROLE_LABELS,
-} from '../../lib/issue-constants';
-import { apiErrorMessage } from '../../lib/api';
+  ISSUE_DISCIPLINES, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORIES, ISSUE_CATEGORY_LABELS,
+  PROJECT_ROLE_LABELS, COMPANY_ROLE_LABELS, deadlineFromDateInput, deadlineInputValue,
+} from '../../lib/constants/issue-constants';
+import { apiErrorMessage } from '../../lib/api/client';
+import { useToastStore } from '../../store/toast.store';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { invalidateIssue, invalidateProjectIssues } from '../../lib/issue-queries';
 
 export function IssueFormModal({
   open,
@@ -88,7 +90,7 @@ export function IssueFormModal({
       levelId: issue?.levelId ?? '',
       locationId: issue?.locationId ?? '',
     });
-    setDeadline((issue?.deadline ?? d?.deadline)?.slice(0, 10) ?? '');
+    setDeadline(deadlineInputValue(issue?.deadline ?? d?.deadline));
     setError('');
     setPhotos((prev) => {
       prev.forEach((p) => URL.revokeObjectURL(p.previewUrl));
@@ -103,7 +105,7 @@ export function IssueFormModal({
       if (!title.trim()) throw new Error('Title is required.');
       if (!discipline) throw new Error('Discipline is required.');
       if (!deadline) throw new Error('Deadline is required.');
-      const deadlineIso = new Date(deadline).toISOString();
+      const deadlineIso = deadlineFromDateInput(deadline);
       if (isEdit && issue) {
         return updateIssue(projectId, issue.id, {
           title: title.trim(),
@@ -145,25 +147,35 @@ export function IssueFormModal({
       // the Captures tab), then link it to the new issue as evidence;
       // sequential, not parallel, so uploadProgress reflects real completion
       // and one failed upload doesn't race the others.
+      // The issue already exists at this point, so a failed photo must not look like a failed save (a retry
+      // would create a duplicate). Report it and let the form close; photos can be attached from the issue.
       if (photos.length > 0) {
         setUploadProgress({ done: 0, total: photos.length });
-        for (const { file } of photos) {
-          const capture = await uploadCapture(projectId, file, {
-            captureType: 'photo_standard',
-            locationId: place.locationId || undefined,
-            title: `Evidence: ${title.trim()}`,
-          });
-          await addEvidenceCapture(projectId, created.id, capture.id);
-          setUploadProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+        let attached = 0;
+        try {
+          for (const { file } of photos) {
+            const capture = await uploadCapture(projectId, file, {
+              captureType: 'photo_standard',
+              locationId: place.locationId || undefined,
+              title: `Evidence: ${title.trim()}`,
+            });
+            await addEvidenceCapture(projectId, created.id, capture.id);
+            attached += 1;
+            setUploadProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+          }
+        } catch (err) {
+          useToastStore.getState().show(
+            `Issue saved, but ${photos.length - attached} of ${photos.length} photo(s) could not be attached: ${apiErrorMessage(err)} Open the issue to add them.`,
+            'danger',
+          );
         }
       }
 
       return created;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['issue-summary', projectId] });
-      if (isEdit && issue) queryClient.invalidateQueries({ queryKey: ['issue', projectId, issue.id] });
+      if (isEdit && issue) invalidateIssue(queryClient, projectId, issue.id);
+      else invalidateProjectIssues(queryClient, projectId);
       if (photos.length > 0) queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
       onClose();
     },
@@ -228,7 +240,7 @@ export function IssueFormModal({
               <option value="">Unassigned</option>
               {members.map((m) => {
                 const name = [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
-                const roleLabel = PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? m.role;
+                const roleLabel = PROJECT_ROLE_LABELS[m.role as ProjectRole] ?? COMPANY_ROLE_LABELS[m.role as CompanyRole] ?? m.role;
                 return (
                   <option key={m.userId} value={m.userId}>{name} ({roleLabel})</option>
                 );
@@ -252,7 +264,7 @@ export function IssueFormModal({
             >
               <option value="" disabled>Select discipline…</option>
               {ISSUE_DISCIPLINES.map((d) => (
-                <option key={d} value={d}>{DISCIPLINE_LABELS[d]}</option>
+                <option key={d} value={d}>{ISSUE_DISCIPLINE_LABELS[d]}</option>
               ))}
             </Listbox>
           </div>
@@ -266,7 +278,7 @@ export function IssueFormModal({
             >
               <option value="">None</option>
               {ISSUE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>
+                <option key={c} value={c}>{ISSUE_CATEGORY_LABELS[c]}</option>
               ))}
             </Listbox>
           </div>

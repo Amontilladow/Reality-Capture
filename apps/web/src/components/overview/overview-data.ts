@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getProjectActivity } from '../../lib/audit.api';
+import { getProjectActivity } from '../../lib/api/audit.api';
 import { groupActivity } from '../../lib/activity-feed';
 import type { ProjectBriefing } from './useProjectBriefing';
 

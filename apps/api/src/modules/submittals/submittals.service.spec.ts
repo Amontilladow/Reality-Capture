@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { SubmittalsService } from './submittals.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 
 function makeService(responder: (text: string, values: unknown[]) => unknown[] | undefined) {
   const calls: Array<{ text: string; values: unknown[] }> = [];
@@ -16,7 +17,7 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
   }));
   const db = { query, withTenant, paginate };
   const notifications = { create: jest.fn() };
-  const svc = new SubmittalsService(db as unknown as DatabaseService, notifications as unknown as NotificationsService);
+  const svc = new SubmittalsService(db as unknown as DatabaseService, notifications as unknown as NotificationsService, RiskEntitySync.disabled);
   return { svc, calls };
 }
 

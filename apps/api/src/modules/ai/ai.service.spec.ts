@@ -1,10 +1,11 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { AiService, AssistantQuotaExceededError } from './ai.service';
 import { DomainGuardService } from './domain-guard.service';
-import type { AiUsageService } from './ai-usage.service';
+import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 import type { AiToolsService } from './ai-tools.service';
-import type { ProviderFactory } from './providers/provider.factory';
+import type { ProviderFactory } from '../ai-platform/providers/provider.factory';
 import type { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import type { SiteRoleService } from '../../common/authorization/site-role.service';
 
@@ -27,6 +28,7 @@ function makeService(opts: {
         : { allowed: true, dailyUsed: 1, dailyLimit: 30 },
     ),
     getRemaining: jest.fn().mockResolvedValue({ dailyUsed: 1, dailyLimit: 30 }),
+    release: jest.fn().mockResolvedValue(undefined),
     log: jest.fn(),
   };
 
@@ -70,7 +72,7 @@ function makeService(opts: {
   };
   const providerFactory = { getProvider: jest.fn().mockReturnValue(provider) };
 
-  const aiConnections = { getProviderForUser: jest.fn().mockResolvedValue(null) };
+  const aiConnections = { getProviderForUser: jest.fn().mockResolvedValue(null), recordFailure: jest.fn().mockResolvedValue(undefined) };
   const siteRole = { isRestricted: jest.fn().mockResolvedValue(opts.siteRoleRestricted ?? false) };
 
   const config = { get: jest.fn().mockReturnValue(6) };
@@ -84,7 +86,7 @@ function makeService(opts: {
     siteRole as unknown as SiteRoleService,
     config as unknown as ConfigService,
   );
-  return { svc, usage, tools, provider, aiConnections, siteRole };
+  return { svc, usage, tools, provider, aiConnections, siteRole, providerFactory };
 }
 
 describe('AiService.ask', () => {
@@ -268,9 +270,9 @@ describe('AiService — weak domain-guard matches get a second opinion', () => {
     const { svc, provider } = makeService();
     provider.classifyRequest.mockResolvedValue({ inDomain: true });
 
-    const result = await svc.ask(user, 'project-1', { question: 'What building is this drawing for?' });
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
 
-    expect(provider.classifyRequest).toHaveBeenCalledWith('What building is this drawing for?');
+    expect(provider.classifyRequest).toHaveBeenCalledWith('What building is this for?');
     expect(result.blocked).toBeUndefined();
     expect(provider.generateResponse).toHaveBeenCalledTimes(1);
   });
@@ -279,12 +281,33 @@ describe('AiService — weak domain-guard matches get a second opinion', () => {
     const { svc, provider, usage } = makeService();
     provider.classifyRequest.mockResolvedValue({ inDomain: false, reason: 'classification_unavailable' });
 
-    const result = await svc.ask(user, 'project-1', { question: 'What building is this drawing for?' });
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
 
     expect(result.blocked).toBe(true);
     expect(provider.generateResponse).not.toHaveBeenCalled();
     expect(usage.checkAndReserve).not.toHaveBeenCalled(); // never reaches quota: blocked before it
     expect(usage.log).toHaveBeenCalledWith(expect.objectContaining({ status: 'blocked', blockReason: 'weak_match_failed_classification' }));
+  });
+
+  it('falls back to the user\'s own connected provider when the platform provider is not configured', async () => {
+    const { svc, aiConnections, providerFactory, provider } = makeService();
+    providerFactory.getProvider.mockImplementation(() => { throw new Error('CUSTOM_OPENAI_API_KEY is not set.'); });
+    const byo = { ...provider, classifyRequest: jest.fn().mockResolvedValue({ inDomain: true }) };
+    aiConnections.getProviderForUser.mockResolvedValue(byo);
+
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
+
+    expect(byo.classifyRequest).toHaveBeenCalledWith('What building is this for?');
+    expect(result.blocked).toBeUndefined();
+  });
+
+  it('still blocks when the platform provider is unavailable and the user has no connected provider', async () => {
+    const { svc, providerFactory } = makeService();
+    providerFactory.getProvider.mockImplementation(() => { throw new Error('CUSTOM_OPENAI_API_KEY is not set.'); });
+
+    const result = await svc.ask(user, 'project-1', { question: 'What building is this for?' });
+
+    expect(result.blocked).toBe(true);
   });
 
   it('fails closed (blocks) when classifyRequest() itself errors, rather than letting the question through', async () => {
@@ -532,5 +555,40 @@ describe('AiService document search', () => {
     const question = 'Which RFI documents mention the facade glazing spec?';
     await svc.ask(user, 'project-1', { question });
     expect(tools.searchProjectDocuments).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'project-1' }), question);
+  });
+});
+
+// User test 19 Dec 2026: the saved Anthropic key ran out of credit; the
+// assistant said only "temporarily unavailable", the failed request still
+// counted against today's limit, and Settings kept saying "Connected".
+describe('AiService: provider out of credit', () => {
+  const creditError = new Error('400 {"type":"error","error":{"message":"Your credit balance is too low to access the Anthropic API."}}');
+
+  it('BYO key out of credit: says where to top it up and marks the connection as failing', async () => {
+    const { svc, aiConnections } = makeService();
+    const byoProvider = {
+      generateResponse: jest.fn().mockRejectedValue(creditError),
+      streamResponse: jest.fn().mockImplementation(async function* () { throw creditError; }),
+      selectTools: jest.fn().mockResolvedValue({ toolCalls: [], failed: true }),
+      getModelInfo: jest.fn().mockReturnValue({ provider: 'anthropic', model: 'claude-sonnet-4-6' }),
+    };
+    aiConnections.getProviderForUser.mockResolvedValue(byoProvider);
+
+    const err = await svc.ask(user, 'project-1', { question: 'Summarize the current project.' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ServiceUnavailableException);
+    const body = (err as ServiceUnavailableException).getResponse() as { code: string; message: string };
+    expect(body.code).toBe('AI_CREDIT_EXHAUSTED');
+    expect(body.message).toContain('console.anthropic.com');
+    expect(aiConnections.recordFailure).toHaveBeenCalledWith(user.companyId, user.id, body.message);
+  });
+
+  it('platform key failing: the reserved request is given back', async () => {
+    const { svc, provider, usage } = makeService();
+    provider.generateResponse.mockRejectedValue(creditError);
+    provider.streamResponse.mockImplementation(async function* () { throw creditError; });
+
+    await expect(svc.ask(user, 'project-1', { question: 'Summarize the current project.' })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(usage.checkAndReserve).toHaveBeenCalled();
+    expect(usage.release).toHaveBeenCalledWith(user.id);
   });
 });

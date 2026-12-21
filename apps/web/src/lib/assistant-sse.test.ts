@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSseParser } from './assistant.api';
+import { createSseParser } from './api/assistant.api';
 
 describe('createSseParser', () => {
   it('parses complete frames with their event names', () => {

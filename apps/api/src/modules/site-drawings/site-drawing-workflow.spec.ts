@@ -2,8 +2,8 @@ import { isValidForSiteUse, isConfirmedCurrent, needsApprovalWarning, fallbackMa
 import { SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 
 describe('isValidForSiteUse', () => {
-  it('is true only for APPROVED and APPROVED_FOR_CONSTRUCTION', () => {
-    const valid: SiteDrawingWorkflowStatus[] = ['APPROVED', 'APPROVED_FOR_CONSTRUCTION'];
+  it('is true only for APPROVED, APPROVED_WITH_COMMENTS and APPROVED_FOR_CONSTRUCTION', () => {
+    const valid: SiteDrawingWorkflowStatus[] = ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'];
     for (const status of SITE_DRAWING_WORKFLOW_STATUSES) {
       expect(isValidForSiteUse(status)).toBe(valid.includes(status));
     }
@@ -12,6 +12,11 @@ describe('isValidForSiteUse', () => {
   it('acceptance test 4: an Under Review or Rejected revision is never valid for site use', () => {
     expect(isValidForSiteUse('UNDER_REVIEW')).toBe(false);
     expect(isValidForSiteUse('REJECTED')).toBe(false);
+  });
+
+  it('Code B is valid for site use; Code C is not', () => {
+    expect(isValidForSiteUse('APPROVED_WITH_COMMENTS')).toBe(true);
+    expect(isValidForSiteUse('REVISE_RESUBMIT')).toBe(false);
   });
 
   it('treats an unmapped/unknown status as not valid for site use, never as a silent pass', () => {
@@ -87,5 +92,13 @@ describe('fallbackMapSourceStatus', () => {
     expect(fallbackMapSourceStatus(undefined)).toBe('UNKNOWN');
     expect(fallbackMapSourceStatus('')).toBe('UNKNOWN');
     expect(fallbackMapSourceStatus('Draft v3 - client copy')).toBe('UNKNOWN');
+  });
+});
+
+describe('review code fallback mapping', () => {
+  it('maps source wording to the new codes', () => {
+    expect(fallbackMapSourceStatus('Revise & Resubmit')).toBe('REVISE_RESUBMIT');
+    expect(fallbackMapSourceStatus('Approved with comments')).toBe('APPROVED_WITH_COMMENTS');
+    expect(fallbackMapSourceStatus('Approved as noted')).toBe('APPROVED_WITH_COMMENTS');
   });
 });

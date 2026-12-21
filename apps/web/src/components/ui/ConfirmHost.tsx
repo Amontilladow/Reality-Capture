@@ -1,7 +1,7 @@
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useConfirmStore, describe } from '../../store/confirm.store';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 import { AnimatedIcon } from './AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import aAlert from 'react-useanimations/lib/alertCircle';
@@ -38,14 +38,14 @@ function ConfirmDialog({ id, request, onSettle }: { id: number; request: Paramet
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={d.body ? bodyId : undefined}
-        className="dialog-in relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl p-6"
+        className="dialog-in relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border border-ink-100/10 bg-base-800 text-ink-100 shadow-xl p-6"
       >
         <div className="flex items-start gap-4">
           <span className={`w-12 h-12 shrink-0 rounded-xl grid place-items-center ${danger ? 'bg-danger/15 text-danger' : 'bg-ink-100/10 text-ink-100'}`}>
             <AnimatedIcon animation={danger ? aTrash : request.alert ? aAlert : aHelp} size={24} interaction="loop" autoplay loop={false} />
           </span>
           <div className="min-w-0 flex-1 pt-2">
-            <h2 id={titleId} className="text-base font-semibold text-ink-100 break-words">{d.title}</h2>
+            <h2 id={titleId} className="text-base font-bold text-ink-100 break-words">{d.title}</h2>
             {d.body && <p id={bodyId} className="mt-2 text-sm text-ink-300 break-words">{d.body}</p>}
           </div>
         </div>

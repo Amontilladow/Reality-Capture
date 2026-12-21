@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 
 from m4adm import cli
 from m4adm.adapters import DWGConverter
-from m4adm.fixtures import arch_floor
 from m4adm.rules import rules_dir
+from m4adm.testing.synthetic import arch_floor
 from m4adm.ui import create_app
 
 FULL = {"zone_name": "synth zone", "sector_number": "se01_01", "plot_number": "c1", "building_number": "1",

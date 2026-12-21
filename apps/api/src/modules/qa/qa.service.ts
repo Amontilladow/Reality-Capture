@@ -1,6 +1,6 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateQaInspectionDto } from './dto/create-qa-inspection.dto';
 import type { UpdateQaInspectionDto } from './dto/update-qa-inspection.dto';
 import { getOrgCategory, type PaginationQuery, type CompanyRole } from '@engineeringos/types';
@@ -9,37 +9,12 @@ const OUTCOMES = new Set(['passed', 'passed_with_exceptions', 'failed']);
 
 @Injectable()
 export class QaService {
-  private readonly logger = new Logger(QaService.name);
 
   constructor(
     private readonly db: DatabaseService,
-    // @Optional(): same rationale as RfisService's own optional RiskService
-    // (keeps existing qa.service.spec.ts call sites, built before this
-    // dependency existed, constructing this service unchanged). This
-    // module never had a create/update-side risk trigger either -- an
-    // inspection only ever entered the risk graph via the full-project
-    // recalculation -- so this is solely for cleanup on delete() below.
-    @Optional() private readonly risk?: RiskService,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
-  // The removal half of the event-driven risk pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted inspection's risk, signals and graph
-  // edges don't linger forever, including through a full Risk
-  // Intelligence "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, inspectionId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'qa_inspection', inspectionId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for inspection ${inspectionId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
   private async generateInspectionNumber(companyId: string, projectId: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -52,7 +27,7 @@ export class QaService {
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateQaInspectionDto) {
     const inspectionNumber = await this.generateInspectionNumber(companyId, projectId);
-    const [inspection] = await this.db.query`
+    const [inspection] = await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO qa_inspections (
         company_id, project_id, inspection_number, title, inspection_type, location,
         checklist, assigned_to, inspection_date, status, created_by
@@ -61,7 +36,7 @@ export class QaService {
         ${dto.location ?? null}, ${dto.checklist}, ${dto.assignedTo ?? null},
         ${dto.inspectionDate ?? null}, 'scheduled', ${userId}
       )
-      RETURNING *`;
+      RETURNING *`);
     return inspection;
   }
 
@@ -120,7 +95,7 @@ export class QaService {
     }
     const isCompleting = Boolean(dto.status && OUTCOMES.has(dto.status) && existing.status !== dto.status);
 
-    const [updated] = await this.db.query`
+    const [updated] = await this.db.withTenant(companyId, (sql) => sql`
       UPDATE qa_inspections SET
         title            = COALESCE(${dto.title ?? null}, title),
         inspection_type  = COALESCE(${dto.inspectionType ?? null}, inspection_type),
@@ -135,20 +110,16 @@ export class QaService {
         updated_at       = NOW()
       WHERE id = ${inspectionId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
-    `;
+    `);
     return updated;
   }
 
-  // withTenant required: qa_inspections carries the tenant_isolation RLS
-  // policy (migration 053) and FORCES it, so a plain this.db.query() DELETE
-  // sets no app.current_company_id and silently matches 0 rows -- reporting
-  // success while the row stays in the DB forever.
   async delete(companyId: string, projectId: string, inspectionId: string) {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM qa_inspections WHERE id = ${inspectionId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`Inspection ${inspectionId} not found.`);
-    await this.triggerRiskRemoval(companyId, inspectionId);
+    await this.riskSync.remove(companyId, 'qa_inspection', inspectionId);
     return { message: 'Inspection deleted.' };
   }
 
@@ -156,7 +127,7 @@ export class QaService {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM qa_inspections WHERE id = ANY(${inspectionIds}::uuid[]) AND project_id = ${projectId} AND company_id = ${companyId}
     `);
-    await Promise.all(inspectionIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(inspectionIds.map(id => this.riskSync.remove(companyId, 'qa_inspection', id)));
     return { deleted: result.count, failed: inspectionIds.length - result.count };
   }
 

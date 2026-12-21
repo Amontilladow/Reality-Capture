@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ProjectHierarchy } from '../../lib/projects.api';
-import { createBuilding, createLevel, createLocation } from '../../lib/projects.api';
-import { apiErrorMessage } from '../../lib/api';
+import type { ProjectHierarchy } from '../../lib/api/projects.api';
+import { createBuilding, createLevel, createLocation } from '../../lib/api/projects.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 export interface HierarchySelection {
   buildingId: string;
@@ -28,7 +29,7 @@ export function BuildingLevelRoomPicker({
   const level = building?.levels?.find((l) => l.id === value.levelId);
 
   function invalidateHierarchy() {
-    return queryClient.invalidateQueries({ queryKey: ['hierarchy', projectId] });
+    return queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) });
   }
 
   const createBuildingMutation = useMutation({
@@ -57,7 +58,7 @@ export function BuildingLevelRoomPicker({
   });
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <PickOrCreate
         label="Building"
         placeholder="Unassigned"

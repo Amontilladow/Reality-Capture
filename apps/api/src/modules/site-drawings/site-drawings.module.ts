@@ -1,24 +1,37 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
 import { BullModule } from '@nestjs/bull';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingsController } from './site-drawings.controller';
-import { SiteDrawingSyncService } from './site-drawing-sync.service';
-import { SiteDrawingImportService } from './site-drawing-import.service';
-import { SiteDrawingImportController } from './site-drawing-import.controller';
-import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
-import { SharePointIntegrationService } from './sharepoint-integration.service';
-import { SharePointIntegrationController } from './sharepoint-integration.controller';
+import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
+import { SiteDrawingImportService } from './import/site-drawing-import.service';
+import { SiteDrawingImportController } from './import/site-drawing-import.controller';
+import { SiteDrawingImportProcessor } from './import/site-drawing-import.processor';
+import { SharePointIntegrationService } from './sharepoint/sharepoint-integration.service';
+import { SharePointIntegrationController } from './sharepoint/sharepoint-integration.controller';
 import { SiteDrawingLocalAdapter } from './adapters/local-adapter';
 import { SiteDrawingSharePointAdapter } from './adapters/sharepoint-adapter';
 import { SharePointGraphClient } from './adapters/sharepoint-graph-client';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
-import { AiClientModule } from '../ai-client/ai-client.module';
+import { RevisionConflictsService } from './revision-conflicts/revision-conflicts.service';
+import { RevisionConflictsController } from './revision-conflicts/revision-conflicts.controller';
+import { SiteDrawingPackagesController } from './packages/site-drawing-packages.controller';
+import { SiteDrawingPackagesService } from './packages/site-drawing-packages.service';
+import { SafeBulkStatusController } from './bulk-status/bulk-status.controller';
+import { SafeBulkStatusService } from './bulk-status/bulk-status.service';
+import { AiClientModule } from '../ai-platform/ai-service-client/ai-client.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { DRAWING_EVENTS_QUEUE } from './notifications/drawing-events.constants';
+import { DrawingChangeNotificationService } from './notifications/drawing-change-notification.service';
+import { DrawingChangeEventsProcessor } from './notifications/drawing-change-events.processor';
+import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
+import { DrawingEventsAdminController } from './notifications/drawing-events-admin.controller';
 
+// Scope: the revisioned drawing register at /projects/:projectId/site-drawings:
+// revisions, workflow status, SharePoint sync and bulk import. The PDF plans
+// used as viewer backgrounds for captures and pins are the sibling drawings
+// module.
 @Module({
   imports: [
-    HttpModule,
     AiClientModule,
     NotificationsModule,
     BullModule.registerQueue({
@@ -28,6 +41,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
         backoff: { type: 'exponential', delay: 10000 },
       },
     }),
+    // Drawing change outbox flush/sweep queue. The WhatsApp delivery queue it
+    // fans out to comes from NotificationsModule, with its retry options.
+    BullModule.registerQueue({ name: DRAWING_EVENTS_QUEUE }),
   ],
   // SiteDrawingImportController's routes are nested UNDER SiteDrawingsController's
   // own path ('projects/:projectId/site-drawings/import-batches' vs.
@@ -41,11 +57,12 @@ import { NotificationsModule } from '../notifications/notifications.module';
   // 500ing with `invalid input syntax for type uuid: "import-batches"`,
   // which is exactly SiteDrawingsController's :id handler choking on a
   // non-UUID "id".
-  controllers: [SiteDrawingImportController, SharePointIntegrationController, SiteDrawingsController],
+  controllers: [SiteDrawingPackagesController, SafeBulkStatusController, SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController],
   providers: [
     SiteDrawingsService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
     SharePointIntegrationService, SiteDrawingLocalAdapter, SiteDrawingSharePointAdapter,
-    SharePointGraphClient, SiteDrawingAdapterRegistry,
+    SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService, SiteDrawingPackagesService, SafeBulkStatusService,
+    DrawingChangeNotificationService, DrawingChangeEventsProcessor, DrawingEventDispatchTrigger,
   ],
   exports: [SiteDrawingsService],
 })

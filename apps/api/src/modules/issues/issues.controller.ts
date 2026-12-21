@@ -1,14 +1,17 @@
 import {
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Res, StreamableFile,
+  Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Res, StreamableFile, BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { IssuesService } from './issues.service';
+import { IssueExportService } from './issue-export.service';
 import { CreateIssueDto } from './dto/create-issue.dto';
 import { UpdateIssueDto } from './dto/update-issue.dto';
 import { AddActivityDto } from './dto/add-activity.dto';
 import { AddCaptureToIssueDto } from './dto/add-capture-to-issue.dto';
 import { ForwardIssueDto } from './dto/forward-issue.dto';
+import { SubmitCorrectiveActionDto } from './dto/submit-corrective-action.dto';
+import { VerifyIssueDto } from './dto/verify-issue.dto';
 import { ForceStatusDto } from './dto/force-status.dto';
 import { BulkCloseIssuesDto } from './dto/bulk-close-issues.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
@@ -28,7 +31,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('projects/:projectId/issues')
 export class IssuesController {
-  constructor(private readonly svc: IssuesService) {}
+  constructor(private readonly svc: IssuesService, private readonly exports: IssueExportService) {}
 
   // Previously ungated: the owner's org-category matrix scopes issue
   // creation to Construction Team/Engineering Team/QAQC Team/Subcontractor
@@ -39,13 +42,13 @@ export class IssuesController {
   @RequireCategoryAction('issues_snags', 'create')
   @ApiOperation({ summary: 'Create a new issue' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateIssueDto) {
-    return { data: await this.svc.create(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.create(u.companyId, pid, u.id, dto));
   }
 
   @Post('screenshot-upload-url')
   @ApiOperation({ summary: 'Get a presigned URL for uploading a BIM-viewer view-state screenshot, before creating an issue' })
   async getScreenshotUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getScreenshotUploadUrl(u.companyId, pid), error: null };
+    return ok(await this.svc.getScreenshotUploadUrl(u.companyId, pid));
   }
 
   @Get()
@@ -53,16 +56,24 @@ export class IssuesController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { status?: string; priority?: string; overdue?: boolean; myIssues?: boolean },
+    @Query() query: PaginationQuery & { status?: string; priority?: string; overdue?: boolean; myIssues?: boolean; openOnly?: boolean },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, { ...query, userId: u.id });
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')
   @ApiOperation({ summary: 'Get issue count summary by status and priority' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getSummary(u.companyId, pid), error: null };
+    return ok(await this.svc.getSummary(u.companyId, pid));
+  }
+
+  // Declared before ':id' (like 'summary') so the router doesn't read it as an id.
+  @Get('dashboard')
+  @Roles('engineering_manager')
+  @ApiOperation({ summary: 'Manager dashboard: status and priority counts and per-person figures over every issue in the project' })
+  async getDashboard(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    return ok(await this.svc.getDashboard(u.companyId, pid));
   }
 
   // ── Bulk close (ticket 2b) ──────────────────────────────────────────────
@@ -71,7 +82,7 @@ export class IssuesController {
   @Post('bulk-close')
   @ApiOperation({ summary: 'Close multiple issues at once (only ones the caller created, unless admin)' })
   async bulkClose(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkCloseIssuesDto) {
-    return { data: await this.svc.bulkClose(u.companyId, pid, u.id, u.companyRole, dto), error: null };
+    return ok(await this.svc.bulkClose(u.companyId, pid, u.id, u.companyRole, dto));
   }
 
   // ── Bulk export; a ZIP of each selected issue's own PDF/XLS, same
@@ -85,7 +96,7 @@ export class IssuesController {
     @Body() dto: BulkExportIssuesDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateBulkPdf(u.companyId, pid, dto.issueIds);
+    const { buffer, filename } = await this.exports.generateBulkPdf(u.companyId, pid, dto.issueIds);
     res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -98,7 +109,7 @@ export class IssuesController {
     @Body() dto: BulkExportIssuesDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateBulkXls(u.companyId, pid, dto.issueIds);
+    const { buffer, filename } = await this.exports.generateBulkXls(u.companyId, pid, dto.issueIds);
     res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -108,33 +119,37 @@ export class IssuesController {
   @ApiOperation({ summary: 'List sent reminders, most recent first' })
   async listReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query() query: PaginationQuery) {
     const result = await this.svc.listReminders(u.companyId, pid, query);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Post('reminders/broadcast')
   @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: 'Send a reminder to every open issue in the project' })
   async broadcastReminder(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BroadcastReminderDto) {
-    return { data: await this.svc.broadcastReminder(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.broadcastReminder(u.companyId, pid, u.id, dto));
   }
 
   @Post('reminders/user')
   @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: "Send a reminder for one user's open issues" })
   async userReminder(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: UserReminderDto) {
-    return { data: await this.svc.userReminder(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.userReminder(u.companyId, pid, u.id, dto));
   }
 
   @Post('warn-user')
   @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: "Log a manual warning against one user's overdue issues" })
   async warnUser(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: WarnUserDto) {
-    return { data: await this.svc.warnUser(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.warnUser(u.companyId, pid, u.id, dto));
   }
 
   @Get(':id')
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id, u.id), error: null };
+    // Opening the detail as the current assignee moves the issue to UNDER REVIEW (once). Lists never reach this route.
+    await this.svc.markOpenedByAssignee(u.companyId, pid, id, u.id).catch(() => false);
+    const issue = await this.svc.findOne(u.companyId, pid, id, u.id);
+    const actions = await this.svc.getViewerActions(u.companyId, pid, issue as never, u.id, u.companyRole);
+    return ok({ ...issue, viewerActions: actions });
   }
 
   // The one binary-response pair in this controller; same StreamableFile +
@@ -147,7 +162,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generatePdf(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generatePdf(u.companyId, pid, id);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -160,7 +175,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.svc.generateXls(u.companyId, pid, id);
+    const { buffer, filename } = await this.exports.generateXls(u.companyId, pid, id);
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -171,7 +186,7 @@ export class IssuesController {
   @Patch(':id')
   @RequireCategoryAction('issues_snags', 'edit', 'manage_issues')
   async update(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateIssueDto) {
-    return { data: await this.svc.update(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.update(u.companyId, pid, id, u.id, dto));
   }
 
   // ── Close ─────────────────────────────────────────────────────────────────
@@ -184,30 +199,35 @@ export class IssuesController {
   @Post(':id/close')
   @ApiOperation({ summary: 'Close an issue -- requires at least one evidence capture and a permitted approver role (company admin or engineering manager)' })
   async close(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.close(u.companyId, pid, id, u.id, u.companyRole), error: null };
+    return ok(await this.svc.close(u.companyId, pid, id, u.id, u.companyRole));
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.delete(u.companyId, pid, id, u.id, u.companyRole), error: null };
+    return ok(await this.svc.delete(u.companyId, pid, id, u.id, u.companyRole));
   }
 
   @Post('bulk-delete')
   @HttpCode(HttpStatus.OK)
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids, u.id, u.companyRole), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids, u.id, u.companyRole));
   }
 
   @Get(':id/activities')
   async getActivities(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getActivities(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getActivities(u.companyId, pid, id));
   }
 
   @Post(':id/activities')
   @ApiOperation({ summary: 'Add a comment or activity to an issue' })
   async addActivity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: AddActivityDto) {
-    return { data: await this.svc.addActivity(u.companyId, pid, id, u.id, dto), error: null };
+    // The history is an audit trail: clients may only add comments and evidence notes. Status, forward, assignment,
+    // verification and close entries are written by the workflow endpoints themselves.
+    if (!['comment', 'capture_added'].includes(dto.activityType)) {
+      throw new BadRequestException({ code: 'ACTIVITY_TYPE_NOT_ALLOWED', message: 'Only comments can be added by hand; workflow entries are recorded automatically.' });
+    }
+    return ok(await this.svc.addActivity(u.companyId, pid, id, u.id, dto));
   }
 
   @Post(':id/captures')
@@ -218,13 +238,13 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() body: AddCaptureToIssueDto,
   ) {
-    return { data: await this.svc.addCapture(u.companyId, pid, id, u.id, body.captureId, body.isPrimary, body.caption), error: null };
+    return ok(await this.svc.addCapture(u.companyId, pid, id, u.id, body.captureId, body.isPrimary, body.caption));
   }
 
   @Get(':id/evidence')
   @ApiOperation({ summary: 'List the evidence captures attached to this issue (F5 close-out requires at least one)' })
   async getEvidence(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getEvidence(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getEvidence(u.companyId, pid, id));
   }
 
   // ── Forward (ticket 2b) ──────────────────────────────────────────────────
@@ -236,7 +256,20 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() dto: ForwardIssueDto,
   ) {
-    return { data: await this.svc.forward(u.companyId, pid, id, u.id, u.companyRole, dto), error: null };
+    return ok(await this.svc.forward(u.companyId, pid, id, u.id, u.companyRole, dto));
+  }
+
+  // ── Corrective action + verification (the closure loop) ─────────────────
+  @Post(':id/submit-corrective-action')
+  @ApiOperation({ summary: 'The assignee submits the corrective action; the issue becomes PENDING VERIFICATION' })
+  async submitCorrectiveAction(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: SubmitCorrectiveActionDto) {
+    return ok(await this.svc.submitCorrectiveAction(u.companyId, pid, id, u.id, u.companyRole, dto));
+  }
+
+  @Post(':id/verify')
+  @ApiOperation({ summary: 'Original creator only: RESOLVE (accept) or REOPEN (reject, comment required)' })
+  async verify(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: VerifyIssueDto) {
+    return ok(await this.svc.verify(u.companyId, pid, id, u.id, dto));
   }
 
   // ── Scheduled reminders ──────────────────────────────────────────────────
@@ -251,13 +284,13 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() dto: ScheduleIssueReminderDto,
   ) {
-    return { data: await this.svc.scheduleReminder(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.scheduleReminder(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/scheduled-reminders')
   @ApiOperation({ summary: 'List this issue\'s pending (not yet fired) scheduled reminders' })
   async listPendingReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.listPendingReminders(u.companyId, pid, id), error: null };
+    return ok(await this.svc.listPendingReminders(u.companyId, pid, id));
   }
 
   @Delete(':id/scheduled-reminders/:reminderId')
@@ -269,7 +302,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Param('reminderId') reminderId: string,
   ) {
-    return { data: await this.svc.cancelScheduledReminder(u.companyId, pid, id, reminderId), error: null };
+    return ok(await this.svc.cancelScheduledReminder(u.companyId, pid, id, reminderId));
   }
 
   // ── Admin force-status (ticket 2b) ───────────────────────────────────────
@@ -282,7 +315,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() dto: ForceStatusDto,
   ) {
-    return { data: await this.svc.forceStatus(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.forceStatus(u.companyId, pid, id, u.id, dto));
   }
 
   // ── Attachments (ticket 2b) ───────────────────────────────────────────────
@@ -295,7 +328,7 @@ export class IssuesController {
     @Param('projectId') pid: string,
     @Body() dto: IssueAttachmentUploadUrlDto,
   ) {
-    return { data: await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto), error: null };
+    return ok(await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto));
   }
 
   @Post(':id/attachments')
@@ -306,7 +339,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() dto: AddIssueAttachmentDto,
   ) {
-    return { data: await this.svc.addAttachment(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addAttachment(u.companyId, pid, id, u.id, dto));
   }
 }
 
@@ -321,7 +354,7 @@ export class ElementIssuesController {
   @Get(':elementId/issues')
   @ApiOperation({ summary: 'Get all open issues for a BIM element' })
   async getByElement(@CurrentUser() u: AuthenticatedUser, @Param('elementId') eid: string) {
-    return { data: await this.svc.getByElement(u.companyId, eid), error: null };
+    return ok(await this.svc.getByElement(u.companyId, eid));
   }
 }
 
@@ -329,6 +362,8 @@ export class ElementIssuesController {
 // resourceType/resourceId (no projectId), so this is what resolves a
 // notification into a real "/projects/:projectId/issues" link.
 import { Controller as Ctrl3 } from '@nestjs/common';
+import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 @ApiTags('issues')
 @ApiBearerAuth()
 @Ctrl3('issues')
@@ -338,6 +373,6 @@ export class IssueLookupController {
   @Get(':id')
   @ApiOperation({ summary: 'Look up which project an issue belongs to, by id alone' })
   async lookup(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.svc.lookupProjectForIssue(u.companyId, id), error: null };
+    return ok(await this.svc.lookupProjectForIssue(u.companyId, id));
   }
 }

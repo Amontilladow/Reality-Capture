@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../database/database.service';
 import type { SubscriptionService } from '../subscription/subscription.service';
 import type { AuthService } from '../auth/auth.service';
 import type { SessionRevocationService } from '../auth/session-revocation.service';
+import type { EmailService } from '../email/email.service';
 
 describe('UsersService.adminResetPassword', () => {
   function makeService(opts: { targetRow?: Record<string, unknown> | null } = {}) {
@@ -21,13 +22,16 @@ describe('UsersService.adminResetPassword', () => {
     const auth = { generatePasswordResetToken, buildPasswordResetLink };
 
     const sessionRevocation = { denyFutureAccess: jest.fn() };
+    const sendPasswordResetEmail = jest.fn().mockResolvedValue({ messageId: 'm1', accepted: ['target@aecom.com'], rejected: [] });
     const svc = new UsersService(
       db as unknown as DatabaseService,
       subscription,
       auth as unknown as AuthService,
       sessionRevocation as unknown as SessionRevocationService,
+      undefined,
+      { sendPasswordResetEmail } as unknown as EmailService,
     );
-    return { svc, generatePasswordResetToken, buildPasswordResetLink };
+    return { svc, generatePasswordResetToken, buildPasswordResetLink, sendPasswordResetEmail };
   }
 
   it("generates a link via AuthService's shared token helper (same mechanism forgotPassword() uses) and returns it directly", async () => {
@@ -40,7 +44,23 @@ describe('UsersService.adminResetPassword', () => {
     expect(result).toEqual({
       resetLink: 'https://app.example.com/reset-password?token=' + 'a'.repeat(64),
       expiresAt: '2026-01-01T13:00:00.000Z',
+      emailStatus: 'sent',
     });
+  });
+
+  it('emails the link to the target and still returns it when the email fails', async () => {
+    const { svc, sendPasswordResetEmail } = makeService();
+    sendPasswordResetEmail.mockRejectedValueOnce(new Error('smtp down'));
+    const result = await svc.adminResetPassword('company-1', 'user-2');
+    expect(sendPasswordResetEmail).toHaveBeenCalledWith('target@aecom.com', expect.stringContaining('reset-password?token='));
+    expect(result.emailStatus).toBe('failed');
+    expect(result.resetLink).toContain('reset-password?token=');
+  });
+
+  it('reports failed when the mail server accepts no recipient', async () => {
+    const { svc, sendPasswordResetEmail } = makeService();
+    sendPasswordResetEmail.mockResolvedValueOnce({ messageId: 'm2', accepted: [], rejected: ['target@aecom.com'] });
+    expect((await svc.adminResetPassword('company-1', 'user-2')).emailStatus).toBe('failed');
   });
 
   it('throws NotFoundException for a user that does not exist in this company', async () => {
@@ -246,34 +266,35 @@ describe('UsersService.deactivate', () => {
 });
 
 describe('UsersService.invite email delivery', () => {
-  function makeService(sendInvitationEmail: jest.Mock | null) {
+  const accepted = { messageId: 'm-1', accepted: ['invitee@aecom.com'], rejected: [] };
+  function makeService(sendInvitationEmail: jest.Mock | null, existing: Array<Record<string, unknown>> = []) {
     const withTenant = jest.fn()
-      .mockResolvedValueOnce([]) // existing-user lookup
-      .mockResolvedValueOnce([{ id: 'new-user-9', email: 'invitee@aecom.com' }]); // insert
+      .mockResolvedValueOnce(existing) // existing-user lookup
+      .mockResolvedValueOnce([{ id: 'new-user-9', email: 'invitee@aecom.com' }]); // insert, or the re-issue UPDATE
     const db = { withTenant };
     const subscription = { checkLimit: jest.fn().mockResolvedValue({ allowed: true }) };
-    const config = { get: jest.fn(() => 'https://app.example.com') };
+    const auth = { buildInvitationLink: (token: string) => `https://app.example.com/accept-invitation?token=${token}` };
     const svc = new UsersService(
       db as unknown as DatabaseService,
       subscription as never,
-      {} as AuthService,
-      { denyFutureAccess: jest.fn() } as unknown as SessionRevocationService,
+      auth as unknown as AuthService,
+      { denyFutureAccess: jest.fn(), allowFutureAccess: jest.fn() } as unknown as SessionRevocationService,
       undefined,
       sendInvitationEmail ? ({ sendInvitationEmail } as never) : undefined,
-      sendInvitationEmail ? (config as never) : undefined,
     );
     return svc;
   }
 
   it('emails the accept link and does NOT hand the token back to the inviting admin', async () => {
-    const send = jest.fn().mockResolvedValue(undefined);
-    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'Invitee@aecom.com' });
+    const send = jest.fn().mockResolvedValue(accepted);
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'Invitee@aecom.com', message: 'Welcome aboard' });
 
     expect(send).toHaveBeenCalledTimes(1);
-    const [to, link] = send.mock.calls[0] as [string, string];
+    const [to, link, message] = send.mock.calls[0] as [string, string, string];
     expect(to).toBe('invitee@aecom.com');
     expect(link).toMatch(/^https:\/\/app\.example\.com\/accept-invitation\?token=[0-9a-f]{64}$/);
-    expect((result as { invitationSent?: boolean }).invitationSent).toBe(true);
+    expect(message).toBe('Welcome aboard');
+    expect(result.invitationSent).toBe(true);
     expect(result).not.toHaveProperty('invitationToken');
   });
 
@@ -281,13 +302,30 @@ describe('UsersService.invite email delivery', () => {
     const send = jest.fn().mockRejectedValue(new Error('SMTP is not configured'));
     const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
 
-    expect((result as { invitationSent?: boolean }).invitationSent).toBe(false);
+    expect(result.invitationSent).toBe(false);
+    expect(result).toHaveProperty('invitationToken');
+  });
+
+  it('treats a message the mail server did not accept as not sent', async () => {
+    const send = jest.fn().mockResolvedValue({ messageId: 'm-2', accepted: [], rejected: ['invitee@aecom.com'] });
+    const result = await makeService(send).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+
+    expect(result.invitationSent).toBe(false);
     expect(result).toHaveProperty('invitationToken');
   });
 
   it('reports not-sent with a manual-link fallback when no email service is wired in', async () => {
     const result = await makeService(null).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
-    expect((result as { invitationSent?: boolean }).invitationSent).toBe(false);
+    expect(result.invitationSent).toBe(false);
     expect(result).toHaveProperty('invitationToken');
+  });
+
+  it('also emails a re-issued invitation for someone who was removed', async () => {
+    const send = jest.fn().mockResolvedValue(accepted);
+    const result = await makeService(send, [{ id: 'old-user-3', isActive: false }]).invite('company-1', 'inviter-1', 'super_admin', { email: 'invitee@aecom.com' });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result.invitationSent).toBe(true);
+    expect(result).not.toHaveProperty('invitationToken');
   });
 });

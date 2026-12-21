@@ -4,9 +4,10 @@ import { ProjectsService } from './projects.service';
 import { ProjectsController } from './projects.controller';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { StorageModule } from '../storage/storage.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
-  imports: [SubscriptionModule, StorageModule, AuthModule],
+  imports: [SubscriptionModule, StorageModule, AuthModule, UsersModule],
   controllers: [ProjectsController],
   providers: [ProjectsService],
   exports: [ProjectsService],
