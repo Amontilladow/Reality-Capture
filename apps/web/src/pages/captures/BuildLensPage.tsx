@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
+import { projectKeys } from '../../lib/query-keys';
 
 interface LocationSummary {
   locationId: string;
@@ -42,7 +43,7 @@ export default function BuildLensPage() {
   const [selectedLocationIds, setSelectedLocationIds] = useState<Set<string>>(new Set());
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
@@ -54,7 +55,7 @@ export default function BuildLensPage() {
   // any 360° capture whose location doesn't turn up in this tree still gets
   // shown, just not nested under a building/level.
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

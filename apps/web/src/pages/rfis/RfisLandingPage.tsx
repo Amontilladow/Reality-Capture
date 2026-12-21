@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getMembers } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
+import { projectKeys } from '../../lib/query-keys';
 
 // "RFIs" opens a register straight away (user test 19 Dec 2026: the hub
 // page with two cards was an extra click). The two registers are tabs at
@@ -16,7 +17,7 @@ export default function RfisLandingPage() {
   const currentUser = useAuthStore((s) => s.user);
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });

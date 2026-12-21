@@ -35,6 +35,7 @@ import {
   SEVERITY_TONE, SEVERITY_LABEL, STATUS_LABEL, STATUS_TONE,
 } from '../../lib/executive-signals';
 import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
+import { projectKeys } from '../../lib/query-keys';
 
 // One-line lead for each report section, so the reader gets the
 // implication before the stat-tile wall and tables below it (Phase 4:
@@ -78,7 +79,7 @@ export default function ReportsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });

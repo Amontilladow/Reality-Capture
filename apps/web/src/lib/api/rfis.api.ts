@@ -1,9 +1,9 @@
-import axios from 'axios';
 import type {
   Rfi, RfiStatus, RfiPriority, RfiDiscipline, RfiImpactLevel, RfiWorkflowStatus,
   RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
+import { presignedUpload } from './storage-upload';
 
 // Rfi.status stays RfiStatus (legacy-only) in the shared types package;
 // see the comment on Rfi.status in packages/types/src/rfi.types.ts for why.
@@ -269,7 +269,8 @@ export async function uploadRfiAttachment(
   file: File,
   extra?: Omit<AddRfiAttachmentPayload, 'storageKey' | 'filename' | 'sizeBytes'>,
 ): Promise<RfiAttachment> {
-  const { uploadUrl, storageKey } = await getRfiAttachmentUploadUrl(projectId, rfiId, file.name, file.size);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return addRfiAttachment(projectId, rfiId, { storageKey, filename: file.name, sizeBytes: file.size, ...extra });
+  return presignedUpload(file, {
+    requestUrl: () => getRfiAttachmentUploadUrl(projectId, rfiId, file.name, file.size),
+    register: (storageKey) => addRfiAttachment(projectId, rfiId, { storageKey, filename: file.name, sizeBytes: file.size, ...extra }),
+  });
 }

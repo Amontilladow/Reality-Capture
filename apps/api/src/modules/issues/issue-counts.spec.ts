@@ -1,7 +1,7 @@
 import { IssuesService } from './issues.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';

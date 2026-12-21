@@ -1,4 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsNumber, IsArray, MinLength, MaxLength, IsIn } from 'class-validator';
+import { PRIORITY_LEVELS, type PriorityLevel } from '@engineeringos/types';
 
 export class CreateIssueDto {
   @IsIn(['defect','punch_item','rfi','coordination_clash','safety_observation','quality_hold','inspection_point','general'])
@@ -8,7 +9,7 @@ export class CreateIssueDto {
   title: string;
 
   @IsOptional() @IsString()  description?: string;
-  @IsOptional() @IsIn(['critical','high','medium','low']) priority?: string;
+  @IsOptional() @IsIn(PRIORITY_LEVELS) priority?: PriorityLevel;
 
   @IsIn(['MEP','ARC','STR','CIV','ELE','INFRA','LANDSCAPE','OTHER'])
   discipline: string;

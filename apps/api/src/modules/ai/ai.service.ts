@@ -2,16 +2,16 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { DomainGuardService } from './domain-guard.service';
-import { AiUsageService } from './ai-usage.service';
+import { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 import { AiToolsService, type AssistantContext, type ToolResult } from './ai-tools.service';
-import { ProviderFactory } from './providers/provider.factory';
+import { ProviderFactory } from '../ai-platform/providers/provider.factory';
 import { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { AI_SYSTEM_PROMPT } from './ai-system-prompt';
 import { ContextMarkupFilter, stripContextMarkup } from './answer-sanitizer';
-import { describeAiProviderError } from './providers/provider-errors';
+import { describeAiProviderError } from '../ai-platform/providers/provider-errors';
 import type { AskAssistantDto } from './dto/ask-assistant.dto';
-import type { AIMessage, AIProvider, ToolDefinition } from './providers/ai-provider.interface';
+import type { AIMessage, AIProvider, ToolDefinition } from '../ai-platform/providers/ai-provider.interface';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface AskAssistantResult {

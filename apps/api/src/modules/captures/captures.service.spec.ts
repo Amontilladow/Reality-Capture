@@ -2,7 +2,7 @@ import { CapturesService } from './captures.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import type { TenancyService } from '../tenancy/tenancy.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { Queue } from 'bull';
 
 // syncFromMobile() is the mobile offline-queue's batch upload endpoint;

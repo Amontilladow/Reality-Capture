@@ -3,9 +3,9 @@ import type { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { AiService, AssistantQuotaExceededError } from './ai.service';
 import { DomainGuardService } from './domain-guard.service';
-import type { AiUsageService } from './ai-usage.service';
+import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 import type { AiToolsService } from './ai-tools.service';
-import type { ProviderFactory } from './providers/provider.factory';
+import type { ProviderFactory } from '../ai-platform/providers/provider.factory';
 import type { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import type { SiteRoleService } from '../../common/authorization/site-role.service';
 

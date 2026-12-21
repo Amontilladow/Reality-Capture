@@ -10,6 +10,7 @@ import { RequestBrandHeader } from './RequestBrandHeader';
 import { useAuthStore } from '../../store/auth.store';
 import { createRequest, editRequest, getEmployeeProfile, getSignature, type RequestMeta, type RequestType } from '../../lib/api/requests.api';
 import type { Loose } from '../../lib/api/requests.api';
+import { projectKeys } from '../../lib/query-keys';
 
 export const inclusiveDays = (from: string, to: string): number | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return null;
@@ -26,7 +27,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
   const [data, setData] = useState<Loose>(() => existing?.data ?? initial(type));
   const [projectId, setProjectId] = useState(existing?.projectId ?? '');
   const [error, setError] = useState('');
-  const projects = useQuery({ queryKey: ['projects', 'picker'], queryFn: () => listProjects({ perPage: 100 }) });
+  const projects = useQuery({ queryKey: projectKeys.picker(), queryFn: () => listProjects({ perPage: 100 }) });
   const profile = useQuery({ queryKey: ['requests', 'profile', user?.id], queryFn: () => getEmployeeProfile(user!.id), enabled: !!user?.id });
   const signature = useQuery({ queryKey: ['requests', 'signature'], queryFn: getSignature });
   useEffect(() => setError(''), [data, projectId]);

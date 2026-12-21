@@ -1,5 +1,5 @@
 import { confirmDialog } from '../../store/confirm.store';
-import type { IssueStatus } from '@engineeringos/types';
+import { isFinalIssueStatus, type IssueStatus } from '@engineeringos/types';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +44,7 @@ import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 import { ChevronLeftIcon, DotsIcon, PaperclipIcon } from '../ui/icons';
+import { projectKeys } from '../../lib/query-keys';
 
 export function IssueDetail({
   projectId,
@@ -89,7 +90,7 @@ export function IssueDetail({
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId, 'assignable'],
+    queryKey: projectKeys.assignableMembers(projectId),
     queryFn: () => getAssignableMembers(projectId),
   });
 
@@ -252,7 +253,7 @@ export function IssueDetail({
 
   // The one obvious next step, worded for who is looking. Shown as a full-width banner under the header.
   const where = [issue.buildingName, issue.levelName, issue.locationName].filter(Boolean).join(' · ');
-  const finished = ['resolved', 'closed', 'void'].includes(issue.status);
+  const finished = isFinalIssueStatus(issue.status);
   const creatorName = issue.createdByName ?? 'the creator';
   const memberLabel = (m: { firstName?: string | null; lastName?: string | null; email?: string }) =>
     [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email || 'Someone';

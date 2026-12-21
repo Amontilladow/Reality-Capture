@@ -30,7 +30,7 @@ interface AIProvider {
 }
 ```
 
-No code outside `modules/ai/providers/*` imports a vendor SDK directly. Two earlier build phases (AI rebuild, CTO spec) each added a provider without touching `AiService`, the domain guard, the tool router, or the frontend. `provider.factory.ts` confirms this: it only grew a new `case` per adapter.
+No code outside `modules/ai-platform/providers/*` imports a vendor SDK directly. Two earlier build phases (AI rebuild, CTO spec) each added a provider without touching `AiService`, the domain guard, the tool router, or the frontend. `provider.factory.ts` confirms this: it only grew a new `case` per adapter.
 
 ## 2. Providers implemented today
 

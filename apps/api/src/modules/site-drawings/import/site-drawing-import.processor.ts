@@ -5,7 +5,7 @@ import { Logger } from '@nestjs/common';
 import type { DocSource, ExtractedDrawingFields } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
-import { AiClientService } from '../../ai-client/ai-client.service';
+import { AiClientService } from '../../ai-platform/ai-service-client/ai-client.service';
 import { SiteDrawingsService } from '../site-drawings.service';
 import type { SiteDrawingImportJob } from './site-drawing-import.service';
 import { extractPdfEntriesFromZip, type ExtractedZipEntry } from '../extraction/zip-extraction.util';

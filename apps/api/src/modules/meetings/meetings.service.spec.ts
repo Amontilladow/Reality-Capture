@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles stand in for the database client and services */
-import type { AuthenticatedUser } from '@engineeringos/types';
+import type { Actor } from '@engineeringos/types';
 import { BadRequestException, ForbiddenException, GoneException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { generateToken } from '../qr-links/qr-link-token';
 import { formatJoinCode, MeetingsService, normalizeJoinCode } from './meetings.service';
@@ -7,7 +7,6 @@ import { LivekitService } from './livekit.service';
 
 const COMPANY = 'c0000000-0000-0000-0000-000000000001';
 const PROJECT = 'p0000000-0000-0000-0000-000000000001';
-type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
 const MEMBER: Actor = { id: 'u0000000-0000-0000-0000-000000000001', companyId: COMPANY, companyRole: 'engineer' as Actor['companyRole'] };
 const MANAGER: Actor = { id: 'u0000000-0000-0000-0000-000000000002', companyId: COMPANY, companyRole: 'company_admin' as Actor['companyRole'] };
 

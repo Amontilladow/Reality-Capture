@@ -1,14 +1,11 @@
+import { RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES, RFI_TERMINAL_STATUSES } from '@engineeringos/types';
 // Client-side permission gating for the RFI detail page (UX only). The
 // backend's @RequireProjectPermission + canManageRfiReview() (rfis.service.ts)
 // are the real enforcement and 403 on a mistaken client-side allow; this only
 // decides which controls are worth showing.
 
-// Source-status sets mirroring rfis.service.ts's own; the backend enforces the
-// real state machine and 400s on an illegal transition either way.
-const CLARIFICATION_SOURCE_STATUSES = new Set(['submitted', 'open', 'under_review']);
-const RESPOND_SOURCE_STATUSES = new Set(['submitted', 'open', 'under_review', 'awaiting_clarification']);
-const REVIEW_SOURCE_STATUSES = new Set(['responded', 'answered']);
-const TERMINAL_STATUSES = new Set(['closed', 'rejected', 'cancelled', 'void']);
+// Status sets shared with rfis.service.ts (packages/types); the backend
+// enforces the real state machine and 400s on an illegal transition either way.
 
 export interface RfiPermissionInput {
   rfi: { status: string; createdBy?: string | null };
@@ -58,11 +55,11 @@ export function rfiPermissions({ rfi, user, members, grants }: RfiPermissionInpu
     canManageOrganizations: isSuperAdmin || isProjectLead || hasGrant('manage_team') || canManageRfis,
     canEditQuery,
     canSubmit: rfi.status === 'draft' && canEditQuery,
-    canRequestClarification: canManageRfis && CLARIFICATION_SOURCE_STATUSES.has(rfi.status),
-    canRespond: canManageRfis && RESPOND_SOURCE_STATUSES.has(rfi.status),
-    canClose: canManageRfis && !TERMINAL_STATUSES.has(rfi.status),
+    canRequestClarification: canManageRfis && RFI_CLARIFICATION_SOURCE_STATUSES.has(rfi.status),
+    canRespond: canManageRfis && RFI_RESPOND_SOURCE_STATUSES.has(rfi.status),
+    canClose: canManageRfis && !RFI_TERMINAL_STATUSES.has(rfi.status),
     canReopen: canManageRfis && rfi.status === 'closed',
-    canSubmitForReview: canManageRfis && REVIEW_SOURCE_STATUSES.has(rfi.status),
+    canSubmitForReview: canManageRfis && RFI_REVIEW_SOURCE_STATUSES.has(rfi.status),
     canDecideReview: canManageRfis && rfi.status === 'under_review',
     // Generating a link that can answer or close this RFI is as sensitive as doing so.
     canManageExternalAccess: canManageRfis,

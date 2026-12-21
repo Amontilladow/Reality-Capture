@@ -8,7 +8,7 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { TenancyService } from '../tenancy/tenancy.service';
-import { AiClientService } from '../ai-client/ai-client.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { UploadUrlDto } from './dto/upload-url.dto';
 import type { RegisterCaptureDto } from './dto/register-capture.dto';
 import type { UpdateCaptureDto } from './dto/update-capture.dto';

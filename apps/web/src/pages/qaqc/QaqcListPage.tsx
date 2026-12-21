@@ -21,6 +21,7 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 // One shared list implementation for all four record types, parameterized
 // by the :recordType path segment (/projects/:projectId/qaqc/ncr, /sor,
@@ -40,13 +41,13 @@ export default function QaqcListPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['project-members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId!),
     enabled: Boolean(projectId),
   });

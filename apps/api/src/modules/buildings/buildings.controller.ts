@@ -56,7 +56,7 @@ export class BuildingsController {
     const allowed = canDeleteBuildingByRole(u.companyRole as never)
       || await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, pid, 'manage_project_records');
     if (!allowed) throw new ForbiddenException('You do not have permission to delete buildings in this project.');
-    return { data: await this.svc.deleteBuilding(u.companyId, pid, u.id, bid), error: null };
+    return ok(await this.svc.deleteBuilding(u.companyId, pid, u.id, bid));
   }
 
   @Post('buildings/:bid/levels')

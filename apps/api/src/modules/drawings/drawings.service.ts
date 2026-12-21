@@ -239,7 +239,8 @@ export class DrawingsService {
   async getFloorPlanData(companyId: string, projectId: string, drawingId: string) {
     const drawing = await this.findOne(companyId, projectId, drawingId);
     const pins = await this.db.withTenant(companyId, sql => sql`
-      SELECT cdl.pos_x_norm, cdl.pos_y_norm,
+      -- NUMERIC comes back from postgres as a string; cast so pins carry numbers.
+      SELECT cdl.pos_x_norm::float8 AS pos_x_norm, cdl.pos_y_norm::float8 AS pos_y_norm,
              c.id AS capture_id, c.location_id, c.capture_type, c.captured_at, c.phase,
              c.title, c.compass_heading_deg,
              cr.storage_key AS thumbnail_key
@@ -329,7 +330,7 @@ export class DrawingsService {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
     const pins = await this.db.withTenant(companyId, sql => sql`
       SELECT
-        loc.id AS location_id, loc.name, loc.description, loc.pos_x_norm, loc.pos_y_norm,
+        loc.id AS location_id, loc.name, loc.description, loc.pos_x_norm::float8 AS pos_x_norm, loc.pos_y_norm::float8 AS pos_y_norm,
         loc.page_number, loc.created_via, loc.created_at, loc.element_id, loc.pin_purpose,
         be.ifc_name AS element_name, be.ifc_type AS element_ifc_type,
         be.ifc_guid AS element_guid, be.model_id AS element_model_id,

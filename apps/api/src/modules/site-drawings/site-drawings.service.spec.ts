@@ -6,7 +6,7 @@ import { SiteDrawingLocalAdapter } from './adapters/local-adapter';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import type { SiteDrawingSharePointAdapter } from './adapters/sharepoint-adapter';
 import type { NotificationsService } from '../notifications/notifications.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { resolveIncomingRevision } from './drawing-identity';
 
 // Identity decisions are made by the central resolver (drawing-identity.ts) and are proven against a real

@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
-import { aiBriefingUnavailableReason } from '../ai/providers/provider-errors';
+import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import type { RiskLevel, RiskStatus, RiskDiscipline, RiskNodeType, RiskMatrixLevel, RiskDriver, RiskMatrixSettings } from '@engineeringos/types';
 import { RISK_DRIVERS, RISK_MATRIX_LEVELS, DEFAULT_RISK_MATRIX_THRESHOLDS, scoreToMatrixLevel } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
@@ -7,8 +7,8 @@ import { RiskGraphService, type GraphNodeRow } from './risk-graph.service';
 import { RelationshipExtractionService } from './relationship-extraction.service';
 import { SignalsService } from './signals.service';
 import { ScoringService } from './scoring.service';
-import { AiClientService } from '../ai-client/ai-client.service';
-import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai/ai-usage.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';
 

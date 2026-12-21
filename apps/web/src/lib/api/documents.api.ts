@@ -1,6 +1,6 @@
-import axios from 'axios';
 import type { Document, DocType, DocSource, PaginationQuery } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './client';
+import { contentTypeOf, presignedUpload } from './storage-upload';
 
 export function listDocuments(projectId: string, query?: PaginationQuery & { docType?: string; discipline?: string }) {
   return apiGetWithMeta<Document[]>(`/projects/${projectId}/documents`, { params: query });
@@ -46,10 +46,11 @@ export async function uploadDocumentFile(
   // here previously meant every upload signed as a PDF regardless of the
   // real file type; fine for actual PDFs, silently wrong for report-
   // attachment photos/images.
-  const contentType = file.type || 'application/octet-stream';
-  const { uploadUrl, storageKey } = await getDocumentUploadUrl(projectId, file.name, contentType);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': contentType } });
-  return createDocument(projectId, { ...meta, storageKey, source: 'internal' });
+  const contentType = contentTypeOf(file);
+  return presignedUpload(file, {
+    requestUrl: () => getDocumentUploadUrl(projectId, file.name, contentType),
+    register: (storageKey) => createDocument(projectId, { ...meta, storageKey, source: 'internal' }),
+  }, { contentType });
 }
 
 // ── External share links; send a document outside the company without

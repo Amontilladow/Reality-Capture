@@ -195,7 +195,7 @@ export class ProjectsController {
     const invited = await this.users.invite(u.companyId, u.id, u.companyRole, { email: dto.email, ...(dto.companyRole ? { companyRole: dto.companyRole } : {}) });
     const userId = ('id' in invited && invited.id ? invited.id : await this.projects.findUserIdByEmail(u.companyId, dto.email)) as string | null;
     if (userId) {
-      await this.projects.addMember(u.companyId, id, u.id, { userId, role: 'viewer' } as never);
+      await this.projects.addMember(u.companyId, id, u.id, { userId, role: 'viewer' });
       if (dto.organizationSlot) await this.projects.addOrganizationMember(u.companyId, id, dto.organizationSlot, userId, u.id);
     }
     return ok({ ...invited, userId, projectId: id, organizationSlot: dto.organizationSlot ?? null });

@@ -7,7 +7,7 @@ import type { ProgressReportsService } from '../progress-reports/progress-report
 import type { DocumentsService } from '../documents/documents.service';
 import type { ProjectsService } from '../projects/projects.service';
 import type { DrawingsService } from '../drawings/drawings.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { QaqcService } from '../qaqc/qaqc.service';
 import type { SubmittalsService } from '../submittals/submittals.service';
 import type { TransmittalsService } from '../transmittals/transmittals.service';

@@ -8,7 +8,7 @@
 A plain Manifest V3 browser extension (no bundler, no build step, no
 store publishing) that reports the **domain** of the browser's active tab
 to EngineeringOS's Workforce Intelligence API. It exists to close the one
-real gap the desktop agent (`apps/agent`) leaves: the agent reports "the
+real gap the desktop agent (now `apps/workforce-agent`) leaves: the agent reports "the
 active app is Chrome" for the entire time someone is in a browser, with
 no visibility into *which* site. DeskTime calls this piece URL tracking.
 

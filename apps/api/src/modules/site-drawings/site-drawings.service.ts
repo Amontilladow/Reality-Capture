@@ -22,7 +22,7 @@ import { NotificationsService, type NotificationPriority } from '../notification
 import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
 import { SIGNED_URL_TTL_SECONDS } from '../storage/signed-url-ttl';
 import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
-import { AiClientService } from '../ai-client/ai-client.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { isConfirmedCurrent } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
 import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';

@@ -15,6 +15,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getHierarchy } from '../../lib/api/projects.api';
 import { EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
 import { Menu } from '../../components/ui/Menu';
+import { projectKeys } from '../../lib/query-keys';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 // Base time between auto-advance steps at 1x. Scaled inversely by speed
@@ -182,7 +183,7 @@ export default function BuildLensTimelinePage() {
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

@@ -2,7 +2,7 @@ import { SIGNED_URL_TTL_SECONDS } from '../../storage/signed-url-ttl';
 import { Logger } from '@nestjs/common';
 import type { ExtractedDrawingFields } from '@engineeringos/types';
 import { StorageService } from '../../storage/storage.service';
-import { AiClientService, type DrawingExtractionResult } from '../../ai-client/ai-client.service';
+import { AiClientService, type DrawingExtractionResult } from '../../ai-platform/ai-service-client/ai-client.service';
 import { extractTitleBlockFields, extractTitleBlockFieldsFromCells } from './title-block-extractor';
 import { buildPseudoTableFromTextRuns, type TextRun } from './text-run-structure';
 import { withTransientRetry } from './transient-retry';
