@@ -2,8 +2,8 @@ import type {
   Capture, CaptureType, ProjectPhase, Hotspot, PaginationQuery,
   UploadUrlRequest, UploadUrlResponse, RegisterCaptureDto,
 } from '@engineeringos/types';
-import axios from 'axios';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, type MessageResponse } from './client';
+import { asPercent, contentTypeOf, putToStorage } from './storage-upload';
 
 export function listCaptures(
   projectId: string,
@@ -80,23 +80,18 @@ export async function uploadCapture(
 ): Promise<Capture> {
   const uploadUrlRes = await getUploadUrl(projectId, {
     filename: file.name,
-    mimeType: file.type || 'application/octet-stream',
+    mimeType: contentTypeOf(file),
     sizeBytes: file.size,
     captureType: meta.captureType,
     locationId: meta.locationId,
   });
 
-  await axios.put(uploadUrlRes.uploadUrl, file, {
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
-    onUploadProgress: (evt) => {
-      if (onProgress && evt.total) onProgress(Math.round((evt.loaded / evt.total) * 100));
-    },
-  });
+  await putToStorage(uploadUrlRes.uploadUrl, file, { onProgress: asPercent(onProgress) });
 
   return registerCapture(projectId, {
     storageKey: uploadUrlRes.storageKey,
     originalSizeBytes: file.size,
-    originalMimeType: file.type || 'application/octet-stream',
+    originalMimeType: contentTypeOf(file),
     captureType: meta.captureType,
     capturedAt: meta.capturedAt ?? new Date().toISOString(),
     locationId: meta.locationId,

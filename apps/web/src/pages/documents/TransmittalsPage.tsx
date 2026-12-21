@@ -18,6 +18,7 @@ import {
 } from '../../lib/constants/transmittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 export default function TransmittalsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -28,7 +29,7 @@ export default function TransmittalsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });

@@ -3,11 +3,12 @@ import { PROJECT_ORGANIZATION_SLOTS, PROJECT_ORGANIZATION_SLOT_LABELS, type Proj
 import { getOrganizations, uploadOrganizationLogo } from '../../../lib/api/projects.api';
 import { apiErrorMessage } from '../../../lib/api/client';
 import { MobileFold } from '../../../components/ui/MobileFold';
+import { projectKeys } from '../../../lib/query-keys';
 
 export function OrganizationSlotRow({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const organizationsQuery = useQuery({
-    queryKey: ['project-organizations', projectId],
+    queryKey: projectKeys.organizations(projectId),
     queryFn: () => getOrganizations(projectId),
     enabled: Boolean(projectId),
     retry: false,
@@ -22,7 +23,7 @@ export function OrganizationSlotRow({ projectId, canEdit }: { projectId: string;
     mutationFn: ({ slot, file }: { slot: ProjectOrganizationSlot; file: File }) =>
       uploadOrganizationLogo(projectId, slot, file),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['project-organizations', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.organizations(projectId) });
     },
   });
 

@@ -1,6 +1,6 @@
-import axios from 'axios';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './client';
 import type { EmailIntegrationStatus, EmailProvider, PaginationQuery } from '@engineeringos/types';
+import { contentTypeOf, presignedUpload } from './storage-upload';
 
 export function getOutlookStatus() {
   return apiGet<EmailIntegrationStatus>('/email-integration/outlook/status');
@@ -98,9 +98,10 @@ function getEmailAttachmentUploadUrl(projectId: string, filename: string, sizeBy
 // to storage, then hand back just the metadata the send() call needs;
 // same two-step shape as uploadRfiAttachment (rfis.api.ts).
 export async function uploadEmailAttachment(projectId: string, file: File): Promise<EmailAttachmentInput> {
-  const { uploadUrl, storageKey } = await getEmailAttachmentUploadUrl(projectId, file.name, file.size);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return { storageKey, filename: file.name, contentType: file.type || 'application/octet-stream' };
+  return presignedUpload(file, {
+    requestUrl: () => getEmailAttachmentUploadUrl(projectId, file.name, file.size),
+    register: async (storageKey) => ({ storageKey, filename: file.name, contentType: contentTypeOf(file) }),
+  });
 }
 
 // Phase 3G: the email history / audit-trail view; metadata only, same as

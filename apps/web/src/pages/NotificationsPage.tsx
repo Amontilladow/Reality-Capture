@@ -18,6 +18,7 @@ import { PushNotificationsCard } from '../components/notifications/PushNotificat
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 import { useDebouncedValue } from '../lib/hooks/use-debounced-value';
 import { timeAgo } from '../lib/format';
+import { notificationKeys } from '../lib/query-keys';
 
 const PER_PAGE = 25;
 const ADMIN_LOG_PER_PAGE = 10;
@@ -61,40 +62,40 @@ export default function NotificationsPage() {
   useEffect(() => { setPage(1); }, [debouncedSearch, category, unreadOnly]);
 
   const listQuery = useQuery({
-    queryKey: ['notifications-history', debouncedSearch, category, unreadOnly, page],
+    queryKey: notificationKeys.history(debouncedSearch, category, unreadOnly, page),
     queryFn: () => listNotifications({ search: debouncedSearch || undefined, category: category || undefined, unreadOnly: unreadOnly || undefined, page, perPage: PER_PAGE }),
   });
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => markNotificationRead(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-history'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.history() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
     },
   });
 
   const acknowledgeMutation = useMutation({
     mutationFn: (id: string) => acknowledgeNotification(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-history'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.history() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
     },
   });
 
   const markGroupReadMutation = useMutation({
     mutationFn: (key: string) => markNotificationGroupRead(key),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-history'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.history() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
 
   const markAllReadMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-history'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.history() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
     },
   });
 

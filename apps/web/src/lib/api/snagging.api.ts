@@ -1,6 +1,6 @@
-import axios from 'axios';
 import type { SnagItem, SnagStatus, SnagPriority } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
+import { presignedUpload } from './storage-upload';
 
 export interface SnagListItem extends SnagItem {
   createdByName?: string;
@@ -166,7 +166,8 @@ export async function uploadSnagAttachment(
   file: File,
   comment?: string,
 ): Promise<SnagActivity> {
-  const { uploadUrl, storageKey } = await getSnagAttachmentUploadUrl(projectId, snagId, file.name, file.size);
-  await axios.put(uploadUrl, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } });
-  return addSnagAttachment(projectId, snagId, { storageKey, filename: file.name, sizeBytes: file.size, comment });
+  return presignedUpload(file, {
+    requestUrl: () => getSnagAttachmentUploadUrl(projectId, snagId, file.name, file.size),
+    register: (storageKey) => addSnagAttachment(projectId, snagId, { storageKey, filename: file.name, sizeBytes: file.size, comment }),
+  });
 }

@@ -21,7 +21,7 @@ import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
-  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary,
+  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary, type IssueDashboard, type IssueDashboardPerson,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -843,6 +843,56 @@ export class IssuesService {
       byDiscipline[discipline] = (byDiscipline[discipline] ?? 0) + count;
     }
     return { byStatus, byPriority, byDiscipline };
+  }
+
+  // Manager dashboard: status and priority counts plus each person's figures,
+  // over every issue in the project. Computed here rather than in the browser
+  // from one page of the list, which only ever held the latest 100 issues.
+  async getDashboard(companyId: string, projectId: string): Promise<IssueDashboard> {
+    const { byStatus, byPriority } = await this.getKpiBreakdown(companyId, projectId);
+    const rows = await this.db.withTenant(companyId, sql => sql<{
+      userId: string; name: string | null; raised: string; open: string; inProgress: string;
+      resolved: string; closed: string; overdue: string; avgCloseDays: string | null;
+    }[]>`
+      WITH people AS (
+        SELECT created_by AS user_id FROM issues
+          WHERE project_id = ${projectId} AND company_id = ${companyId} AND created_by IS NOT NULL
+        UNION
+        SELECT assigned_to FROM issues
+          WHERE project_id = ${projectId} AND company_id = ${companyId} AND assigned_to IS NOT NULL
+      )
+      SELECT
+        p.user_id,
+        NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name,
+        (SELECT COUNT(*) FROM issues i WHERE i.project_id = ${projectId} AND i.company_id = ${companyId} AND i.created_by = p.user_id) AS raised,
+        COUNT(a.id) FILTER (WHERE a.status = 'open') AS open,
+        COUNT(a.id) FILTER (WHERE a.status IN ('in_progress', 'assigned')) AS in_progress,
+        COUNT(a.id) FILTER (WHERE a.status = 'resolved') AS resolved,
+        COUNT(a.id) FILTER (WHERE a.status = 'closed') AS closed,
+        -- A date-only (midnight UTC) deadline is due at the end of that day, as in getSummary().
+        COUNT(a.id) FILTER (WHERE a.status NOT IN ('resolved','closed','void')
+          AND (CASE WHEN a.deadline = date_trunc('day', a.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+                    THEN a.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE a.deadline END) < NOW()) AS overdue,
+        AVG(EXTRACT(EPOCH FROM (a.closed_at - a.created_at)) / 86400.0)
+          FILTER (WHERE a.status = 'closed' AND a.closed_at IS NOT NULL) AS avg_close_days
+      FROM people p
+      LEFT JOIN users u ON u.id = p.user_id
+      LEFT JOIN issues a ON a.assigned_to = p.user_id AND a.project_id = ${projectId} AND a.company_id = ${companyId}
+      GROUP BY p.user_id, u.first_name, u.last_name
+    `);
+    const people: IssueDashboardPerson[] = rows.map((r) => ({
+      userId: r.userId,
+      name: r.name ?? 'Unknown',
+      raised: Number(r.raised),
+      open: Number(r.open),
+      inProgress: Number(r.inProgress),
+      resolved: Number(r.resolved),
+      closed: Number(r.closed),
+      overdue: Number(r.overdue),
+      avgCloseDays: r.avgCloseDays === null ? null : Number(r.avgCloseDays),
+    }));
+    people.sort((a, b) => b.raised + b.open + b.inProgress - (a.raised + a.open + a.inProgress));
+    return { byStatus, byPriority, people };
   }
 
   // Mirrors findAll()'s join pattern (assigned_to_name via u_assignee);
