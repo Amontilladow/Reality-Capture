@@ -34,6 +34,7 @@ import { CadAgentsModule } from './modules/cad-agents/cad-agents.module';
 import { EngineeringLibraryModule } from './modules/engineering-library/engineering-library.module';
 import { PrivateVaultModule } from './modules/private-vault/private-vault.module';
 import { ShareModule } from './modules/share/share.module';
+import { ConvertModule } from './modules/convert/convert.module';
 import { QrLinksModule } from './modules/qr-links/qr-links.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
 import { PlatformOwnerModule } from './common/platform-owner/platform-owner.module';
@@ -150,6 +151,7 @@ import gmailConfig from './config/google-gmail.config';
     EngineeringLibraryModule,
     PrivateVaultModule,
     ShareModule,
+    ConvertModule,
     QrLinksModule,
     MeetingsModule,
     TimelineModule,

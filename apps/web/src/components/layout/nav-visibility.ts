@@ -10,7 +10,7 @@ export interface NavGroup { anim?: Animation; id: string; heading?: string; icon
 //    ENGINEERING_TOOLS_PUBLIC on; the tool itself is untouched.
 //  - The Private Vault entry is drawn for the Platform Owner only.
 // Toolbox items everyone sees, whatever the owner's engineering-tools setting.
-export const OPEN_TOOLBOX_ITEMS = new Set(['share']);
+export const OPEN_TOOLBOX_ITEMS = new Set(['share', 'converter']);
 
 export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; engineeringToolsPublic: boolean } | undefined, ownerGroup: NavGroup): NavGroup[] {
   const isOwner = status?.isOwner === true;

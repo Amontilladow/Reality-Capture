@@ -34,6 +34,7 @@ const QrLinkPage = lazy(() => import('./pages/external/QrLinkPage'));
 const ProgressReportExternalPage = lazy(() => import('./pages/external/ProgressReportExternalPage'));
 const DocumentExternalPage = lazy(() => import('./pages/external/DocumentExternalPage'));
 const SharePage = lazy(() => import('./pages/documents/SharePage'));
+const ConverterPage = lazy(() => import('./pages/ConverterPage'));
 
 const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
 const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'));
@@ -211,6 +212,7 @@ export default function App() {
                 share link still use the public /share page. */}
             <Route path="/projects/contact" element={<ContactSupportPage />} />
             <Route path="/projects/share" element={<SharePage embedded />} />
+            <Route path="/projects/converter" element={<ConverterPage />} />
             {/* My workspace: personal, so reachable with or without a project
                 in view; inside one, the calendar adds that project's deadlines. */}
             <Route path="/projects/my-tasks" element={<MyTasksPage />} />

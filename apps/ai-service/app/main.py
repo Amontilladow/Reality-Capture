@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.knowledge.vector_store import init_collections
 from app.llm.provider import LLMProviderError
-from app.routers import drawing_extraction, gis_prep, ingest, reports, risk, search
+from app.routers import convert, drawing_extraction, gis_prep, ingest, reports, risk, search
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -71,6 +71,7 @@ app.include_router(ingest.router,           prefix="/ingest",           tags=["i
 app.include_router(risk.router,             prefix="/risk",             tags=["risk"],           dependencies=_auth)
 app.include_router(drawing_extraction.router, prefix="/drawings",        tags=["drawings"],       dependencies=_auth)
 app.include_router(gis_prep.router,         prefix="/gis-prep",         tags=["gis-prep"],       dependencies=_auth)
+app.include_router(convert.router,          prefix="/convert",          tags=["convert"],        dependencies=_auth)
 
 
 @app.get("/health")

@@ -14,7 +14,7 @@ from app.main import app
 # as lazy objects there, which would leave this list silently empty and the tests below vacuous.
 GUARDED = sorted((method, path) for path, ops in app.openapi()["paths"].items() if path != "/health"
                  for method in ops)
-MOUNTED_PREFIXES = ["/search", "/report", "/ingest", "/risk", "/drawings", "/gis-prep"]
+MOUNTED_PREFIXES = ["/search", "/report", "/ingest", "/risk", "/drawings", "/gis-prep", "/convert"]
 
 
 @pytest.fixture

@@ -18,6 +18,27 @@ RUN mkdir -p /out \
          && cp /build/dwg2dxf /out/dwg2dxf ) \
     || echo "WARNING: dwg2dxf could not be built; DWG input stays disabled"
 
+# ---- Stage 1b: Filee's command-line converter (MIT, https://github.com/KnifeLemon/Filee) for the Toolbox's
+# Magical converter (app/routers/convert.py), built from a pinned commit as a self-contained Linux program, so the
+# final image needs no .NET. Tested on this exact commit (Filee 2.7.0) against PDF, DWG/DXF, picture, Word, Excel and
+# CSV files, without the optional engines (LibreOffice, FFmpeg, Pandoc), which this image does not have. Its LICENSE
+# and THIRD-PARTY-NOTICES.md go next to it, as the MIT licence asks. A failed build leaves /out empty, the image still
+# builds and the converter reports itself as not installed.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS fileebuild
+ARG FILEE_COMMIT=47c7a5e3d13c0064b1a3a8dbad0e11707c159ed4
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+RUN mkdir -p /out \
+    && ( git init -q /src \
+         && git -C /src remote add origin https://github.com/KnifeLemon/Filee \
+         && git -C /src fetch -q --depth 1 origin "$FILEE_COMMIT" \
+         && git -C /src checkout -q FETCH_HEAD \
+         && dotnet publish /src/src/Filee.Cli/Filee.Cli.csproj -c Release -r linux-x64 --self-contained true \
+                -p:PublishReadyToRun=false -o /out/filee \
+         && rm -f /out/filee/*.pdb /out/filee/*.xml \
+         && cp /src/LICENSE /src/THIRD-PARTY-NOTICES.md /out/filee/ \
+         && /out/filee/filee-cli version ) \
+    || { echo "WARNING: Filee could not be built; the Magical converter stays off"; rm -rf /out/filee; }
+
 # ---- Stage 2: the service
 FROM python:3.12-slim
 WORKDIR /app
@@ -26,7 +47,10 @@ WORKDIR /app
 # pypdfium2 now does PDF rasterization itself (Apache-2.0/BSD, replacing
 # pdf2image's poppler subprocess entirely), so nothing in this service
 # shells out to poppler any more.
-RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
+# fontconfig and the Noto/DejaVu fonts let the Magical converter (Filee, below) draw text in drawings, PDFs and
+# documents, Arabic included; its PDF/picture libraries load fontconfig and FreeType from the system.
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+        fontconfig fonts-dejavu-core fonts-noto-core && rm -rf /var/lib/apt/lists/*
 # This container gets 0.5 CPU on Render's starter plan; torch/tokenizers
 # default to intra-op thread counts sized off the host's full core count,
 # which they can't see is cgroup-limited here, each thread carries its own
@@ -71,6 +95,8 @@ COPY apps/adm-gis-prep/rules /opt/m4adm-src/rules
 COPY apps/adm-gis-prep/src /opt/m4adm-src/src
 RUN /opt/m4adm/bin/pip install --no-cache-dir --no-deps /opt/m4adm-src
 ENV M4ADM_RULES_DIR=/opt/m4adm-src/rules
+# Magical converter: /opt/filee/filee-cli (app/config.py convert_cli). Optional on purpose, like dwg2dxf.
+COPY --from=fileebuild /out/ /opt/
 COPY apps/ai-service/ .
 EXPOSE 8001
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
