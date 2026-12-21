@@ -7,9 +7,9 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from m4adm import fixtures as fx
 from m4adm.cli import main
-from m4adm.fixtures import finish
+from m4adm.testing import synthetic as fx
+from m4adm.testing.synthetic import finish
 from m4adm.ui import create_app
 
 
@@ -118,8 +118,7 @@ def test_cli_mapping_file_and_fix_acceptance(tmp_path, manifest, capsys):
     assert len(rep["changes"]["fixes"]) == 4 and rep["tolerances"]["arc_sagitta"] == 0.005
 
 
-def test_cli_matrix_check_and_rules(capsys):
-    assert main(["matrix", "--check"]) == 0
+def test_cli_rules(capsys):
     assert main(["rules"]) == 0
     assert re.search(r"ADM-CAP-003\s+VERIFIED_SPEC", capsys.readouterr().out)
 

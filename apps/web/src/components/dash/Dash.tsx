@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DESKTOP_QUERY, useMediaQuery } from '../../lib/useMediaQuery';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/hooks/use-media-query';
 
 // Building blocks for the dashboard canvas used by the Risk and Reports
 // pages: a soft gradient page, oversized rounded cards, thin oversized
@@ -31,7 +31,7 @@ export function DashHero({ eyebrow, title, aside, children }: {
     <header className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
       <div className="min-w-0">
         {eyebrow && <div className="text-sm text-ink-300 mb-2">{eyebrow}</div>}
-        <h2 className="text-4xl sm:text-5xl font-light tracking-tight text-ink-100">{title}</h2>
+        <h2 className="text-4xl sm:text-5xl font-bold tracking-tight text-ink-100">{title}</h2>
         {children && <div className="mt-6">{children}</div>}
       </div>
       {aside && <div className="flex flex-wrap gap-x-10 gap-y-4 xl:justify-end">{aside}</div>}
@@ -56,7 +56,7 @@ export function BigStat({ value, label, icon, onClick, actionLabel }: {
             {icon}
           </span>
         )}
-        <span className="text-6xl font-light tracking-tight tabular-nums text-ink-100 leading-none">{value}</span>
+        <span className="text-6xl font-display font-bold tracking-tight tabular-nums text-ink-100 leading-none">{value}</span>
       </span>
       <span className="block text-sm text-ink-300 mt-2 text-left">{label}</span>
     </>
@@ -94,7 +94,7 @@ export function SegmentBar({ label, segments }: {
   label: string;
   segments: { key: string; label: string; value: number; style: SegmentStyle }[];
 }) {
-  // Number(): report counts arrive from the API as strings (Postgres bigint).
+  // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
   const parts = segments.map((s) => ({ ...s, value: Number(s.value) || 0 }));
   const total = parts.reduce((sum, s) => sum + s.value, 0);
   if (total === 0) return <p className="text-sm text-ink-500">{label}: nothing open.</p>;
@@ -146,7 +146,7 @@ export function DashCard({ title, aside, to, onOpen, openLabel, tone = 'light', 
   return (
     <section className={`${tone === 'noir' ? 'dash-card-noir' : 'panel'} p-6 flex flex-col ${className}`}>
       <div className="flex items-start justify-between gap-4 mb-4">
-        <h3 className={`text-xl font-normal tracking-tight ${tone === 'noir' ? 'text-on-noir' : 'text-ink-100'}`}>{title}</h3>
+        <h3 className={`text-xl font-display font-bold tracking-tight ${tone === 'noir' ? 'text-on-noir' : 'text-ink-100'}`}>{title}</h3>
         <div className="flex items-center gap-4">
           {aside}
           {to && <Link to={to} aria-label={label} className={arrowClass}><ArrowIcon /></Link>}
@@ -204,7 +204,7 @@ export function RadialGauge({ value, max = 100, label, caption }: {
           fill="none" strokeWidth={GAUGE_STROKE} strokeLinecap="round" className="stroke-sun"
         />
       )}
-      <text x="50%" y="48%" textAnchor="middle" dominantBaseline="central" className="fill-ink-100 text-5xl font-light tabular-nums">{value}</text>
+      <text x="50%" y="48%" textAnchor="middle" dominantBaseline="central" className="fill-ink-100 text-5xl font-display font-bold tabular-nums">{value}</text>
       <text x="50%" y="66%" textAnchor="middle" className="fill-ink-300 text-sm">{caption ?? `of ${max}`}</text>
     </svg>
   );

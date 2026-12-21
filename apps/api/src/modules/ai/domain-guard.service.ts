@@ -55,7 +55,7 @@ const OFF_TOPIC_PATTERNS: RegExp[] = [
   /\bcelebrit(y|ies)\b/i, /\bmovie\b/i, /\btv show\b/i, /\bcelebrity\b/i,
   /\bwrite (a |an )?(python|javascript|java|c\+\+|code|program|script|function)\b/i,
   /\btranslate\b/i, /\bhow (do|does) .* work\b/i,
-  /\bwho is\b/i, /\bwho (built|made) (the|this famous|that famous)\b/i,
+  /\bwho is (?!assigned|responsible|on\b|working|doing|the (owner|assignee|author|reviewer|originator|engineer|contractor|consultant)\b)/i, /\bwho (built|made) (the|this famous|that famous)\b/i,
   /\bwhat is the capital\b/i, /\bcapital of\b/i,
   /\bsports? (score|game|team)\b/i, /\bfootball\b/i, /\bbasketball\b/i,
   /\bvideo ?game\b/i, /\balgorithm\b/i,
@@ -70,13 +70,19 @@ const STRONG_IN_DOMAIN_PATTERNS: RegExp[] = [
   /\b(qa|quality assurance)\b/i, /\binspection(s)?\b/i, /\bncr(s)?\b/i,
   /\bsor(s)?\b/i, /\bwir(s)?\b/i, /\bmir(s)?\b/i,
   /\boverdue\b/i, /\bconstruction\b/i, /\bworksite\b/i,
+  // Drawings are first-class platform data (listing, revision history, assistant tools). As a WEAK match they
+  // needed the borderline classifier, which runs on the platform provider and fails closed, so "how many
+  // uploaded drawings?" was refused whenever that provider was unavailable.
+  /\bdrawing(s)?\b/i,
+  // Discipline and workflow jargon used on every project.
+  /\b(mep|hvac|plumbing|fire ?fighting)\b/i, /\bhandover\b/i, /\bpending (approval|review)\b/i, /\bunder review\b/i,
 ];
 
 // A real construction term, but common enough in everyday English that
 // presence alone isn't trusted; AiService runs classifyRequest() before
 // treating a match here as in-domain.
 const WEAK_IN_DOMAIN_PATTERNS: RegExp[] = [
-  /\bdocument(s)?\b/i, /\bcapture(s)?\b/i, /\bdrawing(s)?\b/i,
+  /\bdocument(s)?\b/i, /\bcapture(s)?\b/i,
   /\bdeadline(s)?\b/i, /\bdiscipline\b/i,
   /\bzone\b/i, /\bbuilding\b/i, /\blevel\b/i, /\blocation\b/i, /\belement\b/i,
   /\bcontractor\b/i, /\bconsultant\b/i, /\bdesigner\b/i,

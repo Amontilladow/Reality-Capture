@@ -12,6 +12,9 @@ export default registerAs('database', () => ({
   // Postgres is; this is unset there and verification still happens
   // against the system trust store.
   caCert: process.env.DB_CA_CERT,
+  // "verify-ca" (default) or "require" (encrypt without certificate
+  // verification). See database/pg-ssl.ts.
+  sslMode: process.env.DB_SSL_MODE,
   // Upper bound on any single SQL statement from the API's pool, so one
   // runaway query can't hold a pooled connection (and the request waiting
   // on it) indefinitely. Generous on purpose: report exports and the

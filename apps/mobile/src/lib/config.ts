@@ -61,3 +61,9 @@ export const API_BASE_URL = resolveApiBaseUrl();
 export const SYNC_TASK_NAME = 'engineeringos-background-sync';
 export const SYNC_MIN_INTERVAL_SECONDS = 15 * 60; // OS enforces its own minimum (~15 min) regardless
 export const MAX_UPLOAD_RETRIES = 5;
+
+/**
+ * The M4OS website. Records the phone app has no native screen for (RFIs, drawings, tasks, submittals...)
+ * open here, on the exact page the web bell would open. Override with EXPO_PUBLIC_WEB_BASE_URL.
+ */
+export const WEB_BASE_URL = (process.env.EXPO_PUBLIC_WEB_BASE_URL || 'https://m4os.com').replace(/\/+$/, '');

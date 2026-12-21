@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import * as webpush from 'web-push';
 import { notificationRoute } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
+import { errorMessage } from '../../common/exceptions/error-message';
+import { previewBody, PUSH_TITLE, type PushPreview } from './push-preview';
 
 // Phone/browser push notifications (Web Push, the W3C standard every major
 // browser implements). The in-platform notification is always written
@@ -38,13 +40,15 @@ export interface PushPayload {
   priority: string;
 }
 
-export function buildPushPayload(n: PushNotificationInput): PushPayload {
+// `preview` is the person's lock-screen choice; the default shows nothing about the notification. The url is
+// only an in-app path of opaque ids, never shown on the lock screen, and the full text stays in the Notification Center.
+export function buildPushPayload(n: PushNotificationInput, preview: PushPreview = 'generic'): PushPayload {
   const route = n.resourceType && n.resourceId && n.projectId
     ? notificationRoute(n.resourceType, n.projectId, n.resourceId)
     : null;
   return {
-    title: 'M4OS',
-    body: n.body ? `${n.title}\n${n.body}` : n.title,
+    title: PUSH_TITLE,
+    body: previewBody(n, preview),
     url: route ?? '/notifications',
     // One notification per in-platform notification; a repeat delivery of
     // the same one replaces rather than stacks.
@@ -67,7 +71,7 @@ export class WebPushService {
         webpush.setVapidDetails(this.config.get<string>('VAPID_SUBJECT') || 'https://m4os.com', publicKey, privateKey);
         this.configured = true;
       } catch (err) {
-        this.logger.warn(`Web push disabled: VAPID keys rejected (${err instanceof Error ? err.message : String(err)})`);
+        this.logger.warn(`Web push disabled: VAPID keys rejected (${errorMessage(err)})`);
       }
     }
   }
@@ -105,21 +109,21 @@ export class WebPushService {
   // failure here must not affect the in-platform notification. Devices the
   // push service reports as gone (404/410: uninstalled, permission revoked,
   // expired) are removed so they aren't retried forever.
-  async sendToUser(companyId: string, userId: string, notification: PushNotificationInput): Promise<number> {
+  async sendToUser(companyId: string, userId: string, notification: PushNotificationInput, preview: PushPreview = 'generic'): Promise<number> {
     if (!this.configured) return 0;
     try {
       const subs = await this.db.withTenant(companyId, sql => sql<{ id: string; endpoint: string; p256dh: string; auth: string }[]>`
         SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ${userId}
       `);
       if (subs.length === 0) return 0;
-      const payload = JSON.stringify(buildPushPayload(notification));
+      const payload = JSON.stringify(buildPushPayload(notification, preview));
       let sent = 0;
       await Promise.all(subs.map(async (s) => {
         try {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             payload,
-            { TTL: 24 * 60 * 60, urgency: notification.priority === 'critical' ? 'high' : 'normal' },
+            { TTL: 24 * 60 * 60, timeout: 10_000, urgency: notification.priority === 'critical' ? 'high' : 'normal' },
           );
           sent += 1;
           await this.db.withTenant(companyId, sql => sql`UPDATE push_subscriptions SET last_used_at = NOW() WHERE id = ${s.id}`);
@@ -128,13 +132,13 @@ export class WebPushService {
           if (status === 404 || status === 410) {
             await this.db.withTenant(companyId, sql => sql`DELETE FROM push_subscriptions WHERE id = ${s.id}`);
           } else {
-            this.logger.warn(`Push to one device failed (status ${status ?? 'n/a'}): ${err instanceof Error ? err.message : String(err)}`);
+            this.logger.warn(`Push to one device failed (status ${status ?? 'n/a'}): ${errorMessage(err)}`);
           }
         }
       }));
       return sent;
     } catch (err) {
-      this.logger.warn(`Push notifications for user ${userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Push notifications for user ${userId} failed: ${errorMessage(err)}`);
       return 0;
     }
   }

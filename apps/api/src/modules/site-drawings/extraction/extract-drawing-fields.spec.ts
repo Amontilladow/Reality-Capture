@@ -1,5 +1,5 @@
 import type { StorageService } from '../../storage/storage.service';
-import type { AiClientService, DrawingExtractionResult } from '../../ai-client/ai-client.service';
+import type { AiClientService, DrawingExtractionResult } from '../../ai-platform/ai-service-client/ai-client.service';
 import { extractDrawingFields } from './extract-drawing-fields';
 
 // Covers the wiring extractDrawingFields itself owns (Drawing
@@ -317,6 +317,60 @@ describe('extractDrawingFields', () => {
 
       expect(result.fields).toBeNull();
       expect(result.pageCount).toBe(1); // the first call's own page count still reported
+    });
+  });
+
+  describe('when the AI service is briefly unavailable', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const goodResult = {
+      pageCount: 1, pageWidth: 2000, pageHeight: 1500, pageRotationDegrees: 0,
+      regions: [{ left: 0, top: 0, width: 100, height: 100, runs: [
+        { text: 'Drawing No: S-101', left: 10, top: 10, width: 150, height: 20, conf: 100, method: 'native' },
+        { text: 'Rev: C', left: 10, top: 40, width: 60, height: 20, conf: 100, method: 'native' },
+        { text: 'Title: GROUND FLOOR PLAN', left: 10, top: 70, width: 200, height: 20, conf: 100, method: 'native' },
+      ] }],
+      wholePageNativeText: '', wholePageOcrText: null, wholePageOcrConfidence: null, deepOcrUsed: false,
+    };
+
+    it('retries through a restart and still reads the revision', async () => {
+      const { storage } = makeDeps();
+      const call = jest.fn()
+        .mockRejectedValueOnce(new Error('socket hang up'))
+        .mockRejectedValueOnce(new Error('connect ECONNREFUSED 10.12.196.14:8001'))
+        .mockResolvedValue(goodResult);
+      const aiClient = { extractDrawingStructure: call } as unknown as AiClientService;
+      const promise = extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', Buffer.from('x'), 'S-101.pdf');
+      await jest.advanceTimersByTimeAsync(60_000);
+      const result = await promise;
+      expect(call).toHaveBeenCalledTimes(3);
+      expect(result.fields?.revisionNumber).toBe('C');
+      expect(result.extractionFailed).toBeUndefined();
+    });
+
+    it('reports extractionFailed when the service never comes back', async () => {
+      const { storage } = makeDeps();
+      const call = jest.fn().mockRejectedValue(new Error('connect ECONNREFUSED 10.12.196.14:8001'));
+      const aiClient = { extractDrawingStructure: call } as unknown as AiClientService;
+      const promise = extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', Buffer.from('x'), 'S-101.pdf');
+      await jest.advanceTimersByTimeAsync(120_000);
+      const result = await promise;
+      expect(call).toHaveBeenCalledTimes(5); // first try plus four retries
+      expect(result).toEqual({ fields: null, pageCount: null, extractionFailed: true });
+    });
+
+    it('does not retry a real failure such as a 422', async () => {
+      const { storage } = makeDeps();
+      const call = jest.fn().mockRejectedValue(Object.assign(new Error('Unprocessable'), { response: { status: 422 } }));
+      const aiClient = { extractDrawingStructure: call } as unknown as AiClientService;
+      const result = await extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', Buffer.from('x'), 'S-101.pdf');
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(result.extractionFailed).toBe(true);
     });
   });
 });

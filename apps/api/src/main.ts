@@ -1,4 +1,5 @@
 // Must stay the first import; see tracing.ts.
+import { API_PREFIX } from './config/api-prefix';
 import './tracing';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, ClassSerializerInterceptor, Logger } from '@nestjs/common';
@@ -25,7 +26,7 @@ async function bootstrap() {
   const nodeEnv = configService.get<string>('NODE_ENV', 'development');
 
   // ── Global prefix ────────────────────────────────────────────────────────
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix(API_PREFIX);
 
   // Render terminates TLS and proxies every request through exactly one
   // internal hop before it reaches this container. Without this, Express's
@@ -73,7 +74,7 @@ async function bootstrap() {
 
   // ── CORS ─────────────────────────────────────────────────────────────────
   app.enableCors({
-    origin: configService.get<string>('ALLOWED_ORIGINS', 'http://localhost:5173').split(','),
+    origin: configService.getOrThrow<string[]>('app.allowedOrigins'),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Source'],

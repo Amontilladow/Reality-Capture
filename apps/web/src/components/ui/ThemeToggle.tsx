@@ -1,5 +1,4 @@
 import { useThemeStore } from '../../store/theme.store';
-import { Tooltip } from './Tooltip';
 
 // Single global toggle, rendered from AppShell/AuthLayout/PublicLandingPage
 // only; every screen behind those shared layouts inherits it for free
@@ -7,13 +6,15 @@ import { Tooltip } from './Tooltip';
 // NotificationBell/MessagesBell's own header icon buttons (w-9 h-9, rounded,
 // ink-300 -> ink-100 on hover) so it reads as one more item in that same
 // row, not a bolted-on control.
+// No visible label or hover bubble: the sun and moon say what the button
+// does (Moe, 20 Dec 2026: the "Switch to dark mode" bubble showed above the
+// button on phones). Screen readers still get the aria-label.
 export function ThemeToggle({ className = '' }: { className?: string }) {
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
   const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 
   return (
-    <Tooltip label={label}>
       <button
         type="button"
         onClick={toggleTheme}
@@ -35,7 +36,6 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
           }`}
         />
       </button>
-    </Tooltip>
   );
 }
 

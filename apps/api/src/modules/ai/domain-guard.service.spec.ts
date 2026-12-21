@@ -85,12 +85,26 @@ describe('DomainGuardService', () => {
     });
 
     it('is "weak" for a real construction term that is also common in everyday English', () => {
-      expect(guard.evaluate('What building is this drawing for?')).toMatchObject({ inDomain: true, strength: 'weak' });
+      expect(guard.evaluate('What building is this drawing for?')).toMatchObject({ inDomain: true, strength: 'strong' });
+      for (const q of ['any drawings under review ?', 'how many uploaded drawings ?']) {
+        expect(guard.evaluate(q)).toMatchObject({ inDomain: true, strength: 'strong' });
+      }
       expect(guard.evaluate('What zone is this in?')).toMatchObject({ inDomain: true, strength: 'weak' });
     });
 
     it('is "strong" (skips the extra check) when a weak word co-occurs with a strong one', () => {
       expect(guard.evaluate("The designer's contact is needed for this project.")).toMatchObject({ inDomain: true, strength: 'strong' });
     });
+  });
+
+  it('lets platform questions through that used to be blocked', () => {
+    for (const q of ['who is assigned to the stair wall snag', 'status of the MEP works', 'what is pending approval', 'is there anything blocking handover']) {
+      expect(guard.evaluate(q).inDomain).toBe(true);
+    }
+  });
+  it('still blocks general who-is questions', () => {
+    for (const q of ['Who is the president of the USA?', 'who is Elon Musk', 'who is the best footballer']) {
+      expect(guard.evaluate(q).inDomain).toBe(false);
+    }
   });
 });

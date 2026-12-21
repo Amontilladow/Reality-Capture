@@ -16,4 +16,8 @@ export class UpdatePrivacySettingsDto {
 
   @IsOptional() @IsBoolean()
   selfViewEnabled?: boolean;
+
+  // How often the Windows Workforce Agent takes a screenshot when screenshots are on.
+  @IsOptional() @IsInt() @Min(5) @Max(240)
+  screenshotIntervalMinutes?: number;
 }

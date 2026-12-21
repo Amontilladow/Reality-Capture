@@ -54,6 +54,12 @@
         {
           "photosPermission": "M4OS needs photo library access to import captures from dedicated 360° cameras."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#4FB6E8"
+        }
       ]
     ],
     "extra": {

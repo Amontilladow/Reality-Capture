@@ -15,6 +15,7 @@ export type SiteDrawingSourceProvider = DocSource;
 // current.
 export const SITE_DRAWING_WORKFLOW_STATUSES = [
   'UNDER_REVIEW', 'APPROVED', 'APPROVED_FOR_CONSTRUCTION', 'REJECTED', 'SUPERSEDED', 'WITHDRAWN', 'UNKNOWN',
+  'APPROVED_WITH_COMMENTS', 'REVISE_RESUBMIT',
 ] as const;
 export type SiteDrawingWorkflowStatus = typeof SITE_DRAWING_WORKFLOW_STATUSES[number];
 
@@ -22,7 +23,17 @@ export type SiteDrawingWorkflowStatus = typeof SITE_DRAWING_WORKFLOW_STATUSES[nu
 // needs a yes/no answer goes through isValidForSiteUse() in
 // site-drawing-workflow.ts, never a hand-rolled comparison against this
 // list, so the rule lives in exactly one place.
-export const VALID_FOR_SITE_USE_STATUSES: readonly SiteDrawingWorkflowStatus[] = ['APPROVED', 'APPROVED_FOR_CONSTRUCTION'];
+export const VALID_FOR_SITE_USE_STATUSES: readonly SiteDrawingWorkflowStatus[] = ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'];
+
+// The review codes people can choose, in display order: Code A Approved,
+// Code B Approved with comments, Code C Revise & resubmit, Code UR Under
+// review, Code D Rejected. SUPERSEDED is never chosen: it is set
+// automatically when a newer revision is uploaded. WITHDRAWN, UNKNOWN and
+// APPROVED_FOR_CONSTRUCTION remain only so existing records still load
+// (APPROVED_FOR_CONSTRUCTION displays as Code A).
+export const SITE_DRAWING_SELECTABLE_STATUSES: readonly SiteDrawingWorkflowStatus[] = [
+  'APPROVED', 'APPROVED_WITH_COMMENTS', 'REVISE_RESUBMIT', 'UNDER_REVIEW', 'REJECTED',
+];
 
 export const SITE_DRAWING_SYNC_STATUSES = ['SYNCED', 'PENDING', 'STALE', 'ERROR', 'NOT_APPLICABLE'] as const;
 export type SiteDrawingSyncStatus = typeof SITE_DRAWING_SYNC_STATUSES[number];
@@ -374,4 +385,107 @@ export interface SiteDrawingSourceHealth {
   lastSuccessfulSyncAt?: string;
   lastAttemptedSyncAt?: string;
   detail?: string;
+}
+
+// ── Package view (organisational grouping, read-side) ──────────────────────
+// A package is ONE upload (one ZIP/RAR/PDF = one site_drawing_import_batches row). Every drawing record the
+// extractor created from that upload belongs to it, found through the drawing's FIRST revision's import_batch_id.
+// A package never replaces or alters a drawing record: it is a way to look at them together.
+
+export const SITE_DRAWING_UNGROUPED_PACKAGE_KEY = 'ungrouped';
+
+// 'MIXED' = the drawings in the package do not all share one status; 'EMPTY' = no drawing record exists (yet).
+export type SiteDrawingPackageStatus = SiteDrawingWorkflowStatus | 'MIXED' | 'EMPTY';
+
+export interface SiteDrawingPackageSummary {
+  // The import batch id, or 'ungrouped' for drawings that did not come from an upload (manual, synced).
+  key: string;
+  importBatchId?: string;
+  name: string;
+  // True when nobody has named the package: the name is the uploaded file's name.
+  nameIsDefault: boolean;
+  categoryId?: string;
+  categoryName?: string;
+  categoryGroup?: string;
+  // All drawings in the package (never reduced by filters) and how many of them match the current filters.
+  drawingCount: number;
+  matchedCount: number;
+  uploadedByName?: string;
+  uploadedAt?: string;
+  sourceSystem?: string;
+  batchStatus?: string;
+  // The upload's own counters, so a package that owns no drawings can say why (see emptyPackageReason).
+  batchCounts?: { fileCount: number; createdCount: number; revisionCount: number; skippedCount: number; errorCount: number };
+  disciplines: string[];
+  // Honest roll-up: the single shared status, or 'MIXED'. statusCounts always shows every status present.
+  overallStatus: SiteDrawingPackageStatus;
+  statusCounts: Partial<Record<SiteDrawingWorkflowStatus, number>>;
+}
+
+export interface SiteDrawingPackageCategory {
+  id: string;
+  name: string;
+  groupName: string;
+  sortOrder: number;
+}
+
+export interface SiteDrawingPackageList {
+  packages: SiteDrawingPackageSummary[];
+  total: number;
+  // False until migration 128 (package names and categories) has been released: packages still list, with
+  // default names and no categories, and cannot be renamed.
+  metadataAvailable: boolean;
+}
+
+export function rollUpPackageStatus(counts: Partial<Record<SiteDrawingWorkflowStatus, number>>): SiteDrawingPackageStatus {
+  const present = (Object.entries(counts) as [SiteDrawingWorkflowStatus, number][]).filter(([, n]) => n > 0);
+  if (present.length === 0) return 'EMPTY';
+  return present.length === 1 ? present[0][0] : 'MIXED';
+}
+
+// ── Safe bulk status (PR 2) ─────────────────────────────────────────────────
+// A bulk status change is validated drawing by drawing. Each drawing ends up in exactly one outcome and every
+// exclusion carries a code and a plain-language reason, so nothing is skipped silently.
+export type SiteDrawingBulkStatusMode = 'ALL_OR_NOTHING' | 'ELIGIBLE_ONLY';
+export type SiteDrawingBulkStatusOutcome = 'UPDATED' | 'WOULD_UPDATE' | 'UNCHANGED' | 'EXCLUDED';
+export type SiteDrawingBulkExclusionCode =
+  | 'NOT_FOUND' | 'NO_CURRENT_REVISION' | 'SUPERSEDED_REVISION' | 'WITHDRAWN_OR_SUPERSEDED_DRAWING'
+  | 'EXTRACTION_NEEDS_REVIEW' | 'EXTRACTION_CONFLICT' | 'OPEN_REVISION_CONFLICT';
+
+export interface SiteDrawingBulkStatusDrawingResult {
+  drawingId: string;
+  drawingNumber?: string;
+  drawingTitle?: string;
+  revision?: string;
+  fromStatus?: SiteDrawingWorkflowStatus;
+  outcome: SiteDrawingBulkStatusOutcome;
+  code?: SiteDrawingBulkExclusionCode;
+  reason?: string;
+}
+
+export interface SiteDrawingBulkStatusResult {
+  operationId: string;
+  targetStatus: SiteDrawingWorkflowStatus;
+  mode: SiteDrawingBulkStatusMode;
+  dryRun: boolean;
+  // True only when changes were written. A dry run, or an ALL_OR_NOTHING request that had exclusions, is false.
+  applied: boolean;
+  counts: { requested: number; updated: number; wouldUpdate: number; unchanged: number; excluded: number };
+  drawings: SiteDrawingBulkStatusDrawingResult[];
+}
+
+// Plain-language reason a package lists no drawings. A package owns the drawings whose FIRST revision came from
+// that upload, so an upload that only added revisions to drawings registered earlier (or only skipped / failed
+// files) owns none, even though it did something. Returns null when the package has drawings.
+export function emptyPackageReason(p: Pick<SiteDrawingPackageSummary, 'drawingCount' | 'batchStatus' | 'batchCounts'>): string | null {
+  if (p.drawingCount > 0) return null;
+  const c = p.batchCounts;
+  if (!c) return 'No drawings are registered from this upload.';
+  if (p.batchStatus === 'PENDING' || p.batchStatus === 'PROCESSING') return 'This upload is still being processed.';
+  const parts: string[] = [];
+  if (c.revisionCount > 0) parts.push(`${c.revisionCount} new revision${c.revisionCount === 1 ? '' : 's'} of drawings first registered in earlier uploads (shown in those packages)`);
+  if (c.skippedCount > 0) parts.push(`${c.skippedCount} file${c.skippedCount === 1 ? '' : 's'} skipped as duplicates or unsupported`);
+  if (c.errorCount > 0) parts.push(`${c.errorCount} file${c.errorCount === 1 ? '' : 's'} failed`);
+  if (parts.length === 0) return `This upload (${c.fileCount} file${c.fileCount === 1 ? '' : 's'}) registered no drawings.`;
+  return `This upload added no new drawings: ${parts.join('; ')}.`;
 }

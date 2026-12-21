@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { RiskSignalType } from '@engineeringos/types';
+import { ISSUE_FINAL_STATUSES, type RiskSignalType } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 
 // RFI statuses that mean "this RFI is no longer awaiting action"; everything
@@ -7,7 +7,11 @@ import { DatabaseService } from '../../database/database.service';
 // overdue/aging purposes. See architecture assessment: workflow statuses
 // were widened in migration 028 without renaming the legacy ones.
 const CLOSED_RFI_STATUSES = ['answered', 'closed', 'void', 'rejected', 'cancelled'];
-const CLOSED_ISSUE_STATUSES = ['resolved', 'closed', 'void'];
+const CLOSED_ISSUE_STATUSES: string[] = [...ISSUE_FINAL_STATUSES];
+const ISSUE_SIGNAL_TYPES = [
+  'ISSUE_OVERDUE', 'ISSUE_HIGH_SEVERITY', 'ISSUE_UNRESOLVED_AGING', 'ISSUE_REOPENED',
+  'ISSUE_RECURRING_LOCATION', 'ISSUE_MULTIPLE_RELATED_RFIS',
+] as const;
 // Snag two-step closure: 'fixed' means work is done but not yet verified;
 // still counted as active for overdue/aging, since it can still slip back.
 const CLOSED_SNAG_STATUSES = ['verified', 'void'];
@@ -163,6 +167,15 @@ export class SignalsService {
     for (const issue of rows) {
       const isOpen = !CLOSED_ISSUE_STATUSES.includes(issue.status);
       const ageDays = (now - new Date(issue.createdAt).getTime()) / 86400000;
+
+      // A resolved, closed or void issue carries no risk at all. Its history
+      // (an earlier reopen, related RFIs, siblings at the same location) used
+      // to keep an "Unresolved Issue" risk alive after it was verified (user
+      // test 19 Dec 2026: two such risks for two resolved issues).
+      if (!isOpen) {
+        for (const type of ISSUE_SIGNAL_TYPES) await this.clearSignal(companyId, issue.nodeId, type);
+        continue;
+      }
 
       if (isOpen && issue.deadline && new Date(issue.deadline).getTime() < now) {
         const overdueDays = (now - new Date(issue.deadline).getTime()) / 86400000;

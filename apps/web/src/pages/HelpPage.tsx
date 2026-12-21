@@ -13,10 +13,10 @@ import {
 import { LEARNING_PATH, getDifficulty } from '../content/help/learning';
 import { INTRO_VIDEO, TASK_VIDEOS, VIDEO_CHAPTERS, formatDuration } from '../content/help/video';
 import { ROLE_GUIDE_SLUGS } from '../content/help/role-guides';
-import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
+import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
 import { useLearningProgress } from '../lib/learning-progress';
 import { useAuthStore } from '../store/auth.store';
-import { setOnboardingCompleted } from '../lib/users.api';
+import { setOnboardingCompleted } from '../lib/api/users.api';
 
 // Learning Center: the landing view (no article, category or role guide
 // selected) is the welcome page with the walkthrough video and a learning
@@ -289,7 +289,7 @@ function LearningCenterHome({
       <section aria-labelledby="lc-path" className="space-y-4">
         <div className="flex items-end justify-between gap-4 flex-wrap">
           <div>
-            <h2 id="lc-path" className="text-lg font-semibold text-ink-100">Your learning path</h2>
+            <h2 id="lc-path" className="text-lg font-bold text-ink-100">Your learning path</h2>
             <p className="text-xs text-ink-500 mt-2">The recommended order for a new engineer. Mark each tutorial complete as you go.</p>
           </div>
           <div className="text-xs text-ink-300" role="status">{pathDone} of {pathTotal} complete</div>
@@ -312,7 +312,7 @@ function LearningCenterHome({
       </section>
 
       <section aria-labelledby="lc-tasks" className="space-y-4">
-        <h2 id="lc-tasks" className="text-lg font-semibold text-ink-100">Task videos</h2>
+        <h2 id="lc-tasks" className="text-lg font-bold text-ink-100">Task videos</h2>
         <p className="text-sm text-ink-300">Short videos that show one task from start to finish.</p>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TASK_VIDEOS.map((t) => (
@@ -332,7 +332,7 @@ function LearningCenterHome({
 
       {recentArticles.length > 0 && (
         <section aria-labelledby="lc-recent" className="space-y-4">
-          <h2 id="lc-recent" className="text-lg font-semibold text-ink-100">Recently viewed</h2>
+          <h2 id="lc-recent" className="text-lg font-bold text-ink-100">Recently viewed</h2>
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {recentArticles.slice(0, 4).map((a) => (
               <li key={a.slug}><ArticleCard article={a} onOpen={onOpenArticle} completed={completed.includes(a.slug)} /></li>
@@ -342,7 +342,7 @@ function LearningCenterHome({
       )}
 
       <section aria-labelledby="lc-categories" className="space-y-4">
-        <h2 id="lc-categories" className="text-lg font-semibold text-ink-100">Browse by topic</h2>
+        <h2 id="lc-categories" className="text-lg font-bold text-ink-100">Browse by topic</h2>
         <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {HELP_CATEGORIES.map((key) => {
             const list = getArticlesByCategory(key);

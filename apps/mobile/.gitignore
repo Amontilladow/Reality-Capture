@@ -1,0 +1,5 @@
+# Push-notification credentials: never commit.
+google-services.json
+GoogleService-Info.plist
+*.p8
+*.p12

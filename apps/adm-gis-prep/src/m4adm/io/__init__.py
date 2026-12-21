@@ -6,6 +6,8 @@ copy inside the job working directory (see ``m4adm.export.JobWorkspace``).
 from __future__ import annotations
 
 import hashlib
+import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -56,6 +58,20 @@ class FileIdentity:
             "sha256": self.sha256,
             "notes": self.notes,
         }
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    """Write `text` to `path` so a reader sees either the old file or the whole new one, never half of it
+    (a crash or a full disk mid-write leaves the old file in place)."""
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def sha256_file(path: Path) -> str:

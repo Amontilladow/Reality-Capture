@@ -1,7 +1,7 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsBoolean, IsNumber, MinLength, MaxLength, IsIn, ValidateIf } from 'class-validator';
 import {
-  RFI_DISCIPLINES, RFI_IMPACT_LEVELS, PROJECT_ORGANIZATION_SLOTS, RFI_ORIGINS,
-  type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin,
+  RFI_DISCIPLINES, RFI_IMPACT_LEVELS, PROJECT_ORGANIZATION_SLOTS, RFI_ORIGINS, PRIORITY_LEVELS,
+  type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin, type PriorityLevel,
 } from '@engineeringos/types';
 
 export class CreateRfiDto {
@@ -11,7 +11,7 @@ export class CreateRfiDto {
   @IsString() @MinLength(3)
   question: string;
 
-  @IsOptional() @IsIn(['critical', 'high', 'medium', 'low']) priority?: string;
+  @IsOptional() @IsIn(PRIORITY_LEVELS) priority?: PriorityLevel;
 
   // Required: the numbering scheme (see rfis.service.ts generateRfiNumber)
   // needs a discipline code for every RFI.
@@ -27,7 +27,7 @@ export class CreateRfiDto {
   @IsOptional() @IsBoolean() costImpact?: boolean;
   @IsOptional() @IsBoolean() timeImpact?: boolean;
 
-  // New 4-state shape (Phase 1). All optional; when omitted, the service
+  // New 4-state shape. All optional; when omitted, the service
   // derives the level from the legacy boolean; when both are omitted,
   // defaults as today ('no'/false).
   @IsOptional() @IsIn(RFI_IMPACT_LEVELS) costImpactLevel?: RfiImpactLevel;

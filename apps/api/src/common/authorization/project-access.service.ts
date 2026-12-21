@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type postgres from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 
 // Security remediation (Phase 1, hybrid project-access policy approved by the
@@ -75,6 +76,50 @@ export class ProjectAccessService {
     });
   }
 
+  // People who can be handed work on a project: exactly the people the project-access policy above
+  // lets in. That is (a) active users with an all-projects company role, (b) members of the project,
+  // and (c) users holding an explicit permission grant on it, all within the caller's own company.
+  // Inactive users and invitations nobody has accepted yet are never offered. Used both to fill the
+  // Assignee dropdown and to validate an assignment server-side, so the two can never disagree.
+  // The one definition of "eligible", shared by the list and the single-user check below so they cannot drift.
+  private eligibleCondition(sql: postgres.Sql | postgres.TransactionSql, companyId: string, projectId: string) {
+    const roles = [...this.allProjectsRoles];
+    return sql`
+      u.company_id = ${companyId}
+      AND u.is_active = true
+      AND u.invitation_token IS NULL
+      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ${projectId} AND p.company_id = ${companyId})
+      AND (
+        pm.id IS NOT NULL
+        OR u.company_role::text = ANY(${roles}::text[])
+        OR EXISTS (SELECT 1 FROM project_permission_grants g WHERE g.project_id = ${projectId} AND g.user_id = u.id)
+      )`;
+  }
+
+  async listAssignableUsers(companyId: string, projectId: string) {
+    if (!UUID_PATTERN.test(projectId)) return [];
+    return this.db.withTenant(companyId, (sql) => sql`
+      SELECT u.id AS user_id, u.first_name, u.last_name, u.email, u.avatar_url, u.company_role,
+             COALESCE(pm.role::text, u.company_role::text) AS role
+      FROM users u
+      LEFT JOIN project_members pm ON pm.user_id = u.id AND pm.project_id = ${projectId}
+      WHERE ${this.eligibleCondition(sql, companyId, projectId)}
+      ORDER BY u.first_name, u.last_name
+    `);
+  }
+
+  async isAssignableUser(companyId: string, projectId: string, userId: string): Promise<boolean> {
+    if (!UUID_PATTERN.test(projectId) || !UUID_PATTERN.test(userId)) return false;
+    const rows = await this.db.withTenant(companyId, (sql) => sql`
+      SELECT 1
+      FROM users u
+      LEFT JOIN project_members pm ON pm.user_id = u.id AND pm.project_id = ${projectId}
+      WHERE u.id = ${userId} AND ${this.eligibleCondition(sql, companyId, projectId)}
+      LIMIT 1
+    `);
+    return rows.length > 0;
+  }
+
   // For list/aggregate endpoints. Returns null when the caller may see every
   // project (or when enforcement is not active), otherwise the explicit list.
   async accessibleProjectIds(companyId: string, userId: string, companyRole: string): Promise<string[] | null> {
@@ -91,7 +136,7 @@ export class ProjectAccessService {
     });
   }
 
-  // Phase 2: for project ids that arrive OUTSIDE a /projects/:projectId route (query strings and
+  // For project ids that arrive OUTSIDE a /projects/:projectId route (query strings and
   // request bodies such as /me?projectId=, POST /messages, workforce attribution), where
   // ProjectAccessGuard cannot see them. Same policy and same off/log/enforce rollout as the guard,
   // plus two things the guard does not do: a malformed id is a 400, and an all-projects role is
@@ -123,7 +168,7 @@ export class ProjectAccessService {
     throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
   }
 
-  // Project chat and project email (Phase 2): the approved all-projects roles take part in every
+  // Project chat and project email: the approved all-projects roles take part in every
   // project of their own company; everyone else needs membership or an explicit grant. Not tied to
   // PROJECT_ACCESS_MODE: these channels were already strict, and this only widens access for the
   // approved management roles.

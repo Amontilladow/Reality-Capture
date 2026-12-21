@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { StorageService } from '../storage/storage.service';
 import type { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateQaqcRecordDto } from './dto/create-qaqc-record.dto';
 
 // Same generic tagged-template mock convention as rfis.service.spec.ts's
@@ -54,7 +55,7 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
     db as unknown as DatabaseService,
     notifications as unknown as NotificationsService,
     storage as unknown as StorageService,
-    withRisk ? (risk as unknown as RiskService) : undefined,
+    withRisk ? new RiskEntitySync(risk as unknown as RiskService) : RiskEntitySync.disabled,
   );
   return { svc, calls, notifications, storage, risk, db };
 }

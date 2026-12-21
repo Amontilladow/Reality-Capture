@@ -34,6 +34,7 @@ export class PrivacyService {
         window_title_enabled = COALESCE(${dto.windowTitleEnabled ?? null}, window_title_enabled),
         retention_days = COALESCE(${dto.retentionDays ?? null}, retention_days),
         self_view_enabled = COALESCE(${dto.selfViewEnabled ?? null}, self_view_enabled),
+        screenshot_interval_minutes = COALESCE(${dto.screenshotIntervalMinutes ?? null}, screenshot_interval_minutes),
         updated_by = ${userId},
         updated_at = NOW()
       WHERE company_id = ${companyId}

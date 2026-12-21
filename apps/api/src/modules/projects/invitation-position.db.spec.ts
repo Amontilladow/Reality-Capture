@@ -4,6 +4,7 @@ import { NotFoundException, ForbiddenException, BadRequestException } from '@nes
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 import { UsersService } from '../users/users.service';
+import { UsersController } from '../users/users.controller';
 import { AuthService } from '../auth/auth.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 
@@ -35,7 +36,8 @@ d('Invitation, registration and project organization designation (real database)
   const auth = new AuthService(db, { sign: () => 'jwt', signAsync: async () => 'jwt' } as never, { get: () => '15m', getOrThrow: () => '15m' } as never, {} as never);
   jest.spyOn(auth as never, 'issueTokens' as never).mockResolvedValue({ accessToken: 'a', refreshToken: 'r' } as never);
   const sessions = { invalidateUserSessions: async () => undefined } as never;
-  const users = new UsersService(db, subscription, auth, { denyFutureAccess: async () => undefined } as never, sessions);
+  const allowFutureAccess = jest.fn(async () => undefined);
+  const users = new UsersService(db, subscription, auth, { denyFutureAccess: async () => undefined, allowFutureAccess } as never, sessions);
   const projects = new ProjectsService(db, subscription, { resolveUrls: async () => new Map() } as never);
   const controller = new ProjectsController(projects, users);
   const projectAuth = new ProjectAuthorizationService(db);
@@ -95,6 +97,120 @@ d('Invitation, registration and project organization designation (real database)
       expect(approved.requestedCompanyRole).toBeNull();
       expect(await slotOf(invited.id)).toBe(slot);                        // ...and approval does not touch the designation
     });
+
+  it('removing a member also removes their organization designation, and a leftover one is not listed', async () => {
+    const email = `rm-${randomUUID().slice(0, 6)}@m4.co`;
+    const res = await controller.inviteToProject(adminUser(), projectA, { email, organizationSlot: 'main_contractor' } as never) as { data: { userId: string } };
+    const uid = res.data.userId;
+    expect(await slotOf(uid)).toBe('main_contractor');
+    expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(true);
+
+    await controller.removeMember(adminUser(), projectA, uid);
+    expect(await slotOf(uid)).toBeUndefined();                                           // designation went with the membership
+    expect((await sql`SELECT 1 FROM project_members WHERE project_id = ${projectA} AND user_id = ${uid}`).length).toBe(0);
+    expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(false);
+    await expect(controller.removeMember(adminUser(), projectA, uid)).rejects.toBeInstanceOf(NotFoundException); // nothing left: honest 404
+
+    // A designation left behind by the old behaviour (membership already gone) is hidden from the list and can still be cleared.
+    await sql`INSERT INTO project_organization_members (project_id, user_id, company_id, slot, added_by) VALUES (${projectA}, ${uid}, ${companyA}, 'client', ${adminId})`;
+    expect((await projects.getOrganizationMembers(companyA, projectA) as unknown as { userId: string }[]).some((m) => m.userId === uid)).toBe(false);
+    await controller.removeMember(adminUser(), projectA, uid);
+    expect(await slotOf(uid)).toBeUndefined();
+  });
+
+  it('an unaccepted invitation can be cancelled; an accepted account cannot be', async () => {
+    const email = `cx-${randomUUID().slice(0, 6)}@m4.co`;
+    const res = await controller.inviteToProject(adminUser(), projectA, { email, organizationSlot: 'pmc' } as never) as { data: { userId: string; invitationToken: string } };
+    const uid = res.data.userId;
+    await expect(users.cancelInvitation(companyB, uid)).rejects.toBeInstanceOf(NotFoundException);   // another company cannot reach it
+    expect((await row(email)).isActive).toBe(true);
+
+    await users.cancelInvitation(companyA, uid);                                                       // the super-admin gate is on the route (see the metadata test below)
+    const after = await row(email);
+    expect(after.isActive).toBe(false);
+    expect(after.invitationToken).toBeNull();                                                          // the link no longer works
+    expect(await slotOf(uid)).toBeUndefined();
+    expect((await sql`SELECT 1 FROM project_members WHERE user_id = ${uid}`).length).toBe(0);
+    await expect(accept(res.data.invitationToken)).rejects.toBeDefined();                              // cannot be registered after cancelling
+
+    const email2 = `ok-${randomUUID().slice(0, 6)}@m4.co`;
+    const r2 = await controller.inviteToProject(adminUser(), projectA, { email: email2 } as never) as { data: { userId: string; invitationToken: string } };
+    await accept(r2.data.invitationToken);
+    await expect(users.cancelInvitation(companyA, r2.data.userId)).rejects.toThrow(/already accepted/);
+    expect((await row(email2)).isActive).toBe(true);
+  });
+
+  it('the position is chosen by the inviter and locked: the invitee cannot change it', async () => {
+    // super admin assigns it: final, no approval step, and whatever the invitee sends is ignored
+    const e1 = `lk-${randomUUID().slice(0, 6)}@m4.co`;
+    const r1 = await controller.inviteToProject(adminUser(), projectA, { email: e1, companyRole: 'bim_manager', organizationSlot: 'main_contractor' } as never) as { data: { invitationToken: string } };
+    expect(await auth.getInvitation(r1.data.invitationToken)).toEqual({ email: e1, position: 'bim_manager' });
+    const a1 = await accept(r1.data.invitationToken, 'client_representative') as { user: { pendingApproval: boolean; companyRole: string } };
+    expect(a1.user.pendingApproval).toBe(false);
+    expect(await row(e1)).toMatchObject({ companyRole: 'bim_manager', requestedCompanyRole: null });
+
+    // anyone else assigns it: still locked, but it waits for an admin's approval and grants nothing until then
+    const e2 = `lk-${randomUUID().slice(0, 6)}@m4.co`;
+    const r2 = await users.invite(companyA, bystanderId, 'project_manager', { email: e2, companyRole: 'bim_coordinator' } as never) as { invitationToken: string };
+    expect(await row(e2)).toMatchObject({ companyRole: 'client_representative', requestedCompanyRole: 'bim_coordinator' });
+    const a2 = await accept(r2.invitationToken, 'bim_manager') as { user: { pendingApproval: boolean } };
+    expect(a2.user.pendingApproval).toBe(true);
+    expect(await row(e2)).toMatchObject({ companyRole: 'client_representative', requestedCompanyRole: 'bim_coordinator' }); // the invitee's bim_manager was ignored
+
+    // an inviter cannot assign a position above their own
+    await expect(users.invite(companyA, bystanderId, 'project_manager', { email: `lk-${randomUUID().slice(0, 6)}@m4.co`, companyRole: 'company_admin' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+
+    // older-style invitation (no position assigned): the invitee must choose, still pending approval
+    const e3 = `lk-${randomUUID().slice(0, 6)}@m4.co`;
+    const r3 = await users.invite(companyA, adminId, 'super_admin', { email: e3 } as never) as { invitationToken: string };
+    expect(await auth.getInvitation(r3.invitationToken)).toEqual({ email: e3, position: null });
+    await expect(auth.acceptInvitation({ token: r3.invitationToken, firstName: 'Al', lastName: 'Ri', password: 'password-123' } as never)).rejects.toThrow(/choose your position/i);
+    const a3 = await accept(r3.invitationToken, 'bim_coordinator') as { user: { pendingApproval: boolean } };
+    expect(a3.user.pendingApproval).toBe(true);
+    await expect(auth.getInvitation(r3.invitationToken)).rejects.toBeInstanceOf(BadRequestException);       // used links stop resolving
+  });
+
+  it('a removed person can be invited again by a super admin, gets a working new link, and can sign in; sign-up and sign-in explain the state', async () => {
+    const email = `re-${randomUUID().slice(0, 6)}@m4.co`;
+    const first = await controller.inviteToProject(adminUser(), projectA, { email } as never) as { data: { userId: string; invitationToken: string } };
+    await users.cancelInvitation(companyA, first.data.userId);
+
+    const code = `SC${randomUUID().slice(0, 6)}`;
+    await sql`UPDATE companies SET signup_code = ${code} WHERE id = ${companyA}`;
+    const signup = { signupCode: code, email, password: 'password-123', firstName: 'Ali', lastName: 'Rateb', organizationName: 'M4', requestedRole: 'bim_coordinator' } as never;
+    await expect(auth.selfSignup(signup)).rejects.toThrow(/removed.*invite you again/i);                 // no duplicate, clear message
+    await expect(auth.login({ email, password: 'password-123' } as never)).rejects.toThrow(/invitation was cancelled/i);
+
+    // anyone below super admin cannot undo the removal
+    await expect(users.invite(companyA, bystanderId, 'project_manager', { email } as never)).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await row(email)).isActive).toBe(false);
+
+    const again = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { id: string; invitationToken: string };
+    expect(again.invitationToken).toBeTruthy();                                                           // a link is returned this time
+    expect(allowFutureAccess).toHaveBeenCalledWith(again.id);                                              // the deactivation block is lifted
+    expect(await row(email)).toMatchObject({ isActive: true, emailVerified: false });
+    await accept(again.invitationToken);
+    expect(await row(email)).toMatchObject({ isActive: true, emailVerified: true, firstName: 'Ali' });
+    await expect(auth.login({ email, password: 'password-123' } as never)).resolves.toBeDefined();
+    await expect(users.invite(companyA, adminId, 'super_admin', { email } as never)).rejects.toThrow(/already exists/);  // active again: normal rule
+
+    // a previously accepted, then deactivated account: old password is discarded, new link works
+    await users.update(companyA, adminId, 'super_admin', again.id, { isActive: false } as never);
+    await expect(auth.login({ email, password: 'password-123' } as never)).rejects.toThrow(/deactivated/i);
+    await expect(auth.selfSignup(signup)).rejects.toThrow(/removed/i);
+    const third = await users.invite(companyA, adminId, 'super_admin', { email } as never) as { invitationToken: string };
+    await expect(auth.login({ email, password: 'password-123' } as never)).rejects.toBeDefined();         // old credentials gone until the new password is set
+    await auth.acceptInvitation({ token: third.invitationToken, firstName: 'Ali', lastName: 'Rateb', password: 'new-password-9', requestedRole: 'bim_coordinator' } as never);
+    await expect(auth.login({ email, password: 'new-password-9' } as never)).resolves.toBeDefined();
+  });
+
+  it('removing a project member and cancelling an invitation are super-admin only (route metadata)', () => {
+    const roles = (target: object, key: string) => Reflect.getMetadata('roles', (target as Record<string, object>)[key]) as string[];
+    expect(roles(ProjectsController.prototype, 'removeMember')).toEqual(['super_admin']);
+    expect(roles(ProjectsController.prototype, 'create')).toEqual(['super_admin']);                      // only a super admin creates projects
+    expect(roles(UsersController.prototype, 'cancelInvitation')).toEqual(['super_admin']);
+    expect(roles(UsersController.prototype, 'deactivate')).toEqual(['super_admin']);
+  });
 
   it('an existing member\'s organization can be changed: it persists, a person holds one slot, and the company role is untouched', async () => {
     const before = (await row(`${bystanderId}@t.co`)).companyRole;

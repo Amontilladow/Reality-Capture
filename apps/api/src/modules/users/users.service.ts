@@ -7,10 +7,12 @@ import { SubscriptionService } from '../subscription/subscription.service';
 import { AuthService } from '../auth/auth.service';
 import { SessionRevocationService } from '../auth/session-revocation.service';
 import { SessionInvalidationService } from '../auth/session-invalidation.service';
+import { EmailService } from '../email/email.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
 import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import { COMPANY_ROLE_WEIGHT, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class UsersService {
@@ -21,9 +23,10 @@ export class UsersService {
     private readonly subscription: SubscriptionService,
     private readonly auth: AuthService,
     private readonly sessionRevocation: SessionRevocationService,
-    // Phase 2: optional only so older unit tests can construct the service with four arguments;
+    // Optional only so older unit tests can construct the service with four arguments;
     // always injected at runtime (AuthModule exports it).
     @Optional() private readonly invalidation?: SessionInvalidationService,
+    @Optional() private readonly email?: EmailService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery) {
@@ -65,7 +68,7 @@ export class UsersService {
   }
 
   async invite(companyId: string, invitedBy: string, invitedByRole: CompanyRole, dto: InviteUserDto) {
-    // Phase 6 security fix: RolesGuard only checks that the CALLER's weight
+    // RolesGuard only checks that the CALLER's weight
     // clears the @Roles() minimum on this route (project_manager, weight 60);
     // it says nothing about the weight of the companyRole the caller is
     // handing to the DTO. Without this check, any project_manager/
@@ -95,11 +98,32 @@ export class UsersService {
 
     if (existing) {
       if (existing.isActive) throw new ConflictException('A user with this email already exists in your company.');
-      // Reactivate deactivated user
-      await this.db.withTenant(companyId, sql => sql`UPDATE users SET is_active = true, updated_at = NOW() WHERE id = ${existing.id}`);
-      return { message: 'User reactivated.' };
+      // Someone who was removed (deactivated, or whose invitation was cancelled) can only be brought back by a
+      // super admin, the same authority that removed them.
+      if (invitedByRole !== 'super_admin') {
+        throw new ForbiddenException('This person was removed. Only a super admin can invite them again.');
+      }
+      const limit = await this.subscription.checkLimit(companyId, 'users');
+      if (!limit.allowed) throw new PaymentRequiredException('users', limit.reason);
+      // Bring them back through a fresh invitation: a new 7-day link, and the old password is discarded so they
+      // choose a new one (a cancelled placeholder never had one). Name and company role are kept.
+      const reToken = randomBytes(32).toString('hex');
+      const reExpires = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+      await this.db.withTenant(companyId, sql => sql`
+        UPDATE users SET is_active = true, email_verified = false, password_hash = NULL,
+          invitation_token = ${reToken}, invitation_expires_at = ${reExpires.toISOString()},
+          company_role = COALESCE(${dto.companyRole ?? null}::company_role_enum, company_role),
+          requested_company_role = ${dto.companyRole ?? null}::company_role_enum, updated_at = NOW()
+        WHERE id = ${existing.id} AND company_id = ${companyId}
+      `);
+      await this.sessionRevocation.allowFutureAccess(existing.id as string);
+      this.logger.log(`Invitation re-issued for ${dto.email}`);
+      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: false, invitationToken: reToken };
     }
 
+    // The position the inviter assigned. It is stored as the invitation's requested role, which locks it: the person
+    // accepting cannot change it. A super admin's choice is final; anyone else's still waits for an admin's approval.
+    const assignedRole = dto.companyRole ?? null;
     const limitCheck = await this.subscription.checkLimit(companyId, 'users');
     if (!limitCheck.allowed) {
       throw new PaymentRequiredException('users', limitCheck.reason);
@@ -113,24 +137,24 @@ export class UsersService {
         company_id, email, company_role,
         first_name, last_name,
         invitation_token, invitation_expires_at,
-        email_verified
+        email_verified, requested_company_role
       ) VALUES (
-        ${companyId}, ${dto.email.toLowerCase()}, ${dto.companyRole ?? 'client_representative'},
+        ${companyId}, ${dto.email.toLowerCase()}, ${assignedRole && invitedByRole === 'super_admin' ? assignedRole : 'client_representative'},
         '', '',
         ${token}, ${expiresAt.toISOString()},
-        false
+        false, ${assignedRole}::company_role_enum
       )
       RETURNING id, email
     `);
 
-    // TODO: send invitation email; until that exists, the caller (an
+    // No invitation email is sent yet, so invitationSent is false: the caller (an
     // authenticated admin) gets the raw token back in the response below so
     // they can build/share the accept-invitation link themselves. It must
     // not also go to the server log; a bearer credential for completing
     // account setup has no business sitting in plaintext log output.
     this.logger.log(`Invitation created for ${dto.email}`);
 
-    return { id: newUser.id, email: newUser.email, invitationSent: true, invitationToken: token };
+    return { id: newUser.id, email: newUser.email, invitationSent: false, invitationToken: token };
   }
 
   async update(companyId: string, requestingUserId: string, requestingUserRole: string, targetUserId: string, dto: UpdateUserDto) {
@@ -182,11 +206,12 @@ export class UsersService {
       RETURNING id, email, first_name, last_name, company_role, is_active, requested_company_role, preferences
     `);
 
-    // Phase 2: take effect immediately instead of at the next 15-minute token refresh.
+    // Take effect immediately instead of at the next 15-minute token refresh.
     // Setting a role explicitly (change or approval) and deactivation both invalidate the user's
     // already-issued access tokens; the next request gets 401 TOKEN_STALE, the client refreshes,
     // and the new token carries the current role. Done after the database change so a refresh that
     // races with it can only ever read the new role.
+    if (dto.isActive === true) await this.sessionRevocation.allowFutureAccess(targetUserId);
     if (dto.isActive === false) {
       await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${targetUserId} AND company_id = ${companyId} AND revoked_at IS NULL`);
       // Invalidate first: it never throws and also drops live chat sockets in-process, so it must run
@@ -199,13 +224,28 @@ export class UsersService {
     return { ...updated, onboardingCompleted: Boolean((updated.preferences as Record<string, unknown> | null)?.onboardingCompleted) };
   }
 
+  // Cancels an invitation that was never accepted (super admin only, enforced on the route). Narrower than
+  // deactivate(): it applies only to a placeholder account (email not verified, invitation still outstanding), never
+  // to a real, accepted account. The placeholder is deactivated (seat freed), its invitation link stops working, and
+  // its project membership and organization designation are removed with it.
+  async cancelInvitation(companyId: string, userId: string) {
+    return this.db.withTenant(companyId, async (sql) => {
+      const [u] = await sql`SELECT id, email_verified, invitation_token FROM users WHERE id = ${userId} AND company_id = ${companyId}`;
+      if (!u) throw new NotFoundException(`User ${userId} not found.`);
+      if (u.emailVerified || !u.invitationToken) {
+        throw new ConflictException('This person has already accepted their invitation, so it cannot be cancelled. Deactivating an active account needs a super admin.');
+      }
+      await sql`
+        UPDATE users SET is_active = false, invitation_token = NULL, invitation_expires_at = NULL, updated_at = NOW()
+        WHERE id = ${userId} AND company_id = ${companyId} AND email_verified = false
+      `;
+      await sql`DELETE FROM project_organization_members WHERE user_id = ${userId} AND company_id = ${companyId}`;
+      await sql`DELETE FROM project_members WHERE user_id = ${userId} AND company_id = ${companyId}`;
+      return { message: 'Invitation cancelled.' };
+    });
+  }
+
   async deactivate(companyId: string, userId: string) {
-    // withTenant required: same tenant_isolation RLS policy as everywhere
-    // else in this file. Without it this UPDATE silently touches 0 rows under
-    // any DB role that isn't the table owner/a superuser: the endpoint still
-    // returns 200 "deactivated", but the account stays fully active and the
-    // seat stays occupied. Checking result.count turns that into a real 404
-    // instead of a false success.
     const result = await this.db.withTenant(companyId, sql => sql`
       UPDATE users SET is_active = false, updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}
@@ -243,9 +283,21 @@ export class UsersService {
     }
 
     const { token, expiresAt } = await this.auth.generatePasswordResetToken(companyId, targetUserId);
-    return {
-      resetLink: this.auth.buildPasswordResetLink(token),
-      expiresAt: expiresAt.toISOString(),
-    };
+    const resetLink = this.auth.buildPasswordResetLink(token);
+
+    // Also email the link to the person, and tell the admin whether the mail
+    // server accepted it. The link is always returned so a message that a mail
+    // filter holds back never leaves the person locked out.
+    let emailStatus: 'sent' | 'failed' | 'unavailable' = 'unavailable';
+    if (this.email) {
+      try {
+        const receipt = await this.email.sendPasswordResetEmail(target.email, resetLink);
+        emailStatus = receipt.accepted.length > 0 ? 'sent' : 'failed';
+      } catch (err) {
+        emailStatus = 'failed';
+        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${errorMessage(err)}`);
+      }
+    }
+    return { resetLink, expiresAt: expiresAt.toISOString(), emailStatus };
   }
 }

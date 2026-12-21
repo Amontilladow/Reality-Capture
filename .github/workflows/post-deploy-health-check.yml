@@ -57,3 +57,33 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' https://engineeringos-web.onrender.com/)
           echo "HTTP $code"
           test "$code" = "200"
+
+      # The website (engineeringos-web) writes /version.json with the commit it
+      # was built from. Open copies of M4OS compare it with their own build to
+      # move onto a new release (apps/web/src/lib/app-update.ts). This checks
+      # that m4os.com really serves this commit, and prints the caching headers
+      # users get, so a release that never reached users shows up here.
+      - name: Check m4os.com serves this commit
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8; do
+            body=$(curl -s "https://www.m4os.com/version.json?t=$(date +%s)" || true)
+            echo "Attempt $attempt: $body"
+            if echo "$body" | grep -q "\"commit\":\"$GITHUB_SHA\""; then
+              ok=1; break
+            fi
+            sleep 30
+          done
+          echo "--- Caching headers on www.m4os.com"
+          for path in / /login /projects /version.json /sw.js; do
+            echo "$path: $(curl -sI "https://www.m4os.com$path" | grep -i '^cache-control' | tr -d '\r')"
+          done
+          asset=$(curl -s https://www.m4os.com/login | grep -o '/assets/[^"]*\.js' | head -1)
+          echo "$asset: $(curl -sI "https://www.m4os.com$asset" | grep -i '^cache-control' | tr -d '\r')"
+          # Pages must always be checked with the server, or users keep an old release.
+          for path in / /login /projects; do
+            curl -sI "https://www.m4os.com$path" | grep -qi '^cache-control: no-cache' || { echo "$path is not served with Cache-Control: no-cache"; exit 1; }
+          done
+          if [ -z "$ok" ]; then
+            echo "www.m4os.com/version.json does not show commit $GITHUB_SHA after 4 minutes. The web deploy may have failed, or a newer commit is already live."
+            exit 1
+          fi

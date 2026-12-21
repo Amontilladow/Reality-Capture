@@ -15,6 +15,13 @@ const STATUS_CODE_FALLBACK: Record<number, string> = {
   500: 'INTERNAL_ERROR',
 };
 
+// ApiError.message is a string. ValidationPipe's BadRequestException carries
+// one message per failed constraint as a string[]; joining here keeps every
+// client (web apiErrorMessage, mobile) on the one documented shape.
+function toMessage(message: unknown): unknown {
+  return Array.isArray(message) ? message.join('; ') : message;
+}
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -45,7 +52,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           ? (exceptionResponse as Record<string, unknown>).code
           : (STATUS_CODE_FALLBACK[status] ?? 'INTERNAL_ERROR'),
         message: typeof exceptionResponse === 'object' && exceptionResponse !== null && 'message' in exceptionResponse
-          ? (exceptionResponse as Record<string, unknown>).message
+          ? toMessage((exceptionResponse as Record<string, unknown>).message)
           : 'An unexpected error occurred.',
         ...(typeof exceptionResponse === 'object' && exceptionResponse !== null && 'details' in exceptionResponse
           ? { details: (exceptionResponse as Record<string, unknown>).details }

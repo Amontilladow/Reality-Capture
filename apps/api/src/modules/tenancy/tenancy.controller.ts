@@ -7,6 +7,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('company')
 @Controller('company')
@@ -33,14 +34,14 @@ export class TenancyController {
       inviteToken: dto.inviteToken,
     });
 
-    return { data: { company: result.company, user: result.user }, error: null };
+    return ok({ company: result.company, user: result.user });
   }
 
   @Get()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current company details and subscription' })
   async getCompany(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.tenancy.findById(u.companyId), error: null };
+    return ok(await this.tenancy.findById(u.companyId));
   }
 
   @Patch('settings')
@@ -48,7 +49,7 @@ export class TenancyController {
   @Roles('super_admin')
   @ApiOperation({ summary: 'Update company settings' })
   async updateSettings(@CurrentUser() u: AuthenticatedUser, @Body() settings: Record<string, unknown>) {
-    return { data: await this.tenancy.updateSettings(u.companyId, settings), error: null };
+    return ok(await this.tenancy.updateSettings(u.companyId, settings));
   }
 
   // ── Self-signup code ──────────────────────────────────────────────────────
@@ -61,7 +62,7 @@ export class TenancyController {
   @Roles('super_admin')
   @ApiOperation({ summary: "Get this company's current self-signup code, if one has been generated" })
   async getSignupCode(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.tenancy.getSignupCode(u.companyId), error: null };
+    return ok(await this.tenancy.getSignupCode(u.companyId));
   }
 
   @Post('signup-code/regenerate')
@@ -69,6 +70,6 @@ export class TenancyController {
   @Roles('super_admin')
   @ApiOperation({ summary: 'Generate a new self-signup code, invalidating the previous one immediately' })
   async regenerateSignupCode(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.tenancy.regenerateSignupCode(u.companyId), error: null };
+    return ok(await this.tenancy.regenerateSignupCode(u.companyId));
   }
 }

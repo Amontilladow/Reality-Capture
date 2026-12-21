@@ -4,17 +4,20 @@ import { TeamService } from './team.service';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
+import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
 @RequireFeature('workforce')
+@WorkforceSuperAdminOnly()
 @Controller('workforce/team')
 export class TeamController {
   constructor(private readonly svc: TeamService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List everyone in the current user\'s downward reporting chain (empty for an individual contributor)' })
+  @ApiOperation({ summary: 'List the people whose workforce data the super admin can view (everyone active in the company)' })
   async getMyTeam(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.svc.getMyTeam(u.companyId, u.id), error: null };
+    return ok(await this.svc.getMyTeam(u.companyId, u.id, u.companyRole));
   }
 }

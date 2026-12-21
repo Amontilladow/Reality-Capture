@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { BrandLockup, Wordmark } from '../../components/ui/LogoMark';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { BrandPanel } from '../../components/brand/BrandPanel';
@@ -24,7 +24,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <div className="flex-1 flex items-center justify-center py-10">
           <div className="auth-form w-full max-w-sm">
             <div className="text-center mb-8">
-              <h1 className="text-4xl font-light tracking-tight text-ink-100">{title}</h1>
+              <h1 className="text-4xl font-extrabold tracking-tight text-ink-100">{title}</h1>
               <p className="text-sm text-ink-300 mt-2">{subtitle}</p>
             </div>
             {children}

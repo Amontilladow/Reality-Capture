@@ -35,8 +35,13 @@ async function refreshAccessToken(): Promise<string | null> {
         await useAuthStore.getState().setTokens(tokens.accessToken, tokens.refreshToken);
         return tokens.accessToken;
       })
-      .catch(async () => {
-        await useAuthStore.getState().clear();
+      .catch(async (err: unknown) => {
+        // Sign out only when the server refused the refresh token (401/403).
+        // Offline, timeouts and 5xx keep the session, as on the web client:
+        // clearing it here would stall the offline capture queue until the
+        // user signs in again.
+        const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+        if (status === 401 || status === 403) await useAuthStore.getState().clear();
         return null;
       })
       .finally(() => {

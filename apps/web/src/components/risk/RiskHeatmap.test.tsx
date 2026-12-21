@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RiskHeatmap } from './RiskHeatmap';
-import type { Risk, RiskHeatmapCell } from '../../lib/risk.api';
+import type { Risk, RiskHeatmapCell } from '../../lib/api/risk.api';
 
 const cell = (probability: number, impact: number, count: number, ids: string[] = []): RiskHeatmapCell => ({
   probability, impact, count, riskIds: ids, score: probability * impact,

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- WinExe: no console window when it starts at sign-in. Commands (enroll, status, unenroll) write to the log file
+         and, when launched from a console, to that console. -->
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>M4OS.WorkforceAgent</RootNamespace>
+    <AssemblyName>M4OS.WorkforceAgent</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Per-monitor DPI aware (app.manifest), so screen captures cover every monitor at full resolution. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFAC010 suggests Application.SetHighDpiMode instead of the manifest; this process shows no Windows Forms UI. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\M4OS.WorkforceAgent.Core\M4OS.WorkforceAgent.Core.csproj" />
+  </ItemGroup>
+</Project>

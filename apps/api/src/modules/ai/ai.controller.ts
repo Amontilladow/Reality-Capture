@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AiService, AssistantQuotaExceededError } from './ai.service';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('assistant')
 @ApiBearerAuth()
@@ -24,7 +25,7 @@ export class AiController {
   async ask(@CurrentUser() u: AuthenticatedUser, @Param('projectId') projectId: string, @Body() dto: AskAssistantDto) {
     try {
       const result = await this.ai.ask(u, projectId, dto);
-      return { data: result, error: null };
+      return ok(result);
     } catch (err) {
       if (err instanceof AssistantQuotaExceededError) {
         throw new HttpException(
@@ -80,7 +81,12 @@ export class AiController {
     } catch (err) {
       if (abort.signal.aborted) { res.end(); return; }
       const quota = err instanceof AssistantQuotaExceededError;
-      const code = quota ? (err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED') : 'AI_UNAVAILABLE';
+      const providerCode = err instanceof HttpException
+        ? (err.getResponse() as { code?: string } | string)
+        : undefined;
+      const code = quota
+        ? (err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED')
+        : (typeof providerCode === 'object' && providerCode?.code) || 'AI_UNAVAILABLE';
       const message = err instanceof Error ? err.message : 'The AI assistant is temporarily unavailable. Please try again shortly.';
       if (!res.headersSent) {
         const status = quota ? HttpStatus.TOO_MANY_REQUESTS
@@ -97,6 +103,6 @@ export class AiController {
   @ApiOperation({ summary: "Get the current user's remaining AI assistant quota for today" })
   async quota(@CurrentUser() u: AuthenticatedUser) {
     const remaining = await this.ai.getRemainingQuota(u);
-    return { data: remaining, error: null };
+    return ok(remaining);
   }
 }

@@ -1,4 +1,4 @@
-import { publishedPages } from '../marketing/pages';
+import { publishedPages } from '../marketing/page-registry';
 import { USER_KEY } from '../store/auth.store';
 
 // The silent session refresh (POST /auth/refresh) re-establishes a signed-in
@@ -8,7 +8,7 @@ import { USER_KEY } from '../store/auth.store';
 // pages that must work without it. This module decides when the refresh can be
 // skipped. The rule is deliberately narrow:
 //
-//   skip  = a published marketing page (marketing/pages.ts) AND this browser
+//   skip  = a published marketing page (marketing/page-registry.ts) AND this browser
 //           has no session hint (never signed in, or signed out since).
 //   skip  = a share-token link page (/rfi/external/:token,
 //           /progress-report/:token, /documents/external/:token), always, with

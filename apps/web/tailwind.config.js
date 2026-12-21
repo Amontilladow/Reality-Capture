@@ -60,6 +60,10 @@ export default {
           hover: 'rgb(var(--rc-noir-hover) / <alpha-value>)',
         },
         'on-noir': 'rgb(var(--rc-on-noir) / <alpha-value>)',
+        // The brand gold itself, fixed in both themes: only for dark surfaces
+        // (.force-dark hero bands, the wordmark). On panels that follow the
+        // theme, use blueprint (gold in dark, bronze in light).
+        gold: 'rgb(var(--rc-gold) / <alpha-value>)',
         ok: 'rgb(var(--rc-ok) / <alpha-value>)',
         warn: 'rgb(var(--rc-warn) / <alpha-value>)',
         danger: 'rgb(var(--rc-danger) / <alpha-value>)',
@@ -81,12 +85,18 @@ export default {
         },
       },
       fontFamily: {
-        // "Outfit" stands in for the requested "Grift" (38-lineart, paid,
-        // no free/CDN license): a free geometric sans in the same rounded,
-        // circular-dot family. Swap this one token for the real Grift
-        // files via @font-face if/when a license is purchased.
-        sans: ['"Outfit"', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        // Two-font system (Direction 1, approved 20 Dec 2026):
+        //  - display: Manrope, the brand face: the public website, sign-in
+        //    pages and every heading (fonts.css, in the main bundle);
+        //  - sans: Inter, the application face: UI labels, tables, forms,
+        //    metadata (fonts-app.css, loaded on application routes only).
+        //  - mono: Inter too, with tabular figures and a slashed zero (set in
+        //    index.css), so drawing numbers and revisions stay one family.
+        // Arabic: Noto Sans Arabic (fonts.css) in every stack, right after the
+        // Latin face, so mixed English and Arabic text keeps one weight.
+        display: ['"Manrope"', '"Noto Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        sans: ['"Inter"', '"Manrope"', '"Noto Sans Arabic"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        mono: ['"Inter"', '"Manrope"', '"Noto Sans Arabic"', 'system-ui', 'sans-serif'],
       },
       // Type scale: a 16px body stepping up by about 1.25 and rounded to the
       // 4px grid (16 / 20 / 24 / 32), with line heights of 1.4-1.5x:

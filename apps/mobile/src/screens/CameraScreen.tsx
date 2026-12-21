@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors } from '../theme/colors';
 import { Button } from '../components/Button';
 import { enqueueCapture } from '../lib/queue';
-import type { ProjectsStackParamList } from '../navigation/RootNavigator';
+import type { ProjectsStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, 'Camera'>;
 
@@ -27,7 +27,7 @@ export default function CameraScreen({ route, navigation }: Props) {
         projectId,
         locationId: locationId ?? null,
         captureType,
-        phase: (phase as any) ?? null,
+        phase: phase ?? null,
         title: title ?? null,
         description: description ?? null,
         mimeType,

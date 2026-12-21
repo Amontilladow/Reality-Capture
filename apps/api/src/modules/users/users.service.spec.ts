@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../database/database.service';
 import type { SubscriptionService } from '../subscription/subscription.service';
 import type { AuthService } from '../auth/auth.service';
 import type { SessionRevocationService } from '../auth/session-revocation.service';
+import type { EmailService } from '../email/email.service';
 
 describe('UsersService.adminResetPassword', () => {
   function makeService(opts: { targetRow?: Record<string, unknown> | null } = {}) {
@@ -21,13 +22,16 @@ describe('UsersService.adminResetPassword', () => {
     const auth = { generatePasswordResetToken, buildPasswordResetLink };
 
     const sessionRevocation = { denyFutureAccess: jest.fn() };
+    const sendPasswordResetEmail = jest.fn().mockResolvedValue({ messageId: 'm1', accepted: ['target@aecom.com'], rejected: [] });
     const svc = new UsersService(
       db as unknown as DatabaseService,
       subscription,
       auth as unknown as AuthService,
       sessionRevocation as unknown as SessionRevocationService,
+      undefined,
+      { sendPasswordResetEmail } as unknown as EmailService,
     );
-    return { svc, generatePasswordResetToken, buildPasswordResetLink };
+    return { svc, generatePasswordResetToken, buildPasswordResetLink, sendPasswordResetEmail };
   }
 
   it("generates a link via AuthService's shared token helper (same mechanism forgotPassword() uses) and returns it directly", async () => {
@@ -40,7 +44,23 @@ describe('UsersService.adminResetPassword', () => {
     expect(result).toEqual({
       resetLink: 'https://app.example.com/reset-password?token=' + 'a'.repeat(64),
       expiresAt: '2026-01-01T13:00:00.000Z',
+      emailStatus: 'sent',
     });
+  });
+
+  it('emails the link to the target and still returns it when the email fails', async () => {
+    const { svc, sendPasswordResetEmail } = makeService();
+    sendPasswordResetEmail.mockRejectedValueOnce(new Error('smtp down'));
+    const result = await svc.adminResetPassword('company-1', 'user-2');
+    expect(sendPasswordResetEmail).toHaveBeenCalledWith('target@aecom.com', expect.stringContaining('reset-password?token='));
+    expect(result.emailStatus).toBe('failed');
+    expect(result.resetLink).toContain('reset-password?token=');
+  });
+
+  it('reports failed when the mail server accepts no recipient', async () => {
+    const { svc, sendPasswordResetEmail } = makeService();
+    sendPasswordResetEmail.mockResolvedValueOnce({ messageId: 'm2', accepted: [], rejected: ['target@aecom.com'] });
+    expect((await svc.adminResetPassword('company-1', 'user-2')).emailStatus).toBe('failed');
   });
 
   it('throws NotFoundException for a user that does not exist in this company', async () => {

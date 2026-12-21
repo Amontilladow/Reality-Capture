@@ -1,7 +1,7 @@
 import { ReportsService } from './reports.service';
-import { AI_QUOTA_REACHED } from '../risk/risk.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
-import type { AiUsageService } from '../ai/ai-usage.service';
+import { AI_QUOTA_REACHED } from '../ai-platform/usage/ai-usage.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 import type { RiskService } from '../risk/risk.service';
 
 // Same quota requirement as RiskService's AI calls (see risk-ai-quota.spec.ts).

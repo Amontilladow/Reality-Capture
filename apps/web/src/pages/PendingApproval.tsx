@@ -1,10 +1,13 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { CompanyRole } from '@engineeringos/types';
 import { useNavigate } from 'react-router-dom';
 import { AuthLayout } from './auth/AuthLayout';
-import { fetchMe, logout as apiLogout } from '../lib/auth.api';
+import { fetchMe, logout as apiLogout } from '../lib/api/auth.api';
+import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../lib/settle-within';
 import { useAuthStore } from '../store/auth.store';
-import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
+import { refreshAccessToken } from '../lib/api/client';
+import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
 
 // The only screen a pending-approval user can ever reach; the backend's
 // PendingApprovalGuard blocks everything except GET /auth/me and
@@ -14,14 +17,28 @@ export default function PendingApproval() {
   const navigate = useNavigate();
   const { clear } = useAuthStore();
 
-  const meQuery = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  // Checks every 15 seconds and whenever the tab regains focus, so approval takes effect without signing out and in.
+  const meQuery = useQuery({ queryKey: ['me'], queryFn: fetchMe, refetchInterval: 15_000, refetchOnWindowFocus: true });
+
+  // Once approved, the stored session still says "pending" (it was written at sign-up and is never re-read). Get a
+  // fresh access token, store the approved state and go in.
+  useEffect(() => {
+    const me = meQuery.data;
+    if (!me || me.pendingApproval) return;
+    let cancelled = false;
+    (async () => {
+      await refreshAccessToken();
+      const store = useAuthStore.getState();
+      if (cancelled || !store.user) return;
+      store.setUser({ ...store.user, companyRole: me.companyRole, pendingApproval: false });
+      navigate('/projects', { replace: true });
+    })();
+    return () => { cancelled = true; };
+  }, [meQuery.data, navigate]);
 
   async function handleLogout() {
-    try {
-      await apiLogout();
-    } catch {
-      // best-effort: clear local session regardless
-    }
+    // Best-effort and capped, so a slow network never leaves Sign out stuck.
+    await settleWithin(apiLogout(), SIGN_OUT_STEP_TIMEOUT_MS);
     clear();
     navigate('/login', { replace: true });
   }

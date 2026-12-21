@@ -1,53 +1,39 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import type { Plugin } from 'vite';
 
-// `import code from './x.ts?inline-bundle'` gives x.ts bundled with all its
-// dependencies into one classic (IIFE) script, as a string. Used to run code
-// inside a sandboxed srcdoc iframe (file-preview/PptxViewer): an
-// opaque-origin frame can't load our scripts by URL in dev (the dev server
-// rightly refuses cross-origin module requests), so the code is embedded
-// instead. Same output in dev and production. esbuild comes from Vite's own
-// dependency rather than a second copy.
-// The slice of esbuild's API used below. esbuild is reached through Vite's
-// own dependency, so its types aren't resolvable from this package.
-interface EsbuildLike {
-  build(options: Record<string, unknown>): Promise<{
-    outputFiles: { text: string }[];
-    metafile: { inputs: Record<string, unknown> };
-  }>;
-}
+// One id per build. Render sets RENDER_GIT_COMMIT during its build; the time
+// keeps two local builds of the same commit apart. The running app compares
+// its own id with /version.json (written below) to notice a new release; see
+// src/lib/app-update.ts.
+const BUILD_ID = `${(process.env.RENDER_GIT_COMMIT || 'local').slice(0, 12)}-${Date.now().toString(36)}`;
 
-function inlineBundle(): Plugin {
-  const SUFFIX = '?inline-bundle';
+// Writes dist/version.json: { build, commit, builtAt }. Served with
+// Cache-Control: no-cache (render.yaml), and fetched with cache: 'no-store'.
+function versionFile(): Plugin {
   return {
-    name: 'eos-inline-bundle',
-    async load(id) {
-      if (!id.endsWith(SUFFIX)) return null;
-      const file = id.slice(0, -SUFFIX.length);
-      const esbuild = createRequire(createRequire(__filename).resolve('vite'))('esbuild') as EsbuildLike;
-      const result = await esbuild.build({
-        entryPoints: [file],
-        bundle: true,
-        format: 'iife',
-        platform: 'browser',
-        target: 'es2020',
-        minify: true,
-        write: false,
-        metafile: true,
-        logLevel: 'silent',
+    name: 'm4os-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({
+          build: BUILD_ID,
+          commit: process.env.RENDER_GIT_COMMIT || null,
+          builtAt: new Date().toISOString(),
+        }),
       });
-      Object.keys(result.metafile.inputs).forEach((input) => this.addWatchFile(path.resolve(input)));
-      // Safe to drop into an inline <script>: "</script" can't end it early.
-      const code = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-      return `export default ${JSON.stringify(code)};`;
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), inlineBundle()],
+  plugins: [react(), versionFile()],
+  define: {
+    __APP_BUILD__: JSON.stringify(BUILD_ID),
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -69,7 +55,14 @@ export default defineConfig({
     // instead; the two are separate pipelines and neither covers the
     // other.)
     include: ['@engineeringos/types'],
+    // dwg-to-dxf locates its .wasm with new URL(..., import.meta.url); the
+    // dev pre-bundler moves the JS and breaks that path, so serve it as-is.
+    // (vite build resolves the URL correctly without this.)
+    exclude: ['dwg-to-dxf'],
   },
+  // The file viewer's DXF worker (components/file-viewer/dxf.worker.ts) is
+  // an ES module.
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       // Explicit entry point so dev-only HTML (dev-harness/) can never be

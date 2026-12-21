@@ -2,10 +2,23 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any
+from typing import Any, TypedDict
 
 from m4adm.models import Finding, Severity
 from m4adm.rules import Manifest
+
+
+class Where(TypedDict):
+    """Where a finding sits in the drawing; splatted into Collector.add so the keywords are type-checked."""
+    handle: str | None
+    layer: str | None
+    entity_type: str | None
+    location: tuple[float, float] | None
+
+
+def where(*, handle: str | None, layer: str | None, entity_type: str | None,
+          location: tuple[float, float] | None) -> Where:
+    return Where(handle=handle, layer=layer, entity_type=entity_type, location=location)
 
 
 class Collector:

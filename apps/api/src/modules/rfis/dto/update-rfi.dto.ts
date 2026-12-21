@@ -1,5 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsBoolean, IsNumber, MaxLength, IsIn } from 'class-validator';
-import { RFI_DISCIPLINES, RFI_IMPACT_LEVELS, type RfiDiscipline, type RfiImpactLevel } from '@engineeringos/types';
+import { RFI_DISCIPLINES, RFI_IMPACT_LEVELS, type RfiDiscipline, type RfiImpactLevel, PRIORITY_LEVELS, type PriorityLevel } from '@engineeringos/types';
 
 export class UpdateRfiDto {
   @IsOptional() @IsString() @MaxLength(500) subject?: string;
@@ -9,7 +9,7 @@ export class UpdateRfiDto {
   // update()). The new workflow statuses are only reachable through the
   // dedicated submit/request-clarification/respond/close/reopen endpoints.
   @IsOptional() @IsIn(['open', 'answered', 'closed', 'void']) status?: string;
-  @IsOptional() @IsIn(['critical', 'high', 'medium', 'low']) priority?: string;
+  @IsOptional() @IsIn(PRIORITY_LEVELS) priority?: PriorityLevel;
   @IsOptional() @IsIn(RFI_DISCIPLINES) discipline?: RfiDiscipline;
   @IsOptional() @IsString() disciplineOther?: string;
 
@@ -17,7 +17,7 @@ export class UpdateRfiDto {
   @IsOptional() @IsBoolean() costImpact?: boolean;
   @IsOptional() @IsBoolean() timeImpact?: boolean;
 
-  // New 4-state shape (Phase 1); see CreateRfiDto for the same fields.
+  // New 4-state shape; see CreateRfiDto for the same fields.
   @IsOptional() @IsIn(RFI_IMPACT_LEVELS) costImpactLevel?: RfiImpactLevel;
   @IsOptional() @IsNumber() costImpactAmount?: number;
   @IsOptional() @IsString() @MaxLength(10) costImpactCurrency?: string;

@@ -2,15 +2,17 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { DomainGuardService } from './domain-guard.service';
-import { AiUsageService } from './ai-usage.service';
+import { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 import { AiToolsService, type AssistantContext, type ToolResult } from './ai-tools.service';
-import { ProviderFactory } from './providers/provider.factory';
+import { ProviderFactory } from '../ai-platform/providers/provider.factory';
 import { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { AI_SYSTEM_PROMPT } from './ai-system-prompt';
 import { ContextMarkupFilter, stripContextMarkup } from './answer-sanitizer';
+import { describeAiProviderError } from '../ai-platform/providers/provider-errors';
 import type { AskAssistantDto } from './dto/ask-assistant.dto';
-import type { AIMessage, AIProvider, ToolDefinition } from './providers/ai-provider.interface';
+import type { AIMessage, AIProvider, ToolDefinition } from '../ai-platform/providers/ai-provider.interface';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface AskAssistantResult {
   answer: string;
@@ -105,6 +107,7 @@ const TOOL_CATALOG: ToolDefinition[] = [
   { name: 'getOpenSnags', description: 'List of open snag/punch-list items on this project.' },
   { name: 'getSnagDetails', description: 'Full details of the specific snag item the user is currently viewing in the app.' },
   { name: 'getFloorPlanDetails', description: 'Listing of the current drawings/floor plans for this project, per level. Not for counting changes.' },
+  { name: 'getSiteDrawings', description: 'The project drawing register (Drawings page / Site Drawing Hub): total number of drawings, count per workflow/review status, and each drawing with number, title, discipline, level, revision and status. Use for "how many drawings", "which drawings are under review / approved", "list drawings".' },
   { name: 'getDrawingChanges', description: 'How many drawings were revised or newly added (today, last 7 days, last 30 days, all time), per level, plus the most recent revisions with revision from/to. Use for "how many drawings changed / were revised / were updated / are new" questions.' },
   { name: 'getRiskSummary', description: "Executive summary of this project's risk posture." },
   { name: 'getHighRiskIssues', description: 'The highest-scoring risk items on this project.' },
@@ -163,7 +166,7 @@ function routeIntent(question: string, ctx: AssistantContext): Intent {
     // Counting / "what changed" questions need the revision history; plain
     // "which drawings cover level 3?" keeps the current-drawings listing.
     const asksAboutChange = /\b(chang\w*|revis\w*|updat\w*|modif\w*|amend\w*|new|upload\w*|how many|count|number of|latest|recent\w*)\b/.test(q);
-    tools.push(asksAboutChange ? 'getDrawingChanges' : 'getFloorPlanDetails');
+    tools.push('getSiteDrawings', asksAboutChange ? 'getDrawingChanges' : 'getFloorPlanDetails');
   }
   if (/\boverdue\b/.test(q)) tools.push('getOverdueItems');
   if (/\bprogress\b/.test(q)) tools.push('getProgressSummary');
@@ -195,7 +198,7 @@ export class AiService {
   // (ProviderFactory) when the user has no connection configured.
   private async resolveProvider(user: AuthenticatedUser): Promise<{ provider: AIProvider; mode: 'realitycapture' | 'byo' }> {
     const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id).catch((err: unknown) => {
-      this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${errorMessage(err)}`);
       return null;
     });
     if (byo) return { provider: byo, mode: 'byo' };
@@ -210,13 +213,23 @@ export class AiService {
   // for "weak" domain-guard matches, always on RealityCapture's own
   // provider. Fails closed; any error getting or calling the provider is
   // treated as "not in domain" rather than risking a false allow.
-  private async classifyBorderline(question: string): Promise<boolean> {
+  private async classifyBorderline(question: string, user: AuthenticatedUser): Promise<boolean> {
+    // Platform provider first. If it is unavailable (not configured, or the call errored), fall back to the
+    // user's own connected provider for this one-word scope check, so a missing platform key can no longer
+    // block every weak-match question for users who connected their own AI. Still fails closed when neither
+    // can classify.
     try {
-      const provider = this.providerFactory.getProvider();
-      const result = await provider.classifyRequest(question);
-      return result.inDomain;
+      const result = await this.providerFactory.getProvider().classifyRequest(question);
+      if (result.inDomain || result.reason !== 'classification_unavailable') return result.inDomain;
     } catch (err) {
-      this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyBorderline: platform provider unavailable: ${errorMessage(err)}`);
+    }
+    try {
+      const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id);
+      if (!byo) return false;
+      return (await byo.classifyRequest(question)).inDomain;
+    } catch (err) {
+      this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${errorMessage(err)}`);
       return false;
     }
   }
@@ -265,14 +278,14 @@ export class AiService {
     // above matched only a word that's real construction vocabulary but
     // also common in everyday English (see domain-guard.service.ts's
     // header comment), so before spending quota or answering, confirm with
-    // one cheap classifyRequest() call. Always runs on RealityCapture's own
-    // provider (never a user's BYO one): this is the platform enforcing
+    // one cheap classifyRequest() call. Runs on RealityCapture's own provider and,
+    // only if that is unavailable, on the user's connected one; it is the platform enforcing
     // its own scope commitment, not a billable part of the answer. Fails
     // closed: if classification itself can't be attempted (no provider
     // configured) or the call errors, the question is blocked rather than
     // silently let through; same "ambiguous defaults to blocked"
     // philosophy as the regex guard itself.
-    if (guard.strength === 'weak' && !(await this.classifyBorderline(dto.question))) {
+    if (guard.strength === 'weak' && !(await this.classifyBorderline(dto.question, user))) {
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'blocked', blockReason: 'weak_match_failed_classification',
@@ -326,10 +339,18 @@ export class AiService {
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'error', aiMode: mode, latencyMs: Date.now() - startedAt,
-        errorMessage: err instanceof Error ? err.message : String(err),
+        errorMessage: errorMessage(err),
       });
-      this.logger.error(`AI generate() failed: ${err instanceof Error ? err.message : String(err)}`);
-      throw new ServiceUnavailableException('The AI assistant is temporarily unavailable. Please try again shortly.');
+      this.logger.error(`AI generate() failed: ${errorMessage(err)}`);
+      const providerName = provider.getModelInfo().provider;
+      const info = describeAiProviderError(err, mode, providerName);
+      if (mode === 'realitycapture') await this.usage.release(user.id);
+      // A BYO key that ran out of credit or was rejected is recorded on the
+      // connection, so Settings > AI provider stops saying "Connected".
+      if (mode === 'byo' && (info.kind === 'credit_exhausted' || info.kind === 'key_rejected')) {
+        await this.aiConnections.recordFailure(user.companyId, user.id, info.message).catch(() => undefined);
+      }
+      throw new ServiceUnavailableException({ code: info.code, message: info.message });
     }
   }
 
@@ -401,7 +422,7 @@ export class AiService {
       const names = Array.from(new Set(result.toolCalls.map((c) => c.name))).filter((name) => KNOWN_TOOL_NAMES.has(name));
       return names.slice(0, 6);
     } catch (err) {
-      this.logger.warn(`selectTools threw, falling back to keyword routing: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`selectTools threw, falling back to keyword routing: ${errorMessage(err)}`);
       return legacyTools;
     }
   }
@@ -424,6 +445,7 @@ export class AiService {
         case 'getOpenInspections': return await this.tools.getOpenInspections(ctx);
         case 'getOpenSnags': return await this.tools.getOpenSnags(ctx);
         case 'getSnagDetails': return ctx.currentResourceId ? await this.tools.getSnagDetails(ctx, ctx.currentResourceId) : await this.tools.getOpenSnags(ctx);
+        case 'getSiteDrawings': return await this.tools.getSiteDrawings(ctx);
         case 'getFloorPlanDetails': return await this.tools.getFloorPlanDetails(ctx);
         case 'getDrawingChanges': return await this.tools.getDrawingChanges(ctx);
         case 'getRiskSummary': return await this.tools.getRiskSummary(ctx);
@@ -438,7 +460,7 @@ export class AiService {
         default: return null;
       }
     } catch (err) {
-      this.logger.warn(`Tool ${name} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Tool ${name} failed: ${errorMessage(err)}`);
       return null;
     }
   }

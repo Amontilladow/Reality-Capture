@@ -2,7 +2,7 @@ import { Loading } from '../ui/AnimatedIcon';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getWorkspace, type RankedItem, type WorkspaceResponse } from '../../lib/workspace.api';
+import { getWorkspace, type RankedItem, type WorkspaceResponse } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, dueLabel } from '../../lib/record-links';
 
 type TabKey = 'assigned' | 'awaitingReview' | 'awaitingResponse' | 'dueToday' | 'overdue' | 'ownTasks';
@@ -30,10 +30,10 @@ export function MyWorkspacePanel({ projectId, hour12 }: { projectId?: string; ho
   return (
     <section className="panel overflow-hidden" aria-labelledby="workspace-title">
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
-        <h2 id="workspace-title" className="text-base font-semibold text-ink-100">My workspace</h2>
+        <h2 id="workspace-title" className="text-base font-bold text-ink-100">My workspace</h2>
         <Link to={tasksHref} className="text-xs font-medium text-blueprint hover:text-blueprint-hover">All my tasks</Link>
       </div>
-      <div role="tablist" aria-label="My workspace" className="flex gap-2 px-6 pb-4 overflow-x-auto">
+      <div role="tablist" aria-label="My workspace" className="chip-row px-6 pb-4">
         {TABS.map((t) => {
           const n = data?.[t.key]?.length ?? 0;
           const on = active === t.key;

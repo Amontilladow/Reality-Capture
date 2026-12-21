@@ -1,0 +1,29 @@
+M4OS CAD AGENT - PRIVACY POLICY
+Version 1.0, 20 December 2026. Publisher: M4 Contracting S.A.R.L.
+
+What the Agent does: on an approved company workstation, it downloads a prepared GIS drawing from M4OS, converts
+it to an AutoCAD 2018 DWG, runs the official ADM/DRM QC tool, and uploads the DWG, the QC report and logs to M4OS.
+
+Data sent to M4OS:
+1. Workstation name, Windows version, Agent version.
+2. AutoCAD product and version found, the path of AutoCAD Core Console, and the SHA-256 fingerprint of the
+   official QC tool file.
+3. Availability (available, busy, unavailable, needs attention) with a short reason code, CPU load percentage,
+   free memory, free disk space and a few yes/no health checks.
+4. For each job: status changes, timings, exit codes, the files produced (DWG, .err report, console logs,
+   metadata) and their SHA-256 fingerprints.
+
+Data NOT collected: screenshots, screen contents, application usage, window titles, documents other than the job
+drawing, keyboard or mouse input, browsing, location, or productivity measures. Idle time is checked on the
+workstation only to decide whether to take a job; only a yes/no is used and nothing about it is stored.
+
+Where data goes: M4OS servers (Render) and M4's Cloudflare R2 storage, over HTTPS. Not sold or shared with third
+parties. Drawings are not sent to Autodesk or any other processor by the Agent.
+
+On the workstation: configuration and logs in %LOCALAPPDATA%\M4OS\CadAgent (logs kept 14 days, job folders
+24 hours); the device credential encrypted with Windows DPAPI for your user account.
+
+Retention in M4OS: job records and files follow M4OS project retention; workstation records remain until an
+administrator revokes the workstation.
+
+Questions or requests: M4 Contracting, m4contracting.com.

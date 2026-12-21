@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatBytes } from '../../lib/share/crypto';
+import { formatBytes } from '../../lib/format';
 
 export function ProgressBar({ value, done = false, label }: { value: number; done?: boolean; label: string }) {
   const pct = Math.max(0, Math.min(1, value)) * 100;

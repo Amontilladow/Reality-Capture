@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { apiErrorMessage } from '../../lib/api';
-import { uploadAndAddSiteDrawingRevision, SITE_DRAWING_WORKFLOW_STATUSES, type SiteDrawingWorkflowStatus } from '../../lib/site-drawings.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { uploadAndAddSiteDrawingRevision, SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus } from '../../lib/api/site-drawings.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
 
@@ -45,12 +45,12 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
   const canSubmit = Boolean(file && revisionNumber.trim() && !resolutionNote);
 
   return (
-    <Modal open={open} onClose={onClose} title={`Add revision: ${drawingTitle}`}>
+    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title={`Add revision: ${drawingTitle}`}>
       <div className="space-y-4">
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
-            isDragActive ? 'border-signal bg-signal/5' : 'border-base-600 hover:border-base-500'
+            isDragActive ? 'border-blueprint bg-blueprint/5' : 'border-base-600 hover:border-base-500'
           }`}
         >
           <input {...getInputProps()} />
@@ -68,7 +68,7 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="rev-status">Workflow status</label>
             <Listbox id="rev-status" className="field-input" value={workflowStatus} onChange={(e) => setWorkflowStatus(e.target.value as SiteDrawingWorkflowStatus)}>
-              {SITE_DRAWING_WORKFLOW_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
+              {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
             </Listbox>
           </div>
         </div>

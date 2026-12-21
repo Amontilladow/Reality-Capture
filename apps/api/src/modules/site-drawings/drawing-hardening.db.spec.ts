@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingImportService } from './site-drawing-import.service';
+import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { resolveIncomingRevision, ConflictQueueUnavailableError } from './drawing-identity';
 import { DuplicateDrawingNumberException } from './drawing-number';
 import { PDFDocument } from 'pdf-lib';
@@ -176,7 +176,7 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 115 
     });
 
     it('applying the file again changes nothing (idempotent) and records itself once', async () => {
-      const file = readFileSync(join(__dirname, '../../database/pending-migrations/115_drawing_change_notifications.sql'), 'utf8');
+      const file = readFileSync(join(__dirname, '../../database/migrations/115_drawing_change_notifications.sql'), 'utf8');
       const cols = async () => (await sql`SELECT table_name, column_name FROM information_schema.columns WHERE table_name = ANY(${NEW_TABLES}) ORDER BY 1, 2`).length;
       const before = await cols();
       await sql.unsafe(file);
@@ -186,7 +186,7 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 115 
     });
 
     it('is purely additive: it contains no destructive statement against existing business tables', () => {
-      const file = readFileSync(join(__dirname, '../../database/pending-migrations/115_drawing_change_notifications.sql'), 'utf8').replace(/^--.*$/gm, '');
+      const file = readFileSync(join(__dirname, '../../database/migrations/115_drawing_change_notifications.sql'), 'utf8').replace(/^--.*$/gm, '');
       expect(file).not.toMatch(/\bDROP\s+TABLE\b|\bTRUNCATE\b|\bDELETE\s+FROM\b/i);
     });
   });

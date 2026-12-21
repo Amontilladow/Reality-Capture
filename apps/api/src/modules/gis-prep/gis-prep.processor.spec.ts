@@ -83,6 +83,21 @@ describe('GisPrepProcessor', () => {
     expect(final.values).toContainEqual({ errors: 0, warnings: 2, info: 1, openDecisions: 1 });
   });
 
+  it('fails without retry, storing nothing, when the package has more files than allowed', async () => {
+    const zip = new JSZip();
+    zip.file('qc_report.json', JSON.stringify(report));
+    for (let i = 0; i < 5000; i++) zip.file(`output/f${i}.txt`, '');
+    const body = await zip.generateAsync({ type: 'nodebuffer' });
+    global.fetch = jest.fn().mockResolvedValue(new Response(body, { status: 200, headers: { 'X-M4ADM-Status': 'Ready', 'X-M4ADM-Job': 't-1' } })) as never;
+    const { processor, storage, statements } = makeProcessor();
+
+    await expect(processor.handle({ data: { jobId, companyId, projectId } } as never)).resolves.toBeUndefined();
+    expect(storage.upload).not.toHaveBeenCalled();
+    const final = statements[statements.length - 1];
+    expect(final.text).toContain("'FAILED'");
+    expect(final.values[0]).toBe('The GIS preparation package has 5001 files; the limit is 5000.');
+  });
+
   it('fails without retry when the service rejects the input', async () => {
     global.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ detail: 'invalid settings: categories' }), { status: 422 })) as never;
     const { processor, statements } = makeProcessor();

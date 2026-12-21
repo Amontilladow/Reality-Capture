@@ -1,7 +1,7 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateSubmittalDto } from './dto/create-submittal.dto';
 import type { UpdateSubmittalDto } from './dto/update-submittal.dto';
 import type { PaginationQuery } from '@engineeringos/types';
@@ -10,51 +10,13 @@ const REVIEW_OUTCOMES = new Set(['approved', 'approved_as_noted', 'revise_and_re
 
 @Injectable()
 export class SubmittalsService {
-  private readonly logger = new Logger(SubmittalsService.name);
 
   constructor(
     private readonly db: DatabaseService,
     private readonly notifications: NotificationsService,
-    // @Optional(): SubmittalsModule registers RiskModule as a real provider,
-    // so production always gets a live instance here; this stays optional
-    // purely so existing test call sites constructing SubmittalsService
-    // directly keep working unchanged (see rfis.service.ts's identical
-    // reasoning for its own `risk` dependency).
-    @Optional() private readonly risk?: RiskService,
+    private readonly riskSync: RiskEntitySync,
   ) {}
 
-  // Event-driven incremental risk recalculation (brief section 41, Phase 20);
-  // fired after any write that can change a submittal's overdue/priority/
-  // review-outcome state. Never allowed to fail or slow down the submittal
-  // write it's attached to, exactly like the identical pattern in
-  // rfis.service.ts/issues.service.ts/snagging.service.ts.
-  private async triggerRiskRecalc(companyId: string, projectId: string, submittalId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.recalculateForEntity(companyId, projectId, 'submittal', submittalId);
-    } catch (err) {
-      this.logger.warn(`Risk recalculation failed for submittal ${submittalId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // The removal half of the same event-driven pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted submittal's risk, signals and graph
-  // edges don't linger forever, including through a full Risk Intelligence
-  // "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, submittalId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'submittal', submittalId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for submittal ${submittalId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
   private async generateSubmittalNumber(companyId: string, projectId: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -67,7 +29,7 @@ export class SubmittalsService {
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateSubmittalDto) {
     const submittalNumber = await this.generateSubmittalNumber(companyId, projectId);
-    const [submittal] = await this.db.query`
+    const [submittal] = await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO submittals (
         company_id, project_id, submittal_number, title, spec_section, description,
         priority, discipline, revision, assigned_to, due_date, status, created_by
@@ -77,7 +39,7 @@ export class SubmittalsService {
         ${dto.revision ?? null}, ${dto.assignedTo ?? null}, ${dto.dueDate ?? null},
         'submitted', ${userId}
       )
-      RETURNING *`;
+      RETURNING *`);
 
     if (dto.assignedTo && dto.assignedTo !== userId) {
       await this.notifications.create(companyId, {
@@ -94,7 +56,7 @@ export class SubmittalsService {
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, submittal.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'submittal', submittal.id as string);
     return submittal;
   }
 
@@ -157,7 +119,7 @@ export class SubmittalsService {
     const existing = await this.findOne(companyId, projectId, submittalId);
     const isReviewing = Boolean(dto.status && REVIEW_OUTCOMES.has(dto.status) && existing.status !== dto.status);
 
-    const [updated] = await this.db.query`
+    const [updated] = await this.db.withTenant(companyId, (sql) => sql`
       UPDATE submittals SET
         title           = COALESCE(${dto.title ?? null}, title),
         spec_section    = COALESCE(${dto.specSection ?? null}, spec_section),
@@ -174,21 +136,17 @@ export class SubmittalsService {
         updated_at      = NOW()
       WHERE id = ${submittalId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
-    `;
-    await this.triggerRiskRecalc(companyId, projectId, submittalId);
+    `);
+    await this.riskSync.recalc(companyId, projectId, 'submittal', submittalId);
     return updated;
   }
 
-  // withTenant required: submittals carries the tenant_isolation RLS policy
-  // (migration 053) and FORCES it, so a plain this.db.query() DELETE sets no
-  // app.current_company_id and silently matches 0 rows -- reporting success
-  // while the row stays in the DB forever.
   async delete(companyId: string, projectId: string, submittalId: string) {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM submittals WHERE id = ${submittalId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (result.count === 0) throw new NotFoundException(`Submittal ${submittalId} not found.`);
-    await this.triggerRiskRemoval(companyId, submittalId);
+    await this.riskSync.remove(companyId, 'submittal', submittalId);
     return { message: 'Submittal deleted.' };
   }
 
@@ -196,7 +154,7 @@ export class SubmittalsService {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM submittals WHERE id = ANY(${submittalIds}::uuid[]) AND project_id = ${projectId} AND company_id = ${companyId}
     `);
-    await Promise.all(submittalIds.map(id => this.triggerRiskRemoval(companyId, id)));
+    await Promise.all(submittalIds.map(id => this.riskSync.remove(companyId, 'submittal', id)));
     return { deleted: result.count, failed: submittalIds.length - result.count };
   }
 

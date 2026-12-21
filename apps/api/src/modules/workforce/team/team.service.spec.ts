@@ -33,4 +33,14 @@ describe('TeamService.getMyTeam', () => {
       { userId: 'user-c', name: 'Cy Draftsman', companyRole: 'consultant' },
     ]);
   });
+
+  it('gives the super admin every active person in the company, reporting lines or not', async () => {
+    const sqlMock = jest.fn().mockResolvedValueOnce([
+      { id: 'user-b', firstName: 'Bea', lastName: 'Draftsman', companyRole: 'consultant' },
+    ]);
+    const team = await makeService(sqlMock).getMyTeam('company-1', 'owner', 'super_admin');
+    expect(team).toEqual([{ userId: 'user-b', name: 'Bea Draftsman', companyRole: 'consultant' }]);
+    expect(sqlMock).toHaveBeenCalledTimes(1);
+    expect((sqlMock.mock.calls[0][0] as string[]).join('')).toContain('is_active = true');
+  });
 });

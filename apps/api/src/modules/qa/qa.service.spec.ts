@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { QaService } from './qa.service';
 import type { DatabaseService } from '../../database/database.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 
 function makeService(responder: (text: string) => unknown[] | undefined) {
   const query = jest.fn((strings: TemplateStringsArray) => Promise.resolve(responder(strings.join('?')) ?? []));
@@ -9,7 +10,7 @@ function makeService(responder: (text: string) => unknown[] | undefined) {
     data: rows, total: rows.length, page, perPage, totalPages: Math.ceil(rows.length / perPage) || 1,
   }));
   const db = { query, withTenant, paginate };
-  const svc = new QaService(db as unknown as DatabaseService);
+  const svc = new QaService(db as unknown as DatabaseService, RiskEntitySync.disabled);
   return { svc, query };
 }
 

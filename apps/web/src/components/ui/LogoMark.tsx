@@ -1,47 +1,51 @@
-/** The app's icon mark (public/logo-mark.png): the M4OS gold and silver
- * ribbon R over its planet horizon, cropped from the official brand
- * sheet. Rendered as an iOS-style squircle (30% corner radius). favicon.png and apple-touch-icon.png are a tighter crop of the
- * same symbol at their sizes. A faint ring keeps the dark tile's edge
- * visible on the dark theme's Jet Black canvas. */
-export function LogoMark({ className = 'w-6 h-6' }: { className?: string }) {
+/** The M4OS emblem: the gold and silver ribbon R over its light line and
+ * horizon, exactly as drawn in the official artwork (public/logo-mark.png).
+ * public/branding/m4os-emblem.webp is the same artwork with its black
+ * backdrop lifted out, so on the Deep Navy theme the ribbons sit directly on
+ * the page with no square tile around them. In the light theme the emblem
+ * keeps its dark tile (.emblem in index.css), because the silver ribbon needs
+ * a dark ground to read. */
+export function LogoMark({ className = 'w-6 h-6', alt = 'M4OS' }: { className?: string; alt?: string }) {
   return (
-    <img
-      src="/logo-mark.png"
-      alt="Reality Capture"
-      className={`${className} rounded-[30%] shrink-0 ring-1 ring-ink-100/15`}
-    />
+    <span className={`emblem ${className}`}>
+      <img src="/branding/m4os-emblem.webp" alt={alt} width={256} height={256} className="w-full h-full" />
+    </span>
   );
 }
 
-/** The logo with the product name beside it, for the public and sign-in
- * pages. A real lockup (a 44px mark with a two-line name) rather than a
- * small mark inside an outlined pill, which read as a button. */
-export function BrandLockup({ size = 'lg' }: { size?: 'md' | 'lg' }) {
-  const lg = size === 'lg';
-  return (
-    <div className="inline-flex items-center gap-2">
-      <LogoMark className={lg ? 'w-11 h-11' : 'w-9 h-9'} />
-      <div className="leading-tight">
-        <div className={`${lg ? 'text-xl' : 'text-base'} font-semibold tracking-tight text-ink-100`}>Reality Capture</div>
-        <div className="text-xs text-ink-500">by <Wordmark /></div>
-      </div>
-    </div>
-  );
-}
-
-/** The M4OS wordmark. Brand rule: the "4" carries the gold of the R
- * symbol's ribbon, a fixed brand colour that does not follow the theme. */
+/** The M4OS wordmark, set in Manrope ExtraBold with a measured, modest
+ * letter-spacing. Brand rule: the "4" carries the gold of the emblem's
+ * ribbon, a fixed brand colour that does not follow the theme. */
 export function Wordmark({ className = '' }: { className?: string }) {
   return (
-    <span className={className} aria-label="M4OS">
-      M
-      <span
-        aria-hidden="true"
-        className="bg-gradient-to-b from-[#FBD13F] via-[#E8AC15] to-[#C07E0B] bg-clip-text text-transparent"
-      >
-        4
-      </span>
-      OS
+    <span className={`wordmark ${className}`}>
+      M<span className="wordmark-4">4</span>OS
     </span>
+  );
+}
+
+/** The brand lockup for the public and sign-in pages: emblem, a hairline
+ * divider and the M4OS wordmark, in one fixed proportion (the wordmark's cap
+ * height is about half the emblem). The "module" variant carries a product
+ * module's name over "by M4OS", the Reality Capture by M4OS identity. */
+export function BrandLockup({ size = 'lg', module }: { size?: 'md' | 'lg'; module?: string }) {
+  const lg = size === 'lg';
+  if (module) {
+    return (
+      <div className="inline-flex items-center gap-2">
+        <LogoMark className={lg ? 'w-11 h-11' : 'w-9 h-9'} />
+        <div className="leading-tight">
+          <div className={`${lg ? 'text-lg' : 'text-base'} font-display font-bold tracking-tight text-ink-100`}>{module}</div>
+          <div className="text-xs text-ink-500">by <Wordmark /></div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="inline-flex items-center gap-4">
+      <LogoMark className={lg ? 'w-12 h-12' : 'w-9 h-9'} />
+      <span aria-hidden="true" className={`w-px ${lg ? 'h-8' : 'h-6'} bg-ink-100/20`} />
+      <Wordmark className={lg ? 'text-2xl' : 'text-xl'} />
+    </div>
   );
 }

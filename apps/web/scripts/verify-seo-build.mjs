@@ -186,19 +186,19 @@ check('dist: only the expected HTML files exist', JSON.stringify(htmlFiles) === 
 const sitemapPaths = locs.map((l) => new URL(l).pathname).sort();
 check('sitemap: exactly the published indexable pages', JSON.stringify(sitemapPaths) === JSON.stringify([...PUBLIC].sort()), sitemapPaths.join(' '));
 
-// ---- fonts: self-hosted, no third-party font host, Plex Mono only inside the app
+// ---- fonts: self-hosted, no third-party font host, Inter only inside the app
 {
   const assets = await readdir(path.join(dist, 'assets'));
   const textFiles = [...htmlFiles.map((f) => path.join(dist, f)), ...assets.filter((f) => /\.(css|js)$/.test(f)).map((f) => path.join(dist, 'assets', f))];
   const bodies = await Promise.all(textFiles.map(async (f) => [f, await readFile(f, 'utf8')]));
   const hits = bodies.filter(([, b]) => /fonts\.googleapis\.com|fonts\.gstatic\.com/.test(b)).map(([f]) => path.relative(dist, f));
   check('fonts: no reference to fonts.googleapis.com or fonts.gstatic.com anywhere in dist', hits.length === 0, hits.join(' '));
-  check('fonts: Outfit woff2 emitted and preloaded in public pages', assets.some((f) => /^outfit-latin-wght-normal-.+\.woff2$/.test(f)) && PUBLIC_HTML.every((f) => /<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/assets\/outfit-latin-wght-normal-[^"]+\.woff2"/.test(bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '')));
+  check('fonts: Manrope woff2 emitted and preloaded in public pages', assets.some((f) => /^manrope-latin-wght-normal-.+\.woff2$/.test(f)) && PUBLIC_HTML.every((f) => /<link rel="preload" as="font" type="font\/woff2" crossorigin href="\/assets\/manrope-latin-wght-normal-[^"]+\.woff2"/.test(bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '')));
   const mainCss = bodies.find(([f]) => /assets\/index-.+\.css$/.test(f))?.[1] ?? '';
-  const monoCss = assets.filter((f) => /^fonts-mono-.+\.css$/.test(f));
-  check('fonts: IBM Plex Mono @font-face is a separate on-demand chunk, not in the main stylesheet', monoCss.length === 1 && !/@font-face\{[^}]*IBM Plex Mono/.test(mainCss), monoCss.join(' '));
+  const appCss = assets.filter((f) => /^fonts-app-.+\.css$/.test(f));
+  check('fonts: Inter @font-face is a separate on-demand chunk, not in the main stylesheet', appCss.length === 1 && !/@font-face\{[^}]*font-family:\s*"?Inter/.test(mainCss), appCss.join(' '));
   const publicHtml = PUBLIC_HTML.map((f) => bodies.find(([n]) => n === path.join(dist, f))?.[1] ?? '');
-  check('fonts: public pages do not preload or link Plex Mono', publicHtml.every((h) => !/ibm-plex-mono|fonts-mono/.test(h)));
+  check('fonts: public pages do not preload or link Inter', publicHtml.every((h) => !/inter-latin|fonts-app/.test(h)));
 }
 
 server.close();

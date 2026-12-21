@@ -1,8 +1,8 @@
 import postgres from 'postgres';
 import { randomUUID, createHash } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
-import { SiteDrawingSyncService } from './site-drawing-sync.service';
+import { SiteDrawingImportProcessor } from './import/site-drawing-import.processor';
+import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { resolveIncomingRevision } from './drawing-identity';
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
@@ -159,6 +159,18 @@ d('Drawing identity and revision management (real database)', () => {
       const r = await revs(p, 'ARC-002');
       expect(r.find((x) => x.revisionNumber === '02')!.isSuperseded).toBe(true);
     });
+    it('9b. A revision taken only from the file name is stored for review and never replaces the current revision of an existing drawing', async () => {
+      await expect(ingest('zip:bim360', p, 'ARC-FN-1', '01')).resolves.toBe('created');
+      const reconcile = (processor as unknown as { reconcile: (...a: unknown[]) => Promise<string> }).reconcile.bind(processor);
+      const noRev = { drawingNumber: 'ARC-FN-1', drawingTitle: 'General Arrangement', confidence: 0.9, source: 'embedded_text' };
+      // The title block showed no revision; the file name says "(02)". A hint, so it must not become current.
+      const outcome = await reconcile(companyId, p, { id: batchId, sourceSystem: 'bim360', uploadedBy: null }, 'ARC-FN-1(02)PDF.pdf', `k/${randomUUID()}.pdf`, 20, hash('from file name'),
+        noRev, 1, { revisionFromName: '02', extractionFailed: false });
+      expect(outcome).toBe('conflict');
+      expect((await current(p, 'ARC-FN-1')).revisionNumber).toBe('01');
+      const stored = (await revs(p, 'ARC-FN-1')).find((x) => x.revisionNumber === '02');
+      expect(stored).toBeDefined();
+    });
     it('10. Concurrent imports of one number from two providers (and manual) cannot duplicate the drawing', async () => {
       const q = await newProject();
       const results = await Promise.allSettled([
@@ -313,10 +325,25 @@ d('Drawing identity and revision management (real database)', () => {
     it('offline download of a superseded revision is rejected', async () => {
       await expect(service.startOfflinePackage(companyId, userId, p, rev00)).rejects.toMatchObject({ status: 403 });
     });
-    it('the current revision still downloads normally and un-watermarked', async () => {
-      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+    it('the current revision still VIEWS as its original, un-watermarked file', async () => {
+      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view');
       expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
       expect(out.url).not.toContain('/derived/');
+    });
+    it('the current revision DOWNLOADS as a stamped copy (never superseded-watermarked)', async () => {
+      const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
+      const before = await mkPdf('REV 01 CONTENT');
+      objects.set(cur.storageKey, before); // the ingest fixture stored no real bytes for this one
+      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+      expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
+      expect(out.url).toContain('/derived/');
+      expect(out.url).toContain('download-');
+      const copyKey = [...objects.keys()].find((k) => k.includes('/derived/') && k.includes('download-'))!;
+      const copy = await PDFDocument.load(objects.get(copyKey)!);
+      expect(textOf(copy, 0)).toContain('REV 01 CONTENT'); // the drawing's own content is still there
+      expect(textOf(copy, 0)).toContain('UNDER REVIEW'); // plus the status stamp
+      expect(textOf(copy, 0)).toMatch(/DOWNLOADED \d{2} [A-Z]{3} \d{4}/);
+      expect(objects.get(cur.storageKey)!.equals(before)).toBe(true); // original untouched
     });
     it('access to a superseded revision from another project is a 404 (no cross-project leak)', async () => {
       const other = await newProject();

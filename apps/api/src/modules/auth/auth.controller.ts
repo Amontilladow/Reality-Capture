@@ -1,5 +1,5 @@
 import {
-  Controller, Post, Body, Get, HttpCode, HttpStatus, Req, Res, UnauthorizedException,
+  Controller, Post, Body, Get, Query, HttpCode, HttpStatus, Req, Res, UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -17,6 +17,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { AllowPending } from '../../common/decorators/allow-pending.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 // httpOnly refresh-token cookie for the web SPA; see auth.store.ts (apps/web)
 // for why: a refresh token readable by page-context JavaScript (localStorage)
@@ -63,7 +64,7 @@ export class AuthController {
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.login(dto, req.ip, req.headers['user-agent']);
     this.setRefreshCookie(res, result.tokens.refreshToken);
-    return { data: result, error: null };
+    return ok(result);
   }
 
   @Public()
@@ -77,7 +78,7 @@ export class AuthController {
 
     const tokens = await this.auth.refresh(refreshToken, req.ip, req.headers['user-agent']);
     this.setRefreshCookie(res, tokens.refreshToken);
-    return { data: { tokens }, error: null };
+    return ok({ tokens });
   }
 
   @Post('logout')
@@ -97,6 +98,14 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('invitation')
+  @ApiOperation({ summary: 'Look up an invitation by its token: the invited email and any position the inviter assigned' })
+  async getInvitation(@Query('token') token: string) {
+    return ok(await this.auth.getInvitation(token ?? ''));
+  }
+
+  @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('accept-invitation')
   @HttpCode(HttpStatus.OK)
@@ -104,7 +113,7 @@ export class AuthController {
   async acceptInvitation(@Body() dto: AcceptInvitationDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.acceptInvitation(dto);
     this.setRefreshCookie(res, result.tokens.refreshToken);
-    return { data: result, error: null };
+    return ok(result);
   }
 
   @Public()
@@ -115,7 +124,7 @@ export class AuthController {
   async selfSignup(@Body() dto: SelfSignupDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.selfSignup(dto);
     this.setRefreshCookie(res, result.tokens.refreshToken);
-    return { data: result, error: null };
+    return ok(result);
   }
 
   @Public()
@@ -142,6 +151,6 @@ export class AuthController {
   @ApiOperation({ summary: 'Get the currently authenticated user' })
   async getMe(@CurrentUser() user: AuthenticatedUser) {
     const me = await this.auth.getMe(user.id, user.companyId);
-    return { data: me, error: null };
+    return ok(me);
   }
 }

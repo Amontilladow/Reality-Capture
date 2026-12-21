@@ -11,6 +11,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from typing import Any
 
 from ezdxf import path as ezpath
 from ezdxf.document import Drawing
@@ -25,11 +26,12 @@ MAX_DEPTH = 8
 
 @dataclass
 class Prim:
-    kind: str                     # "line" | "area" | "text"
+    kind: str                     # "line" | "area" | "text" | "insert"
     layer: str                    # effective layer
     source_handle: str            # top-level model-space entity
     source_type: str
-    geom: object = None           # shapely LineString / Polygon (metres, local source frame)
+    geom: Any = None              # line/area: shapely LineString / Polygon; insert: list of its part geometries
+                                  # (all in metres, local source frame); text: None
     text: str = ""
     at: tuple[float, float] | None = None
     block: str | None = None      # top-level block name, for INSERTs

@@ -1,36 +1,22 @@
 import { createElement as h } from 'react';
-import { RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, type RfiDocumentType, type RfiImpactLevel } from '@engineeringos/types';
+import { RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, RFI_PRIORITY_LABELS, RFI_WORKFLOW_STATUS_LABELS, type RfiDocumentType, type RfiImpactLevel } from '@engineeringos/types';
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandFonts } from '../../common/pdf/brand';
+import { richTextToPlain } from '../../common/export/rich-text';
 
-// question/answer are stored as HTML from the RichTextEditor (Phase 3);
+// question/answer are stored as HTML from the RichTextEditor;
 // this is a static generated document, not a browser, so there's no HTML
 // renderer to hand it to. Converts Tiptap's StarterKit output (paragraphs,
 // headings, lists, bold/italic marks; no tables, images, or anything else
 // this editor doesn't produce) to plain text with real line breaks, rather
 // than leaking raw tags like "<p>...</p>" into the PDF. Pre-Phase-3 rows
 // with plain text (no tags at all) pass through unchanged.
-// status/priority arrive as raw lowercase DB enum values ('critical',
-// 'open'): there's no shared label map for these outside apps/web's own
-// rfi-constants.ts, so a plain capitalize is used here rather than either
-// importing a frontend-only file into the API or duplicating its full
-// label table for what's purely a display nicety.
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
+// status/priority arrive as raw DB enum values; labelled with the shared
+// maps, falling back to the raw value for anything unmapped.
+function statusLabel(value: string): string {
+  return (RFI_WORKFLOW_STATUS_LABELS as Record<string, string>)[value] ?? value;
 }
-
-function richTextToPlain(html: string): string {
-  return html
-    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function priorityLabel(value: string): string {
+  return (RFI_PRIORITY_LABELS as Record<string, string>)[value] ?? value;
 }
 
 // @react-pdf/renderer is ESM-only ("type": "module" in its package.json);
@@ -43,7 +29,7 @@ function richTextToPlain(html: string): string {
 // Brand colors and font registration: see common/pdf/brand.ts, the single
 // source of truth every PDF template in this app shares.
 
-// Phase 5 additions: the 5 named-organization logos (project_organizations,
+// The 5 named-organization logos (project_organizations,
 // Phase 4), the two upload stamps (query_stamp/answer_stamp, Phase 1), and
 // the query/response attachment lists (rfi_attachments.kind, Phase 2).
 export interface RfiPdfOrgLogo {
@@ -64,7 +50,7 @@ export interface RfiPdfAttachmentItem {
   documentTypeOther?: string;
   // Set only for raster-image attachments (.png/.jpg/.jpeg/.gif/.webp) whose
   // download+resize succeeded server-side (see rfis.service.ts's
-  // generatePdf(): same storage.download(key).catch(() => undefined)
+  // generatePdf(): same downloadOptionalAsset() (logged, left out on failure)
   // convention as the logo/stamp/org-logo buffers above). Undefined means
   // either a non-image attachment (pdf/docx/dwg/etc.) or an image whose
   // fetch failed; both fall back to the plain text line only.
@@ -152,7 +138,7 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
     footerCol: { flex: 1 },
     footerLabel: { fontSize: 8, color: INK_MUTED, marginBottom: 12 },
     signatureLine: { borderTop: `1 solid ${INK_MUTED}`, paddingTop: 3, fontSize: 8.5, width: 160 },
-    // 5-organization header row (Phase 5): sits alongside the existing
+    // 5-organization header row: sits alongside the existing
     // single authoring-party logo, not in place of it. Always all 5 slots,
     // matching the live page's OrganizationSlotRow exactly; an
     // unconfigured slot gets the same dashed placeholder box there does.
@@ -296,10 +282,10 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
               h(Text, { style: styles.rfiNumber }, data.rfiNumber),
             ),
           ),
-          h(Text, { style: styles.badge }, `${capitalize(data.status)} · ${capitalize(data.priority)}`),
+          h(Text, { style: styles.badge }, `${statusLabel(data.status)} · ${priorityLabel(data.priority)}`),
         ),
 
-        // Always all 5 organization slots (Phase 5), alongside the single
+        // Always all 5 organization slots, alongside the single
         // authoring-party logo above, not replacing it.
         data.organizations && data.organizations.length > 0
           ? h(View, { style: styles.orgRow },
@@ -321,7 +307,7 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
           h(View, { style: styles.row },
             field('RFI Number', data.rfiNumber),
             field('Discipline', disciplineDisplay),
-            field('Priority', capitalize(data.priority)),
+            field('Priority', priorityLabel(data.priority)),
           ),
           h(View, { style: styles.row },
             field('Assigned To', data.assignedToName),

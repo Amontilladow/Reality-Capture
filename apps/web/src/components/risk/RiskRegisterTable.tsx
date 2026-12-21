@@ -1,9 +1,9 @@
 import { RecordList, RecordRow } from '../ui/RecordRow';
 import { splitRiskTitle } from '../../lib/risk-title';
 import { useEffect, useMemo, useState } from 'react';
-import { useThemeColors } from '../../lib/useThemeColors';
-import type { ProjectMember } from '../../lib/projects.api';
-import type { Risk, RiskLevel, RiskStatus } from '../../lib/risk.api';
+import { useThemeColors } from '../../lib/hooks/use-theme-colors';
+import type { ProjectMember } from '../../lib/api/projects.api';
+import type { Risk, RiskLevel, RiskStatus } from '../../lib/api/risk.api';
 import {
   applyRegisterFilters, DEFAULT_REGISTER_FILTERS, disciplineLabel, dueDateTone, formatDueDate,
   hasActiveFilters, riskRef, sortRegister, RISK_DISCIPLINE_LABELS,
@@ -85,7 +85,7 @@ export function RiskRegisterTable({
         </div>
       )}
 
-      <div className="panel p-4 flex items-center gap-2 flex-wrap">
+      <div className="panel p-4 filter-bar">
         <input
           type="text" placeholder="Search title, category, location, action…" value={filters.search}
           onChange={(e) => set('search', e.target.value)}

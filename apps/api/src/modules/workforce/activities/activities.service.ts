@@ -9,7 +9,7 @@ const DEFAULT_RANGE_DAYS = 7;
 
 // Server-side enforcement of "Private Time" (DeskTime's own term): the
 // agent already redacts before it even sends the request (see
-// apps/agent/README.md), but the guarantee that a PRIVATE-flagged row
+// the earlier Node agent, now apps/workforce-agent), but the guarantee that a PRIVATE-flagged row
 // never carries a real app name, domain, or raw_metadata is enforced here
 // too, regardless of what any client actually sends; a buggy or
 // malicious client must not be able to smuggle real activity details

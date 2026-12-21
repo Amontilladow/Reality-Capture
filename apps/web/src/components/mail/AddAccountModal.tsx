@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Alert } from '../ui/Alert';
-import { apiErrorMessage } from '../../lib/api';
-import { IMAP_PRESETS, addImapAccount, getMicrosoftAuthorizeUrl } from '../../lib/mail.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { IMAP_PRESETS, addImapAccount, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
 
 type Kind = 'microsoft' | 'gmail' | 'outlook' | 'custom';
 

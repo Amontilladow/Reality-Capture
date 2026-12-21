@@ -5,7 +5,7 @@ import { greetingFor, monthGrid, zonedParts, monthRange, weekOf } from './time';
 import { dayMarks } from './hooks';
 import { MiniCalendar } from './MiniCalendar';
 import { dueLabel, recordHref } from '../../lib/record-links';
-import type { AgendaItem } from '../../lib/workspace.api';
+import type { AgendaItem } from '../../lib/api/workspace.api';
 
 describe('greeting and clock', () => {
   it('greets by local hour', () => {

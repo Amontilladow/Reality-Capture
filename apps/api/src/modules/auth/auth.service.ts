@@ -12,6 +12,7 @@ import type { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import type { SelfSignupDto } from './dto/self-signup.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { AuthTokens, JwtPayload, AuthenticatedUser, CompanyRole } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class AuthService {
@@ -38,17 +39,25 @@ export class AuthService {
       LIMIT 1
     `);
 
-    if (!user) throw new UnauthorizedException('Invalid email or password.');
+    // Sign-in failures are logged (reason only, never the password) so a refused sign-in can be traced.
+    if (!user) {
+      this.logger.warn(`Sign-in refused: no account for this email (${maskEmail(dto.email)})`);
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+    if (!user.isActive && !user.emailVerified && !user.passwordHash) {
+      throw new UnauthorizedException('Your invitation was cancelled. Ask your administrator to invite you again.');
+    }
     if (!user.isActive) throw new UnauthorizedException('Your account has been deactivated. Contact your administrator.');
     if (!user.companyActive) throw new UnauthorizedException('Your company account is inactive. Contact support.');
     if (!user.passwordHash) throw new UnauthorizedException('This account uses social login. Use the SSO option.');
 
     const passwordValid = await argon2.verify(user.passwordHash as string, dto.password);
-    if (!passwordValid) throw new UnauthorizedException('Invalid email or password.');
+    if (!passwordValid) {
+      this.logger.warn(`Sign-in refused: wrong password for user ${user.id as string}`);
+      throw new UnauthorizedException('Invalid email or password.');
+    }
 
     // Update last login timestamp (fire-and-forget; don't block the response).
-    // withTenant required; users carries the tenant_isolation RLS policy; company_id is
-    // known now that the user row has been found, unlike the lookup above.
     this.db.withTenant(user.companyId as string, sql => sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id} AND company_id = ${user.companyId}`).catch(e =>
       this.logger.error('Failed to update last_login_at', e),
     );
@@ -103,12 +112,13 @@ export class AuthService {
         AND rt.expires_at > NOW()
     `);
 
-    if (!stored) throw new UnauthorizedException('Invalid or expired refresh token.');
+    if (!stored) {
+      this.logger.warn('Session refresh refused: refresh token unknown, expired or already rotated');
+      throw new UnauthorizedException('Invalid or expired refresh token.');
+    }
     if (!stored.isActive || !stored.companyActive) throw new UnauthorizedException('Account deactivated.');
 
     // Rotate the token: revoke old, issue new (prevents token reuse).
-    // withTenant required; refresh_tokens carries the tenant_isolation RLS policy;
-    // company_id is known now (stored.companyId), unlike the lookup above.
     await this.db.withTenant(stored.companyId as string, sql => sql`
       UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = ${stored.refreshTokenId} AND company_id = ${stored.companyId}
     `);
@@ -125,6 +135,17 @@ export class AuthService {
       UPDATE refresh_tokens SET revoked_at = NOW()
       WHERE token_hash = ${tokenHash} AND revoked_at IS NULL AND company_id = ${companyId}
     `);
+  }
+
+  // What the accept screen needs to know before it asks for anything: whose invitation this is and whether the inviter
+  // already assigned a position (then the screen shows it locked). The token is the secret; nothing else is returned.
+  async getInvitation(token: string): Promise<{ email: string; position: CompanyRole | null }> {
+    const [inv] = await this.db.withSystemBypass(sql => sql`
+      SELECT email, requested_company_role, company_role FROM users
+      WHERE invitation_token = ${token} AND email_verified = false AND invitation_expires_at > NOW() AND is_active = true
+    `);
+    if (!inv) throw new BadRequestException('This invitation is invalid, expired or already used. Ask your administrator to invite you again.');
+    return { email: inv.email as string, position: (inv.requestedCompanyRole as CompanyRole | null) ?? null };
   }
 
   // ── Accept invitation ─────────────────────────────────────────────────────
@@ -162,11 +183,18 @@ export class AuthService {
         password_hash = ${passwordHash},
         email_verified = true,
         invitation_expires_at = NULL,
-        requested_company_role = ${dto.requestedRole},
+        -- A position the inviter assigned is locked: the invitee's own choice is ignored. A super admin's assignment
+        -- (company_role already equals it) is final; anyone else's stays pending for approval. Invitations with no
+        -- assigned position (older ones) still take the invitee's choice, pending approval.
+        requested_company_role = CASE
+          WHEN requested_company_role IS NOT NULL AND requested_company_role::text = company_role::text THEN NULL
+          ELSE COALESCE(requested_company_role, ${dto.requestedRole ?? null}::company_role_enum)
+        END,
         updated_at = NOW()
       WHERE invitation_token = ${dto.token}
         AND invitation_expires_at > NOW()
         AND email_verified = false
+        AND (requested_company_role IS NOT NULL OR ${dto.requestedRole ?? null}::company_role_enum IS NOT NULL)
       RETURNING *
     `);
 
@@ -183,7 +211,7 @@ export class AuthService {
           lastName: dto.lastName,
           // Always true right after accepting: every self-registration is
           // pending until a company_admin/super_admin approves it.
-          pendingApproval: true,
+          pendingApproval: Boolean(user.requestedCompanyRole),
           onboardingCompleted: false,
         },
       };
@@ -200,6 +228,7 @@ export class AuthService {
     if (existing && new Date(existing.invitationExpiresAt as string) <= new Date()) {
       throw new BadRequestException('This invitation has expired.');
     }
+    if (existing) throw new BadRequestException('Choose your position to accept this invitation.');
     throw new BadRequestException('Invitation token is invalid.');
   }
 
@@ -225,13 +254,13 @@ export class AuthService {
 
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
 
-    // withTenant required from here on: company_id is known now. users
-    // carries the tenant_isolation RLS policy, same as invite()/
-    // acceptInvitation() elsewhere in this file.
     const [user] = await this.db.withTenant(companyId, async (sql) => {
       const [existing] = await sql`
-        SELECT id FROM users WHERE LOWER(email) = LOWER(${dto.email}) AND company_id = ${companyId}
+        SELECT id, is_active FROM users WHERE LOWER(email) = LOWER(${dto.email}) AND company_id = ${companyId}
       `;
+      if (existing && !existing.isActive) {
+        throw new ConflictException('This email belongs to an account that was removed. Ask your administrator to invite you again.');
+      }
       if (existing) {
         throw new ConflictException('An account with this email already exists for this company.');
       }
@@ -278,7 +307,6 @@ export class AuthService {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 3600 * 1000); // 1 hour
 
-    // withTenant required: users carries the tenant_isolation RLS policy.
     await this.db.withTenant(companyId, sql => sql`
       UPDATE users SET
         password_reset_token = ${token},
@@ -321,7 +349,7 @@ export class AuthService {
     try {
       await this.email.sendPasswordResetEmail(user.email as string, resetLink);
     } catch (err) {
-      this.logger.error(`Failed to send password reset email to ${user.email as string}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Failed to send password reset email to user ${user.id as string}: ${errorMessage(err)}`);
     }
   }
 
@@ -341,8 +369,6 @@ export class AuthService {
 
     const passwordHash = await argon2.hash(dto.newPassword, { type: argon2.argon2id });
 
-    // withTenant required from here on: company_id is known now that the user row has
-    // been found. users and refresh_tokens both carry the tenant_isolation RLS policy.
     await this.db.withTenant(user.companyId as string, async (sql) => {
       await sql`
         UPDATE users SET
@@ -413,11 +439,6 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);
 
-    // withTenant required: refresh_tokens carries the tenant_isolation RLS policy. A plain
-    // this.db.query() never sets app.current_company_id, so under any DB role that isn't the
-    // table owner/a superuser the implicit WITH CHECK rejects this insert outright with
-    // "new row violates row-level security policy"; meaning every successful login/refresh/
-    // accept-invitation would currently throw here.
     await this.db.withTenant(payload.companyId, sql => sql`
       INSERT INTO refresh_tokens (user_id, company_id, token_hash, expires_at, ip_address, user_agent)
       VALUES (${payload.sub}, ${payload.companyId}, ${tokenHash}, ${expiresAt.toISOString()},
@@ -434,4 +455,10 @@ export class AuthService {
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }
+}
+
+// Keeps sign-in logs useful without writing full email addresses: "mo***@proton.me".
+function maskEmail(email: string): string {
+  const [local = '', domain = ''] = String(email ?? '').toLowerCase().split('@');
+  return `${local.slice(0, 2)}***@${domain}`;
 }

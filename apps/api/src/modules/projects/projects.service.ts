@@ -1,4 +1,4 @@
-import { Injectable, Optional, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { StorageService } from '../storage/storage.service';
@@ -11,9 +11,10 @@ import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { AddMemberDto } from './dto/add-member.dto';
 import type { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
-import type { PaginationQuery, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
+import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 
@@ -24,14 +25,14 @@ export class ProjectsService {
     private readonly subscription: SubscriptionService,
     private readonly storage: StorageService,
     @Optional() private readonly projectAccess?: ProjectAccessService,
-    // Phase 2: tells the chat gateway to drop a removed user's live sockets from the project room.
+    // Tells the chat gateway to drop a removed user's live sockets from the project room.
     @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }, restrictToProjectIds?: string[] | null) {
     // Hybrid project-access policy: outside the management team, a user's list
     // is limited to projects they belong to (applied when PROJECT_ACCESS_MODE=enforce).
-    // Phase 2: restrictToProjectIds is an explicit list (an API key's project scope); it takes
+    // RestrictToProjectIds is an explicit list (an API key's project scope); it takes
     // precedence over the user-based filter.
     const visibleIds = restrictToProjectIds ?? (caller && this.projectAccess
       ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
@@ -48,7 +49,7 @@ export class ProjectsService {
         p.created_at, p.updated_at,
         COUNT(DISTINCT pm.user_id) AS member_count,
         COUNT(DISTINCT c.id)       AS capture_count,
-        COUNT(DISTINCT i.id) FILTER (WHERE i.status != 'closed') AS open_issue_count,
+        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count,
         COUNT(*) OVER() AS full_count
       FROM projects p
       LEFT JOIN project_members pm ON pm.project_id = p.id
@@ -66,12 +67,12 @@ export class ProjectsService {
     return this.db.paginate(rows, page, perPage);
   }
 
-  async findOne(companyId: string, projectId: string) {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
+  async findOne(companyId: string, projectId: string): Promise<Project> {
+    const [project] = await this.db.withTenant(companyId, sql => sql<Project[]>`
       SELECT p.*,
         COUNT(DISTINCT pm.user_id) AS member_count,
         COUNT(DISTINCT c.id)       AS capture_count,
-        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('closed','void')) AS open_issue_count
+        COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count
       FROM projects p
       LEFT JOIN project_members pm ON pm.project_id = p.id
       LEFT JOIN captures c ON c.project_id = p.id
@@ -85,11 +86,11 @@ export class ProjectsService {
     // Resolve branding storage keys to live presigned read URLs at read
     // time; never persist a URL that can expire, same convention as
     // every other file reference in this codebase.
-    const urls = await this.storage.resolveUrls([project.logoStorageKey as string, project.stampStorageKey as string]);
+    const urls = await this.storage.resolveUrls([project.logoStorageKey, project.stampStorageKey]);
     return {
       ...project,
-      logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey as string) : undefined,
-      stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey as string) : undefined,
+      logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey) : undefined,
+      stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey) : undefined,
     };
   }
 
@@ -99,11 +100,6 @@ export class ProjectsService {
       throw new PaymentRequiredException('projects', limitCheck.reason);
     }
 
-    // withTenant required: projects and project_members both carry the tenant_isolation
-    // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-    // role that isn't the table owner/a superuser the implicit WITH CHECK (mirroring USING,
-    // since neither table declares a separate one) rejects both inserts outright with
-    // "new row violates row-level security policy".
     return this.db.withTenant(companyId, async (sql) => {
       const [project] = await sql`
         INSERT INTO projects (
@@ -143,7 +139,6 @@ export class ProjectsService {
     if (dto.logoStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.logoStorageKey);
     if (dto.stampStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.stampStorageKey);
 
-    // withTenant required; see create() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE projects SET
         name              = COALESCE(${dto.name ?? null}, name),
@@ -203,7 +198,7 @@ export class ProjectsService {
     return { uploadUrl, storageKey: key };
   }
 
-  // ── Project organizations (Phase 4) ─────────────────────────────────────
+  // ── Project organizations ─────────────────────────────────────
   // 5 fixed stakeholder slots per project (client/pmc/ldc/main_contractor/
   // subcontractor); see PROJECT_ORGANIZATION_SLOTS. Rows only exist once
   // someone has configured that slot; unconfigured slots are simply absent
@@ -273,7 +268,7 @@ export class ProjectsService {
     return { uploadUrl, storageKey: key };
   }
 
-  // ── Project organization membership (RBAC Phase 4) ──────────────────────
+  // ── Project organization membership ──────────────────────
   // Which of the project's 5 stakeholder slots an existing project member
   // personally belongs to; distinct from both their own project role
   // (project_members.role, their individual capability on the project) and
@@ -289,6 +284,9 @@ export class ProjectsService {
       FROM project_organization_members m
       JOIN users u ON u.id = m.user_id
       WHERE m.project_id = ${projectId} AND m.company_id = ${companyId}
+        -- A designation describes an existing project member; a leftover row for someone already removed from the
+        -- project (written before removal also cleared it) must not keep showing them.
+        AND EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = m.project_id AND pm.user_id = m.user_id)
       ORDER BY m.slot, u.first_name, u.last_name
     `);
   }
@@ -346,6 +344,19 @@ export class ProjectsService {
     `);
   }
 
+  // Everyone who may be handed work on this project (see ProjectAccessService.listAssignableUsers()).
+  // Same shape as getMembers() so the web forms can use either list.
+  // The roster carries names, emails and avatars, so unlike most project routes it is closed to people without
+  // access to the project whatever PROJECT_ACCESS_MODE is set to (members, all-projects roles and grant holders pass).
+  async getAssignableMembers(companyId: string, projectId: string, caller?: { userId: string; companyRole: string }) {
+    await this.findOne(companyId, projectId);
+    if (!this.projectAccess) return this.getMembers(companyId, projectId);
+    if (caller && !(await this.projectAccess.canAccessProject(companyId, caller.userId, caller.companyRole, projectId))) {
+      throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
+    }
+    return this.projectAccess.listAssignableUsers(companyId, projectId);
+  }
+
   async addMember(companyId: string, projectId: string, invitedBy: string, dto: AddMemberDto) {
     await this.findOne(companyId, projectId);
     // Must go through withTenant: project_members has a tenant_isolation RLS
@@ -370,6 +381,60 @@ export class ProjectsService {
     return member;
   }
 
+  // Several people in one action: membership and organization together, in one transaction. A person's role on the
+  // project follows the same rule as addMember() (subcontractor staff always join as 'subcontractor'), but an
+  // existing member's role is left exactly as it is, so this can never demote a Project Lead. Everyone must be an
+  // active person of this company; one bad id rejects the whole request, so a half-applied team is never left behind.
+  async bulkAddMembers(companyId: string, projectId: string, invitedBy: string, dto: { userIds: string[]; role?: 'viewer' | 'project_lead'; organizationSlot?: string }) {
+    if (dto.organizationSlot) this.assertValidSlot(dto.organizationSlot);
+    await this.findOne(companyId, projectId);
+    return this.db.withTenant(companyId, async (sql) => {
+      const people = await sql`SELECT id, company_role FROM users WHERE id = ANY(${dto.userIds}::uuid[]) AND company_id = ${companyId} AND is_active = true`;
+      if (people.length !== dto.userIds.length) {
+        throw new BadRequestException(`${dto.userIds.length - people.length} of the selected people were not found as active members of your company.`);
+      }
+      const existing = new Set((await sql`SELECT user_id FROM project_members WHERE project_id = ${projectId} AND company_id = ${companyId} AND user_id = ANY(${dto.userIds}::uuid[])`).map((r) => r.userId as string));
+      let added = 0;
+      for (const p of people) {
+        const id = p.id as string;
+        if (!existing.has(id)) {
+          const role = getOrgCategory(p.companyRole as CompanyRole) === 'subcontractor' ? 'subcontractor' : (dto.role ?? 'viewer');
+          await sql`INSERT INTO project_members (project_id, user_id, company_id, role, invited_by) VALUES (${projectId}, ${id}, ${companyId}, ${role}, ${invitedBy})
+                    ON CONFLICT (project_id, user_id) DO NOTHING`;
+          added += 1;
+        }
+        if (dto.organizationSlot) {
+          await sql`INSERT INTO project_organization_members (project_id, company_id, slot, user_id, added_by)
+                    VALUES (${projectId}, ${companyId}, ${dto.organizationSlot}, ${id}, ${invitedBy})
+                    ON CONFLICT (project_id, user_id) DO UPDATE SET slot = ${dto.organizationSlot}, added_by = ${invitedBy}, added_at = NOW()`;
+        }
+      }
+      return { added, alreadyMembers: people.length - added, organizationSlot: dto.organizationSlot ?? null };
+    });
+  }
+
+  // Set (or clear, with slot = null) the organization of several existing project members at once.
+  async bulkSetOrganization(companyId: string, projectId: string, addedBy: string, userIds: string[], slot: string | null) {
+    if (slot !== null) this.assertValidSlot(slot);
+    await this.findOne(companyId, projectId);
+    return this.db.withTenant(companyId, async (sql) => {
+      const members = await sql`SELECT user_id FROM project_members WHERE project_id = ${projectId} AND company_id = ${companyId} AND user_id = ANY(${userIds}::uuid[])`;
+      if (members.length !== userIds.length) {
+        throw new BadRequestException('Everyone you select must already be a member of this project.');
+      }
+      if (slot === null) {
+        const r = await sql`DELETE FROM project_organization_members WHERE project_id = ${projectId} AND company_id = ${companyId} AND user_id = ANY(${userIds}::uuid[])`;
+        return { updated: r.count, slot: null };
+      }
+      for (const id of userIds) {
+        await sql`INSERT INTO project_organization_members (project_id, company_id, slot, user_id, added_by)
+                  VALUES (${projectId}, ${companyId}, ${slot}, ${id}, ${addedBy})
+                  ON CONFLICT (project_id, user_id) DO UPDATE SET slot = ${slot}, added_by = ${addedBy}, added_at = NOW()`;
+      }
+      return { updated: userIds.length, slot };
+    });
+  }
+
   async findUserIdByEmail(companyId: string, email: string): Promise<string | null> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT id FROM users WHERE LOWER(email) = LOWER(${email}) AND company_id = ${companyId}
@@ -383,11 +448,21 @@ export class ProjectsService {
     // against a NULL current_company_id), so it silently deletes 0 rows instead
     // of erroring. Checking result.count turns that into a real 404 instead of
     // a false "success" that leaves the member still sitting in the list.
-    const result = await this.db.withTenant(companyId, sql => sql`
-      DELETE FROM project_members
-      WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
-    `);
-    if (result.count === 0) {
+    // The organization designation (client/PMC/main contractor...) belongs to the membership, so it goes with it, in
+    // the same transaction: otherwise a removed invitee keeps appearing under that organization.
+    const { removedMember, removedSlot } = await this.db.withTenant(companyId, async (sql) => {
+      const member = await sql`
+        DELETE FROM project_members
+        WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
+      `;
+      const slot = await sql`
+        DELETE FROM project_organization_members
+        WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
+      `;
+      return { removedMember: member.count, removedSlot: slot.count };
+    });
+    // Nothing removed at all is a real 404; a leftover designation with no membership is cleaned up and succeeds.
+    if (removedMember === 0 && removedSlot === 0) {
       throw new NotFoundException('That person is not a member of this project.');
     }
     // REST access ends immediately (membership is read per request); also end live chat delivery.
@@ -502,16 +577,6 @@ export class ProjectsService {
   private async assertBrandingImageWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<void> {
     // Ownership first (403, no storage access); see storage-ownership.ts.
     assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['branding']);
-    const actualSizeBytes = await this.storage.getObjectSize(storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded image not found in storage. Complete the upload before saving.');
-    }
-    if (actualSizeBytes > BRANDING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(storageKey);
-      throw new BadRequestException(
-        `Uploaded image (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${BRANDING_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-        'limit for a logo/stamp image. The upload has been rejected and removed.',
-      );
-    }
+    await verifyUploadedSize(this.storage, storageKey, BRANDING_MAX_SIZE_BYTES, { noun: 'image', before: 'saving', limitFor: 'a logo/stamp image' });
   }
 }

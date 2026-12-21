@@ -1,13 +1,13 @@
 import type { ComponentType } from 'react';
 import PublicLandingPage from '../pages/PublicLandingPage';
-import ProductPage from '../pages/marketing/ProductPage';
-import DrawingManagementPage from '../pages/marketing/DrawingManagementPage';
-import BimCoordinationPage from '../pages/marketing/BimCoordinationPage';
-import ConstructionProjectManagementPage from '../pages/marketing/ConstructionProjectManagementPage';
-import ResourcesPage from '../pages/marketing/ResourcesPage';
-import EngineeringOperationsPlatformArticle from '../pages/marketing/EngineeringOperationsPlatformArticle';
-import RealityCapturePage from '../pages/marketing/RealityCapturePage';
-import AboutPage from '../pages/marketing/AboutPage';
+import ProductPage from './pages/ProductPage';
+import DrawingManagementPage from './pages/DrawingManagementPage';
+import BimCoordinationPage from './pages/BimCoordinationPage';
+import ConstructionProjectManagementPage from './pages/ConstructionProjectManagementPage';
+import ResourcesPage from './pages/ResourcesPage';
+import EngineeringOperationsPlatformArticle from './pages/EngineeringOperationsPlatformArticle';
+import RealityCapturePage from './pages/RealityCapturePage';
+import AboutPage from './pages/AboutPage';
 
 // Maps each registry path to its React component. Used by the build-time
 // prerenderer and (for /product, /about) by App.tsx.

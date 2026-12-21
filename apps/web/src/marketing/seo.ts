@@ -9,7 +9,7 @@ import {
   SITE_URL,
   absoluteUrl,
   type MarketingPage,
-} from './pages';
+} from './page-registry';
 
 export const HEAD_START = '<!--SEO_HEAD_START-->';
 export const HEAD_END = '<!--SEO_HEAD_END-->';
@@ -103,7 +103,7 @@ export function buildRobotsTxt(pages: MarketingPage[]): string {
 
   return (
     [
-      '# robots.txt for www.m4os.com (generated at build time from src/marketing/pages.ts; do not edit by hand).',
+      '# robots.txt for www.m4os.com (generated at build time from src/marketing/page-registry.ts; do not edit by hand).',
       '#',
       '# Default is deny: only the public marketing pages listed below can be crawled.',
       '# Application routes, project data, drawings, documents, token-gated share',
@@ -290,6 +290,16 @@ export function build404Html(template: string): string {
     ${styleLinks.join('\n    ')}
   </head>
   <body class="bg-base-950 text-ink-100">
+    <!-- The same top menu as the public site, so a wrong address is not a
+         dead end (user test 19 Dec 2026: the 404 page had no menu). -->
+    <header style="display:flex;flex-wrap:wrap;align-items:center;gap:1.5rem;padding:1rem 1.5rem;border-bottom:1px solid rgba(255,255,255,.12);font-family:system-ui,sans-serif">
+      <a href="/" style="font-weight:600;text-decoration:none">${esc(PRODUCT_NAME)}</a>
+      <nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:1.25rem;font-size:.9rem">
+        <a href="/product">Product</a>
+        <a href="/resources">Resources</a>
+        <a href="/login">Sign in</a>
+      </nav>
+    </header>
     <main style="max-width:36rem;margin:0 auto;padding:6rem 1.5rem;font-family:system-ui,sans-serif">
       <h1 style="font-size:2rem;font-weight:300">Page not found</h1>
       <p style="margin-top:1rem;opacity:.8">This address does not exist on www.m4os.com.</p>

@@ -7,14 +7,9 @@
 // is a revision. Edits made inside a drawing file are not recorded anywhere,
 // so they cannot be counted; the summary says so, so the model can too.
 
-export interface DrawingVersionRow {
-  id: string;
-  drawingNumber: string | null;
-  title: string | null;
-  revision: string | null;
-  createdAt: Date | string;
-  levelName: string | null;
-}
+import type { DrawingVersionRow } from '../drawings/drawing-version-row';
+
+export type { DrawingVersionRow };
 
 export interface DrawingWindowStats {
   /** Distinct drawings that received at least one revision in the window. */

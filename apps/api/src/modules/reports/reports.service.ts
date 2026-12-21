@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { DatabaseService } from '../../database/database.service';
@@ -7,11 +8,12 @@ import { IssuesService } from '../issues/issues.service';
 import { SnaggingService } from '../snagging/snagging.service';
 import { RfisService } from '../rfis/rfis.service';
 import { QaqcService } from '../qaqc/qaqc.service';
-import { RiskService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../risk/risk.service';
-import { AiClientService } from '../ai-client/ai-client.service';
-import { AiUsageService } from '../ai/ai-usage.service';
+import { RiskService } from '../risk/risk.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { BimService } from '../bim/bim.service';
 import { renderReportsPdf, type ReportsPdfSectionData } from './reports-pdf.template';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class ReportsService {
@@ -29,8 +31,6 @@ export class ReportsService {
     @Optional() private readonly projectAccess?: ProjectAccessService,
   ) {}
 
-  // withTenant required: projects carries the tenant_isolation RLS policy,
-  // same reasoning as rfis.service.ts's own project lookups.
   private async getProject(companyId: string, projectId: string) {
     const [project] = await this.db.withTenant(companyId, sql => sql`
       SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
@@ -200,15 +200,16 @@ export class ReportsService {
       }
       return parsed;
     } catch (err) {
-      console.warn(`[ReportsService.generateAiBriefing] AI reports briefing generation failed: ${err instanceof Error ? err.message : String(err)}`);
-      return { unavailable: true, reason: 'AI briefing is not available right now.' };
+      console.warn(`[ReportsService.generateAiBriefing] AI reports briefing generation failed: ${errorMessage(err)}`);
+      await this.aiUsage.release(user.id);
+      return { unavailable: true, reason: aiBriefingUnavailableReason(err) };
     }
   }
 
   async generatePdf(companyId: string, projectId: string): Promise<{ buffer: Buffer; filename: string }> {
     const kpis = await this.getKpis(companyId, projectId);
 
-    const issuesSummary = kpis.issues.summary as Record<string, unknown>;
+    const issuesSummary = kpis.issues.summary;
     const snaggingSummary = kpis.snagging.summary as Record<string, unknown>;
     const toNum = (v: unknown) => Number(v ?? 0);
 

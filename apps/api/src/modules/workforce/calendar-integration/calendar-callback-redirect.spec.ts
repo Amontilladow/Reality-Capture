@@ -21,8 +21,8 @@ function build(handleCallback: () => Promise<unknown>) {
 }
 
 describe('Google Calendar OAuth callback redirect', () => {
-  const workforceState = signOAuthState(SECRET, 'c1', 'u1');
-  const calendarState = signOAuthState(SECRET, 'c1', 'u1', 'calendar');
+  const workforceState = signOAuthState(SECRET, 'c1', 'u1', 'google_calendar');
+  const calendarState = signOAuthState(SECRET, 'c1', 'u1', 'google_calendar', 'calendar');
 
   it('connected: Workforce flow lands on /projects/workforce with the outcome', async () => {
     const { controller, svc } = build(async () => undefined);

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Alert } from '../ui/Alert';
-import { apiErrorMessage } from '../../lib/api';
-import { saveMailDraft, sendMail, type MailAddress, type MailMessageDetail, type ReplyMode } from '../../lib/mail.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { saveMailDraft, sendMail, type MailAddress, type MailMessageDetail, type ReplyMode } from '../../lib/api/mail.api';
 
 export interface ComposeSeed { mode: ReplyMode | 'new'; original?: MailMessageDetail; ownEmail: string }
 

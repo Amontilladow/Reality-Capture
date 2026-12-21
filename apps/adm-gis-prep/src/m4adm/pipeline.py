@@ -16,37 +16,39 @@ import gc
 import json
 import os
 import re
-import subprocess
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from m4adm import PROVISIONAL_LABEL, __version__
-from m4adm.adapters import DWGConverter, OfficialQC, OfficialTemplate, STATUS_UNAVAILABLE, dxf_size_blocker
+from m4adm.adapters import DWGConverter, OfficialQC, OfficialTemplate, STATUS_UNAVAILABLE
 from m4adm.audit import AuditLog, utc_now
 from m4adm.classify import classify_layout
-from m4adm.crs import check_crs, extents_of, fit_similarity, georeference_entities, transform_entities
+from m4adm.crs import extents_of, fit_similarity, georeference_entities, transform_entities
+from m4adm.validate.crs import check_crs
 from m4adm.export import JobWorkspace, OutputSpec, atomic_save_doc, atomic_write_json, atomic_write_text, build_output
 from shapely.geometry import Polygon
 
 from m4adm.geometry import to_shape
 from m4adm.geometry.fixes import apply_fixes, propose
+from m4adm.intake import (CONVERSION_FAILED, NO_CONVERTER, TOO_BIG, UNSUPPORTED, open_readable,
+                          run_in_workspace)
 from m4adm.io import identify, load_dxf, sha256_file
 from m4adm.mapping import build_mapping, categories_of
-from m4adm.models import CRSSettings, Finding, JobSettings, Severity
+from m4adm.models import Category, CRSSettings, Evidence, Finding, JobInputError, JobSettings, Severity
 from m4adm.report import render_html
-from m4adm.rules import Manifest, load_profile
+from m4adm.rules import LayerSpec, Manifest, load_profile
 from m4adm.validate import bdms
 from m4adm.validate import Collector
 from m4adm.validate.drawing import (
     check_entity_roles, check_hygiene, check_layer_properties, check_shared_layers, check_title, check_units,
 )
 from m4adm.validate.features import (
-    associate_and_check_details, build_features, check_cross_layer_snapping, check_feature_geometry,
+    associate_and_check_details, index_source_features, check_cross_layer_snapping, check_feature_geometry,
     check_layer_topology, check_services, tobeclipped_handles,
 )
-from m4adm.validate.filename import build_stem, validate_metadata, validate_stem
+from m4adm.validate.sdd_filename import build_stem, validate_metadata, validate_stem
 
 STATUS_READY = "Ready for review"
 STATUS_WARNINGS = "Prepared with warnings"
@@ -60,6 +62,16 @@ DISCLAIMER = (
 
 
 @dataclass
+class ChangeLog:
+    """What the job changed, for processing_manifest.json's "modified" list and the audit trail."""
+    layer_mapping: list[dict[str, Any]] = field(default_factory=list)
+    fixes: list[dict[str, Any]] = field(default_factory=list)
+    transformation: list[dict[str, Any]] = field(default_factory=list)
+    outputs: list[dict[str, Any]] = field(default_factory=list)
+    reader_removed: list[str] = field(default_factory=list)
+
+
+@dataclass
 class JobResult:
     job_id: str
     job_dir: Path
@@ -70,83 +82,59 @@ class JobResult:
 def prepare(source: Path, settings: JobSettings, jobs_root: Path, manifest: Manifest | None = None) -> JobResult:
     manifest = manifest or load_profile(settings.profile)
     if manifest.profile != settings.profile:
-        raise ValueError(f"manifest profile {manifest.profile!r} does not match job profile {settings.profile!r}")
-    if settings.profile == "bdms_building" and [c.value for c in settings.categories] != ["building"]:
-        raise ValueError("the bdms_building profile takes exactly one category: building (one floor per file)")
+        raise JobInputError(f"manifest profile {manifest.profile!r} does not match job profile {settings.profile!r}")
+    if len(manifest.all_categories) == 1 and settings.categories != manifest.all_categories:
+        raise JobInputError(f"the {manifest.profile} profile takes exactly one category: "
+                            f"{manifest.all_categories[0]}")
     tol = settings.tolerances or manifest.tolerances
-    categories = [c.value for c in settings.categories]
+    categories = list(settings.categories)
     source = Path(source).resolve()
     if not source.is_file():
-        raise FileNotFoundError(f"source drawing not found: {source}")
-    ws = JobWorkspace(jobs_root)
-    audit = AuditLog(ws.dir / "audit.jsonl")
-    try:
-        result = _run(source, settings, manifest, tol, categories, ws, audit)
-    except Exception as exc:
-        audit.record("job_failed", error=f"{type(exc).__name__}: {exc}")
-        ws.fail(exc)
-        raise
-    return result
+        raise JobInputError(f"source drawing not found: {source}")
+    return run_in_workspace(
+        jobs_root, lambda ws, audit: _prepare_in_workspace(source, settings, manifest, tol, categories, ws, audit))
 
 
-def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[str],
+def _prepare_in_workspace(source: Path, settings: JobSettings, manifest: Manifest, tol, categories: list[Category],
          ws: JobWorkspace, audit: AuditLog) -> JobResult:
     started = utc_now()
     src_stat = source.stat()
     src_hash_before = sha256_file(source)
     audit.record("job_started", job_id=ws.job_id, source=str(source), source_sha256=src_hash_before,
                  spec_version=manifest.version, manifest_sha256=manifest.sha256, tool_version=__version__,
-                 settings=json.loads(settings.model_dump_json()))
+                 settings=settings.model_dump(mode="json"))
     copy, copy_hash = ws.copy_source(source)
     audit.record("source_copied", copy=str(copy.relative_to(ws.dir)), sha256=copy_hash, read_only=True)
     ident = identify(copy)
     audit.record("format_identified", **ident.as_dict())
 
     col = Collector(manifest)
-    changes: dict[str, list] = {"layer_mapping": [], "fixes": [], "transformation": [], "outputs": [],
-                               "reader_removed": []}
+    changes = ChangeLog()
     outputs: list[dict] = []
     proposals_out: list = []
     mapping_decisions: list = []
     crs_summary = "not evaluated"
-    readable = copy
-    conversion: dict | None = None
-    if ident.format == "DWG":
-        conv = DWGConverter.from_env()
-        if conv.status() == STATUS_UNAVAILABLE:
-            col.add("M4-IN-001", f"Input is DWG ({ident.release}); no DWG converter is installed.",
-                    "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter "
-                    "(set M4ADM_ODA_CONVERTER) or LibreDWG dwg2dxf (set M4ADM_DWG2DXF), then re-run.", blocking=True)
-            readable = None
-        else:
-            try:
-                readable = conv.to_dxf(copy, ws.dir / "work")
-                conv_ident = identify(readable)
-                if not conv_ident.format.startswith("DXF"):
-                    raise RuntimeError(f"converter output is {conv_ident.format}, not DXF")
-                conversion = {"converter": conv.describe(), "kind": conv.kind, "dxf": str(readable.relative_to(ws.dir)),
-                              "dxf_sha256": conv_ident.sha256, "dxf_version": conv_ident.version_code}
-                audit.record("dwg_converted", **conversion)
-                col.add("M4-IN-001", f"DWG input ({ident.release}) was converted to DXF with {conv.describe()} before "
-                        "checking.", "Conversion fidelity on this installation is validated by the reference test "
-                        "(DWG vs AutoCAD DXF of the same drawing); keep the original DWG as the master.",
-                        severity=Severity.INFO, converter=conversion)
-            except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
-                col.add("M4-IN-001", f"DWG conversion failed: {exc}",
-                        "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF) and upload the DXF.",
-                        blocking=True)
-                audit.record("dwg_conversion_failed", error=str(exc))
-                readable = None
-    elif ident.format == "DXF-BINARY" or ident.format == "UNKNOWN":
-        if ident.format == "UNKNOWN":
-            col.add("M4-IN-001", "Input is not a recognised DXF or DWG file.",
-                    "Upload an AutoCAD DXF export of the drawing.", blocking=True)
-            readable = None
-    if readable is not None and (too_big := dxf_size_blocker(readable)):
-        col.add("M4-IN-001", too_big, "Use the desktop tool (m4adm ui) for this drawing, or upload a smaller one.",
+    conv = DWGConverter.from_env()
+    intake = open_readable(copy, ident, ws, audit, conv)
+    readable, conversion = intake.readable, intake.conversion
+    if conversion is not None:
+        col.add("M4-IN-001", f"DWG input ({ident.release}) was converted to DXF with {conversion['converter']} before "
+                "checking.", "Conversion fidelity on this installation is validated by the reference test "
+                "(DWG vs AutoCAD DXF of the same drawing); keep the original DWG as the master.",
+                severity=Severity.INFO, converter=conversion)
+    if intake.problem == NO_CONVERTER:
+        col.add("M4-IN-001", f"Input is DWG ({ident.release}); no DWG converter is installed.",
+                "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF), or install ODA File Converter "
+                "(set M4ADM_ODA_CONVERTER) or LibreDWG dwg2dxf (set M4ADM_DWG2DXF), then re-run.", blocking=True)
+    elif intake.problem == CONVERSION_FAILED:
+        col.add("M4-IN-001", f"DWG conversion failed: {intake.detail}",
+                "Save the drawing as DXF from AutoCAD (SAVEAS > AutoCAD 2010 DXF) and upload the DXF.", blocking=True)
+    elif intake.problem == UNSUPPORTED:
+        col.add("M4-IN-001", "Input is not a recognised DXF or DWG file.",
+                "Upload an AutoCAD DXF export of the drawing.", blocking=True)
+    elif intake.problem == TOO_BIG:
+        col.add("M4-IN-001", intake.detail, "Use the desktop tool (m4adm ui) for this drawing, or upload a smaller one.",
                 blocking=True)
-        audit.record("dxf_too_large", error=too_big)
-        readable = None
     max_code = manifest.output.get("max_version_code")
     min_code = manifest.output.get("min_version_code")
     if ident.version_code and max_code and ident.version_code > max_code:
@@ -158,7 +146,6 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                 f"requires {min_code} or later. The prepared file is written in R2010 (AC1024).",
                 "Keep the R2010 output.")
 
-    report: dict[str, Any] = {}
     if readable is not None:
         loaded = load_dxf(readable)
         doc = loaded.doc
@@ -172,7 +159,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                 col.add("ADM-CAP-010", f"Reader could not keep an object and left it out of the prepared files: {msg}",
                         "Fix the object in the source drawing (restore the block definition or remove the "
                         "reference), export again and re-run. The source file still contains it.")
-                changes["reader_removed"].append(msg)
+                changes.reader_removed.append(msg)
                 audit.record("reader_removed_entity", message=msg)
             else:
                 kind = re.sub(r"invalid key .+? in ", "invalid key … in ", re.sub(r"#[0-9A-Fa-f]+", "#…", msg))
@@ -214,12 +201,12 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
             r = by_handle[h]
             if tgt and r.layer != tgt:
                 r.entity.dxf.layer = tgt
-                changes["layer_mapping"].append({"handle": h, "from": r.layer, "to": tgt,
+                changes.layer_mapping.append({"handle": h, "from": r.layer, "to": tgt,
                                                  "basis": mres.entity_status[h]})
-        if changes["layer_mapping"]:
-            audit.record("layers_mapped", count=len(changes["layer_mapping"]),
+        if changes.layer_mapping:
+            audit.record("layers_mapped", count=len(changes.layer_mapping),
                          summary=dict(Counter(f"{c['from']} -> {c['to']} ({c['basis']})"
-                                              for c in changes["layer_mapping"])))
+                                              for c in changes.layer_mapping)))
 
         # ---------------------------------------------------------------- CRS
         in_scope = [r for r in records if mres.entity_target.get(r.handle)]
@@ -237,7 +224,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         if crs_status.transformation_allowed and not georeferenced:
             try:
                 tlog = transform_entities([r.entity for r in in_scope], settings.crs)
-                changes["transformation"].append(tlog.__dict__)
+                changes.transformation.append(tlog.__dict__)
                 audit.record("coordinates_transformed", **tlog.__dict__)
                 crs_summary = f"transformed with '{tlog.pipeline}' (confirmed by engineer)"
             except ValueError as exc:
@@ -247,17 +234,17 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                 audit.record("transformation_blocked", reason=str(exc))
 
         # ---------------------------------------------------------------- fixes
-        specs = {}
+        specs: dict[str, LayerSpec] = {}
         for cat in categories:
-            for s in manifest.layers_for(cat):
-                specs.setdefault(s.name, s)
+            for layer_spec in manifest.layers_for(cat):
+                specs.setdefault(layer_spec.name, layer_spec)
         proposals = propose(records, specs, mres.entity_target, tol, {})
         fres = apply_fixes(doc, proposals, settings.accepted_fixes, tol)
-        changes["fixes"] = fres.applied
+        changes.fixes = fres.applied
         for a in fres.applied:
             audit.record("fix_applied", **a)
-        for s in fres.skipped:
-            audit.record("fix_skipped", **s)
+        for skipped in fres.skipped:
+            audit.record("fix_skipped", **skipped)
         unknown_accept = [a for a in settings.accepted_fixes
                           if not a.startswith("all:") and a not in {p.id for p in proposals}]
         if unknown_accept:
@@ -269,13 +256,13 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         # its derived point/entity lists) are never read again past this point --
         # every later stage reads records2/target2 instead. On a large drawing
         # these are proportional to entity count, so dropping the references now
-        # (rather than only when _run() returns) lets CPython's refcounting
+        # (rather than only when _prepare_in_workspace() returns) lets CPython's refcounting
         # reclaim them immediately instead of holding them through the rest of
         # validation, feature-building and per-category export below.
         del records, in_scope, pts
         origin = fres.origin
         target2 = {r.handle: mres.entity_target.get(origin.get(r.handle, r.handle)) for r in records2}
-        is_bdms = manifest.profile == "bdms_building"
+        is_bdms = manifest.is_bdms
         if not is_bdms:
             for cat in categories:
                 stem = build_stem(settings.metadata, manifest.categories[cat].file_token)
@@ -288,7 +275,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         if manifest.title_block:
             check_title(records2, target2, col)
         check_shared_layers(records2, target2, categories, col)
-        ctx = build_features(records2, target2, manifest, categories, tol)
+        ctx = index_source_features(records2, target2, manifest, categories, tol)
         check_feature_geometry(ctx, tol, col)
         associate_and_check_details(records2, target2, manifest, categories, ctx, tol, col)
         check_layer_topology(ctx, tol, col, tobeclipped_handles(ctx))
@@ -366,12 +353,12 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         release = (f"AutoCAD {manifest.output['max_autocad_release']} or earlier" if manifest.output.get(
             "max_autocad_release") else f"AutoCAD {manifest.output.get('min_autocad_release', '')} or later")
         col.add("ADM-FMT-001", f"Prepared files are DXF (R2010/AC1024). The specification requires DWG ({release}); "
-                f"DWG converter status: {DWGConverter.from_env().status()}.",
+                f"DWG converter status: {conv.status()}.",
                 "Convert each prepared DXF to DWG (AutoCAD 2010 format) in AutoCAD or ODA File Converter before "
                 "running the official QC tool, then rename .dxf to .dwg with the same stem.", severity=Severity.INFO)
         col.add("ADM-NAME-009", "Output file names use the validated ADM stem with the .dxf extension of the format "
                 "actually produced.", "After conversion to DWG the extension must be .dwg.", severity=Severity.INFO)
-        changes["outputs"] = [{"file": o["file"], "changes": o["changes"]} for o in outputs]
+        changes.outputs = [{"file": o["file"], "changes": o["changes"]} for o in outputs]
         rejected = sorted(extra)
         report_unresolved = [d for d in mapping_decisions if d.status == "UNRESOLVED"]
     else:
@@ -387,11 +374,11 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                  unchanged=src_unchanged)
 
     findings = col.findings
-    counts = Counter(f.severity.value for f in findings)
+    counts = Counter(f.severity for f in findings)
     blocking = [f for f in findings if f.blocking]
-    if counts.get("ERROR") or blocking:
+    if counts.get(Severity.ERROR) or blocking:
         status = STATUS_BLOCKED
-    elif counts.get("WARNING") or report_unresolved or proposals_out:
+    elif counts.get(Severity.WARNING) or report_unresolved or proposals_out:
         status = STATUS_BLOCKED_STRICT if settings.strict else STATUS_WARNINGS
     else:
         status = STATUS_READY
@@ -406,7 +393,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
                  "manifest_file": manifest.path.name if manifest.path else None,
                  "manifest_sha256": manifest.sha256},
         "job": {"id": ws.job_id, "started": started, "finished": utc_now(), "parent_job": settings.parent_job,
-                "categories": categories, "settings": json.loads(settings.model_dump_json())},
+                "categories": categories, "settings": settings.model_dump(mode="json")},
         "source": {**ident.as_dict(), "conversion": conversion, "original_path": str(source), "sha256_before": src_hash_before,
                    "sha256_after": src_hash_after, "unchanged": src_unchanged,
                    "path": str(Path("input") / copy.name)},
@@ -414,39 +401,39 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
             "label": status,
             "official_qc": OfficialQC.STATUS_LABEL["NOT_PERFORMED"],
             "official_qc_tool": STATUS_UNAVAILABLE,
-            "counts": {"ERROR": counts.get("ERROR", 0), "WARNING": counts.get("WARNING", 0),
-                       "INFO": counts.get("INFO", 0), "blocking": len(blocking),
+            "counts": {"ERROR": counts.get(Severity.ERROR, 0), "WARNING": counts.get(Severity.WARNING, 0),
+                       "INFO": counts.get(Severity.INFO, 0), "blocking": len(blocking),
                        "unresolved_layers": len(report_unresolved), "open_fix_proposals": len(proposals_out)},
         },
-        "crs": {"summary": crs_summary, "settings": json.loads(settings.crs.model_dump_json()),
+        "crs": {"summary": crs_summary, "settings": settings.crs.model_dump(mode="json"),
                 "target": manifest.crs["name"]},
-        "tolerances": json.loads(tol.model_dump_json()),
-        "mapping": [json.loads(d.model_dump_json()) for d in mapping_decisions],
+        "tolerances": tol.model_dump(mode="json"),
+        "mapping": [d.model_dump(mode="json") for d in mapping_decisions],
         "review_queue": {
-            "unresolved_layers": [json.loads(d.model_dump_json()) for d in report_unresolved],
-            "fix_proposals": [json.loads(p.model_dump_json()) for p in proposals_out],
+            "unresolved_layers": [d.model_dump(mode="json") for d in report_unresolved],
+            "fix_proposals": [p.model_dump(mode="json") for p in proposals_out],
         },
-        "findings": [json.loads(f.model_dump_json()) for f in _sorted(findings)],
+        "findings": [f.model_dump(mode="json") for f in _sorted(findings)],
         "qc_style_summary": _qc_summary(findings),
         "strict_mode": settings.strict,
         "checks_not_applicable": dict(col.not_applicable),
-        "changes": changes,
+        "changes": asdict(changes),
         "outputs": outputs,
         "integrations": {
-            "dwg_converter": DWGConverter.from_env().status(),
+            "dwg_converter": conv.status(),
             "official_template": template_cmp,
             "official_qc": STATUS_UNAVAILABLE,
         },
         "limitations": _limitations(manifest),
     }
     geometry_log = {
-        "modified": changes["layer_mapping"] + changes["fixes"] + changes["transformation"],
+        "modified": changes.layer_mapping + changes.fixes + changes.transformation,
         "rejected_from_adm_files": [{"handle": h, "reason": "not mapped to an ADM layer of the selected categories; "
                                      "kept in the additional file"} for h in rejected]
         + [{"handle": None, "reason": f"removed by the DXF reader (still in the source): {m}"}
-           for m in changes["reader_removed"]],
-        "unresolved": [json.loads(f.model_dump_json()) for f in _sorted(findings)
-                       if f.severity == Severity.ERROR or f.evidence.value == "USER_DECISION_REQUIRED"],
+           for m in changes.reader_removed],
+        "unresolved": [f.model_dump(mode="json") for f in _sorted(findings)
+                       if f.severity == Severity.ERROR or f.evidence == Evidence.USER_DECISION_REQUIRED],
     }
     processing_manifest = {
         "label": PROVISIONAL_LABEL,
@@ -455,7 +442,7 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         "spec_version": manifest.version,
         "manifest_sha256": manifest.sha256,
         "source": {"file": source.name, "sha256": src_hash_before, "unchanged_after_run": src_unchanged},
-        "settings": json.loads(settings.model_dump_json()),
+        "settings": settings.model_dump(mode="json"),
         "status": status,
         "counts": report["status"]["counts"],
         "warnings": [f.message for f in findings if f.severity == Severity.WARNING][:500],
@@ -463,13 +450,13 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
         "outputs": [{"file": o["file"], "sha256": o["sha256"], "verified": o["verification"]["ok"]}
                     for o in outputs],
     }
-    d = ws.dir
-    atomic_write_json(d / "qc_report.json", report)
-    atomic_write_text(d / "qc_report.html", render_html(report))
-    atomic_write_json(d / "geometry_log.json", geometry_log)
-    atomic_write_json(d / "review_queue.json", report["review_queue"])
-    atomic_write_json(d / "processing_manifest.json", processing_manifest)
-    atomic_write_text(d / "README.txt", f"{PROVISIONAL_LABEL}\n\n{DISCLAIMER}\n\nStatus: {status}\n"
+    job_dir = ws.dir
+    atomic_write_json(job_dir / "qc_report.json", report)
+    atomic_write_text(job_dir / "qc_report.html", render_html(report))
+    atomic_write_json(job_dir / "geometry_log.json", geometry_log)
+    atomic_write_json(job_dir / "review_queue.json", report["review_queue"])
+    atomic_write_json(job_dir / "processing_manifest.json", processing_manifest)
+    atomic_write_text(job_dir / "README.txt", f"{PROVISIONAL_LABEL}\n\n{DISCLAIMER}\n\nStatus: {status}\n"
                       f"Specification version: {manifest.version}\nJob: {ws.job_id}\n")
     audit.record("job_completed", status=status, counts=report["status"]["counts"])
     final = ws.finalize()
@@ -480,16 +467,16 @@ def _run(source: Path, settings: JobSettings, manifest: Manifest, tol, categorie
 
 
 def _output_stem(manifest: Manifest, settings: JobSettings, token: str) -> str:
-    if manifest.profile == "bdms_building":
-        stem = bdms.build_stem(settings.metadata)
-        if not bdms.validate_stem(stem, Collector(manifest)):
+    if manifest.is_bdms:
+        stem = bdms.build_bdms_stem(settings.metadata)
+        if not bdms.validate_bdms_stem(stem, Collector(manifest)):
             stem = "INVALID-NAME_floor"
         return stem if token != "additional" else f"{stem}_UNMAPPED-REFERENCE"
     stem = build_stem(settings.metadata, token)
     return stem if validate_stem(stem, Collector(manifest)) else f"INVALID-NAME_{token}"
 
 
-def _georeference(settings: JobSettings, in_scope, col: Collector, changes: dict, audit: AuditLog
+def _georeference(settings: JobSettings, in_scope, col: Collector, changes: ChangeLog, audit: AuditLog
                   ) -> tuple[bool, CRSSettings]:
     """Fit and (only when confirmed and within tolerance) apply control-point georeferencing."""
     c = settings.crs
@@ -520,7 +507,7 @@ def _georeference(settings: JobSettings, in_scope, col: Collector, changes: dict
         audit.record("transformation_blocked", reason=str(exc))
         return False, c
     entry = {**tlog.__dict__, "fit": sim.as_dict(), "control_points": c.control_points}
-    changes["transformation"].append(entry)
+    changes.transformation.append(entry)
     audit.record("coordinates_georeferenced", **entry)
     return True, CRSSettings(source_crs=c.target_crs, source_confirmed=True, target_crs=c.target_crs)
 
@@ -544,8 +531,8 @@ def _qc_summary(findings: list[Finding]) -> list[dict]:
 
 
 def _sorted(findings: list[Finding]) -> list[Finding]:
-    order = {"ERROR": 0, "WARNING": 1, "INFO": 2}
-    return sorted(findings, key=lambda f: (order[f.severity.value], not f.blocking, f.rule_id, f.handle or ""))
+    order = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.INFO: 2}
+    return sorted(findings, key=lambda f: (order[f.severity], not f.blocking, f.rule_id, f.handle or ""))
 
 
 def _append_index(root: Path, entry: dict) -> None:
@@ -556,7 +543,7 @@ def _append_index(root: Path, entry: dict) -> None:
 
 
 def _limitations(manifest: Manifest) -> list[str]:
-    if manifest.profile == "bdms_building":
+    if manifest.is_bdms:
         return [
             "Output is DXF R2010 (AC1024). DWG output needs AutoCAD or ODA File Converter (not bundled/tested).",
             "The official QC tool (DRM_CPDQC_V2.3.fas) runs only inside AutoCAD and is not emulated; its rules were "
@@ -578,7 +565,3 @@ def _limitations(manifest: Manifest) -> list[str]:
         "Geometry checks run within each ADM layer; cross-layer topology is only checked where the PDF requires it "
         "(service corridors vs plots, boreholes in activity areas, reserved strips in corridors).",
     ]
-
-
-def load_job_report(job_dir: Path) -> dict:
-    return json.loads((Path(job_dir) / "qc_report.json").read_text(encoding="utf-8"))

@@ -1,7 +1,7 @@
 import { Loading } from '../ui/AnimatedIcon';
 import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { AttentionClass, AttentionItem, CommandCenterSummary } from '../../lib/workspace.api';
+import type { AttentionClass, AttentionItem, CommandCenterSummary } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL } from '../../lib/record-links';
 import { StatusBadge } from '../ui/Badge';
 import { Listbox } from '../ui/Listbox';
@@ -38,7 +38,7 @@ export const AttentionCenter = forwardRef<HTMLElement, {
     <section ref={ref} id="attention" className="panel overflow-hidden scroll-mt-24" aria-labelledby="attention-title">
       <div className="px-6 pt-6 pb-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="attention-title" className="text-base font-semibold text-ink-100">Attention center</h2>
+          <h2 id="attention-title" className="text-base font-bold text-ink-100">Attention center</h2>
           {presentTypes.length > 1 && (
             <Listbox value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Filter by module" className="field-input !h-10 !w-auto !rounded-full !px-4">
               <option value="all">All modules</option>
@@ -46,7 +46,7 @@ export const AttentionCenter = forwardRef<HTMLElement, {
             </Listbox>
           )}
         </div>
-        <div role="tablist" aria-label="Filter by urgency" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Filter by urgency" className="chip-row">
           {(['all', 'critical', 'overdue', 'due_soon', 'pending', 'info'] as AttentionFilter[]).map((f) => {
             const n = f === 'all' ? data?.attention.total : counts?.[f];
             const active = filter === f;

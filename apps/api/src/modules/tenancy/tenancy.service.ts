@@ -29,12 +29,6 @@ export function generateSignupCode(): string {
 export class TenancyService {
   constructor(private readonly db: DatabaseService) {}
 
-  // withTenant required: companies (policy keyed on id, not company_id; see
-  // migration 001's special case) and company_subscriptions both carry the
-  // tenant_isolation RLS policy. A plain this.db.query() never sets
-  // app.current_company_id, so under any DB role that isn't the table owner/a
-  // superuser this SELECT sees no rows; every authenticated request that needs
-  // the current company (guards, dashboards, etc.) would 404 here.
   async findById(companyId: string) {
     const [company] = await this.db.withTenant(companyId, sql => sql`
       SELECT c.*, cs.status AS subscription_status,
@@ -165,8 +159,6 @@ export class TenancyService {
     });
   }
 
-  // withTenant required; see findById() above.
-  //
   // Bug fix: this previously bound ${JSON.stringify(settings)}::jsonb;
   // postgres.js has no way to tell "this JS string is already-serialized
   // JSON text to parse" apart from "this is a plain string that needs
@@ -202,7 +194,6 @@ export class TenancyService {
   }
 
   // ── Self-signup code (RBAC follow-up) ────────────────────────────────────
-  // withTenant required; see findById() above.
   async getSignupCode(companyId: string) {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT signup_code FROM companies WHERE id = ${companyId}
@@ -212,7 +203,7 @@ export class TenancyService {
 
   // Overwrites any existing code: the old one stops working immediately,
   // same "rotate, don't append" model webhooks.rotate-secret already uses
-  // elsewhere in this app. withTenant required; see findById() above.
+  // elsewhere in this app.
   async regenerateSignupCode(companyId: string) {
     const code = generateSignupCode();
     const [row] = await this.db.withTenant(companyId, sql => sql`
@@ -223,8 +214,6 @@ export class TenancyService {
     return { signupCode: row.signupCode as string };
   }
 
-  // withTenant required; see findById() above. Without it this silently touches 0 rows,
-  // so storage_used_bytes never actually increments and quota checks never see real usage.
   async incrementStorage(companyId: string, bytes: number) {
     await this.db.withTenant(companyId, sql => sql`
       UPDATE companies
@@ -233,7 +222,6 @@ export class TenancyService {
     `);
   }
 
-  // withTenant required; see incrementStorage() above.
   async decrementStorage(companyId: string, bytes: number) {
     await this.db.withTenant(companyId, sql => sql`
       UPDATE companies

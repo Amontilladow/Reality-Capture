@@ -5,12 +5,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StickyNotes } from './StickyNotes';
 
 const api = vi.hoisted(() => ({ listMyTasks: vi.fn(), createMyTask: vi.fn(), updateMyTask: vi.fn(), deleteMyTask: vi.fn() }));
-vi.mock('../../lib/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/workspace.api')>()), ...api }));
+vi.mock('../../lib/api/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/workspace.api')>()), ...api }));
 
 const note = (o: Partial<Record<string, unknown>>) => ({
   id: 'n', kind: 'task', title: 'Note', description: null, notes: null, dueDate: null, dueTime: null, priority: 'medium', status: 'todo',
   completedAt: null, projectId: null, projectName: null, linkedType: null, linkedId: null, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z',
-  color: 'yellow', pinned: false, remindMinutes: null, ...o,
+  color: 'yellow', pinned: false, remindMinutes: null, mine: true, ...o,
 });
 
 function renderIt() {

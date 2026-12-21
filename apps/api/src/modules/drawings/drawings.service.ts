@@ -1,12 +1,16 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateDrawingDto } from './dto/create-drawing.dto';
 import type { LinkCaptureToDrawingDto } from './dto/link-capture.dto';
 import type { CreatePinDto } from './dto/create-pin.dto';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import type { DrawingVersionRow } from './drawing-version-row';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -24,28 +28,8 @@ export class DrawingsService {
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
     private readonly issues: IssuesService,
-    // @Optional(): same rationale as RfisService's own optional RiskService
-    // (keeps the many existing drawings.service.spec.ts call sites, built
-    // before this dependency existed, constructing this service unchanged).
-    // This module never had a create/update-side risk trigger either --
-    // a drawing only ever entered the risk graph via the full-project
-    // recalculation -- so this is solely for cleanup on delete() below.
-    @Optional() private readonly risk?: RiskService,
+    private readonly riskSync: RiskEntitySync,
   ) {}
-
-  // The removal half of the event-driven risk pattern (RiskService.
-  // removeEntityNode()'s own comment has the full story): fired after a
-  // successful delete so a deleted drawing's risk, signals and graph
-  // edges don't linger forever, including through a full Risk
-  // Intelligence "Refresh" -- nothing previously called this at all.
-  private async triggerRiskRemoval(companyId: string, drawingId: string): Promise<void> {
-    if (!this.risk) return;
-    try {
-      await this.risk.removeEntityNode(companyId, 'drawing', drawingId);
-    } catch (err) {
-      this.logger.warn(`Risk node removal failed for drawing ${drawingId}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
 
   // All pins across every drawing in a project, for linking FROM the BIM
   // viewer side (pick an existing pin to attach to the element you're
@@ -66,7 +50,7 @@ export class DrawingsService {
   }
 
   async getUploadUrl(companyId: string, projectId: string, filename: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (!DRAWING_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: PDF.`);
@@ -77,7 +61,7 @@ export class DrawingsService {
   }
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateDrawingDto) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
 
     // Real post-upload size enforcement: this endpoint never had a
     // client-declared size to check in the first place (getUploadUrl()
@@ -86,19 +70,8 @@ export class DrawingsService {
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['drawings']);
-    const actualSizeBytes = await this.storage.getObjectSize(dto.storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the drawing.');
-    }
-    if (actualSizeBytes > DRAWING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(dto.storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${DRAWING_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-        'limit for a drawing. The upload has been rejected and removed.',
-      );
-    }
+    await verifyUploadedSize(this.storage, dto.storageKey, DRAWING_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the drawing', limitFor: 'a drawing' });
 
-    // withTenant required: drawings carries the tenant_isolation RLS policy.
     const [drawing] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO drawings (
         company_id, project_id, level_id, location_id, title, drawing_number, revision,
@@ -116,7 +89,7 @@ export class DrawingsService {
   }
 
   async findAll(companyId: string, projectId: string, levelId?: string) {
-    // Phase 7: this query had no bound at all; a project with an unusually
+    // This query had no bound at all; a project with an unusually
     // large current-drawing set returned every row in one response. A real
     // paginated contract would mean changing this method's return shape and
     // every frontend caller, which is more than a safe/low-risk fix; a
@@ -146,8 +119,8 @@ export class DrawingsService {
   // summary needs (see modules/ai/drawing-activity.ts). findAll() can't serve
   // this: it returns only is_current rows, so revision history is invisible.
   // Same tenant + project scoping as findAll(); bounded like it, too.
-  async getRevisionActivity(companyId: string, projectId: string) {
-    return this.db.withTenant(companyId, sql => sql`
+  async getRevisionActivity(companyId: string, projectId: string): Promise<DrawingVersionRow[]> {
+    return this.db.withTenant(companyId, sql => sql<DrawingVersionRow[]>`
       SELECT d.id, d.drawing_number, d.title, d.revision, d.created_at, l.name AS level_name
       FROM drawings d
       LEFT JOIN levels l ON l.id = d.level_id
@@ -157,11 +130,8 @@ export class DrawingsService {
     `);
   }
 
-  // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): previously scoped only by
-  // company_id, so a user authorized for Project A could fetch Project B's
-  // drawing (including the live presigned download URL this method
-  // hands back below) by guessing/enumerating a drawingId. Now matches
-  // findAll()'s own project_id scoping.
+  // Scoped to the project: the drawing and its presigned download URL are only
+  // returned when it belongs to this project.
   async findOne(companyId: string, projectId: string, drawingId: string) {
     const [drawing] = await this.db.withTenant(companyId, sql => sql`
       SELECT d.*,
@@ -202,8 +172,8 @@ export class DrawingsService {
     if (result.deleteResult.count === 0) throw new NotFoundException('Drawing not found.');
 
     const keys = [result.drawing?.storageKey, result.drawing?.thumbnailKey].filter((k): k is string => Boolean(k));
-    Promise.allSettled(keys.map(k => this.storage.deleteIfExists(k))).catch(() => {});
-    await this.triggerRiskRemoval(companyId, drawingId);
+    void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
+    await this.riskSync.remove(companyId, 'drawing', drawingId);
   }
 
   async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {
@@ -244,7 +214,6 @@ export class DrawingsService {
   async linkCapture(companyId: string, projectId: string, drawingId: string, userId: string, dto: LinkCaptureToDrawingDto) {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
     await this.assertCaptureInProject(companyId, projectId, dto.captureId);
-    // withTenant required: capture_drawing_links carries the tenant_isolation RLS policy.
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO capture_drawing_links (capture_id, drawing_id, company_id, pos_x_norm, pos_y_norm, linked_by)
       VALUES (${dto.captureId}, ${drawingId}, ${companyId}, ${dto.posXNorm}, ${dto.posYNorm}, ${userId})
@@ -256,8 +225,6 @@ export class DrawingsService {
 
   async unlinkCapture(companyId: string, projectId: string, drawingId: string, captureId: string) {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
-    // withTenant required: capture_drawing_links carries the tenant_isolation RLS policy;
-    // without it this DELETE silently matches zero rows instead of failing.
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM capture_drawing_links
       WHERE drawing_id = ${drawingId} AND capture_id = ${captureId} AND company_id = ${companyId}
@@ -272,7 +239,8 @@ export class DrawingsService {
   async getFloorPlanData(companyId: string, projectId: string, drawingId: string) {
     const drawing = await this.findOne(companyId, projectId, drawingId);
     const pins = await this.db.withTenant(companyId, sql => sql`
-      SELECT cdl.pos_x_norm, cdl.pos_y_norm,
+      -- NUMERIC comes back from postgres as a string; cast so pins carry numbers.
+      SELECT cdl.pos_x_norm::float8 AS pos_x_norm, cdl.pos_y_norm::float8 AS pos_y_norm,
              c.id AS capture_id, c.location_id, c.capture_type, c.captured_at, c.phase,
              c.title, c.compass_heading_deg,
              cr.storage_key AS thumbnail_key
@@ -306,7 +274,6 @@ export class DrawingsService {
 
     const purpose = dto.purpose ?? 'issue';
 
-    // withTenant required: locations carries the tenant_isolation RLS policy.
     const [pin] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO locations (company_id, level_id, name, drawing_id, pos_x_norm, pos_y_norm, page_number, created_via, pin_purpose)
       VALUES (
@@ -363,7 +330,7 @@ export class DrawingsService {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
     const pins = await this.db.withTenant(companyId, sql => sql`
       SELECT
-        loc.id AS location_id, loc.name, loc.description, loc.pos_x_norm, loc.pos_y_norm,
+        loc.id AS location_id, loc.name, loc.description, loc.pos_x_norm::float8 AS pos_x_norm, loc.pos_y_norm::float8 AS pos_y_norm,
         loc.page_number, loc.created_via, loc.created_at, loc.element_id, loc.pin_purpose,
         be.ifc_name AS element_name, be.ifc_type AS element_ifc_type,
         be.ifc_guid AS element_guid, be.model_id AS element_model_id,
@@ -405,9 +372,7 @@ export class DrawingsService {
     }));
   }
 
-  // H-1 fix: lightweight ownership check for mutation routes
-  // (linkCapture/unlinkCapture/getPins) that don't otherwise read the
-  // drawing row; mirrors issues.service.ts's assertIssueInProject.
+  // Ownership check for routes that do not otherwise read the drawing row.
   private async assertDrawingInProject(companyId: string, projectId: string, drawingId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -415,12 +380,7 @@ export class DrawingsService {
     if (!row) throw new NotFoundException('Drawing not found.');
   }
 
-  // H-1 follow-up: linkCapture() checked the drawing's own project via
-  // assertDrawingInProject but never the supplied captureId; a user
-  // authorized for Project A could pin Project B's capture onto a Project A
-  // drawing by supplying its id. captures carries its own project_id
-  // directly (same table/column captures.service.ts's own findOne()
-  // checks).
+  // A pinned capture must belong to this project (captures carries project_id).
   private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -428,13 +388,4 @@ export class DrawingsService {
     if (!row) throw new NotFoundException('Capture not found.');
   }
 
-  // Same rationale as captures.service.ts's assertProjectBelongsToCompany;
-  // this controller has no @RequireProjectPermission gate either, and
-  // getUploadUrl/create both take a client-supplied projectId.
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 }

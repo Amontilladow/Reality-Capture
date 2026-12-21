@@ -8,12 +8,12 @@ describe('SubscriptionService security checks', () => {
   const webhookSecret = 'whsec_test_secret';
 
   function makeService(env: Record<string, string> = {}) {
-    const values: Record<string, string> = {
+    const values: Record<string, string | string[]> = {
       'app.frontendUrl': 'https://app.example.com',
-      ALLOWED_ORIGINS: 'https://app.example.com,http://localhost:5173',
+      'app.allowedOrigins': ['https://app.example.com', 'http://localhost:5173'],
       ...env,
     };
-    const config = { get: jest.fn((key: string, fallback?: string) => values[key] ?? fallback) };
+    const config = { get: jest.fn((key: string, fallback?: unknown) => values[key] ?? fallback) };
     const db = { query: jest.fn().mockResolvedValue([{ tier: 'pro' }]) };
     return new SubscriptionService(db as unknown as DatabaseService, config as unknown as ConfigService);
   }

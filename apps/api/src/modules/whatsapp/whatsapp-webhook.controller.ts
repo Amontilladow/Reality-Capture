@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { DatabaseService } from '../../database/database.service';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 interface WhatsAppStatusEntry {
   id: string;
@@ -125,7 +126,7 @@ export class WhatsAppWebhookController {
         WHERE id = ${deliveryId} AND company_id = ${companyId}
       `);
     } catch (err) {
-      this.logger.warn(`Failed to apply WhatsApp status update for delivery ${deliveryId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to apply WhatsApp status update for delivery ${deliveryId}: ${errorMessage(err)}`);
     }
   }
 }

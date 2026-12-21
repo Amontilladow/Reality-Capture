@@ -1,33 +1,17 @@
 import ExcelJS from 'exceljs';
+import { xlsRowBuilders } from '../../common/export/xls-rows';
 import { INK_ARGB as INK, MUTED_ARGB as MUTED, BORDER_ARGB as BORDER, SECTION_FILL_ARGB as SECTION_FILL, BLUEPRINT_ARGB as BLUEPRINT, XLS_FONT as FONT } from '../../common/pdf/brand';
 
-// Mirrors apps/web/src/lib/rfi-xls.ts's palette/row-builder conventions
-// exactly, adapted for a much simpler 3-column layout (Issues has no
-// organizations/stamps concept, so no dedicated org-logo columns are
-// needed): kept as its own copy since this one runs server-side
-// (apps/api) against real Buffers, not the browser/base64 round trip
-// rfi-xls.ts needs to dodge S3 CORS. Colors/font: common/pdf/brand.ts.
-
-const thin = { style: 'thin' as const, color: { argb: BORDER } };
-const gridBorder = { top: thin, bottom: thin, left: thin, right: thin };
+// Same palette and shared row builders as rfi-xls.ts, in a simpler
+// 3-column layout (Issues has no organizations or stamps). Colors/font:
+// common/pdf/brand.ts.
 
 // 3 columns: A (label), B (value), C (reserved for attachment thumbnails
 // only; kept separate so an image never overlaps a text value, same
-// reasoning as rfi-xls.ts's dedicated trailing thumbnail column).
+// reasoning as the RFI export's dedicated trailing thumbnail column).
 const FULL_WIDTH_END = 3;
 
-function sectionRow(sheet: ExcelJS.Worksheet, title: string) {
-  const row = sheet.addRow([title]);
-  sheet.mergeCells(row.number, 1, row.number, FULL_WIDTH_END);
-  row.height = 20;
-  row.eachCell({ includeEmpty: true }, (cell) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SECTION_FILL } };
-    cell.font = { bold: true, size: 9, color: { argb: BLUEPRINT }, name: FONT };
-    cell.alignment = { vertical: 'middle' };
-    cell.border = gridBorder;
-  });
-  return row;
-}
+const { gridBorder, sectionRow, textBlockRow, spacerRow } = xlsRowBuilders(FULL_WIDTH_END, { INK, BORDER, SECTION_FILL, BLUEPRINT, FONT });
 
 function fieldRow(sheet: ExcelJS.Worksheet, label: string, value: string) {
   const row = sheet.addRow([label]);
@@ -42,25 +26,6 @@ function fieldRow(sheet: ExcelJS.Worksheet, label: string, value: string) {
   row.getCell(2).alignment = { vertical: 'middle', wrapText: true };
   row.getCell(2).border = gridBorder;
   row.getCell(3).border = gridBorder;
-  return row;
-}
-
-function textBlockRow(sheet: ExcelJS.Worksheet, text: string) {
-  const row = sheet.addRow([text]);
-  sheet.mergeCells(row.number, 1, row.number, FULL_WIDTH_END);
-  const lines = Math.max(1, Math.ceil(text.length / 95));
-  row.height = Math.max(20, lines * 14);
-  row.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { size: 10, color: { argb: INK }, name: FONT };
-    cell.alignment = { vertical: 'top', wrapText: true };
-    cell.border = gridBorder;
-  });
-  return row;
-}
-
-function spacerRow(sheet: ExcelJS.Worksheet) {
-  const row = sheet.addRow(['']);
-  row.height = 6;
   return row;
 }
 

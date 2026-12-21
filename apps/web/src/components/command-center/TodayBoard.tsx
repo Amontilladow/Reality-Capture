@@ -5,8 +5,8 @@ import { useAgenda, useToday } from './hooks';
 import {
   listTodayDeferrals, deferTodayItem, undoTodayDeferral,
   type AgendaCategory, type AgendaItem, type TodayDeferral,
-} from '../../lib/workspace.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/workspace.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 
 // "Today board": each item of the day (meetings, tasks, inspections,
@@ -90,7 +90,7 @@ export function TodayBoard() {
   return (
     <section aria-label="Today board" className="panel p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-base font-semibold">{items.length} {items.length === 1 ? 'item' : 'items'} today</h2>
+        <h2 className="text-base font-bold">{items.length} {items.length === 1 ? 'item' : 'items'} today</h2>
         <div className="flex items-center gap-2 text-sm text-ink-500">
           <span aria-live="polite">{safeIndex + 1}/{items.length}</span>
           <button type="button" className="btn-secondary h-8 px-4" onClick={prev} disabled={safeIndex === 0} aria-label="Previous note">&lt;</button>
@@ -181,8 +181,8 @@ function Sheet({
   item: AgendaItem; deferral?: TodayDeferral; today: string; pending: boolean;
   onDefer: (reason?: string, newDate?: string) => Promise<void>; onUndo: (id: string) => void; onError: (e: unknown) => void;
 }) {
-  const [p, setP] = useState(deferral ? 1 : 0);
-  const [drop, setDrop] = useState(deferral ? 1 : 0);
+  const [tearProgress, setTearProgress] = useState(deferral ? 1 : 0);
+  const [dropProgress, setDropProgress] = useState(deferral ? 1 : 0);
   const [stamp, setStamp] = useState<'off' | 'in' | 'set'>(deferral ? 'set' : 'off');
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
@@ -195,13 +195,13 @@ function Sheet({
   const declined = stamp !== 'off';
   useEffect(() => {
     if (deferral && stamp === 'set') setBusy(false);
-    if (deferral && stamp === 'off' && !busy) { setP(1); setDrop(1); setStamp('set'); } // already declined
-    if (!deferral && !busy && stamp === 'set') { setP(0); setDrop(0); setStamp('off'); } // undone
+    if (deferral && stamp === 'off' && !busy) { setTearProgress(1); setDropProgress(1); setStamp('set'); } // already declined
+    if (!deferral && !busy && stamp === 'set') { setTearProgress(0); setDropProgress(0); setStamp('off'); } // undone
   }, [deferral, busy, stamp]);
   const c = PALETTE[item.category];
 
   const finish = () => {
-    setDrop(1);
+    setDropProgress(1);
     window.setTimeout(() => {
       setStamp('in');
       requestAnimationFrame(() => requestAnimationFrame(() => setStamp('set')));
@@ -218,18 +218,18 @@ function Sheet({
       setBusy(false);
       return;
     }
-    if (reduced()) { setP(1); setDrop(1); setStamp('set'); return; }
+    if (reduced()) { setTearProgress(1); setDropProgress(1); setStamp('set'); return; }
     const t0 = performance.now();
     const step = (now: number) => {
       const t = Math.min((now - t0) / 550, 1);
-      setP(easeInOut(t));
+      setTearProgress(easeInOut(t));
       if (t < 1) raf.current = requestAnimationFrame(step);
       else finish();
     };
     raf.current = requestAnimationFrame(step);
   };
 
-  const angle = p < 0.5 ? 20 * p : 10 + (p - 0.5) * 8;
+  const angle = tearProgress < 0.5 ? 20 * tearProgress : 10 + (tearProgress - 0.5) * 8;
   const stub = (
     <div style={{ height: 90, background: c.fill, clipPath: ZIGZAG }} className="flex flex-col items-center justify-center">
       <span className="text-xs tracking-widest font-mono" style={{ color: '#6F6A45' }}>CAN&apos;T MAKE IT?</span>
@@ -240,7 +240,7 @@ function Sheet({
   return (
     <div className="p-4 sm:p-6 space-y-4">
       <div className="relative mx-auto" style={{ width: 300 }}>
-        <div style={{ height: declined && drop === 1 ? 'auto' : undefined }}>
+        <div style={{ height: declined && dropProgress === 1 ? 'auto' : undefined }}>
           <div style={{ height: 250 }}>
             <Note item={item} deferred={declined} showText big />
           </div>
@@ -261,11 +261,11 @@ function Sheet({
         </dl>
         {!declined && (
           <div className="relative mt-4">
-            <div style={{ transform: `translate(${130 * drop}px,${330 * drop}px) rotate(${28 * drop}deg)`, transformOrigin: 'top left', transition: drop ? 'transform 300ms ease-in' : 'none' }}>
-              <div style={{ clipPath: `inset(0 ${100 - p * 100}% 0 0)`, transformOrigin: `${p * 100}% 0`, transform: `rotate(${-angle}deg)` }}>{stub}</div>
-              <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${p * 100}%)` }}>{stub}</div>
+            <div style={{ transform: `translate(${130 * dropProgress}px,${330 * dropProgress}px) rotate(${28 * dropProgress}deg)`, transformOrigin: 'top left', transition: dropProgress ? 'transform 300ms ease-in' : 'none' }}>
+              <div style={{ clipPath: `inset(0 ${100 - tearProgress * 100}% 0 0)`, transformOrigin: `${tearProgress * 100}% 0`, transform: `rotate(${-angle}deg)` }}>{stub}</div>
+              <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${tearProgress * 100}%)` }}>{stub}</div>
             </div>
-            <span aria-hidden="true" className="absolute top-0" style={{ left: `${p * 100}%`, transform: 'translate(-50%,-8px)', opacity: p >= 1 ? 0 : 1, transition: 'opacity 150ms' }}>
+            <span aria-hidden="true" className="absolute top-0" style={{ left: `${tearProgress * 100}%`, transform: 'translate(-50%,-8px)', opacity: tearProgress >= 1 ? 0 : 1, transition: 'opacity 150ms' }}>
               <span className="block mx-auto rounded bg-[#292A30]" style={{ width: 26, height: 16 }} />
               <span className="block mx-auto rounded bg-[#292A30]" style={{ width: 14, height: 30, marginTop: -2 }} />
             </span>

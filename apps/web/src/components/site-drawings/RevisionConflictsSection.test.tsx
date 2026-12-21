@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RevisionConflictsSection } from './RevisionConflictsSection';
 
 const api = vi.hoisted(() => ({ listRevisionConflicts: vi.fn(), resolveRevisionConflict: vi.fn() }));
-vi.mock('../../lib/site-drawings.api', () => api);
+vi.mock('../../lib/api/site-drawings.api', () => api);
 
 const conflict = {
   id: 'c1', projectId: 'p', drawingId: 'd', drawingNumber: 'ARC-001', drawingTitle: 'GA', revisionNumber: '04', status: 'OPEN', reason: 'x', createdAt: '2026-12-05T00:00:00Z',

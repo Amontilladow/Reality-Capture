@@ -8,21 +8,22 @@ from __future__ import annotations
 
 import math
 import re
-from collections import Counter, defaultdict
-
-from shapely.geometry import Point
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any
 
 from m4adm.classify import EntityRecord
-from m4adm.models import Metadata, Severity, Tolerances
+from m4adm.models import Category, Metadata, Severity, Tolerances
 from m4adm.rules import LayerSpec, Manifest
-from m4adm.validate import Collector
+from m4adm.validate import Collector, Where, where
 from m4adm.validate.features import FeatureContext, check_block_attributes
 
 POS_INT = re.compile(r"^[1-9][0-9]*$")
 
 
 # --------------------------------------------------------------------------- file name
-def build_stem(meta: Metadata) -> str:
+def build_bdms_stem(meta: Metadata) -> str:
+    """<Zone>-<Sector>-<Plot>-<Building>-<Floor>: the BDMS naming scheme (not the ADM one in filename.py)."""
     return "-".join([meta.zone_name, meta.sector_number, meta.plot_number, meta.building_number, meta.floor_id])
 
 
@@ -33,7 +34,9 @@ def parse_stem(stem: str) -> dict[str, str] | None:
     return dict(zip(("zone", "sector", "plot", "building", "floor"), parts))
 
 
-def validate_stem(stem: str, col: Collector, *, context: str = "") -> bool:
+def validate_bdms_stem(stem: str, col: Collector, *, context: str = "") -> bool:
+    """Validate a BDMS file-name stem. Stricter than filename.validate_stem: True only when
+    no finding of any severity was raised."""
     fn = col.manifest.filename
     where = f" ({context})" if context else ""
     before = len(col.findings)
@@ -62,45 +65,61 @@ def validate_stem(stem: str, col: Collector, *, context: str = "") -> bool:
 
 
 # --------------------------------------------------------------------------- helpers
-def _details(records: list[EntityRecord], target: dict[str, str | None], layer: str) -> list[EntityRecord]:
-    return [r for r in records if target.get(r.handle) == layer and r.dxftype == "INSERT" and r.attribs]
+@dataclass(frozen=True)
+class _Mapped:
+    """The drawing's entities together with the ADM layer each one was mapped to; every BDMS check reads both."""
+
+    records: list[EntityRecord]
+    target: dict[str, str | None]
+
+    def layer_of(self, r: EntityRecord) -> str | None:
+        return self.target.get(r.handle)
+
+    def details(self, layer: str) -> list[EntityRecord]:
+        """Attributed blocks mapped to `layer`."""
+        return [r for r in self.records if self.layer_of(r) == layer and r.dxftype == "INSERT" and r.attribs]
+
+    def first(self, layer: str) -> EntityRecord | None:
+        d = self.details(layer)
+        return d[0] if d else None
 
 
 def _val(r: EntityRecord, tag: str) -> str:
     return (r.attribs_upper.get(tag.upper()) or "").strip()
 
 
-def _kw(r: EntityRecord, layer: str) -> dict:
-    return dict(handle=r.handle, layer=layer, entity_type="INSERT", location=r.location)
+def _kw(r: EntityRecord, layer: str) -> Where:
+    return where(handle=r.handle, layer=layer, entity_type="INSERT", location=r.location)
 
 
 # --------------------------------------------------------------------------- all BDMS checks
 def run_bdms_checks(records: list[EntityRecord], target: dict[str, str | None], manifest: Manifest,
                     meta: Metadata, ctx: FeatureContext, tol: Tolerances, col: Collector) -> None:
-    specs = {l.name: l for l in manifest.layers_for("building")}
-    stem = build_stem(meta)
-    file_parts = parse_stem(stem) if validate_stem(stem, col, context="metadata") else None
+    specs = {l.name: l for l in manifest.layers_for(Category.building)}
+    stem = build_bdms_stem(meta)
+    file_parts = parse_stem(stem) if validate_bdms_stem(stem, col, context="metadata") else None
+    dwg = _Mapped(records, target)
 
-    _title_blocks(records, target, manifest, stem, col)
-    _layer_pairs(records, target, specs, ctx, col)
-    _hierarchy(records, target, ctx, col)
-    floor_no, building_nos = _consistency(records, target, file_parts, col)
-    _ids_and_references(records, target, floor_no, col)
-    _space_unit(records, target, ctx, tol, col)
+    _title_blocks(dwg, manifest, stem, col)
+    _layer_pairs(dwg, specs, ctx, col)
+    _hierarchy(dwg, ctx, col)
+    floor_no, building_nos = _consistency(dwg, file_parts, col)
+    _ids_and_references(dwg, floor_no, col)
+    _space_unit(dwg, ctx, tol, col)
     _containment(ctx, tol, col)
     _opening_adjacency(ctx, tol, col)
-    _zero_insertion(records, target, specs, col)
-    _code_lists(records, target, manifest, col)
-    _one_floor(records, target, ctx, col)
-    _blocks_in_polygons(records, target, specs, ctx, col)
-    _space_number_entry(records, target, col)
-    _attribute_order(records, target, manifest, col)
+    _zero_insertion(dwg, specs, col)
+    _code_lists(dwg, manifest, col)
+    _one_floor(dwg, ctx, col)
+    _blocks_in_polygons(dwg, specs, ctx, col)
+    _space_number_entry(dwg, col)
+    _attribute_order(dwg, manifest, col)
     _official_qc_counting(col)
 
 
-def _title_blocks(records, target, manifest: Manifest, stem: str, col: Collector) -> None:
-    cfg = manifest.title_blocks
-    on_title = [r for r in records if target.get(r.handle) == cfg["layer"] and r.dxftype == "INSERT"]
+def _title_blocks(dwg: _Mapped, manifest: Manifest, stem: str, col: Collector) -> None:
+    cfg = manifest.required_title_blocks()
+    on_title = [r for r in dwg.records if dwg.layer_of(r) == cfg["layer"] and r.dxftype == "INSERT"]
     for name in cfg["required"]:
         found = [r for r in on_title if (r.block_name or "").lower() == name.lower()]
         if not found:
@@ -122,9 +141,9 @@ def _title_blocks(records, target, manifest: Manifest, stem: str, col: Collector
                             severity=Severity.WARNING, **_kw(r, cfg["layer"]))
 
 
-def _layer_pairs(records, target, specs: dict[str, LayerSpec], ctx: FeatureContext, col: Collector) -> None:
+def _layer_pairs(dwg: _Mapped, specs: dict[str, LayerSpec], ctx: FeatureContext, col: Collector) -> None:
     """QC 4.1 #7/#8: a polygon layer without blocks, or a detail layer without polygons."""
-    counts = Counter(target.get(r.handle) for r in records if r.dxftype == "INSERT")
+    counts = Counter(dwg.layer_of(r) for r in dwg.records if r.dxftype == "INSERT")
     for name, spec in specs.items():
         if not spec.is_geometry or not spec.detail:
             continue
@@ -142,11 +161,11 @@ REQUIRED = [("Plot", "PlotDetail"), ("BuildingOutline", "BuildingDetail"), ("Bui
             ("Floor", "FloorDetail"), ("Space", "SpaceDetail")]
 
 
-def _hierarchy(records, target, ctx: FeatureContext, col: Collector) -> None:
+def _hierarchy(dwg: _Mapped, ctx: FeatureContext, col: Collector) -> None:
     """QC 4.4 #3, #16-17, #19-20, #23, #26-27: the required polygons of a building floor exist."""
     for layer, detail in REQUIRED:
         if not ctx.features.get(layer):
-            extra = {}
+            extra: dict[str, Any] = {}  # finding details: the official QC wording for this missing polygon
             if layer == "BuildingRoof":    # reported once the file name is valid (trial 02, DISCREPANCIES B-19)
                 extra.update(official_qc_error="Floor exits without corresponding BuildingRoof Polygon", qc_layer="")
             if layer == "Plot":
@@ -159,34 +178,29 @@ def _hierarchy(records, target, ctx: FeatureContext, col: Collector) -> None:
                 layer="Space")
 
 
-def _attribute_order(records, target, manifest: Manifest, col: Collector) -> None:
+def _attribute_order(dwg: _Mapped, manifest: Manifest, col: Collector) -> None:
     """The official QC reads Detail-block attributes by position: they must be stored in the template order."""
     wrong: dict[str, list[EntityRecord]] = {}
-    for r in records:
+    for r in dwg.records:
         spec = manifest.blocks.get(r.block_name or "") if r.dxftype == "INSERT" else None
-        if spec is None or spec.template_order is None or not r.attribs:
+        if spec is None or spec.template_order is None or not r.attribs or r.block_name is None:
             continue
         if [t.upper() for t in r.attribs] != [t.upper() for t in spec.template_order]:
             wrong.setdefault(r.block_name, []).append(r)
     for name, recs in wrong.items():
         col.add("DRM-ATT-52", f"{len(recs)} {name} block(s) store their attributes in another order than the official "
-                f"template ({', '.join(manifest.blocks[name].template_order)}); the official QC reads them by "
+                f"template ({', '.join(manifest.blocks[name].template_order or [])}); the official QC reads them by "
                 "position, so values land in the wrong fields.",
                 f"Redefine {name} from the official DRM template (or re-insert it) so the attributes are in template "
-                "order.", handle=recs[0].handle, layer=target.get(recs[0].handle), count=len(recs))
+                "order.", handle=recs[0].handle, layer=dwg.layer_of(recs[0]), count=len(recs))
 
 
-def _first(records, target, layer) -> EntityRecord | None:
-    d = _details(records, target, layer)
-    return d[0] if d else None
-
-
-def _consistency(records, target, file_parts: dict | None, col: Collector) -> tuple[str | None, set[str]]:
-    plot = _first(records, target, "PlotDetail")
-    bld = _first(records, target, "BuildingDetail")
-    floor = _first(records, target, "FloorDetail")
-    roof = _first(records, target, "BuildingRoofDetail")
-    project = next((r for r in records if target.get(r.handle) == "Title" and (r.block_name or "").lower()
+def _consistency(dwg: _Mapped, file_parts: dict | None, col: Collector) -> tuple[str | None, set[str]]:
+    plot = dwg.first("PlotDetail")
+    bld = dwg.first("BuildingDetail")
+    floor = dwg.first("FloorDetail")
+    roof = dwg.first("BuildingRoofDetail")
+    project = next((r for r in dwg.records if dwg.layer_of(r) == "Title" and (r.block_name or "").lower()
                     == "projectdetail"), None)
     if file_parts and plot:
         if _val(plot, "ZoneName") != file_parts["zone"]:
@@ -221,15 +235,15 @@ def _consistency(records, target, file_parts: dict | None, col: Collector) -> tu
     if file_parts and floor and floor_no != file_parts["floor"]:
         col.add("DRM-ATT-31", f"FloorDetail FloorNumber '{floor_no}' differs from the file name floor "
                 f"'{file_parts['floor']}'.", "Use the file's floor ID in FloorDetail.", **_kw(floor, "FloorDetail"))
-    if floor_no and not re.fullmatch(col.manifest.filename["floor_id_regex"], floor_no):
+    if floor and floor_no and not re.fullmatch(col.manifest.filename["floor_id_regex"], floor_no):
         col.add("DRM-SPEC-IDS", f"FloorNumber '{floor_no}' is not G, Fn, Mn or Bn.", "Use a Table 2 floor ID.",
                 **_kw(floor, "FloorDetail"))
     return floor_no, set(numbers.values())
 
 
-def _ids_and_references(records, target, floor_no: str | None, col: Collector) -> None:
-    units = _details(records, target, "UnitDetail")
-    spaces = _details(records, target, "SpaceDetail")
+def _ids_and_references(dwg: _Mapped, floor_no: str | None, col: Collector) -> None:
+    units = dwg.details("UnitDetail")
+    spaces = dwg.details("SpaceDetail")
     unit_nos = Counter(_val(u, "UnitNumber") for u in units if _val(u, "UnitNumber"))
     space_nos = Counter(_val(s, "SpaceNumber") for s in spaces if _val(s, "SpaceNumber"))
     # Door/Window -> Space link key. Blank parts never match: in ADM QC trial 01 every window referenced an
@@ -258,7 +272,7 @@ def _ids_and_references(records, target, floor_no: str | None, col: Collector) -
                 col.add("DRM-SPEC-IDS", f"{tag} '{v}' is not a positive integer.", "Use 1, 2, 3 ... only.",
                         **_kw(r, label))
     for layer in ("SpaceDetail", "DoorDetail", "WindowDetail", "UnitDetail"):
-        for r in _details(records, target, layer):
+        for r in dwg.details(layer):
             fv = _val(r, "FloorNumber")
             if floor_no and fv and fv != floor_no:
                 col.add("DRM-ATT-11", f"FloorNumber '{fv}' differs from the FloorDetail floor '{floor_no}'.",
@@ -288,21 +302,21 @@ def _ids_and_references(records, target, floor_no: str | None, col: Collector) -
                         official_qc_error=f"Incorrect SpaceNumber found in {layer} attribute block", **_kw(r, layer))
 
 
-def _space_unit(records, target, ctx: FeatureContext, tol: Tolerances, col: Collector) -> None:
+def _space_unit(dwg: _Mapped, ctx: FeatureContext, tol: Tolerances, col: Collector) -> None:
     """QC 4.4 #15: a space outside all units must not carry a UnitNumber; inside, it must match the unit."""
-    units = [(f, next((_val(d, "UnitNumber") for d in f.details if target.get(d.handle) == "UnitDetail"), ""))
+    units = [(f.area_geom, next((_val(d, "UnitNumber") for d in f.details if dwg.layer_of(d) == "UnitDetail"), ""))
              for f in ctx.features.get("Unit", []) if f.area_geom is not None]
     for sp in ctx.features.get("Space", []):
         if sp.area_geom is None:
             continue
-        det = next((d for d in sp.details if target.get(d.handle) == "SpaceDetail"), None)
+        det = next((d for d in sp.details if dwg.layer_of(d) == "SpaceDetail"), None)
         if det is None:
             continue
         uv = _val(det, "UnitNumber")
         # Calibrated on the accepted samples: a space belongs to the unit that holds most of its area
         # (a space slightly overhanging its unit is reported separately as DRM-LOG-21).
         area = sp.area_geom.area or 1.0
-        inside = [no for f, no in units if f.area_geom.intersection(sp.area_geom).area > 0.5 * area]
+        inside = [no for unit_area, no in units if unit_area.intersection(sp.area_geom).area > 0.5 * area]
         if uv and not inside:
             col.add("DRM-LOG-15", f"Space carries UnitNumber '{uv}' but lies in no Unit polygon.",
                     "Clear UnitNumber, or draw/extend the Unit polygon around this space.", **_kw(det, "SpaceDetail"))
@@ -364,19 +378,19 @@ def _opening_adjacency(ctx: FeatureContext, tol: Tolerances, col: Collector) -> 
                     "location, it should be adjacent to two spaces or one space and floor outline.", qc_unit=f.handle)
 
 
-def _zero_insertion(records, target, specs: dict[str, LayerSpec], col: Collector) -> None:
-    for r in records:
-        tl = target.get(r.handle)
+def _zero_insertion(dwg: _Mapped, specs: dict[str, LayerSpec], col: Collector) -> None:
+    for r in dwg.records:
+        tl = dwg.layer_of(r)
         if r.dxftype == "INSERT" and tl and (tl in specs and specs[tl].is_detail or tl == "Title") and r.location \
                 and math.hypot(*r.location) < 1e-9:
             col.add("DRM-ATT-02", "Attribute block inserted at the default origin 0,0.",
                     "Place the block inside its polygon (spec rule 6).", **_kw(r, tl))
 
 
-def _code_lists(records, target, manifest: Manifest, col: Collector) -> None:
+def _code_lists(dwg: _Mapped, manifest: Manifest, col: Collector) -> None:
     # The official QC reports an EMPTY coded value as "Incorrect ... data entry" (trial 01 rows 14-15), in addition
     # to the empty mandatory field. Non-empty values outside the list are reported by the generic domain check.
-    for r in _details(records, target, "BuildingDetail"):
+    for r in dwg.details("BuildingDetail"):
         for tag in ("UsageType", "UsageCategoryType"):
             if not _val(r, tag):
                 col.add("DRM-ATT-45", f"{tag} is empty; it must be a value from the BDMS code list.",
@@ -386,7 +400,7 @@ def _code_lists(records, target, manifest: Manifest, col: Collector) -> None:
     usage = set(manifest.codelists.get("unit_usage_type", []))
     level1 = set((manifest.codelists.get("upc_levels") or {}).get("level_1", []))
     classes = set(manifest.domains.get("unit_classification_suggested", []))
-    for r in _details(records, target, "UnitDetail"):
+    for r in dwg.details("UnitDetail"):
         v = _val(r, "UnitUsageType")
         if v and v in level1:
             col.add("DRM-ATT-44", f"UnitUsageType '{v}' is a Level 1 land-use term",
@@ -413,7 +427,7 @@ SINGLE_INSTANCE = ("Plot", "BuildingOutline", "BuildingRoof", "Floor")
 ENTRY_CHECKED = ("SpaceDetail", "WindowDetail")
 
 
-def _blocks_in_polygons(records, target, specs: dict[str, LayerSpec], ctx: FeatureContext, col: Collector) -> None:
+def _blocks_in_polygons(dwg: _Mapped, specs: dict[str, LayerSpec], ctx: FeatureContext, col: Collector) -> None:
     """QC 4.2 #2 and 4.4 #1. A Detail block whose key field is empty does not count as the polygon's block
     (trial 01: BuildingOutline, Floor and the two spaces with empty SpaceNumber were all reported)."""
     for name, spec in specs.items():
@@ -423,7 +437,7 @@ def _blocks_in_polygons(records, target, specs: dict[str, LayerSpec], ctx: Featu
         polys = ctx.features.get(name, [])
         valid = 0
         for p in polys:
-            own = [d for d in p.details if target.get(d.handle) == spec.detail]
+            own = [d for d in p.details if dwg.layer_of(d) == spec.detail]
             if not own:
                 continue                      # reported by DRM-ATT-01 (no block inside the polygon)
             if any(_val(d, key) for d in own):
@@ -437,10 +451,10 @@ def _blocks_in_polygons(records, target, specs: dict[str, LayerSpec], ctx: Featu
                     f"Insert one {spec.detail} block with its {key} inside each {name} polygon.", layer=spec.detail)
 
 
-def _space_number_entry(records, target, col: Collector) -> None:
+def _space_number_entry(dwg: _Mapped, col: Collector) -> None:
     """Trial 01 rows 10-11: SpaceNumber entered but the entry is incomplete or not a positive integer."""
     for layer in ENTRY_CHECKED:
-        for r in _details(records, target, layer):
+        for r in dwg.details(layer):
             sv, fv = _val(r, "SpaceNumber"), _val(r, "FloorNumber")
             if not sv:
                 continue                      # empty SpaceNumber: DRM-ATT-48 (spaces) / DRM-ATT-15 (windows)
@@ -486,8 +500,8 @@ def _official_qc_counting(col: Collector) -> None:
             d["official_qc_error"] = f"Incorrect {d['tag']} data entry found in {f.layer} attribute block"
 
 
-def _one_floor(records, target, ctx: FeatureContext, col: Collector) -> None:
-    floors = _details(records, target, "FloorDetail")
+def _one_floor(dwg: _Mapped, ctx: FeatureContext, col: Collector) -> None:
+    floors = dwg.details("FloorDetail")
     numbers = {_val(f, "FloorNumber") for f in floors}
     buildings = ctx.features.get("BuildingOutline", [])
     if len(numbers) > 1:
