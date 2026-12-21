@@ -9,6 +9,7 @@ import { apiErrorMessage } from '../../../lib/api/client';
 import { Listbox } from '../../../components/ui/Listbox';
 import { TakePhotoButton } from '../../../components/ui/TakePhotoButton';
 import { formatBytes } from '../../../lib/format';
+import { FileAttachmentLink } from '../../../components/file-viewer/FileAttachmentLink';
 
 export function AttachmentSection({
   projectId, rfiId, kind, attachments, canUpload, onChanged,
@@ -54,9 +55,9 @@ export function AttachmentSection({
                 <tr key={a.id} className="border-b border-base-700/60 last:border-0">
                   <td className="py-2 pr-4">
                     {a.attachmentReadUrl ? (
-                      <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="text-blueprint hover:text-blueprint-hover underline">
+                      <FileAttachmentLink url={a.attachmentReadUrl} name={a.filename} className="text-blueprint hover:text-blueprint-hover underline">
                         {a.filename}
-                      </a>
+                      </FileAttachmentLink>
                     ) : (
                       <span className="text-ink-300">{a.filename}</span>
                     )}

@@ -35,6 +35,7 @@ import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { PaperclipIcon } from '../ui/icons';
+import { FileAttachmentLink } from '../file-viewer/FileAttachmentLink';
 import { projectKeys } from '../../lib/query-keys';
 
 export function SnagDetail({
@@ -306,18 +307,13 @@ export function SnagDetail({
               {a.content && <p className="text-ink-100">{a.content}</p>}
               {a.attachmentName && (
                 a.attachmentReadUrl ? (
-                  <a
-                    href={a.attachmentReadUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit"
-                  >
+                  <FileAttachmentLink url={a.attachmentReadUrl} name={a.attachmentName} className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
                     <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
                     <span className="underline">{a.attachmentName}</span>
                     {a.attachmentSizeBytes != null && (
                       <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
                     )}
-                  </a>
+                  </FileAttachmentLink>
                 ) : (
                   <div className="mt-2 flex items-center gap-2 text-xs text-ink-300 bg-base-700/40 rounded px-2 py-2 w-fit">
                     <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />

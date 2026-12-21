@@ -22,6 +22,7 @@ describe('detectFileKind', () => {
   it.each([
     ['drawing.pdf', 'pdf'], ['photo.JPG', 'image'], ['walk.mov', 'video'], ['memo.docx', 'docx'],
     ['boq.xlsx', 'sheet'], ['export.csv', 'csv'], ['plan.dxf', 'dxf'], ['notes.txt', 'text'],
+    ['progress.pptx', 'pptx'], ['bracket.STL', 'stl'],
   ])('%s opens as %s', (filename, kind) => {
     expect(detectFileKind({ filename })).toBe(kind);
   });
@@ -52,7 +53,6 @@ describe('detectFileKind', () => {
   it('leaves legacy Office formats for a later phase', () => {
     expect(detectFileKind({ filename: 'old.doc' })).toBe('unsupported');
     expect(detectFileKind({ filename: 'old.xls' })).toBe('unsupported');
-    expect(detectFileKind({ filename: 'deck.pptx' })).toBe('unsupported');
   });
 });
 

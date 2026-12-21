@@ -10,6 +10,7 @@ import { formatDateTime, formatDeadline } from '../../lib/constants/issue-consta
 import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { LogoMark, Wordmark } from '../../components/ui/LogoMark';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { FileAttachmentLink } from '../../components/file-viewer/FileAttachmentLink';
 
 // Minimal, branded, full-bleed page for a stakeholder with no M4OS
 // account; no sidebar, no navigation, nothing else on this app reachable
@@ -99,9 +100,9 @@ export default function RfiExternalPage() {
                     {detailQuery.data.attachments.map((a) => (
                       <li key={a.id} className="text-sm">
                         {a.attachmentReadUrl ? (
-                          <a href={a.attachmentReadUrl} target="_blank" rel="noreferrer" className="text-blueprint hover:text-blueprint-hover underline">
+                          <FileAttachmentLink url={a.attachmentReadUrl} name={a.filename} className="text-blueprint hover:text-blueprint-hover underline">
                             {a.filename}
-                          </a>
+                          </FileAttachmentLink>
                         ) : (
                           <span className="text-ink-300">{a.filename}</span>
                         )}
