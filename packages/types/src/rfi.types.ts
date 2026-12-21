@@ -34,6 +34,19 @@ export const RFI_WORKFLOW_STATUSES = [
 
 export type RfiWorkflowStatus = typeof RFI_WORKFLOW_STATUSES[number];
 
+// The RFI state machine's status sets, shared by the API (which enforces
+// them) and the web app (which only hides controls that would be refused).
+// 'open' and 'answered' are the legacy names for 'submitted' and 'responded'.
+const rfiStatusSet = (...statuses: RfiWorkflowStatus[]): ReadonlySet<string> => new Set<string>(statuses);
+/** Finished: no further transition except reopen. */
+export const RFI_TERMINAL_STATUSES = rfiStatusSet('closed', 'rejected', 'cancelled', 'void');
+/** Where a request for clarification may start. */
+export const RFI_CLARIFICATION_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review');
+/** Where a response may start. */
+export const RFI_RESPOND_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review', 'awaiting_clarification');
+/** Where a submit-for-review may start: (responded|answered) -> under_review. */
+export const RFI_REVIEW_SOURCE_STATUSES = rfiStatusSet('responded', 'answered');
+
 export const RFI_WORKFLOW_STATUS_LABELS: Record<RfiWorkflowStatus, string> = {
   draft: 'Draft',
   open: 'Open',
