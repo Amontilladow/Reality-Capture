@@ -48,7 +48,7 @@ listing `apps/api/src/modules/*.controller.ts` and cross-referencing
 | Reports | `modules/reports` | ReportsPage | Implemented |
 | Notifications / Messages / Chat | `modules/notifications`, `modules/messaging`, `modules/chat` | notification bell, chat widget | Implemented |
 | Workforce / time tracking / productivity | `modules/workforce/*` (devices, activities, scheduling, screenshots, reporting-lines, privacy, productivity, reports, calendar-integration) | WorkforcePage + admin screens | Implemented |
-| AI assistant / search | `modules/ai-client` + `apps/ai-service` (Python/FastAPI, Qdrant-backed RAG) | AI Assistant page | Implemented; `ANTHROPIC_API_KEY` unset in `render.yaml` today (`sync: false`, "no key configured yet, /assistant will error until one is added") |
+| AI assistant / search | `modules/ai-platform/ai-service-client` + `apps/ai-service` (Python/FastAPI, Qdrant-backed RAG) | AI Assistant page | Implemented; `ANTHROPIC_API_KEY` unset in `render.yaml` today (`sync: false`, "no key configured yet, /assistant will error until one is added") |
 | Native capture companion | `apps/mobile` (Expo/React Native) | n/a | Implemented as a capture-focused companion (camera, offline SQLite queue, background sync), not full web feature parity |
 | Browser extension | `apps/browser-extension` | n/a | Implemented (small, has its own `node:test` suite); not covered by any typecheck/lint/build script |
 | Forensic BIM tooling | `tools/bim-debug` | n/a | Implemented; its one regression test self-skips without a real customer IFC file (`BIM_DEBUG_SOURCE_IFC` env var, not committed); see the test file's own header comment |

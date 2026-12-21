@@ -1,9 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
-import type { AiRoleLimit } from '../../config/ai.config';
-import { DatabaseService } from '../../database/database.service';
-import { errorMessage } from '../../common/exceptions/error-message';
+import type { AiRoleLimit } from '../../../config/ai.config';
+import { DatabaseService } from '../../../database/database.service';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 // The user a paid AI call (briefing, explanation, assistant) is charged to.
 export type AiQuotaSubject = { id: string; companyRole: string };

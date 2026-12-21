@@ -4,7 +4,7 @@ import { IssuesService } from './issues.service';
 import { ISSUE_OPERATIONAL_CLOSE_ROLES, categoryCan, getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { StorageService } from '../storage/storage.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
 import { webhooksStub } from '../../test-utils/webhooks-stub';

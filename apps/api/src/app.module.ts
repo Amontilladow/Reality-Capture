@@ -20,7 +20,7 @@ import { SubmittalsModule } from './modules/submittals/submittals.module';
 import { TransmittalsModule } from './modules/transmittals/transmittals.module';
 import { QaModule } from './modules/qa/qa.module';
 import { SnaggingModule } from './modules/snagging/snagging.module';
-import { AiClientModule } from './modules/ai-client/ai-client.module';
+import { AiClientModule } from './modules/ai-platform/ai-service-client/ai-client.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AiConnectionsModule } from './modules/ai-connections/ai-connections.module';
 import { ReportsModule } from './modules/reports/reports.module';

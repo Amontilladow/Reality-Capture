@@ -27,7 +27,7 @@ GIS preparation completed ──► CAD job created (WAITING) ──► agent cl
 | Pilot kit | `apps/cad-agent/poc` | Milestone 1: Core Console + official QC on one workstation, compared with manual QC. |
 | Screens | `apps/web/src/components/gis/CadQcPanel.tsx`, `apps/web/src/pages/CadWorkstationsPage.tsx` | CAD step inside the GIS job; CAD workstations admin page. |
 
-`gis_prep_jobs` and the `gis-prep` Bull queue are unchanged. The Workforce Intelligence agent (`apps/agent`,
+`gis_prep_jobs` and the `gis-prep` Bull queue are unchanged. The Workforce Intelligence agent (now `apps/workforce-agent`,
 `devices` table) shares no code, table or credential with the CAD agent.
 
 ## Server configuration

@@ -1,5 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { aiBriefingUnavailableReason } from '../ai/providers/provider-errors';
+import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { DatabaseService } from '../../database/database.service';
@@ -9,8 +9,8 @@ import { SnaggingService } from '../snagging/snagging.service';
 import { RfisService } from '../rfis/rfis.service';
 import { QaqcService } from '../qaqc/qaqc.service';
 import { RiskService } from '../risk/risk.service';
-import { AiClientService } from '../ai-client/ai-client.service';
-import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai/ai-usage.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { BimService } from '../bim/bim.service';
 import { renderReportsPdf, type ReportsPdfSectionData } from './reports-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';

@@ -3,7 +3,7 @@ import type { ExtractedDrawingFields } from '@engineeringos/types';
 import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
 import type { DatabaseService } from '../../../database/database.service';
 import type { StorageService } from '../../storage/storage.service';
-import type { AiClientService, DrawingExtractionResult } from '../../ai-client/ai-client.service';
+import type { AiClientService, DrawingExtractionResult } from '../../ai-platform/ai-service-client/ai-client.service';
 import type { SiteDrawingsService } from '../site-drawings.service';
 import * as zipExtraction from '../extraction/zip-extraction.util';
 import * as rarExtraction from '../extraction/rar-extraction.util';
