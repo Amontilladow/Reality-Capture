@@ -4,7 +4,7 @@ import { Wordmark } from '../components/ui/LogoMark';
 import { DashCard, Glyph, NoirList, RadialGauge } from '../components/dash/Dash';
 import { MarketingLayout } from '../marketing/MarketingLayout';
 import { usePageMeta } from '../marketing/usePageMeta';
-import { MARKETING_PAGES } from '../marketing/pages';
+import { MARKETING_PAGES } from '../marketing/page-registry';
 import { ContactSection } from '../components/contact/ContactForm';
 
 const PAGE = MARKETING_PAGES.find((p) => p.path === '/')!;

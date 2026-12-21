@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AllProjectsRoleGuard } from '../../common/guards/all-projects-role.guard';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
 
 @ApiTags('audit')
 @ApiBearerAuth()
@@ -28,8 +29,6 @@ export class AuditController {
     @Query('to') to?: string,
   ) {
     const offset = (page - 1) * perPage;
-    // withTenant required: audit_log carries the tenant_isolation RLS policy. A plain
-    // this.db.query() never sets app.current_company_id, so this always returns 0 rows.
     const rows = await this.db.withTenant(user.companyId, sql => sql`
       SELECT *, COUNT(*) OVER() AS full_count
       FROM audit_log
@@ -41,10 +40,10 @@ export class AuditController {
       ORDER BY occurred_at DESC
       LIMIT ${perPage} OFFSET ${offset}
     `);
-    return { data: rows, meta: { page, perPage }, error: null };
+    return listEnvelope(this.db.paginate(rows, Number(page), Number(perPage)));
   }
 
-  // Phase 2: this route previously had no role restriction and sat outside ProjectAccessGuard's
+  // This route previously had no role restriction and sat outside ProjectAccessGuard's
   // route pattern, so any authenticated company user could read any project's audit log.
   // Now covered by ProjectAccessGuard (singular "/project/" pattern) and restricted to the same
   // all-projects roles as the company-wide audit list above.
@@ -57,7 +56,6 @@ export class AuditController {
     @Query('perPage') perPage = 50,
   ) {
     const offset = (page - 1) * perPage;
-    // withTenant required; see findAll() above.
     const rows = await this.db.withTenant(user.companyId, sql => sql`
       SELECT *, COUNT(*) OVER() AS full_count
       FROM audit_log
@@ -65,6 +63,12 @@ export class AuditController {
       ORDER BY occurred_at DESC
       LIMIT ${perPage} OFFSET ${offset}
     `);
-    return { data: rows, meta: { page, perPage }, error: null };
+    return listEnvelope(this.db.paginate(rows, Number(page), Number(perPage)));
   }
+}
+
+// Same list envelope as every other paginated endpoint: total and totalPages
+// from the COUNT(*) OVER() column, which is then dropped from each row.
+function listEnvelope<T extends { fullCount?: unknown }>(p: { data: T[]; page: number; perPage: number; total: number; totalPages: number }) {
+  return paginatedResponse(p, p.data.map(({ fullCount: _fullCount, ...row }) => row));
 }

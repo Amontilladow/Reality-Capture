@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { showToast } from '../../store/toast.store';
-import { CALENDAR_PROVIDER_LABEL, type CalendarProvider } from '../../lib/workspace.api';
+import { CALENDAR_PROVIDER_LABEL, type CalendarProvider } from '../../lib/api/workspace.api';
 
 // After Google/Microsoft send the browser back (?calendar=connected|declined|failed),
 // say what happened once, refresh the calendar, and tidy the URL.

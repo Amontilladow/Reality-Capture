@@ -27,7 +27,7 @@
    tailwind.config.js wraps each one as rgb(var(--rc-x) / <alpha-value>);
    a plain var(--rc-x) referenced directly in this file (outside an @apply)
    needs the same rgb(...) wrapper -- see :focus-visible and .tick-frame
-   below. src/lib/useThemeColors.ts converts a resolved triplet back to a
+   below. src/lib/use-theme-colors.ts converts a resolved triplet back to a
    #rrggbb string for the few call sites (recharts, inline-style status
    chips) that need one.
 
@@ -318,7 +318,7 @@
      theme; fixed so long pages don't stretch it into a flat band. */
   /* Typography (Direction 1): the website and sign-in pages are Manrope
      throughout; the application (data-surface="app", set by
-     lib/useAppFonts.ts) sets body text, tables and forms in Inter. Every
+     lib/hooks/use-app-fonts.ts) sets body text, tables and forms in Inter. Every
      heading is Manrope in both, bold and tight, never thin. */
   body {
     @apply bg-base-950 text-ink-100 font-display antialiased;
@@ -575,6 +575,84 @@
   }
   .panel tbody tr {
     transition: background-color 120ms ease;
+  }
+
+  /* DataGrid (components/ui/DataGrid.tsx): the header row stays in view
+     while rows scroll, the checkbox and first column stay pinned while the
+     rest scroll sideways (from tablet width up; a phone scrolls them too,
+     so every cell stays reachable). Pinned and header cells are opaque so
+     rows slide under them, and follow the row's hover, flag and selection. */
+  .data-grid .grid-th {
+    position: sticky;
+    top: 0;
+    background-color: rgb(var(--rc-base-800));
+  }
+  .data-grid tbody .grid-row {
+    transition: background-color 120ms ease;
+  }
+  .data-grid tbody .grid-row:hover,
+  .data-grid tbody .grid-row:focus-visible {
+    background-color: rgb(var(--rc-base-700));
+  }
+  .data-grid tbody .grid-row:focus-visible {
+    outline: 2px solid rgb(var(--rc-focus, var(--rc-blueprint)));
+    outline-offset: -2px;
+  }
+  .data-grid tbody .grid-row.is-selected {
+    background-color: rgb(var(--rc-blueprint) / 0.08);
+  }
+  .data-grid tbody .grid-row.is-flagged {
+    background-image: linear-gradient(rgb(var(--rc-warn) / 0.05), rgb(var(--rc-warn) / 0.05));
+  }
+  .data-grid tbody .grid-row.is-flagged > td:first-child {
+    box-shadow: inset 2px 0 0 rgb(var(--rc-warn));
+  }
+  @media (min-width: 768px) {
+    .data-grid .grid-pin {
+      position: sticky;
+    }
+    .data-grid tbody .grid-pin {
+      z-index: 1;
+      background-color: rgb(var(--rc-base-800));
+    }
+    .data-grid tbody .grid-row:hover > .grid-pin,
+    .data-grid tbody .grid-row:focus-visible > .grid-pin {
+      background-color: rgb(var(--rc-base-700));
+    }
+    .data-grid tbody .grid-row.is-selected > .grid-pin {
+      background-image: linear-gradient(rgb(var(--rc-blueprint) / 0.08), rgb(var(--rc-blueprint) / 0.08));
+    }
+    .data-grid tbody .grid-row.is-flagged > .grid-pin {
+      background-image: linear-gradient(rgb(var(--rc-warn) / 0.05), rgb(var(--rc-warn) / 0.05));
+    }
+    /* The pinned column's right edge, so the scrolled columns read as
+       passing under it. */
+    .data-grid .grid-pin:not(:has(+ .grid-pin)) {
+      box-shadow: inset -1px 0 0 rgb(var(--rc-ink-100) / 0.09);
+    }
+    .data-grid tbody .grid-row.is-flagged > td.grid-pin:first-child:not(:has(+ .grid-pin)) {
+      box-shadow: inset 2px 0 0 rgb(var(--rc-warn)), inset -1px 0 0 rgb(var(--rc-ink-100) / 0.09);
+    }
+  }
+  /* A column's resize handle: a hairline that lights up gold on hover,
+     focus or drag. */
+  .data-grid .grid-resize::after {
+    content: '';
+    position: absolute;
+    top: 25%;
+    bottom: 25%;
+    right: 3px;
+    width: 1px;
+    background-color: rgb(var(--rc-ink-100) / 0.12);
+  }
+  .data-grid .grid-resize:hover::after,
+  .data-grid .grid-resize:focus-visible::after,
+  .data-grid .grid-resize.is-resizing::after {
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    right: 2px;
+    background-color: rgb(var(--rc-blueprint));
   }
 
   /* Status/tag chips: sentence case, sans, pill-shaped. The old mono +

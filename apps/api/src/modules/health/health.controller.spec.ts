@@ -2,9 +2,9 @@ import { HealthController } from './health.controller';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import type { Queue } from 'bull';
-import { inspectDrawingOutboxSchema } from '../site-drawings/drawing-outbox-schema';
+import { inspectDrawingOutboxSchema } from '../../database/drawing-outbox-schema';
 
-jest.mock('../site-drawings/drawing-outbox-schema', () => ({ inspectDrawingOutboxSchema: jest.fn() }));
+jest.mock('../../database/drawing-outbox-schema', () => ({ inspectDrawingOutboxSchema: jest.fn() }));
 
 // The readiness check's whole point is to not let one dependency's failure
 // look like the others'; each of database/redis/objectStorage is checked

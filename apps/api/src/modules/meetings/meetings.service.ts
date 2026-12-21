@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import type { Actor } from '@engineeringos/types';
 import type { WebhookEvent } from 'livekit-server-sdk';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -9,7 +9,6 @@ import { generateToken, hashToken, isTokenShape } from '../qr-links/qr-link-toke
 import { LivekitService } from './livekit.service';
 import type { CreateInvitationDto, CreateMeetingDto } from './dto/meetings.dto';
 
-type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
 
 interface MeetingRow {
   id: string; companyId: string; projectId: string; title: string; description: string | null; hostId: string | null;

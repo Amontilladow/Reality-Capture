@@ -18,6 +18,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser, PaginationQuery, ProjectPermission } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('projects')
 @ApiBearerAuth()
@@ -29,23 +31,23 @@ export class ProjectsController {
   @ApiOperation({ summary: 'List all projects for the company' })
   async findAll(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
     const result = await this.projects.findAll(u.companyId, query, { userId: u.id, companyRole: u.companyRole });
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Post()
   @Roles('super_admin') // creating a project is a super-admin decision
   @ApiOperation({ summary: 'Create a new project' })
   async create(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateProjectDto) {
-    return { data: await this.projects.create(u.companyId, u.id, dto), error: null };
+    return ok(await this.projects.create(u.companyId, u.id, dto));
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get project details' })
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.findOne(u.companyId, id), error: null };
+    return ok(await this.projects.findOne(u.companyId, id));
   }
 
-  // Phase 6 security fix: this route previously had no @Roles/
+  // This route previously had no @Roles/
   // @RequireProjectPermission at all; ProjectsService.update() only
   // scoped by company_id, so any authenticated company user (down to the
   // lowest-weight role) could rename/re-phase/rewrite any project in the
@@ -58,7 +60,7 @@ export class ProjectsController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Update project details' })
   async update(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateProjectDto) {
-    return { data: await this.projects.update(u.companyId, id, dto), error: null };
+    return ok(await this.projects.update(u.companyId, id, dto));
   }
 
   // Same gap and same fix as update() above; issuing a presigned upload
@@ -69,10 +71,10 @@ export class ProjectsController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: "Get a presigned URL for uploading this project's logo or stamp" })
   async getBrandingUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BrandingUploadUrlDto) {
-    return { data: await this.projects.getBrandingUploadUrl(u.companyId, id, dto.filename, dto.sizeBytes, dto.kind), error: null };
+    return ok(await this.projects.getBrandingUploadUrl(u.companyId, id, dto.filename, dto.sizeBytes, dto.kind));
   }
 
-  // ── Project organizations (Phase 4) ─────────────────────────────────────
+  // ── Project organizations ─────────────────────────────────────
   // Writes are gated on 'manage_team'; there's no dedicated "manage
   // project settings" permission; this is the closest existing semantic
   // fit for project-level administrative configuration, and matches
@@ -86,7 +88,7 @@ export class ProjectsController {
   @Get(':id/organizations')
   @ApiOperation({ summary: "List this project's configured stakeholder organizations" })
   async getOrganizations(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getOrganizations(u.companyId, id), error: null };
+    return ok(await this.projects.getOrganizations(u.companyId, id));
   }
 
   @Put(':id/organizations/:slot')
@@ -98,7 +100,7 @@ export class ProjectsController {
     @Param('slot') slot: string,
     @Body() dto: UpsertOrganizationDto,
   ) {
-    return { data: await this.projects.upsertOrganization(u.companyId, id, slot, dto), error: null };
+    return ok(await this.projects.upsertOrganization(u.companyId, id, slot, dto));
   }
 
   @Post(':id/organizations/:slot/logo-upload-url')
@@ -110,10 +112,10 @@ export class ProjectsController {
     @Param('slot') slot: string,
     @Body() dto: OrganizationLogoUploadUrlDto,
   ) {
-    return { data: await this.projects.getOrganizationLogoUploadUrl(u.companyId, id, slot, dto.filename, dto.sizeBytes), error: null };
+    return ok(await this.projects.getOrganizationLogoUploadUrl(u.companyId, id, slot, dto.filename, dto.sizeBytes));
   }
 
-  // ── Project organization membership (RBAC Phase 4) ──────────────────────
+  // ── Project organization membership ──────────────────────
   // Which stakeholder party (client/pmc/ldc/main_contractor/subcontractor)
   // an existing project member personally belongs to; gated the same as
   // every other project-organization write above ('manage_team'). The read
@@ -123,7 +125,7 @@ export class ProjectsController {
   @Get(':id/organizations/members')
   @ApiOperation({ summary: "List every project member's organization slot assignment" })
   async getOrganizationMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getOrganizationMembers(u.companyId, id), error: null };
+    return ok(await this.projects.getOrganizationMembers(u.companyId, id));
   }
 
   @Post(':id/organizations/:slot/members')
@@ -135,7 +137,7 @@ export class ProjectsController {
     @Param('slot') slot: string,
     @Body() dto: AddOrganizationMemberDto,
   ) {
-    return { data: await this.projects.addOrganizationMember(u.companyId, id, slot, dto.userId, u.id), error: null };
+    return ok(await this.projects.addOrganizationMember(u.companyId, id, slot, dto.userId, u.id));
   }
 
   @Delete(':id/organizations/members/:userId')
@@ -143,40 +145,40 @@ export class ProjectsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Remove a project member's organization slot assignment" })
   async removeOrganizationMember(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Param('userId') userId: string) {
-    return { data: await this.projects.removeOrganizationMember(u.companyId, id, userId), error: null };
+    return ok(await this.projects.removeOrganizationMember(u.companyId, id, userId));
   }
 
   @Get(':id/members')
   @ApiOperation({ summary: 'Get project members' })
   async getMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getMembers(u.companyId, id), error: null };
+    return ok(await this.projects.getMembers(u.companyId, id));
   }
 
   @Get(':id/assignable-members')
   @ApiOperation({ summary: 'People who can be assigned work on this project: members, all-projects roles and explicit grants (active only)' })
   async getAssignableMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getAssignableMembers(u.companyId, id, { userId: u.id, companyRole: u.companyRole }), error: null };
+    return ok(await this.projects.getAssignableMembers(u.companyId, id, { userId: u.id, companyRole: u.companyRole }));
   }
 
   @Post(':id/members/bulk')
   @RequireProjectPermission('manage_team')
   @ApiOperation({ summary: 'Add several company members to the project at once, with their organization' })
   async bulkAddMembers(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BulkAddMembersDto) {
-    return { data: await this.projects.bulkAddMembers(u.companyId, id, u.id, dto), error: null };
+    return ok(await this.projects.bulkAddMembers(u.companyId, id, u.id, dto));
   }
 
   @Post(':id/organizations/members/bulk')
   @RequireProjectPermission('manage_team')
   @ApiOperation({ summary: 'Set (or clear) the organization of several project members at once' })
   async bulkSetOrganization(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BulkSetOrganizationDto) {
-    return { data: await this.projects.bulkSetOrganization(u.companyId, id, u.id, dto.userIds, dto.slot), error: null };
+    return ok(await this.projects.bulkSetOrganization(u.companyId, id, u.id, dto.userIds, dto.slot));
   }
 
   @Post(':id/members')
   @RequireProjectPermission('manage_team')
   @ApiOperation({ summary: 'Add a member to the project' })
   async addMember(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: AddMemberDto) {
-    return { data: await this.projects.addMember(u.companyId, id, u.id, dto), error: null };
+    return ok(await this.projects.addMember(u.companyId, id, u.id, dto));
   }
 
   // Invite a person and record, in the same action, which party they represent on this project. Gated like
@@ -193,10 +195,10 @@ export class ProjectsController {
     const invited = await this.users.invite(u.companyId, u.id, u.companyRole, { email: dto.email, ...(dto.companyRole ? { companyRole: dto.companyRole } : {}) });
     const userId = ('id' in invited && invited.id ? invited.id : await this.projects.findUserIdByEmail(u.companyId, dto.email)) as string | null;
     if (userId) {
-      await this.projects.addMember(u.companyId, id, u.id, { userId, role: 'viewer' } as never);
+      await this.projects.addMember(u.companyId, id, u.id, { userId, role: 'viewer' });
       if (dto.organizationSlot) await this.projects.addOrganizationMember(u.companyId, id, dto.organizationSlot, userId, u.id);
     }
-    return { data: { ...invited, userId, projectId: id, organizationSlot: dto.organizationSlot ?? null }, error: null };
+    return ok({ ...invited, userId, projectId: id, organizationSlot: dto.organizationSlot ?? null });
   }
 
   @Delete(':id/members/:userId')
@@ -205,21 +207,21 @@ export class ProjectsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Remove a member from the project' })
   async removeMember(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Param('userId') userId: string) {
-    return { data: await this.projects.removeMember(u.companyId, id, userId), error: null };
+    return ok(await this.projects.removeMember(u.companyId, id, userId));
   }
 
   @Get(':id/permission-grants')
   @Roles('super_admin')
   @ApiOperation({ summary: "List a project's per-project permission grants" })
   async getPermissionGrants(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getPermissionGrants(u.companyId, id), error: null };
+    return ok(await this.projects.getPermissionGrants(u.companyId, id));
   }
 
   @Post(':id/permission-grants')
   @Roles('super_admin')
   @ApiOperation({ summary: 'Grant a company_admin a specific permission on this project' })
   async grantPermission(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: CreatePermissionGrantDto) {
-    return { data: await this.projects.grantPermission(u.companyId, id, u.id, dto), error: null };
+    return ok(await this.projects.grantPermission(u.companyId, id, u.id, dto));
   }
 
   @Delete(':id/permission-grants/:userId/:permission')
@@ -232,12 +234,12 @@ export class ProjectsController {
     @Param('userId') userId: string,
     @Param('permission') permission: ProjectPermission,
   ) {
-    return { data: await this.projects.revokePermission(u.companyId, id, userId, permission), error: null };
+    return ok(await this.projects.revokePermission(u.companyId, id, userId, permission));
   }
 
   @Get(':id/hierarchy')
   @ApiOperation({ summary: 'Get full building/level hierarchy for a project' })
   async getHierarchy(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string) {
-    return { data: await this.projects.getHierarchy(u.companyId, id), error: null };
+    return ok(await this.projects.getHierarchy(u.companyId, id));
   }
 }

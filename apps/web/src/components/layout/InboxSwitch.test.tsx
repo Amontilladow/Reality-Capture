@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const status = vi.hoisted(() => ({ enabled: true }));
-vi.mock('../../lib/mail.api', () => ({ getMailStatus: () => Promise.resolve({ enabled: status.enabled }) }));
+vi.mock('../../lib/api/mail.api', () => ({ getMailStatus: () => Promise.resolve({ enabled: status.enabled }) }));
 import { InboxSwitch } from './InboxSwitch';
 
 function renderAt(path: string) {

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { listProjects, getProject, getMembers, getOrganizationMembers } from '../../lib/projects.api';
-import { PROJECT_ROLE_LABELS } from '../../lib/issue-constants';
+import { listProjects, getProject, getMembers, getOrganizationMembers } from '../../lib/api/projects.api';
+import { PROJECT_ROLE_LABELS } from '../../lib/constants/issue-constants';
 import { PROJECT_ORGANIZATION_SLOT_LABELS } from '@engineeringos/types';
 import type { ProjectRole } from '@engineeringos/types';
 import { useAuthStore } from '../../store/auth.store';
+import { projectKeys } from '../../lib/query-keys';
 
 // RBAC Phase 5: which project you're in, your own role and organization
 // slot on it, and a switcher to jump to another project. The sidebar's
@@ -16,17 +17,17 @@ export function useProjectContext(projectId: string) {
   const currentUser = useAuthStore((s) => s.user);
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId],
+    queryKey: projectKeys.members(projectId),
     queryFn: () => getMembers(projectId),
   });
 
   const organizationMembersQuery = useQuery({
-    queryKey: ['organizationMembers', projectId],
+    queryKey: projectKeys.organizationMembers(projectId),
     queryFn: () => getOrganizationMembers(projectId),
   });
 

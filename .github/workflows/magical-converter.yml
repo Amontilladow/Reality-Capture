@@ -1,0 +1,46 @@
+name: Magical converter (Filee build)
+
+# Builds the Filee stage of apps/ai-service/Dockerfile exactly as Render does and converts real files with it, so a
+# Filee build that fails (the Dockerfile itself tolerates that and turns the converter off) shows up here, not after
+# a deploy.
+on:
+  pull_request:
+    paths:
+      - apps/ai-service/Dockerfile
+      - apps/ai-service/app/routers/convert.py
+      - apps/ai-service/tests/smoke_filee.sh
+      - .github/workflows/magical-converter.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/ai-service/Dockerfile
+      - apps/ai-service/tests/smoke_filee.sh
+
+concurrency:
+  group: magical-converter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  filee:
+    name: Build Filee and convert sample files
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the Filee stage
+        run: docker build -f apps/ai-service/Dockerfile --target fileebuild -t m4os-filee .
+
+      - name: Copy the converter out
+        run: |
+          id=$(docker create m4os-filee)
+          docker cp "$id:/out/." "$RUNNER_TEMP/out"
+          docker rm "$id"
+          test -x "$RUNNER_TEMP/out/filee/filee-cli" || { echo "Filee was not built: see the build step's WARNING"; exit 1; }
+          test -f "$RUNNER_TEMP/out/filee/LICENSE"
+
+      - name: Convert sample files in the service's base image
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/out/filee:/opt/filee:ro" -v "$PWD:/repo:ro" python:3.12-slim \
+            bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends fontconfig fonts-dejavu-core fonts-noto-core >/dev/null && bash /repo/apps/ai-service/tests/smoke_filee.sh /opt/filee/filee-cli /repo"

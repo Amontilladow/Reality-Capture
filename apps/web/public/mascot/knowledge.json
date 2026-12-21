@@ -472,6 +472,27 @@
       ]
     },
     {
+      "id": "converter",
+      "name": "Magical converter",
+      "path": "/projects/converter",
+      "group": "Toolbox",
+      "purpose": "Convert one file to another format on the M4OS server: DWG and DXF drawings to PDF or pictures, PDF to Word, Excel or pictures, HEIC photos to JPG, spreadsheets to CSV and many more, up to 20 MB. The file is deleted once it is converted.",
+      "keywords": [
+        "converter",
+        "magical converter",
+        "convert file",
+        "file converter",
+        "dwg to pdf",
+        "dxf to pdf",
+        "pdf to word",
+        "pdf to excel",
+        "pdf to jpg",
+        "heic to jpg",
+        "change file format",
+        "filee"
+      ]
+    },
+    {
       "id": "share",
       "name": "Share files",
       "path": "/projects/share",

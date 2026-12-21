@@ -80,7 +80,7 @@ export class WebhooksService {
   // Never allowed to throw into the caller's write path; a webhook
   // subscriber being slow/broken/misconfigured must never block or fail the
   // issue/capture operation that triggered it. Same "fire and forget,
-  // caller never awaits failure" contract as IssuesService.triggerRiskRecalc().
+  // caller never awaits failure" contract as RiskEntitySync.
   async emitEvent(companyId: string, eventType: WebhookEventType, payload: Record<string, unknown>): Promise<void> {
     try {
       const endpoints = await this.db.withTenant(companyId, sql => sql`

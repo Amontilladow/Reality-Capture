@@ -86,6 +86,11 @@ export interface Location {
   openIssueCount?: number;
 }
 
+/** One building of a project's hierarchy as GET /projects/:id/hierarchy returns it. */
+export interface ProjectHierarchy extends Building {
+  levels: (Level & { locations: Location[] })[];
+}
+
 // ── PROJECT PHASE ──────────────────────────────────────────────────────────────
 
 export const PROJECT_PHASES = [

@@ -3,7 +3,7 @@ import { Tooltip } from './Tooltip';
 import { showToast } from '../../store/toast.store';
 import {
   type EmailProvider, getStoredEmailProvider, openEmailProvider, setStoredEmailProvider,
-} from '../../lib/emailProvider';
+} from '../../lib/webmail-preference';
 
 const PROVIDER_LABELS: Record<EmailProvider, string> = {
   outlook: 'Outlook',
@@ -21,7 +21,7 @@ const PROVIDER_ORDER: EmailProvider[] = ['outlook', 'gmail', 'default'];
 // "a small 'Change email app' action in the same menu" suggestion.
 //
 // No Graph/Gmail API, no OAuth, no server round-trip: this only reads/
-// writes a per-device localStorage key (lib/emailProvider.ts) and opens a
+// writes a per-device localStorage key (lib/email-provider.ts) and opens a
 // plain web URL or mailto: link in response to the click that's already
 // happening; never assumes the user is signed in to whichever provider
 // they picked.

@@ -12,6 +12,7 @@ import { PaymentRequiredException } from '../../common/exceptions/payment-requir
 import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import { COMPANY_ROLE_WEIGHT, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class UsersService {
@@ -22,7 +23,7 @@ export class UsersService {
     private readonly subscription: SubscriptionService,
     private readonly auth: AuthService,
     private readonly sessionRevocation: SessionRevocationService,
-    // Phase 2: optional only so older unit tests can construct the service with four arguments;
+    // Optional only so older unit tests can construct the service with four arguments;
     // always injected at runtime (AuthModule exports it).
     @Optional() private readonly invalidation?: SessionInvalidationService,
     @Optional() private readonly email?: EmailService,
@@ -67,7 +68,7 @@ export class UsersService {
   }
 
   async invite(companyId: string, invitedBy: string, invitedByRole: CompanyRole, dto: InviteUserDto) {
-    // Phase 6 security fix: RolesGuard only checks that the CALLER's weight
+    // RolesGuard only checks that the CALLER's weight
     // clears the @Roles() minimum on this route (project_manager, weight 60);
     // it says nothing about the weight of the companyRole the caller is
     // handing to the DTO. Without this check, any project_manager/
@@ -117,7 +118,7 @@ export class UsersService {
       `);
       await this.sessionRevocation.allowFutureAccess(existing.id as string);
       this.logger.log(`Invitation re-issued for ${dto.email}`);
-      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: true, invitationToken: reToken };
+      return { id: existing.id as string, email: dto.email.toLowerCase(), invitationSent: false, invitationToken: reToken };
     }
 
     // The position the inviter assigned. It is stored as the invitation's requested role, which locks it: the person
@@ -146,14 +147,14 @@ export class UsersService {
       RETURNING id, email
     `);
 
-    // TODO: send invitation email; until that exists, the caller (an
+    // No invitation email is sent yet, so invitationSent is false: the caller (an
     // authenticated admin) gets the raw token back in the response below so
     // they can build/share the accept-invitation link themselves. It must
     // not also go to the server log; a bearer credential for completing
     // account setup has no business sitting in plaintext log output.
     this.logger.log(`Invitation created for ${dto.email}`);
 
-    return { id: newUser.id, email: newUser.email, invitationSent: true, invitationToken: token };
+    return { id: newUser.id, email: newUser.email, invitationSent: false, invitationToken: token };
   }
 
   async update(companyId: string, requestingUserId: string, requestingUserRole: string, targetUserId: string, dto: UpdateUserDto) {
@@ -205,7 +206,7 @@ export class UsersService {
       RETURNING id, email, first_name, last_name, company_role, is_active, requested_company_role, preferences
     `);
 
-    // Phase 2: take effect immediately instead of at the next 15-minute token refresh.
+    // Take effect immediately instead of at the next 15-minute token refresh.
     // Setting a role explicitly (change or approval) and deactivation both invalidate the user's
     // already-issued access tokens; the next request gets 401 TOKEN_STALE, the client refreshes,
     // and the new token carries the current role. Done after the database change so a refresh that
@@ -245,12 +246,6 @@ export class UsersService {
   }
 
   async deactivate(companyId: string, userId: string) {
-    // withTenant required: same tenant_isolation RLS policy as everywhere
-    // else in this file. Without it this UPDATE silently touches 0 rows under
-    // any DB role that isn't the table owner/a superuser: the endpoint still
-    // returns 200 "deactivated", but the account stays fully active and the
-    // seat stays occupied. Checking result.count turns that into a real 404
-    // instead of a false success.
     const result = await this.db.withTenant(companyId, sql => sql`
       UPDATE users SET is_active = false, updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}
@@ -300,7 +295,7 @@ export class UsersService {
         emailStatus = receipt.accepted.length > 0 ? 'sent' : 'failed';
       } catch (err) {
         emailStatus = 'failed';
-        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${errorMessage(err)}`);
       }
     }
     return { resetLink, expiresAt: expiresAt.toISOString(), emailStatus };

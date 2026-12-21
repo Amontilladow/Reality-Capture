@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { PlatformOwnerService } from './platform-owner.service';
+import { ok } from '../http/ok-response';
 
 @ApiTags('platform-owner')
 @ApiBearerAuth()
@@ -15,6 +16,6 @@ export class PlatformOwnerController {
   @Get('me')
   @ApiOperation({ summary: 'Is the caller the Platform Owner? (navigation hint only)' })
   async me(@CurrentUser() u: AuthenticatedUser) {
-    return { data: { isOwner: await this.owner.isPlatformOwner(u), engineeringToolsPublic: this.owner.engineeringToolsPublic }, error: null };
+    return ok({ isOwner: await this.owner.isPlatformOwner(u), engineeringToolsPublic: this.owner.engineeringToolsPublic });
   }
 }

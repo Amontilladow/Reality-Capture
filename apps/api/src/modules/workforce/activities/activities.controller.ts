@@ -8,10 +8,13 @@ import { ActivitySummaryQueryDto } from './dto/activity-summary-query.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../../common/decorators/require-feature.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../../common/http/ok-response';
+import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 
 @ApiTags('workforce')
 @ApiBearerAuth()
 @RequireFeature('workforce')
+@WorkforceSuperAdminOnly()
 @Controller('workforce/activities')
 export class ActivitiesController {
   constructor(private readonly svc: ActivitiesService, private readonly access: ProjectAccessService) {}
@@ -19,13 +22,13 @@ export class ActivitiesController {
   @Post('ingest')
   @ApiOperation({ summary: 'Batch-ingest activity events from a device agent (idempotent per device+clientEventId)' })
   async ingest(@CurrentUser() u: AuthenticatedUser, @Body() dto: IngestActivitiesDto) {
-    return { data: await this.svc.ingest(u.companyId, u.id, dto), error: null };
+    return ok(await this.svc.ingest(u.companyId, u.id, dto));
   }
 
   @Get('me')
   @ApiOperation({ summary: 'Get the current user\'s own activity summary' })
   async getMySummary(@CurrentUser() u: AuthenticatedUser, @Query() query: ActivitySummaryQueryDto) {
-    return { data: await this.svc.getMySummary(u.companyId, u.id, query.from, query.to), error: null };
+    return ok(await this.svc.getMySummary(u.companyId, u.id, query.from, query.to));
   }
 
   // Declared after 'me' so that literal route keeps matching
@@ -35,13 +38,13 @@ export class ActivitiesController {
   @Get(':userId')
   @ApiOperation({ summary: 'Get another user\'s activity summary (manager/leadership visibility only)' })
   async getSummaryForUser(@CurrentUser() u: AuthenticatedUser, @Param('userId') userId: string, @Query() query: ActivitySummaryQueryDto) {
-    return { data: await this.svc.getMySummary(u.companyId, u.id, query.from, query.to, userId, u.companyRole), error: null };
+    return ok(await this.svc.getMySummary(u.companyId, u.id, query.from, query.to, userId, u.companyRole));
   }
 
   @Post(':activityId/attribute')
   @ApiOperation({ summary: 'Manually attribute one of the current user\'s own activities to a project' })
   async attribute(@CurrentUser() u: AuthenticatedUser, @Param('activityId') activityId: string, @Body() dto: AttributeActivityDto) {
     await this.access.assertProjectAccess(u, dto.projectId, 'POST /workforce/activities/:activityId/attribute');
-    return { data: await this.svc.attribute(u.companyId, u.id, activityId, dto.projectId), error: null };
+    return ok(await this.svc.attribute(u.companyId, u.id, activityId, dto.projectId));
   }
 }

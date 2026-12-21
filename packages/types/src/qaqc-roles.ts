@@ -13,7 +13,8 @@ import { SUBCONTRACTOR_COMPANY_ROLES, type CompanyRole } from './user.types';
 //            response (QaqcService).
 // Admins (company_admin, super_admin) may always act.
 
-export type QaqcRecordKind = 'ncr' | 'sor' | 'wir' | 'mir';
+export const QAQC_RECORD_TYPES = ['ncr', 'sor', 'wir', 'mir'] as const;
+export type QaqcRecordType = typeof QAQC_RECORD_TYPES[number];
 
 export const QAQC_TEAM_ROLES: readonly CompanyRole[] = [
   'qa_qc_manager', 'senior_qaqc_engineer', 'qaqc_engineer', 'qaqc_inspector', 'qaqc_team_member',
@@ -36,7 +37,7 @@ export const SUPERVISION_INSPECTION_ROLES: readonly CompanyRole[] = [
 
 export const QAQC_ADMIN_ROLES: readonly CompanyRole[] = ['company_admin', 'super_admin'];
 
-export const QAQC_ISSUE_ROLES: Record<QaqcRecordKind, readonly CompanyRole[]> = {
+export const QAQC_ISSUE_ROLES: Record<QaqcRecordType, readonly CompanyRole[]> = {
   ncr: QAQC_TEAM_ROLES,
   sor: QAQC_TEAM_ROLES,
   wir: QAQC_CONSTRUCTION_ROLES,
@@ -46,14 +47,14 @@ export const QAQC_ISSUE_ROLES: Record<QaqcRecordKind, readonly CompanyRole[]> = 
 // Subcontractor staff close (respond to) NCR/SORs addressed to their own
 // company; which records those are is enforced by SubcontractorRfiAccessGuard
 // and QaqcService. They never confirm: only the contractor's QA/QC does.
-export const QAQC_RESPOND_ROLES: Record<QaqcRecordKind, readonly CompanyRole[]> = {
+export const QAQC_RESPOND_ROLES: Record<QaqcRecordType, readonly CompanyRole[]> = {
   ncr: [...QAQC_CONSTRUCTION_ROLES, ...SUBCONTRACTOR_COMPANY_ROLES],
   sor: [...QAQC_CONSTRUCTION_ROLES, ...SUBCONTRACTOR_COMPANY_ROLES],
   wir: [...QAQC_TEAM_ROLES, ...SUPERVISION_INSPECTION_ROLES],
   mir: [...QAQC_TEAM_ROLES, ...SUPERVISION_INSPECTION_ROLES],
 };
 
-export const QAQC_CONFIRM_ROLES_BY_KIND: Record<QaqcRecordKind, readonly CompanyRole[]> = {
+export const QAQC_CONFIRM_ROLES_BY_KIND: Record<QaqcRecordType, readonly CompanyRole[]> = {
   ncr: QAQC_TEAM_ROLES,
   sor: QAQC_TEAM_ROLES,
   wir: [...QAQC_TEAM_ROLES, ...SUPERVISION_INSPECTION_ROLES],
@@ -61,15 +62,15 @@ export const QAQC_CONFIRM_ROLES_BY_KIND: Record<QaqcRecordKind, readonly Company
 };
 
 export function qaqcRoleAllowed(
-  role: string | undefined, map: Record<QaqcRecordKind, readonly CompanyRole[]>, kind: QaqcRecordKind,
+  role: string | undefined, map: Record<QaqcRecordType, readonly CompanyRole[]>, kind: QaqcRecordType,
 ): boolean {
   if (!role) return false;
   return (QAQC_ADMIN_ROLES as readonly string[]).includes(role) || (map[kind] as readonly string[]).includes(role);
 }
 
-function unionOf(...maps: Record<QaqcRecordKind, readonly CompanyRole[]>[]): CompanyRole[] {
+function unionOf(...maps: Record<QaqcRecordType, readonly CompanyRole[]>[]): CompanyRole[] {
   const set = new Set<CompanyRole>();
-  for (const m of maps) for (const k of Object.keys(m) as QaqcRecordKind[]) m[k].forEach((r) => set.add(r));
+  for (const m of maps) for (const k of Object.keys(m) as QaqcRecordType[]) m[k].forEach((r) => set.add(r));
   QAQC_ADMIN_ROLES.forEach((r) => set.add(r));
   return [...set];
 }

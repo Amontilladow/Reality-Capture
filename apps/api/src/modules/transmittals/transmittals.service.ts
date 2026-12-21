@@ -8,10 +8,6 @@ import type { PaginationQuery } from '@engineeringos/types';
 export class TransmittalsService {
   constructor(private readonly db: DatabaseService) {}
 
-  // withTenant required for the projects lookup: projects carries the tenant_isolation
-  // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-  // role that isn't the table owner/a superuser this SELECT sees no rows and silently falls
-  // back to the generic 'PRJ' prefix instead of the real project code.
   private async generateTransmittalNumber(companyId: string, projectId: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -95,10 +91,6 @@ export class TransmittalsService {
     return updated;
   }
 
-  // withTenant required: transmittals carries the tenant_isolation RLS
-  // policy (migration 053) and FORCES it, so a plain this.db.query() DELETE
-  // sets no app.current_company_id and silently matches 0 rows -- reporting
-  // success while the row stays in the DB forever.
   async delete(companyId: string, projectId: string, transmittalId: string) {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM transmittals WHERE id = ${transmittalId} AND project_id = ${projectId} AND company_id = ${companyId}

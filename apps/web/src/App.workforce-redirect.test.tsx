@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-vi.mock('./lib/api', () => ({
+vi.mock('./lib/api/client', () => ({
   bootstrapSession: vi.fn(async () => {
     const { useAuthStore } = await import('./store/auth.store');
     useAuthStore.getState().setHydrated();

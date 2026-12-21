@@ -3,6 +3,7 @@ import type { Job } from 'bull';
 import { ImageProcessingProcessor, type ImageProcessingJob } from './image-processing.processor';
 import type { DatabaseService } from '../../../database/database.service';
 import type { StorageService } from '../../storage/storage.service';
+import { webhooksStub } from '../../../test-utils/webhooks-stub';
 
 // Tagged-template mock: `this.db.query\`...\`` just calls query(strings, ...values).
 // A plain jest.fn() works as the tag function directly. All DB access in this processor
@@ -54,7 +55,7 @@ describe('ImageProcessingProcessor', () => {
     const db = makeDb();
     const storage = makeStorage();
     storage.download.mockResolvedValue(await makeTestImage(1600, 1600));
-    const processor = new ImageProcessingProcessor(db, storage);
+    const processor = new ImageProcessingProcessor(db, storage, webhooksStub());
 
     await processor.handleProcessCapture(makeJob({ captureType: 'photo_standard' }));
 
@@ -82,7 +83,7 @@ describe('ImageProcessingProcessor', () => {
     const db = makeDb();
     const storage = makeStorage();
     storage.download.mockResolvedValue(await makeTestImage(4000, 2000)); // real 2:1 equirectangular
-    const processor = new ImageProcessingProcessor(db, storage);
+    const processor = new ImageProcessingProcessor(db, storage, webhooksStub());
 
     await processor.handleProcessCapture(makeJob({ captureType: 'photo_360' }));
 
@@ -97,7 +98,7 @@ describe('ImageProcessingProcessor', () => {
     const db = makeDb();
     const storage = makeStorage();
     storage.download.mockResolvedValue(await makeTestImage(1000, 1000)); // square, not 2:1
-    const processor = new ImageProcessingProcessor(db, storage);
+    const processor = new ImageProcessingProcessor(db, storage, webhooksStub());
 
     await expect(processor.handleProcessCapture(makeJob({ captureType: 'photo_360' }))).resolves.not.toThrow();
     expect(storage.__uploads).toHaveLength(3);
@@ -108,7 +109,7 @@ describe('ImageProcessingProcessor', () => {
   it('passes video captures straight to ready without downloading or processing anything', async () => {
     const db = makeDb();
     const storage = makeStorage();
-    const processor = new ImageProcessingProcessor(db, storage);
+    const processor = new ImageProcessingProcessor(db, storage, webhooksStub());
 
     await processor.handleProcessCapture(makeJob({ captureType: 'video' }));
 
@@ -123,7 +124,7 @@ describe('ImageProcessingProcessor', () => {
     const db = makeDb();
     const storage = makeStorage();
     storage.download.mockRejectedValue(new Error('S3 object not found'));
-    const processor = new ImageProcessingProcessor(db, storage);
+    const processor = new ImageProcessingProcessor(db, storage, webhooksStub());
 
     await expect(processor.handleProcessCapture(makeJob())).rejects.toThrow('S3 object not found');
 

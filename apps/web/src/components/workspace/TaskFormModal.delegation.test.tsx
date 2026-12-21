@@ -7,19 +7,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // and a task someone else gave you can only be worked (status, notes, steps), never rewritten or deleted.
 const createMyTask = vi.fn(async (b: unknown) => b);
 const updateMyTask = vi.fn(async (_id: string, b: unknown) => b);
-vi.mock('../../lib/workspace.api', () => ({
+vi.mock('../../lib/api/workspace.api', () => ({
   createMyTask: (b: unknown) => createMyTask(b),
   updateMyTask: (id: string, b: unknown) => updateMyTask(id, b),
   deleteMyTask: vi.fn(),
 }));
-vi.mock('../../lib/projects.api', () => ({
+vi.mock('../../lib/api/projects.api', () => ({
   listProjects: async () => ({ data: [{ id: 'p1', name: 'Yamm Beach Villas' }] }),
   getAssignableMembers: async () => [
     { userId: 'me', firstName: 'Moe', lastName: 'A', email: 'm@x.co', role: 'project_lead' },
     { userId: 'u2', firstName: 'Sara', lastName: 'K', email: 's@x.co', role: 'viewer' },
   ],
 }));
-vi.mock('../../lib/api', () => ({ apiErrorMessage: () => 'error' }));
+vi.mock('../../lib/api/client', () => ({ apiErrorMessage: () => 'error' }));
 vi.mock('../command-center/hooks', () => ({ useInvalidateWorkspace: () => () => undefined }));
 
 import { TaskFormModal } from './TaskFormModal';

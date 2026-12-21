@@ -1,11 +1,12 @@
 # EngineeringOS Reality Capture: CURRENT_STATUS.md
 
-**This is the authoritative status document.** Every other file in
-`engineering-review/` predates it and describes an earlier snapshot of the
-codebase (mostly the "v0.1 Release Candidate" / early-Sprint-2 era). Where
-they conflict with this document, this document is correct: it was
-written by inspecting the current source tree and running the actual
-verification commands below, not by trusting prior write-ups.
+**A dated snapshot, not a live register.** It records what was verified on
+2026-09-28 (with a 2026-09-30 addendum) by inspecting the source tree and
+running the commands in §8. It is newer than the other files in
+`engineering-review/`, so where they conflict it wins, but the code has
+moved on since: these API modules were added or grew after it and are not
+described here: ai-connections, api-keys, audit, contact, email, email-integration, engineering-library, gis-prep, health, mail, meetings, private-vault, progress-reports, public-api, qaqc, qr-links, requests, risk, share, site-drawings, subscription, telemetry, users, webhooks, whatsapp and workspace. For any of those, and for anything that may have
+changed since that date, the source tree and CI are the reference.
 
 - **Review scope / commit context:** working tree of `Amontilladow/Reality-Capture`
   on branch `claude/awesome-ride-6e1dzu`, as of the verification date below.
@@ -47,7 +48,7 @@ listing `apps/api/src/modules/*.controller.ts` and cross-referencing
 | Reports | `modules/reports` | ReportsPage | Implemented |
 | Notifications / Messages / Chat | `modules/notifications`, `modules/messaging`, `modules/chat` | notification bell, chat widget | Implemented |
 | Workforce / time tracking / productivity | `modules/workforce/*` (devices, activities, scheduling, screenshots, reporting-lines, privacy, productivity, reports, calendar-integration) | WorkforcePage + admin screens | Implemented |
-| AI assistant / search | `modules/ai-client` + `apps/ai-service` (Python/FastAPI, Qdrant-backed RAG) | AI Assistant page | Implemented; `ANTHROPIC_API_KEY` unset in `render.yaml` today (`sync: false`, "no key configured yet, /assistant will error until one is added") |
+| AI assistant / search | `modules/ai-platform/ai-service-client` + `apps/ai-service` (Python/FastAPI, Qdrant-backed RAG) | AI Assistant page | Implemented; `ANTHROPIC_API_KEY` unset in `render.yaml` today (`sync: false`, "no key configured yet, /assistant will error until one is added") |
 | Native capture companion | `apps/mobile` (Expo/React Native) | n/a | Implemented as a capture-focused companion (camera, offline SQLite queue, background sync), not full web feature parity |
 | Browser extension | `apps/browser-extension` | n/a | Implemented (small, has its own `node:test` suite); not covered by any typecheck/lint/build script |
 | Forensic BIM tooling | `tools/bim-debug` | n/a | Implemented; its one regression test self-skips without a real customer IFC file (`BIM_DEBUG_SOURCE_IFC` env var, not committed); see the test file's own header comment |

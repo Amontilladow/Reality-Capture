@@ -2,14 +2,15 @@ import { useState, useRef, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
-import { askAssistantStream, getAssistantQuota, type AssistantMessage, type AskAssistantResponse } from '../lib/assistant.api';
-import { getProject, getAssignableMembers, getHierarchy } from '../lib/projects.api';
-import { apiErrorMessage } from '../lib/api';
-import { RfiFormModal } from '../components/RfiFormModal';
+import { askAssistantStream, getAssistantQuota, type AssistantMessage, type AskAssistantResponse } from '../lib/api/assistant.api';
+import { getProject, getAssignableMembers, getHierarchy } from '../lib/api/projects.api';
+import { apiErrorMessage } from '../lib/api/client';
+import { RfiFormModal } from '../components/rfis/RfiFormModal';
 import { IssueFormModal } from '../components/issues/IssueFormModal';
-import { SnagItemFormModal } from '../components/SnagItemFormModal';
+import { SnagItemFormModal } from '../components/snagging/SnagItemFormModal';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { projectKeys } from '../lib/query-keys';
 
 interface ChatMessage extends AssistantMessage {
   blocked?: boolean;
@@ -41,19 +42,19 @@ export default function AssistantPage() {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const projectQuery = useQuery({
-    queryKey: ['project', projectId],
+    queryKey: projectKeys.detail(projectId),
     queryFn: () => getProject(projectId!),
     enabled: Boolean(projectId),
   });
 
   const membersQuery = useQuery({
-    queryKey: ['members', projectId, 'assignable'],
+    queryKey: projectKeys.assignableMembers(projectId),
     queryFn: () => getAssignableMembers(projectId!),
     enabled: Boolean(projectId),
   });
 
   const hierarchyQuery = useQuery({
-    queryKey: ['hierarchy', projectId],
+    queryKey: projectKeys.hierarchy(projectId),
     queryFn: () => getHierarchy(projectId!),
     enabled: Boolean(projectId),
   });

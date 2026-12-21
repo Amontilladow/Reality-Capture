@@ -18,13 +18,13 @@ import aBook from 'react-useanimations/lib/bookOpen';
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { useAuthStore } from '../../store/auth.store';
-import { logout as apiLogout } from '../../lib/auth.api';
-import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settleWithin';
+import { logout as apiLogout } from '../../lib/api/auth.api';
 import { disablePush } from '../../lib/push';
-import { getMembers } from '../../lib/projects.api';
-import { getPlatformOwnerStatus } from '../../lib/platform-owner.api';
-import { applyOwnerNav, isNavItemActive, withoutSuperAdminOnlyItems } from './nav-visibility';
-import { COMPANY_ROLE_LABELS } from '../../lib/issue-constants';
+import { getMembers } from '../../lib/api/projects.api';
+import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
+import { applyOwnerNav, withoutSuperAdminOnlyItems, isNavItemActive } from './nav-visibility';
+import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
+import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settle-within';
 import { NotificationBell } from './NotificationBell';
 import { MessagesBell } from './MessagesBell';
 import { ProjectSwitcher } from './ProjectContextPanel';
@@ -36,6 +36,7 @@ import { OnboardingFlow } from '../onboarding/OnboardingFlow';
 import { LogoMark, Wordmark } from '../ui/LogoMark';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { clearAllOfflinePackages } from '../../lib/site-drawings-offline';
+import { projectKeys } from '../../lib/query-keys';
 
 interface NavItem {
   /** Animated version of the icon, played when the row is hovered or focused. */
@@ -64,6 +65,8 @@ interface NavGroup {
 // M4OS Share. Signed-in people open it inside the app (/projects/share),
 // with this sidebar; recipients of a link still use the public /share page.
 const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: 'Share files', icon: IconShare };
+// Magical converter (Filee): for everyone, like Share files (Moe, 21 Dec 2026).
+const CONVERTER_NAV_ITEM: NavItem = { to: 'converter', href: '/projects/converter', label: 'Magical converter', icon: IconConvert };
 
 // One sidebar, grouped by job, the same inside a project and outside one
 // (user test 19 Dec 2026: items listed twice, and Mail, Messages and
@@ -106,7 +109,7 @@ const NAV_GROUPS: NavGroup[] = [
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
-  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [SHARE_NAV_ITEM] },
+  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [CONVERTER_NAV_ITEM, SHARE_NAV_ITEM] },
 ];
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
@@ -169,6 +172,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
       { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
+      CONVERTER_NAV_ITEM,
       SHARE_NAV_ITEM,
     ],
   },
@@ -253,7 +257,7 @@ export function AppShell() {
   // to RFIs-only for a subcontractor project member, rather than showing
   // every link and letting each one 403 when clicked.
   const membersQuery = useQuery({
-    queryKey: ['members', params.projectId],
+    queryKey: projectKeys.members(params.projectId),
     queryFn: () => getMembers(params.projectId!),
     enabled: inProject,
   });
@@ -833,6 +837,14 @@ function IconMail({ className }: { className?: string }) {
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3 7l9 6 9-6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function IconConvert({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h12l-3-3M20 16H8l3 3" />
+      <path d="M19 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6zM5 17.5l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z" />
     </svg>
   );
 }

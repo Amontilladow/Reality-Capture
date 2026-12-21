@@ -29,8 +29,8 @@ describe('package view isolation from the protected extraction path', () => {
   it('the extractor, import processor and identity resolver do not reference packages', () => {
     const protectedFiles = [
       ...sourceFiles(join(SITE_DRAWINGS, 'extraction')),
-      join(SITE_DRAWINGS, 'site-drawing-import.processor.ts'),
-      join(SITE_DRAWINGS, 'site-drawing-import.service.ts'),
+      join(SITE_DRAWINGS, 'import', 'site-drawing-import.processor.ts'),
+      join(SITE_DRAWINGS, 'import', 'site-drawing-import.service.ts'),
       join(SITE_DRAWINGS, 'drawing-identity.ts'),
       join(SITE_DRAWINGS, 'drawing-number.ts'),
     ];

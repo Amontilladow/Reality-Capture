@@ -1,5 +1,5 @@
 import { AnimatedButton } from '../components/ui/AnimatedIcon';
-import { COMPANY_ROLE_LABELS } from '../lib/issue-constants';
+import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
 import aDownload from 'react-useanimations/lib/download';
 import { ImageZoom } from '../components/ui/ImageZoom';
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
 import { PageHeader } from '../components/layout/PageHeader';
-import { useThemeColors, type ThemeColors } from '../lib/useThemeColors';
+import { useThemeColors, type ThemeColors } from '../lib/hooks/use-theme-colors';
 import {
   getMyActivitySummary, getMyProductivityScore, getWorkforcePrivacySettings, attributeActivity,
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,
@@ -17,10 +17,11 @@ import {
   setMyShiftPreference, getMyShiftPreferences, assignShift, getMyShifts, getCompanyShifts,
   getMyAbsences, listCompanyAbsences, decideAbsence,
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
-} from '../lib/workforce.api';
-import { listProjects } from '../lib/projects.api';
-import { listUsers } from '../lib/users.api';
-import { apiErrorMessage } from '../lib/api';
+  listWorkforceDevices,
+} from '../lib/api/workforce.api';
+import { listProjects } from '../lib/api/projects.api';
+import { listUsers } from '../lib/api/users.api';
+import { apiErrorMessage } from '../lib/api/client';
 import { useAuthStore } from '../store/auth.store';
 import {
   MONITORING_LEVELS, PRODUCTIVITY_CLASSIFICATIONS,
@@ -28,6 +29,9 @@ import {
 } from '@engineeringos/types';
 import { Listbox } from '../components/ui/Listbox';
 import { Tabs, TabPanel, type TabItem } from '../components/ui/Tabs';
+import { StatTile } from '../components/ui/StatTile';
+import { WorkforceDevicesAdmin } from '../components/workforce/WorkforceDevicesAdmin';
+import { deviceState } from '../components/workforce/device-state';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -71,12 +75,14 @@ function safeNumber(n: unknown): number | undefined {
   return Number.isFinite(v) ? v : undefined;
 }
 
-type WorkforceTab = 'activity' | 'schedule' | 'admin' | 'admin-apps' | 'admin-shifts';
+type WorkforceTab = 'activity' | 'schedule' | 'devices' | 'admin' | 'admin-apps' | 'admin-shifts';
 
 export default function WorkforcePage() {
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
-  const isCompanyAdmin = currentUser?.companyRole === 'company_admin' || currentUser?.companyRole === 'super_admin';
+  // Workforce is super admin only (the route, the menu and every API call). The flag keeps the admin tabs
+  // honest if the page is ever rendered for anyone else: the API would refuse them anyway.
+  const isCompanyAdmin = currentUser?.companyRole === 'super_admin';
 
   const [attributingId, setAttributingId] = useState<string | null>(null);
   // null = viewing your own activity. Set to a team member's userId to
@@ -115,6 +121,8 @@ export default function WorkforcePage() {
     queryFn: () => getMyProductivityScore({ from, to }, selectedUserId ?? undefined),
   });
   const privacyQuery = useQuery({ queryKey: ['workforce', 'privacy-settings'], queryFn: getWorkforcePrivacySettings });
+  const devicesQuery = useQuery({ queryKey: ['workforce', 'devices'], queryFn: listWorkforceDevices, enabled: isCompanyAdmin });
+  const enrolledPcs = (devicesQuery.data ?? []).filter((d) => deviceState(d) !== 'removed').length;
   const projectsQuery = useQuery({ queryKey: ['projects', 'all'], queryFn: () => listProjects({ perPage: 100 }) });
 
   const attributeMutation = useMutation({
@@ -134,10 +142,11 @@ export default function WorkforcePage() {
   // (POST /workforce/activities/:activityId/attribute is caller-scoped
   // server-side): never shown while viewing a team member's data.
   const tabs: TabItem[] = [
-    { key: 'activity', label: 'My activity' },
+    { key: 'activity', label: 'Activity' },
     { key: 'schedule', label: 'My schedule' },
     // Team admin was one long page; it is three tabs now (user test 19 Dec 2026).
     ...(isCompanyAdmin ? [
+      { key: 'devices', label: 'Capture PCs' },
       { key: 'admin', label: 'Monitoring & people' },
       { key: 'admin-apps', label: 'Apps & reports' },
       { key: 'admin-shifts', label: 'Shifts & absences' },
@@ -156,6 +165,15 @@ export default function WorkforcePage() {
         <Tabs items={tabs} active={tab} onChange={(key) => setTab(key as WorkforceTab)} />
 
         <TabPanel tabKey="activity" active={tab}><div className="space-y-8">
+        {isCompanyAdmin && devicesQuery.isSuccess && enrolledPcs === 0 && (
+          <div className="panel tick-frame p-4 flex flex-wrap items-center gap-4" role="status">
+            <p className="text-sm text-ink-300 mr-auto">
+              No PC is enrolled yet, so no activity or screenshots can be recorded. They come only from the M4OS Workforce Agent on
+              each employee&apos;s Windows PC, not from using the website.
+            </p>
+            <button className="btn-primary" onClick={() => setTab('devices')}>Add a PC</button>
+          </div>
+        )}
         {teamQuery.data && teamQuery.data.length > 0 && (
           <section className="space-y-2">
             <h2 className="font-display text-base font-bold tracking-tight text-ink-100">Team</h2>
@@ -185,8 +203,8 @@ export default function WorkforcePage() {
             <span className="text-ink-300">{privacyQuery.data.selfViewEnabled ? 'enabled' : 'disabled'}</span>. Screenshots{' '}
             <span className="text-ink-300">{privacyQuery.data.screenshotEnabled ? 'enabled' : 'not used'}</span>.{' '}
             {isSelf
-              ? 'This page shows only your own activity.'
-              : `You’re viewing ${selectedMember?.name ?? 'a team member'}’s activity as their manager or company leadership.`}
+              ? 'You are viewing your own activity. Choose a person above to see theirs.'
+              : `You’re viewing ${selectedMember?.name ?? 'a team member'}’s activity. Only the super admin can see this page.`}
           </p>
         )}
 
@@ -206,7 +224,7 @@ export default function WorkforcePage() {
               <>
                 <div className="stat-grid">
                   <StatTile label="Tracked time" value={formatHm(summary.totalSeconds)} />
-                  <StatTile label="Productivity score" value={scoreValue !== undefined ? scoreValue.toFixed(2) : '—'} tone="signal" />
+                  <StatTile label="Productivity score" value={scoreValue !== undefined ? scoreValue.toFixed(2) : '—'} tone="blueprint" />
                   {factors && <StatTile label="Utilization" value={pct(factors.utilization)} />}
                   {factors && <StatTile label="Engineering share" value={pct(factors.engineeringShare)} />}
                 </div>
@@ -353,6 +371,9 @@ export default function WorkforcePage() {
 
         {isCompanyAdmin && (
           <>
+          <TabPanel tabKey="devices" active={tab}><div className="space-y-8">
+            <WorkforceDevicesAdmin />
+          </div></TabPanel>
           <TabPanel tabKey="admin" active={tab}><div className="space-y-8">
             <PrivacySettingsAdmin />
             <ReportingLinesAdmin />
@@ -696,6 +717,19 @@ function PrivacySettingsAdmin() {
             </span>
           </label>
 
+          <label className="block space-y-2">
+            <div className="text-xs text-ink-500 font-medium">Screenshot every</div>
+            <Listbox aria-label="Screenshot interval"
+              className="field-input"
+              value={String(settings.screenshotIntervalMinutes ?? 30)}
+              disabled={updateMutation.isPending || !settings.screenshotEnabled}
+              onChange={(e) => updateMutation.mutate({ screenshotIntervalMinutes: Number(e.target.value) })}
+            >
+              {[10, 15, 30, 60, 90, 120].map((m) => <option key={m} value={String(m)}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`}</option>)}
+            </Listbox>
+            <div className="text-xs text-ink-500">Each PC takes one screenshot of all its screens at about this interval, never while the PC is locked or idle.</div>
+          </label>
+
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -802,12 +836,6 @@ function ReportingLinesAdmin() {
   );
 }
 
-const STAT_TILE_TONE_CLASS: Record<string, string> = {
-  signal: 'text-blueprint',
-  ok: 'text-ok',
-  danger: 'text-danger',
-  warn: 'text-warn',
-};
 
 // Builds a CSV blob client-side from already-fetched report rows and
 // triggers a browser download; DeskTime's own "export report" button.
@@ -1039,14 +1067,6 @@ function AbsenceRequestsAdmin() {
   );
 }
 
-function StatTile({ label, value, tone }: { label: string; value: string; tone?: 'signal' | 'ok' | 'danger' | 'warn' }) {
-  return (
-    <div className="panel p-4 text-left min-w-0">
-      <div className="text-xs text-ink-500 font-medium leading-4 break-words min-h-8">{label}</div>
-      <div className={`mt-2 font-display text-2xl font-bold tracking-tight tabular-nums ${tone ? STAT_TILE_TONE_CLASS[tone] : 'text-ink-100'}`}>{value}</div>
-    </div>
-  );
-}
 
 // DeskTime's own signature visual: a single stacked bar of
 // productive/neutral/unproductive/unclassified time, in that order, so the

@@ -6,6 +6,13 @@ export type RfiLegacyStatus = 'open' | 'answered' | 'closed' | 'void';
 export type RfiStatus = RfiLegacyStatus;
 export type RfiPriority = 'critical' | 'high' | 'medium' | 'low';
 
+export const RFI_PRIORITY_LABELS: Record<RfiPriority, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
+
 // Full enterprise workflow vocabulary (Phase 1). 'open' and 'answered' are
 // the legacy names for the same lifecycle positions as 'submitted' and
 // 'responded' respectively; new workflow endpoints (rfis.service.ts
@@ -27,12 +34,25 @@ export const RFI_WORKFLOW_STATUSES = [
 
 export type RfiWorkflowStatus = typeof RFI_WORKFLOW_STATUSES[number];
 
+// The RFI state machine's status sets, shared by the API (which enforces
+// them) and the web app (which only hides controls that would be refused).
+// 'open' and 'answered' are the legacy names for 'submitted' and 'responded'.
+const rfiStatusSet = (...statuses: RfiWorkflowStatus[]): ReadonlySet<string> => new Set<string>(statuses);
+/** Finished: no further transition except reopen. */
+export const RFI_TERMINAL_STATUSES = rfiStatusSet('closed', 'rejected', 'cancelled', 'void');
+/** Where a request for clarification may start. */
+export const RFI_CLARIFICATION_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review');
+/** Where a response may start. */
+export const RFI_RESPOND_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review', 'awaiting_clarification');
+/** Where a submit-for-review may start: (responded|answered) -> under_review. */
+export const RFI_REVIEW_SOURCE_STATUSES = rfiStatusSet('responded', 'answered');
+
 export const RFI_WORKFLOW_STATUS_LABELS: Record<RfiWorkflowStatus, string> = {
   draft: 'Draft',
   open: 'Open',
   submitted: 'Submitted',
-  under_review: 'Under Review',
-  awaiting_clarification: 'Awaiting Clarification',
+  under_review: 'Under review',
+  awaiting_clarification: 'Awaiting clarification',
   responded: 'Responded',
   answered: 'Answered',
   closed: 'Closed',
@@ -274,29 +294,22 @@ export interface Rfi {
   subject: string;
   question: string;
   answer?: string;
-  // NOTE (Phase 3 finding, not fixed here): the backend's
-  // submit/requestClarification/respond/close/reopen endpoints
-  // (rfis.service.ts) actually write the wider RfiWorkflowStatus vocabulary
-  // into this same column, so this legacy-only type is inaccurate for those
-  // rows. Left as RfiStatus rather than widened here because rfi-xls.ts
-  // indexes RFI_STATUS_LABELS (Record<RfiStatus, string>) with `rfi.status`
-  // and is explicitly out of scope for this ticket ("do not touch
-  // rfi-pdf.template.ts or rfi-xls.ts"): widening this field breaks that
-  // file's typecheck. apps/web/src/lib/rfis.api.ts's RfiListItem widens
-  // status to RfiWorkflowStatus locally for the pages that need it instead.
-  status: RfiStatus;
+  // The full workflow vocabulary: the backend's submit/requestClarification/
+  // respond/close/reopen endpoints (rfis.service.ts) write these values into
+  // the same column as the legacy open/answered/closed/void.
+  status: RfiWorkflowStatus;
   priority: RfiPriority;
   discipline?: RfiDiscipline;
   disciplineOther?: string;
+  // Legacy yes/no columns, written in step with the levels below. Read the
+  // levels: they are NOT NULL and were backfilled from these (migration 028).
   costImpact: boolean;
   timeImpact: boolean;
-  // 4-state impact fields (Phase 1): kept in sync with the booleans above
-  // by the service layer; see costImpact/timeImpact for the legacy shape.
-  costImpactLevel?: RfiImpactLevel;
+  costImpactLevel: RfiImpactLevel;
   costImpactAmount?: number;
   costImpactCurrency?: string;
   costImpactDescription?: string;
-  timeImpactLevel?: RfiImpactLevel;
+  timeImpactLevel: RfiImpactLevel;
   timeImpactDays?: number;
   timeImpactDescription?: string;
   // Third impact field (migration 044), structurally identical to cost/time
@@ -368,4 +381,12 @@ export interface Rfi {
   // Reports not-applied list use only applies at the point of resolving who
   // to notify; it's not baked into this field.
   drawingUpdateOwnerName?: string;
+}
+
+/** Per-project RFI counts (GET /projects/:projectId/rfis/summary). */
+export interface RfiSummary {
+  total: number;
+  open: number;
+  answered: number;
+  overdue: number;
 }

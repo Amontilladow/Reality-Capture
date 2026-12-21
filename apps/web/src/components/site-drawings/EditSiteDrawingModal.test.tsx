@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EditSiteDrawingModal } from './EditSiteDrawingModal';
 
 const api = vi.hoisted(() => ({ updateSiteDrawing: vi.fn(), checkSiteDrawingNumberExists: vi.fn() }));
-vi.mock('../../lib/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/site-drawings.api')>()), ...api }));
+vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
 
 const drawing = {
   id: 'd1', drawingNumber: 'P0059-K00555-M4C-XXXX-XX-SD-CW-000004', drawingTitle: 'Wall', discipline: 'CW', originator: 'Sara Ali',

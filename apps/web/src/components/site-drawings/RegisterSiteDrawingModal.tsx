@@ -3,11 +3,11 @@ import { useDropzone, type FileRejection } from 'react-dropzone';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Alert } from '../ui/Alert';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import {
   uploadSiteDrawingFile, extractSiteDrawingFields, registerSiteDrawing, checkSiteDrawingNumberExists,
   SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus,
-} from '../../lib/site-drawings.api';
+} from '../../lib/api/site-drawings.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
 

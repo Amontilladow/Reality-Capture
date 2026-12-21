@@ -6,7 +6,7 @@ import { colors } from '../theme/colors';
 import { Button } from '../components/Button';
 import { getIssue, getIssueActivities, type IssueDetail } from '../lib/issues.api';
 import { classifyRecordError, RECORD_FAILURE_TEXT, type RecordFailure } from '../lib/push/recordErrors';
-import type { NotificationsStackParamList } from '../navigation/RootNavigator';
+import type { NotificationsStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<NotificationsStackParamList, 'IssueDetail'>;
 

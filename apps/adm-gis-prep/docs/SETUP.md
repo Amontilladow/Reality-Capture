@@ -14,7 +14,7 @@ cd apps/adm-gis-prep
 python -m venv .venv
 # Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e .
+pip install -e ".[desktop]"     # add ,test for the test suite: ".[desktop,test]"
 m4adm --version
 ```
 
@@ -24,7 +24,7 @@ The install must be editable (`-e`) because the package reads `rules/` from the 
 
 ```bash
 python -m pytest            # full suite
-m4adm matrix --check        # compliance matrix matches the manifest
+python scripts/render_matrix.py --check   # compliance matrix matches the manifest
 m4adm fixtures /tmp/fx && m4adm inspect /tmp/fx/SYNTHETIC_mixed.dxf
 ```
 

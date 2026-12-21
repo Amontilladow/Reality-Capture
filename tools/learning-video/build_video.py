@@ -25,38 +25,66 @@ Environment
 import asyncio, json, os, re, subprocess, sys, time, wave
 from pathlib import Path
 
+import importlib
+from dataclasses import dataclass
+
 import numpy as np
 from playwright.async_api import async_playwright
 
-sys.path.insert(0, str(Path(__file__).parent))
-import importlib  # noqa: E402
-_N = importlib.import_module(os.environ.get('RC_NARRATION', 'narration'))
-CAPTIONS, CHAPTERS, SUBTITLE, TITLE = _N.CAPTIONS, _N.CHAPTERS, _N.SUBTITLE, _N.TITLE
-CLOSING = getattr(_N, 'CLOSING', ('Open Help & training', 'Start the Learning Center in Reality Capture'))
-TASK_PDF = os.environ.get('RC_TASK_PDF', '')
-
-BASE = os.environ.get('RC_BASE_URL', 'http://127.0.0.1:5173')
-EMAIL = os.environ['RC_DEMO_EMAIL']
-PASSWORD = os.environ['RC_DEMO_PASSWORD']
-PID = os.environ['RC_PROJECT_ID']
-VOICE = os.environ['RC_VOICE_MODEL']
-WORK = Path(os.environ.get('RC_WORK_DIR', '/tmp/rc-video'))
-SHIM = os.environ.get('RC_UNPKG_SHIM')
-ASSETS = Path(os.environ.get('RC_ASSETS_DIR', WORK / 'assets'))   # sample files (revision PDF)
 W, H = 1920, 1080
-WEB_PUBLIC = Path(os.environ.get('RC_WEB_PUBLIC', ''))             # apps/web/public (optional, for outputs)
 
-WORK.mkdir(parents=True, exist_ok=True)
-(WORK / 'audio').mkdir(exist_ok=True)
+
+@dataclass(frozen=True)
+class Config:
+    captions: dict
+    chapters: list
+    subtitle: str
+    title: str
+    closing: tuple
+    task_pdf: str
+    base: str
+    email: str
+    password: str
+    pid: str
+    voice: str
+    work: Path
+    shim: str | None
+    assets: Path
+    web_public: Path
+
+
+def load_config() -> Config:
+    """Read the environment, pick the narration module and create the work folders; called from main()."""
+    missing = [k for k in ('RC_DEMO_EMAIL', 'RC_DEMO_PASSWORD', 'RC_PROJECT_ID', 'RC_VOICE_MODEL') if not os.environ.get(k)]
+    if missing:
+        sys.exit(f"missing environment: {', '.join(missing)} (see the module docstring)")
+    sys.path.insert(0, str(Path(__file__).parent))
+    narration = importlib.import_module(os.environ.get('RC_NARRATION', 'narration'))
+    work = Path(os.environ.get('RC_WORK_DIR', '/tmp/rc-video'))
+    (work / 'audio').mkdir(parents=True, exist_ok=True)
+    return Config(
+        captions=narration.CAPTIONS, chapters=narration.CHAPTERS, subtitle=narration.SUBTITLE, title=narration.TITLE,
+        closing=getattr(narration, 'CLOSING', ('Open Help & training', 'Start the Learning Center in Reality Capture')),
+        task_pdf=os.environ.get('RC_TASK_PDF', ''),
+        base=os.environ.get('RC_BASE_URL', 'http://127.0.0.1:5173'),
+        email=os.environ['RC_DEMO_EMAIL'], password=os.environ['RC_DEMO_PASSWORD'],
+        pid=os.environ['RC_PROJECT_ID'], voice=os.environ['RC_VOICE_MODEL'], work=work,
+        shim=os.environ.get('RC_UNPKG_SHIM'),
+        assets=Path(os.environ.get('RC_ASSETS_DIR', work / 'assets')),          # sample files (revision PDF)
+        web_public=Path(os.environ.get('RC_WEB_PUBLIC', '')),                   # apps/web/public (optional, for outputs)
+    )
+
+
+CFG: Config  # set by main(); the scene helpers below read it
 
 # ───────────────────────── narration audio ─────────────────────────
 def synth_all():
     from piper import PiperVoice
-    voice = PiperVoice.load(VOICE)
+    voice = PiperVoice.load(CFG.voice)
     out = {}
-    for ci, (cid, _, steps) in enumerate(CHAPTERS):
+    for ci, (cid, _, steps) in enumerate(CFG.chapters):
         for si, (text, _) in enumerate(steps):
-            p = WORK / 'audio' / f'{ci:02d}_{si:02d}.wav'
+            p = CFG.work / 'audio' / f'{ci:02d}_{si:02d}.wav'
             if not p.exists():
                 with wave.open(str(p), 'wb') as w:
                     voice.synthesize_wav(text, w)
@@ -176,13 +204,13 @@ async def ensure_group(pg, heading, item):
 
 # ───────────────────────── scene actions ─────────────────────────
 async def a_none(pg): await asyncio.sleep(0.2)
-async def a_projects_page(pg): await hover(pg, pg.locator(f'a[href="/projects/{PID}"]').first)
+async def a_projects_page(pg): await hover(pg, pg.locator(f'a[href="/projects/{CFG.pid}"]').first)
 async def a_highlight_project_card(pg):
-    await hl(pg, pg.locator(f'a[href="/projects/{PID}"]').first, pad=60)
+    await hl(pg, pg.locator(f'a[href="/projects/{CFG.pid}"]').first, pad=60)
 async def a_open_project(pg):
     await clear(pg)
-    await move_click(pg, pg.locator(f'a[href="/projects/{PID}"]').first)
-    await pg.wait_for_url(f'**/projects/{PID}**', timeout=15000); await settle(pg, 1500)
+    await move_click(pg, pg.locator(f'a[href="/projects/{CFG.pid}"]').first)
+    await pg.wait_for_url(f'**/projects/{CFG.pid}**', timeout=15000); await settle(pg, 1500)
 
 async def a_hl_sidebar(pg): await pg.evaluate('([x,y,w,h]) => window.__hl(x,y,w,h)', [12, 12, 312, 1056])
 async def a_hl_project_group(pg):
@@ -227,7 +255,7 @@ async def a_hl_drawing_status(pg):
 async def a_add_revision(pg):
     await clear(pg)
     await move_click(pg, pg.get_by_role('button', name='Add revision').first); await pg.wait_for_timeout(800)
-    await pg.locator('[role=dialog] input[type=file]').last.set_input_files(str(ASSETS / 'MHT-S-101_G.pdf'))
+    await pg.locator('[role=dialog] input[type=file]').last.set_input_files(str(CFG.assets / 'MHT-S-101_G.pdf'))
     await pg.wait_for_timeout(700)
     await move_click(pg, pg.locator('#rev-number')); await pg.keyboard.type('G', delay=200)
     await pg.wait_for_timeout(500)
@@ -307,7 +335,7 @@ async def a_hl_tutorial_footer(pg):
     await hl_union(pg, [pg.get_by_role('button', name='Mark as complete').first, pg.get_by_label('Tutorial navigation').first], pad=14)
 async def a_closing_card(pg):
     await clear(pg)
-    await pg.evaluate('([h]) => window.__card(h, true)', [card_html(CLOSING[0], CLOSING[1], 'Reality Capture · task video')])
+    await pg.evaluate('([h]) => window.__card(h, true)', [card_html(CFG.closing[0], CFG.closing[1], 'Reality Capture · task video')])
     await asyncio.sleep(5.5)
 
 
@@ -317,7 +345,7 @@ async def a_reg_open(pg):
     await move_click(pg, link(pg, 'Site drawings').first); await pg.get_by_text('Register overview').wait_for(timeout=15000); await settle(pg)
     await move_click(pg, pg.get_by_role('button', name='Register a drawing').first); await pg.wait_for_timeout(900)
 async def a_reg_drop(pg):
-    await pg.locator('[role=dialog] input[type=file]').first.set_input_files(TASK_PDF)
+    await pg.locator('[role=dialog] input[type=file]').first.set_input_files(CFG.task_pdf)
     await pg.get_by_text(re.compile("Fields auto-filled|Couldn't read this drawing|Auto-fill failed")).first.wait_for(timeout=40000); await pg.wait_for_timeout(600)
 async def a_reg_fields(pg):
     # Auto-fill needs the AI provider; where it cannot read the drawing the fields are typed by hand.
@@ -375,7 +403,7 @@ async def a_gis_mode(pg):
     await move_click(pg, link(pg, 'GIS preparation').first); await pg.get_by_text('PROVISIONAL').first.wait_for(timeout=15000); await settle(pg, 1200)
     await move_click(pg, pg.get_by_text('Check an existing GIS drawing').first); await pg.wait_for_timeout(700)
 async def a_gis_drop(pg):
-    await pg.locator('main input[type=file]').first.set_input_files(TASK_PDF)
+    await pg.locator('main input[type=file]').first.set_input_files(CFG.task_pdf)
     await pg.get_by_text('DXF detected').first.wait_for(timeout=30000); await pg.wait_for_timeout(700)
 async def a_gis_fields(pg):
     vals = ['MARINA HEIGHTS', 'SE45_01', 'C8', '1', 'G, F1, M1', 'M4 Contracting']
@@ -402,7 +430,7 @@ async def a_imp_open(pg):
     await move_click(pg, pg.get_by_role('button', name='Import package').first); await pg.wait_for_timeout(900)
 async def a_imp_drop(pg):
     await hl(pg, pg.locator('#import-source'), pad=10); await asyncio.sleep(1.5); await clear(pg)
-    await pg.locator('[role=dialog] input[type=file]').first.set_input_files(TASK_PDF); await pg.wait_for_timeout(1200)
+    await pg.locator('[role=dialog] input[type=file]').first.set_input_files(CFG.task_pdf); await pg.wait_for_timeout(1200)
 async def a_imp_start(pg):
     await move_click(pg, pg.get_by_role('button', name='Start import')); await pg.wait_for_timeout(1500)
 async def a_imp_batch(pg):
@@ -413,7 +441,6 @@ async def a_imp_queue(pg):
     await hl(pg, pg.get_by_text('Needs review').first, pad=12)
 async def a_imp_fill(pg):
     await clear(pg)
-    card = pg.locator('[role=dialog]').get_by_text('Review notes (required)').first
     nums = pg.locator('[role=dialog] input').filter(visible=True)
     # first card: number, title, revision, notes
     number = (await nums.nth(0).input_value()).strip()
@@ -434,9 +461,9 @@ async def record(audio):
     async with async_playwright() as p:
         browser = await p.chromium.launch()
         # Login happens in a separate, unrecorded context so credentials never appear on video.
-        ctx = await browser.new_context(viewport={'width': W, 'height': H}, record_video_dir=str(WORK / 'rec'), record_video_size={'width': W, 'height': H})
-        if SHIM:
-            nm = Path(SHIM)
+        ctx = await browser.new_context(viewport={'width': W, 'height': H}, record_video_dir=str(CFG.work / 'rec'), record_video_size={'width': W, 'height': H})
+        if CFG.shim:
+            nm = Path(CFG.shim)
             def ci(base, rel):
                 cur = base
                 for seg in rel.split('?')[0].split('/'):
@@ -456,15 +483,15 @@ async def record(audio):
         await ctx.add_init_script(INIT_JS)
         pg = await ctx.new_page()
         # Sign in behind the opaque title card, so credentials are never visible on video.
-        await pg.goto(BASE + '/login', wait_until='networkidle')
-        await pg.evaluate('([h]) => window.__card(h, true)', [card_html(TITLE, SUBTITLE, 'Reality Capture · EngineeringOS')])
+        await pg.goto(CFG.base + '/login', wait_until='networkidle')
+        await pg.evaluate('([h]) => window.__card(h, true)', [card_html(CFG.title, CFG.subtitle, 'Reality Capture · EngineeringOS')])
         await pg.wait_for_timeout(900)
-        await pg.fill('input[type=email]', EMAIL); await pg.fill('input[type=password]', PASSWORD)
+        await pg.fill('input[type=email]', CFG.email); await pg.fill('input[type=password]', CFG.password)
         await pg.click('button[type=submit]'); await pg.wait_for_url('**/projects**', timeout=20000)
         await pg.wait_for_timeout(1500)
         skip = pg.get_by_role('button', name='Skip')
         if await skip.count(): await skip.first.click(); await pg.wait_for_timeout(500)
-        await pg.evaluate('([h]) => window.__card(h, true)', [card_html(TITLE, SUBTITLE, 'Reality Capture · EngineeringOS')])
+        await pg.evaluate('([h]) => window.__card(h, true)', [card_html(CFG.title, CFG.subtitle, 'Reality Capture · EngineeringOS')])
 
         # Title card: shown at once (the video is trimmed to start here).
         await pg.wait_for_timeout(700)
@@ -472,13 +499,13 @@ async def record(audio):
         await asyncio.sleep(3.4)
         await pg.evaluate('window.__card(null, false)'); await asyncio.sleep(0.9)
 
-        for ci_, (cid, ctitle, steps) in enumerate(CHAPTERS):
+        for ci_, (cid, ctitle, steps) in enumerate(CFG.chapters):
             for si, (text, action) in enumerate(steps):
                 wav, dur, sr = audio[(ci_, si)]
                 start = time.monotonic() - t0
                 if si == 0: chapters.append((cid, ctitle, start))
                 fn = ACTIONS.get(action, a_none)
-                await pg.evaluate('([t,n]) => window.__cap(t,n)', [CAPTIONS.get(action, ''), f'{ci_}.{si+1}' if False else ''])
+                await pg.evaluate('([t,n]) => window.__cap(t,n)', [CFG.captions.get(action, ''), ''])
                 task = asyncio.create_task(fn(pg))
                 await asyncio.sleep(dur + 0.45)
                 try:
@@ -529,7 +556,7 @@ def assemble(vpath, cues, chapters, t_end):
         i = int(start * SR); buf[i:i + len(data)] += data[:len(buf) - i]
     peak = float(np.max(np.abs(buf))) or 1.0
     buf = buf / peak * 0.85
-    apath = WORK / 'narration.wav'
+    apath = CFG.work / 'narration.wav'
     with wave.open(str(apath), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((buf * 32767).astype(np.int16).tobytes())
 
@@ -537,13 +564,13 @@ def assemble(vpath, cues, chapters, t_end):
     for start, end, text, *_ in cues:
         for s, e, c in split_cue(start, end, text):
             srt.append(f'{n}\n{fmt(s, ",")} --> {fmt(e, ",")}\n{wrap2(c)}\n'); vtt.append(f'{fmt(s, ".")} --> {fmt(e, ".")}\n{wrap2(c)}\n'); n += 1
-    (WORK / 'walkthrough.en.srt').write_text('\n'.join(srt), encoding='utf-8')
-    (WORK / 'walkthrough.en.vtt').write_text('\n'.join(vtt), encoding='utf-8')
+    (CFG.work / 'walkthrough.en.srt').write_text('\n'.join(srt), encoding='utf-8')
+    (CFG.work / 'walkthrough.en.vtt').write_text('\n'.join(vtt), encoding='utf-8')
 
-    mp4 = WORK / 'walkthrough.mp4'
+    mp4 = CFG.work / 'walkthrough.mp4'
     # The recording starts when the page was created; the title card (t=0 in our timeline)
     # is already on screen a little later. Measure that offset from the file itself.
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(vpath), '-i', str(apath), '-i', str(WORK / 'walkthrough.en.srt'),
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(vpath), '-i', str(apath), '-i', str(CFG.work / 'walkthrough.en.srt'),
                     '-map', '0:v', '-map', '1:a', '-map', '2:s', '-vf', f'scale={W}:{H}:flags=lanczos,fps=30',
                     '-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
                     '-c:a', 'aac', '-b:a', '128k', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=eng', '-metadata:s:s:0', 'title=English',
@@ -551,18 +578,20 @@ def assemble(vpath, cues, chapters, t_end):
     return mp4
 
 async def main():
+    global CFG
+    CFG = load_config()
     audio = synth_all()
     vpath, cues, chapters, t_end = await record(audio)
     print('raw video', vpath)
     # Trim: find where the title card begins in the raw recording (lead-in = raw length - timeline length).
     raw_dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(vpath)]).decode())
     lead = max(0.0, raw_dur - (t_end + 0.0) - 0.15)
-    trimmed = WORK / 'trimmed.webm'
+    trimmed = CFG.work / 'trimmed.webm'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{lead:.3f}', '-i', str(vpath), '-c', 'copy', str(trimmed)], check=True)
     mp4 = assemble(vpath if lead < 0.05 else trimmed, cues, chapters, t_end)
     dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(mp4)]).decode())
     json.dump({'durationSeconds': round(dur, 2), 'lead': lead, 'chapters': [{'id': c, 'title': t, 'start': round(s, 2)} for c, t, s in chapters]},
-              open(WORK / 'video-meta.json', 'w'), indent=1)
+              open(CFG.work / 'video-meta.json', 'w'), indent=1)
     print('DONE', mp4, f'{dur:.1f}s', f'lead-in trimmed {lead:.2f}s')
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ import { RequireCategoryAction } from '../../common/decorators/require-category-
 import { EngineeringTool, PlatformOwnerGuard } from '../../common/platform-owner/platform-owner.guard';
 import { CadJobsService } from './cad-jobs.service';
 import { CreateCadJobsDto } from './dto/cad-agent.dto';
+import { ok } from '../../common/http/ok-response';
 
 // The engineer's side of the CAD step, inside the GIS preparation page: the DWG and official QC results
 // for one GIS run. Same permissions as the GIS preparation module it extends.
@@ -20,13 +21,13 @@ export class CadJobsController {
   @Get()
   @ApiOperation({ summary: 'DWG conversion and official ADM QC runs for one GIS preparation job' })
   async list(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('gisJobId', ParseUUIDPipe) gisJobId: string) {
-    return { data: await this.jobs.listForGisJob(u.companyId, pid, gisJobId), error: null };
+    return ok(await this.jobs.listForGisJob(u.companyId, pid, gisJobId));
   }
 
   @Get(':cadJobId')
   @ApiOperation({ summary: 'One CAD job with downloads and processing history' })
   async get(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('cadJobId', ParseUUIDPipe) cadJobId: string) {
-    return { data: await this.jobs.getJob(u.companyId, pid, cadJobId), error: null };
+    return ok(await this.jobs.getJob(u.companyId, pid, cadJobId));
   }
 
   @Post()
@@ -39,6 +40,6 @@ export class CadJobsController {
     if (process.env.CAD_AGENT_ENABLED !== 'true') {
       throw new BadRequestException('The CAD workstation step is switched off on this server (CAD_AGENT_ENABLED is not true).');
     }
-    return { data: await this.jobs.createForGisJob(u.companyId, pid, gisJobId, u.id, dto.outputPaths), error: null };
+    return ok(await this.jobs.createForGisJob(u.companyId, pid, gisJobId, u.id, dto.outputPaths));
   }
 }

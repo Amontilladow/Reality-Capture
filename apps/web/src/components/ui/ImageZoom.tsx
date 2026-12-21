@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useDialog } from '../../lib/use-dialog';
+import { useDialog } from '../../lib/hooks/use-dialog';
 
 // A full-screen look at one image: centred, fitted to the visible screen
 // (dvh, so phone browser bars don't crop it); click, tap or Escape closes.

@@ -6,6 +6,7 @@ import { RequireCategoryAction } from '../../../common/decorators/require-catego
 import { SiteDrawingPackagesService } from './site-drawing-packages.service';
 import { CreatePackageCategoryDto, SetDrawingPackageDetailsDto, UpdatePackageCategoryDto } from '../dto/package.dto';
 import type { PackageViewFilters } from './package-grouping';
+import { ok } from '../../../common/http/ok-response';
 
 // Package view of the Site Drawing Hub. Own path prefix (not nested under site-drawings/:id) so it can never be
 // mistaken for a drawing id. Reads are ungated like the register; the two writes (name/category) need the same
@@ -36,14 +37,14 @@ export class SiteDrawingPackagesController {
   @Get('categories')
   @ApiOperation({ summary: 'The company\'s package categories' })
   async categories(@CurrentUser() u: AuthenticatedUser, @Param('projectId') _pid: string) {
-    return { data: await this.svc.listCategories(u.companyId), error: null };
+    return ok(await this.svc.listCategories(u.companyId));
   }
 
   @Post('categories')
   @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
   @ApiOperation({ summary: 'Add a package category' })
   async createCategory(@CurrentUser() u: AuthenticatedUser, @Param('projectId') _pid: string, @Body() dto: CreatePackageCategoryDto) {
-    return { data: await this.svc.createCategory(u.companyId, dto.name, dto.groupName), error: null };
+    return ok(await this.svc.createCategory(u.companyId, dto.name, dto.groupName));
   }
 
   @Patch('categories/:categoryId')
@@ -52,7 +53,7 @@ export class SiteDrawingPackagesController {
   async updateCategory(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') _pid: string, @Param('categoryId') categoryId: string, @Body() dto: UpdatePackageCategoryDto,
   ) {
-    return { data: await this.svc.updateCategory(u.companyId, categoryId, dto), error: null };
+    return ok(await this.svc.updateCategory(u.companyId, categoryId, dto));
   }
 
   @Put('by-batch/:batchId')
@@ -61,7 +62,7 @@ export class SiteDrawingPackagesController {
   async setDetails(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('batchId') batchId: string, @Body() dto: SetDrawingPackageDetailsDto,
   ) {
-    return { data: await this.svc.setPackageDetails(u.companyId, pid, u.id, batchId, dto), error: null };
+    return ok(await this.svc.setPackageDetails(u.companyId, pid, u.id, batchId, dto));
   }
 
   @Get(':key/drawings')

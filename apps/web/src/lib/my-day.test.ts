@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildMyDay, buildImportant, buildPlanned } from './my-day';
-import type { RankedItem, UserTask } from './workspace.api';
+import type { RankedItem, UserTask } from './api/workspace.api';
 
 const task = (o: Partial<UserTask>): UserTask => ({
   id: 't', kind: 'task', title: 'T', description: null, notes: null, dueDate: null, dueTime: null, priority: 'medium', status: 'todo',

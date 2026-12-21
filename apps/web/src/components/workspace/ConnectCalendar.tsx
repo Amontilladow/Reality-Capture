@@ -5,8 +5,8 @@ import { Menu, type MenuItem } from '../ui/Menu';
 import {
   listCalendarConnections, getCalendarAuthorizeUrl, disconnectCalendar, connectCaldav,
   CALENDAR_PROVIDER_LABEL, type CalendarProvider,
-} from '../../lib/workspace.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/workspace.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 
 // "+ Connect calendar": optionally link your own Google or Outlook

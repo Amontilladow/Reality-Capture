@@ -1,7 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingImportProcessor } from './site-drawing-import.processor';
+import { SiteDrawingImportProcessor } from './import/site-drawing-import.processor';
 import { claimDrawingNumber } from './drawing-number';
 
 // Real-database regression tests for the Drawing Number business rule

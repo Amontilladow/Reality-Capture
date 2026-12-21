@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AcceptInvitation from './AcceptInvitation';
 
 let position: string | null = 'bim_coordinator';
-vi.mock('../../lib/auth.api', () => ({
+vi.mock('../../lib/api/auth.api', () => ({
   getInvitation: vi.fn(async () => ({ email: 'a@x.co', position })),
   acceptInvitation: vi.fn(),
 }));

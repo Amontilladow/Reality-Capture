@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COMPANY } from './company';
-import { MARKETING_PAGES, SITE_URL } from './pages';
+import { MARKETING_PAGES, SITE_URL } from './page-registry';
 import {
   PRIVATE_PREFIXES,
   PUBLIC_RESOURCES,

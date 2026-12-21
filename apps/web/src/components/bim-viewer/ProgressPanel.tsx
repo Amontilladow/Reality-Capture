@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getLevelProgressSummary, upsertZoneProgress, type BimLevelProgress } from '../../lib/bim.api';
+import { getLevelProgressSummary, upsertZoneProgress, type BimLevelProgress } from '../../lib/api/bim.api';
 import { Listbox } from '../ui/Listbox';
 
 const ZONE_STATUS_OPTIONS: Array<{ value: string; label: string }> = [

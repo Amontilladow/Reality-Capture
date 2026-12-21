@@ -7,7 +7,7 @@ const { fetchRequestPdf, downloadRequestPdf, render2 } = vi.hoisted(() => ({
   downloadRequestPdf: vi.fn(),
   render2: vi.fn(() => ({ promise: Promise.resolve() })),
 }));
-vi.mock('../../lib/requests.api', () => ({ fetchRequestPdf, downloadRequestPdf }));
+vi.mock('../../lib/api/requests.api', () => ({ fetchRequestPdf, downloadRequestPdf }));
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: {},
   getDocument: () => ({ promise: Promise.resolve({ numPages: 2, destroy: vi.fn(), getPage: async () => ({ getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }), render: render2 }) }) }),

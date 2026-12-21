@@ -4,6 +4,7 @@ import { TimelineService } from './timeline.service';
 import { CreateTimelineEntryDto } from './dto/create-entry.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('timeline')
 @ApiBearerAuth()
@@ -14,7 +15,7 @@ export class TimelineController {
   @Post()
   @ApiOperation({ summary: 'Add a timeline entry (links a phase, date, and optional capture to a location)' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateTimelineEntryDto) {
-    return { data: await this.svc.create(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.create(u.companyId, pid, u.id, dto));
   }
 
   @Get()
@@ -27,24 +28,24 @@ export class TimelineController {
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
   ) {
-    return { data: await this.svc.getProjectTimeline(u.companyId, pid, { phase, locationId, dateFrom, dateTo }), error: null };
+    return ok(await this.svc.getProjectTimeline(u.companyId, pid, { phase, locationId, dateFrom, dateTo }));
   }
 
   @Get('phase-overview')
   @ApiOperation({ summary: 'Get phase progression overview for the dashboard' })
   async getPhaseOverview(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getPhaseOverview(u.companyId, pid), error: null };
+    return ok(await this.svc.getPhaseOverview(u.companyId, pid));
   }
 
   @Get('location/:locationId')
   @ApiOperation({ summary: 'Get full capture history for one location across time — the core timeline viewer' })
   async getLocationHistory(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('locationId') lid: string) {
-    return { data: await this.svc.getLocationHistory(u.companyId, pid, lid), error: null };
+    return ok(await this.svc.getLocationHistory(u.companyId, pid, lid));
   }
 
   @Get('compare')
   @ApiOperation({ summary: 'Side-by-side comparison of two captures at the same location' })
   async compare(@CurrentUser() u: AuthenticatedUser, @Query('a') a: string, @Query('b') b: string) {
-    return { data: await this.svc.getComparison(u.companyId, a, b), error: null };
+    return ok(await this.svc.getComparison(u.companyId, a, b));
   }
 }

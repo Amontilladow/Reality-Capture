@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- loosely typed DB rows and service results */
 import postgres from 'postgres';
+import { int8AsNumber } from '../../database/database.module';
 import { DatabaseService } from '../../database/database.service';
 import { RequestsService } from './requests.service';
+import type { CompanyRole } from '@engineeringos/types';
 
 // Requests flow against a REAL Postgres (RLS as app_user): leave and IT chains, HR section, rejection,
 // optional Projects Director, self-approval skipping, tenant isolation and who may act.
@@ -26,7 +28,7 @@ const people: Record<string, { id: string; email: string; role: string }> = {
   admin: { id: 'a0000000-0000-4000-8000-000000000008', email: 'admin@m4.test', role: 'company_admin' },
   eve: { id: 'b0000000-0000-4000-8000-000000000001', email: 'eve@other.test', role: 'company_admin' },
 };
-const actor = (k: string, co = CO_A) => ({ id: people[k].id, email: people[k].email, companyId: co, companyRole: people[k].role, firstName: k, lastName: 'T' });
+const actor = (k: string, co = CO_A) => ({ id: people[k].id, email: people[k].email, companyId: co, companyRole: people[k].role as CompanyRole, firstName: k, lastName: 'T' });
 
 d('Requests flow (real Postgres)', () => {
   let admin: postgres.Sql; let sqlApp: postgres.Sql; let svc: RequestsService; let notify: jest.Mock;
@@ -35,7 +37,7 @@ d('Requests flow (real Postgres)', () => {
   beforeAll(async () => {
     disposable(APP_URL!); disposable(ADMIN_URL!);
     admin = postgres(ADMIN_URL!, { max: 2 });
-    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel });
+    sqlApp = postgres(APP_URL!, { max: 6, transform: postgres.camel, types: { bigint: int8AsNumber } });
     notify = jest.fn().mockResolvedValue({});
     const files = new Map<string, Buffer>();
     const storage = { upload: async (k: string, b: Buffer) => { files.set(k, b); }, download: async (k: string) => files.get(k)! };
@@ -122,7 +124,7 @@ d('Requests flow (real Postgres)', () => {
     // The account appears later: the same email now resolves and the step is actionable from their inbox.
     await admin`INSERT INTO users (id, company_id, email, email_verified, first_name, last_name, company_role, is_active)
                 VALUES ('a0000000-0000-4000-8000-000000000009', ${CO_A}, 'ivy.not.yet@m4mep.test', true, 'Ivy', 'T', 'project_manager', true)`;
-    const ivy = { id: 'a0000000-0000-4000-8000-000000000009', email: 'ivy.not.yet@m4mep.test', companyId: CO_A, companyRole: 'project_manager' };
+    const ivy = { id: 'a0000000-0000-4000-8000-000000000009', email: 'ivy.not.yet@m4mep.test', companyId: CO_A, companyRole: 'project_manager' as const };
     expect(((await svc.inbox(ivy)) as any[]).map((i) => i.id)).toContain(r.id);
     const done: any = await svc.decide(ivy, r.id, r.steps[3].id, 'approve', { fulfilNotes: 'Laptop issued, mailbox created' });
     expect(done.status).toBe('closed');

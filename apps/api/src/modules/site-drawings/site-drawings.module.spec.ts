@@ -1,6 +1,6 @@
 import { SiteDrawingsModule } from './site-drawings.module';
 import { SiteDrawingsController } from './site-drawings.controller';
-import { SiteDrawingImportController } from './site-drawing-import.controller';
+import { SiteDrawingImportController } from './import/site-drawing-import.controller';
 
 // Confirmed by hand against a real failure: GET .../site-drawings/import-batches
 // was 500ing with `invalid input syntax for type uuid: "import-batches"`.

@@ -1,17 +1,26 @@
 """The rule manifest is the single source of truth and must match the PDF tables."""
 from __future__ import annotations
 
+import importlib.util
 import re
 from pathlib import Path
 
 import pytest
 import yaml
 
-from m4adm.matrix import ROOT, render_matrix
 from m4adm.models import Evidence
 from m4adm.rules import Manifest, load_manifest, load_profile, rules_dir
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "m4adm"
+APP_ROOT = Path(__file__).resolve().parents[1]
+SRC = APP_ROOT / "src" / "m4adm"
+
+
+def _render_matrix_module():
+    spec = importlib.util.spec_from_file_location("render_matrix", APP_ROOT / "scripts" / "render_matrix.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_manifest_loads_with_version_and_pdf_hash(manifest):
@@ -120,5 +129,16 @@ def test_manifest_rejects_plot_usage_from_other_pdf(tmp_path):
 
 
 def test_compliance_matrix_is_up_to_date(manifest):
-    path = ROOT / "docs" / "COMPLIANCE_MATRIX.md"
-    assert path.read_text(encoding="utf-8") == render_matrix(manifest), "run `m4adm matrix`"
+    render = _render_matrix_module()
+    path = APP_ROOT / "docs" / "COMPLIANCE_MATRIX.md"
+    assert path.read_text(encoding="utf-8") == render.render_matrix(manifest, APP_ROOT / "tests"), \
+        "run `python scripts/render_matrix.py`"
+    assert render.main(["--check"]) == 0
+
+
+def test_job_categories_default_only_for_single_category_profiles():
+    sdd, bdms = load_profile("sdd_planning"), load_profile("bdms_building")
+    assert bdms.job_categories([]) == ["building"]
+    assert bdms.job_categories(["plot"]) == ["building"]
+    assert sdd.job_categories(["roads"]) == ["roads"]
+    assert sdd.job_categories([]) == []

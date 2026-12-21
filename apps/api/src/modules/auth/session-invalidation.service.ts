@@ -7,7 +7,7 @@ import { REDIS_INVALIDATION_ALERT } from './session-revocation.service';
 
 export type InvalidationReason = 'role_changed' | 'deactivated' | 'approved';
 
-// Security remediation (Phase 2): immediate invalidation of already-issued access tokens.
+// Security remediation: immediate invalidation of already-issued access tokens.
 //
 // A role change used to take effect only when the user's 15-minute access token expired and was
 // refreshed. This service records "tokens issued before <time> are stale" per user in Redis. The

@@ -1156,6 +1156,19 @@ export interface AuthenticatedUser {
   onboardingCompleted?: boolean;
 }
 
+/**
+ * Who is acting, as a service method receives it from a controller: pass the
+ * signed-in user (or this slice of it) as one argument rather than as
+ * separate id, company and role parameters.
+ */
+export type Actor = Pick<AuthenticatedUser, 'id' | 'companyId' | 'companyRole'>;
+
+/** POST /auth/login response body. */
+export interface LoginResult {
+  tokens: AuthTokens;
+  user: AuthenticatedUser;
+}
+
 export interface LoginDto {
   email: string;
   password: string;

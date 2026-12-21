@@ -1,5 +1,5 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import type { Sql, Row, TransactionSql } from 'postgres';
+import type { Sql, TransactionSql } from 'postgres';
 
 @Injectable()
 export class DatabaseService {

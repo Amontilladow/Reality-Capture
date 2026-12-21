@@ -11,7 +11,7 @@ import ezdxf
 import pytest
 
 from m4adm import PROVISIONAL_LABEL
-from m4adm import fixtures as fx
+from m4adm.testing import synthetic as fx
 from m4adm.audit import AuditLog
 from m4adm.io import identify, sha256_file
 from m4adm.jobs import attach_official_qc, export_package, list_jobs, official_qc_status
@@ -195,3 +195,13 @@ def test_newer_dxf_release_is_reported(run, manifest, save):
     doc.dxfversion = "AC1032"
     res = run(save(doc))
     assert any("2012 or earlier" in f["message"] for f in findings(res, "ADM-FMT-001"))
+
+
+def test_write_text_atomic_replaces_whole_file_and_leaves_no_temp(tmp_path):
+    from m4adm.io import write_text_atomic
+
+    target = tmp_path / "saved.json"
+    target.write_text("old", encoding="utf-8")
+    write_text_atomic(target, '{"zone_name": "KHALIFA CITY"}')
+    assert target.read_text(encoding="utf-8") == '{"zone_name": "KHALIFA CITY"}'
+    assert [p.name for p in tmp_path.iterdir()] == ["saved.json"]

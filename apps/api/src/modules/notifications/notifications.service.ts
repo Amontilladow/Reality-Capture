@@ -10,6 +10,7 @@ import { NOTIFICATION_MOBILE_PUSH_JOB_NAME, type NotificationMobilePushJobData }
 import { NOTIFICATION_EMAIL_QUEUE, NOTIFICATION_EMAIL_JOB_NAME, type NotificationEmailJobData } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import type { PaginationQuery } from '@engineeringos/types';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 // Meta's WhatsApp Cloud API wants plain digits with country code, no
 // leading '+', spaces, or punctuation. users.phone is free-text (whatever
@@ -35,7 +36,7 @@ export type NotificationPriority = typeof NOTIFICATION_PRIORITIES[number];
 // from shipping while its category gets sorted out.
 export const NOTIFICATION_CATEGORIES = [
   'drawing', 'issue', 'ncr', 'sor', 'rfi', 'submittal', 'assignment', 'approval', 'deadline', 'announcement',
-  // Phase 4: NotificationEscalationService's own category, for the
+  // NotificationEscalationService's own category, for the
   // unacknowledged-critical-item notification it creates for a manager --
   // never set by any other caller.
   'escalation',
@@ -144,7 +145,7 @@ export class NotificationsService {
     try {
       this.gateway.emitToUser(input.userId, row);
     } catch (err) {
-      this.logger.warn(`Failed to push real-time notification to user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to push real-time notification to user ${input.userId}: ${errorMessage(err)}`);
     }
 
     // Phases 2/3 (email + WhatsApp channels): best-effort, never allowed to
@@ -160,7 +161,7 @@ export class NotificationsService {
     try {
       await this.dispatchChannels(companyId, row.id as string, input.userId, priority, input.actionRequired ?? false, input.category ?? null);
     } catch (err) {
-      this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${errorMessage(err)}`);
     }
 
     // Phone/browser push (Web Push): fire-and-forget so a slow push service
@@ -200,7 +201,7 @@ export class NotificationsService {
         mobileOn ? this.enqueueMobilePush(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(),
       ]);
     } catch (err) {
-      this.logger.warn(`Push notification for user ${input.userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Push notification for user ${input.userId} failed: ${errorMessage(err)}`);
     }
   }
 
@@ -275,7 +276,7 @@ export class NotificationsService {
         `);
         await this.emailQueue.add(NOTIFICATION_EMAIL_JOB_NAME, { companyId, deliveryId: delivery.id as string });
       } catch (err) {
-        this.logger.warn(`Failed to enqueue notification email for user ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Failed to enqueue notification email for user ${userId}: ${errorMessage(err)}`);
       }
     }
 
@@ -297,7 +298,7 @@ export class NotificationsService {
         `);
         await this.whatsappQueue.add(NOTIFICATION_WHATSAPP_JOB_NAME, { companyId, deliveryId: delivery.id as string });
       } catch (err) {
-        this.logger.warn(`Failed to enqueue notification WhatsApp message for user ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Failed to enqueue notification WhatsApp message for user ${userId}: ${errorMessage(err)}`);
       }
     }
   }
@@ -334,7 +335,7 @@ export class NotificationsService {
       try {
         await this.dispatchChannels(companyId, row.id as string, input.userId, priority, false, 'drawing', { skipWhatsApp: true });
       } catch (err) {
-        this.logger.warn(`Failed to dispatch secondary channels for user ${input.userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Failed to dispatch secondary channels for user ${input.userId}: ${errorMessage(err)}`);
       }
       void this.pushToDevices(companyId, row, input, priority);
     }

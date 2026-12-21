@@ -1,6 +1,6 @@
 import { Processor, Process } from '@nestjs/bull';
 import type { Job } from 'bull';
-import { Logger, Optional } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import * as exifr from 'exifr';
 import { DatabaseService } from '../../../database/database.service';
@@ -47,10 +47,7 @@ export class ImageProcessingProcessor {
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
-    // @Optional(): same rationale as issues.service.ts's `risk`/`webhooks`
-    // params; keeps the existing image-processing.processor.spec.ts call
-    // sites (built against the pre-F3 2-arg list) working unchanged.
-    @Optional() private readonly webhooks?: WebhooksService,
+    private readonly webhooks: WebhooksService,
   ) {}
 
   @Process('process-capture')
@@ -60,12 +57,9 @@ export class ImageProcessingProcessor {
 
     try {
       if (captureType === 'video') {
-        // withTenant required: captures carries the tenant_isolation RLS policy. A plain
-        // this.db.query() never sets app.current_company_id, so under any DB role that isn't
-        // the table owner/a superuser this UPDATE silently touches 0 rows.
         await this.db.withTenant(companyId, sql => sql`UPDATE captures SET status = 'ready', processed_at = NOW() WHERE id = ${captureId} AND company_id = ${companyId}`);
         this.logger.log(`Capture ${captureId} marked ready (video -- no thumbnailing).`);
-        void this.webhooks?.emitEvent(companyId, 'capture.uploaded', { captureId, projectId, captureType });
+        void this.webhooks.emitEvent(companyId, 'capture.uploaded', { captureId, projectId, captureType });
         return;
       }
 
@@ -103,9 +97,6 @@ export class ImageProcessingProcessor {
         });
       }
 
-      // withTenant required: capture_renditions carries the tenant_isolation RLS policy. A
-      // plain this.db.query() never sets app.current_company_id, so under any DB role that
-      // isn't the table owner/a superuser this INSERT's implicit WITH CHECK rejects it outright.
       await this.db.withTenant(companyId, async (sql) => {
         for (const r of uploaded) {
           await sql`
@@ -120,7 +111,6 @@ export class ImageProcessingProcessor {
       // present, is more trustworthy than embedded EXIF metadata).
       const gps = await exifr.gps(original).catch(() => null);
 
-      // withTenant required; see capture_renditions INSERT above.
       await this.db.withTenant(companyId, sql => sql`
         UPDATE captures SET
           status = 'ready',
@@ -133,10 +123,9 @@ export class ImageProcessingProcessor {
       `);
 
       this.logger.log(`Capture ${captureId} processed: ${uploaded.length} renditions generated.`);
-      void this.webhooks?.emitEvent(companyId, 'capture.uploaded', { captureId, projectId, captureType });
+      void this.webhooks.emitEvent(companyId, 'capture.uploaded', { captureId, projectId, captureType });
     } catch (error) {
       this.logger.error(`Processing failed for capture ${captureId}`, error);
-      // withTenant required; see capture_renditions INSERT above.
       await this.db.withTenant(companyId, sql => sql`
         UPDATE captures
         SET status = 'failed',

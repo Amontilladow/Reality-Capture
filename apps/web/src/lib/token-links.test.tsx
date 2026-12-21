@@ -3,12 +3,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
-import { http } from './api';
+import { http } from './api/client';
 import { useAuthStore } from '../store/auth.store';
-import { useSessionBootstrap } from './useSessionBootstrap';
-import RfiExternalPage from '../pages/RfiExternalPage';
-import ProgressReportExternalPage from '../pages/ProgressReportExternalPage';
-import DocumentExternalPage from '../pages/DocumentExternalPage';
+import { useSessionBootstrap } from './hooks/use-session-bootstrap';
+import RfiExternalPage from '../pages/external/RfiExternalPage';
+import ProgressReportExternalPage from '../pages/external/ProgressReportExternalPage';
+import DocumentExternalPage from '../pages/external/DocumentExternalPage';
 
 // Regression: the three share-token pages (valid, expired/revoked, invalid
 // token) behave exactly as before, and none of them triggers the silent

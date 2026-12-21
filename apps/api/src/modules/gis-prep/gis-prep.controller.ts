@@ -8,6 +8,7 @@ import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { EngineeringTool, PlatformOwnerGuard } from '../../common/platform-owner/platform-owner.guard';
 import { GisPrepService } from './gis-prep.service';
 import { CreateGisPrepJobDto, GetGisPrepUploadUrlDto, RerunGisPrepJobDto } from './dto/gis-prep.dto';
+import { ok } from '../../common/http/ok-response';
 
 // GIS Preparation: same permission convention as the Drawings modules:
 // reads ungated, mutations gated by the existing 'drawings' category.
@@ -25,26 +26,26 @@ export class GisPrepController {
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Get a presigned URL to upload a DXF/DWG drawing for GIS preparation' })
   async getUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: GetGisPrepUploadUrlDto) {
-    return { data: await this.svc.getUploadUrl(u.companyId, pid, dto.filename, dto.declaredSizeBytes), error: null };
+    return ok(await this.svc.getUploadUrl(u.companyId, pid, dto.filename, dto.declaredSizeBytes));
   }
 
   @Post('jobs')
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Create a GIS preparation job and queue it' })
   async createJob(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateGisPrepJobDto) {
-    return { data: await this.svc.createJob(u.companyId, pid, u.id, dto), error: null };
+    return ok(await this.svc.createJob(u.companyId, pid, u.id, dto));
   }
 
   @Get('jobs')
   @ApiOperation({ summary: 'List recent GIS preparation jobs for this project' })
   async listJobs(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.listJobs(u.companyId, pid), error: null };
+    return ok(await this.svc.listJobs(u.companyId, pid));
   }
 
   @Get('jobs/:jobId')
   @ApiOperation({ summary: 'Get a GIS preparation job with its QC report and download links' })
   async getJob(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('jobId') jobId: string) {
-    return { data: await this.svc.getJob(u.companyId, pid, jobId), error: null };
+    return ok(await this.svc.getJob(u.companyId, pid, jobId));
   }
 
   @Post('jobs/:jobId/rerun')
@@ -53,7 +54,7 @@ export class GisPrepController {
   async rerunJob(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('jobId') jobId: string, @Body() dto: RerunGisPrepJobDto,
   ) {
-    return { data: await this.svc.rerunJob(u.companyId, pid, u.id, jobId, dto.settings), error: null };
+    return ok(await this.svc.rerunJob(u.companyId, pid, u.id, jobId, dto.settings));
   }
 
   // Gated on manage_project_records directly (not RequireCategoryAction,
@@ -64,13 +65,13 @@ export class GisPrepController {
   @ApiOperation({ summary: 'Delete a GIS preparation job and its outputs' })
   async deleteJob(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('jobId') jobId: string) {
     await this.svc.deleteJob(u.companyId, pid, jobId);
-    return { data: { message: 'GIS preparation job deleted.' }, error: null };
+    return ok({ message: 'GIS preparation job deleted.' });
   }
 
   @Post('jobs/bulk-delete')
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Delete multiple GIS preparation jobs at once' })
   async bulkDeleteJobs(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 }

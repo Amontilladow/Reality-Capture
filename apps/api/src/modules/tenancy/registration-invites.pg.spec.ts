@@ -6,6 +6,7 @@
  * Synthetic data only; passwords are random per run and never printed.
  */
 import postgres from 'postgres';
+import { int8AsNumber } from '../../database/database.module';
 import { execFileSync } from 'child_process';
 import { randomBytes, createHash } from 'crypto';
 import { join } from 'path';
@@ -32,7 +33,7 @@ d('invite-only company registration on real PostgreSQL', () => {
   const closed = async (p: Promise<unknown>) => { await expect(p).rejects.toMatchObject({ response: { code: 'REGISTRATION_CLOSED' } }); };
 
   beforeAll(() => {
-    rt = postgres(RT!, { max: 4, onnotice: () => {}, transform: postgres.camel }); adm = postgres(ADM!, { max: 2, onnotice: () => {}, transform: postgres.camel });
+    rt = postgres(RT!, { max: 4, onnotice: () => {}, transform: postgres.camel, types: { bigint: int8AsNumber } }); adm = postgres(ADM!, { max: 2, onnotice: () => {}, transform: postgres.camel });
     db = new DatabaseService(rt as never); svc = new TenancyService(db);
   });
   afterAll(async () => { await rt?.end(); await adm?.end(); });

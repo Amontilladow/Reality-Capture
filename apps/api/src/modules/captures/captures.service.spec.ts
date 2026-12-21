@@ -2,7 +2,7 @@ import { CapturesService } from './captures.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import type { TenancyService } from '../tenancy/tenancy.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { Queue } from 'bull';
 
 // syncFromMobile() is the mobile offline-queue's batch upload endpoint;
@@ -174,7 +174,7 @@ describe('CapturesService.register', () => {
 
     await expect(
       svc.register('company-1', 'project-1', 'user-1', { ...BASE_DTO, originalSizeBytes: 1 }), // client lied
-    ).rejects.toThrow(/exceeds the limit/);
+    ).rejects.toThrow(/exceeds the 20 MB limit for photo_standard\./);
 
     expect(deleteIfExists).toHaveBeenCalledWith(BASE_DTO.storageKey);
     expect(incrementStorage).not.toHaveBeenCalled();

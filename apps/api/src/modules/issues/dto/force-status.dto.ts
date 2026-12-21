@@ -1,10 +1,10 @@
 import { IsIn } from 'class-validator';
+import { ISSUE_STATUSES, type IssueStatus } from '@engineeringos/types';
 
-// All 9 issue_status_enum values: unlike UpdateIssueDto's status field,
-// this path (admin-only, gated by @Roles at the controller) bypasses
-// whatever transition rules a normal status update might someday enforce.
+// Every issue status, pending_verification included: this admin-only path
+// (gated by @Roles at the controller) bypasses the normal transition rules.
+// IssuesService.forceStatus() still refuses to reopen a finished issue.
 export class ForceStatusDto {
-  @IsIn(['open','assigned','in_progress','resolved','under_review','closed','void',
-    'waiting_for_information','reopened'])
-  status: string;
+  @IsIn(ISSUE_STATUSES)
+  status: IssueStatus;
 }

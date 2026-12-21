@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SiteDrawingBulkStatusMode, SiteDrawingBulkStatusResult, SiteDrawingWorkflowStatus } from '@engineeringos/types';
-import { previewBulkStatus, applyBulkStatus } from '../../lib/site-drawing-packages.api';
-import { apiErrorMessage } from '../../lib/api';
+import { previewBulkStatus, applyBulkStatus } from '../../lib/api/site-drawing-packages.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { Modal } from '../ui/Modal';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 

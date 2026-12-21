@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { AiConnectionsService } from './ai-connections.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { CredentialEncryptionService } from '../../common/crypto/credential-encryption.service';
-import type { ProviderFactory } from '../ai/providers/provider.factory';
+import type { ProviderFactory } from '../ai-platform/providers/provider.factory';
 
 function makeService(opts: {
   row?: Record<string, unknown>;

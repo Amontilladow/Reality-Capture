@@ -71,8 +71,8 @@ export interface SignalInputs {
 // differs between the per-project and cross-project callers.
 export function buildSignals(basePath: string, raw: SignalInputs): PrioritySignal[] {
   const signals: PrioritySignal[] = [];
-  // Counts can arrive as strings (Postgres COUNT is a bigint, serialised as
-  // text), which would make "=== 1" false and print "1 issues are open".
+  // Guard: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber), but a string count would make "=== 1" false and print
+  // "1 issues are open", so coerce anyway.
   const input = toNumbers(raw);
 
   if (input.risk) {

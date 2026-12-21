@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { WEB_BASE_URL } from '../lib/config';
 import { isInternalUrl, isSafeRecordPath } from '../lib/push/webGuard';
 import { webUrl } from '../lib/push/pushTarget';
-import type { NotificationsStackParamList } from '../navigation/RootNavigator';
+import type { NotificationsStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<NotificationsStackParamList, 'RecordWeb'>;
 

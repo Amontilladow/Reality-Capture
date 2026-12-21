@@ -16,6 +16,9 @@ describe('register helpers', () => {
   it('turns status labels into short codes', () => {
     expect(shortStatusCode('Code B – Approved with comments')).toBe('B');
     expect(shortStatusCode('Open')).toBe('Open');
+    expect(shortStatusCode('Closed')).toBe('Closed');
+    expect(shortStatusCode('Answered')).toBe('ANS');
+    expect(shortStatusCode('Submitted')).toBe('SUB');
     expect(shortStatusCode('Under review')).toBe('UR');
     expect(shortStatusCode('Revise and resubmit')).toBe('RR');
     expect(shortStatusCode('Pending confirmation')).toBe('PC');

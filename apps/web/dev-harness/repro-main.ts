@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import * as OBC from '@thatopen/components';
 
 const logEl = document.getElementById('log')!;

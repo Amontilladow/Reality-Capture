@@ -16,7 +16,7 @@ const ROUTE_MAP: [RegExp, string, string][] = [
   [/\/captures\/[^/]+$/,       'capture.updated',       'capture'],
   [/\/projects\/[^/]+\/issues$/,    'issue.created',    'issue'],
   [/\/issues\/[^/]+$/,         'issue.updated',         'issue'],
-  // Phase 7: RFI lifecycle was previously uncovered entirely; every RFI
+  // RFI lifecycle was previously uncovered entirely; every RFI
   // create/respond/close fell through to deriveAction()'s generic
   // last-segment fallback, giving unreadable labels (the same gap this
   // file's RBAC-phase comment already called out for a different set of
@@ -216,11 +216,6 @@ export class AuditInterceptor implements NestInterceptor {
     );
   }
 
-  // withTenant required: audit_log carries the tenant_isolation RLS policy. A plain
-  // this.db.query() never sets app.current_company_id, so under any DB role that isn't the
-  // table owner/a superuser the implicit WITH CHECK rejects this insert outright; and since
-  // the caller only logs the failure (never surfaces it), the entire audit trail is silently
-  // dark in production.
   private async writeAuditLog(entry: AuditLogEntry): Promise<void> {
     await this.db.withTenant(entry.companyId, sql => sql`
       INSERT INTO audit_log (

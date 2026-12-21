@@ -55,7 +55,6 @@ export class WebhookDeliveryProcessor {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown delivery error';
-      // withTenant required: webhook_deliveries carries the tenant_isolation RLS policy.
       await this.db.withTenant(companyId, sql => sql`
         UPDATE webhook_deliveries SET
           attempts = attempts + 1, last_attempted_at = NOW(), status = 'failed', last_error = ${message}
@@ -65,7 +64,6 @@ export class WebhookDeliveryProcessor {
       throw error; // Re-throw so Bull retries the job
     }
 
-    // withTenant required; see the UPDATE above.
     await this.db.withTenant(companyId, sql => sql`
       UPDATE webhook_deliveries SET
         attempts = attempts + 1, last_attempted_at = NOW(),

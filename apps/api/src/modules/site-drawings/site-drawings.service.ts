@@ -6,22 +6,23 @@ import { buildSupersededViewingCopy } from './drawing-watermark';
 import { buildStampedDownloadCopy } from './drawing-stamp';
 import JSZip from 'jszip';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
+import { deleteInBackground } from '../../common/storage/delete-in-background';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
-import { siteDrawingOverlay, parseDisciplineFromDrawingNumber } from '@engineeringos/types';
+import { siteDrawingOverlay, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
 import { NotificationsService, type NotificationPriority } from '../notifications/notifications.service';
-import { DrawingEventDispatchTrigger } from '../notifications/drawing-event-dispatch-trigger.service';
+import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
 import { SIGNED_URL_TTL_SECONDS } from '../storage/signed-url-ttl';
 import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
-import { AiClientService } from '../ai-client/ai-client.service';
+import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { isConfirmedCurrent } from './site-drawing-workflow';
 import { buildSiteDrawingRegisterWorkbookBuffer, type SiteDrawingRegisterRow } from './site-drawing-register-xls';
 import { extractDrawingFields, extractDrawingFieldsFromUrl } from './extraction/extract-drawing-fields';
@@ -29,6 +30,13 @@ import type { RegisterSiteDrawingDto } from './dto/register-drawing.dto';
 import type { RegisterSiteDrawingRevisionDto } from './dto/register-revision.dto';
 import type { CompleteOfflinePackageDto } from './dto/offline-package.dto';
 import type { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
+import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { errorMessage } from '../../common/exceptions/error-message';
+
+// A linked source (e.g. SharePoint) that stalls must not hold the request open
+// indefinitely; the caller's catch turns the abort into a 503.
+const SOURCE_FETCH_TIMEOUT_MS = 60_000;
 
 const DRAWING_MAX_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB: larger than the floor-plan drawings cap; real IFC/architectural PDF sets run bigger
 const DRAWING_ALLOWED_EXTENSIONS = new Set(['pdf']);
@@ -44,8 +52,11 @@ export interface SiteDrawingFilters {
   perPage?: number;
 }
 
+export interface BulkFailure { id: string; reason: string }
+
 @Injectable()
 export class SiteDrawingsService {
+  private readonly logger = new Logger(SiteDrawingsService.name);
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
@@ -70,7 +81,7 @@ export class SiteDrawingsService {
   // credentials this environment does not have) ──────────────────────────
 
   async getUploadUrl(companyId: string, projectId: string, filename: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (!DRAWING_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: PDF.`);
@@ -83,16 +94,7 @@ export class SiteDrawingsService {
   private async assertUploadedSizeWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<number> {
     // Ownership first (403, no storage access); see storage-ownership.ts.
     assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['documents']);
-    const actualSizeBytes = await this.storage.getObjectSize(storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded file not found in storage. Complete the upload before registering the drawing.');
-    }
-    if (actualSizeBytes > DRAWING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(storageKey);
-      throw new BadRequestException(
-        `Uploaded file (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${DRAWING_MAX_SIZE_BYTES / 1024 / 1024} MB limit. The upload has been rejected and removed.`,
-      );
-    }
+    const actualSizeBytes = await verifyUploadedSize(this.storage, storageKey, DRAWING_MAX_SIZE_BYTES, { noun: 'file', before: 'registering the drawing' });
     return actualSizeBytes;
   }
 
@@ -106,7 +108,7 @@ export class SiteDrawingsService {
   // nothing could be confidently read; the form just stays blank for manual
   // entry, exactly like today.
   async extractFields(companyId: string, projectId: string, storageKey: string): Promise<ExtractedDrawingFields | null> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     await this.assertUploadedSizeWithinLimit(companyId, projectId, storageKey);
     const buffer = await this.storage.download(storageKey);
     const { fields } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, buffer, storageKey);
@@ -130,7 +132,7 @@ export class SiteDrawingsService {
   // through that source's own adapter instead, the same path
   // getAuthorizedDownloadUrl() already uses for viewing such a revision.
   async reExtractFields(companyId: string, projectId: string, drawingId: string): Promise<ExtractedDrawingFields | null> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const [drawing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`
       SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}
     `);
@@ -156,7 +158,7 @@ export class SiteDrawingsService {
   // resolved against the existing drawing by the central resolver
   // (drawing-identity.ts): new revision, no-op, history, or review conflict.
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
     const contentHash = await this.hashStoredFile(dto.storageKey);
     const result = await this.resolveManual(companyId, projectId, userId, dto.drawingNumber, {
@@ -172,7 +174,7 @@ export class SiteDrawingsService {
   // (same revision = no-op, same label with different content = conflict,
   // older revision never downgrades the current one).
   async addRevision(companyId: string, projectId: string, drawingId: string, userId: string, dto: RegisterSiteDrawingRevisionDto): Promise<SiteDrawingWithCurrentRevision> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
     const contentHash = await this.hashStoredFile(dto.storageKey);
     const [existing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`);
@@ -259,7 +261,7 @@ export class SiteDrawingsService {
   }
 
   async listDrawings(companyId: string, projectId: string, rawFilters: SiteDrawingFilters): Promise<{ data: SiteDrawingWithCurrentRevision[]; total: number }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const filters = this.normalizeFilters(rawFilters);
     const page = Math.max(1, filters.page ?? 1);
     const perPage = Math.min(200, Math.max(1, filters.perPage ?? 50));
@@ -290,7 +292,7 @@ export class SiteDrawingsService {
   // The package view shows the SAME rows the flat register shows, so it loads them through the same query and
   // mapping. Read-only; returns the drawings in the order of `ids` (ids not in this project are dropped).
   async getDrawingsWithCurrentRevision(companyId: string, projectId: string, ids: string[]): Promise<SiteDrawingWithCurrentRevision[]> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     if (ids.length === 0) return [];
     const rows = await this.db.withTenant(companyId, (sql) => this.loadDrawingRows(sql, projectId, ids));
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -320,14 +322,14 @@ export class SiteDrawingsService {
   // dropdowns; never a hardcoded list, since every project's own taxonomy
   // differs.
   async getFilterOptions(companyId: string, projectId: string) {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, sql => sql<{ discipline: string | null; buildingOrZone: string | null; floorOrLevel: string | null; responsibleSubcontractor: string | null }[]>`
       SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
     `).then((rows) => ({
-      disciplines: Array.from(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))).sort(),
-      buildingsOrZones: Array.from(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))).sort(),
-      floorsOrLevels: Array.from(new Set(rows.map(r => r.floorOrLevel).filter((v): v is string => Boolean(v)))).sort(),
-      subcontractors: Array.from(new Set(rows.map(r => r.responsibleSubcontractor).filter((v): v is string => Boolean(v)))).sort(),
+      disciplines: naturalSorted(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))),
+      buildingsOrZones: naturalSorted(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))),
+      floorsOrLevels: naturalSorted(new Set(rows.map(r => r.floorOrLevel).filter((v): v is string => Boolean(v)))),
+      subcontractors: naturalSorted(new Set(rows.map(r => r.responsibleSubcontractor).filter((v): v is string => Boolean(v)))),
     }));
   }
 
@@ -338,7 +340,7 @@ export class SiteDrawingsService {
   // exporting it for a client/consultant needs the whole filtered set,
   // not whatever happened to be on screen.
   async exportRegister(companyId: string, projectId: string, rawFilters: Omit<SiteDrawingFilters, 'page' | 'perPage'>): Promise<{ buffer: Buffer; filename: string }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const filters = this.normalizeFilters(rawFilters);
 
     const [project, rows] = await this.db.withTenant(companyId, async (sql) => {
@@ -380,7 +382,7 @@ export class SiteDrawingsService {
   }
 
   async getDrawing(companyId: string, projectId: string, drawingId: string): Promise<SiteDrawingWithCurrentRevision> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
@@ -405,7 +407,7 @@ export class SiteDrawingsService {
     if (dto.drawingNumber === undefined && dto.drawingTitle === undefined && dto.revisionNumber === undefined && meta.length === 0) {
       throw new BadRequestException('Provide at least one field to update.');
     }
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
@@ -449,7 +451,7 @@ export class SiteDrawingsService {
   // S3 objects behind each revision's storage_key need separate cleanup
   // (an external-provider revision has none, hence deleteIfExists).
   async delete(companyId: string, projectId: string, drawingId: string): Promise<void> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const result = await this.db.withTenant(companyId, async (sql) => {
       const revisions = await sql<{ storageKey: string | null }[]>`
         SELECT storage_key FROM site_drawing_revisions WHERE drawing_id = ${drawingId} AND project_id = ${projectId}
@@ -462,25 +464,34 @@ export class SiteDrawingsService {
     if (result.deleteResult.count === 0) throw new NotFoundException(`Drawing ${drawingId} not found.`);
 
     const keys = result.revisions.map(r => r.storageKey).filter((k): k is string => Boolean(k));
-    Promise.allSettled(keys.map(k => this.storage.deleteIfExists(k))).catch(() => {});
+    void deleteInBackground(keys, k => this.storage.deleteIfExists(k), this.logger);
   }
 
-  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {
+  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number; failures: BulkFailure[] }> {
     let deleted = 0;
-    let failed = 0;
+    const failures: BulkFailure[] = [];
     for (const id of drawingIds) {
       try {
         await this.delete(companyId, projectId, id);
         deleted++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(this.bulkFailure('delete', id, err));
       }
     }
-    return { deleted, failed };
+    return { deleted, failed: failures.length, failures };
+  }
+
+  // One entry per failed id in a bulk operation. A refusal (403/404/400) is
+  // reported with its own message; anything else is a server fault, logged
+  // with its cause and reported generically.
+  private bulkFailure(operation: string, id: string, err: unknown): BulkFailure {
+    if (err instanceof HttpException) return { id, reason: err.message };
+    this.logger.error(`Bulk ${operation} failed for drawing ${id}: ${errorMessage(err)}`);
+    return { id, reason: 'Unexpected error; see server logs.' };
   }
 
   async listRevisions(companyId: string, projectId: string, drawingId: string): Promise<SiteDrawingRevision[]> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       // History of the LOGICAL drawing: the revisions of every legacy row that shares this number are one history.
       const group = await resolveLogicalGroup(sql, projectId, drawingId);
@@ -523,7 +534,7 @@ export class SiteDrawingsService {
   async getAuthorizedDownloadUrl(
     companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view',
   ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const [revision] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRevisionRow[]>`
       SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}
     `);
@@ -570,13 +581,14 @@ export class SiteDrawingsService {
           original = await this.storage.download(revision.storageKey);
         } else {
           const source = await this.getAuthorizedFileFromSource(companyId, projectId, revision);
-          const res = await fetch(source.url);
+          const res = await fetch(source.url, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
           if (!res.ok) throw new Error(`source responded ${res.status}`);
           original = Buffer.from(await res.arrayBuffer());
         }
         const copy = await buildSupersededViewingCopy(original, { drawingNumber: drawing?.drawingNumber ?? '', revisionNumber: revision.revisionNumber });
         await this.storage.upload(copyKey, copy, 'application/pdf');
       } catch (err) {
+        this.logger.warn(`Superseded viewing copy for revision ${revision.id} failed: ${errorMessage(err)}`);
         throw new ServiceUnavailableException('The watermarked view of this superseded revision could not be prepared, so it is not shown. Try again, or open the current revision.');
       }
     }
@@ -630,7 +642,7 @@ export class SiteDrawingsService {
   // checked by the controller. Limits keep one request from exhausting memory: at most BULK_DOWNLOAD_MAX_DRAWINGS
   // drawings and BULK_DOWNLOAD_MAX_BYTES in total; anything left out is listed in NOT_INCLUDED.txt, never silently dropped.
   async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[]): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const unique = Array.from(new Set(ids));
     if (unique.length === 0) throw new BadRequestException('Select at least one drawing.');
     if (unique.length > BULK_DOWNLOAD_MAX_DRAWINGS) throw new BadRequestException(`Select at most ${BULK_DOWNLOAD_MAX_DRAWINGS} drawings per download.`);
@@ -707,7 +719,7 @@ export class SiteDrawingsService {
   // 'approve' category action in the controller, stricter than 'edit') ────
 
   async setWorkflowStatus(companyId: string, projectId: string, drawingId: string, revisionId: string, status: SiteDrawingWorkflowStatus, userId?: string, batchId?: string): Promise<SiteDrawingRevision> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const { revision } = await this.db.withTenant(companyId, async (sql) => {
       const before = await snapshotDrawing(sql, drawingId);
       const [updatedRevision] = await sql<SiteDrawingRevisionRow[]>`
@@ -744,8 +756,8 @@ export class SiteDrawingsService {
   // mirroring bulkDelete()'s own per-item fault isolation.
   async bulkSetWorkflowStatus(
     companyId: string, projectId: string, drawingIds: string[], status: SiteDrawingWorkflowStatus, userId?: string,
-  ): Promise<{ updated: number; failed: number }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+  ): Promise<{ updated: number; failed: number; failures: BulkFailure[] }> {
+    await assertProjectInCompany(this.db, companyId, projectId);
     const rows = await this.db.withTenant(companyId, sql => sql<{ id: string; currentRevisionId: string | null }[]>`
       SELECT id, current_revision_id FROM site_drawings WHERE project_id = ${projectId} AND id = ANY(${drawingIds})
     `);
@@ -755,27 +767,27 @@ export class SiteDrawingsService {
     // (and one grouped in-app item) however many drawings changed, while every drawing keeps its own event.
     const batchId = randomUUID();
     let updated = 0;
-    let failed = 0;
+    const failures: BulkFailure[] = [];
     for (const drawingId of drawingIds) {
       const revisionId = currentRevisionIdByDrawing.get(drawingId);
       if (!revisionId) {
-        failed++;
+        failures.push({ id: drawingId, reason: 'Drawing not found, or it has no current revision.' });
         continue;
       }
       try {
         await this.setWorkflowStatus(companyId, projectId, drawingId, revisionId, status, userId, batchId);
         updated++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(this.bulkFailure('workflow status change', drawingId, err));
       }
     }
     // Everything is committed: now (and only now) let the worker deliver this operation's events as one group.
     await this.afterDrawingChanges(companyId, batchId);
-    return { updated, failed };
+    return { updated, failed: failures.length, failures };
   }
 
   async getSourceHealth(companyId: string, projectId: string): Promise<SiteDrawingSourceHealth> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const [lastLog] = await this.db.withTenant(companyId, sql => sql<{ startedAt: string; finishedAt: string | null; status: string | null }[]>`
       SELECT started_at, finished_at, status FROM site_drawing_sync_log
       WHERE project_id = ${projectId} AND source_provider = 'internal'
@@ -795,7 +807,7 @@ export class SiteDrawingsService {
   // live in the client's own IndexedDB, never in Postgres) ───────────────
 
   async startOfflinePackage(companyId: string, userId: string, projectId: string, revisionId: string): Promise<SiteDrawingOfflinePackage> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       const [revision] = await sql<SiteDrawingRevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}`;
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
@@ -884,7 +896,7 @@ export class SiteDrawingsService {
   // ── Organization mapping (master spec section 4) ────────────────────────
 
   async listOrgMappings(companyId: string, projectId: string): Promise<SiteDrawingOrgMapping[]> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const rows = await this.db.withTenant(companyId, sql => sql<SiteDrawingOrgMappingRow[]>`
       SELECT * FROM site_drawing_org_mappings WHERE project_id = ${projectId} ORDER BY pattern ASC
     `);
@@ -894,7 +906,7 @@ export class SiteDrawingsService {
   async createOrgMapping(
     companyId: string, projectId: string, userId: string, pattern: string, organizationName: string, role: SiteDrawingOrgMappingRole,
   ): Promise<SiteDrawingOrgMapping> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const [row] = await this.db.withTenant(companyId, sql => sql<SiteDrawingOrgMappingRow[]>`
       INSERT INTO site_drawing_org_mappings (company_id, project_id, pattern, organization_name, role, created_by)
       VALUES (${companyId}, ${projectId}, ${pattern}, ${organizationName}, ${role}, ${userId})
@@ -905,7 +917,7 @@ export class SiteDrawingsService {
   }
 
   async deleteOrgMapping(companyId: string, projectId: string, mappingId: string): Promise<void> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     await this.db.withTenant(companyId, sql => sql`
       DELETE FROM site_drawing_org_mappings WHERE id = ${mappingId} AND project_id = ${projectId}
     `);
@@ -919,7 +931,7 @@ export class SiteDrawingsService {
     total: number; currentAuthorized: number; superseded: number; underReview: number;
     newlyReceived: number; requiringAttention: number; recentRevisionActivity: number; pendingReview: number;
   }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null));
       const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
@@ -975,7 +987,7 @@ export class SiteDrawingsService {
   async checkDrawingNumberExists(
     companyId: string, projectId: string, drawingNumber: string, excludeDrawingId?: string,
   ): Promise<{ exists: boolean; existingDrawingId?: string; existingTitle?: string }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const [existing] = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingTitle: string }[]>`
       SELECT id, drawing_title FROM site_drawings
       WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
@@ -984,12 +996,6 @@ export class SiteDrawingsService {
     return existing ? { exists: true, existingDrawingId: existing.id, existingTitle: existing.drawingTitle } : { exists: false };
   }
 
-  private async assertProjectBelongsToCompany(companyId: string, projectId: string): Promise<void> {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
-      SELECT id FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!project) throw new NotFoundException(`Project ${projectId} not found.`);
-  }
 
   // An operational message for ONE person (for example the user who ran an import), not a project broadcast.
   async notifyUser(
@@ -1022,7 +1028,7 @@ export class SiteDrawingsService {
   // NotificationsController's /preferences endpoints.
 
   async isWatchingDrawing(companyId: string, projectId: string, drawingId: string, userId: string): Promise<boolean> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     const [mute] = await this.db.withTenant(companyId, sql => sql`
       SELECT 1 FROM site_drawing_notification_mutes WHERE drawing_id = ${drawingId} AND user_id = ${userId}
     `);
@@ -1030,7 +1036,7 @@ export class SiteDrawingsService {
   }
 
   async setWatchingDrawing(companyId: string, projectId: string, drawingId: string, userId: string, notify: boolean): Promise<{ notifying: boolean }> {
-    await this.assertProjectBelongsToCompany(companyId, projectId);
+    await assertProjectInCompany(this.db, companyId, projectId);
     await this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql`SELECT id FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);

@@ -1,7 +1,8 @@
 import { Controller, Get, Post, Delete, Body, Param, Query, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { QaqcService, type QaqcRecordType } from './qaqc.service';
+import type { QaqcRecordType } from '@engineeringos/types';
+import { QaqcService } from './qaqc.service';
 import { CreateQaqcRecordDto } from './dto/create-qaqc-record.dto';
 import { RespondQaqcRecordDto } from './dto/respond-qaqc-record.dto';
 import { ConfirmQaqcRecordDto } from './dto/confirm-qaqc-record.dto';
@@ -13,6 +14,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireExactRoles } from '../../common/decorators/require-exact-roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { QAQC_ISSUE_OR_RESPOND_ROLES, QAQC_ANY_CONFIRM_ROLES } from '@engineeringos/types';
+import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 // Role lists per §2 of the brief; membership checks (RequireExactRoles),
 // never @Roles()'s weight threshold. See exact-roles.guard.ts's own
@@ -69,7 +72,7 @@ export class QaqcController {
   @RequireExactRoles(...QAQC_OR_CONSTRUCTION_ROLES)
   @ApiOperation({ summary: 'Create a new NCR/SOR (QAQC-in-charge) or WIR/MIR (construction team), or admin' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateQaqcRecordDto) {
-    return { data: await this.svc.create(u.companyId, pid, u.id, u.companyRole, dto), error: null };
+    return ok(await this.svc.create(u.companyId, pid, u.id, u.companyRole, dto));
   }
 
   @Get()
@@ -80,18 +83,18 @@ export class QaqcController {
     @Query() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
-    return { data: result.data, meta: { page: result.page, perPage: result.perPage, total: result.total, totalPages: result.totalPages }, error: null };
+    return paginatedResponse(result);
   }
 
   @Get('summary')
   @ApiOperation({ summary: 'Get NCR/SOR/WIR/MIR count summary' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return { data: await this.svc.getSummary(u.companyId, pid), error: null };
+    return ok(await this.svc.getSummary(u.companyId, pid));
   }
 
   @Get(':id')
   async findOne(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.findOne(u.companyId, pid, id), error: null };
+    return ok(await this.svc.findOne(u.companyId, pid, id));
   }
 
   @Delete(':id')
@@ -99,7 +102,7 @@ export class QaqcController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete an NCR/SOR/WIR/MIR record (admin only)' })
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.delete(u.companyId, pid, id), error: null };
+    return ok(await this.svc.delete(u.companyId, pid, id));
   }
 
   @Post('bulk-delete')
@@ -107,7 +110,7 @@ export class QaqcController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete multiple NCR/SOR/WIR/MIR records at once (admin only)' })
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
-    return { data: await this.svc.bulkDelete(u.companyId, pid, dto.ids), error: null };
+    return ok(await this.svc.bulkDelete(u.companyId, pid, dto.ids));
   }
 
   // Same binary-response StreamableFile + passthrough Response convention
@@ -139,7 +142,7 @@ export class QaqcController {
     @Param('id') id: string,
     @Body() dto: RespondQaqcRecordDto,
   ) {
-    return { data: await this.svc.respond(u.companyId, pid, id, u.id, u.companyRole, dto), error: null };
+    return ok(await this.svc.respond(u.companyId, pid, id, u.id, u.companyRole, dto));
   }
 
   @Post(':id/confirm')
@@ -152,7 +155,7 @@ export class QaqcController {
     @Param('id') id: string,
     @Body() dto: ConfirmQaqcRecordDto,
   ) {
-    return { data: await this.svc.confirm(u.companyId, pid, id, u.id, dto, u.companyRole), error: null };
+    return ok(await this.svc.confirm(u.companyId, pid, id, u.id, dto, u.companyRole));
   }
 
   // ── Generic document attachments ("+Add document") ─────────────────────
@@ -164,7 +167,7 @@ export class QaqcController {
     @Param('projectId') pid: string,
     @Body() dto: QaqcAttachmentUploadUrlDto,
   ) {
-    return { data: await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto), error: null };
+    return ok(await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto));
   }
 
   @Post(':id/attachments')
@@ -176,13 +179,13 @@ export class QaqcController {
     @Param('id') id: string,
     @Body() dto: AddQaqcAttachmentDto,
   ) {
-    return { data: await this.svc.addAttachment(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.addAttachment(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/attachments')
   @ApiOperation({ summary: "List this record's document attachments" })
   async getAttachments(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getAttachments(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getAttachments(u.companyId, pid, id));
   }
 
   @Delete(':id/attachments/:attachmentId')
@@ -194,7 +197,7 @@ export class QaqcController {
     @Param('id') id: string,
     @Param('attachmentId') attachmentId: string,
   ) {
-    return { data: await this.svc.deleteAttachment(u.companyId, pid, id, attachmentId), error: null };
+    return ok(await this.svc.deleteAttachment(u.companyId, pid, id, attachmentId));
   }
 
   // ── Quick photo picker ("+Add photo"): links an already-uploaded
@@ -208,12 +211,12 @@ export class QaqcController {
     @Param('id') id: string,
     @Body() dto: AddQaqcCaptureDto,
   ) {
-    return { data: await this.svc.linkCapture(u.companyId, pid, id, u.id, dto), error: null };
+    return ok(await this.svc.linkCapture(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/captures')
   @ApiOperation({ summary: "List the Capture photos linked to this record" })
   async getCaptures(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return { data: await this.svc.getLinkedCaptures(u.companyId, pid, id), error: null };
+    return ok(await this.svc.getLinkedCaptures(u.companyId, pid, id));
   }
 }

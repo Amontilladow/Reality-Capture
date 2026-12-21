@@ -55,7 +55,7 @@ def test_oversized_upload_rejected_before_subprocess_is_started(client, monkeypa
     assert "1 MB" in res.text
 
 
-def _patch_fake_engine(monkeypatch, job_id: str) -> list[tuple]:
+def _patch_fake_engine(monkeypatch, job_id: str, returncode: int = 0, stderr: bytes = b"") -> list[tuple]:
     """Fakes the `python -m m4adm.package <source> <settings.json> <package>`
     subprocess: writes an (empty but present) zip at the real `package` path
     the router will read back, and returns the same stdout/headers shape the
@@ -63,9 +63,11 @@ def _patch_fake_engine(monkeypatch, job_id: str) -> list[tuple]:
     to test THIS router's upload-boundary behaviour."""
     calls: list[tuple] = []
 
+    exit_code = returncode
+
     class FakeProc:
         pid = 12345
-        returncode = 0
+        returncode = exit_code
 
         def __init__(self, package_path: str):
             self._package_path = package_path
@@ -74,7 +76,7 @@ def _patch_fake_engine(monkeypatch, job_id: str) -> list[tuple]:
             with open(self._package_path, "wb") as fh:
                 fh.write(b"PK\x05\x06" + b"\x00" * 18)  # minimal empty-zip end-of-central-directory record
             body = json.dumps({"job_id": job_id, "status": "Ready for review", "label": "PROVISIONAL"}).encode()
-            return body, b""
+            return (body if exit_code == 0 else b""), stderr
 
         def kill(self):
             pass
@@ -115,3 +117,19 @@ def test_upload_exactly_at_the_limit_is_accepted(client, monkeypatch):
     )
     assert len(calls) == 1
     assert res.status_code == 200
+
+
+@pytest.mark.parametrize("code,stderr,status,text", [
+    (3, b"", 422, "needs more memory"),
+    (2, b"Layer A-WALL is missing.", 422, "Layer A-WALL is missing."),
+    (1, b"Traceback ... KeyError", 500, "GIS preparation failed"),
+])
+def test_engine_exit_codes_map_to_responses(client, monkeypatch, code, stderr, status, text):
+    _patch_fake_engine(monkeypatch, "j1", returncode=code, stderr=stderr)
+    res = client.post(
+        "/prepare",
+        files={"drawing": ("plan.dxf", _dxf_bytes(1024), "application/octet-stream")},
+        data={"settings": "{}"},
+    )
+    assert res.status_code == status
+    assert text in res.text

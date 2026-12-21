@@ -70,3 +70,23 @@ describe('migration 129 (CAD Agent) release control', () => {
     expect(sql).not.toMatch(/\bALTER\s+TABLE\s+(?!cad_|%I)/i);
   });
 });
+
+describe('migration 130 (Workforce Agent enrollment) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '130_workforce_agent_enrollment.sql';
+  it('runs once the ceiling is 130, with 127 and 128 still held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive: only new columns, a new table and its policies', () => {
+    const sql = readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+    expect(sql).not.toMatch(/\bDROP\s+(TABLE|COLUMN)\b/i);
+    expect(sql).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b/i);
+    for (const m of sql.matchAll(/ALTER\s+TABLE\s+(\w+)\s+(\w+(?:\s+\w+)?)/gi)) {
+      expect(['ADD COLUMN', 'ENABLE ROW']).toContain(m[2].toUpperCase());
+    }
+    expect(sql).toMatch(/CREATE POLICY tenant_isolation ON workforce_agent_enrollment_codes/);
+  });
+});

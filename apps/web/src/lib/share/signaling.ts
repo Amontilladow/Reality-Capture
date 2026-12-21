@@ -1,4 +1,4 @@
-import { API_BASE } from '../api';
+import { API_BASE } from '../api/client';
 import { open, seal } from './crypto';
 
 export interface SignalHandlers {

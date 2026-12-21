@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listNotifications, getUnreadCount, markNotificationRead, markAllNotificationsRead,
   lookupIssueProject, markNotificationGroupRead, type Notification,
-} from '../../lib/notifications.api';
+} from '../../lib/api/notifications.api';
 import { subscribeToNotificationSocket, getNotificationSocketSnapshot } from '../../lib/notification-socket';
 import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
@@ -13,21 +13,13 @@ import { createPortal } from 'react-dom';
 import { notificationRoute } from '@engineeringos/types';
 import { groupNotifications, groupTitle } from '../../lib/notification-groups';
 import { playNotificationChime } from '../../lib/notification-sound';
+import { timeAgo } from '../../lib/format';
+import { notificationKeys } from '../../lib/query-keys';
 
 const PRIORITY_DOT: Record<Notification['priority'], string> = {
   critical: 'bg-danger', high: 'bg-warn', normal: 'bg-blueprint',
 };
 
-function timeAgo(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
 
 /** buttonClassName restyles the icon button for where it sits (the sidebar's glass tiles). */
 export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: string }) {
@@ -38,13 +30,13 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
   const navigate = useNavigate();
 
   const unreadQuery = useQuery({
-    queryKey: ['notifications-unread-count'],
+    queryKey: notificationKeys.unreadCount(),
     queryFn: getUnreadCount,
     refetchInterval: 30_000, // safety net; the socket below pushes immediately when connected
   });
 
   const listQuery = useQuery({
-    queryKey: ['notifications-list'],
+    queryKey: notificationKeys.list(),
     queryFn: () => listNotifications({ perPage: 10 }),
     enabled: open,
   });
@@ -58,8 +50,8 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
     if (!socket) return;
     function onNew(n?: { id?: string; priority?: string }) {
       if (n?.id) playNotificationChime(n.id, n.priority);
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     }
     socket.on('notification:new', onNew);
     return () => { socket.off('notification:new', onNew); };
@@ -68,24 +60,24 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
   const markReadMutation = useMutation({
     mutationFn: (id: string) => markNotificationRead(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
 
   const markGroupReadMutation = useMutation({
     mutationFn: (key: string) => markNotificationGroupRead(key),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
 
   const markAllReadMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-list'] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
 

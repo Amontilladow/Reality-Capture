@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // PREVIEW ONLY sample data. Every name, number and date is fictional.
+import { CONVERT_FORMATS, CONVERT_TARGETS } from './converter-fixtures';
 type Fix = [method: string, re: RegExp, fn: (m: RegExpExecArray, params: any) => { data: any; meta?: any }];
 const d = (data: any, meta?: any) => ({ data, meta });
 const page = (items: any[]) => d(items, { total: items.length, page: 1, perPage: 25, totalPages: 1 });
@@ -82,6 +83,9 @@ const rfiDetail = (r: any) => ({ ...r, companyId: 'c-1', question: 'The waterpro
 
 export const FIXTURES: Fix[] = [
   ['POST', /^\/auth\/refresh$/, () => d({ tokens: { accessToken: 'preview', expiresIn: 3600 } })],
+  ['GET', /^\/tools\/convert\/formats$/, () => d({ available: true, formats: CONVERT_FORMATS })],
+  ['GET', /^\/tools\/convert\/targets\/([a-z0-9_]+)$/, (m) => { const byId = (id: string) => CONVERT_FORMATS.find((f: any) => f.id === id) ?? { id, name: id.toUpperCase(), category: 'other', extensions: [id] }; return d({ source: byId(m[1]), targets: (CONVERT_TARGETS[m[1]] ?? []).map(byId) }); }],
+  ['POST', /^\/tools\/convert\/upload-url$/, () => d({ uploadUrl: 'https://storage.preview.invalid/put', storageKey: 'c-1/tool-convert/u-1/demo.dwg' })],
   ['GET', /^\/auth\/me$/, () => d({ id: 'u-1', companyId: 'c-1', companyRole: 'super_admin', firstName: 'Omar', lastName: 'Haddad', pendingApproval: false })],
   ['GET', /^\/(notifications|messages|chat)\/unread-count$/, (m) => d({ count: m[1] === 'notifications' ? 4 : 2 })],
   ['GET', /^\/mail\/status$/, () => d({ enabled: true })],

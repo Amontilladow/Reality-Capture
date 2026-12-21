@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
-import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/site-drawings.api';
+import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/api/site-drawings.api';
 import {
   listSiteDrawingPackages, listPackageDrawings, listPackageCategories, createPackageCategory, setPackageDetails, type PackageFilters,
-} from '../../lib/site-drawing-packages.api';
-import { apiErrorMessage } from '../../lib/api';
+} from '../../lib/api/site-drawing-packages.api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { StatusBadge } from '../ui/Badge';
 import { Listbox } from '../ui/Listbox';
 import { Modal } from '../ui/Modal';

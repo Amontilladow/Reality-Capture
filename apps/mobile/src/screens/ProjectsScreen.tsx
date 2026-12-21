@@ -7,7 +7,7 @@ import { colors } from '../theme/colors';
 import { listProjects } from '../lib/projects.api';
 import { apiErrorMessage } from '../lib/api';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
-import type { ProjectsStackParamList } from '../navigation/RootNavigator';
+import type { ProjectsStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, 'ProjectsList'>;
 

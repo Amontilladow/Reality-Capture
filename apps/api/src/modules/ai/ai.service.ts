@@ -2,16 +2,17 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { DomainGuardService } from './domain-guard.service';
-import { AiUsageService } from './ai-usage.service';
+import { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 import { AiToolsService, type AssistantContext, type ToolResult } from './ai-tools.service';
-import { ProviderFactory } from './providers/provider.factory';
+import { ProviderFactory } from '../ai-platform/providers/provider.factory';
 import { AiConnectionsService } from '../ai-connections/ai-connections.service';
 import { SiteRoleService } from '../../common/authorization/site-role.service';
 import { AI_SYSTEM_PROMPT } from './ai-system-prompt';
 import { ContextMarkupFilter, stripContextMarkup } from './answer-sanitizer';
-import { describeAiProviderError } from './providers/provider-errors';
+import { describeAiProviderError } from '../ai-platform/providers/provider-errors';
 import type { AskAssistantDto } from './dto/ask-assistant.dto';
-import type { AIMessage, AIProvider, ToolDefinition } from './providers/ai-provider.interface';
+import type { AIMessage, AIProvider, ToolDefinition } from '../ai-platform/providers/ai-provider.interface';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 export interface AskAssistantResult {
   answer: string;
@@ -197,7 +198,7 @@ export class AiService {
   // (ProviderFactory) when the user has no connection configured.
   private async resolveProvider(user: AuthenticatedUser): Promise<{ provider: AIProvider; mode: 'realitycapture' | 'byo' }> {
     const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id).catch((err: unknown) => {
-      this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`BYO provider resolution failed, falling back to RealityCapture AI: ${errorMessage(err)}`);
       return null;
     });
     if (byo) return { provider: byo, mode: 'byo' };
@@ -221,14 +222,14 @@ export class AiService {
       const result = await this.providerFactory.getProvider().classifyRequest(question);
       if (result.inDomain || result.reason !== 'classification_unavailable') return result.inDomain;
     } catch (err) {
-      this.logger.warn(`classifyBorderline: platform provider unavailable: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyBorderline: platform provider unavailable: ${errorMessage(err)}`);
     }
     try {
       const byo = await this.aiConnections.getProviderForUser(user.companyId, user.id);
       if (!byo) return false;
       return (await byo.classifyRequest(question)).inDomain;
     } catch (err) {
-      this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`classifyBorderline failed, defaulting to blocked: ${errorMessage(err)}`);
       return false;
     }
   }
@@ -338,9 +339,9 @@ export class AiService {
       this.usage.log({
         companyId: user.companyId, projectId, userId: user.id, userRole: user.companyRole,
         status: 'error', aiMode: mode, latencyMs: Date.now() - startedAt,
-        errorMessage: err instanceof Error ? err.message : String(err),
+        errorMessage: errorMessage(err),
       });
-      this.logger.error(`AI generate() failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`AI generate() failed: ${errorMessage(err)}`);
       const providerName = provider.getModelInfo().provider;
       const info = describeAiProviderError(err, mode, providerName);
       if (mode === 'realitycapture') await this.usage.release(user.id);
@@ -421,7 +422,7 @@ export class AiService {
       const names = Array.from(new Set(result.toolCalls.map((c) => c.name))).filter((name) => KNOWN_TOOL_NAMES.has(name));
       return names.slice(0, 6);
     } catch (err) {
-      this.logger.warn(`selectTools threw, falling back to keyword routing: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`selectTools threw, falling back to keyword routing: ${errorMessage(err)}`);
       return legacyTools;
     }
   }
@@ -459,7 +460,7 @@ export class AiService {
         default: return null;
       }
     } catch (err) {
-      this.logger.warn(`Tool ${name} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Tool ${name} failed: ${errorMessage(err)}`);
       return null;
     }
   }

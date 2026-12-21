@@ -12,8 +12,6 @@ export class BuildingsService {
   ) {}
 
   async createBuilding(companyId: string, projectId: string, userId: string, dto: { name: string; code?: string; description?: string; totalLevels?: number }) {
-    // withTenant required: buildings carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id.
     const [b] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO buildings (company_id, project_id, name, code, description, total_levels)
       VALUES (${companyId}, ${projectId}, ${dto.name}, ${dto.code ?? null}, ${dto.description ?? null}, ${dto.totalLevels ?? null})
@@ -79,15 +77,7 @@ export class BuildingsService {
   }
 
   async updateBuilding(companyId: string, projectId: string, buildingId: string, dto: Partial<{ name: string; code: string; description: string; totalLevels: number; phase: string }>) {
-    // H-1 fix (KNOWN_ISSUES_AND_REMEDIATION.md): this previously scoped only
-    // by company_id; a user authorized for a different project in the
-    // same company (RequireProjectPermission only checks the URL's
-    // :projectId, never that buildingId actually belongs to it) could
-    // rename/re-phase any building by guessing its UUID. buildings has its
-    // own project_id column, so this is a direct WHERE addition.
-    //
-    // withTenant required: buildings carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id.
+    // The building must belong to this project (buildings carries project_id).
     const [b] = await this.db.withTenant(companyId, sql => sql`
       UPDATE buildings SET
         name = COALESCE(${dto.name ?? null}, name),
@@ -102,17 +92,9 @@ export class BuildingsService {
     return b;
   }
 
-  // H-1 fix: buildings is the only table in this hierarchy that carries
-  // project_id directly; levels only has building_id, and locations only
-  // has level_id (building-hierarchy pins) OR drawing_id (floor-plan pins,
-  // see migration 005's comment), neither of which carries project_id
-  // either. These three shared helpers resolve "does this
-  // building/level/location actually belong to this project" by joining
-  // up to buildings.project_id (or, for a location, also trying
-  // drawings.project_id via its drawing_id path), throwing NotFoundException
-  // on a mismatch exactly like issues.service.ts's findOne() does for
-  // issues. Every mutating/reading method below that takes a
-  // building/level/location id now goes through one of these first.
+  // Project ownership for the building hierarchy. Only buildings carries
+  // project_id; a level resolves through its building, and a location through
+  // its level or, for a floor-plan pin, its drawing. A mismatch is a 404.
   private async assertBuildingInProject(companyId: string, projectId: string, buildingId: string): Promise<void> {
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT id FROM buildings WHERE id = ${buildingId} AND project_id = ${projectId} AND company_id = ${companyId}`);
@@ -142,8 +124,6 @@ export class BuildingsService {
 
   async createLevel(companyId: string, projectId: string, buildingId: string, dto: { name: string; elevationM?: number; levelOrder: number }) {
     await this.assertBuildingInProject(companyId, projectId, buildingId);
-    // withTenant required: levels carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id.
     const [l] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO levels (company_id, building_id, name, elevation_m, level_order)
       VALUES (${companyId}, ${buildingId}, ${dto.name}, ${dto.elevationM ?? null}, ${dto.levelOrder})
@@ -152,10 +132,7 @@ export class BuildingsService {
   }
 
   async getLevels(companyId: string, projectId: string, buildingId: string) {
-    // H-1 fix: joined through to buildings.project_id; a building in a
-    // different project (or one that doesn't exist) now correctly yields
-    // an empty list, the same "nothing found" shape this already had for a
-    // bogus buildingId, rather than leaking another project's levels.
+    // Joined to buildings.project_id: another project's building yields an empty list.
     return this.db.withTenant(companyId, sql => sql`
       SELECT lvl.* FROM levels lvl
       JOIN buildings b ON b.id = lvl.building_id
@@ -166,8 +143,6 @@ export class BuildingsService {
   async createLocation(companyId: string, projectId: string, levelId: string, dto: { name: string; description?: string; coordinatesOnPlan?: { x: number; y: number } }) {
     await this.assertLevelInProject(companyId, projectId, levelId);
     const coords = dto.coordinatesOnPlan ? `(${dto.coordinatesOnPlan.x},${dto.coordinatesOnPlan.y})` : null;
-    // withTenant required: locations carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id.
     const [loc] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO locations (company_id, level_id, name, description, coordinates_on_plan)
       VALUES (${companyId}, ${levelId}, ${dto.name}, ${dto.description ?? null}, ${coords}::point)
@@ -176,7 +151,7 @@ export class BuildingsService {
   }
 
   async getLocations(companyId: string, projectId: string, levelId: string) {
-    // H-1 fix: see getLevels()'s identical comment above.
+    // Joined to buildings.project_id, as in getLevels().
     return this.db.withTenant(companyId, sql => sql`
       SELECT loc.*,
         COUNT(DISTINCT c.id) AS capture_count,
@@ -206,19 +181,13 @@ export class BuildingsService {
     // explicitly unlinked from its BIM element (elementId: null), not just
     // linked; the other fields here can only ever be set, never cleared.
     const elementIdProvided = Object.prototype.hasOwnProperty.call(dto, 'elementId');
-    // H-1 follow-up: a non-null elementId was never checked against this
-    // project; a user authorized for Project A could link Project B's
-    // BIM element to a Project A location pin by supplying its id. The
-    // null case (explicit unlink) is left alone; there's nothing to
-    // validate when clearing the link.
+    // A linked BIM element must belong to this project; clearing the link (null) needs no check.
     if (elementIdProvided && dto.elementId != null) {
       const [row] = await this.db.withTenant(companyId, sql => sql`
         SELECT 1 FROM bim_elements WHERE id = ${dto.elementId ?? null} AND project_id = ${projectId} AND company_id = ${companyId}
       `);
       if (!row) throw new NotFoundException('BIM element not found.');
     }
-    // withTenant required: locations carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id.
     const [loc] = await this.db.withTenant(companyId, sql => sql`
       UPDATE locations SET
         name        = COALESCE(${dto.name ?? null}, name),
@@ -237,8 +206,6 @@ export class BuildingsService {
   // photos are often one-of-a-kind; a real delete is never worth the risk.
   async archiveLocation(companyId: string, projectId: string, locationId: string) {
     await this.getLocationInProject(companyId, projectId, locationId);
-    // withTenant required: locations carries the tenant_isolation RLS policy;
-    // a plain this.db.query() never sets app.current_company_id.
     const [loc] = await this.db.withTenant(companyId, sql => sql`
       UPDATE locations SET archived_at = NOW()
       WHERE id = ${locationId} AND company_id = ${companyId} AND archived_at IS NULL
@@ -254,16 +221,9 @@ export class BuildingsService {
   // over issues.location_id's role via its own location_id; the Issue is
   // then deleted so a pin is never linked to both at once.
   async convertPinToSnag(companyId: string, projectId: string, locationId: string, userId: string, userRole: string) {
-    // H-1 fix: projectId was already a parameter here but was never
-    // actually checked against the location; a user authorized for a
-    // different project in the same company could pass another project's
-    // locationId and have its name/description leak into a brand-new snag
-    // item created in THIS project (the issue lookup just below happens to
-    // filter by project_id, so it silently finds no matching issue, but
-    // the location itself was never re-verified).
+    // The location must belong to this project before its details are copied into a snag.
     const loc = await this.getLocationInProject(companyId, projectId, locationId);
 
-    // withTenant required: issues carries the tenant_isolation RLS policy.
     const [issue] = await this.db.withTenant(companyId, sql => sql`
       SELECT id, title, description FROM issues
       WHERE location_id = ${locationId} AND company_id = ${companyId} AND project_id = ${projectId}

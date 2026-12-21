@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { StatusBadge } from '../ui/Badge';
-import { apiErrorMessage } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { confirmDialog } from '../../store/confirm.store';
 import { useAuthStore } from '../../store/auth.store';
 import {
   cancelRequest, decideRequest, downloadRequestPdf, getSignature, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail,
-} from '../../lib/requests.api';
-import type { Loose } from '../../lib/requests.api';
+} from '../../lib/api/requests.api';
+import type { Loose } from '../../lib/api/requests.api';
 import { RequestForm } from './RequestForm';
 import { RequestBrandHeader } from './RequestBrandHeader';
 import { SignatureCard } from './SignatureUpload';

@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
-import { apiErrorMessage } from '../../lib/api';
-import { CONTACT_EMAILS, sendContactRequest, type ContactPrefill } from '../../lib/contact.api';
+import { apiErrorMessage } from '../../lib/api/client';
+import { CONTACT_EMAILS, sendContactRequest, type ContactPrefill } from '../../lib/api/contact.api';
 
 // "Contact us": landing page section (#contact) and the in-app Contact &
 // support page. Submissions go to POST /contact, which emails mail@m4os.com

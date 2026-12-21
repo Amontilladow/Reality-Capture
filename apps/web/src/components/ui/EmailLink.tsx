@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { buildMailtoHref } from '../../lib/email';
+import { buildMailtoHref } from '../../lib/email-address';
 
 // Requirement A: clicking another person's email opens a new composition
 // window addressed to *that* address via a plain mailto: link; the

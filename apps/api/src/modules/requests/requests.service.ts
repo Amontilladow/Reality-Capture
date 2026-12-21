@@ -9,12 +9,15 @@ import {
   ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError, TEAMS,
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
 } from './request-rules';
+import { errorMessage } from '../../common/exceptions/error-message';
+import type { Actor, AuthenticatedUser } from '@engineeringos/types';
 
-type Actor = { id: string; email: string; companyId: string; companyRole: string; firstName?: string; lastName?: string };
+// The shared Actor plus the name and email this module puts on requests it creates.
+type RequestActor = Actor & Partial<Pick<AuthenticatedUser, 'firstName' | 'lastName'>> & { email: string };
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const MAX_SIGNATURE_BYTES = 70 * 1024; // keeps the JSON body under the server's default 100 KB request limit
-const isAdmin = (u: Actor) => u.companyRole === 'super_admin' || u.companyRole === 'company_admin';
+const isAdmin = (u: RequestActor) => u.companyRole === 'super_admin' || u.companyRole === 'company_admin';
 
 // Company requests: leave, IT service and any future type. Every query runs under the caller's company
 // (withTenant + RLS). Who may act is decided here from the request's own steps, never from the client.
@@ -36,7 +39,7 @@ export class RequestsService {
     }
   }
 
-  async listTypes(u: Actor) {
+  async listTypes(u: RequestActor) {
     return this.db.withTenant(u.companyId, async (sql) => {
       await this.ensureDefaults(sql, u.companyId);
       return sql`SELECT id, slug, name, kind, form_code, brand, fields, chain, is_active, sort_order FROM request_types
@@ -63,7 +66,7 @@ export class RequestsService {
     });
   }
 
-  async createType(u: Actor, dto: { name: string; fields: unknown; chain: unknown }) {
+  async createType(u: RequestActor, dto: { name: string; fields: unknown; chain: unknown }) {
     if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can add request types.');
     const name = dto.name?.trim();
     if (!name) throw new BadRequestException('Give the type a name.');
@@ -80,7 +83,7 @@ export class RequestsService {
     });
   }
 
-  async updateType(u: Actor, id: string, dto: { name?: string; isActive?: boolean; fields?: unknown; chain?: unknown }) {
+  async updateType(u: RequestActor, id: string, dto: { name?: string; isActive?: boolean; fields?: unknown; chain?: unknown }) {
     if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can change request types.');
     return this.db.withTenant(u.companyId, async (sql) => {
       const [t] = await sql`SELECT id, kind FROM request_types WHERE id = ${id} AND company_id = ${u.companyId}`;
@@ -103,7 +106,7 @@ export class RequestsService {
 
   // ── Roles and profiles (admin / HR) ──────────────────────────────────────
 
-  async listRoleHolders(u: Actor) {
+  async listRoleHolders(u: RequestActor) {
     this.assertAdmin(u);
     return this.db.withTenant(u.companyId, async (sql) => {
       const holders = await sql`
@@ -113,7 +116,7 @@ export class RequestsService {
     });
   }
 
-  async setRoleHolders(u: Actor, roleKey: string, emails: string[]) {
+  async setRoleHolders(u: RequestActor, roleKey: string, emails: string[]) {
     this.assertAdmin(u);
     if (!COMPANY_ROLES[roleKey]) throw new BadRequestException('Unknown role.');
     const clean = [...new Set((emails ?? []).map((e) => String(e).trim().toLowerCase()))];
@@ -127,7 +130,7 @@ export class RequestsService {
     });
   }
 
-  async setProjectDirectors(u: Actor, projectId: string, userIds: string[]) {
+  async setProjectDirectors(u: RequestActor, projectId: string, userIds: string[]) {
     this.assertAdmin(u);
     const ids = [...new Set(userIds ?? [])];
     if (ids.length > 10) throw new BadRequestException('Up to 10 Projects Directors per project.');
@@ -146,31 +149,31 @@ export class RequestsService {
     });
   }
 
-  async getProjectDirectors(u: Actor, projectId: string) {
+  async getProjectDirectors(u: RequestActor, projectId: string) {
     return this.db.withTenant(u.companyId, (sql) => sql`
       SELECT p.user_id, usr.first_name, usr.last_name FROM request_project_roles p JOIN users usr ON usr.id = p.user_id
       WHERE p.company_id = ${u.companyId} AND p.project_id = ${projectId} AND p.role_key = 'projects_director'`);
   }
 
-  private assertAdmin(u: Actor) {
+  private assertAdmin(u: RequestActor) {
     if (!isAdmin(u)) throw new ForbiddenException('Only an administrator can do this.');
   }
 
-  async myRoles(u: Actor): Promise<string[]> {
+  async myRoles(u: RequestActor): Promise<string[]> {
     return this.db.withTenant(u.companyId, async (sql) => [...(await this.heldRoles(sql, u))]);
   }
 
-  private async heldRoles(sql: TransactionSql, u: Actor): Promise<Set<string>> {
+  private async heldRoles(sql: TransactionSql, u: RequestActor): Promise<Set<string>> {
     const rows = await sql`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${u.email})`;
     return new Set(rows.map((r) => r.roleKey as string));
   }
 
-  private async assertHr(sql: TransactionSql, u: Actor) {
+  private async assertHr(sql: TransactionSql, u: RequestActor) {
     const roles = await this.heldRoles(sql, u);
     if (!isAdmin(u) && !roles.has('hr_admin_manager') && !roles.has('hr_manager')) throw new ForbiddenException('Only HR can do this.');
   }
 
-  async upsertProfile(u: Actor, userId: string, dto: Row) {
+  async upsertProfile(u: RequestActor, userId: string, dto: Row) {
     return this.db.withTenant(u.companyId, async (sql) => {
       await this.assertHr(sql, u);
       const [target] = await sql`SELECT id FROM users WHERE id = ${userId} AND company_id = ${u.companyId}`;
@@ -188,7 +191,7 @@ export class RequestsService {
     });
   }
 
-  async getProfile(u: Actor, userId: string) {
+  async getProfile(u: RequestActor, userId: string) {
     return this.db.withTenant(u.companyId, async (sql) => {
       if (userId !== u.id) await this.assertHr(sql, u);
       const [row] = await sql`SELECT user_id, employee_no, designation, department, trade, to_char(join_date, 'YYYY-MM-DD') AS join_date, mobile
@@ -202,7 +205,7 @@ export class RequestsService {
   // The image is the user's own, stored under a new key on every upload: a request already signed keeps pointing
   // at the image that was on file when it was signed, even after the user replaces theirs.
 
-  async setSignature(u: Actor, dataUrl: string) {
+  async setSignature(u: RequestActor, dataUrl: string) {
     const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl ?? '');
     if (!m) throw new BadRequestException('Upload a PNG or JPEG image.');
     const buf = Buffer.from(m[2], 'base64');
@@ -219,21 +222,21 @@ export class RequestsService {
     return this.getSignature(u);
   }
 
-  async getSignature(u: Actor): Promise<{ dataUrl: string } | null> {
+  async getSignature(u: RequestActor): Promise<{ dataUrl: string } | null> {
     const [row] = await this.db.withTenant(u.companyId, (sql) => sql`SELECT storage_key, content_type FROM user_signatures WHERE user_id = ${u.id}`);
     if (!row) return null;
     const buf = await this.storage.download(row.storageKey as string);
     return { dataUrl: `data:${row.contentType as string};base64,${buf.toString('base64')}` };
   }
 
-  async removeSignature(u: Actor) {
+  async removeSignature(u: RequestActor) {
     await this.db.withTenant(u.companyId, (sql) => sql`DELETE FROM user_signatures WHERE user_id = ${u.id}`);
     return { removed: true };
   }
 
   // ── Submit ───────────────────────────────────────────────────────────────
 
-  async create(u: Actor, dto: { typeSlug: string; projectId?: string | null; data: Row }) {
+  async create(u: RequestActor, dto: { typeSlug: string; projectId?: string | null; data: Row }) {
     const result = await this.db.withTenant(u.companyId, async (sql) => {
       await this.ensureDefaults(sql, u.companyId);
       const [type] = await sql`SELECT id, slug, name, kind, fields, chain FROM request_types WHERE company_id = ${u.companyId} AND slug = ${dto.typeSlug} AND is_active`;
@@ -293,7 +296,7 @@ export class RequestsService {
     }
   }
 
-  private async event(sql: TransactionSql, u: Actor, requestId: string, action: string, detail: Row = {}) {
+  private async event(sql: TransactionSql, u: RequestActor, requestId: string, action: string, detail: Row = {}) {
     await sql`INSERT INTO request_events (company_id, request_id, actor_id, action, detail) VALUES (${u.companyId}, ${requestId}, ${u.id}, ${action}, ${sql.json(detail as never)})`;
   }
 
@@ -302,7 +305,7 @@ export class RequestsService {
    * that belongs to the requester is skipped (and logged). When no step is left the request is finished.
    * Returns the user ids to notify (the step's people, or the requester when the request ended).
    */
-  private async activateNext(sql: TransactionSql, u: Actor, requestId: string, fromSeq: number, projectId: string | null): Promise<{ userIds: string[]; kind: 'action' | 'finished'; emails?: string[] }> {
+  private async activateNext(sql: TransactionSql, u: RequestActor, requestId: string, fromSeq: number, projectId: string | null): Promise<{ userIds: string[]; kind: 'action' | 'finished'; emails?: string[] }> {
     const [req] = await sql`SELECT requester_id FROM requests WHERE id = ${requestId}`;
     const [requester] = await sql`SELECT email FROM users WHERE id = ${req.requesterId}`;
     const requesterRoles = await sql`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${requester.email})`;
@@ -336,7 +339,7 @@ export class RequestsService {
     return rows.map((r) => r.id as string);
   }
 
-  private async send(companyId: string, n: { userIds: string[]; kind: 'action' | 'finished' }, ctx: { id: string; projectId: string | null; typeName: string; requester: Actor; outcome?: string }) {
+  private async send(companyId: string, n: { userIds: string[]; kind: 'action' | 'finished' }, ctx: { id: string; projectId: string | null; typeName: string; requester: RequestActor; outcome?: string }) {
     for (const userId of n.userIds) {
       try {
         await this.notifications.create(companyId, {
@@ -347,14 +350,14 @@ export class RequestsService {
           category: 'deadline', priority: n.kind === 'action' ? 'high' : 'normal', actionRequired: n.kind === 'action',
         });
       } catch (err) {
-        this.logger.warn(`Request notification failed for ${userId}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Request notification failed for ${userId}: ${errorMessage(err)}`);
       }
     }
   }
 
   // ── Read ─────────────────────────────────────────────────────────────────
 
-  async listMine(u: Actor, team?: string) {
+  async listMine(u: RequestActor, team?: string) {
     const t = team && TEAMS[team] ? team : null;
     return this.db.withTenant(u.companyId, (sql) => sql`
       SELECT r.id, r.number, r.status, r.project_id, r.submitted_at, r.closed_at, r.data, t.slug AS type_slug, t.name AS type_name, t.kind AS type_kind,
@@ -365,7 +368,7 @@ export class RequestsService {
       ORDER BY r.submitted_at DESC LIMIT 200`);
   }
 
-  async inbox(u: Actor, team?: string) {
+  async inbox(u: RequestActor, team?: string) {
     const t = team && TEAMS[team] ? team : null;
     return this.db.withTenant(u.companyId, async (sql) => {
       const roles = [...(await this.heldRoles(sql, u))];
@@ -387,7 +390,7 @@ export class RequestsService {
   }
 
   /** Everything the paper form and the screen need. Visible to the requester, the people in the chain, and administrators. */
-  async get(u: Actor, id: string) {
+  async get(u: RequestActor, id: string) {
     return this.db.withTenant(u.companyId, async (sql) => {
       const [r] = await sql`
         SELECT r.id, r.number, r.status, r.project_id, r.requester_id, r.data, r.hr_data, r.fulfil_data, r.submitted_at, r.closed_at,
@@ -417,7 +420,7 @@ export class RequestsService {
 
   // ── Act ──────────────────────────────────────────────────────────────────
 
-  async decide(u: Actor, requestId: string, stepId: string, decision: 'approve' | 'reject', dto: { comment?: string; fulfilNotes?: string }) {
+  async decide(u: RequestActor, requestId: string, stepId: string, decision: 'approve' | 'reject', dto: { comment?: string; fulfilNotes?: string }) {
     const comment = dto.comment?.trim().slice(0, 1000) || null;
     if (decision === 'reject' && !comment) throw new BadRequestException('Give a reason when rejecting.');
     const out = await this.db.withTenant(u.companyId, async (sql) => {
@@ -456,7 +459,7 @@ export class RequestsService {
     return this.get(u, requestId);
   }
 
-  async editData(u: Actor, id: string, data: Row) {
+  async editData(u: RequestActor, id: string, data: Row) {
     await this.db.withTenant(u.companyId, async (sql) => {
       const [r] = await sql`SELECT r.status, r.requester_id, r.data, t.kind, t.fields FROM requests r JOIN request_types t ON t.id = r.type_id
                             WHERE r.id = ${id} AND r.company_id = ${u.companyId} FOR UPDATE OF r`;
@@ -471,7 +474,7 @@ export class RequestsService {
     return this.get(u, id);
   }
 
-  async cancel(u: Actor, id: string) {
+  async cancel(u: RequestActor, id: string) {
     await this.db.withTenant(u.companyId, async (sql) => {
       const [r] = await sql`SELECT status, requester_id FROM requests WHERE id = ${id} AND company_id = ${u.companyId} FOR UPDATE`;
       if (!r || r.requesterId !== u.id) throw new NotFoundException('Request not found');
@@ -483,10 +486,9 @@ export class RequestsService {
     return this.get(u, id);
   }
 
-  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
   /** The printed form, in the official layout, for whoever may see the request. Safe at any stage: it shows a mark until fully approved. */
-  async pdf(u: Actor, id: string): Promise<{ buffer: Buffer; filename: string }> {
-    const r = (await this.get(u, id)) as unknown as Row;
+  async pdf(u: RequestActor, id: string): Promise<{ buffer: Buffer; filename: string }> {
+    const r: Row = await this.get(u, id);
     const fetch = async (key: unknown): Promise<Buffer | null> => {
       if (typeof key !== 'string' || !key) return null;
       try { return await this.storage.download(key); } catch { return null; }
@@ -512,7 +514,8 @@ export class RequestsService {
     return { buffer, filename: `${prefix}-${String(r.number).padStart(4, '0')}.pdf` };
   }
 
-  async updateHrData(u: Actor, id: string, raw: Row) {
+  /** HR's section of the leave form. Editable by HR (and administrators) while the request is not cancelled. */
+  async updateHrData(u: RequestActor, id: string, raw: Row) {
     await this.db.withTenant(u.companyId, async (sql) => {
       await this.assertHr(sql, u);
       const [r] = await sql`SELECT t.kind, r.status FROM requests r JOIN request_types t ON t.id = r.type_id WHERE r.id = ${id} AND r.company_id = ${u.companyId} FOR UPDATE OF r`;

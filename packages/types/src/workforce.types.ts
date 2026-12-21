@@ -63,6 +63,30 @@ export interface Device {
   createdAt: string;
 }
 
+/** One row of GET /workforce/devices (super admin): the PC and the employee it is enrolled for. */
+export interface WorkforceDeviceListItem {
+  id: string;
+  userId: string;
+  userName: string | null;
+  userEmail: string | null;
+  platform: DevicePlatform;
+  hostname: string | null;
+  agentVersion: string | null;
+  osVersion: string | null;
+  enrolledAt: string;
+  lastSeenAt: string | null;
+  isActive: boolean;
+  revokedAt: string | null;
+}
+
+/** POST /workforce/devices/enrollment-codes: shown once to the super admin. */
+export interface WorkforceEnrollmentCode {
+  code: string;
+  expiresAt: string;
+  installerUrl: string;
+  employee: { id: string; name: string };
+}
+
 export interface ApplicationRegistryEntry {
   id: string;
   companyId: string;
@@ -201,6 +225,8 @@ export interface WorkforcePrivacySettings {
   windowTitleEnabled: boolean;
   retentionDays: number;
   selfViewEnabled: boolean;
+  // Minutes between screenshots taken by the Windows Workforce Agent (5 to 240); migration 130.
+  screenshotIntervalMinutes?: number;
   updatedBy?: string;
   updatedAt: string;
   createdAt: string;

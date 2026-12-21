@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getWhatsAppConsent, setWhatsAppConsent } from '../../lib/notifications.api';
+import { getWhatsAppConsent, setWhatsAppConsent } from '../../lib/api/notifications.api';
 
 /**
  * WhatsApp drawing updates: an explicit, revocable opt-in with a country-coded number. It is deliberately

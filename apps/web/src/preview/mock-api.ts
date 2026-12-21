@@ -3,7 +3,7 @@
 // from fixed sample data, so the redesign can be photographed on a static
 // preview site with no backend. All names and numbers are fictional.
 import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
-import { http } from '../lib/api';
+import { http } from '../lib/api/client';
 import { USER_KEY, useAuthStore } from '../store/auth.store';
 import { FIXTURES } from './fixtures';
 
@@ -38,6 +38,13 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   const path = full.replace(/^https?:\/\/[^/]+/, '').replace(/^.*?\/(?:preview-)?api\/v1/, '').split('?')[0];
   if (guest && path === '/auth/refresh') {
     return Promise.reject(Object.assign(new Error('signed out'), { isAxiosError: true, config, response: { status: 401, data: {}, headers: {}, config, statusText: 'Unauthorized' } }));
+  }
+  // The converted file itself (a blob with its name in a header), as the real API answers.
+  if (method === 'POST' && path === '/tools/convert/run') {
+    const body = JSON.parse(String(config.data ?? '{}'));
+    const name = String(body.filename ?? 'file').replace(/\.[^.]*$/, '') + '.' + body.target;
+    await new Promise((r) => setTimeout(r, 1200));
+    return { data: new Blob(['%PDF-1.7 preview sample'], { type: 'application/pdf' }), status: 200, statusText: 'OK', headers: { 'x-convert-filename': encodeURIComponent(name), 'x-convert-files': '1' }, config, request: {} };
   }
   const hit = route(method, path, config.params ?? {});
   let body: any;

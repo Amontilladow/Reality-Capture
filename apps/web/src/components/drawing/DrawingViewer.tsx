@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import type { Pin } from '../../lib/drawings.api';
+import type { Pin } from '../../lib/api/drawings.api';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 

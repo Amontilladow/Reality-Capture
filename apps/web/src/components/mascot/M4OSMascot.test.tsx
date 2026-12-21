@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { M4OSMascot } from './M4OSMascot';
 
-vi.mock('../../lib/api', () => ({ http: { get: vi.fn(async () => ({ data: { data: { total: 0 } } })) } }));
+vi.mock('../../lib/api/client', () => ({ http: { get: vi.fn(async () => ({ data: { data: { total: 0 } } })) } }));
 vi.mock('../../store/auth.store', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { firstName: 'Moe', companyRole: 'project_manager' } }),
 }));

@@ -22,7 +22,7 @@ export class ChatService {
     channelType: ChatChannelType,
     channelId: string,
   ): Promise<boolean> {
-    // Phase 2: project channels follow the owner-approved hybrid policy. The all-projects roles
+    // Project channels follow the owner-approved hybrid policy. The all-projects roles
     // (super_admin, company_admin, chairman, general manager, engineering manager, operations
     // manager) take part in every project of their own company; all other roles need membership
     // or an explicit grant. Previously only super_admin bypassed membership.

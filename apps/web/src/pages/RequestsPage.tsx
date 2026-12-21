@@ -5,7 +5,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Tabs } from '../components/ui/Tabs';
 import { StatusBadge } from '../components/ui/Badge';
 import { useAuthStore } from '../store/auth.store';
-import { getRequestInbox, getRequestMeta, listMyRequests, requestRef, STATUS_LABEL, STATUS_TONE, type RequestSummary, type RequestType } from '../lib/requests.api';
+import { getRequestInbox, getRequestMeta, listMyRequests, requestRef, STATUS_LABEL, STATUS_TONE, type RequestSummary, type RequestType } from '../lib/api/requests.api';
 import { RequestForm } from '../components/requests/RequestForm';
 import { RequestDetailModal } from '../components/requests/RequestDetailModal';
 import { RequestsSettings } from '../components/requests/RequestsSettings';

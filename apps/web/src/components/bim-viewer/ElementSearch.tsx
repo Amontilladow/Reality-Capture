@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { listElements, type BimElementDetail } from '../../lib/bim.api';
+import { listElements, type BimElementDetail } from '../../lib/api/bim.api';
 
 export function ElementSearch({
   projectId,

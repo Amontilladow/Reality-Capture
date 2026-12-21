@@ -6,6 +6,7 @@ import { CheckoutDto } from './dto/checkout.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
+import { ok } from '../../common/http/ok-response';
 
 @ApiTags('subscription')
 @Controller('subscription')
@@ -16,21 +17,21 @@ export class SubscriptionController {
   @Public()
   @ApiOperation({ summary: 'List all public subscription plans' })
   async getPlans() {
-    return { data: await this.sub.getPlans(), error: null };
+    return ok(await this.sub.getPlans());
   }
 
   @Get()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current subscription and usage' })
   async getSubscription(@CurrentUser() u: AuthenticatedUser) {
-    return { data: await this.sub.getSubscription(u.companyId), error: null };
+    return ok(await this.sub.getSubscription(u.companyId));
   }
 
   @Post('checkout')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a Stripe checkout session for plan upgrade' })
   async checkout(@CurrentUser() u: AuthenticatedUser, @Body() dto: CheckoutDto) {
-    return { data: await this.sub.createCheckoutSession(u.companyId, dto.tier, dto.returnUrl), error: null };
+    return ok(await this.sub.createCheckoutSession(u.companyId, dto.tier, dto.returnUrl));
   }
 
   @Post('webhooks/stripe')

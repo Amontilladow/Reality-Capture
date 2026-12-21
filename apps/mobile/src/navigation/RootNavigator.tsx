@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../theme/colors';
 import { useAuthStore } from '../store/auth.store';
+import type { ProjectsStackParamList, HistoryStackParamList, SyncStackParamList, NotificationsStackParamList, ProfileStackParamList } from './types';
 import { usePushStore } from '../store/push.store';
 import { usePushNotifications, usePushTaps } from '../hooks/usePushNotifications';
 import { openTarget } from '../lib/push/openTarget';
@@ -25,39 +26,6 @@ import Viewer360Screen from '../screens/Viewer360Screen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import IssueDetailScreen from '../screens/IssueDetailScreen';
 import RecordWebScreen from '../screens/RecordWebScreen';
-
-export type ProjectsStackParamList = {
-  ProjectsList: undefined;
-  ProjectDetail: { projectId: string; projectName: string };
-  CaptureSession: { projectId: string; projectName: string; locationId?: string; locationLabel?: string };
-  Camera: {
-    projectId: string;
-    captureType: 'photo_360' | 'photo_standard' | 'video';
-    locationId?: string;
-    phase?: string | null;
-    title?: string | null;
-    description?: string | null;
-  };
-  Viewer360: { projectId: string; locationId: string };
-};
-
-export type HistoryStackParamList = {
-  History: undefined;
-};
-
-export type SyncStackParamList = {
-  Sync: undefined;
-};
-
-export type NotificationsStackParamList = {
-  Notifications: undefined;
-  IssueDetail: { projectId: string; issueId: string };
-  RecordWeb: { path: string };
-};
-
-export type ProfileStackParamList = {
-  Profile: undefined;
-};
 
 const ProjectsStack = createNativeStackNavigator<ProjectsStackParamList>();
 const HistoryStack = createNativeStackNavigator<HistoryStackParamList>();

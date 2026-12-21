@@ -32,23 +32,22 @@ import numpy as np
 import pypdfium2 as pdfium
 import pytest
 
-from app.services import drawing_vision
+from app.services import indra_engine
 from app.services.drawing_vision import (
     MAX_GRID_DETECTION_LONG_SIDE_PX,
-    GridRegion,
     RASTERIZE_DPI,
+    GridRegion,
     TextRun,
     detect_title_block_candidates,
     grid_detection_scale,
-    indra_ocr_cropped_image,
-    indra_whole_page_ocr,
     native_text_runs_in_region,
-    ocr_cropped_image,
     pdf_rect_to_pixel_run,
     region_crop_margins_pt,
     render_page_to_grayscale,
     rescale_region,
 )
+from app.services.indra_engine import indra_ocr_cropped_image, indra_whole_page_ocr
+from app.services.tesseract_engine import tesseract_ocr_cropped_image
 
 FIXTURES_DIR = pathlib.Path(__file__).parent / 'fixtures'
 OFFICIAL_SCALE = RASTERIZE_DPI / 72
@@ -259,7 +258,7 @@ class FakeIndraConverter:
 class TestDeepOcrFallbackTier:
     def test_indra_ocr_cropped_image_maps_lines_into_text_runs_at_the_right_offset(self, monkeypatch):
         fake = FakeIndraConverter([FakeIndraLine([10.0, 20.0, 110.0, 40.0], 'S-101', 0.97)])
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: fake)
 
         crop = np.zeros((50, 150), dtype=np.uint8)
         runs = indra_ocr_cropped_image(crop, offset_left=500, offset_top=300)
@@ -270,11 +269,11 @@ class TestDeepOcrFallbackTier:
 
     def test_indra_ocr_cropped_image_drops_blank_lines(self, monkeypatch):
         fake = FakeIndraConverter([FakeIndraLine([0.0, 0.0, 10.0, 10.0], '   ', 0.9)])
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: fake)
         assert indra_ocr_cropped_image(np.zeros((10, 10), np.uint8), 0, 0) == []
 
     def test_indra_ocr_cropped_image_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: None)
         assert indra_ocr_cropped_image(np.zeros((10, 10), np.uint8), 0, 0) == []
 
     def test_indra_whole_page_ocr_averages_confidence_on_a_zero_to_one_scale(self, monkeypatch):
@@ -282,13 +281,13 @@ class TestDeepOcrFallbackTier:
             FakeIndraLine([0.0, 0.0, 10.0, 10.0], 'Drawing No: S-101', 0.9),
             FakeIndraLine([0.0, 20.0, 10.0, 30.0], 'Rev: C', 0.7),
         ])
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: fake)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: fake)
         text, confidence = indra_whole_page_ocr(np.zeros((40, 10), np.uint8))
         assert text == 'Drawing No: S-101\nRev: C'
-        assert confidence == pytest.approx(0.8)  # matches whole_page_ocr()'s own 0-1 contract, not TextRun.conf's 0-100 one
+        assert confidence == pytest.approx(0.8)  # matches tesseract_whole_page_ocr()'s own 0-1 contract, not TextRun.conf's 0-100 one
 
     def test_indra_whole_page_ocr_returns_empty_when_indra_could_not_be_loaded(self, monkeypatch):
-        monkeypatch.setattr(drawing_vision, '_load_indra', lambda: None)
+        monkeypatch.setattr(indra_engine, '_load_indra', lambda: None)
         assert indra_whole_page_ocr(np.zeros((10, 10), np.uint8)) == ('', 0.0)
 
     def test_load_indra_caches_a_failure_and_never_retries_it_within_the_same_process(self, monkeypatch):
@@ -297,8 +296,8 @@ class TestDeepOcrFallbackTier:
         # only ever logged once per process, matching this module's
         # "degrade gracefully, never crash the request" discipline for an
         # optional capability.
-        monkeypatch.setattr(drawing_vision, '_indra_converter', None)
-        monkeypatch.setattr(drawing_vision, '_indra_load_failed', False)
+        monkeypatch.setattr(indra_engine, '_indra_converter', None)
+        monkeypatch.setattr(indra_engine, '_indra_load_failed', False)
         calls = {'n': 0}
 
         def fail_to_import():
@@ -314,8 +313,8 @@ class TestDeepOcrFallbackTier:
             return real_import(name, *args, **kwargs)
 
         monkeypatch.setattr(builtins, '__import__', fake_import)
-        assert drawing_vision._load_indra() is None
-        assert drawing_vision._load_indra() is None
+        assert indra_engine._load_indra() is None
+        assert indra_engine._load_indra() is None
         assert calls['n'] == 1  # the second call hit the cached failure, not a second import attempt
 
 
@@ -416,7 +415,7 @@ class TestEndToEndAgainstRealFixtures:
                 # -- regardless of the overall page's size.
                 full_page_px = round(page_width_pt * OFFICIAL_SCALE) * round(page_height_pt * OFFICIAL_SCALE)
                 assert crop_gray.shape[0] * crop_gray.shape[1] < full_page_px * 0.25
-                runs = ocr_cropped_image(crop_gray, offset_left, offset_top)
+                runs = tesseract_ocr_cropped_image(crop_gray, offset_left, offset_top)
             assert all(r.method == 'ocr' for r in runs)  # no native text anywhere on this page
             texts = [r.text for r in runs]
             for r in texts:
@@ -492,3 +491,27 @@ class TestEndToEndAgainstRealFixtures:
                 matches.append(combined)
         assert len(matches) == 1
         assert 'Rev:' in matches[0] and 'A' in matches[0]
+
+
+class TestWholePageOcrSinglePass:
+    DATA = {
+        'text': ['', 'DRAWING', 'NO.', 'A-101', '', 'REV', 'C', 'SCALE', '1:100'],
+        'conf': ['-1', '90', '80', '70', '-1', '60', '50', '40', '30'],
+        'block_num': [1, 1, 1, 1, 1, 1, 1, 2, 2],
+        'par_num': [1, 1, 1, 1, 1, 1, 1, 1, 1],
+        'line_num': [1, 1, 1, 1, 2, 2, 2, 1, 1],
+    }
+
+    def test_rebuilds_lines_and_blocks_in_reading_order(self):
+        from app.services.tesseract_engine import _text_from_ocr_data
+        assert _text_from_ocr_data(self.DATA) == 'DRAWING NO. A-101\nREV C\n\nSCALE 1:100'
+
+    def test_runs_tesseract_once_and_averages_word_confidence(self, monkeypatch):
+        import app.services.tesseract_engine as dv
+        calls = []
+        monkeypatch.setattr(dv.pytesseract, 'image_to_data', lambda img, output_type: calls.append('data') or self.DATA)
+        monkeypatch.setattr(dv.pytesseract, 'image_to_string', lambda img: calls.append('string') or '')
+        text, confidence = dv.tesseract_whole_page_ocr(np.full((20, 20), 255, np.uint8))
+        assert calls == ['data']
+        assert text.startswith('DRAWING NO. A-101')
+        assert confidence == pytest.approx(0.6)

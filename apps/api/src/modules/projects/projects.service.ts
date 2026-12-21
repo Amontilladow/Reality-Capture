@@ -11,9 +11,10 @@ import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { AddMemberDto } from './dto/add-member.dto';
 import type { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
-import type { PaginationQuery, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
+import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
+import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 
@@ -24,14 +25,14 @@ export class ProjectsService {
     private readonly subscription: SubscriptionService,
     private readonly storage: StorageService,
     @Optional() private readonly projectAccess?: ProjectAccessService,
-    // Phase 2: tells the chat gateway to drop a removed user's live sockets from the project room.
+    // Tells the chat gateway to drop a removed user's live sockets from the project room.
     @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }, restrictToProjectIds?: string[] | null) {
     // Hybrid project-access policy: outside the management team, a user's list
     // is limited to projects they belong to (applied when PROJECT_ACCESS_MODE=enforce).
-    // Phase 2: restrictToProjectIds is an explicit list (an API key's project scope); it takes
+    // RestrictToProjectIds is an explicit list (an API key's project scope); it takes
     // precedence over the user-based filter.
     const visibleIds = restrictToProjectIds ?? (caller && this.projectAccess
       ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
@@ -66,8 +67,8 @@ export class ProjectsService {
     return this.db.paginate(rows, page, perPage);
   }
 
-  async findOne(companyId: string, projectId: string) {
-    const [project] = await this.db.withTenant(companyId, sql => sql`
+  async findOne(companyId: string, projectId: string): Promise<Project> {
+    const [project] = await this.db.withTenant(companyId, sql => sql<Project[]>`
       SELECT p.*,
         COUNT(DISTINCT pm.user_id) AS member_count,
         COUNT(DISTINCT c.id)       AS capture_count,
@@ -85,11 +86,11 @@ export class ProjectsService {
     // Resolve branding storage keys to live presigned read URLs at read
     // time; never persist a URL that can expire, same convention as
     // every other file reference in this codebase.
-    const urls = await this.storage.resolveUrls([project.logoStorageKey as string, project.stampStorageKey as string]);
+    const urls = await this.storage.resolveUrls([project.logoStorageKey, project.stampStorageKey]);
     return {
       ...project,
-      logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey as string) : undefined,
-      stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey as string) : undefined,
+      logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey) : undefined,
+      stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey) : undefined,
     };
   }
 
@@ -99,11 +100,6 @@ export class ProjectsService {
       throw new PaymentRequiredException('projects', limitCheck.reason);
     }
 
-    // withTenant required: projects and project_members both carry the tenant_isolation
-    // RLS policy. A plain this.db.query() never sets app.current_company_id, so under any DB
-    // role that isn't the table owner/a superuser the implicit WITH CHECK (mirroring USING,
-    // since neither table declares a separate one) rejects both inserts outright with
-    // "new row violates row-level security policy".
     return this.db.withTenant(companyId, async (sql) => {
       const [project] = await sql`
         INSERT INTO projects (
@@ -143,7 +139,6 @@ export class ProjectsService {
     if (dto.logoStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.logoStorageKey);
     if (dto.stampStorageKey) await this.assertBrandingImageWithinLimit(companyId, projectId, dto.stampStorageKey);
 
-    // withTenant required; see create() above.
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE projects SET
         name              = COALESCE(${dto.name ?? null}, name),
@@ -203,7 +198,7 @@ export class ProjectsService {
     return { uploadUrl, storageKey: key };
   }
 
-  // ── Project organizations (Phase 4) ─────────────────────────────────────
+  // ── Project organizations ─────────────────────────────────────
   // 5 fixed stakeholder slots per project (client/pmc/ldc/main_contractor/
   // subcontractor); see PROJECT_ORGANIZATION_SLOTS. Rows only exist once
   // someone has configured that slot; unconfigured slots are simply absent
@@ -273,7 +268,7 @@ export class ProjectsService {
     return { uploadUrl, storageKey: key };
   }
 
-  // ── Project organization membership (RBAC Phase 4) ──────────────────────
+  // ── Project organization membership ──────────────────────
   // Which of the project's 5 stakeholder slots an existing project member
   // personally belongs to; distinct from both their own project role
   // (project_members.role, their individual capability on the project) and
@@ -582,16 +577,6 @@ export class ProjectsService {
   private async assertBrandingImageWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<void> {
     // Ownership first (403, no storage access); see storage-ownership.ts.
     assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['branding']);
-    const actualSizeBytes = await this.storage.getObjectSize(storageKey);
-    if (actualSizeBytes === null) {
-      throw new BadRequestException('Uploaded image not found in storage. Complete the upload before saving.');
-    }
-    if (actualSizeBytes > BRANDING_MAX_SIZE_BYTES) {
-      await this.storage.deleteIfExists(storageKey);
-      throw new BadRequestException(
-        `Uploaded image (${(actualSizeBytes / 1024 / 1024).toFixed(1)} MB) exceeds the ${BRANDING_MAX_SIZE_BYTES / 1024 / 1024} MB ` +
-        'limit for a logo/stamp image. The upload has been rejected and removed.',
-      );
-    }
+    await verifyUploadedSize(this.storage, storageKey, BRANDING_MAX_SIZE_BYTES, { noun: 'image', before: 'saving', limitFor: 'a logo/stamp image' });
   }
 }

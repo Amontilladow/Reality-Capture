@@ -10,6 +10,8 @@ import {
   AddLibraryVersionDto, CreateLibraryCategoryDto, LibraryUploadUrlDto, ListLibraryQueryDto,
   RegisterLibraryDocumentDto, UpdateLibraryDocumentDto,
 } from './dto/library.dto';
+import { paginatedResponse } from '../../common/http/paginated-response';
+import { ok } from '../../common/http/ok-response';
 
 // Engineering Library. Team routes are open to authorized project team members (checked in LibraryService and
 // again by tenant RLS). Routes marked @PlatformOwnerOnly() are exclusive to the verified Platform Owner: no
@@ -23,63 +25,63 @@ export class LibraryController {
   constructor(private readonly svc: LibraryService, private readonly owner: PlatformOwnerService) {}
 
   @Get('categories')
-  async categories(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.listCategories(u), error: null }; }
+  async categories(@CurrentUser() u: AuthenticatedUser) { return ok(await this.svc.listCategories(u)); }
 
   @Post('categories') @PlatformOwnerOnly()
   async createCategory(@CurrentUser() u: AuthenticatedUser, @Body() dto: CreateLibraryCategoryDto) {
-    return { data: await this.svc.createCategory(u, dto), error: null };
+    return ok(await this.svc.createCategory(u, dto));
   }
 
   @Get('usage')
-  async usage(@CurrentUser() u: AuthenticatedUser) { return { data: await this.svc.usage(u), error: null }; }
+  async usage(@CurrentUser() u: AuthenticatedUser) { return ok(await this.svc.usage(u)); }
 
   @Post('upload-url') @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Presigned upload to a temporary key; the file becomes a document only after registration' })
   async uploadUrl(@CurrentUser() u: AuthenticatedUser, @Body() dto: LibraryUploadUrlDto) {
-    return { data: await this.svc.getUploadUrl(u, dto), error: null };
+    return ok(await this.svc.getUploadUrl(u, dto));
   }
 
   @Post('documents')
   async register(@CurrentUser() u: AuthenticatedUser, @Body() dto: RegisterLibraryDocumentDto) {
-    return { data: await this.svc.register(u, dto), error: null };
+    return ok(await this.svc.register(u, dto));
   }
 
   @Get('documents')
   async list(@CurrentUser() u: AuthenticatedUser, @Query() q: ListLibraryQueryDto) {
     const r = await this.svc.list(u, q, await this.owner.isPlatformOwner(u));
-    return { data: r.data, meta: { page: r.page, perPage: r.perPage, total: r.total, totalPages: r.totalPages }, error: null };
+    return paginatedResponse(r);
   }
 
   @Get('documents/:id')
-  async get(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.get(u, id), error: null }; }
+  async get(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return ok(await this.svc.get(u, id)); }
 
   @Get('documents/:id/download-url') @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async download(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Query('version') versionRaw?: string) {
     // Parsed by hand: this Nest version's ParseIntPipe rejects an omitted optional value.
     if (versionRaw !== undefined && !/^[1-9][0-9]{0,6}$/.test(versionRaw)) throw new BadRequestException('version must be a positive whole number.');
-    return { data: await this.svc.downloadUrl(u, id, versionRaw === undefined ? undefined : Number(versionRaw)), error: null };
+    return ok(await this.svc.downloadUrl(u, id, versionRaw === undefined ? undefined : Number(versionRaw)));
   }
 
   @Get('documents/:id/history')
-  async history(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.history(u, id), error: null }; }
+  async history(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return ok(await this.svc.history(u, id)); }
 
   // Rename / metadata only. The DTO has no content, key or ownership fields and unknown fields are rejected.
   @Patch('documents/:id')
   async update(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateLibraryDocumentDto) {
-    return { data: await this.svc.updateMetadata(u, id, dto), error: null };
+    return ok(await this.svc.updateMetadata(u, id, dto));
   }
 
   @Post('documents/:id/versions') @PlatformOwnerOnly()
   async addVersion(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AddLibraryVersionDto) {
-    return { data: await this.svc.addVersion(u, id, dto), error: null };
+    return ok(await this.svc.addVersion(u, id, dto));
   }
 
   @Delete('documents/:id') @PlatformOwnerOnly() @HttpCode(200)
-  async remove(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.softDelete(u, id), error: null }; }
+  async remove(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return ok(await this.svc.softDelete(u, id)); }
 
   @Post('documents/:id/restore') @PlatformOwnerOnly() @HttpCode(200)
-  async restore(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.restore(u, id), error: null }; }
+  async restore(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return ok(await this.svc.restore(u, id)); }
 
   @Delete('documents/:id/permanent') @PlatformOwnerOnly() @HttpCode(200)
-  async erase(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.erase(u, id), error: null }; }
+  async erase(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) { return ok(await this.svc.erase(u, id)); }
 }
