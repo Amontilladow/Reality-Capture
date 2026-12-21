@@ -79,6 +79,10 @@ jobs:
           done
           asset=$(curl -s https://www.m4os.com/login | grep -o '/assets/[^"]*\.js' | head -1)
           echo "$asset: $(curl -sI "https://www.m4os.com$asset" | grep -i '^cache-control' | tr -d '\r')"
+          # Pages must always be checked with the server, or users keep an old release.
+          for path in / /login /projects; do
+            curl -sI "https://www.m4os.com$path" | grep -qi '^cache-control: no-cache' || { echo "$path is not served with Cache-Control: no-cache"; exit 1; }
+          done
           if [ -z "$ok" ]; then
             echo "www.m4os.com/version.json does not show commit $GITHUB_SHA after 4 minutes. The web deploy may have failed, or a newer commit is already live."
             exit 1
