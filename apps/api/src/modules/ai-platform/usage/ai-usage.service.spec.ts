@@ -1,5 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
-import type { DatabaseService } from '../../database/database.service';
+import type { DatabaseService } from '../../../database/database.service';
 
 // Spec section 13: a domain-guard-blocked question must never call Redis at
 // all (AiService.ask() returns before checkAndReserve() is reached), so

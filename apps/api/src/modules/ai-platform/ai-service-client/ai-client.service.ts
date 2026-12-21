@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { requestJson } from '../../common/http/request-json';
-import { errorMessage } from '../../common/exceptions/error-message';
+import { requestJson } from '../../../common/http/request-json';
+import { errorMessage } from '../../../common/exceptions/error-message';
 
 export interface IngestCapturePayload {
   id: string;

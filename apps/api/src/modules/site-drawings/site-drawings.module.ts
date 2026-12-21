@@ -18,7 +18,7 @@ import { SiteDrawingPackagesController } from './packages/site-drawing-packages.
 import { SiteDrawingPackagesService } from './packages/site-drawing-packages.service';
 import { SafeBulkStatusController } from './bulk-status/bulk-status.controller';
 import { SafeBulkStatusService } from './bulk-status/bulk-status.service';
-import { AiClientModule } from '../ai-client/ai-client.module';
+import { AiClientModule } from '../ai-platform/ai-service-client/ai-client.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DRAWING_EVENTS_QUEUE } from './notifications/drawing-events.constants';
 import { DrawingChangeNotificationService } from './notifications/drawing-change-notification.service';

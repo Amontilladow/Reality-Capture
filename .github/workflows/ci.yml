@@ -46,8 +46,8 @@ jobs:
         run: pnpm --filter @engineeringos/types build
 
       # Recursive across every workspace package that declares a typecheck
-      # script: packages/types, apps/api, apps/ifc-service, apps/mobile,
-      # apps/agent. apps/web has no standalone typecheck script; its
+      # script: packages/types, apps/api, apps/ifc-service, apps/mobile.
+      # apps/web has no standalone typecheck script; its
       # tsc -b check is folded into the build step below instead.
       # apps/browser-extension and tools/bim-debug have no TypeScript
       # source to typecheck.
@@ -55,8 +55,8 @@ jobs:
         run: pnpm typecheck
 
       # Recursive across every workspace package that declares a test
-      # script: apps/api (Jest), apps/ifc-service (Jest), apps/agent
-      # (node:test via tsx), apps/browser-extension (node:test),
+      # script: apps/api (Jest), apps/ifc-service (Jest),
+      # apps/browser-extension (node:test),
       # tools/bim-debug (Jest; its one spec self-skips without a real
       # customer IFC file at BIM_DEBUG_SOURCE_IFC; see the file's own
       # header comment), apps/web (Vitest) and apps/mobile (node:test via

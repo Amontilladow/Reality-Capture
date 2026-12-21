@@ -3,7 +3,7 @@ import { insertedColumns } from '../../test-utils/sql-columns';
 import { IssuesService } from './issues.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { DatabaseService } from '../../database/database.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { StorageService } from '../storage/storage.service';
 import type { CreateIssueDto } from './dto/create-issue.dto';

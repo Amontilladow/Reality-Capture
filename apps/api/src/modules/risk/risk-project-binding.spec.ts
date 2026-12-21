@@ -6,8 +6,8 @@ import type { DatabaseService } from '../../database/database.service';
 import type { RelationshipExtractionService } from './relationship-extraction.service';
 import type { SignalsService } from './signals.service';
 import type { ScoringService } from './scoring.service';
-import type { AiClientService } from '../ai-client/ai-client.service';
-import type { AiUsageService } from '../ai/ai-usage.service';
+import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
+import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 
 // Project-binding regression tests (F-02 follow-up): an id from another project of the SAME
 // company must not be readable through this project's route or through the AI assistant.

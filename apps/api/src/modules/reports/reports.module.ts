@@ -8,8 +8,8 @@ import { SnaggingModule } from '../snagging/snagging.module';
 import { RfisModule } from '../rfis/rfis.module';
 import { QaqcModule } from '../qaqc/qaqc.module';
 import { RiskModule } from '../risk/risk.module';
-import { AiClientModule } from '../ai-client/ai-client.module';
-import { AiUsageModule } from '../ai/ai-usage.module';
+import { AiClientModule } from '../ai-platform/ai-service-client/ai-client.module';
+import { AiUsageModule } from '../ai-platform/usage/ai-usage.module';
 import { BimModule } from '../bim/bim.module';
 
 @Module({
