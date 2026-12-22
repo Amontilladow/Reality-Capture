@@ -7,7 +7,7 @@ import type { SiteDrawingImportBatch, SiteDrawingReviewQueueItem } from '../../l
 
 vi.mock('../../lib/api/site-drawings.api', () => ({
   listImportBatches: vi.fn(), listReviewQueue: vi.fn(), resolveReview: vi.fn(), confirmRevisionAsNew: vi.fn(),
-  splitRevisionAsNewDrawing: vi.fn(), deleteSiteDrawing: vi.fn(), deleteImportBatch: vi.fn(),
+  splitRevisionAsNewDrawing: vi.fn(), deleteSiteDrawing: vi.fn(), deleteImportBatch: vi.fn(), clearImportActivity: vi.fn(),
 }));
 vi.mock('../../store/confirm.store', () => ({ confirmDialog: vi.fn() }));
 vi.mock('./RevisionConflictsSection', () => ({ RevisionConflictsSection: () => <div>revision conflicts</div> }));
@@ -90,9 +90,10 @@ describe('ImportActivityModal', () => {
     await user.click(screen.getAllByRole('button', { name: /^Delete$/ })[1]);
     await waitFor(() => expect(api.deleteImportBatch).toHaveBeenCalledWith('p1', 'b2'));
     api.deleteImportBatch.mockClear();
+    api.clearImportActivity.mockResolvedValue({ message: 'ok', cleared: 2 } as never);
     await user.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(confirmDialog).toHaveBeenLastCalledWith(expect.stringContaining('Remove all 2 import batches'));
-    await waitFor(() => expect(api.deleteImportBatch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.clearImportActivity).toHaveBeenCalledWith('p1'));
   });
 
   it('shows the review count on the tab and an empty review state', async () => {

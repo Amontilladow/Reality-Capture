@@ -8,7 +8,7 @@ import { Modal } from '../ui/Modal';
 import { StatusBadge } from '../ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import {
-  listImportBatches, listReviewQueue, resolveReview, confirmRevisionAsNew, splitRevisionAsNewDrawing, deleteSiteDrawing, deleteImportBatch,
+  listImportBatches, listReviewQueue, resolveReview, confirmRevisionAsNew, splitRevisionAsNewDrawing, deleteSiteDrawing, deleteImportBatch, clearImportActivity,
   type SiteDrawingImportBatch, type SiteDrawingImportBatchStatus, type SiteDrawingReviewQueueItem,
 } from '../../lib/api/site-drawings.api';
 import {
@@ -101,7 +101,7 @@ function BatchesTab({ projectId, batches, isLoading }: { projectId: string; batc
   // retested repeatedly, deleting dozens of rows one at a time isn't
   // realistic.
   const clearAllMutation = useMutation({
-    mutationFn: () => Promise.all(batches.map((b) => deleteImportBatch(projectId, b.id))),
+    mutationFn: () => clearImportActivity(projectId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site-drawing-import-batches', projectId] });
     },

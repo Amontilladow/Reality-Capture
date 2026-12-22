@@ -9,6 +9,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
+import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
@@ -44,6 +45,7 @@ export class SiteDrawingsController {
     private readonly sync: SiteDrawingSyncService,
     private readonly projectAuth: ProjectAuthorizationService,
     private readonly orgPerm: OrgCategoryPermissionService,
+    private readonly imports: SiteDrawingImportService,
   ) {}
 
   // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
@@ -53,6 +55,26 @@ export class SiteDrawingsController {
     if (canDeleteDrawingByRole(u.companyRole)) return;
     if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
     throw new ForbiddenException({ code: 'INSUFFICIENT_PROJECT_PERMISSION', message: "This project requires the 'manage_project_records' permission." });
+  }
+
+  // Import activity: delete a queued/finished batch's log entry, or clear the whole log. Same people as deleting a
+  // drawing (the Technical Coordinator by company role) plus anyone the project rule already allowed. Only the log is
+  // cleared, never the drawings an import created. (The import controller's own routes stay as they were.)
+  @Delete('import-activity/:batchId')
+  @ApiOperation({ summary: 'Remove one import batch from the import activity log' })
+  async deleteImportActivity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('batchId') batchId: string) {
+    await this.assertCanDeleteDrawings(u, pid);
+    await this.imports.deleteBatch(u.companyId, pid, batchId);
+    return ok({ message: 'Import batch deleted.' });
+  }
+
+  @Delete('import-activity')
+  @ApiOperation({ summary: 'Clear the whole import activity log of a project' })
+  async clearImportActivity(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    await this.assertCanDeleteDrawings(u, pid);
+    const batches = await this.imports.listBatches(u.companyId, pid);
+    for (const b of batches) await this.imports.deleteBatch(u.companyId, pid, b.id);
+    return ok({ message: 'Import activity cleared.', cleared: batches.length });
   }
 
   // Correcting a drawing's register details: the Construction Team, Technical Coordinator and Technical Manager
