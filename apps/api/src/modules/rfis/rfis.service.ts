@@ -19,7 +19,7 @@ import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dt
 import {
   RFI_DISCIPLINE_CODES,
   RFI_TERMINAL_STATUSES, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES,
-  type PaginationQuery, type RfiImpactLevel, type RfiSummary,
+  type PaginationQuery, type RfiImpactLevel, type RfiSummary, type Rfi,
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
@@ -105,7 +105,7 @@ export class RfisService {
     const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact) ?? 'no';
     const timeImpactBool = timeImpactLevel === 'yes';
 
-    const [rfi] = await this.db.withTenant(companyId, sql => sql`
+    const [rfi] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       INSERT INTO rfis (
         company_id, project_id, rfi_number, subject, question,
         priority, discipline, discipline_other, cost_impact, time_impact,
@@ -137,15 +137,15 @@ export class RfisService {
         title: `You were assigned to RFI ${rfiNumber}: ${dto.subject}`,
         resourceType: 'rfi',
         projectId,
-        resourceId: rfi.id as string,
+        resourceId: rfi.id,
         createdBy: userId,
         category: 'rfi',
-        priority: toNotificationPriority(rfi.priority as string | null),
+        priority: toNotificationPriority(rfi.priority),
         actionRequired: true,
       });
     }
 
-    await this.riskSync.recalc(companyId, projectId, 'rfi', rfi.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'rfi', rfi.id);
     return rfi;
   }
 
@@ -210,8 +210,8 @@ export class RfisService {
     return this.db.paginate(rows, page, perPage);
   }
 
-  async findOne(companyId: string, projectId: string, rfiId: string, viewerId?: string) {
-    const [rfi] = await this.db.withTenant(companyId, sql => sql`
+  async findOne(companyId: string, projectId: string, rfiId: string, viewerId?: string): Promise<Rfi> {
+    const [rfi] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       SELECT r.*,
         u_c.first_name || ' ' || u_c.last_name AS created_by_name,
         u_a.first_name || ' ' || u_a.last_name AS assigned_to_name,
@@ -250,7 +250,7 @@ export class RfisService {
     const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact);
     const timeImpactBool = timeImpactLevel === undefined ? undefined : timeImpactLevel === 'yes';
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         subject                  = COALESCE(${dto.subject ?? null}, subject),
         question                 = COALESCE(${dto.question ?? null}, question),
@@ -405,11 +405,11 @@ export class RfisService {
   // establishes that same permission as this app's "edit RFI fields" gate.
   async markDrawingApplied(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    if ((rfi.drawingImpactLevel as string) === 'no') {
+    if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing impact to mark as applied.');
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         drawing_update_applied    = true,
         drawing_update_applied_at = NOW(),
@@ -419,7 +419,7 @@ export class RfisService {
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.drawing_update_applied', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.drawing_update_applied', {
       previousValue: false,
       newValue: true,
     });
@@ -432,11 +432,11 @@ export class RfisService {
   // same permission gate, same 'no'-impact guard.
   async markDrawingNotApplied(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    if ((rfi.drawingImpactLevel as string) === 'no') {
+    if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing impact to mark as not applied.');
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         drawing_update_applied    = false,
         drawing_update_applied_at = NULL,
@@ -446,7 +446,7 @@ export class RfisService {
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.drawing_update_unapplied', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.drawing_update_unapplied', {
       previousValue: true,
       newValue: false,
     });
@@ -460,11 +460,11 @@ export class RfisService {
   // just updated. Same guard, same permission gate, same reasoning.
   async markDrawingSentToSite(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    if ((rfi.drawingImpactLevel as string) === 'no') {
+    if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing/model update to send to the site team.');
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         drawing_update_sent_to_site    = true,
         drawing_update_sent_to_site_at = NOW(),
@@ -474,7 +474,7 @@ export class RfisService {
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.drawing_sent_to_site', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.drawing_sent_to_site', {
       previousValue: false,
       newValue: true,
     });
@@ -485,11 +485,11 @@ export class RfisService {
   // Reverse of markDrawingSentToSite() above, for correcting a mistaken mark.
   async markDrawingNotSentToSite(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    if ((rfi.drawingImpactLevel as string) === 'no') {
+    if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing/model update to mark as not sent.');
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         drawing_update_sent_to_site    = false,
         drawing_update_sent_to_site_at = NULL,
@@ -499,7 +499,7 @@ export class RfisService {
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.drawing_not_sent_to_site', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.drawing_not_sent_to_site', {
       previousValue: true,
       newValue: false,
     });
@@ -520,14 +520,14 @@ export class RfisService {
   // an owner first; never a silent no-op, per the ticket.
   async remindDrawingUpdate(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    if ((rfi.drawingImpactLevel as string) === 'no') {
+    if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing impact -- there is nothing to remind about.');
     }
     if (rfi.drawingUpdateApplied) {
       throw new BadRequestException('The drawing update for this RFI has already been applied.');
     }
 
-    const targetUserId = (rfi.drawingUpdateOwnerId as string | null) ?? (rfi.assignedTo as string | null);
+    const targetUserId = rfi.drawingUpdateOwnerId ?? (rfi.assignedTo);
     if (!targetUserId) {
       throw new BadRequestException('Set a drawing update owner or assignee on this RFI before sending a reminder.');
     }
@@ -535,7 +535,7 @@ export class RfisService {
     await this.notifications.create(companyId, {
       userId: targetUserId,
       type: 'rfi_drawing_update_reminder',
-      title: `Reminder: drawing update needed for RFI ${rfi.rfiNumber as string}: ${rfi.subject as string}`,
+      title: `Reminder: drawing update needed for RFI ${rfi.rfiNumber}: ${rfi.subject}`,
       resourceType: 'rfi',
       projectId,
       resourceId: rfiId,
@@ -702,36 +702,36 @@ export class RfisService {
       }
     }
 
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (oldStatus !== 'draft') {
       throw new BadRequestException(`RFI cannot be submitted from status '${oldStatus}'. Only a 'draft' RFI can be submitted.`);
     }
 
     const seq = await this.nextStampSequence(companyId, projectId, 'query_stamp');
-    const queryStamp = `${rfi.rfiNumber as string}-Q-${String(seq).padStart(3, '0')}`;
+    const queryStamp = `${rfi.rfiNumber}-Q-${String(seq).padStart(3, '0')}`;
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET status = 'submitted', query_stamp = ${queryStamp}, updated_at = NOW()
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.submitted', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.submitted', {
       previousValue: oldStatus,
       newValue: 'submitted',
     });
 
     if (updated.assignedTo && updated.assignedTo !== userId) {
       await this.notifications.create(companyId, {
-        userId: updated.assignedTo as string,
+        userId: updated.assignedTo,
         type: 'rfi_submitted',
-        title: `RFI ${rfi.rfiNumber as string} was submitted: ${rfi.subject as string}`,
+        title: `RFI ${rfi.rfiNumber} was submitted: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
         createdBy: userId,
         category: 'rfi',
-        priority: toNotificationPriority(updated.priority as string | null),
+        priority: toNotificationPriority(updated.priority),
         actionRequired: true,
       });
     }
@@ -744,28 +744,28 @@ export class RfisService {
   // creator bypass, so no additional check here.
   async requestClarification(companyId: string, projectId: string, rfiId: string, userId: string, dto: RequestClarificationDto) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (!RFI_CLARIFICATION_SOURCE_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI cannot move to 'awaiting_clarification' from status '${oldStatus}'.`);
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET status = 'awaiting_clarification', updated_at = NOW()
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
 
     await this.writeRfiAudit(
-      companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.clarification_requested',
+      companyId, projectId, userId, rfiId, rfi.subject, 'rfi.clarification_requested',
       { previousValue: oldStatus, newValue: 'awaiting_clarification' },
       { reasonText: dto.reason },
     );
 
     if (rfi.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: rfi.createdBy as string,
+        userId: rfi.createdBy,
         type: 'rfi_clarification_requested',
-        title: `Clarification requested on RFI ${rfi.rfiNumber as string}: ${rfi.subject as string}`,
+        title: `Clarification requested on RFI ${rfi.rfiNumber}: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
@@ -786,15 +786,15 @@ export class RfisService {
   // externalActor so the audit row attributes correctly.
   async respond(companyId: string, projectId: string, rfiId: string, userId: string, dto: RespondToRfiDto, externalActor?: ExternalActorAttribution) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (!RFI_RESPOND_SOURCE_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI cannot move to 'responded' from status '${oldStatus}'.`);
     }
 
     const seq = await this.nextStampSequence(companyId, projectId, 'answer_stamp');
-    const answerStamp = `${rfi.rfiNumber as string}-A-${String(seq).padStart(3, '0')}`;
+    const answerStamp = `${rfi.rfiNumber}-A-${String(seq).padStart(3, '0')}`;
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         answer       = ${dto.answer},
         answered_at  = NOW(),
@@ -812,26 +812,26 @@ export class RfisService {
     // rfi_external_access link) is attached to the response event only,
     // not the stamp-generation one; the stamp is a system-computed
     // side effect of the response, not a second action someone "did".
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.response_submitted', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.response_submitted', {
       previousValue: oldStatus,
       newValue: 'responded',
     }, externalActor ? { externalActor } : null);
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.answer_stamp_generated', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.answer_stamp_generated', {
       previousValue: null,
       newValue: answerStamp,
     });
 
     if (rfi.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: rfi.createdBy as string,
+        userId: rfi.createdBy,
         type: 'rfi_responded',
-        title: `RFI ${rfi.rfiNumber as string} was answered: ${rfi.subject as string}`,
+        title: `RFI ${rfi.rfiNumber} was answered: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
         createdBy: userId,
         category: 'rfi',
-        priority: toNotificationPriority(updated.priority as string | null),
+        priority: toNotificationPriority(updated.priority),
         actionRequired: true,
       });
     }
@@ -849,27 +849,27 @@ export class RfisService {
   // machine.
   async submitForReview(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (!RFI_REVIEW_SOURCE_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI cannot move to 'under_review' from status '${oldStatus}'.`);
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET status = 'under_review', updated_at = NOW()
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.review_submitted', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.review_submitted', {
       previousValue: oldStatus,
       newValue: 'under_review',
     });
 
     if (rfi.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: rfi.createdBy as string,
+        userId: rfi.createdBy,
         type: 'rfi_review_submitted',
-        title: `RFI ${rfi.rfiNumber as string} sent for review: ${rfi.subject as string}`,
+        title: `RFI ${rfi.rfiNumber} sent for review: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
@@ -898,7 +898,7 @@ export class RfisService {
   // passing externalActor so the audit row attributes correctly.
   async decideReview(companyId: string, projectId: string, rfiId: string, userId: string, dto: DecideReviewDto, externalActor?: ExternalActorAttribution) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (oldStatus !== 'under_review') {
       throw new BadRequestException(`RFI cannot be reviewed from status '${oldStatus}'. Only an 'under_review' RFI can be approved or rejected.`);
     }
@@ -922,7 +922,7 @@ export class RfisService {
     // so it needs the identical treatment for the summary line (§4) to hold
     // regardless of which door was used. Only written when actually
     // closing; a rejection leaves these columns untouched.
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         status                       = ${newStatus},
         closed_at                    = CASE WHEN ${isClosing} THEN NOW() ELSE closed_at END,
@@ -935,7 +935,7 @@ export class RfisService {
     `);
 
     await this.writeRfiAudit(
-      companyId, projectId, userId, rfiId, rfi.subject as string,
+      companyId, projectId, userId, rfiId, rfi.subject,
       dto.decision === 'approved' ? 'rfi.review_approved' : 'rfi.review_rejected',
       { previousValue: oldStatus, newValue: newStatus },
       metadata,
@@ -943,11 +943,11 @@ export class RfisService {
 
     if (rfi.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: rfi.createdBy as string,
+        userId: rfi.createdBy,
         type: dto.decision === 'approved' ? 'rfi_review_approved' : 'rfi_review_rejected',
         title: dto.decision === 'approved'
-          ? `RFI ${rfi.rfiNumber as string} approved and closed: ${rfi.subject as string}`
-          : `RFI ${rfi.rfiNumber as string} review rejected, needs clarification: ${rfi.subject as string}`,
+          ? `RFI ${rfi.rfiNumber} approved and closed: ${rfi.subject}`
+          : `RFI ${rfi.rfiNumber} review rejected, needs clarification: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
@@ -986,12 +986,12 @@ export class RfisService {
   // is actually open again.
   async close(companyId: string, projectId: string, rfiId: string, userId: string, organizationSlot?: string, externalActor?: ExternalActorAttribution) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (RFI_TERMINAL_STATUSES.has(oldStatus)) {
       throw new BadRequestException(`RFI is already in a terminal status ('${oldStatus}') and cannot be closed again.`);
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET
         status                       = 'closed',
         closed_at                    = NOW(),
@@ -1003,16 +1003,16 @@ export class RfisService {
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.closed', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.closed', {
       previousValue: oldStatus,
       newValue: 'closed',
     });
 
     if (rfi.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: rfi.createdBy as string,
+        userId: rfi.createdBy,
         type: 'rfi_closed',
-        title: `RFI ${rfi.rfiNumber as string} was closed: ${rfi.subject as string}`,
+        title: `RFI ${rfi.rfiNumber} was closed: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
@@ -1033,27 +1033,27 @@ export class RfisService {
   // with @RequireProjectPermission('manage_rfis').
   async reopen(companyId: string, projectId: string, rfiId: string, userId: string) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status as string;
+    const oldStatus = rfi.status;
     if (oldStatus !== 'closed') {
       throw new BadRequestException(`Only a 'closed' RFI can be reopened (current status: '${oldStatus}').`);
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfis SET status = 'responded', updated_at = NOW()
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
     `);
 
-    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.reopened', {
+    await this.writeRfiAudit(companyId, projectId, userId, rfiId, rfi.subject, 'rfi.reopened', {
       previousValue: oldStatus,
       newValue: 'responded',
     });
 
     if (rfi.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: rfi.createdBy as string,
+        userId: rfi.createdBy,
         type: 'rfi_reopened',
-        title: `RFI ${rfi.rfiNumber as string} was reopened: ${rfi.subject as string}`,
+        title: `RFI ${rfi.rfiNumber} was reopened: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
@@ -1083,7 +1083,7 @@ export class RfisService {
     `);
 
     await this.writeRfiAudit(
-      companyId, projectId, userId, rfiId, rfi.subject as string, 'rfi.comment_added',
+      companyId, projectId, userId, rfiId, rfi.subject, 'rfi.comment_added',
       { previousValue: null, newValue: dto.body },
       externalActor ? { commentId: comment.id, externalActor } : { commentId: comment.id },
     );
@@ -1091,14 +1091,14 @@ export class RfisService {
     // Notify created_by + assigned_to, deduped; same person (and never
     // the commenter themself) only gets notified once.
     const recipients = new Set<string>();
-    if (rfi.createdBy && rfi.createdBy !== userId) recipients.add(rfi.createdBy as string);
-    if (rfi.assignedTo && rfi.assignedTo !== userId) recipients.add(rfi.assignedTo as string);
+    if (rfi.createdBy && rfi.createdBy !== userId) recipients.add(rfi.createdBy);
+    if (rfi.assignedTo && rfi.assignedTo !== userId) recipients.add(rfi.assignedTo);
 
     for (const recipientId of recipients) {
       await this.notifications.create(companyId, {
         userId: recipientId,
         type: 'rfi_comment_added',
-        title: `New comment on RFI ${rfi.rfiNumber as string}: ${rfi.subject as string}`,
+        title: `New comment on RFI ${rfi.rfiNumber}: ${rfi.subject}`,
         resourceType: 'rfi',
         projectId,
         resourceId: rfiId,
@@ -1145,8 +1145,8 @@ export class RfisService {
   // doesn't silently erase its sharing record.
   async upsertNoticeLetter(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpsertRfiNoticeLetterDto) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const costImpactLevel = (rfi.costImpactLevel as string | null | undefined) ?? 'no';
-    const timeImpactLevel = (rfi.timeImpactLevel as string | null | undefined) ?? 'no';
+    const costImpactLevel = rfi.costImpactLevel ?? 'no';
+    const timeImpactLevel = rfi.timeImpactLevel ?? 'no';
     if (costImpactLevel === 'no' && timeImpactLevel === 'no') {
       throw new BadRequestException('Only RFIs with a cost or time impact can have a notice letter.');
     }
@@ -1178,7 +1178,7 @@ export class RfisService {
     if (!letter) throw new NotFoundException(`No notice letter exists yet for RFI ${rfiId}.`);
 
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const subject = `Notice: RFI ${(rfi.rfiNumber as string) ?? rfi.id} — ${rfi.subject as string}`;
+    const subject = `Notice: RFI ${rfi.rfiNumber ?? rfi.id} — ${rfi.subject}`;
 
     await this.messaging.create(companyId, userId, {
       subject,
@@ -1187,7 +1187,7 @@ export class RfisService {
       projectId,
     });
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
       UPDATE rfi_notice_letters
       SET status = 'shared', shared_at = NOW(), shared_by = ${userId}
       WHERE id = ${letter.id}

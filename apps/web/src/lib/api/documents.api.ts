@@ -1,9 +1,9 @@
-import type { Document, DocType, DocSource, PaginationQuery } from '@engineeringos/types';
+import type { Document, DocumentListItem, DocType, DocSource, PaginationQuery } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './client';
 import { contentTypeOf, presignedUpload } from './storage-upload';
 
 export function listDocuments(projectId: string, query?: PaginationQuery & { docType?: string; discipline?: string }) {
-  return apiGetWithMeta<Document[]>(`/projects/${projectId}/documents`, { params: query });
+  return apiGetWithMeta<DocumentListItem[]>(`/projects/${projectId}/documents`, { params: query });
 }
 
 export function getDocument(projectId: string, documentId: string) {

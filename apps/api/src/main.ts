@@ -22,8 +22,8 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT', 3000);
-  const nodeEnv = configService.get<string>('NODE_ENV', 'development');
+  const port = configService.getOrThrow<number>('app.port');
+  const nodeEnv = configService.getOrThrow<string>('app.nodeEnv');
 
   // ── Global prefix ────────────────────────────────────────────────────────
   app.setGlobalPrefix(API_PREFIX);

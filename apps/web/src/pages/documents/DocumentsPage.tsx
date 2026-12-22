@@ -153,7 +153,7 @@ export default function DocumentsPage() {
                     <td className="px-4 py-2">
                       <span className="badge bg-base-700 text-ink-500">{DOC_SOURCE_LABELS[d.source] ?? d.source}</span>
                     </td>
-                    <td className="px-4 py-2 text-ink-500">{(d as unknown as { uploadedByName?: string }).uploadedByName ?? '—'}</td>
+                    <td className="px-4 py-2 text-ink-500">{d.uploadedByName ?? '—'}</td>
                     <td className="px-4 py-2 text-right">
                       {/* Only an internally-stored upload has a file of ours to hand out;
                           an external reference (Procore/Aconex/SharePoint/BIM360/a manual
