@@ -47,6 +47,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
   const [docTab, setDocTab] = useState<DisciplineTab | null>(initialTab(documentCategory, disciplineTab));
   const [submissionType, setSubmissionType] = useState<ContractorPartyType | ''>('');
   const [contractorId, setContractorId] = useState('');
+  const [typingContractor, setTypingContractor] = useState(false);
   const partyType: ContractorPartyType | null = rule.fixedPartyType ?? (submissionType || null);
   const [file, setFile] = useState<File | null>(null);
   const [storageKey, setStorageKey] = useState<string | null>(null);
@@ -135,6 +136,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     setDocTab((t) => initialTab(next, t));
     setContractorId('');
     setSubmissionType('');
+    setTypingContractor(false);
   }
 
   const onDrop = useCallback((accepted: File[], rejections: FileRejection[]) => {
@@ -174,7 +176,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     setDrawingNumber(''); setDrawingTitle(''); setDiscipline(''); setBuildingOrZone('');
     setFloorOrLevel(''); setOriginator(''); setResponsibleSubcontractor('');
     setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate(''); setRejectedFileName(null); setResolutionNote(null);
-    setContractorId(''); setSubmissionType('');
+    setContractorId(''); setSubmissionType(''); setTypingContractor(false);
   }
 
   const [resolutionNote, setResolutionNote] = useState<string | null>(null);
@@ -224,9 +226,9 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
   else if (uploadPhase === 'uploading') missing.push('wait for the upload to finish');
   else if (uploadPhase !== 'uploaded') missing.push('upload the file again');
   if (!isDrawing) {
-    if (!docTab) missing.push('pick Civil or MEP');
+    if (!docTab) missing.push(`pick ${rule.disciplines.map((t) => DISCIPLINE_TAB_LABELS[t]).join(' or ')}`);
     if (!partyType) missing.push('choose Main Contractor or Subcontractor');
-    else if (!contractorId) missing.push(newContractor !== null ? 'press Add to save the contractor name you typed' : 'choose the contractor');
+    else if (!contractorId) missing.push(typingContractor ? 'press Add to save the contractor name you typed' : 'choose the contractor');
   }
   if (!drawingNumber.trim()) missing.push(isDrawing ? 'enter the drawing number' : 'enter the document number');
   if (!drawingTitle.trim()) missing.push('enter the title');
@@ -247,7 +249,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
             key={category} projectId={projectId} enabled={open} category={category}
             docTab={docTab} onDocTab={setDocTab}
             submissionType={submissionType} onSubmissionType={(p) => { setSubmissionType(p); setContractorId(''); }}
-            contractorId={contractorId} onContractor={setContractorId}
+            contractorId={contractorId} onContractor={setContractorId} onTypingNewContractor={setTypingContractor}
           />
         </div>
         <div

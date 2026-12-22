@@ -14,18 +14,21 @@ import { listProjectContractors, createProjectContractor } from '../../lib/api/p
 // again); a new one can be added inline, as a project organisation record.
 export function DocumentScopeFields({
   projectId, enabled, category, docTab, onDocTab, submissionType, onSubmissionType, contractorId, onContractor,
-  showDiscipline = true, idPrefix = 'sd',
+  showDiscipline = true, idPrefix = 'sd', onTypingNewContractor,
 }: {
   projectId: string; enabled: boolean; category: DocumentCategory;
   docTab: DisciplineTab | null; onDocTab: (t: DisciplineTab) => void;
   submissionType: ContractorPartyType | ''; onSubmissionType: (p: ContractorPartyType) => void;
   contractorId: string; onContractor: (id: string) => void;
   showDiscipline?: boolean; idPrefix?: string;
+  // Tells the form when a contractor name is typed but not yet added, so it can say why it cannot continue.
+  onTypingNewContractor?: (typing: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const rule = DOCUMENT_CATEGORY_RULES[category];
   const partyType: ContractorPartyType | null = rule.fixedPartyType ?? (submissionType || null);
-  const [newContractor, setNewContractor] = useState<string | null>(null);
+  const [newContractor, setNewContractorState] = useState<string | null>(null);
+  const setNewContractor = (v: string | null) => { setNewContractorState(v); onTypingNewContractor?.(v !== null); };
 
   const contractorsQuery = useQuery({
     queryKey: ['project-contractors', projectId, partyType],
