@@ -1,4 +1,6 @@
 import postgres from 'postgres';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { BadRequestException } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
@@ -37,6 +39,8 @@ d('Project join link (real database)', () => {
   beforeAll(async () => {
     resetJoinLinkReadyCache();
     sql = postgres(URL!, { transform: postgres.camel, max: 10, onnotice: () => undefined });
+    // Migration 134 is not released yet, so the spec applies it itself (it is additive and safe to run twice).
+    await sql.unsafe(readFileSync(join(__dirname, '../../database/pending-migrations/134_project_join_link.sql'), 'utf8'));
     await sql`INSERT INTO companies (id, name, slug, signup_code) VALUES (${company}, ${'t-' + company}, ${'t-' + company}, 'COMPANY1')`;
     await sql`INSERT INTO users (id, company_id, email, first_name, last_name, company_role) VALUES (${adminId}, ${company}, ${adminId + '@t.co'}, 'Moe', 'A', 'super_admin')`;
     dive = randomUUID(); ybv = randomUUID();
