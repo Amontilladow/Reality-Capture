@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority, type NotificationCategory } from '../notifications/notifications.service';
+import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 
 // Only 'ncr'/'sor' have a matching notification category today; 'wir'/'mir'
 // notifications are still stored and delivered, just absent from category
@@ -124,11 +125,7 @@ export class QaqcService {
   // to their own company (same rule as SubcontractorRfiAccessService.
   // canAccessQaqcRecord); everyone else sees everything.
   private async subcontractorViewer(companyId: string, projectId: string, userId?: string): Promise<string | null> {
-    if (!userId) return null;
-    const [m] = await this.db.withTenant(companyId, sql => sql`
-      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId} AND company_id = ${companyId}
-    `);
-    return m?.role === 'subcontractor' ? userId : null;
+    return (await isProjectSubcontractor(this.db, companyId, projectId, userId)) ? userId ?? null : null;
   }
 
   async findAll(companyId: string, projectId: string, query: PaginationQuery & {

@@ -22,6 +22,7 @@ import {
   type PaginationQuery, type RfiImpactLevel, type RfiSummary,
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 
 // ── Workflow state machine ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
@@ -157,13 +158,6 @@ export class RfisService {
   // A non-subcontractor viewer (any org category, any company role) is
   // completely unaffected; they keep seeing everything the view/other
   // filters already select, same as before this check existed.
-  private async isViewerSubcontractor(companyId: string, projectId: string, viewerId: string | undefined): Promise<boolean> {
-    if (!viewerId) return false;
-    const [membership] = await this.db.withTenant(companyId, sql => sql`
-      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${viewerId}
-    `);
-    return membership?.role === 'subcontractor';
-  }
 
   async findAll(companyId: string, projectId: string, query: PaginationQuery & {
     status?: string; priority?: string; discipline?: string;
@@ -173,7 +167,7 @@ export class RfisService {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
-    const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, viewerId);
+    const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT r.*,
@@ -239,7 +233,7 @@ export class RfisService {
     // any subcontractor on the project (the existing, unaffected "read
     // window 1, read-only" design from the RFI split).
     if (rfi.raisedByOrganizationSlot === 'subcontractor' && rfi.createdBy !== viewerId) {
-      if (await this.isViewerSubcontractor(companyId, projectId, viewerId)) {
+      if (await isProjectSubcontractor(this.db, companyId, projectId, viewerId)) {
         throw new NotFoundException(`RFI ${rfiId} not found.`);
       }
     }
@@ -312,7 +306,7 @@ export class RfisService {
   // view: same 'main'/'subcontractor' split as findAll(): omitted keeps
   // today's unfiltered, whole-project summary (every pre-existing caller).
   async getSummary(companyId: string, projectId: string, view?: 'main' | 'subcontractor', viewerId?: string): Promise<RfiSummary> {
-    const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, viewerId);
+    const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
     const [summary] = await this.db.withTenant(companyId, sql => sql<RfiSummary[]>`
       SELECT
         COUNT(*) AS total,

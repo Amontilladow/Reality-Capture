@@ -298,7 +298,9 @@ export interface WorkforceAbsence {
 // comment for why).
 // ══════════════════════════════════════════════════════════════════════════
 
-export const CALENDAR_PROVIDERS = ['google_calendar'] as const;
+// The calendars a user can connect (API calendar-integration and web Connect
+// calendar both read this list).
+export const CALENDAR_PROVIDERS = ['google_calendar', 'outlook_calendar', 'caldav'] as const;
 export type CalendarProvider = typeof CALENDAR_PROVIDERS[number];
 
 export interface WorkforceCalendarStatus {

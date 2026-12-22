@@ -1,4 +1,4 @@
-import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy } from '@engineeringos/types';
+import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy, ProjectMember } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete, type MessageResponse } from './client';
 import { presignedUpload } from './storage-upload';
 
@@ -198,19 +198,7 @@ export function removeOrganizationMember(projectId: string, userId: string) {
   return apiDelete<{ message: string }>(`/projects/${projectId}/organizations/members/${userId}`);
 }
 
-export interface ProjectMember {
-  userId: string;
-  // Actual field name returned by GET /projects/:id/members; was
-  // incorrectly declared as `projectRole` here, which silently rendered as
-  // undefined everywhere this type was used (both the Team modal's member
-  // list and the Issues form's assignee dropdown showed no role at all).
-  role: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  /** The person's company-wide position (GET /projects/:id/members). */
-  companyRole?: string;
-}
+export type { ProjectMember };
 
 // Everyone who can be assigned work on the project: members, all-projects management roles and
 // explicit grants. `role` is the project role for members, the company role for everyone else.

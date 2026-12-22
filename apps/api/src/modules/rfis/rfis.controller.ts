@@ -20,6 +20,7 @@ import { RequireCategoryAction } from '../../common/decorators/require-category-
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('rfis')
 @ApiBearerAuth()
@@ -46,7 +47,7 @@ export class RfisController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & {
+    @ListQuery() query: PaginationQuery & {
       status?: string; priority?: string; discipline?: string;
       costImpactLevel?: string; timeImpactLevel?: string; assignedTo?: string;
       dateFrom?: string; dateTo?: string; view?: 'main' | 'subcontractor'; origin?: string;

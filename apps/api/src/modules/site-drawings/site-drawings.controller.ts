@@ -1,13 +1,14 @@
 import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { AuthenticatedUser, SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import type { AuthenticatedUser, PaginationQuery, SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
 import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
@@ -102,15 +103,15 @@ export class SiteDrawingsController {
   @ApiOperation({ summary: 'Search and filter the drawing register' })
   async list(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string,
-    @Query('search') search?: string, @Query('discipline') discipline?: string,
-    @Query('buildingOrZone') buildingOrZone?: string, @Query('floorOrLevel') floorOrLevel?: string,
-    @Query('responsibleSubcontractor') responsibleSubcontractor?: string,
-    @Query('workflowStatus') workflowStatus?: string, @Query('page') page?: string, @Query('perPage') perPage?: string,
+    @ListQuery() q: PaginationQuery & {
+      discipline?: string; buildingOrZone?: string; floorOrLevel?: string;
+      responsibleSubcontractor?: string; workflowStatus?: SiteDrawingWorkflowStatus;
+    },
   ) {
     const result = await this.svc.listDrawings(u.companyId, pid, {
-      search, discipline, buildingOrZone, floorOrLevel, responsibleSubcontractor,
-      workflowStatus: workflowStatus as SiteDrawingWorkflowStatus | undefined,
-      page: page ? Number(page) : undefined, perPage: perPage ? Number(perPage) : undefined,
+      search: q.search, discipline: q.discipline, buildingOrZone: q.buildingOrZone, floorOrLevel: q.floorOrLevel,
+      responsibleSubcontractor: q.responsibleSubcontractor, workflowStatus: q.workflowStatus,
+      page: q.page, perPage: q.perPage,
     });
     return { data: result.data, meta: { total: result.total }, error: null };
   }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { BimService } from './bim.service';
 import { GetModelUploadUrlDto } from './dto/get-model-upload-url.dto';
@@ -14,6 +14,7 @@ import { RequireProjectPermission } from '../../common/decorators/require-projec
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('bim')
 @ApiBearerAuth()
@@ -107,7 +108,7 @@ export class BimController {
   async getElements(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { modelId?: string; ifcType?: string; levelId?: string },
+    @ListQuery() query: PaginationQuery & { modelId?: string; ifcType?: string; levelId?: string },
   ) {
     const result = await this.svc.getElements(u.companyId, pid, query);
     return paginatedResponse(result);

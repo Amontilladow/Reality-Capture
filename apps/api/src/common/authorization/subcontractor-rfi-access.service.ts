@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { isProjectSubcontractor } from './project-subcontractor';
 
 // Shared by SubcontractorRfiAccessGuard (common/guards/subcontractor-rfi-access.guard.ts);
 // "is this user a subcontractor on this specific project" is a single DB
@@ -13,13 +14,7 @@ export class SubcontractorRfiAccessService {
     user: { companyId: string; id: string },
     projectId: string | undefined,
   ): Promise<boolean> {
-    if (!projectId) return false;
-
-    const [member] = await this.db.withTenant(user.companyId, (sql) => sql`
-      SELECT role FROM project_members
-      WHERE project_id = ${projectId} AND user_id = ${user.id} AND company_id = ${user.companyId}
-    `);
-    return member?.role === 'subcontractor';
+    return isProjectSubcontractor(this.db, user.companyId, projectId, user.id);
   }
 
   // Phase 4 cross-project executive view (GET /reports/company-summary):
