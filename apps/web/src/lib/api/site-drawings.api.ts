@@ -344,7 +344,11 @@ export const getImportBatch = (projectId: string, batchId: string) =>
 // Clears one row from the Batches log; never deletes the drawings/
 // revisions that batch actually created.
 export const deleteImportBatch = (projectId: string, batchId: string) =>
-  apiDelete<{ message: string }>(`${importBase(projectId)}/${batchId}`);
+  apiDelete<{ message: string }>(`${base(projectId)}/import-activity/${batchId}`);
+
+// Clears the whole import activity log in one request (never the drawings the imports created).
+export const clearImportActivity = (projectId: string) =>
+  apiDelete<{ message: string; cleared: number }>(`${base(projectId)}/import-activity`);
 
 export const listReviewQueue = (projectId: string) =>
   apiGet<SiteDrawingReviewQueueItem[]>(`${importBase(projectId)}/review-queue`);

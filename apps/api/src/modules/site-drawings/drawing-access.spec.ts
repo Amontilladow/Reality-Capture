@@ -8,7 +8,7 @@ const user = (companyRole: CompanyRole) => ({ id: 'u1', companyId: 'c1', company
 function make(hasGrant: boolean, viaCategory = false) {
   const svc = { bulkDownloadCurrent: jest.fn().mockResolvedValue({ buffer: Buffer.from('zip'), filename: 'drawings_x.zip', included: 1, skipped: 0 }), updateDrawing: jest.fn().mockResolvedValue({ id: 'd1' }), delete: jest.fn().mockResolvedValue(undefined), bulkDelete: jest.fn().mockResolvedValue({ deleted: 2, failed: 0 }) };
   const projectAuth = { hasProjectPermission: jest.fn().mockResolvedValue(hasGrant) };
-  const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never, { canPerformAction: jest.fn().mockResolvedValue(viaCategory) } as never);
+  const ctrl = new SiteDrawingsController(svc as never, {} as never, projectAuth as never, { canPerformAction: jest.fn().mockResolvedValue(viaCategory) } as never, {} as never);
   return { ctrl, svc, projectAuth };
 }
 
@@ -101,5 +101,34 @@ describe('who may bulk-download drawing PDFs (POST bulk-download)', () => {
     const { ctrl, svc } = make(true, true); // even with a project grant: bulk download follows the download role set
     await expect(ctrl.bulkDownload(user(role), 'p1', { ids: ['a'] } as never, res())).rejects.toBeInstanceOf(ForbiddenException);
     expect(svc.bulkDownloadCurrent).not.toHaveBeenCalled();
+  });
+});
+
+describe('who may delete or clear import activity', () => {
+  function makeImports(hasGrant: boolean) {
+    const imports = { deleteBatch: jest.fn().mockResolvedValue(undefined), listBatches: jest.fn().mockResolvedValue([{ id: 'b1' }, { id: 'b2' }]) };
+    const projectAuth = { hasProjectPermission: jest.fn().mockResolvedValue(hasGrant) };
+    const ctrl = new SiteDrawingsController({} as never, {} as never, projectAuth as never, {} as never, imports as never);
+    return { ctrl, imports };
+  }
+
+  it('the Technical Coordinator may delete one batch and clear the whole log, with no project grant', async () => {
+    const { ctrl, imports } = makeImports(false);
+    await ctrl.deleteImportActivity(user('technical_coordinator'), 'p1', 'b1');
+    expect(imports.deleteBatch).toHaveBeenCalledWith('c1', 'p1', 'b1');
+    imports.deleteBatch.mockClear();
+    const res = await ctrl.clearImportActivity(user('technical_coordinator'), 'p1');
+    expect(imports.deleteBatch).toHaveBeenCalledTimes(2);
+    expect(res.data).toMatchObject({ cleared: 2 });
+  });
+
+  it('a project grant still works, and everyone else is refused with nothing deleted', async () => {
+    const granted = makeImports(true);
+    await granted.ctrl.clearImportActivity(user('civil_engineer'), 'p1');
+    expect(granted.imports.deleteBatch).toHaveBeenCalledTimes(2);
+    const refused = makeImports(false);
+    await expect(refused.ctrl.clearImportActivity(user('project_engineer'), 'p1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(refused.ctrl.deleteImportActivity(user('project_engineer'), 'p1', 'b1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(refused.imports.deleteBatch).not.toHaveBeenCalled();
   });
 });
