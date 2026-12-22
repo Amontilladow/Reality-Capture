@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
-import type { AiRoleLimit } from '../../../config/ai.config';
+import type { AiRoleLimit, AiRoleLimits } from '../../../config/ai.config';
 import { DatabaseService } from '../../../database/database.service';
 import { errorMessage } from '../../../common/exceptions/error-message';
 
@@ -69,8 +69,11 @@ export class AiUsageService implements OnModuleDestroy {
   }
 
   private limitForRole(role: string): AiRoleLimit {
-    const limits = this.config.get<Record<string, AiRoleLimit>>('ai.roleLimits')!;
-    return limits[role] ?? limits.default;
+    const limits = this.config.get<AiRoleLimits>('ai.roleLimits');
+    if (!limits) throw new Error('ai.roleLimits is not configured.');
+    // A role this build doesn't know (an old token, a retired role) gets the default bucket.
+    const byRole: Partial<Record<string, AiRoleLimit>> = limits;
+    return byRole[role] ?? limits.default;
   }
 
   // Atomically checks AND reserves one request against both the per-minute

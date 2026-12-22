@@ -23,3 +23,8 @@ export interface Document {
   createdAt: string;
   updatedAt: string;
 }
+
+/** A row of GET /projects/:id/documents: the document plus its uploader's name. */
+export interface DocumentListItem extends Document {
+  uploadedByName?: string;
+}

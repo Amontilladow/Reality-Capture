@@ -86,7 +86,7 @@ describe('QaqcService', () => {
         recordType: 'ncr', subject: 'Cracked slab', description: 'Found a crack.', discipline: 'structural',
       } as CreateQaqcRecordDto);
 
-      expect((result as Record<string, unknown>).recordNumber).toBe('NCR-005');
+      expect(result.recordNumber).toBe('NCR-005');
     });
 
     it.each([
@@ -105,7 +105,7 @@ describe('QaqcService', () => {
         recordType, subject: 'A', description: 'd', discipline: 'structural',
       } as CreateQaqcRecordDto);
 
-      expect((result as Record<string, unknown>).recordNumber).toBe(expectedNumber);
+      expect(result.recordNumber).toBe(expectedNumber);
     });
 
     it('notifies the assignee when one is given', async () => {
@@ -253,7 +253,7 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.respond(companyId, projectId, qaqcId, 'user-2', 'construction_manager', { response: 'Fixed and re-poured.' });
-      expect((result as Record<string, unknown>).status).toBe('pending_confirmation');
+      expect(result.status).toBe('pending_confirmation');
     });
 
     it('does NOT close the record -- status is pending_confirmation, not closed', async () => {
@@ -264,7 +264,7 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.respond(companyId, projectId, qaqcId, 'user-2', 'construction_manager', { response: 'Fixed.' });
-      expect((result as Record<string, unknown>).status).not.toBe('closed');
+      expect(result.status).not.toBe('closed');
     });
 
     it.each(['pending_confirmation', 'closed'])('rejects responding to a record in status %s', async (status) => {
@@ -342,7 +342,7 @@ describe('QaqcService', () => {
         return undefined;
       });
       const result = await svc.respond(companyId, projectId, qaqcId, 'user-2', 'qa_qc_manager', { response: 'Inspected, passed.' });
-      expect((result as Record<string, unknown>).status).toBe('pending_confirmation');
+      expect(result.status).toBe('pending_confirmation');
     });
 
     it.each(['company_admin', 'super_admin'])('%s can respond to any record type regardless of the explicit role lists', async (adminRole) => {
@@ -374,8 +374,8 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.confirm(companyId, projectId, qaqcId, 'user-3', { decision: 'confirmed' });
-      expect((result as Record<string, unknown>).status).toBe('closed');
-      expect((result as Record<string, unknown>).confirmedBy).toBe('user-3');
+      expect(result.status).toBe('closed');
+      expect(result.confirmedBy).toBe('user-3');
     });
 
     it('rejecting moves status to reopened, NOT closed, and stores the comment', async () => {
@@ -386,8 +386,8 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.confirm(companyId, projectId, qaqcId, 'user-3', { decision: 'rejected', comment: 'Crack still visible.' });
-      expect((result as Record<string, unknown>).status).toBe('reopened');
-      expect((result as Record<string, unknown>).status).not.toBe('closed');
+      expect(result.status).toBe('reopened');
+      expect(result.status).not.toBe('closed');
     });
 
     it('lets the supervision consultant confirm a WIR, but never an NCR', async () => {
@@ -397,7 +397,7 @@ describe('QaqcService', () => {
         return undefined;
       });
       const result = await wir.svc.confirm(companyId, projectId, qaqcId, 'user-3', { decision: 'confirmed' }, 'resident_engineer');
-      expect((result as Record<string, unknown>).status).toBe('closed');
+      expect(result.status).toBe('closed');
 
       const ncr = makeService((text) => {
         if (text.includes('FROM qaqc_records q') && text.includes('WHERE q.id')) return [pendingRow()];
@@ -430,7 +430,7 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.respond(companyId, projectId, qaqcId, 'user-2', 'construction_manager', { response: 'Fixed again.' });
-      expect((result as Record<string, unknown>).status).toBe('pending_confirmation');
+      expect(result.status).toBe('pending_confirmation');
     });
 
     it('throws NotFoundException for a record that does not exist under this company/project', async () => {
@@ -516,7 +516,7 @@ describe('QaqcService', () => {
       const result = await svc.addAttachment(companyId, projectId, qaqcId, 'user-1', {
         storageKey: 'company-1/qaqc-attachments/project-1/k1.jpg', filename: 'photo.jpg', sizeBytes: 1, // deliberately wrong declared size
       });
-      expect((result as Record<string, unknown>).sizeBytes).toBe(1000);
+      expect(result.sizeBytes).toBe(1000);
     });
 
     it('addAttachment rejects and cleans up when the real uploaded size exceeds the cap', async () => {
@@ -577,7 +577,7 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.linkCapture(companyId, projectId, qaqcId, 'user-1', { captureId: 'capture-1' });
-      expect((result as Record<string, unknown>).kind).toBe('issue');
+      expect(result.kind).toBe('issue');
     });
 
     it('links a response-time photo with kind "response"', async () => {
@@ -589,7 +589,7 @@ describe('QaqcService', () => {
       });
 
       const result = await svc.linkCapture(companyId, projectId, qaqcId, 'user-2', { captureId: 'capture-2', kind: 'response' });
-      expect((result as Record<string, unknown>).kind).toBe('response');
+      expect(result.kind).toBe('response');
     });
   });
 
