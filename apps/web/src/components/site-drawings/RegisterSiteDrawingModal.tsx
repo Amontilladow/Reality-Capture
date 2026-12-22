@@ -9,7 +9,7 @@ import {
   SITE_DRAWING_SELECTABLE_STATUSES, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, disciplineTabFor,
   type SiteDrawingWorkflowStatus, type DocumentCategory, type DisciplineTab, type ContractorPartyType,
 } from '../../lib/api/site-drawings.api';
-import { listProjectContractors, createProjectContractor } from '../../lib/api/project-contractors.api';
+import { DocumentScopeFields } from './DocumentScopeFields';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
 import { allowedUploadExtensions, fileExtensionOf } from '@engineeringos/types';
@@ -51,7 +51,6 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
   const [submissionType, setSubmissionType] = useState<ContractorPartyType | ''>('');
   const [drawingParty, setDrawingParty] = useState<ContractorPartyType>(party);
   const [contractorId, setContractorId] = useState('');
-  const [newContractor, setNewContractor] = useState<string | null>(null);
   const partyType: ContractorPartyType | null = rule.fixedPartyType ?? (submissionType || null);
   const [file, setFile] = useState<File | null>(null);
   const [storageKey, setStorageKey] = useState<string | null>(null);
@@ -126,20 +125,6 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     }
   }, [projectId, category]);
 
-  const contractorsQuery = useQuery({
-    queryKey: ['project-contractors', projectId, partyType],
-    queryFn: () => listProjectContractors(projectId, partyType!),
-    enabled: open && !isDrawing && Boolean(partyType),
-  });
-  const addContractor = useMutation({
-    mutationFn: (name: string) => createProjectContractor(projectId, partyType!, name),
-    onSuccess: (c) => {
-      queryClient.invalidateQueries({ queryKey: ['project-contractors', projectId] });
-      setContractorId(c.id);
-      setNewContractor(null);
-    },
-  });
-
   function changeCategory(next: DocumentCategory) {
     // A file the new category does not accept (a Word file moved to Site Drawings) is dropped, so the form can never
     // submit it; the user picks a PDF instead.
@@ -154,7 +139,6 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     setDocTab((t) => initialTab(next, t));
     setContractorId('');
     setSubmissionType('');
-    setNewContractor(null);
   }
 
   const onDrop = useCallback((accepted: File[], rejections: FileRejection[]) => {
@@ -194,7 +178,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     setDrawingNumber(''); setDrawingTitle(''); setDiscipline(''); setBuildingOrZone('');
     setFloorOrLevel(''); setOriginator(''); setResponsibleSubcontractor('');
     setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate(''); setRejectedFileName(null); setResolutionNote(null);
-    setContractorId(''); setSubmissionType(''); setNewContractor(null);
+    setContractorId(''); setSubmissionType('');
   }
 
   const [resolutionNote, setResolutionNote] = useState<string | null>(null);
@@ -238,6 +222,21 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     && !resolutionNote && (isDrawing || (docTab && contractorId && partyType)),
   );
 
+  // Say why the button is off, so nobody has to guess (a typed but not yet added contractor looked like a dead button).
+  const missing: string[] = [];
+  if (!file) missing.push('choose a file');
+  else if (uploadPhase === 'uploading') missing.push('wait for the upload to finish');
+  else if (uploadPhase !== 'uploaded') missing.push('upload the file again');
+  if (!isDrawing) {
+    if (!docTab) missing.push('pick Civil or MEP');
+    if (!partyType) missing.push('choose Main Contractor or Subcontractor');
+    else if (!contractorId) missing.push('choose the contractor, or press Add to save a new contractor name you typed');
+  }
+  if (!drawingNumber.trim()) missing.push(isDrawing ? 'enter the drawing number' : 'enter the document number');
+  if (!drawingTitle.trim()) missing.push('enter the title');
+  if (!revisionNumber.trim()) missing.push('enter the revision');
+  const submitHint = !canSubmit && !mutation.isPending && !resolutionNote && missing.length > 0 ? `To continue: ${missing.join(', ')}.` : '';
+
   return (
     <Modal open={open} onClose={onClose} eyebrow="Projects Documents Hub" title={isDrawing ? 'Register a drawing' : `Upload to ${rule.label}`} wide>
       <div className="space-y-4">
@@ -253,55 +252,12 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
               <PartyPicker value={drawingParty} onChange={setDrawingParty} />
             </div>
           )}
-          {!isDrawing && (
-            <div>
-              <span className="field-label" id="sd-doc-discipline">Discipline</span>
-              <div role="radiogroup" aria-labelledby="sd-doc-discipline" className="flex gap-2 flex-wrap">
-                {rule.disciplines.map((t) => (
-                  <button key={t} type="button" role="radio" aria-checked={docTab === t} onClick={() => setDocTab(t)}
-                    className={`rounded-full px-4 py-2 text-xs font-semibold ring-1 ring-inset ${docTab === t ? 'bg-blueprint/15 text-ink-100 ring-blueprint' : 'text-ink-300 ring-base-600 hover:text-ink-100'}`}>
-                    {DISCIPLINE_TAB_LABELS[t]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {!isDrawing && !rule.fixedPartyType && (
-            <div>
-              <span className="field-label" id="sd-submission">Submission type</span>
-              <div role="radiogroup" aria-labelledby="sd-submission" className="flex gap-2 flex-wrap">
-                {(['main_contractor', 'subcontractor'] as const).map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={submissionType === p}
-                    onClick={() => { setSubmissionType(p); setContractorId(''); setNewContractor(null); }}
-                    className={`rounded-full px-4 py-2 text-xs font-semibold ring-1 ring-inset ${submissionType === p ? 'bg-blueprint/15 text-ink-100 ring-blueprint' : 'text-ink-300 ring-base-600 hover:text-ink-100'}`}>
-                    {p === 'main_contractor' ? 'Main Contractor' : 'Subcontractor'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {!isDrawing && (
-            <div>
-              <label className="field-label" htmlFor="sd-contractor">{partyType === 'main_contractor' ? 'Main contractor' : partyType === 'subcontractor' ? 'Subcontractor' : 'Contractor'}</label>
-              {newContractor === null ? (
-                <Listbox id="sd-contractor" className="field-input" value={contractorId} disabled={!partyType}
-                  onChange={(e) => { if (e.target.value === '__new__') setNewContractor(''); else setContractorId(e.target.value); }}>
-                  <option value="">{partyType ? 'Choose the contractor…' : 'Choose the submission type first'}</option>
-                  {(contractorsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  {partyType && <option value="__new__">+ Add a contractor…</option>}
-                </Listbox>
-              ) : (
-                <div className="flex gap-2">
-                  <input id="sd-contractor" className="field-input" autoFocus placeholder="Contractor name" value={newContractor} onChange={(e) => setNewContractor(e.target.value)} />
-                  <button type="button" className="btn-secondary !px-4" disabled={!newContractor.trim() || addContractor.isPending} onClick={() => addContractor.mutate(newContractor.trim())}>
-                    {addContractor.isPending ? 'Adding…' : 'Add'}
-                  </button>
-                  <button type="button" className="btn-ghost !px-2" onClick={() => setNewContractor(null)}>Cancel</button>
-                </div>
-              )}
-              {addContractor.isError && <p className="field-error">{apiErrorMessage(addContractor.error)}</p>}
-            </div>
-          )}
+          <DocumentScopeFields
+            key={category} projectId={projectId} enabled={open} category={category}
+            docTab={docTab} onDocTab={setDocTab}
+            submissionType={submissionType} onSubmissionType={(p) => { setSubmissionType(p); setContractorId(''); }}
+            contractorId={contractorId} onContractor={setContractorId}
+          />
         </div>
         <div
           {...getRootProps()}
@@ -337,7 +293,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         {uploadPhase === 'uploaded' && extractPhase === 'working' && <p className="text-sm text-ink-300">Reading the drawing…</p>}
         {uploadPhase === 'uploaded' && extractPhase === 'confident' && <Alert tone="success">Fields auto-filled from the drawing. Check them before registering.</Alert>}
         {uploadPhase === 'uploaded' && extractPhase === 'uncertain' && <Alert tone="warning">Some fields were auto-filled, but the reading wasn't confident — check them carefully.</Alert>}
-        {uploadPhase === 'uploaded' && extractPhase === 'none' && <Alert tone="info">Couldn't read this drawing automatically. The file uploaded fine — fill in the fields below.</Alert>}
+        {uploadPhase === 'uploaded' && extractPhase === 'none' && <Alert tone="info">{isPdfName(file?.name) ? "Couldn't read this drawing automatically. The file uploaded fine — fill in the fields below." : 'The file uploaded fine. Word, Excel and PowerPoint files are not read automatically — fill in the fields below.'}</Alert>}
         {uploadPhase === 'uploaded' && extractPhase === 'error' && <Alert tone="info">Auto-fill failed, but the file uploaded fine. Fill in the fields below manually.</Alert>}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -405,6 +361,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         {resolutionNote && <Alert tone="info"><span data-testid="resolution-note">{resolutionNote}</span></Alert>}
         {mutation.isError && <p className="field-error">{apiErrorMessage(mutation.error)}</p>}
 
+        {submitHint && <p role="status" data-testid="submit-hint" className="text-xs text-ink-300 text-right">{submitHint}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="btn-ghost">Cancel</button>
           <button onClick={() => mutation.mutate()} disabled={!canSubmit || mutation.isPending} className="btn-primary">

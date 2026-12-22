@@ -1,3 +1,4 @@
+import { resolveDocumentScope } from './document-scope';
 import { NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import type { DatabaseService } from '../../database/database.service';
@@ -853,7 +854,7 @@ describe('SiteDrawingsService', () => {
 
   // 22 Dec 2026: Word, Excel and PowerPoint files for every category except Site Drawings.
   describe('Site Drawings by party (Main Contractor / Subcontractor)', () => {
-    const scope = (svc: unknown, dto: Record<string, unknown>) => (svc as { resolveDocumentScope: (c: string, p: string, d: unknown) => Promise<{ submissionType: string | null; contractorId: string | null }> }).resolveDocumentScope(companyId, projectId, dto);
+    const scope = (svc: unknown, dto: Record<string, unknown>) => resolveDocumentScope({ withTenant: async () => [] } as never, companyId, projectId, dto);
 
     it('Main Contractor stores nothing and Subcontractor stores subcontractor; no contractor is ever taken', async () => {
       const { svc } = makeService([]);

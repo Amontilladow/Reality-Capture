@@ -89,7 +89,7 @@ function AttentionRow({ a, projectId, today }: { a: AttentionItem; projectId: st
       <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-1 ${CLASS_BAR[a.class]}`} />
       <div className="md:col-span-5 min-w-0">
         <div className="flex items-center gap-2 text-xs text-ink-500">
-          <span className="font-medium text-ink-300">{RECORD_LABEL[a.type]}</span>
+          <span className="font-medium text-ink-300">{RECORD_LABEL[a.type === 'drawing' && a.recordType && a.recordType !== 'SITE_DRAWING' ? 'document' : a.type]}</span>
           {a.reference && <span className="tabular-nums">{a.reference}</span>}
           <span>· {a.label}</span>
         </div>

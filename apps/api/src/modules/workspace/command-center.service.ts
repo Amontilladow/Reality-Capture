@@ -1,3 +1,4 @@
+import { DOCUMENT_CATEGORY_RULES, type DocumentCategory } from '@engineeringos/types';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { classifyAttention, ATTENTION_ORDER, localNow, dayDiff, type AttentionClass } from './priority-rules';
@@ -91,9 +92,12 @@ export class CommandCenterService {
 
       const drawingRows = await sql`
         SELECT d.id, d.drawing_number AS reference, d.drawing_title AS title, d.current_workflow_status::text AS status, d.updated_at,
-               (d.current_workflow_status = 'SUPERSEDED' OR d.current_is_superseded) AS superseded
+               (d.current_workflow_status = 'SUPERSEDED' OR d.current_is_superseded) AS superseded, d.document_category
         FROM site_drawings d
-        WHERE d.company_id = ${companyId} AND d.project_id = ${projectId} AND d.document_category = 'SITE_DRAWING'
+        -- Every Projects Documents Hub category is listed (materials, calculations and method statements await review
+        -- like drawings); each item carries its category, so it is labelled and opens on its own tab. The drawing
+        -- KPIs above stay Site Drawings only.
+        WHERE d.company_id = ${companyId} AND d.project_id = ${projectId}
           AND (d.current_workflow_status = 'UNDER_REVIEW'
                OR ((d.current_workflow_status = 'SUPERSEDED' OR d.current_is_superseded) AND d.updated_at > NOW() - INTERVAL '14 days'))
         ORDER BY d.updated_at DESC
@@ -135,19 +139,25 @@ export class CommandCenterService {
       for (const d of drawingRows) {
         const superseded = Boolean(d.superseded);
         const cls = superseded ? 'info' : 'pending';
+        const category = (d.documentCategory as DocumentCategory | null) ?? 'SITE_DRAWING';
+        const isDrawing = category === 'SITE_DRAWING';
+        const categoryLabel = DOCUMENT_CATEGORY_RULES[category]?.label ?? 'Documents';
         attention.push({
           key: `drawing:${d.id}`,
           type: 'drawing',
           id: d.id as string,
           reference: (d.reference as string | null) ?? null,
-          title: (d.title as string | null) ?? 'Untitled drawing',
+          title: (d.title as string | null) ?? (isDrawing ? 'Untitled drawing' : 'Untitled document'),
           responsible: null,
           dueDate: null,
           since: d.updatedAt ? new Date(d.updatedAt as string).toISOString() : null,
           priority: null,
           status: d.status as string,
           class: cls,
-          label: superseded ? 'Recently superseded: check site copies' : 'Awaiting review',
+          label: isDrawing
+            ? (superseded ? 'Recently superseded: check site copies' : 'Awaiting review')
+            : `${categoryLabel}: ${superseded ? 'recently superseded, check copies in use' : 'awaiting review'}`,
+          recordType: isDrawing ? null : category,
         });
       }
       attention.sort((a, b) =>

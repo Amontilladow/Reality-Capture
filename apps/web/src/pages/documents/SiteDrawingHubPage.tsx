@@ -335,9 +335,10 @@ export default function SiteDrawingHubPage() {
                 items: [
                   ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
                   // On the drawing register the red button imports a package; registering a single drawing sits here.
-                  ...(isDrawings ? [{ label: 'Register a drawing', onSelect: () => setRegisterOpen(true) }] : []),
+                  // On the other categories the red button uploads one document; a ZIP package imports from here.
+                  ...(isDrawings ? [{ label: 'Register a drawing', onSelect: () => setRegisterOpen(true) }] : [{ label: 'Import package', onSelect: () => setImportOpen(true) }]),
                   { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => { setActivityInitialTab('batches'); setActivityOpen(true); } },
-                  // Package import and number-pattern organizations belong to the drawing register.
+                  // Number-pattern organizations belong to the drawing register.
                   ...(isDrawings ? [
                     { label: 'Organizations', onSelect: () => setOrgMappingsOpen(true) },
                   ] : []),
@@ -544,6 +545,8 @@ export default function SiteDrawingHubPage() {
           open
           onClose={() => setImportOpen(false)}
           projectId={projectId}
+          documentCategory={category}
+          disciplineTab={disciplineTab}
           onCreated={() => { setActivityInitialTab('batches'); setActivityOpen(true); }}
         />
       )}

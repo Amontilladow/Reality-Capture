@@ -11,8 +11,8 @@ describe('released migrations 114 and 115', () => {
   const files = ['114_site_drawing_number_uniqueness.sql', '115_drawing_change_notifications.sql'];
   const code = (f: string) => readFileSync(join(live, f), 'utf8').replace(/^\s*--.*$/gm, '');
 
-  it('the approved migration ceiling is 131 (129 = CAD Agent, 130 = Workforce Agent enrollment, 131 = Projects Documents Hub; 127 and 128 held)', () => {
-    expect(APPROVED_MIGRATION_CEILING).toBe(131);
+  it('the approved migration ceiling is 132 (129 = CAD Agent, 130 = Workforce Agent enrollment, 131 = Projects Documents Hub, 132 = Documents Hub import scope; 127 and 128 held)', () => {
+    expect(APPROVED_MIGRATION_CEILING).toBe(132);
   });
 
   it('both files live in migrations/ and nowhere in pending-migrations/', () => {
@@ -20,7 +20,7 @@ describe('released migrations 114 and 115', () => {
       expect(existsSync(join(live, f))).toBe(true);
       expect(existsSync(join(pending, f))).toBe(false);
     }
-    expect(readdirSync(live).filter((f) => /^1(2[7-9]|[3-9][0-9])_/.test(f))).toEqual(['129_cad_agents.sql', '130_workforce_agent_enrollment.sql', '131_projects_documents_hub.sql']);
+    expect(readdirSync(live).filter((f) => /^1(2[7-9]|[3-9][0-9])_/.test(f))).toEqual(['129_cad_agents.sql', '130_workforce_agent_enrollment.sql', '131_projects_documents_hub.sql', '132_documents_hub_import_scope.sql']);
   });
 
   it('the runner selects both when unapplied and skips both once applied', () => {

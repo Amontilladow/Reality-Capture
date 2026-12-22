@@ -1,5 +1,5 @@
-import { IsIn, IsNotEmpty, IsString } from 'class-validator';
-import { DOC_SOURCES, type DocSource } from '@engineeringos/types';
+import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { CONTRACTOR_PARTY_TYPES, DOC_SOURCES, DOCUMENT_CATEGORIES, type ContractorPartyType, type DocSource, type DocumentCategory } from '@engineeringos/types';
 
 export class GetImportBatchUploadUrlDto {
   @IsString() @IsNotEmpty()
@@ -21,4 +21,19 @@ export class CreateImportBatchDto {
 
   @IsIn(DOC_SOURCES)
   sourceSystem!: DocSource;
+
+  // Projects Documents Hub: the category the package fills (Site Drawings when absent) and, outside Site Drawings,
+  // the contractor, submission type and discipline tab every document in it is filed under. Checked by
+  // resolveDocumentScope and stored on the batch, so a retried job imports into the same place.
+  @IsOptional() @IsIn(DOCUMENT_CATEGORIES)
+  documentCategory?: DocumentCategory;
+
+  @IsOptional() @IsUUID()
+  contractorId?: string;
+
+  @IsOptional() @IsIn(CONTRACTOR_PARTY_TYPES)
+  submissionType?: ContractorPartyType;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  discipline?: string;
 }

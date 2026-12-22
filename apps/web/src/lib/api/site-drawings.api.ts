@@ -214,6 +214,12 @@ export interface UpdateSiteDrawingInput {
   // Site Drawings only.
   submissionType?: ContractorPartyType;
 }
+// Projects Documents Hub: files a document (outside Site Drawings) under another contractor on the same project.
+// The id, revisions, history, share links and QR codes stay as they are; refused if the new contractor already
+// has the same document number in this category.
+export const changeDocumentContractor = (projectId: string, drawingId: string, input: { contractorId: string; submissionType?: ContractorPartyType }) =>
+  apiPatch<SiteDrawingWithCurrentRevision>(`${base(projectId)}/${drawingId}/contractor`, input);
+
 // Corrects a drawing already sitting plainly in the register -- the gap
 // resolveReview() doesn't cover (that flow only ever sees a revision
 // while it's still pending in the Review Queue).
@@ -304,7 +310,14 @@ export interface CreateImportBatchInput {
   storageKey: string;
   originalFilename: string;
   sourceSystem: DocSource;
+  // Projects Documents Hub: the category the package fills (Site Drawings when absent), and outside Site Drawings
+  // the contractor, submission type (Method Statements) and discipline tab label for every document in it.
+  documentCategory?: DocumentCategory;
+  contractorId?: string;
+  submissionType?: ContractorPartyType;
+  discipline?: string;
 }
+export type ImportBatchScope = Pick<CreateImportBatchInput, 'documentCategory' | 'contractorId' | 'submissionType' | 'discipline'>;
 export const createImportBatch = (projectId: string, input: CreateImportBatchInput) =>
   apiPost<SiteDrawingImportBatch>(importBase(projectId), input);
 
@@ -313,12 +326,12 @@ export const createImportBatch = (projectId: string, input: CreateImportBatchInp
 // (SiteDrawingImportService.getUploadUrl: .zip -> application/zip,
 // .rar -> application/x-rar-compressed, else application/pdf), or the
 // presigned PUT's signature won't match.
-export async function uploadImportBatch(projectId: string, file: File, sourceSystem: DocSource, onProgress?: UploadProgressCallback): Promise<SiteDrawingImportBatch> {
+export async function uploadImportBatch(projectId: string, file: File, sourceSystem: DocSource, onProgress?: UploadProgressCallback, scope: ImportBatchScope = {}): Promise<SiteDrawingImportBatch> {
   const lowerName = file.name.toLowerCase();
   const contentType = lowerName.endsWith('.zip') ? 'application/zip' : lowerName.endsWith('.rar') ? 'application/x-rar-compressed' : 'application/pdf';
   return presignedUpload(file, {
     requestUrl: () => getImportBatchUploadUrl(projectId, file.name),
-    register: (storageKey) => createImportBatch(projectId, { storageKey, originalFilename: file.name, sourceSystem }),
+    register: (storageKey) => createImportBatch(projectId, { storageKey, originalFilename: file.name, sourceSystem, ...scope }),
   }, { contentType, timeoutMs: UPLOAD_TIMEOUT_MS, onProgress });
 }
 
