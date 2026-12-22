@@ -63,6 +63,18 @@ class Settings(BaseSettings):
     gis_prep_max_upload_mb: int = 8
     gis_prep_timeout_s: int = 840
 
+    # Magical converter (routers/convert.py): Filee's command-line converter
+    # (MIT, github.com/KnifeLemon/Filee), built into /opt/filee by the
+    # Dockerfile. Same guard rails as GIS Preparation: one file at a time, a
+    # real-memory (RSS) cap, a .NET heap cap and a time limit, so a heavy file
+    # fails with a clear message instead of restarting this 512 MB container.
+    # Must match apps/api's CONVERT_MAX_UPLOAD_MB (packages/types/src/convert.types.ts).
+    convert_cli: str = "/opt/filee/filee-cli"
+    convert_max_upload_mb: int = 20
+    convert_memory_limit_mb: int = 270
+    convert_gc_heap_mb: int = 192
+    convert_timeout_s: int = 180
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 settings = Settings()
