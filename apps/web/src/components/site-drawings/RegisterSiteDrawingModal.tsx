@@ -226,7 +226,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
   if (!isDrawing) {
     if (!docTab) missing.push('pick Civil or MEP');
     if (!partyType) missing.push('choose Main Contractor or Subcontractor');
-    else if (!contractorId) missing.push(newContractor !== null ? 'press Add to save the contractor name you typed' : 'choose the contractor');
+    else if (!contractorId) missing.push('choose the contractor, or press Add to save a new contractor name you typed');
   }
   if (!drawingNumber.trim()) missing.push(isDrawing ? 'enter the drawing number' : 'enter the document number');
   if (!drawingTitle.trim()) missing.push('enter the title');
