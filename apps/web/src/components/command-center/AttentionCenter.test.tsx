@@ -81,6 +81,14 @@ describe('AttentionCenter', () => {
     expect(screen.getByRole('link', { name: 'GA plan' })).toHaveAttribute('href', expect.stringMatching(/^\/projects\/p1\/site-drawings\?drawing=/));
   });
 
+  it('labels a document under review as a Document and opens it on its category tab', () => {
+    renderIt({ items: [item({ id: 'm1', key: 'm1', type: 'drawing', recordType: 'METHOD_STATEMENT', reference: 'MS-004', title: 'Chiller lifting', label: 'Method Statements: awaiting review' })] });
+    const row = screen.getByRole('listitem');
+    expect(within(row).getByText('Document')).toBeInTheDocument();
+    expect(within(row).getByText('· Method Statements: awaiting review')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Chiller lifting' })).toHaveAttribute('href', '/projects/p1/site-drawings?category=METHOD_STATEMENT&drawing=m1');
+  });
+
   it('shows how long an undated item has waited', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));

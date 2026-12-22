@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImportDrawingsModal } from './ImportDrawingsModal';
 
@@ -13,6 +14,8 @@ import { ImportDrawingsModal } from './ImportDrawingsModal';
 // "still genuinely unsupported."
 const api = vi.hoisted(() => ({ uploadImportBatch: vi.fn() }));
 vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
+const contractors = vi.hoisted(() => ({ listProjectContractors: vi.fn(), createProjectContractor: vi.fn() }));
+vi.mock('../../lib/api/project-contractors.api', () => contractors);
 
 function renderIt() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -73,5 +76,48 @@ describe('ImportDrawingsModal', () => {
     expect(await screen.findByText('OneDrive_1_09-11-2026.rar')).toBeInTheDocument();
     expect(screen.queryByText(/isn't a supported file/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start import' })).toBeEnabled();
+  });
+
+  it('Projects Documents Hub: a Method Statements package needs the discipline, submission type and contractor, and sends them with the upload', async () => {
+    const sub = { id: '22222222-2222-4222-8222-222222222222', name: 'Gulf MEP Works', partyType: 'subcontractor', isActive: true };
+    contractors.listProjectContractors.mockResolvedValue([sub]);
+    api.uploadImportBatch.mockResolvedValue({ id: 'batch-1' });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ImportDrawingsModal open onClose={() => {}} projectId="project-1" onCreated={() => {}} documentCategory="METHOD_STATEMENT" disciplineTab="MEP" />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('Import a package to Method Statements')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Package name/)).not.toBeInTheDocument();
+
+    dropFile(screen.getByRole('presentation'), new File(['PK'], 'ms.zip', { type: 'application/zip' }));
+    expect(await screen.findByText('ms.zip')).toBeInTheDocument();
+    // The file alone is not enough outside Site Drawings: the contractor is part of each document's identity.
+    expect(screen.getByRole('button', { name: 'Start import' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'MEP' })).toHaveAttribute('aria-checked', 'true');
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Subcontractor' }));
+    await waitFor(() => expect(contractors.listProjectContractors).toHaveBeenCalledWith('project-1', 'subcontractor'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Subcontractor' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Gulf MEP Works' }));
+
+    const start = screen.getByRole('button', { name: 'Start import' });
+    expect(start).toBeEnabled();
+    await userEvent.click(start);
+    await waitFor(() => expect(api.uploadImportBatch).toHaveBeenCalled());
+    expect(api.uploadImportBatch.mock.calls[0][4]).toEqual({
+      documentCategory: 'METHOD_STATEMENT', contractorId: sub.id, discipline: 'MEP', submissionType: 'subcontractor',
+    });
+  });
+
+  it('a Site Drawings package sends no contractor scope', async () => {
+    api.uploadImportBatch.mockResolvedValue({ id: 'batch-2' });
+    renderIt();
+    dropFile(screen.getByRole('presentation'), new File(['PK'], 'dwg.zip', { type: 'application/zip' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start import' }));
+    await waitFor(() => expect(api.uploadImportBatch).toHaveBeenCalled());
+    expect(api.uploadImportBatch.mock.calls[0][4]).toEqual({});
+    expect(contractors.listProjectContractors).not.toHaveBeenCalled();
   });
 });

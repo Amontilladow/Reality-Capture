@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'crypto';
 import type { TransactionSql } from 'postgres';
-import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber, SITE_DRAWING_SCOPE, type DocumentIdentityScope } from './drawing-number';
+import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber, type DocumentIdentityScope } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
 import { buildStampedDownloadCopy } from './drawing-stamp';
+import { resolveDocumentScope, type DocumentScope } from './document-scope';
 import JSZip from 'jszip';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
 import { BadRequestException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, ServiceUnavailableException, Optional } from '@nestjs/common';
@@ -60,12 +61,6 @@ export interface SiteDrawingFilters {
   perPage?: number;
 }
 
-// What a registration resolves to before it reaches the identity resolver (validated, normalised).
-interface DocumentScope extends DocumentIdentityScope {
-  submissionType: ContractorPartyType | null;
-  // For the non-drawing categories: the tab label (Civil, Structural, MEP, ...). Undefined for Site Drawings.
-  discipline?: string;
-}
 
 export interface BulkFailure { id: string; reason: string }
 
@@ -262,36 +257,13 @@ export class SiteDrawingsService {
   // constraint error: the contractor must exist in THIS project's registry, be active and have the party type the
   // category requires; the discipline must be one of the category's tabs. Site Drawings are unchanged and make no
   // extra query.
-  private async resolveDocumentScope(
+  // Validates a document's category, contractor, submission type and discipline (Phase 1 safeguard 1, at the
+  // application edge; the database checks it again). Shared with the ZIP import and the contractor move.
+  private resolveDocumentScope(
     companyId: string, projectId: string,
     dto: { documentCategory?: string; contractorId?: string; submissionType?: string; discipline?: string },
   ): Promise<DocumentScope> {
-    const category = dto.documentCategory ?? 'SITE_DRAWING';
-    if (!isDocumentCategory(category)) throw new BadRequestException(`Unknown document category "${category}".`);
-    if (category === 'SITE_DRAWING') {
-      if (dto.contractorId || dto.submissionType) throw new BadRequestException('Site Drawings do not take a contractor or a submission type.');
-      return { ...SITE_DRAWING_SCOPE, submissionType: null };
-    }
-    const rule = DOCUMENT_CATEGORY_RULES[category];
-    if (!dto.contractorId) throw new BadRequestException(`Choose the contractor that submitted this document. ${rule.label} are identified by contractor and number.`);
-    const party = rule.fixedPartyType ?? (dto.submissionType as ContractorPartyType | undefined) ?? null;
-    if (!party) throw new BadRequestException('Choose the submission type: Main Contractor or Subcontractor.');
-    if (rule.fixedPartyType && dto.submissionType && dto.submissionType !== rule.fixedPartyType) {
-      throw new BadRequestException(`${rule.label} are submitted by the ${rule.fixedPartyType === 'main_contractor' ? 'main contractor' : 'subcontractor'}.`);
-    }
-    const [contractor] = await this.db.withTenant(companyId, (sql) => sql<{ id: string; partyType: ContractorPartyType; isActive: boolean }[]>`
-      SELECT id, party_type, is_active FROM project_contractors WHERE id = ${dto.contractorId!} AND project_id = ${projectId}
-    `);
-    if (!contractor) throw new BadRequestException('That contractor is not registered on this project.');
-    if (!contractor.isActive) throw new BadRequestException('That contractor is deactivated and cannot be used for new documents.');
-    if (contractor.partyType !== party) {
-      throw new BadRequestException(`That contractor is registered as ${contractor.partyType === 'main_contractor' ? 'a main contractor' : 'a subcontractor'}, which does not match ${rule.label}${rule.fixedPartyType ? '' : ' with the chosen submission type'}.`);
-    }
-    const tab = disciplineTabFor(dto.discipline ?? null);
-    if (!dto.discipline || !rule.disciplines.includes(tab)) {
-      throw new BadRequestException(`Choose the discipline: ${rule.label} are filed under ${rule.disciplines.map((t) => DISCIPLINE_TAB_LABELS[t]).join(' or ')}.`);
-    }
-    return { documentCategory: category, contractorId: contractor.id, submissionType: party, discipline: DISCIPLINE_TAB_LABELS[tab] };
+    return resolveDocumentScope(this.db, companyId, projectId, dto);
   }
 
   // ── Register: search, filter, list ──────────────────────────────────────
@@ -495,6 +467,38 @@ export class SiteDrawingsService {
         : undefined;
       return { ...toSiteDrawing(drawing), currentRevision: revision ? toSiteDrawingRevision(revision) : null };
     });
+  }
+
+  // Projects Documents Hub: a material, calculation or method statement submitted under the wrong contractor is
+  // moved, not re-uploaded. The row keeps its id, so revision history, share links and QR codes stay with it. The
+  // new contractor must be on this project, active and of the right party (resolveDocumentScope; the database checks
+  // it again through the composite key), and the move is refused when the new contractor already has a document with
+  // this number in this category (the identity rule, claimed under the same lock as an upload).
+  async changeDocumentContractor(
+    companyId: string, projectId: string, drawingId: string, userId: string, dto: { contractorId: string; submissionType?: ContractorPartyType },
+  ): Promise<SiteDrawingWithCurrentRevision> {
+    await assertProjectInCompany(this.db, companyId, projectId);
+    const [existing] = await this.db.withTenant(companyId, (sql) => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`);
+    if (!existing) throw new NotFoundException(`Document ${drawingId} not found.`);
+    const category = existing.documentCategory ?? 'SITE_DRAWING';
+    if (category === 'SITE_DRAWING') throw new BadRequestException('Site Drawings have no contractor to change.');
+    const scope = await this.resolveDocumentScope(companyId, projectId, {
+      documentCategory: category, contractorId: dto.contractorId,
+      submissionType: dto.submissionType ?? existing.submissionType ?? undefined, discipline: existing.discipline ?? undefined,
+    });
+    if (scope.contractorId === existing.contractorId && scope.submissionType === existing.submissionType) {
+      return this.getDrawing(companyId, projectId, drawingId);
+    }
+    await this.db.withTenant(companyId, async (sql) => {
+      await claimDrawingNumber(sql, projectId, existing.drawingNumber, drawingId, scope);
+      await sql`UPDATE site_drawings SET contractor_id = ${scope.contractorId}, submission_type = ${scope.submissionType}, updated_at = now()
+        WHERE id = ${drawingId} AND project_id = ${projectId}`;
+      await sql`
+        INSERT INTO audit_log (company_id, project_id, user_id, action, resource_type, resource_id, resource_label, changes, source)
+        VALUES (${companyId}, ${projectId}, ${userId}, 'site_drawing.contractor_changed', 'site_drawing', ${drawingId}, ${existing.drawingNumber},
+                ${sql.json({ contractorId: { from: existing.contractorId ?? null, to: scope.contractorId }, submissionType: { from: existing.submissionType ?? null, to: scope.submissionType } })}, 'api')`;
+    }).catch((err) => rethrowAsDuplicateDrawingNumber(err, existing.drawingNumber));
+    return this.getDrawing(companyId, projectId, drawingId);
   }
 
   // An authorized user's correction of a drawing already sitting in the

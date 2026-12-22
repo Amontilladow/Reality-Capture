@@ -19,6 +19,7 @@ import { RegisterSiteDrawingRevisionDto } from './dto/register-revision.dto';
 import { SetSiteDrawingWorkflowStatusDto } from './dto/set-workflow-status.dto';
 import { BulkSetSiteDrawingWorkflowStatusDto } from './dto/bulk-set-workflow-status.dto';
 import { SetSiteDrawingNotifyMeDto } from './dto/set-notify-me.dto';
+import { ChangeDocumentContractorDto } from './dto/change-contractor.dto';
 import { UpdateSiteDrawingDto } from './dto/update-site-drawing.dto';
 import { BulkDownloadSiteDrawingsDto } from './dto/bulk-download.dto';
 import { StartOfflinePackageDto, CompleteOfflinePackageDto } from './dto/offline-package.dto';
@@ -240,6 +241,17 @@ export class SiteDrawingsController {
   async updateDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateSiteDrawingDto) {
     await this.assertCanEditDrawingDetails(u, pid);
     return ok(await this.svc.updateDrawing(u.companyId, pid, id, dto));
+  }
+
+  // Projects Documents Hub: move a document to another contractor (same id, history, links and QR codes). Gated
+  // the same as correcting a drawing's details.
+  @Patch(':id/contractor')
+  @ApiOperation({ summary: 'Move a material, calculation or method statement to another contractor on this project' })
+  async changeDocumentContractor(
+    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: ChangeDocumentContractorDto,
+  ) {
+    await this.assertCanEditDrawingDetails(u, pid);
+    return ok(await this.svc.changeDocumentContractor(u.companyId, pid, id, u.id, dto));
   }
 
   // Unlike addRevision()'s supersede-don't-delete model, this removes the
