@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Patch, Delete, Body, Param, Query,
-  HttpCode, HttpStatus,
+  HttpCode, HttpStatus, BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CapturesService } from './captures.service';
@@ -14,6 +14,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
 @ApiTags('captures')
 @ApiBearerAuth()
@@ -122,7 +123,9 @@ export class CapturesController {
   }
 }
 
-// Mobile sync endpoint: separate controller path (not under /projects/:id)
+// Mobile sync endpoint: separate controller path (not under /projects/:id).
+// ProjectAccessGuard only sees :projectId in the path, so this route checks
+// project membership itself, with the same rule and rollout mode.
 import { Controller as Ctrl2 } from '@nestjs/common';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
@@ -131,7 +134,10 @@ import { ok } from '../../common/http/ok-response';
 @ApiBearerAuth()
 @Ctrl2('captures')
 export class CapturesSyncController {
-  constructor(private readonly svc: CapturesService) {}
+  constructor(
+    private readonly svc: CapturesService,
+    private readonly access: ProjectAccessService,
+  ) {}
 
   @Post('sync')
   @ApiOperation({ summary: 'Batch upload captures from the mobile offline queue' })
@@ -140,6 +146,10 @@ export class CapturesSyncController {
     @Query('projectId') projectId: string,
     @Body() dto: SyncCapturesDto,
   ) {
+    if (!projectId) {
+      throw new BadRequestException({ code: 'PROJECT_ID_REQUIRED', message: 'projectId is required.' });
+    }
+    await this.access.assertProjectAccess(u, projectId, 'POST /captures/sync');
     return ok(await this.svc.syncFromMobile(u.companyId, projectId, u.id, dto));
   }
 }
