@@ -1,9 +1,16 @@
 import type { Sql, TransactionSql } from 'postgres';
 import { DRAWING_NUMBER_WS_PATTERN } from './drawing-number';
 import { compareRevisionOrder } from './extraction/revision-order';
+import type { DocumentCategory, DisciplineTab } from '@engineeringos/types';
 
 // ══════════════════════════════════════════════════════════════════════════
 // Logical drawing register (read side).
+//
+// Projects Documents Hub (migration 131): the register holds six document categories. A logical document is
+// identified by its identity key: Site Drawings = project + normalised number (as below, unchanged); every other
+// category = project + category + contractor + normalised number. Rows of different categories or different
+// contractors are therefore NEVER grouped, even when their numbers match, so one contractor's document can never
+// be shown as, or made history of, another's. Every reader defaults to Site Drawings only, as before.
 //
 // A logical drawing is identified by  project + normalised Drawing Number  and
 // by nothing else; the source system (Aconex, BIM 360, ...) is provenance.
@@ -29,6 +36,11 @@ import { compareRevisionOrder } from './extraction/revision-order';
 export interface RegisterMember {
   id: string;
   numberKey: string;
+  // category | contractor | number key. Optional so hand-built members (unit tests) group by numberKey as before.
+  identityKey?: string;
+  documentCategory?: DocumentCategory;
+  contractorId?: string | null;
+  disciplineTab?: DisciplineTab;
   drawingNumber: string;
   createdAt: Date;
   updatedAt: Date;
@@ -74,8 +86,9 @@ function isNewer(a: RegisterMember, b: RegisterMember): boolean {
 export function groupLogicalDrawings(members: RegisterMember[]): LogicalDrawing[] {
   const groups = new Map<string, RegisterMember[]>();
   for (const m of members) {
-    const list = groups.get(m.numberKey);
-    if (list) list.push(m); else groups.set(m.numberKey, [m]);
+    const key = m.identityKey ?? m.numberKey;
+    const list = groups.get(key);
+    if (list) list.push(m); else groups.set(key, [m]);
   }
   return [...groups.values()].map((list) => {
     let representative = list[0];
@@ -96,6 +109,9 @@ export interface RegisterFilters {
   floorOrLevel?: string | null;
   responsibleSubcontractor?: string | null;
   workflowStatus?: string | null;
+  // Projects Documents Hub tab filters.
+  disciplineTab?: DisciplineTab | null;
+  contractorId?: string | null;
 }
 
 export function filterLogicalDrawings(groups: LogicalDrawing[], f: RegisterFilters): LogicalDrawing[] {
@@ -106,23 +122,31 @@ export function filterLogicalDrawings(groups: LogicalDrawing[], f: RegisterFilte
     .filter((g) => !f.floorOrLevel || g.representative.floorOrLevel === f.floorOrLevel)
     .filter((g) => !f.responsibleSubcontractor || g.representative.responsibleSubcontractor === f.responsibleSubcontractor)
     .filter((g) => !f.workflowStatus || g.representative.currentWorkflowStatus === f.workflowStatus)
+    .filter((g) => !f.disciplineTab || g.representative.disciplineTab === f.disciplineTab)
+    .filter((g) => !f.contractorId || g.representative.contractorId === f.contractorId)
     .sort((a, b) => a.representative.drawingNumber.localeCompare(b.representative.drawingNumber, 'en', { numeric: false }));
 }
 
 type Q = Sql | TransactionSql;
 
-// Light projection of every drawing in the project (no files, no joins beyond the current revision).
-export async function loadRegisterMembers(sql: Q, projectId: string, search: string | null): Promise<RegisterMember[]> {
+// Light projection of every document of one category in the project (no files, no joins beyond the current
+// revision). Defaults to Site Drawings, so every existing reader (register, dashboard, packages) is unchanged;
+// 'ALL' is for readers that need every category.
+export async function loadRegisterMembers(
+  sql: Q, projectId: string, search: string | null, category: DocumentCategory | 'ALL' = 'SITE_DRAWING',
+): Promise<RegisterMember[]> {
   const rows = await (sql as TransactionSql)<RegisterMember[]>`
     SELECT d.id,
            lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) AS number_key,
+           (d.document_category || '|' || coalesce(d.contractor_id::text, '') || '|' || lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))) AS identity_key,
+           d.document_category, d.contractor_id, site_document_discipline_tab(d.discipline, d.drawing_number) AS discipline_tab,
            d.drawing_number, d.created_at, d.updated_at, COALESCE(d.discipline, upper(substring(d.drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, d.building_or_zone, d.floor_or_level,
            d.responsible_subcontractor, d.current_workflow_status, d.current_is_superseded, d.current_revision_id,
            r.revision_number AS current_revision_label, r.created_at AS current_revision_created_at,
            (${search}::text IS NULL OR d.search_vector @@ plainto_tsquery('english', ${search ?? ''})) AS search_match
     FROM site_drawings d
     LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
-    WHERE d.project_id = ${projectId}
+    WHERE d.project_id = ${projectId} AND (${category}::text = 'ALL' OR d.document_category = ${category})
   `;
   return rows;
 }
@@ -138,6 +162,8 @@ export async function resolveLogicalGroup(sql: Q, projectId: string, drawingId: 
   const members = await (sql as TransactionSql)<RegisterMember[]>`
     SELECT d.id,
            lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) AS number_key,
+           (d.document_category || '|' || coalesce(d.contractor_id::text, '') || '|' || lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))) AS identity_key,
+           d.document_category, d.contractor_id, site_document_discipline_tab(d.discipline, d.drawing_number) AS discipline_tab,
            d.drawing_number, d.created_at, d.updated_at, COALESCE(d.discipline, upper(substring(d.drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, d.building_or_zone, d.floor_or_level,
            d.responsible_subcontractor, d.current_workflow_status, d.current_is_superseded, d.current_revision_id,
            r.revision_number AS current_revision_label, r.created_at AS current_revision_created_at,
@@ -145,8 +171,9 @@ export async function resolveLogicalGroup(sql: Q, projectId: string, drawingId: 
     FROM site_drawings d
     LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
     WHERE d.project_id = ${projectId}
-      AND lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = (
-        SELECT lower(btrim(regexp_replace(x.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
+      AND (d.document_category || '|' || coalesce(d.contractor_id::text, '') || '|' || lower(btrim(regexp_replace(d.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))) = (
+        SELECT x.document_category || '|' || coalesce(x.contractor_id::text, '') || '|'
+               || lower(btrim(regexp_replace(x.drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
         FROM site_drawings x WHERE x.id = ${drawingId} AND x.project_id = ${projectId})
   `;
   if (members.length === 0) return null;

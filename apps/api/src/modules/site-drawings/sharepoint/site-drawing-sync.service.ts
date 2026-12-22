@@ -208,7 +208,7 @@ export class SiteDrawingSyncService {
       const stale = await sql<{ id: string; currentRevisionId: string | null }[]>`
         SELECT d.id, d.current_revision_id FROM site_drawings d
         JOIN site_drawing_revisions r ON r.id = d.current_revision_id
-        WHERE d.project_id = ${projectId} AND r.source_provider = ${provider}
+        WHERE d.project_id = ${projectId} AND r.source_provider = ${provider} AND d.document_category = 'SITE_DRAWING'
           AND d.current_workflow_status != 'WITHDRAWN'
           AND NOT (r.source_file_id = ANY(${seenSourceFileIds}))
       `;

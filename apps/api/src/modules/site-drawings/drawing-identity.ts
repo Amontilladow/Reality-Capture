@@ -1,8 +1,9 @@
 import { randomUUID } from 'crypto';
 import type { TransactionSql } from 'postgres';
 import type { DocSource, SiteDrawingWorkflowStatus } from '@engineeringos/types';
-import { parseDisciplineFromDrawingNumber } from '@engineeringos/types';
-import { DRAWING_NUMBER_WS_PATTERN, lockDrawingNumber } from './drawing-number';
+import { parseDisciplineFromDrawingNumber, disciplineTabFor, DISCIPLINE_TAB_LABELS } from '@engineeringos/types';
+import type { DocumentCategory, ContractorPartyType } from '@engineeringos/types';
+import { DRAWING_NUMBER_WS_PATTERN, lockDrawingNumber, type DocumentIdentityScope } from './drawing-number';
 import { compareRevisionOrder } from './extraction/revision-order';
 import { resolveOrgMapping } from './extraction/org-mapping-lookup';
 import { assessIdentityMatch, titlesCompatible } from './extraction/identity-match';
@@ -70,6 +71,13 @@ export interface IncomingRevision {
   originator?: string | null;
   responsibleSubcontractor?: string | null;
 
+  // Projects Documents Hub (migration 131). Omitted = SITE_DRAWING, the behaviour every existing path relies on.
+  // For every other category the contractor (and its party type) is part of the document's identity, and the
+  // discipline is the tab label the uploader chose (validated by the caller and by the database).
+  documentCategory?: DocumentCategory;
+  contractorId?: string | null;
+  submissionType?: ContractorPartyType | null;
+
   // null / blank = the source did not say; NEVER invented (stored as UNVERIFIED and flagged).
   revisionNumber: string | null;
   // True when `revisionNumber` is only a hint (for example read from the file name because the drawing itself
@@ -126,6 +134,11 @@ export interface ResolutionResult {
 }
 
 const clean = (v: string | null | undefined): string | null => (v && v.trim() !== '' ? v.trim() : null);
+
+export function identityScopeOf(inc: Pick<IncomingRevision, 'documentCategory' | 'contractorId'>): DocumentIdentityScope {
+  const documentCategory = inc.documentCategory ?? 'SITE_DRAWING';
+  return { documentCategory, contractorId: documentCategory === 'SITE_DRAWING' ? null : (inc.contractorId ?? null) };
+}
 const labelOf = (v: string | null | undefined): string => (clean(v) ?? UNVERIFIED_REVISION_NUMBER).slice(0, 50);
 const sameLabel = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -142,10 +155,16 @@ interface RevRow {
 // (new drawing, different current revision, different status) in the notification outbox, inside the
 // caller's transaction. An unchanged result records nothing.
 export async function resolveIncomingRevision(sql: TransactionSql, inc: IncomingRevision): Promise<ResolutionResult> {
-  await lockDrawingNumber(sql, inc.projectId, inc.drawingNumber);
+  const scope = identityScopeOf(inc);
+  if (scope.documentCategory !== 'SITE_DRAWING' && !scope.contractorId) {
+    // Never reached through the service (it validates first); the database refuses it too. Missing contractor
+    // information must never let one contractor's document merge with, or supersede, another's.
+    throw new Error(`A ${scope.documentCategory} document needs its contractor; nothing was stored.`);
+  }
+  await lockDrawingNumber(sql, inc.projectId, inc.drawingNumber, scope);
   const [existing] = await sql<{ id: string }[]>`
     SELECT id FROM site_drawings
-    WHERE project_id = ${inc.projectId}
+    WHERE project_id = ${inc.projectId} AND document_category = ${scope.documentCategory} AND contractor_id IS NOT DISTINCT FROM ${scope.contractorId}::uuid
       AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
         = lower(btrim(regexp_replace(${inc.drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
     ORDER BY created_at, id LIMIT 1
@@ -161,15 +180,17 @@ export async function resolveIncomingRevision(sql: TransactionSql, inc: Incoming
 }
 
 async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<ResolutionResult> {
-  await lockDrawingNumber(sql, inc.projectId, inc.drawingNumber);
+  const scope = identityScopeOf(inc);
+  await lockDrawingNumber(sql, inc.projectId, inc.drawingNumber, scope);
   const label = labelOf(inc.revisionNumber);
 
-  // ── Identity: project + normalised number, nothing else ─────────────────
+  // ── Identity: Site Drawings = project + normalised number, nothing else; every other category =
+  //    project + category + contractor + normalised number (migration 131). Discipline is never part of it. ──
   const [drawing] = await sql<DrawingRow[]>`
     SELECT id, drawing_title, discipline, building_or_zone, floor_or_level, originator, responsible_subcontractor,
            current_revision_id, source_web_url
     FROM site_drawings
-    WHERE project_id = ${inc.projectId}
+    WHERE project_id = ${inc.projectId} AND document_category = ${scope.documentCategory} AND contractor_id IS NOT DISTINCT FROM ${scope.contractorId}::uuid
       AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
         = lower(btrim(regexp_replace(${inc.drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
     ORDER BY created_at, id
@@ -274,6 +295,20 @@ async function resolveCore(sql: TransactionSql, inc: IncomingRevision): Promise<
           ? `Revision "${label}" could not be confirmed as newer than the current revision "${current?.revisionNumber ?? 'none'}"; verify the revision order.`
           : null;
 
+  // Safeguard 3 (Projects Documents Hub): a document of a non-drawing category whose incoming discipline tab
+  // differs from the document's own, or that already has an unresolved discipline conflict, never supersedes
+  // anything automatically. The file is kept for review, where a person decides: a genuine new revision of this
+  // document (confirm), or a separate document (split, with its own number).
+  if (scope.documentCategory !== 'SITE_DRAWING') {
+    const review = await disciplineReview(sql, inc, drawing);
+    if (review) {
+      const revisionId = await insertRevision(sql, inc, drawing.id, label, {
+        supersedes: null, extractionStatus: 'CONFLICT', reviewNote: review.note, isSuperseded: false, proposedDiscipline: review.proposedDiscipline,
+      });
+      return result('conflict', { revisionId, storedRevisionNumber: label, reason: review.note });
+    }
+  }
+
   if (chronology === 'incoming_newer' && identityOk && label !== UNVERIFIED_REVISION_NUMBER && !inc.revisionUnconfirmed) {
     const revisionId = await insertRevision(sql, inc, drawing.id, label, { supersedes: current?.id ?? null, extractionStatus: inc.extractionStatus, reviewNote: inc.reviewNote ?? null, isSuperseded: false });
     if (current) await sql`UPDATE site_drawing_revisions SET is_superseded = true, updated_at = now() WHERE id = ${current.id}`;
@@ -348,36 +383,69 @@ async function uploaderName(sql: TransactionSql, userId: string | null | undefin
 }
 
 // The discipline code printed in the drawing number (...-SD-CW-...) wins; otherwise whatever the source supplied.
+// Outside Site Drawings the discipline is the tab the uploader chose (drawing-number codes do not apply).
 function disciplineFor(inc: IncomingRevision): string | null | undefined {
+  if ((inc.documentCategory ?? 'SITE_DRAWING') !== 'SITE_DRAWING') return inc.discipline;
   return parseDisciplineFromDrawingNumber(inc.drawingNumber) ?? inc.discipline;
 }
 
+// Why an incoming file for an existing non-drawing document must go to review instead of being promoted, or null.
+async function disciplineReview(sql: TransactionSql, inc: IncomingRevision, drawing: DrawingRow): Promise<{ note: string; proposedDiscipline: string | null } | null> {
+  const existingTab = disciplineTabFor(drawing.discipline);
+  const incomingTab = clean(inc.discipline) ? disciplineTabFor(inc.discipline) : existingTab;
+  if (incomingTab !== existingTab) {
+    return {
+      proposedDiscipline: clean(inc.discipline),
+      note: `Discipline conflict: this document is filed under ${DISCIPLINE_TAB_LABELS[existingTab]}, but this file was uploaded under ${DISCIPLINE_TAB_LABELS[incomingTab]}. `
+        + 'It was kept for review and has not superseded anything. Confirm it as a new revision of this document, or split it into a separate document with its own number.',
+    };
+  }
+  const [open] = await sql<{ revisionNumber: string }[]>`
+    SELECT revision_number FROM site_drawing_revisions
+    WHERE drawing_id = ${drawing.id} AND extraction_status = 'CONFLICT' AND proposed_discipline IS NOT NULL
+    ORDER BY created_at LIMIT 1
+  `;
+  if (open) {
+    return {
+      proposedDiscipline: null,
+      note: `This document has an unresolved discipline conflict (revision ${open.revisionNumber}). `
+        + 'To keep the revision history in order, this file was kept for review and has not superseded anything until that conflict is resolved.',
+    };
+  }
+  return null;
+}
+
 async function createDrawing(sql: TransactionSql, inc: IncomingRevision, label: string): Promise<ResolutionResult> {
-  const needsMapping = inc.originator === undefined || inc.responsibleSubcontractor === undefined;
+  const scope = identityScopeOf(inc);
+  const isDrawing = scope.documentCategory === 'SITE_DRAWING';
+  // Org mappings (number pattern -> originator / subcontractor) belong to the drawing register only.
+  const needsMapping = isDrawing && (inc.originator === undefined || inc.responsibleSubcontractor === undefined);
   const mapped = needsMapping ? await resolveOrgMapping(sql, inc.projectId, inc.drawingNumber) : { originator: undefined, responsibleSubcontractor: undefined };
   const title = clean(inc.drawingTitle) ?? inc.drawingNumber.trim();
   const uploader = inc.originator === undefined ? await uploaderName(sql, inc.uploadedBy) : null;
   const [drawing] = await sql<{ id: string }[]>`
     INSERT INTO site_drawings (
       company_id, project_id, drawing_number, drawing_title, discipline, building_or_zone, floor_or_level,
-      originator, responsible_subcontractor, source_provider, source_file_id, source_web_url, created_by, current_workflow_status
+      originator, responsible_subcontractor, source_provider, source_file_id, source_web_url, created_by, current_workflow_status,
+      document_category, contractor_id, submission_type
     ) VALUES (
       ${inc.companyId}, ${inc.projectId}, ${inc.drawingNumber}, ${title}, ${clean(disciplineFor(inc))}, ${clean(inc.buildingOrZone)}, ${clean(inc.floorOrLevel)},
       ${inc.originator ?? uploader ?? mapped.originator ?? null}, ${inc.responsibleSubcontractor ?? mapped.responsibleSubcontractor ?? null},
-      ${inc.sourceProvider}, ${inc.sourceFileId ?? randomUUID()}, ${inc.sourceWebUrl ?? null}, ${inc.uploadedBy ?? null}, ${inc.workflowStatus}
+      ${inc.sourceProvider}, ${inc.sourceFileId ?? randomUUID()}, ${inc.sourceWebUrl ?? null}, ${inc.uploadedBy ?? null}, ${inc.workflowStatus},
+      ${scope.documentCategory}, ${scope.contractorId}, ${isDrawing ? null : (inc.submissionType ?? null)}
     ) RETURNING id
   `;
   const revisionId = await insertRevision(sql, inc, drawing.id, label, { supersedes: null, extractionStatus: inc.extractionStatus, reviewNote: inc.reviewNote ?? null, isSuperseded: false });
   await sql`UPDATE site_drawings SET current_revision_id = ${revisionId} WHERE id = ${drawing.id}`;
   return {
     outcome: 'created', drawingId: drawing.id, revisionId, currentRevisionId: revisionId, currentRevisionNumber: label, storedRevisionNumber: label,
-    supersededRevisionId: null, uploadedFileUnused: false, reason: `New drawing created with revision ${label}.`,
+    supersededRevisionId: null, uploadedFileUnused: false, reason: `New ${isDrawing ? 'drawing' : 'document'} created with revision ${label}.`,
   };
 }
 
 async function insertRevision(
   sql: TransactionSql, inc: IncomingRevision, drawingId: string, label: string,
-  o: { supersedes: string | null; extractionStatus: 'CONFIRMED' | 'NEEDS_REVIEW' | 'MANUAL' | 'CONFLICT'; reviewNote: string | null; isSuperseded: boolean },
+  o: { supersedes: string | null; extractionStatus: 'CONFIRMED' | 'NEEDS_REVIEW' | 'MANUAL' | 'CONFLICT'; reviewNote: string | null; isSuperseded: boolean; proposedDiscipline?: string | null },
 ): Promise<string> {
   const issueDate = inc.issueDate && !Number.isNaN(new Date(inc.issueDate).getTime()) ? inc.issueDate : null;
   const syncStatus = inc.origin === 'sync' ? 'SYNCED' : 'NOT_APPLICABLE';
@@ -386,14 +454,14 @@ async function insertRevision(
       company_id, project_id, drawing_id, revision_number, workflow_status, source_status_raw, issue_date, source_modified_at,
       source_web_url, file_size_bytes, content_hash, storage_key, supersedes_revision_id, is_superseded, synchronization_status,
       last_verified_at, uploaded_by, source_provider, source_file_id, source_revision_id, extraction_status, extracted_fields_raw,
-      import_batch_id, review_notes
+      import_batch_id, review_notes, proposed_discipline
     ) VALUES (
       ${inc.companyId}, ${inc.projectId}, ${drawingId}, ${label}, ${inc.workflowStatus}, ${inc.sourceStatusRaw ?? null}, ${issueDate}, ${inc.sourceModifiedAt ?? null},
       ${inc.sourceWebUrl ?? null}, ${inc.fileSizeBytes ?? null}, ${inc.contentHash ?? null}, ${inc.storageKey ?? null}, ${o.supersedes}, ${o.isSuperseded}, ${syncStatus},
       ${inc.origin === 'sync' ? sql`now()` : null}, ${inc.uploadedBy ?? null},
       ${inc.sourceFileId ? inc.sourceProvider : null}, ${inc.sourceFileId ?? null}, ${inc.sourceRevisionId ?? null}, ${o.extractionStatus},
       ${inc.extractedFieldsRaw === undefined || inc.extractedFieldsRaw === null ? null : sql.json(inc.extractedFieldsRaw as never)},
-      ${inc.importBatchId ?? null}, ${o.reviewNote}
+      ${inc.importBatchId ?? null}, ${o.reviewNote}, ${o.proposedDiscipline ?? null}
     ) RETURNING id
   `;
   return row.id;

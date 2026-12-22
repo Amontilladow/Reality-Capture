@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { AuthenticatedUser, SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import type { AuthenticatedUser, SiteDrawingWorkflowStatus, DocumentCategory, DisciplineTab } from '@engineeringos/types';
 import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
 import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -106,10 +106,13 @@ export class SiteDrawingsController {
     @Query('buildingOrZone') buildingOrZone?: string, @Query('floorOrLevel') floorOrLevel?: string,
     @Query('responsibleSubcontractor') responsibleSubcontractor?: string,
     @Query('workflowStatus') workflowStatus?: string, @Query('page') page?: string, @Query('perPage') perPage?: string,
+    @Query('documentCategory') documentCategory?: string, @Query('disciplineTab') disciplineTab?: string, @Query('contractorId') contractorId?: string,
   ) {
+    // documentCategory omitted = Site Drawings (every existing client); validated by the service.
     const result = await this.svc.listDrawings(u.companyId, pid, {
       search, discipline, buildingOrZone, floorOrLevel, responsibleSubcontractor,
       workflowStatus: workflowStatus as SiteDrawingWorkflowStatus | undefined,
+      documentCategory: documentCategory as DocumentCategory | undefined, disciplineTab: disciplineTab as DisciplineTab | undefined, contractorId,
       page: page ? Number(page) : undefined, perPage: perPage ? Number(perPage) : undefined,
     });
     return { data: result.data, meta: { total: result.total }, error: null };
@@ -117,8 +120,14 @@ export class SiteDrawingsController {
 
   @Get('filter-options')
   @ApiOperation({ summary: 'Distinct discipline/building/floor/subcontractor values present in this project\'s register' })
-  async getFilterOptions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.svc.getFilterOptions(u.companyId, pid));
+  async getFilterOptions(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('documentCategory') documentCategory?: string) {
+    return ok(await this.svc.getFilterOptions(u.companyId, pid, documentCategory));
+  }
+
+  @Get('hub-counts')
+  @ApiOperation({ summary: 'Projects Documents Hub: document counts per category and discipline tab' })
+  async getHubCounts(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    return ok(await this.svc.getHubCounts(u.companyId, pid));
   }
 
   @Get('dashboard-stats')
@@ -158,10 +167,12 @@ export class SiteDrawingsController {
     @Query('buildingOrZone') buildingOrZone?: string, @Query('floorOrLevel') floorOrLevel?: string,
     @Query('responsibleSubcontractor') responsibleSubcontractor?: string,
     @Query('workflowStatus') workflowStatus?: string,
+    @Query('documentCategory') documentCategory?: string, @Query('disciplineTab') disciplineTab?: string, @Query('contractorId') contractorId?: string,
   ) {
     const { buffer, filename } = await this.svc.exportRegister(u.companyId, pid, {
       search, discipline, buildingOrZone, floorOrLevel, responsibleSubcontractor,
       workflowStatus: workflowStatus as SiteDrawingWorkflowStatus | undefined,
+      documentCategory: documentCategory as DocumentCategory | undefined, disciplineTab: disciplineTab as DisciplineTab | undefined, contractorId,
     });
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -187,8 +198,9 @@ export class SiteDrawingsController {
   async checkDrawingNumber(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string,
     @Query('drawingNumber') drawingNumber: string, @Query('excludeDrawingId') excludeDrawingId?: string,
+    @Query('documentCategory') documentCategory?: string, @Query('contractorId') contractorId?: string,
   ) {
-    return ok(await this.svc.checkDrawingNumberExists(u.companyId, pid, drawingNumber, excludeDrawingId));
+    return ok(await this.svc.checkDrawingNumberExists(u.companyId, pid, drawingNumber, excludeDrawingId, documentCategory, contractorId));
   }
 
   @Get(':id')

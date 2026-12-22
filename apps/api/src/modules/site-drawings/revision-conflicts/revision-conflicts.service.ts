@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { resolveIncomingRevision } from '../drawing-identity';
+import type { DocumentCategory, ContractorPartyType } from '@engineeringos/types';
 import type { ResolveRevisionConflictDto } from '../dto/resolve-revision-conflict.dto';
 
 export interface RevisionConflictItem {
@@ -66,12 +67,17 @@ export class RevisionConflictsService {
       if (dto.action === 'ACCEPT_AS_REVISION') {
         const label = dto.revisionNumber?.trim();
         if (!label) throw new BadRequestException('Provide the revision number this file should be stored as. The system does not invent one.');
-        const [drawing] = await sql<{ drawingNumber: string; drawingTitle: string; discipline: string | null }[]>`
-          SELECT drawing_number, drawing_title, discipline FROM site_drawings WHERE id = ${c.drawingId}`;
+        const [drawing] = await sql<{
+          drawingNumber: string; drawingTitle: string; discipline: string | null;
+          documentCategory: DocumentCategory | null; contractorId: string | null; submissionType: ContractorPartyType | null;
+        }[]>`
+          SELECT drawing_number, drawing_title, discipline, document_category, contractor_id, submission_type FROM site_drawings WHERE id = ${c.drawingId}`;
         const [used] = await sql`SELECT 1 FROM site_drawing_revisions WHERE drawing_id = ${c.drawingId} AND lower(revision_number) = lower(${label})`;
         if (used) throw new ConflictException(`Revision "${label}" already exists on this drawing. Choose a revision number that is not already used.`);
         const res = await resolveIncomingRevision(sql, {
           companyId, projectId, origin: 'manual', drawingNumber: drawing.drawingNumber, drawingTitle: drawing.drawingTitle, discipline: drawing.discipline,
+          // The file is accepted onto THIS document: its category and contractor are its identity (migration 131).
+          documentCategory: drawing.documentCategory ?? 'SITE_DRAWING', contractorId: drawing.contractorId ?? null, submissionType: drawing.submissionType ?? null,
           revisionNumber: label, workflowStatus: (c.incomingWorkflowStatus ?? 'UNDER_REVIEW') as never,
           issueDate: c.incomingMetadata?.issueDate ?? null, sourceStatusRaw: c.incomingMetadata?.sourceStatusRaw ?? null,
           fileSizeBytes: c.incomingFileSize === null ? null : Number(c.incomingFileSize), contentHash: null, storageKey: c.incomingStorageKey,

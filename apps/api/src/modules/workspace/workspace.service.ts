@@ -718,7 +718,7 @@ export class WorkspaceService {
           ORDER BY q.updated_at DESC LIMIT 6)
         UNION ALL
         (SELECT 'drawing', d.id, d.project_id, d.drawing_number, d.drawing_title, d.current_workflow_status::text, NULL
-          FROM site_drawings d WHERE d.company_id = ${companyId} AND NOT (d.project_id = ANY(${sub}::uuid[])) AND (d.drawing_title ILIKE ${like} OR d.drawing_number ILIKE ${like})
+          FROM site_drawings d WHERE d.company_id = ${companyId} AND d.document_category = 'SITE_DRAWING' AND NOT (d.project_id = ANY(${sub}::uuid[])) AND (d.drawing_title ILIKE ${like} OR d.drawing_number ILIKE ${like})
           ORDER BY d.updated_at DESC LIMIT 6)
         UNION ALL
         (SELECT 'user', u.id, NULL, u.email, u.first_name || ' ' || u.last_name, NULL, NULL

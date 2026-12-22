@@ -4,11 +4,12 @@ import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import type {
   DocSource, SiteDrawingImportBatch, SiteDrawingImportBatchStatus, SiteDrawingRevision, SiteDrawingReviewQueueItem, ExtractedDrawingFields,
+  DocumentCategory,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../../storage/storage-ownership';
-import { claimDrawingNumber } from '../drawing-number';
+import { claimDrawingNumber, type DocumentIdentityScope } from '../drawing-number';
 import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
 import type { ResolveReviewDto } from '../dto/resolve-review.dto';
 import type { SplitAsNewDrawingDto } from '../dto/split-as-new-drawing.dto';
@@ -169,7 +170,10 @@ export class SiteDrawingImportService {
     // integrity hardening, Phase 1/2). Those need different actions in
     // the Review Queue, not just the same "Confirm" button.
     const rows = await this.db.withTenant(companyId, sql => sql<ReviewQueueRow[]>`
-      SELECT r.*, d.drawing_number, d.drawing_title, d.current_revision_id AS drawing_current_revision_id FROM site_drawing_revisions r
+      SELECT r.*, d.drawing_number, d.drawing_title, d.current_revision_id AS drawing_current_revision_id,
+             d.document_category, d.discipline AS document_discipline,
+             (SELECT pc.name FROM project_contractors pc WHERE pc.id = d.contractor_id) AS contractor_name
+      FROM site_drawing_revisions r
       JOIN site_drawings d ON d.id = r.drawing_id
       WHERE r.project_id = ${projectId} AND r.extraction_status IN ('NEEDS_REVIEW', 'CONFLICT')
       ORDER BY r.created_at DESC
@@ -219,17 +223,28 @@ export class SiteDrawingImportService {
       const [revision] = await sql<RevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}`;
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
 
-      const [originalDrawing] = await sql<{ sourceProvider: DocSource; discipline: string | null }[]>`
-        SELECT source_provider, discipline FROM site_drawings WHERE id = ${revision.drawingId}`;
+      const [originalDrawing] = await sql<{
+        sourceProvider: DocSource; discipline: string | null;
+        documentCategory: DocumentCategory | null; contractorId: string | null; submissionType: string | null;
+      }[]>`
+        SELECT source_provider, discipline, document_category, contractor_id, submission_type FROM site_drawings WHERE id = ${revision.drawingId}`;
       if (!originalDrawing) throw new NotFoundException(`Drawing for revision ${revisionId} not found.`);
 
-      await claimDrawingNumber(sql, projectId, dto.drawingNumber);
+      // Projects Documents Hub (migration 131): the separate document stays in the same category and with the same
+      // contractor (both are its identity); a revision held for a discipline conflict keeps the discipline it was
+      // uploaded under. The new number must therefore differ from every number that contractor already has there.
+      const category = originalDrawing.documentCategory ?? 'SITE_DRAWING';
+      const scope: DocumentIdentityScope = { documentCategory: category, contractorId: category === 'SITE_DRAWING' ? null : originalDrawing.contractorId };
+      const discipline = category !== 'SITE_DRAWING' && revision.proposedDiscipline ? revision.proposedDiscipline : originalDrawing.discipline;
+      await claimDrawingNumber(sql, projectId, dto.drawingNumber, undefined, scope);
       const [newDrawing] = await sql<{ id: string }[]>`
         INSERT INTO site_drawings (
-          company_id, project_id, drawing_number, drawing_title, discipline, source_provider, source_file_id, current_workflow_status
+          company_id, project_id, drawing_number, drawing_title, discipline, source_provider, source_file_id, current_workflow_status,
+          document_category, contractor_id, submission_type
         ) VALUES (
-          ${companyId}, ${projectId}, ${dto.drawingNumber}, ${dto.drawingTitle}, ${originalDrawing.discipline},
-          ${originalDrawing.sourceProvider}, ${randomUUID()}, 'UNKNOWN'
+          ${companyId}, ${projectId}, ${dto.drawingNumber}, ${dto.drawingTitle}, ${discipline},
+          ${originalDrawing.sourceProvider}, ${randomUUID()}, 'UNKNOWN',
+          ${category}, ${scope.contractorId}, ${category === 'SITE_DRAWING' ? null : originalDrawing.submissionType}
         ) RETURNING id
       `;
 
@@ -260,7 +275,12 @@ export class SiteDrawingImportService {
   // document-control rules apply here just as much as everywhere else).
   async resolveReview(companyId: string, projectId: string, revisionId: string, dto: ResolveReviewDto): Promise<SiteDrawingRevision> {
     return this.db.withTenant(companyId, async (sql) => {
-      const [revision] = await sql<RevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}`;
+      // The document's category and contractor come with the revision: a corrected number is checked within the
+      // document's own identity scope (migration 131).
+      const [revision] = await sql<(RevisionRow & { drawingDocumentCategory?: DocumentCategory | null; drawingContractorId?: string | null })[]>`
+        SELECT r.*, d.document_category AS drawing_document_category, d.contractor_id AS drawing_contractor_id
+        FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id
+        WHERE r.id = ${revisionId} AND r.project_id = ${projectId}`;
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
       logReviewCorrections(revisionId, revision.extractedFieldsRaw, dto);
 
@@ -272,7 +292,12 @@ export class SiteDrawingImportService {
       `;
 
       if (dto.drawingNumber || dto.drawingTitle) {
-        if (dto.drawingNumber) await claimDrawingNumber(sql, projectId, dto.drawingNumber, revision.drawingId);
+        if (dto.drawingNumber) {
+          const category = revision.drawingDocumentCategory ?? 'SITE_DRAWING';
+          await claimDrawingNumber(sql, projectId, dto.drawingNumber, revision.drawingId, {
+            documentCategory: category, contractorId: category === 'SITE_DRAWING' ? null : (revision.drawingContractorId ?? null),
+          });
+        }
         await sql`
           UPDATE site_drawings SET
             drawing_number = COALESCE(${dto.drawingNumber ?? null}, drawing_number),
@@ -315,6 +340,7 @@ interface RevisionRow {
   extractionStatus: SiteDrawingRevision['extractionStatus']; extractedFieldsRaw: ExtractedDrawingFields | null;
   importBatchId: string | null; reviewNotes: string | null;
   sourceProvider: SiteDrawingRevision['sourceProvider'] | null; sourceFileId: string | null;
+  proposedDiscipline?: string | null; // migration 131
   createdAt: string; updatedAt: string;
 }
 
@@ -337,11 +363,17 @@ interface ReviewQueueRow extends RevisionRow {
   drawingNumber: string;
   drawingTitle: string;
   drawingCurrentRevisionId: string | null;
+  documentCategory?: DocumentCategory | null;
+  documentDiscipline?: string | null;
+  contractorName?: string | null;
 }
 
 function toReviewQueueItem(r: ReviewQueueRow): SiteDrawingReviewQueueItem {
   return {
     ...toRevision(r), drawingNumber: r.drawingNumber, drawingTitle: r.drawingTitle,
     isPendingPromotion: r.drawingCurrentRevisionId !== r.id,
+    documentCategory: r.documentCategory ?? 'SITE_DRAWING', contractorName: r.contractorName ?? undefined,
+    // A discipline conflict (safeguard 3): the document's own discipline and the one this file was uploaded under.
+    ...(r.proposedDiscipline ? { proposedDiscipline: r.proposedDiscipline, documentDiscipline: r.documentDiscipline ?? undefined } : {}),
   };
 }
