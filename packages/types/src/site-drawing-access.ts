@@ -44,6 +44,15 @@ export const BUILDING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = [
   'super_admin', 'technical_coordinator', 'technical_manager', 'bim_coordinator', 'bim_lead', 'bim_manager',
 ];
 
+// The Toolbox (GIS preparation, CAD tools): the Platform Owner, or everyone when the owner switches the tools on,
+// and (Moe, 22 Dec 2026) the technical and BIM team by company role. Teams (Workforce) is NOT part of this: it stays
+// super admin only.
+export const TOOLBOX_TEAM_COMPANY_ROLES: readonly CompanyRole[] = BUILDING_DELETE_COMPANY_ROLES;
+
+export function canUseToolboxByRole(role: CompanyRole | string | null | undefined): boolean {
+  return TOOLBOX_TEAM_COMPANY_ROLES.includes(role as CompanyRole);
+}
+
 export function canDeleteBuildingByRole(role: CompanyRole): boolean {
   return BUILDING_DELETE_COMPANY_ROLES.includes(role);
 }
