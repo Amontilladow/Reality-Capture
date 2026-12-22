@@ -234,6 +234,21 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     && !resolutionNote && (isDrawing || (docTab && contractorId && partyType)),
   );
 
+  // Say why the button is off, so nobody has to guess (a typed but not yet added contractor looked like a dead button).
+  const missing: string[] = [];
+  if (!file) missing.push('choose a file');
+  else if (uploadPhase === 'uploading') missing.push('wait for the upload to finish');
+  else if (uploadPhase !== 'uploaded') missing.push('upload the file again');
+  if (!isDrawing) {
+    if (!docTab) missing.push('pick Civil or MEP');
+    if (!partyType) missing.push('choose Main Contractor or Subcontractor');
+    else if (!contractorId) missing.push(newContractor !== null ? 'press Add to save the contractor name you typed' : 'choose the contractor');
+  }
+  if (!drawingNumber.trim()) missing.push(isDrawing ? 'enter the drawing number' : 'enter the document number');
+  if (!drawingTitle.trim()) missing.push('enter the title');
+  if (!revisionNumber.trim()) missing.push('enter the revision');
+  const submitHint = !canSubmit && !mutation.isPending && !resolutionNote && missing.length > 0 ? `To continue: ${missing.join(', ')}.` : '';
+
   return (
     <Modal open={open} onClose={onClose} eyebrow="Projects Documents Hub" title={isDrawing ? 'Register a drawing' : `Upload to ${rule.label}`} wide>
       <div className="space-y-4">
@@ -328,7 +343,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         {uploadPhase === 'uploaded' && extractPhase === 'working' && <p className="text-sm text-ink-300">Reading the drawing…</p>}
         {uploadPhase === 'uploaded' && extractPhase === 'confident' && <Alert tone="success">Fields auto-filled from the drawing. Check them before registering.</Alert>}
         {uploadPhase === 'uploaded' && extractPhase === 'uncertain' && <Alert tone="warning">Some fields were auto-filled, but the reading wasn't confident — check them carefully.</Alert>}
-        {uploadPhase === 'uploaded' && extractPhase === 'none' && <Alert tone="info">Couldn't read this drawing automatically. The file uploaded fine — fill in the fields below.</Alert>}
+        {uploadPhase === 'uploaded' && extractPhase === 'none' && <Alert tone="info">{isPdfName(file?.name) ? "Couldn't read this drawing automatically. The file uploaded fine — fill in the fields below." : 'The file uploaded fine. Word, Excel and PowerPoint files are not read automatically — fill in the fields below.'}</Alert>}
         {uploadPhase === 'uploaded' && extractPhase === 'error' && <Alert tone="info">Auto-fill failed, but the file uploaded fine. Fill in the fields below manually.</Alert>}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -396,6 +411,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         {resolutionNote && <Alert tone="info"><span data-testid="resolution-note">{resolutionNote}</span></Alert>}
         {mutation.isError && <p className="field-error">{apiErrorMessage(mutation.error)}</p>}
 
+        {submitHint && <p role="status" data-testid="submit-hint" className="text-xs text-ink-300 text-right">{submitHint}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="btn-ghost">Cancel</button>
           <button onClick={() => mutation.mutate()} disabled={!canSubmit || mutation.isPending} className="btn-primary">
