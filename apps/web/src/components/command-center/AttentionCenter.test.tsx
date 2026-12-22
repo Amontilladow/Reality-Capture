@@ -78,7 +78,7 @@ describe('AttentionCenter', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Filter by module' }));
     await userEvent.click(screen.getByRole('option', { name: 'Drawing' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'GA plan' })).toHaveAttribute('href', '/projects/p1/site-drawings');
+    expect(screen.getByRole('link', { name: 'GA plan' })).toHaveAttribute('href', expect.stringMatching(/^\/projects\/p1\/site-drawings\?drawing=/));
   });
 
   it('shows how long an undated item has waited', () => {

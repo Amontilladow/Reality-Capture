@@ -106,4 +106,21 @@ describe('GlobalSearch', () => {
     expect(await screen.findByText('Search failed. Try again.')).toBeInTheDocument();
     await waitFor(() => expect(api.searchEverything).toHaveBeenCalledWith('zzq'));
   });
+
+  // Projects Documents Hub, Phase 4: drawings and the other categories are found, labelled apart and open on the record.
+  it('labels a method statement as a document and opens it on its own tab; a drawing opens on the drawing', async () => {
+    api.searchEverything.mockResolvedValueOnce({ query: 'ms', results: [
+      { type: 'drawing', id: 'd2', projectId: 'p1', projectName: 'Yamm Villas', reference: 'A-101', title: 'GF plan', status: null, recordType: 'SITE_DRAWING' },
+      { type: 'drawing', id: 'm1', projectId: 'p1', projectName: 'Yamm Villas', reference: 'MS-01', title: 'Excavation', status: null, recordType: 'METHOD_STATEMENT' },
+    ] });
+    renderIt();
+    act(() => openGlobalSearch());
+    await userEvent.type(screen.getByRole('combobox'), 'ms');
+    const options = await screen.findAllByRole('option');
+    expect(options[0]).toHaveTextContent('Drawing');
+    expect(options[1]).toHaveTextContent('Document');
+    await userEvent.click(options[1]);
+    expect(screen.getByTestId('where')).toHaveTextContent('/projects/p1/site-drawings?category=METHOD_STATEMENT&drawing=m1');
+  });
 });
+

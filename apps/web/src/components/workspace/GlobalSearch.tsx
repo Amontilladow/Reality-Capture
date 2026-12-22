@@ -97,7 +97,7 @@ export function GlobalSearch() {
               onClick={() => go(href)}
               className={`w-full flex items-center gap-4 px-4 py-2 text-left ${i === active ? 'bg-ink-100/10' : ''}`}
             >
-              <span className="w-20 shrink-0 text-xs font-medium text-ink-500">{RECORD_LABEL[r.type === 'saved' ? r.recordType ?? 'saved' : r.type]}</span>
+              <span className="w-20 shrink-0 text-xs font-medium text-ink-500">{RECORD_LABEL[r.type === 'saved' ? r.recordType ?? 'saved' : r.type === 'drawing' && r.recordType && r.recordType !== 'SITE_DRAWING' ? 'document' : r.type]}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-ink-100 truncate">{r.reference && r.type !== 'saved' && r.type !== 'user' ? `${r.reference} · ` : ''}{r.title}</span>
                 {(r.projectName || r.type === 'user') && <span className="block text-xs text-ink-500 truncate">{r.type === 'user' ? r.reference : r.projectName}</span>}

@@ -14,14 +14,16 @@ export function recordHref(type: string, projectId: string | null | undefined, i
     case 'qaqc': return recordType ? `${base}/qaqc/${recordType}/${id}` : `${base}/qaqc`;
     case 'submittal': return `${base}/submittals`;
     case 'inspection': return `${base}/qa-inspections`;
-    case 'drawing': return `${base}/site-drawings`;
+    // Opens the register on the record itself; any Projects Documents Hub category other than Site Drawings
+    // (recordType) also opens its own tab.
+    case 'drawing': return `${base}/site-drawings?${recordType && recordType !== 'SITE_DRAWING' ? `category=${encodeURIComponent(recordType)}&` : ''}drawing=${id}`;
     default: return null;
   }
 }
 
 export const RECORD_LABEL: Record<string, string> = {
   task: 'My task', reminder: 'Reminder', issue: 'Issue', rfi: 'RFI', snag: 'Snag', qaqc: 'QA/QC', submittal: 'Submittal',
-  inspection: 'Inspection', drawing: 'Drawing', project: 'Project', user: 'Person', saved: 'Saved', event: 'Meeting',
+  inspection: 'Inspection', drawing: 'Drawing', document: 'Document', project: 'Project', user: 'Person', saved: 'Saved', event: 'Meeting',
 };
 
 /** "Today, 3:00 PM", "Tomorrow", "Overdue by 2 days", "Fri 21 Nov". */

@@ -10,7 +10,7 @@ import { DrawingsService } from '../drawings/drawings.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { QaqcService } from '../qaqc/qaqc.service';
-import type { QaqcRecordType } from '@engineeringos/types';
+import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, type QaqcRecordType } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
 import { QaService } from '../qa/qa.service';
@@ -268,6 +268,8 @@ export class AiToolsService {
     return {
       tool: 'getSiteDrawings', category: 'drawing',
       data: {
+        // Site Drawings only: materials, calculations and method statements are counted in getProjectDocumentsHub.
+        register: 'Site Drawings',
         totalDrawings: total,
         shown: data.length,
         countsByWorkflowStatus: byStatus,
@@ -277,6 +279,40 @@ export class AiToolsService {
           issueDate: d.currentRevision?.issueDate, responsibleSubcontractor: d.responsibleSubcontractor,
         })),
       },
+    };
+  }
+
+  // Projects Documents Hub, apart from Site Drawings: main contractor and subcontractor materials and calculations,
+  // and method statements. Each category is counted on its own, never added to the drawing count or to another
+  // category, so "how many method statements are approved?" cannot pick up drawings or materials.
+  async getProjectDocumentsHub(ctx: AssistantContext): Promise<ToolResult> {
+    const counts = await this.siteDrawings.getHubCounts(ctx.companyId, ctx.projectId);
+    const categories = [];
+    for (const category of DOCUMENT_CATEGORIES) {
+      if (category === 'SITE_DRAWING') continue;
+      const rule = DOCUMENT_CATEGORY_RULES[category];
+      const c = counts.categories[category];
+      const { data, total } = c.total > 0
+        ? await this.siteDrawings.listDrawings(ctx.companyId, ctx.projectId, { documentCategory: category, page: 1, perPage: 25 })
+        : { data: [], total: 0 };
+      const byStatus: Record<string, number> = {};
+      for (const d of data) byStatus[d.currentWorkflowStatus] = (byStatus[d.currentWorkflowStatus] ?? 0) + 1;
+      categories.push({
+        category: rule.label,
+        total,
+        countsByDiscipline: Object.fromEntries(rule.disciplines.map((t) => [DISCIPLINE_TAB_LABELS[t], c.disciplines[t] ?? 0])),
+        shown: data.length,
+        countsByWorkflowStatusOfShown: byStatus,
+        documents: data.map((d) => ({
+          documentNumber: d.drawingNumber, title: d.drawingTitle, discipline: d.discipline, contractor: d.contractorName ?? null,
+          submittedBy: d.submissionType === 'main_contractor' ? 'Main Contractor' : d.submissionType === 'subcontractor' ? 'Subcontractor' : null,
+          revision: d.currentRevision?.revisionNumber, workflowStatus: d.currentWorkflowStatus, issueDate: d.currentRevision?.issueDate,
+        })),
+      });
+    }
+    return {
+      tool: 'getProjectDocumentsHub', category: 'drawing',
+      data: { siteDrawingsTotal: counts.categories.SITE_DRAWING.total, note: 'Site Drawings are listed by getSiteDrawings; each category below is counted separately.', categories },
     };
   }
 

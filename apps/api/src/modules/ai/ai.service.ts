@@ -108,6 +108,7 @@ const TOOL_CATALOG: ToolDefinition[] = [
   { name: 'getSnagDetails', description: 'Full details of the specific snag item the user is currently viewing in the app.' },
   { name: 'getFloorPlanDetails', description: 'Listing of the current drawings/floor plans for this project, per level. Not for counting changes.' },
   { name: 'getSiteDrawings', description: 'The project drawing register (Drawings page / Site Drawing Hub): total number of drawings, count per workflow/review status, and each drawing with number, title, discipline, level, revision and status. Use for "how many drawings", "which drawings are under review / approved", "list drawings".' },
+  { name: 'getProjectDocumentsHub', description: 'The Projects Documents Hub categories other than drawings: main contractor materials, subcontractor materials, main contractor calculations, subcontractor calculations and method statements. Per category: total, count per discipline, and each document with number, title, discipline, contractor, submitted by, revision and status. Each category is counted separately; never add them to the drawing count. Use for questions about materials, material submittals, calculations, method statements or contractor documents.' },
   { name: 'getDrawingChanges', description: 'How many drawings were revised or newly added (today, last 7 days, last 30 days, all time), per level, plus the most recent revisions with revision from/to. Use for "how many drawings changed / were revised / were updated / are new" questions.' },
   { name: 'getRiskSummary', description: "Executive summary of this project's risk posture." },
   { name: 'getHighRiskIssues', description: 'The highest-scoring risk items on this project.' },
@@ -168,6 +169,8 @@ function routeIntent(question: string, ctx: AssistantContext): Intent {
     const asksAboutChange = /\b(chang\w*|revis\w*|updat\w*|modif\w*|amend\w*|new|upload\w*|how many|count|number of|latest|recent\w*)\b/.test(q);
     tools.push('getSiteDrawings', asksAboutChange ? 'getDrawingChanges' : 'getFloorPlanDetails');
   }
+  // Projects Documents Hub categories besides drawings (materials, calculations, method statements).
+  if (/\bmaterial(s)?\b|\bcalc(ulation)?s?\b|\bmethod\s+statement(s)?\b|\bdocuments?\s+hub\b/.test(q)) tools.push('getProjectDocumentsHub');
   if (/\boverdue\b/.test(q)) tools.push('getOverdueItems');
   if (/\bprogress\b/.test(q)) tools.push('getProgressSummary');
   if (/\breport(s)?\b/.test(q)) tools.push('getLatestReports');
@@ -448,6 +451,7 @@ export class AiService {
         case 'getSiteDrawings': return await this.tools.getSiteDrawings(ctx);
         case 'getFloorPlanDetails': return await this.tools.getFloorPlanDetails(ctx);
         case 'getDrawingChanges': return await this.tools.getDrawingChanges(ctx);
+        case 'getProjectDocumentsHub': return await this.tools.getProjectDocumentsHub(ctx);
         case 'getRiskSummary': return await this.tools.getRiskSummary(ctx);
         case 'getRiskForCurrentResource': return await this.tools.getRiskForCurrentResource(ctx);
         case 'getProgressSummary': return await this.tools.getProgressSummary(ctx);
