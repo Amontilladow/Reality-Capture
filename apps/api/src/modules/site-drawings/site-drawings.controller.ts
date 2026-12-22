@@ -74,9 +74,9 @@ export class SiteDrawingsController {
 
   @Post('upload-url')
   @RequireCategoryAction('drawings', 'create', 'manage_project_records')
-  @ApiOperation({ summary: 'Get a presigned URL for a drawing PDF upload (Local source only)' })
+  @ApiOperation({ summary: 'Get a presigned URL for a document upload: PDF for Site Drawings, plus Word/Excel/PowerPoint for the other categories (Local source only)' })
   async getUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() body: GetSiteDrawingUploadUrlDto) {
-    return ok(await this.svc.getUploadUrl(u.companyId, pid, body.filename));
+    return ok(await this.svc.getUploadUrl(u.companyId, pid, body.filename, body.documentCategory));
   }
 
   @Post()
@@ -322,7 +322,7 @@ export class SiteDrawingsController {
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('revisionId') revisionId: string,
     @Query('purpose') purpose?: 'view' | 'download',
   ) {
-    return ok(await this.svc.getAuthorizedDownloadUrl(u.companyId, pid, u.id, revisionId, purpose === 'download' ? 'download' : 'view'));
+    return ok(await this.svc.getAuthorizedDownloadUrl(u.companyId, pid, u.id, revisionId, purpose === 'download' ? 'download' : 'view', u.companyRole));
   }
 
   @Post('offline-packages')

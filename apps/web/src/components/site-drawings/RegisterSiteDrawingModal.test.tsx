@@ -22,11 +22,11 @@ vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typ
 const contractors = vi.hoisted(() => ({ listProjectContractors: vi.fn(), createProjectContractor: vi.fn() }));
 vi.mock('../../lib/api/project-contractors.api', () => contractors);
 
-function renderIt() {
+function renderIt(documentCategory?: 'METHOD_STATEMENT') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <RegisterSiteDrawingModal open onClose={() => {}} projectId="project-1" />
+      <RegisterSiteDrawingModal open onClose={() => {}} projectId="project-1" documentCategory={documentCategory} />
     </QueryClientProvider>,
   );
 }
@@ -241,5 +241,28 @@ describe('RegisterSiteDrawingModal', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Subcontractor' }));
     expect(screen.getByRole('combobox', { name: 'Subcontractor' })).toBeEnabled();
     await waitFor(() => expect(contractors.listProjectContractors).toHaveBeenCalledWith('project-1', 'subcontractor'));
+  });
+
+  // 22 Dec 2026: Word, Excel and PowerPoint for every category except Site Drawings.
+  describe('file types by category', () => {
+    const wordFile = new File(['PK'], 'MS-001 Excavation.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+
+    it('Site Drawings say PDF only, and refuse a Word file with a message naming what is accepted', async () => {
+      renderIt();
+      expect(screen.getByText(/PDF only, up to 200 MB/)).toBeInTheDocument();
+      dropFile(screen.getByRole('presentation'), wordFile);
+      expect(await screen.findByText(/isn't a supported file/i)).toBeInTheDocument();
+      expect(api.uploadSiteDrawingFile).not.toHaveBeenCalled();
+    });
+
+    it('a Method Statement accepts Word: it is uploaded with its category, title-block reading is skipped, and the title is filled from the file name', async () => {
+      api.uploadSiteDrawingFile.mockResolvedValue({ storageKey: 'key-1.docx' });
+      renderIt('METHOD_STATEMENT');
+      expect(screen.getByText(/PDF, Word, Excel or PowerPoint only/)).toBeInTheDocument();
+      dropFile(screen.getByRole('presentation'), wordFile);
+      await waitFor(() => expect(api.uploadSiteDrawingFile).toHaveBeenCalledWith('project-1', wordFile, undefined, 'METHOD_STATEMENT'));
+      expect(api.extractSiteDrawingFields).not.toHaveBeenCalled();
+      expect(await screen.findByDisplayValue('MS-001 Excavation')).toBeInTheDocument();
+    });
   });
 });

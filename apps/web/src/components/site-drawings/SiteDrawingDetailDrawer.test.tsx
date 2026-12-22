@@ -115,5 +115,35 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
     await userEvent.click(within(await screen.findByTestId('revision-row-00')).getByRole('button', { name: /view \(watermarked\)/i }));
     expect(await screen.findByTestId('superseded-view-banner')).toHaveTextContent(/SUPERSEDED — NOT FOR USE/);
   });
+
+  describe('Word, Excel and PowerPoint revisions', () => {
+    const asRole = (companyRole: string) => useAuthStore.setState({ user: { id: 'u1', companyId: 'c', companyRole } as never });
+    const docx = (o: Record<string, unknown>) => rev({ storageKey: 'c/documents/p/abc.docx', ...o });
+    function setUp(current: Record<string, unknown>) {
+      api.getSiteDrawing.mockResolvedValue({ id: 'd1', drawingNumber: 'MS-001', drawingTitle: 'Excavation', documentCategory: 'METHOD_STATEMENT', currentRevisionId: current.id, currentRevision: current });
+      api.listSiteDrawingRevisions.mockResolvedValue([current]);
+      api.getSiteDrawingDownloadUrl.mockResolvedValue({ url: 'https://signed.test/original.docx', expiresInSeconds: 300, workflowStatus: 'APPROVED', isSuperseded: false, watermarked: false });
+    }
+
+    it('offers "Open document" in the file viewer, not the PDF viewer, and hides QR sharing', async () => {
+      asRole('site_engineer');
+      setUp(docx({ id: 'r1', revisionNumber: '01' }));
+      renderIt();
+      await userEvent.click(await screen.findByRole('button', { name: 'Open document' }));
+      expect(await screen.findByRole('dialog', { name: 'MS-001_Rev-01.docx' })).toBeInTheDocument();
+      expect(screen.queryByTestId('pdf-viewer')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /open pdf/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /share with qr/i })).not.toBeInTheDocument();
+    });
+
+    it('a superseded Word revision opens with a SUPERSEDED banner', async () => {
+      asRole('site_engineer');
+      setUp(docx({ id: 'r0', revisionNumber: '00', isSuperseded: true }));
+      renderIt();
+      await userEvent.click(await screen.findByRole('button', { name: 'Open document' }));
+      const dialog = await screen.findByRole('dialog', { name: 'MS-001_Rev-00.docx' });
+      expect(within(dialog).getByRole('status')).toHaveTextContent(/SUPERSEDED/);
+    });
+  });
 });
 

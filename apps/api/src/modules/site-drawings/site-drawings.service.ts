@@ -15,7 +15,7 @@ import type {
 } from '@engineeringos/types';
 import { siteDrawingOverlay, supersededWatermarkLine, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
 import {
-  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, disciplineTabFor, isDocumentCategory,
+  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DOCUMENT_UPLOAD_CONTENT_TYPES, allowedUploadExtensions, fileExtensionOf, canDownloadDrawingPdfByRole, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, disciplineTabFor, isDocumentCategory,
   type DocumentCategory, type DisciplineTab, type ContractorPartyType, type DocumentHubCounts,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
@@ -43,7 +43,6 @@ import { errorMessage } from '../../common/exceptions/error-message';
 const SOURCE_FETCH_TIMEOUT_MS = 60_000;
 
 const DRAWING_MAX_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB: larger than the floor-plan drawings cap; real IFC/architectural PDF sets run bigger
-const DRAWING_ALLOWED_EXTENSIONS = new Set(['pdf']);
 
 export interface SiteDrawingFilters {
   search?: string;
@@ -95,15 +94,23 @@ export class SiteDrawingsService {
   // SharePoint/Aconex/Procore, which all require admin-provisioned
   // credentials this environment does not have) ──────────────────────────
 
-  async getUploadUrl(companyId: string, projectId: string, filename: string) {
+  async getUploadUrl(companyId: string, projectId: string, filename: string, documentCategory?: string) {
     await assertProjectInCompany(this.db, companyId, projectId);
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!DRAWING_ALLOWED_EXTENSIONS.has(ext)) {
-      throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: PDF.`);
-    }
+    const category = this.categoryFilter(documentCategory);
+    const ext = fileExtensionOf(filename);
+    this.assertExtensionAllowed(category, ext);
     const key = this.storage.generateKey(companyId, projectId, 'documents', filename);
-    const url = await this.storage.getUploadUrl(key, 'application/pdf', DRAWING_MAX_SIZE_BYTES);
+    const url = await this.storage.getUploadUrl(key, DOCUMENT_UPLOAD_CONTENT_TYPES[ext], DRAWING_MAX_SIZE_BYTES);
     return { ...url, storageKey: key };
+  }
+
+  // The one place the per-category file-type rule is enforced on the server (types: DOCUMENT_UPLOAD_EXTENSIONS).
+  private assertExtensionAllowed(category: DocumentCategory, ext: string): void {
+    const allowed = allowedUploadExtensions(category);
+    if (!allowed.includes(ext)) {
+      const names = allowed.map((e) => e.toUpperCase()).join(', ');
+      throw new BadRequestException(`File type ".${ext}" is not supported here. Allowed: ${names}.`);
+    }
   }
 
   private async assertUploadedSizeWithinLimit(companyId: string, projectId: string, storageKey: string): Promise<number> {
@@ -124,6 +131,8 @@ export class SiteDrawingsService {
   // entry, exactly like today.
   async extractFields(companyId: string, projectId: string, storageKey: string): Promise<ExtractedDrawingFields | null> {
     await assertProjectInCompany(this.db, companyId, projectId);
+    // Only a PDF has a title block to read; a Word, Excel or PowerPoint file is filled in by hand.
+    if (fileExtensionOf(storageKey) !== 'pdf') return null;
     await this.assertUploadedSizeWithinLimit(companyId, projectId, storageKey);
     const buffer = await this.storage.download(storageKey);
     const { fields } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, buffer, storageKey);
@@ -158,6 +167,7 @@ export class SiteDrawingsService {
       SELECT * FROM site_drawing_revisions WHERE id = ${drawing.currentRevisionId}
     `);
     if (!revision) throw new NotFoundException(`Revision ${drawing.currentRevisionId} not found.`);
+    if (revision.storageKey && fileExtensionOf(revision.storageKey) !== 'pdf') return null; // nothing to read in a Word/Excel/PowerPoint file
 
     const readUrl = revision.storageKey
       ? await this.storage.getReadUrl(revision.storageKey, SIGNED_URL_TTL_SECONDS.siteDrawingAiExtraction)
@@ -175,6 +185,7 @@ export class SiteDrawingsService {
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
     await assertProjectInCompany(this.db, companyId, projectId);
     const scope = await this.resolveDocumentScope(companyId, projectId, dto);
+    this.assertExtensionAllowed(scope.documentCategory as DocumentCategory, fileExtensionOf(dto.storageKey));
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
     const contentHash = await this.hashStoredFile(dto.storageKey);
     const result = await this.resolveManual(companyId, projectId, userId, dto.drawingNumber, {
@@ -196,6 +207,7 @@ export class SiteDrawingsService {
     const contentHash = await this.hashStoredFile(dto.storageKey);
     const [existing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`);
     if (!existing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
+    this.assertExtensionAllowed(existing.documentCategory ?? 'SITE_DRAWING', fileExtensionOf(dto.storageKey));
     // The revision belongs to THIS document: its category and contractor are its identity (migration 131).
     const result = await this.resolveManual(companyId, projectId, userId, existing.drawingNumber, {
       drawingTitle: existing.drawingTitle,
@@ -648,7 +660,7 @@ export class SiteDrawingsService {
   // mutating methods. Section 9's "audit events for document access,
   // download" needs this logged regardless of HTTP verb.
   async getAuthorizedDownloadUrl(
-    companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view',
+    companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view', companyRole?: string,
   ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     // The document's category comes with the revision (same query), because the stamp wording depends on it.
@@ -664,6 +676,19 @@ export class SiteDrawingsService {
     if (!revision.isSuperseded) {
       const group = await this.db.withTenant(companyId, sql => resolveLogicalGroup(sql, projectId, revision.drawingId));
       if (group && group.memberDrawingIds.length > 1 && group.logicalCurrentRevisionId !== revision.id) revision.isSuperseded = true;
+    }
+
+    // A Word, Excel or PowerPoint file cannot carry the watermark a superseded PDF gets. For those, the viewer shows a
+    // clear SUPERSEDED banner (isSuperseded is returned), and the file itself can be downloaded only by the roles that
+    // may download drawings (approved 22 Dec 2026). Every other superseded file keeps the rule below.
+    const nonPdf = Boolean(revision.storageKey) && fileExtensionOf(revision.storageKey) !== 'pdf';
+    if (revision.isSuperseded && nonPdf) {
+      if (purpose === 'download' && !canDownloadDrawingPdfByRole(companyRole as never)) {
+        throw new ForbiddenException('This file has been superseded. Only a Technical Coordinator, Technical Manager or administrator can download it; anyone can view it in the browser.');
+      }
+      const url = await this.storage.getReadUrl(revision.storageKey as string, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision);
+      await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : 'site_drawing.viewed_superseded');
+      return { url, expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision, workflowStatus: revision.workflowStatus, isSuperseded: true, watermarked: false };
     }
 
     if (purpose === 'download' && revision.isSuperseded) {
@@ -770,7 +795,7 @@ export class SiteDrawingsService {
     if (unique.length === 0) throw new BadRequestException('Select at least one drawing.');
     if (unique.length > BULK_DOWNLOAD_MAX_DRAWINGS) throw new BadRequestException(`Select at most ${BULK_DOWNLOAD_MAX_DRAWINGS} drawings per download.`);
     const rows = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingNumber: string; revisionId: string | null; revisionNumber: string | null }[]>`
-      SELECT d.id, d.drawing_number, r.id AS revision_id, r.revision_number
+      SELECT d.id, d.drawing_number, r.id AS revision_id, r.revision_number, r.storage_key
       FROM site_drawings d LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
       WHERE d.project_id = ${projectId} AND d.id = ANY(${unique}::uuid[])
     `);
@@ -792,8 +817,9 @@ export class SiteDrawingsService {
         if (total + bytes.length > BULK_DOWNLOAD_MAX_BYTES) { skipped.push(`${label}: skipped, the download would exceed ${Math.round(BULK_DOWNLOAD_MAX_BYTES / 1024 / 1024)} MB. Download it on its own.`); continue; }
         total += bytes.length;
         const base = `${row.drawingNumber}${row.revisionNumber ? `_Rev-${row.revisionNumber}` : ''}`.replace(/[^A-Za-z0-9._ -]+/g, '_');
-        let name = `${base}.pdf`;
-        for (let n = 2; usedNames.has(name.toLowerCase()); n += 1) name = `${base} (${n}).pdf`;
+        const ext = fileExtensionOf((row as { storageKey?: string | null }).storageKey) || 'pdf';
+        let name = `${base}.${ext}`;
+        for (let n = 2; usedNames.has(name.toLowerCase()); n += 1) name = `${base} (${n}).${ext}`;
         usedNames.add(name.toLowerCase());
         zip.file(name, bytes);
       } catch (err) {

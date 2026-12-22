@@ -54,6 +54,34 @@ export const DOCUMENT_CATEGORY_RULES: Record<DocumentCategory, DocumentCategoryR
   METHOD_STATEMENT: { label: 'Method Statements', disciplines: ['CIVIL', 'MEP'], requiresContractor: true, fixedPartyType: null },
 };
 
+// File types a document of each category may be uploaded as (approved 22 Dec 2026). Site Drawings stay PDF only:
+// the drawing stamp, the superseded watermark and title-block reading all need a PDF. Every other category also
+// takes Word, Excel and PowerPoint. The upload form, the API and the viewer all read this one table.
+export const OFFICE_DOCUMENT_EXTENSIONS = ['docx', 'xlsx', 'pptx'] as const;
+export const DOCUMENT_UPLOAD_EXTENSIONS: Record<DocumentCategory, readonly string[]> = {
+  SITE_DRAWING: ['pdf'],
+  MAIN_CONTRACTOR_MATERIAL: ['pdf', ...OFFICE_DOCUMENT_EXTENSIONS],
+  SUBCONTRACTOR_MATERIAL: ['pdf', ...OFFICE_DOCUMENT_EXTENSIONS],
+  MAIN_CONTRACTOR_CALCULATION: ['pdf', ...OFFICE_DOCUMENT_EXTENSIONS],
+  SUBCONTRACTOR_CALCULATION: ['pdf', ...OFFICE_DOCUMENT_EXTENSIONS],
+  METHOD_STATEMENT: ['pdf', ...OFFICE_DOCUMENT_EXTENSIONS],
+};
+export const DOCUMENT_UPLOAD_CONTENT_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+export function allowedUploadExtensions(category: DocumentCategory | null | undefined): readonly string[] {
+  return DOCUMENT_UPLOAD_EXTENSIONS[category ?? DEFAULT_DOCUMENT_CATEGORY];
+}
+/** Lower-case extension of a file name or storage key, '' if none. */
+export function fileExtensionOf(nameOrKey: string | null | undefined): string {
+  const base = (nameOrKey ?? '').split(/[?#]/)[0].split('/').pop() ?? '';
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+}
+
 export function isDocumentCategory(v: unknown): v is DocumentCategory {
   return typeof v === 'string' && (DOCUMENT_CATEGORIES as readonly string[]).includes(v);
 }

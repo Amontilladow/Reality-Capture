@@ -213,6 +213,11 @@ export class QrLinksService {
 
   private async drawingFile(link: LinkRow): Promise<QrLinkFile> {
     const { drawing, rev } = await this.currentRevisionOf(link);
+    // A link hands out a status-stamped PDF. A Word, Excel or PowerPoint document cannot carry the stamp, so it is not
+    // shared this way (and never as an unstamped original); say so instead of a misleading "try again".
+    if (rev.storageKey && !/\.pdf$/i.test(rev.storageKey)) {
+      throw new BadRequestException('Links and QR codes are available for PDF documents only. Download this file from the Projects Documents Hub instead.');
+    }
     // Only the current revision is ever served (a superseded one is never downloadable). Internal files are read
     // straight from storage; a file that lives at an external source is fetched through the drawing service.
     let original: Buffer;
