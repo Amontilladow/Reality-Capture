@@ -6,8 +6,10 @@ import { Alert } from '../ui/Alert';
 import { apiErrorMessage } from '../../lib/api/client';
 import {
   uploadSiteDrawingFile, extractSiteDrawingFields, registerSiteDrawing, checkSiteDrawingNumberExists,
-  SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus,
+  SITE_DRAWING_SELECTABLE_STATUSES, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, disciplineTabFor,
+  type SiteDrawingWorkflowStatus, type DocumentCategory, type DisciplineTab, type ContractorPartyType,
 } from '../../lib/api/site-drawings.api';
+import { listProjectContractors, createProjectContractor } from '../../lib/api/project-contractors.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
 
@@ -28,15 +30,31 @@ import { Listbox } from '../ui/Listbox';
 type UploadPhase = 'idle' | 'uploading' | 'uploaded' | 'upload_failed';
 type ExtractPhase = 'idle' | 'working' | 'confident' | 'uncertain' | 'none' | 'error';
 
-export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId: string }) {
+// Projects Documents Hub: the same form registers every category. It opens on the category and discipline the
+// user is looking at (both can be changed here). Outside Site Drawings the contractor is required, because it is
+// part of the document's identity, and Method Statements also take the submission type.
+export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCategory = 'SITE_DRAWING', disciplineTab = null }: {
+  open: boolean; onClose: () => void; projectId: string; documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab | null;
+}) {
   const queryClient = useQueryClient();
+  const [category, setCategory] = useState<DocumentCategory>(documentCategory);
+  const rule = DOCUMENT_CATEGORY_RULES[category];
+  const isDrawing = category === 'SITE_DRAWING';
+  const initialTab = (c: DocumentCategory, t: DisciplineTab | null) =>
+    (t && t !== 'OTHER' && DOCUMENT_CATEGORY_RULES[c].disciplines.includes(t) ? t : null);
+  const [docTab, setDocTab] = useState<DisciplineTab | null>(initialTab(documentCategory, disciplineTab));
+  const [submissionType, setSubmissionType] = useState<ContractorPartyType | ''>('');
+  const [contractorId, setContractorId] = useState('');
+  const [newContractor, setNewContractor] = useState<string | null>(null);
+  const partyType: ContractorPartyType | null = rule.fixedPartyType ?? (submissionType || null);
   const [file, setFile] = useState<File | null>(null);
   const [storageKey, setStorageKey] = useState<string | null>(null);
   const [uploadPhase, setUploadPhase] = useState<UploadPhase>('idle');
   const [extractPhase, setExtractPhase] = useState<ExtractPhase>('idle');
   const [drawingNumber, setDrawingNumber] = useState('');
   const [drawingTitle, setDrawingTitle] = useState('');
-  const [discipline, setDiscipline] = useState('');
+  // Site Drawings: free text (the drawing number's code still wins on the server); opens on the chosen tab's name.
+  const [discipline, setDiscipline] = useState(documentCategory === 'SITE_DRAWING' && disciplineTab && disciplineTab !== 'OTHER' ? DISCIPLINE_TAB_LABELS[disciplineTab] : '');
   const [buildingOrZone, setBuildingOrZone] = useState('');
   const [floorOrLevel, setFloorOrLevel] = useState('');
   const [originator, setOriginator] = useState('');
@@ -82,7 +100,12 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
       if (fields.drawingNumber) setDrawingNumber(fields.drawingNumber);
       if (fields.drawingTitle) setDrawingTitle(fields.drawingTitle);
       if (fields.revisionNumber) setRevisionNumber(fields.revisionNumber);
-      if (fields.discipline) setDiscipline(fields.discipline);
+      if (fields.discipline) {
+        setDiscipline(fields.discipline);
+        // Outside Site Drawings a read discipline only preselects a tab the category offers.
+        const t = disciplineTabFor(fields.discipline);
+        setDocTab((cur) => cur ?? initialTab(category, t));
+      }
       if (fields.issueDate) setIssueDate(fields.issueDate);
       setExtractPhase(fields.confidence >= 0.7 ? 'confident' : 'uncertain');
     } catch {
@@ -90,7 +113,29 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
       // registration -- the form just falls back to fully manual entry.
       setExtractPhase('error');
     }
-  }, [projectId]);
+  }, [projectId, category]);
+
+  const contractorsQuery = useQuery({
+    queryKey: ['project-contractors', projectId, partyType],
+    queryFn: () => listProjectContractors(projectId, partyType!),
+    enabled: open && !isDrawing && Boolean(partyType),
+  });
+  const addContractor = useMutation({
+    mutationFn: (name: string) => createProjectContractor(projectId, partyType!, name),
+    onSuccess: (c) => {
+      queryClient.invalidateQueries({ queryKey: ['project-contractors', projectId] });
+      setContractorId(c.id);
+      setNewContractor(null);
+    },
+  });
+
+  function changeCategory(next: DocumentCategory) {
+    setCategory(next);
+    setDocTab((t) => initialTab(next, t));
+    setContractorId('');
+    setSubmissionType('');
+    setNewContractor(null);
+  }
 
   const onDrop = useCallback((accepted: File[], rejections: FileRejection[]) => {
     const f = accepted[0];
@@ -117,9 +162,10 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
     return () => clearTimeout(t);
   }, [drawingNumber]);
   const duplicateCheck = useQuery({
-    queryKey: ['site-drawing-number-exists', projectId, debouncedDrawingNumber],
-    queryFn: () => checkSiteDrawingNumberExists(projectId, debouncedDrawingNumber),
-    enabled: Boolean(debouncedDrawingNumber),
+    queryKey: ['site-drawing-number-exists', projectId, debouncedDrawingNumber, category, contractorId],
+    queryFn: () => checkSiteDrawingNumberExists(projectId, debouncedDrawingNumber, undefined, isDrawing ? undefined : { documentCategory: category, contractorId }),
+    // Outside Site Drawings a number only means something together with its contractor.
+    enabled: Boolean(debouncedDrawingNumber) && (isDrawing || Boolean(contractorId)),
   });
   const isDuplicateNumber = Boolean(duplicateCheck.data?.exists);
 
@@ -128,25 +174,33 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
     setDrawingNumber(''); setDrawingTitle(''); setDiscipline(''); setBuildingOrZone('');
     setFloorOrLevel(''); setOriginator(''); setResponsibleSubcontractor('');
     setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate(''); setRejectedFileName(null); setResolutionNote(null);
+    setContractorId(''); setSubmissionType(''); setNewContractor(null);
   }
 
   const [resolutionNote, setResolutionNote] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: () =>
       registerSiteDrawing(projectId, {
-        drawingNumber, drawingTitle, discipline: discipline || undefined, buildingOrZone: buildingOrZone || undefined,
+        drawingNumber, drawingTitle,
+        discipline: isDrawing ? (discipline || undefined) : (docTab ? DISCIPLINE_TAB_LABELS[docTab] : undefined),
+        buildingOrZone: buildingOrZone || undefined,
         floorOrLevel: floorOrLevel || undefined,
         // Left undefined (not empty string) when blank, so the backend
         // resolves it from the project's own org mapping (master spec
         // section 4) instead of overwriting a real mapping match with "".
-        originator: originator || undefined, responsibleSubcontractor: responsibleSubcontractor || undefined,
+        originator: originator || undefined, responsibleSubcontractor: isDrawing ? (responsibleSubcontractor || undefined) : undefined,
         revisionNumber, workflowStatus, issueDate: issueDate || undefined,
         storageKey: storageKey!,
+        ...(isDrawing ? {} : {
+          documentCategory: category, contractorId,
+          ...(rule.fixedPartyType ? {} : { submissionType: submissionType as ContractorPartyType }),
+        }),
       }),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-filter-options', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['site-drawing-hub-counts', projectId] });
       // Created / new revision: done. Anything else (nothing new, older revision kept as history, needs review)
       // stays on screen so the user reads exactly what happened to their file.
       const o = result.resolution?.outcome;
@@ -161,12 +215,69 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
   // beyond the required fields themselves.
   const canSubmit = Boolean(
     file && uploadPhase === 'uploaded' && extractPhase !== 'working' && drawingNumber.trim() && drawingTitle.trim() && revisionNumber.trim()
-    && !resolutionNote,
+    && !resolutionNote && (isDrawing || (docTab && contractorId && partyType)),
   );
 
   return (
-    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Register a drawing" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Projects Documents Hub" title={isDrawing ? 'Register a drawing' : `Upload to ${rule.label}`} wide>
       <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="field-label" htmlFor="sd-category">Category</label>
+            <Listbox id="sd-category" className="field-input" value={category} onChange={(e) => changeCategory(e.target.value as DocumentCategory)}>
+              {DOCUMENT_CATEGORIES.map((c) => <option key={c} value={c}>{DOCUMENT_CATEGORY_RULES[c].label}</option>)}
+            </Listbox>
+          </div>
+          {!isDrawing && (
+            <div>
+              <span className="field-label" id="sd-doc-discipline">Discipline</span>
+              <div role="radiogroup" aria-labelledby="sd-doc-discipline" className="flex gap-2 flex-wrap">
+                {rule.disciplines.map((t) => (
+                  <button key={t} type="button" role="radio" aria-checked={docTab === t} onClick={() => setDocTab(t)}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold ring-1 ring-inset ${docTab === t ? 'bg-blueprint/15 text-ink-100 ring-blueprint' : 'text-ink-300 ring-base-600 hover:text-ink-100'}`}>
+                    {DISCIPLINE_TAB_LABELS[t]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!isDrawing && !rule.fixedPartyType && (
+            <div>
+              <span className="field-label" id="sd-submission">Submission type</span>
+              <div role="radiogroup" aria-labelledby="sd-submission" className="flex gap-2 flex-wrap">
+                {(['main_contractor', 'subcontractor'] as const).map((p) => (
+                  <button key={p} type="button" role="radio" aria-checked={submissionType === p}
+                    onClick={() => { setSubmissionType(p); setContractorId(''); setNewContractor(null); }}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold ring-1 ring-inset ${submissionType === p ? 'bg-blueprint/15 text-ink-100 ring-blueprint' : 'text-ink-300 ring-base-600 hover:text-ink-100'}`}>
+                    {p === 'main_contractor' ? 'Main Contractor' : 'Subcontractor'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!isDrawing && (
+            <div>
+              <label className="field-label" htmlFor="sd-contractor">{partyType === 'main_contractor' ? 'Main contractor' : partyType === 'subcontractor' ? 'Subcontractor' : 'Contractor'}</label>
+              {newContractor === null ? (
+                <Listbox id="sd-contractor" className="field-input" value={contractorId} disabled={!partyType}
+                  onChange={(e) => { if (e.target.value === '__new__') setNewContractor(''); else setContractorId(e.target.value); }}>
+                  <option value="">{partyType ? 'Choose the contractor…' : 'Choose the submission type first'}</option>
+                  {(contractorsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {partyType && <option value="__new__">+ Add a contractor…</option>}
+                </Listbox>
+              ) : (
+                <div className="flex gap-2">
+                  <input id="sd-contractor" className="field-input" autoFocus placeholder="Contractor name" value={newContractor} onChange={(e) => setNewContractor(e.target.value)} />
+                  <button type="button" className="btn-secondary !px-4" disabled={!newContractor.trim() || addContractor.isPending} onClick={() => addContractor.mutate(newContractor.trim())}>
+                    {addContractor.isPending ? 'Adding…' : 'Add'}
+                  </button>
+                  <button type="button" className="btn-ghost !px-2" onClick={() => setNewContractor(null)}>Cancel</button>
+                </div>
+              )}
+              {addContractor.isError && <p className="field-error">{apiErrorMessage(addContractor.error)}</p>}
+            </div>
+          )}
+        </div>
         <div
           {...getRootProps()}
           className={`rounded border-2 border-dashed px-6 py-8 text-center cursor-pointer transition-colors ${
@@ -207,15 +318,18 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="field-label" htmlFor="sd-number">Drawing number</label>
+            <label className="field-label" htmlFor="sd-number">{isDrawing ? 'Drawing number' : 'Document number'}</label>
             <input
               id="sd-number" className={`field-input ${isDuplicateNumber ? '!border-danger' : ''}`}
               value={drawingNumber} onChange={(e) => setDrawingNumber(e.target.value)}
             />
             {isDuplicateNumber && (
               <p className="text-xs text-warn mt-2" data-testid="existing-number-note">
-                Drawing number "{drawingNumber.trim()}" is already in this register ("{duplicateCheck.data?.existingTitle}"). This file will be added to
-                that drawing as a revision, not registered as a second drawing.
+                {isDrawing
+                  ? <>Drawing number "{drawingNumber.trim()}" is already in this register ("{duplicateCheck.data?.existingTitle}"). This file will be added to
+                    that drawing as a revision, not registered as a second drawing.</>
+                  : <>This contractor already has document "{drawingNumber.trim()}" in {rule.label} ("{duplicateCheck.data?.existingTitle}"). This file will be
+                    added to it as a revision, not registered as a second document.</>}
               </p>
             )}
           </div>
@@ -227,10 +341,12 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
             <label className="field-label" htmlFor="sd-title">Title</label>
             <input id="sd-title" className="field-input" value={drawingTitle} onChange={(e) => setDrawingTitle(e.target.value)} />
           </div>
+          {isDrawing && (
           <div>
             <label className="field-label" htmlFor="sd-discipline">Discipline</label>
             <input id="sd-discipline" className="field-input" value={discipline} onChange={(e) => setDiscipline(e.target.value)} placeholder="e.g. Structural" />
           </div>
+          )}
           <div>
             <label className="field-label" htmlFor="sd-building">Building / zone</label>
             <input id="sd-building" className="field-input" value={buildingOrZone} onChange={(e) => setBuildingOrZone(e.target.value)} />
@@ -239,6 +355,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
             <label className="field-label" htmlFor="sd-floor">Floor / level</label>
             <input id="sd-floor" className="field-input" value={floorOrLevel} onChange={(e) => setFloorOrLevel(e.target.value)} />
           </div>
+          {isDrawing && (<>
           <div>
             <label className="field-label" htmlFor="sd-originator">Originator</label>
             <input id="sd-originator" className="field-input" value={originator} onChange={(e) => setOriginator(e.target.value)} placeholder="Leave blank to use the drawing number's mapping" />
@@ -247,6 +364,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
             <label className="field-label" htmlFor="sd-subcontractor">Responsible subcontractor</label>
             <input id="sd-subcontractor" className="field-input" value={responsibleSubcontractor} onChange={(e) => setResponsibleSubcontractor(e.target.value)} placeholder="Leave blank to use the drawing number's mapping" />
           </div>
+          </>)}
           <div>
             <label className="field-label" htmlFor="sd-issue-date">Issue date</label>
             <input id="sd-issue-date" type="date" className="field-input" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
@@ -266,7 +384,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId }: { open: b
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="btn-ghost">Cancel</button>
           <button onClick={() => mutation.mutate()} disabled={!canSubmit || mutation.isPending} className="btn-primary">
-            {mutation.isPending ? 'Registering…' : 'Register drawing'}
+            {mutation.isPending ? 'Registering…' : isDrawing ? 'Register drawing' : 'Upload document'}
           </button>
         </div>
       </div>

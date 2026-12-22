@@ -9,7 +9,11 @@ configure({ asyncUtilTimeout: 8000 });
 
 const api = vi.hoisted(() => ({
   listSiteDrawings: vi.fn(), getSiteDrawingFilterOptions: vi.fn(), getSiteDrawingSourceHealth: vi.fn(), getSiteDrawingDashboardStats: vi.fn(),
-  listOfflinePackages: vi.fn(), revalidateOfflinePackage: vi.fn(), listReviewQueue: vi.fn(),
+  listOfflinePackages: vi.fn(), revalidateOfflinePackage: vi.fn(), listReviewQueue: vi.fn(), getDocumentHubCounts: vi.fn(),
+}));
+vi.mock('../../lib/api/project-contractors.api', () => ({
+  listProjectContractors: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Al Shams Contracting', partyType: 'main_contractor', isActive: true }]),
+  createProjectContractor: vi.fn(),
 }));
 vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
 vi.mock('../../lib/api/projects.api', () => ({ getProject: vi.fn().mockResolvedValue({ name: 'Yamm Beach Villas', code: 'YBV' }) }));
@@ -19,11 +23,11 @@ vi.mock('../../components/site-drawings/SiteDrawingPackageView', () => ({
 
 const drawing = { id: 'd1', drawingNumber: 'COL-001', drawingTitle: 'Column layout', discipline: 'ST', sourceProvider: 'aconex', currentWorkflowStatus: 'APPROVED', currentRevision: { revisionNumber: '00', documentClassification: 'CONSTRUCTION' } };
 
-function renderHub() {
+function renderHub(path = '/projects/p1/site-drawings') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/projects/p1/site-drawings']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes><Route path="/projects/:projectId/site-drawings" element={<SiteDrawingHubPage />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -42,6 +46,7 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
     api.getSiteDrawingDashboardStats.mockResolvedValue(undefined);
     api.listOfflinePackages.mockResolvedValue([]);
     api.listReviewQueue.mockResolvedValue([]);
+    api.getDocumentHubCounts.mockResolvedValue(undefined);
   });
 
   it('opens on the register, with its search, selection and the drawing rows', async () => {
@@ -72,5 +77,44 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
     expect(await screen.findByTestId('package-view-stub')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Register' }));
     expect((await screen.findAllByText('COL-001'))[0]).toBeInTheDocument();
+  });
+});
+
+// Projects Documents Hub, Phase 2: the same register, filtered by category and discipline from the tabs.
+describe('Projects Documents Hub: category and discipline tabs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    api.listSiteDrawings.mockResolvedValue({ data: [{ ...drawing, id: 'm1', drawingNumber: 'MS-CIV-001', drawingTitle: 'Excavation method', documentCategory: 'METHOD_STATEMENT', contractorName: 'Al Shams Contracting', submissionType: 'main_contractor' }], meta: { total: 1 } });
+    api.getSiteDrawingFilterOptions.mockResolvedValue({ disciplines: [], buildingsOrZones: [], floorsOrLevels: [], subcontractors: [] });
+    api.getSiteDrawingSourceHealth.mockResolvedValue({ provider: 'internal', reachable: true });
+    api.getSiteDrawingDashboardStats.mockResolvedValue(undefined);
+    api.listOfflinePackages.mockResolvedValue([]);
+    api.listReviewQueue.mockResolvedValue([]);
+    api.getDocumentHubCounts.mockResolvedValue(undefined);
+  });
+
+  it('opens on Site Drawings, named Projects Documents Hub, with the six category tabs', async () => {
+    renderHub();
+    expect(await screen.findByRole('heading', { name: 'Projects Documents Hub' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab', { name: /Site Drawings|Materials|Calculations|Method Statements/ })).toHaveLength(6);
+    expect(screen.getByRole('tab', { name: /Site Drawings/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a category from the address loads only that category, with its own upload button and no drawing-only tools', async () => {
+    renderHub('/projects/p1/site-drawings?category=METHOD_STATEMENT&discipline=CIVIL');
+    expect((await screen.findAllByText('MS-CIV-001'))[0]).toBeInTheDocument();
+    expect(api.listSiteDrawings).toHaveBeenCalledWith('p1', expect.objectContaining({ documentCategory: 'METHOD_STATEMENT', disciplineTab: 'CIVIL' }));
+    expect(screen.getByRole('button', { name: 'Upload document' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'By package' })).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search document number, title…')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Civil/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('changing the discipline tab filters the register', async () => {
+    renderHub('/projects/p1/site-drawings?category=METHOD_STATEMENT');
+    await screen.findAllByText('MS-CIV-001');
+    fireEvent.click(screen.getByRole('tab', { name: /^MEP/ }));
+    await vi.waitFor(() => expect(api.listSiteDrawings).toHaveBeenLastCalledWith('p1', expect.objectContaining({ documentCategory: 'METHOD_STATEMENT', disciplineTab: 'MEP' })));
   });
 });

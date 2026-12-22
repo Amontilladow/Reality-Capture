@@ -1036,14 +1036,15 @@ export class SiteDrawingsService {
   // One pass over the register's status columns, server-side -- the Hub
   // page needs this on first load alongside the filtered list, not a
   // second full client-side scan of whatever page happens to be loaded.
-  async getDashboardStats(companyId: string, projectId: string): Promise<{
+  // Per document category (default Site Drawings: the drawing KPIs, exactly as before migration 131).
+  async getDashboardStats(companyId: string, projectId: string, documentCategory?: string): Promise<{
     total: number; currentAuthorized: number; superseded: number; underReview: number;
     newlyReceived: number; requiringAttention: number; recentRevisionActivity: number; pendingReview: number;
   }> {
+    const category = this.categoryFilter(documentCategory);
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
-      // Site Drawings only (the default), as before migration 131: these are the drawing KPIs.
-      const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null, 'SITE_DRAWING'));
+      const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null, category));
       const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
       const counts = {
         total: groups.length,
@@ -1054,16 +1055,16 @@ export class SiteDrawingsService {
         requiringAttention: groups.filter((g) => ['UNKNOWN', 'REJECTED', 'WITHDRAWN', 'REVISE_RESUBMIT'].includes(g.representative.currentWorkflowStatus)).length,
       };
       const [{ recentRevisionActivity }] = await sql<{ recentRevisionActivity: string }[]>`
-        SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions
-        WHERE project_id = ${projectId} AND created_at > now() - interval '7 days'
+        SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id
+        WHERE r.project_id = ${projectId} AND d.document_category = ${category} AND r.created_at > now() - interval '7 days'
       `;
       // Revisions waiting in the Review Queue (a value to check, or a
       // conflict such as two different files for one revision) need a
       // person, so they count as requiring attention too (user test 19 Dec
       // 2026: one conflict in the queue, 0 requiring attention here).
       const [{ pendingReview }] = await sql<{ pendingReview: string }[]>`
-        SELECT count(*) AS "pendingReview" FROM site_drawing_revisions
-        WHERE project_id = ${projectId} AND extraction_status IN ('NEEDS_REVIEW', 'CONFLICT')
+        SELECT count(*) AS "pendingReview" FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id
+        WHERE r.project_id = ${projectId} AND d.document_category = ${category} AND r.extraction_status IN ('NEEDS_REVIEW', 'CONFLICT')
       `;
       return {
         ...counts,

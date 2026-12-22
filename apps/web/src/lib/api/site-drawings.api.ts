@@ -3,7 +3,13 @@ import type {
   SiteDrawingWithCurrentRevision, SiteDrawingRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth,
   SiteDrawingImportBatch, SiteDrawingReviewQueueItem, DocSource, ExtractedDrawingFields,
-  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole,
+  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts,
+} from '@engineeringos/types';
+export type {
+  DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts, ProjectContractor,
+} from '@engineeringos/types';
+export {
+  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, disciplineTabFor,
 } from '@engineeringos/types';
 export type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
@@ -39,6 +45,10 @@ export interface SiteDrawingFilters {
   floorOrLevel?: string;
   responsibleSubcontractor?: string;
   workflowStatus?: SiteDrawingWorkflowStatus;
+  // Projects Documents Hub tabs. Omitted category = Site Drawings.
+  documentCategory?: DocumentCategory;
+  disciplineTab?: DisciplineTab;
+  contractorId?: string;
   page?: number;
   perPage?: number;
 }
@@ -58,6 +68,11 @@ export interface RegisterSiteDrawingInput {
   workflowStatus: SiteDrawingWorkflowStatus;
   issueDate?: string;
   storageKey: string;
+  // Projects Documents Hub (omitted = Site Drawing). Every other category needs its contractor; Method Statements
+  // also need the submission type.
+  documentCategory?: DocumentCategory;
+  contractorId?: string;
+  submissionType?: ContractorPartyType;
 }
 export const registerSiteDrawing = (projectId: string, input: RegisterSiteDrawingInput) =>
   apiPost<SiteDrawingWithCurrentRevision>(base(projectId), input);
@@ -65,10 +80,16 @@ export const registerSiteDrawing = (projectId: string, input: RegisterSiteDrawin
 // A drawing number must be unique within a project's register -- used as
 // the user types a number (Register/Edit modals) to warn and block
 // BEFORE a submit attempt, not just after a failed one.
-export const checkSiteDrawingNumberExists = (projectId: string, drawingNumber: string, excludeDrawingId?: string) =>
+// Outside Site Drawings a number is checked within its category and contractor (the document's identity).
+export const checkSiteDrawingNumberExists = (
+  projectId: string, drawingNumber: string, excludeDrawingId?: string, scope?: { documentCategory?: DocumentCategory; contractorId?: string },
+) =>
   apiGet<{ exists: boolean; existingDrawingId?: string; existingTitle?: string }>(`${base(projectId)}/check-drawing-number`, {
-    params: { drawingNumber, excludeDrawingId },
+    params: { drawingNumber, excludeDrawingId, ...(scope?.documentCategory && scope.documentCategory !== 'SITE_DRAWING' ? scope : {}) },
   });
+
+// Projects Documents Hub tab badges: documents per category and discipline tab.
+export const getDocumentHubCounts = (projectId: string) => apiGet<DocumentHubCounts>(`${base(projectId)}/hub-counts`);
 
 // Just the upload half (presigned URL, then PUT straight to storage) --
 // split out from uploadAndRegisterSiteDrawing below so the registration
@@ -129,8 +150,8 @@ export interface SiteDrawingFilterOptions {
   floorsOrLevels: string[];
   subcontractors: string[];
 }
-export const getSiteDrawingFilterOptions = (projectId: string) =>
-  apiGet<SiteDrawingFilterOptions>(`${base(projectId)}/filter-options`);
+export const getSiteDrawingFilterOptions = (projectId: string, documentCategory?: DocumentCategory) =>
+  apiGet<SiteDrawingFilterOptions>(`${base(projectId)}/filter-options`, documentCategory && documentCategory !== 'SITE_DRAWING' ? { params: { documentCategory } } : undefined);
 
 export interface SiteDrawingDashboardStats {
   total: number;
@@ -143,8 +164,8 @@ export interface SiteDrawingDashboardStats {
   // Revisions waiting in the Review Queue (included in requiringAttention).
   pendingReview?: number;
 }
-export const getSiteDrawingDashboardStats = (projectId: string) =>
-  apiGet<SiteDrawingDashboardStats>(`${base(projectId)}/dashboard-stats`);
+export const getSiteDrawingDashboardStats = (projectId: string, documentCategory?: DocumentCategory) =>
+  apiGet<SiteDrawingDashboardStats>(`${base(projectId)}/dashboard-stats`, documentCategory && documentCategory !== 'SITE_DRAWING' ? { params: { documentCategory } } : undefined);
 
 // ── Organization mapping (master spec section 4) ────────────────────────
 export const listSiteDrawingOrgMappings = (projectId: string) =>

@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   checkSiteDrawingNumberExists: vi.fn(),
 }));
 vi.mock('../../lib/api/site-drawings.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/site-drawings.api')>()), ...api }));
+const contractors = vi.hoisted(() => ({ listProjectContractors: vi.fn(), createProjectContractor: vi.fn() }));
+vi.mock('../../lib/api/project-contractors.api', () => contractors);
 
 function renderIt() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -189,5 +191,55 @@ describe('RegisterSiteDrawingModal', () => {
     await waitFor(() => expect(api.checkSiteDrawingNumberExists).toHaveBeenCalled());
     expect(screen.queryByText(/already in this register/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Register drawing' })).toBeEnabled();
+  });
+
+  // Projects Documents Hub, Phase 2: upload opens on the tab the user is on, and the contractor is required.
+  it('opens on the current category and discipline, and sends the category, contractor and discipline', async () => {
+    api.uploadSiteDrawingFile.mockResolvedValue({ storageKey: 'key-1' });
+    api.extractSiteDrawingFields.mockResolvedValue(null);
+    api.registerSiteDrawing.mockResolvedValue({ id: 'doc-1' });
+    contractors.listProjectContractors.mockResolvedValue([{ id: '11111111-1111-4111-8111-111111111111', name: 'Al Shams Contracting', partyType: 'main_contractor', isActive: true }]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <RegisterSiteDrawingModal open onClose={() => {}} projectId="project-1" documentCategory="MAIN_CONTRACTOR_MATERIAL" disciplineTab="MEP" />
+      </QueryClientProvider>,
+    );
+    const shown = (combo: HTMLElement) => combo.querySelector('span > span:not([aria-hidden])')?.textContent;
+    expect(shown(screen.getByRole('combobox', { name: 'Category' }))).toBe('Main Contractor Materials');
+    expect(screen.getByRole('radio', { name: 'MEP' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByLabelText('Responsible subcontractor')).not.toBeInTheDocument();
+
+    await userEvent.upload(fileInput(), pdfFile);
+    await screen.findByText(/couldn't read this drawing automatically/i);
+    await userEvent.type(screen.getByLabelText('Document number'), 'MAT-MEP-001');
+    await userEvent.type(screen.getByLabelText('Revision'), '0');
+    expect(screen.getByRole('button', { name: 'Upload document' })).toBeDisabled(); // no contractor yet
+    await waitFor(() => expect(contractors.listProjectContractors).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Main contractor' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Al Shams Contracting' }));
+    expect(contractors.listProjectContractors).toHaveBeenCalledWith('project-1', 'main_contractor');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Upload document' })).toBeEnabled());
+    await waitFor(() => expect(api.checkSiteDrawingNumberExists).toHaveBeenCalledWith('project-1', 'MAT-MEP-001', undefined,
+      { documentCategory: 'MAIN_CONTRACTOR_MATERIAL', contractorId: '11111111-1111-4111-8111-111111111111' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Upload document' }));
+    await waitFor(() => expect(api.registerSiteDrawing).toHaveBeenCalledWith('project-1', expect.objectContaining({
+      drawingNumber: 'MAT-MEP-001', documentCategory: 'MAIN_CONTRACTOR_MATERIAL', contractorId: '11111111-1111-4111-8111-111111111111', discipline: 'MEP',
+    })));
+    expect(api.registerSiteDrawing.mock.calls[0][1]).not.toHaveProperty('submissionType');
+  });
+
+  it('Method Statements ask Main Contractor or Subcontractor before the contractor list', async () => {
+    contractors.listProjectContractors.mockResolvedValue([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <RegisterSiteDrawingModal open onClose={() => {}} projectId="project-1" documentCategory="METHOD_STATEMENT" />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Contractor' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Subcontractor' }));
+    expect(screen.getByRole('combobox', { name: 'Subcontractor' })).toBeEnabled();
+    await waitFor(() => expect(contractors.listProjectContractors).toHaveBeenCalledWith('project-1', 'subcontractor'));
   });
 });

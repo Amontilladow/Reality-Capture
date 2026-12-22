@@ -133,8 +133,8 @@ export class SiteDrawingsController {
 
   @Get('dashboard-stats')
   @ApiOperation({ summary: 'Register summary counts for the Hub landing dashboard' })
-  async getDashboardStats(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.svc.getDashboardStats(u.companyId, pid));
+  async getDashboardStats(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('documentCategory') documentCategory?: string) {
+    return ok(await this.svc.getDashboardStats(u.companyId, pid, documentCategory));
   }
 
   @Get('org-mappings')

@@ -18,8 +18,11 @@ import { DataGrid, type DataGridColumn } from '../../components/ui/DataGrid';
 import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
   revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkDownloadSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
-  type SiteDrawingFilters, type SiteDrawingWorkflowStatus, type SiteDrawingWithCurrentRevision,
+  getDocumentHubCounts, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS,
+  type SiteDrawingFilters, type SiteDrawingWorkflowStatus, type SiteDrawingWithCurrentRevision, type DocumentCategory, type DisciplineTab,
 } from '../../lib/api/site-drawings.api';
+import { listProjectContractors } from '../../lib/api/project-contractors.api';
+import { DocumentsHubTabs, documentsHubDisciplines } from '../../components/site-drawings/DocumentsHubTabs';
 import {
   WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, DOCUMENT_CLASSIFICATION_LABELS, sourceProviderLabel, formatVerifiedAt, needsApprovalWarning, drawingRegisterFields,
 } from '../../components/site-drawings/siteDrawingDisplay';
@@ -35,9 +38,18 @@ import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
 import { projectKeys } from '../../lib/query-keys';
 
 const PER_PAGE = 25;
-const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
-  search: '', discipline: '', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined,
+const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage' | 'documentCategory' | 'disciplineTab'> = {
+  search: '', discipline: '', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined, contractorId: '',
 };
+
+// Projects Documents Hub: the open category and discipline live in the address (?category=&discipline=), so a
+// link, Back and a refresh land on the same register. No category = Site Drawings, as every existing link expects.
+function readCategory(v: string | null): DocumentCategory {
+  return v && (DOCUMENT_CATEGORIES as readonly string[]).includes(v) ? (v as DocumentCategory) : 'SITE_DRAWING';
+}
+function readDiscipline(v: string | null): DisciplineTab | null {
+  return v && v in DISCIPLINE_TAB_LABELS ? (v as DisciplineTab) : null;
+}
 
 // The hub opens on the register (one dense row per drawing); "By package"
 // groups the same rows under each upload. A new key, so everyone starts on
@@ -55,7 +67,12 @@ export default function SiteDrawingHubPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   // ?new=1 (the Overview's quick actions) opens the form straight away.
-  const [newParams] = useSearchParams();
+  const [newParams, setSearchParams] = useSearchParams();
+  const category = readCategory(newParams.get('category'));
+  const rawDiscipline = readDiscipline(newParams.get('discipline'));
+  const isDrawings = category === 'SITE_DRAWING';
+  const rule = DOCUMENT_CATEGORY_RULES[category];
+  const noun = isDrawings ? { one: 'drawing', many: 'drawings', Many: 'Drawings' } : { one: 'document', many: 'documents', Many: 'Documents' };
   const [registerOpen, setRegisterOpen] = useState(newParams.get('new') === '1');
   const [importOpen, setImportOpen] = useState(false);
   const [orgMappingsOpen, setOrgMappingsOpen] = useState(false);
@@ -70,7 +87,9 @@ export default function SiteDrawingHubPage() {
   // select mode there is no way at all to enter bulk-select on a phone --
   // the same gap already found and fixed on the Issues list.
   const [mobileSelecting, setMobileSelecting] = useState(false);
-  const [view, setViewState] = useState<HubView>(readView);
+  const [storedView, setViewState] = useState<HubView>(readView);
+  // "By package" groups drawing uploads; the other categories always show their register.
+  const view: HubView = isDrawings ? storedView : 'flat';
   function setView(next: HubView) {
     setViewState(next);
     setSelectedIds(new Set());
@@ -85,18 +104,46 @@ export default function SiteDrawingHubPage() {
     const t = setTimeout(() => setFilters((f) => ({ ...f, search: searchInput })), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [filters]);
+  useEffect(() => { setPage(1); }, [filters, category, rawDiscipline]);
+
+  function openTab(nextCategory: DocumentCategory, nextDiscipline: DisciplineTab | null) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextCategory === 'SITE_DRAWING') next.delete('category'); else next.set('category', nextCategory);
+      if (nextDiscipline) next.set('discipline', nextDiscipline); else next.delete('discipline');
+      next.delete('new');
+      return next;
+    }, { replace: true });
+    if (nextCategory !== category) {
+      setFilters(EMPTY_FILTERS);
+      setSearchInput('');
+    }
+    setSelectedIds(new Set());
+    setMobileSelecting(false);
+  }
 
   const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
-  const dashboardStatsQuery = useQuery({ queryKey: ['site-drawing-dashboard-stats', projectId], queryFn: () => getSiteDrawingDashboardStats(projectId!), enabled: Boolean(projectId) });
-  const filterOptionsQuery = useQuery({ queryKey: ['site-drawing-filter-options', projectId], queryFn: () => getSiteDrawingFilterOptions(projectId!), enabled: Boolean(projectId) });
+  const dashboardStatsQuery = useQuery({ queryKey: ['site-drawing-dashboard-stats', projectId, category], queryFn: () => getSiteDrawingDashboardStats(projectId!, category), enabled: Boolean(projectId) });
+  const filterOptionsQuery = useQuery({ queryKey: ['site-drawing-filter-options', projectId, category], queryFn: () => getSiteDrawingFilterOptions(projectId!, category), enabled: Boolean(projectId) });
+  const hubCountsQuery = useQuery({ queryKey: ['site-drawing-hub-counts', projectId], queryFn: () => getDocumentHubCounts(projectId!), enabled: Boolean(projectId) });
+  const contractorsQuery = useQuery({
+    queryKey: ['project-contractors', projectId, rule.fixedPartyType],
+    queryFn: () => listProjectContractors(projectId!, rule.fixedPartyType ?? undefined),
+    enabled: Boolean(projectId) && !isDrawings,
+  });
+  // A discipline the category does not offer (an old link) falls back to "All".
+  const disciplineTab = rawDiscipline && documentsHubDisciplines(category, hubCountsQuery.data).concat(isDrawings ? ['OTHER'] : []).includes(rawDiscipline) ? rawDiscipline : null;
   const sourceHealthQuery = useQuery({ queryKey: ['site-drawing-source-health', projectId], queryFn: () => getSiteDrawingSourceHealth(projectId!), enabled: Boolean(projectId) });
   const offlinePackagesQuery = useQuery({ queryKey: ['site-drawing-offline-packages', projectId], queryFn: () => listOfflinePackages(projectId!), enabled: Boolean(projectId) });
   const reviewQueueQuery = useQuery({ queryKey: ['site-drawing-review-queue', projectId], queryFn: () => listReviewQueue(projectId!), enabled: Boolean(projectId) });
 
+  const listFilters: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
+    ...filters, contractorId: filters.contractorId || undefined,
+    ...(isDrawings ? {} : { documentCategory: category }), ...(disciplineTab ? { disciplineTab } : {}),
+  };
   const listQuery = useQuery({
-    queryKey: ['site-drawings', projectId, filters, page],
-    queryFn: () => listSiteDrawings(projectId!, { ...filters, page, perPage: PER_PAGE }),
+    queryKey: ['site-drawings', projectId, listFilters, page],
+    queryFn: () => listSiteDrawings(projectId!, { ...listFilters, page, perPage: PER_PAGE }),
     enabled: Boolean(projectId) && view === 'flat',
   });
 
@@ -134,7 +181,7 @@ export default function SiteDrawingHubPage() {
   // first, so the status is always on screen; the least used start hidden
   // and can be turned on under Columns.
   const drawingColumns: DataGridColumn<SiteDrawingWithCurrentRevision>[] = [
-    { id: 'number', header: 'Drawing No.', size: 270, minSize: 140, hideable: false, value: (d) => d.drawingNumber, className: 'font-mono text-xs font-semibold text-ink-100' },
+    { id: 'number', header: isDrawings ? 'Drawing No.' : 'Document No.', size: 270, minSize: 140, hideable: false, value: (d) => d.drawingNumber, className: 'font-mono text-xs font-semibold text-ink-100' },
     {
       id: 'title', header: 'Title', size: 300, minSize: 160, hideable: false, value: (d) => d.drawingTitle,
       cell: (d) => (
@@ -156,7 +203,17 @@ export default function SiteDrawingHubPage() {
       ),
     },
     { id: 'discipline', header: 'Discipline', size: 140, value: (d) => d.discipline, className: 'text-ink-300' },
-    { id: 'subcontractor', header: 'Subcontractor', size: 170, value: (d) => d.responsibleSubcontractor, className: 'text-ink-300' },
+    ...(isDrawings
+      ? [{ id: 'subcontractor', header: 'Subcontractor', size: 170, value: (d: SiteDrawingWithCurrentRevision) => d.responsibleSubcontractor, className: 'text-ink-300' }]
+      : [
+          { id: 'contractor', header: rule.fixedPartyType === 'main_contractor' ? 'Main contractor' : rule.fixedPartyType === 'subcontractor' ? 'Subcontractor' : 'Contractor', size: 190, hideable: false, value: (d: SiteDrawingWithCurrentRevision) => d.contractorName, className: 'text-ink-100' },
+          ...(rule.fixedPartyType ? [] : [{
+            id: 'submission', header: 'Submitted by', size: 150,
+            value: (d: SiteDrawingWithCurrentRevision) => (d.submissionType === 'main_contractor' ? 'Main contractor' : d.submissionType === 'subcontractor' ? 'Subcontractor' : ''),
+            className: 'text-ink-300',
+          }]),
+        ]),
+    { id: 'category', header: 'Category', size: 190, defaultHidden: true, value: (d) => DOCUMENT_CATEGORY_RULES[d.documentCategory ?? 'SITE_DRAWING'].label, className: 'text-ink-300' },
     { id: 'originator', header: 'Originator', size: 150, defaultHidden: true, value: (d) => d.originator, className: 'text-ink-300' },
     { id: 'source', header: 'Source', size: 140, defaultHidden: true, value: (d) => sourceProviderLabel(d.currentRevision?.sourceProvider ?? d.sourceProvider), className: 'text-ink-300' },
     {
@@ -195,6 +252,7 @@ export default function SiteDrawingHubPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['site-drawing-hub-counts', projectId] });
       setSelectedIds(new Set());
       setMobileSelecting(false);
     },
@@ -213,7 +271,7 @@ export default function SiteDrawingHubPage() {
     },
   });
   const hasActiveFilters = Boolean(
-    filters.search || filters.discipline || filters.buildingOrZone || filters.floorOrLevel || filters.responsibleSubcontractor || filters.workflowStatus,
+    filters.search || filters.discipline || filters.buildingOrZone || filters.floorOrLevel || filters.responsibleSubcontractor || filters.workflowStatus || filters.contractorId,
   );
 
   async function handleExport() {
@@ -222,8 +280,9 @@ export default function SiteDrawingHubPage() {
     setExportError('');
     const date = new Date().toISOString().slice(0, 10);
     const projectLabel = (projectQuery.data?.code ?? projectQuery.data?.name ?? 'drawing-register').replace(/[^a-z0-9-]+/gi, '-');
+    const registerName = isDrawings ? 'drawing-register' : `${rule.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-register`;
     try {
-      await exportSiteDrawingRegister(projectId, filters, `${projectLabel}-drawing-register-${date}.xlsx`);
+      await exportSiteDrawingRegister(projectId, listFilters, `${projectLabel}-${registerName}-${date}.xlsx`);
     } catch (err) {
       setExportError(apiErrorMessage(err));
     } finally {
@@ -236,9 +295,9 @@ export default function SiteDrawingHubPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: projectQuery.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: 'Site drawings' }]}
-        title="Site drawings"
-        subtitle="Register, import and verify the project's drawings and their approval status"
+        breadcrumbs={[{ label: 'Projects', to: '/projects' }, { label: projectQuery.data?.name ?? 'Loading…', to: `/projects/${projectId}` }, { label: 'Projects Documents Hub' }]}
+        title="Projects Documents Hub"
+        subtitle="Drawings, materials, calculations and method statements, with their revisions and approval status"
         actions={
           // One primary action; the rest sit under More (user test 19 Dec
           // 2026: five buttons filled half a phone screen).
@@ -248,19 +307,29 @@ export default function SiteDrawingHubPage() {
               buttonContent={<>More{(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length})` : ''} <span aria-hidden="true">▾</span></>}
               sections={[{
                 items: [
-                  ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : 'Select drawings', onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
+                  ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
                   { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => { setActivityInitialTab('batches'); setActivityOpen(true); } },
-                  { label: 'Import package', onSelect: () => setImportOpen(true) },
-                  { label: 'Organizations', onSelect: () => setOrgMappingsOpen(true) },
+                  // Package import and number-pattern organizations belong to the drawing register.
+                  ...(isDrawings ? [
+                    { label: 'Import package', onSelect: () => setImportOpen(true) },
+                    { label: 'Organizations', onSelect: () => setOrgMappingsOpen(true) },
+                  ] : []),
                   { label: exportBusy ? 'Exporting…' : 'Export to Excel', onSelect: () => { void handleExport(); }, disabled: exportBusy },
                 ],
               }]}
             />
-            <button onClick={() => setRegisterOpen(true)} className="btn-primary">Register a drawing</button>
+            <button onClick={() => setRegisterOpen(true)} className="btn-primary">{isDrawings ? 'Register a drawing' : 'Upload document'}</button>
           </div>
         }
       />
       <div className="p-4 sm:p-6 space-y-4">
+        <DocumentsHubTabs
+          category={category}
+          discipline={disciplineTab}
+          counts={hubCountsQuery.data}
+          onCategoryChange={(c) => openTab(c, null)}
+          onDisciplineChange={(d) => openTab(category, d)}
+        />
         {exportError && <p className="field-error">{exportError}</p>}
         {sourceHealthQuery.data && !sourceHealthQuery.data.reachable && (
           <div className="panel p-4 border border-warn/40 bg-warn/5 text-xs text-ink-100">
@@ -271,9 +340,9 @@ export default function SiteDrawingHubPage() {
 
         {dashboardStatsQuery.data && (
           <div className="space-y-2">
-            <SectionHeader title="Register overview" tone="teal" />
+            <SectionHeader title={isDrawings ? 'Register overview' : `${rule.label} overview`} tone="teal" />
             <div className="stat-strip">
-              <StatTile label="Total drawings" value={dashboardStatsQuery.data.total} />
+              <StatTile label={`Total ${noun.many}`} value={dashboardStatsQuery.data.total} />
               <StatTile label="Current authorized" value={dashboardStatsQuery.data.currentAuthorized} tone="ok" />
               <StatTile label="Superseded" value={dashboardStatsQuery.data.superseded} />
               <StatTile label="Under review" value={dashboardStatsQuery.data.underReview} tone="warn" />
@@ -284,12 +353,14 @@ export default function SiteDrawingHubPage() {
           </div>
         )}
 
+        {isDrawings && (
         <FilterTabs
           label="Hub view"
           value={view}
           onChange={setView}
           tabs={[{ value: 'flat', label: 'Register' }, { value: 'packages', label: 'By package' }]}
         />
+        )}
 
         {view === 'packages' && (
           <SiteDrawingPackageView projectId={projectId} disciplines={filterOptionsQuery.data?.disciplines ?? []} onOpenDrawing={setSelectedDrawingId} />
@@ -307,6 +378,13 @@ export default function SiteDrawingHubPage() {
             <option value="">All statuses</option>
             {[...SITE_DRAWING_SELECTABLE_STATUSES, 'SUPERSEDED' as const].map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
           </Listbox>
+          {!isDrawings && (
+            <Listbox aria-label="Contractor" value={filters.contractorId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, contractorId: e.target.value }))} className="field-input w-auto text-xs !py-2">
+              <option value="">All contractors</option>
+              {(contractorsQuery.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.isActive ? '' : ' (deactivated)'}</option>)}
+            </Listbox>
+          )}
+          {isDrawings && (<>
           <Listbox aria-label="Discipline" value={filters.discipline} onChange={(e) => setFilters((f) => ({ ...f, discipline: e.target.value }))} className="field-input w-auto text-xs !py-2">
             <option value="">All disciplines</option>
             {(filterOptionsQuery.data?.disciplines ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
@@ -323,6 +401,7 @@ export default function SiteDrawingHubPage() {
             <option value="">All subcontractors</option>
             {(filterOptionsQuery.data?.subcontractors ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
           </Listbox>
+          </>)}
           {hasActiveFilters && (
             <button onClick={() => { setSearchInput(''); setFilters(EMPTY_FILTERS); }} className="btn-ghost !px-2 !py-2">
               Reset filters
@@ -331,7 +410,7 @@ export default function SiteDrawingHubPage() {
           </div>
         </div>
 
-        {listQuery.isLoading && <div className="panel tick-frame p-10 text-center text-sm text-ink-500">Loading drawings…</div>}
+        {listQuery.isLoading && <div className="panel tick-frame p-10 text-center text-sm text-ink-500">Loading {noun.many}…</div>}
 
         {listQuery.isError && (
           <div className="panel tick-frame p-10 text-center space-y-2">
@@ -352,7 +431,7 @@ export default function SiteDrawingHubPage() {
                   onChange={async (e) => {
                     const status = e.target.value as SiteDrawingWorkflowStatus;
                     if (!status) return;
-                    if (await confirmDialog(`Set ${selectedIds.size} selected drawing(s) to "${WORKFLOW_STATUS_LABELS[status]}"?`)) {
+                    if (await confirmDialog(`Set ${selectedIds.size} selected ${noun.one}(s) to "${WORKFLOW_STATUS_LABELS[status]}"?`)) {
                       bulkStatusMutation.mutate(status);
                     }
                   }}
@@ -365,14 +444,14 @@ export default function SiteDrawingHubPage() {
                   <AnimatedButton animation={aDownload} interaction="hover"
                     onClick={() => bulkDownloadMutation.mutate()}
                     disabled={bulkDownloadMutation.isPending || selectedIds.size > 25}
-                    title={selectedIds.size > 25 ? 'Select at most 25 drawings per download' : 'Download the current revision of each selected drawing as one ZIP of stamped PDFs'}
+                    title={selectedIds.size > 25 ? `Select at most 25 ${noun.many} per download` : `Download the current revision of each selected ${noun.one} as one ZIP of stamped PDFs`}
                     className="btn-secondary !px-4 !py-2 text-sm"
                   >
                     {bulkDownloadMutation.isPending ? 'Preparing ZIP…' : 'Download PDFs (ZIP)'}
                   </AnimatedButton>
                 )}
                 <AnimatedButton animation={aTrash} interaction="hover"
-                  onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} drawing(s) and their entire revision history? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
+                  onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} ${noun.one}(s) and their entire revision history? This cannot be undone.`)) bulkDeleteMutation.mutate(); }}
                   disabled={bulkDeleteMutation.isPending}
                   className="btn-danger !px-4 !py-2 text-sm"
                 >
@@ -385,8 +464,9 @@ export default function SiteDrawingHubPage() {
             )}
 
             <DataGrid<SiteDrawingWithCurrentRevision>
-              id="site-drawings"
-              label="Drawings"
+              // Each category keeps its own column layout; Site Drawings keep the saved one.
+              id={isDrawings ? 'site-drawings' : `documents-${category.toLowerCase()}`}
+              label={isDrawings ? 'Drawings' : rule.label}
               rows={drawings}
               getRowId={(d) => d.id}
               onRowClick={(d) => setSelectedDrawingId(d.id)}
@@ -394,9 +474,11 @@ export default function SiteDrawingHubPage() {
               selection={{ selectedIds, onChange: setSelectedIds }}
               // Search runs on the server, across the whole register; the
               // full register's Excel export sits under More.
-              search={{ value: searchInput, onChange: setSearchInput, placeholder: 'Search drawing number, title…' }}
+              search={{ value: searchInput, onChange: setSearchInput, placeholder: isDrawings ? 'Search drawing number, title…' : 'Search document number, title…' }}
               exportable={false}
-              emptyMessage="No drawings match the current filters."
+              emptyMessage={hasActiveFilters || disciplineTab
+                ? `No ${noun.many} match the current filters.`
+                : isDrawings ? 'No drawings registered yet.' : `No ${rule.label.toLowerCase()} uploaded yet. Use Upload document to add the first one.`}
               columns={drawingColumns}
               mobileRow={(d, { selected, toggle }) => {
                 const f = drawingRegisterFields(d);
@@ -404,7 +486,7 @@ export default function SiteDrawingHubPage() {
                   <RegisterRow
                     code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
                     number={d.drawingNumber} title={d.drawingTitle} onOpen={() => setSelectedDrawingId(d.id)}
-                    selection={mobileSelecting ? { checked: selected, label: `Select drawing ${d.drawingNumber}`, onToggle: toggle } : undefined}
+                    selection={mobileSelecting ? { checked: selected, label: `Select ${noun.one} ${d.drawingNumber}`, onToggle: toggle } : undefined}
                   />
                 );
               }}
@@ -412,7 +494,7 @@ export default function SiteDrawingHubPage() {
 
             {totalPages > 1 && (
               <div className="flex items-center justify-between text-xs text-ink-500 px-2">
-                <span>Page {page} of {totalPages} · {total} drawing{total === 1 ? '' : 's'}</span>
+                <span>Page {page} of {totalPages} · {total} {total === 1 ? noun.one : noun.many}</span>
                 <div className="flex items-center gap-2">
                   <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
                   <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
@@ -425,7 +507,7 @@ export default function SiteDrawingHubPage() {
         )}
       </div>
 
-      {registerOpen && <RegisterSiteDrawingModal open onClose={() => setRegisterOpen(false)} projectId={projectId} />}
+      {registerOpen && <RegisterSiteDrawingModal open onClose={() => setRegisterOpen(false)} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} />}
       {importOpen && (
         <ImportDrawingsModal
           open
