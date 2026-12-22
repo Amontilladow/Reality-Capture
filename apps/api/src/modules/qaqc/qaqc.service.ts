@@ -21,7 +21,7 @@ import type { ConfirmQaqcRecordDto } from './dto/confirm-qaqc-record.dto';
 import type { QaqcAttachmentUploadUrlDto } from './dto/qaqc-attachment-upload-url.dto';
 import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
-import type { PaginationQuery, QaqcRecordType } from '@engineeringos/types';
+import type { PaginationQuery, QaqcRecord, QaqcRecordType } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -90,7 +90,7 @@ export class QaqcService {
     if (dto.locationId) await this.assertLocationInProject(companyId, projectId, dto.locationId);
     const recordNumber = await this.generateRecordNumber(companyId, projectId, dto.recordType);
 
-    const [record] = await this.db.withTenant(companyId, sql => sql`
+    const [record] = await this.db.withTenant(companyId, sql => sql<QaqcRecord[]>`
       INSERT INTO qaqc_records (
         company_id, project_id, record_type, record_number, subject, description,
         discipline, discipline_other, priority, location_id, assigned_to, due_date, issued_by
@@ -108,16 +108,16 @@ export class QaqcService {
         type: `${dto.recordType}_assigned`,
         title: `You were assigned to ${recordNumber}: ${dto.subject}`,
         resourceType: 'qaqc_record',
-        resourceId: record.id as string,
+        resourceId: record.id,
         projectId,
         createdBy: userId,
         category: qaqcNotificationCategory(dto.recordType),
-        priority: toNotificationPriority(record.priority as string | null),
+        priority: toNotificationPriority(record.priority),
         actionRequired: true,
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, dto.recordType, record.id as string);
+    await this.triggerRiskRecalc(companyId, projectId, dto.recordType, record.id);
     return record;
   }
 
@@ -172,8 +172,8 @@ export class QaqcService {
     return this.db.paginate(rows, page, perPage);
   }
 
-  async findOne(companyId: string, projectId: string, qaqcId: string) {
-    const [record] = await this.db.withTenant(companyId, sql => sql`
+  async findOne(companyId: string, projectId: string, qaqcId: string): Promise<QaqcRecord> {
+    const [record] = await this.db.withTenant(companyId, sql => sql<QaqcRecord[]>`
       SELECT q.*,
         u_i.first_name || ' ' || u_i.last_name AS issued_by_name,
         u_a.first_name || ' ' || u_a.last_name AS assigned_to_name,
@@ -204,14 +204,14 @@ export class QaqcService {
   // two-step review chain).
   async respond(companyId: string, projectId: string, qaqcId: string, userId: string, userRole: string, dto: RespondQaqcRecordDto) {
     const record = await this.findOne(companyId, projectId, qaqcId);
-    assertRoleAllowed(userRole, RESPOND_ROLES_BY_TYPE[record.recordType as QaqcRecordType], 'respond to', (record.recordType as string).toUpperCase());
+    assertRoleAllowed(userRole, RESPOND_ROLES_BY_TYPE[record.recordType], 'respond to', record.recordType.toUpperCase());
     if (record.status !== 'open' && record.status !== 'reopened') {
       throw new BadRequestException(
-        `This ${(record.recordType as string).toUpperCase()} cannot be responded to from status "${record.status as string}".`,
+        `This ${record.recordType.toUpperCase()} cannot be responded to from status "${record.status}".`,
       );
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<QaqcRecord[]>`
       UPDATE qaqc_records
       SET status = 'pending_confirmation', response = ${dto.response}, responded_by = ${userId}, responded_at = NOW(), updated_at = NOW()
       WHERE id = ${qaqcId} AND project_id = ${projectId} AND company_id = ${companyId}
@@ -220,20 +220,20 @@ export class QaqcService {
 
     if (updated.issuedBy) {
       await this.notifications.create(companyId, {
-        userId: updated.issuedBy as string,
-        type: `${updated.recordType as string}_responded`,
-        title: `${updated.recordNumber as string} received a response, pending your confirmation: ${updated.subject as string}`,
+        userId: updated.issuedBy,
+        type: `${updated.recordType}_responded`,
+        title: `${updated.recordNumber} received a response, pending your confirmation: ${updated.subject}`,
         resourceType: 'qaqc_record',
         resourceId: qaqcId,
         projectId,
         createdBy: userId,
-        category: qaqcNotificationCategory(updated.recordType as QaqcRecordType),
-        priority: toNotificationPriority(updated.priority as string | null),
+        category: qaqcNotificationCategory(updated.recordType),
+        priority: toNotificationPriority(updated.priority),
         actionRequired: true,
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, updated.recordType as QaqcRecordType, qaqcId);
+    await this.triggerRiskRecalc(companyId, projectId, updated.recordType, qaqcId);
     return updated;
   }
 
@@ -253,11 +253,11 @@ export class QaqcService {
     // NCR/SOR. (Optional only so older direct callers in specs still work;
     // QaqcController always passes the signed-in person's role.)
     if (userRole !== undefined) {
-      assertRoleAllowed(userRole, CONFIRM_ROLES_BY_TYPE[record.recordType as QaqcRecordType], 'confirm', (record.recordType as string).toUpperCase());
+      assertRoleAllowed(userRole, CONFIRM_ROLES_BY_TYPE[record.recordType], 'confirm', record.recordType.toUpperCase());
     }
     if (record.status !== 'pending_confirmation') {
       throw new BadRequestException(
-        `This ${(record.recordType as string).toUpperCase()} is not awaiting confirmation (status: "${record.status as string}").`,
+        `This ${record.recordType.toUpperCase()} is not awaiting confirmation (status: "${record.status}").`,
       );
     }
     // Owner's org-category RBAC sprint: segregation of duties for the
@@ -278,7 +278,7 @@ export class QaqcService {
     }
 
     const newStatus = dto.decision === 'confirmed' ? 'closed' : 'reopened';
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<QaqcRecord[]>`
       UPDATE qaqc_records
       SET status = ${newStatus},
           confirmation_comment = ${dto.comment ?? null},
@@ -293,21 +293,21 @@ export class QaqcService {
     if (notifyUserId) {
       await this.notifications.create(companyId, {
         userId: notifyUserId,
-        type: `${updated.recordType as string}_${newStatus}`,
+        type: `${updated.recordType}_${newStatus}`,
         title: dto.decision === 'confirmed'
-          ? `${updated.recordNumber as string} was confirmed closed: ${updated.subject as string}`
-          : `${updated.recordNumber as string} was reopened by QAQC: ${updated.subject as string}`,
+          ? `${updated.recordNumber} was confirmed closed: ${updated.subject}`
+          : `${updated.recordNumber} was reopened by QAQC: ${updated.subject}`,
         resourceType: 'qaqc_record',
         resourceId: qaqcId,
         projectId,
         createdBy: userId,
-        category: qaqcNotificationCategory(updated.recordType as QaqcRecordType),
-        priority: dto.decision === 'confirmed' ? 'normal' : toNotificationPriority(updated.priority as string | null),
+        category: qaqcNotificationCategory(updated.recordType),
+        priority: dto.decision === 'confirmed' ? 'normal' : toNotificationPriority(updated.priority),
         actionRequired: dto.decision !== 'confirmed',
       });
     }
 
-    await this.triggerRiskRecalc(companyId, projectId, updated.recordType as QaqcRecordType, qaqcId);
+    await this.triggerRiskRecalc(companyId, projectId, updated.recordType, qaqcId);
     return updated;
   }
 
@@ -587,29 +587,29 @@ export class QaqcService {
 
   async generatePdf(companyId: string, projectId: string, qaqcId: string): Promise<{ buffer: Buffer; filename: string }> {
     const { record, project, attachmentRows, captureRows } = await this.getPdfData(companyId, projectId, qaqcId);
-    const filename = `${(record.recordNumber as string) ?? qaqcId}.pdf`;
+    const filename = `${record.recordNumber ?? qaqcId}.pdf`;
 
     const summaryBuffer = await renderQaqcPdf({
-      recordNumber: (record.recordNumber as string) ?? (record.id as string),
-      recordType: record.recordType as QaqcRecordType,
-      status: record.status as string,
-      priority: record.priority as string,
-      subject: record.subject as string,
-      description: record.description as string,
-      response: record.response as string | undefined,
-      disciplineLabel: record.discipline as string,
-      disciplineOther: record.disciplineOther as string | undefined,
+      recordNumber: record.recordNumber ?? record.id,
+      recordType: record.recordType,
+      status: record.status,
+      priority: record.priority,
+      subject: record.subject,
+      description: record.description,
+      response: record.response,
+      disciplineLabel: record.discipline,
+      disciplineOther: record.disciplineOther,
       projectName: (project?.name as string) ?? '—',
       projectCode: project?.code as string | undefined,
-      issuedByName: record.issuedByName as string | undefined,
-      createdAt: new Date(record.createdAt as string).toLocaleDateString('en-GB'),
-      assignedToName: record.assignedToName as string | undefined,
-      dueDate: record.dueDate ? new Date(record.dueDate as string).toLocaleDateString('en-GB') : undefined,
-      respondedByName: record.respondedByName as string | undefined,
-      respondedAt: record.respondedAt ? new Date(record.respondedAt as string).toLocaleString('en-GB') : undefined,
-      confirmedByName: record.confirmedByName as string | undefined,
-      confirmedAt: record.confirmedAt ? new Date(record.confirmedAt as string).toLocaleString('en-GB') : undefined,
-      confirmationComment: record.confirmationComment as string | undefined,
+      issuedByName: record.issuedByName,
+      createdAt: new Date(record.createdAt).toLocaleDateString('en-GB'),
+      assignedToName: record.assignedToName,
+      dueDate: record.dueDate ? new Date(record.dueDate).toLocaleDateString('en-GB') : undefined,
+      respondedByName: record.respondedByName,
+      respondedAt: record.respondedAt ? new Date(record.respondedAt).toLocaleString('en-GB') : undefined,
+      confirmedByName: record.confirmedByName,
+      confirmedAt: record.confirmedAt ? new Date(record.confirmedAt).toLocaleString('en-GB') : undefined,
+      confirmationComment: record.confirmationComment,
     });
 
     // Issue-time attachments/photos first, then response-time ones; same

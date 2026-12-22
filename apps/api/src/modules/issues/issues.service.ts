@@ -22,6 +22,7 @@ import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EX
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
   type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary, type IssueDashboard, type IssueDashboardPerson,
+  type Issue, type IssueDetailItem,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -146,7 +147,7 @@ export class IssuesService {
 
     const issueNumber = await this.generateIssueNumber(companyId, projectId, dto.discipline);
 
-    const [issue] = await this.db.withTenant(companyId, sql => sql`
+    const [issue] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       INSERT INTO issues (
         company_id, project_id, building_id, level_id, location_id, element_id,
         issue_type, issue_number, title, description, priority, discipline, category, trade,
@@ -173,7 +174,7 @@ export class IssuesService {
       RETURNING *`);
 
     // Log creation activity
-    await this.addActivity(companyId, projectId, issue.id as string, userId, {
+    await this.addActivity(companyId, projectId, issue.id, userId, {
       activityType: 'comment',
       content: `Issue created: ${issueNumber}`,
     });
@@ -187,11 +188,11 @@ export class IssuesService {
         type: 'issue_assigned',
         title: `You were assigned to issue ${issueNumber}: ${dto.title}`,
         resourceType: 'issue',
-        resourceId: issue.id as string,
+        resourceId: issue.id,
         projectId,
         createdBy: userId,
         category: 'assignment',
-        priority: toNotificationPriority(issue.priority as string | null),
+        priority: toNotificationPriority(issue.priority),
         actionRequired: true,
       });
     }
@@ -199,19 +200,19 @@ export class IssuesService {
     // Make the issue searchable via AI search/assistant. Fire-and-forget;
     // never blocks or fails the create response if the AI service is down.
     this.aiClient.ingestIssue({
-      id: issue.id as string,
+      id: issue.id,
       companyId,
       projectId,
-      title: issue.title as string,
-      issueNumber: (issue.issueNumber as string | null) ?? issueNumber,
-      description: issue.description as string | null,
-      issueType: issue.issueType as string,
-      priority: issue.priority as string | null,
-      status: issue.status as string,
-      discipline: issue.discipline as string | null,
+      title: issue.title,
+      issueNumber: issue.issueNumber ?? issueNumber,
+      description: issue.description,
+      issueType: issue.issueType,
+      priority: issue.priority,
+      status: issue.status,
+      discipline: issue.discipline,
     });
 
-    await this.riskSync.recalc(companyId, projectId, 'issue', issue.id as string);
+    await this.riskSync.recalc(companyId, projectId, 'issue', issue.id);
     return issue;
   }
 
@@ -289,8 +290,8 @@ export class IssuesService {
   // isProjectSubcontractor()): every internal caller (update/close/
   // delete/forward/...) omits it and is completely unaffected; only the
   // controller's own GET :id route passes it.
-  async findOne(companyId: string, projectId: string, issueId: string, viewerId?: string) {
-    const [issue] = await this.db.withTenant(companyId, sql => sql`
+  async findOne(companyId: string, projectId: string, issueId: string, viewerId?: string): Promise<IssueDetailItem> {
+    const [issue] = await this.db.withTenant(companyId, sql => sql<IssueDetailItem[]>`
       SELECT i.*,
         u_c.first_name || ' ' || u_c.last_name AS created_by_name,
         u_a.first_name || ' ' || u_a.last_name AS assigned_to_name,
@@ -317,7 +318,7 @@ export class IssuesService {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
     if (issue.screenshotStorageKey) {
-      return { ...issue, screenshotUrl: await this.storage.getReadUrl(issue.screenshotStorageKey as string) };
+      return { ...issue, screenshotUrl: await this.storage.getReadUrl(issue.screenshotStorageKey) };
     }
     return issue;
   }
@@ -424,7 +425,7 @@ export class IssuesService {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId, elementId: dto.elementId,
     });
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET
         title               = COALESCE(${dto.title ?? null}, title),
         description         = COALESCE(${dto.description ?? null}, description),
@@ -450,7 +451,7 @@ export class IssuesService {
     if (dto.status && dto.status !== existing.status) {
       await this.addActivity(companyId, projectId, issueId, userId, {
         activityType: 'status_change',
-        fromValue: existing.status as string,
+        fromValue: existing.status,
         toValue: dto.status,
       });
       void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
@@ -465,7 +466,7 @@ export class IssuesService {
     if (dto.assignedTo && dto.assignedTo !== existing.assignedTo) {
       await this.addActivity(companyId, projectId, issueId, userId, {
         activityType: 'assigned',
-        fromValue: (existing.assignedTo as string | null) ?? undefined,
+        fromValue: existing.assignedTo ?? undefined,
         toValue: dto.assignedTo,
       });
     }
@@ -475,13 +476,13 @@ export class IssuesService {
       await this.notifications.create(companyId, {
         userId: dto.assignedTo,
         type: 'issue_assigned',
-        title: `You were assigned to issue ${existing.issueNumber as string}: ${updated.title as string}`,
+        title: `You were assigned to issue ${existing.issueNumber}: ${updated.title}`,
         resourceType: 'issue',
         resourceId: issueId,
         projectId,
         createdBy: userId,
         category: 'assignment',
-        priority: toNotificationPriority(updated.priority as string | null),
+        priority: toNotificationPriority(updated.priority),
         actionRequired: true,
       });
     }
@@ -523,7 +524,7 @@ export class IssuesService {
       });
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET
         status     = 'closed',
         closed_at  = NOW(),
@@ -537,7 +538,7 @@ export class IssuesService {
     // that justified it, not just "status changed to closed."
     await this.addActivity(companyId, projectId, issueId, userId, {
       activityType: 'status_change',
-      fromValue: existing.status as string,
+      fromValue: existing.status,
       toValue: 'closed',
       captureId: evidenceCaptureId,
     });
@@ -569,7 +570,7 @@ export class IssuesService {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
     await this.riskSync.remove(companyId, 'issue', issueId);
-    return { message: `Issue ${issue.issueNumber as string} deleted.` };
+    return { message: `Issue ${issue.issueNumber} deleted.` };
   }
 
   // Loops the single-item delete() above so its creator-or-admin check
@@ -638,20 +639,20 @@ export class IssuesService {
       // Update issue updated_at
       await sql`UPDATE issues SET updated_at = NOW() WHERE id = ${issueId} AND company_id = ${companyId}`;
       const [issue] = dto.activityType === 'comment'
-        ? await sql`SELECT project_id, assigned_to, issue_number, title FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`
+        ? await sql<Pick<Issue, 'projectId' | 'assignedTo' | 'issueNumber' | 'title'>[]>`SELECT project_id, assigned_to, issue_number, title FROM issues WHERE id = ${issueId} AND company_id = ${companyId}`
         : [undefined];
       return { activity, issue };
     });
 
     if (dto.activityType === 'comment' && issue?.assignedTo && issue.assignedTo !== userId) {
       await this.notifications.create(companyId, {
-        userId: issue.assignedTo as string,
+        userId: issue.assignedTo,
         type: 'issue_comment',
-        title: `New comment on issue ${(issue.issueNumber as string) ?? ''}: ${issue.title as string}`,
+        title: `New comment on issue ${issue.issueNumber ?? ''}: ${issue.title}`,
         body: dto.content,
         resourceType: 'issue',
         resourceId: issueId,
-        projectId: issue.projectId as string,
+        projectId: issue.projectId,
         createdBy: userId,
         category: 'issue',
         priority: 'normal',
@@ -934,7 +935,7 @@ export class IssuesService {
 
     await this.assertAssigneeIsProjectMember(companyId, projectId, dto.toUserId);
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET assigned_to = ${dto.toUserId}::uuid, updated_at = NOW()
       WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
@@ -942,7 +943,7 @@ export class IssuesService {
 
     await this.addActivity(companyId, projectId, issueId, userId, {
       activityType: 'forward',
-      fromValue: (existing.assignedTo as string | null) ?? undefined,
+      fromValue: existing.assignedTo ?? undefined,
       toValue: dto.toUserId,
       content: dto.comment,
     });
@@ -951,13 +952,13 @@ export class IssuesService {
       await this.notifications.create(companyId, {
         userId: dto.toUserId,
         type: 'issue_assigned',
-        title: `Issue ${existing.issueNumber as string} was forwarded to you: ${existing.title as string}`,
+        title: `Issue ${existing.issueNumber} was forwarded to you: ${existing.title}`,
         resourceType: 'issue',
         resourceId: issueId,
         projectId,
         createdBy: userId,
         category: 'assignment',
-        priority: toNotificationPriority(existing.priority as string | null),
+        priority: toNotificationPriority(existing.priority),
         actionRequired: true,
       });
     }
@@ -1031,7 +1032,7 @@ export class IssuesService {
     if (text.length < 5) {
       throw new BadRequestException({ code: 'CORRECTIVE_ACTION_REQUIRED', message: 'Describe the corrective action that was taken.' });
     }
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET status = 'pending_verification', updated_at = NOW()
       WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
@@ -1040,16 +1041,16 @@ export class IssuesService {
       activityType: 'corrective_action', content: dto.comment?.trim() ? `${text}\n\n${dto.comment.trim()}` : text,
     });
     await this.addActivity(companyId, projectId, issueId, userId, {
-      activityType: 'status_change', fromValue: existing.status as string, toValue: 'pending_verification',
+      activityType: 'status_change', fromValue: existing.status, toValue: 'pending_verification',
     });
     if (existing.createdBy && existing.createdBy !== userId) {
       await this.notifications.create(companyId, {
-        userId: existing.createdBy as string,
+        userId: existing.createdBy,
         type: 'issue_pending_verification',
-        title: `Corrective action submitted on ${existing.issueNumber as string}: please verify`,
+        title: `Corrective action submitted on ${existing.issueNumber}: please verify`,
         body: text,
         resourceType: 'issue', resourceId: issueId, projectId, createdBy: userId,
-        category: 'issue', priority: toNotificationPriority(existing.priority as string | null), actionRequired: true,
+        category: 'issue', priority: toNotificationPriority(existing.priority), actionRequired: true,
       });
     }
     void this.webhooks.emitEvent(companyId, 'issue.status_changed', { issue: updated, fromStatus: existing.status, toStatus: 'pending_verification' });
@@ -1076,7 +1077,7 @@ export class IssuesService {
       throw new BadRequestException({ code: 'REJECTION_COMMENT_REQUIRED', message: 'Say why the corrective action was not accepted.' });
     }
     const next = resolving ? 'resolved' : 'reopened';
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET
         status     = ${next},
         closed_at  = CASE WHEN ${resolving} THEN NOW() ELSE NULL END,
@@ -1094,14 +1095,14 @@ export class IssuesService {
     });
     if (existing.assignedTo && existing.assignedTo !== userId) {
       await this.notifications.create(companyId, {
-        userId: existing.assignedTo as string,
+        userId: existing.assignedTo,
         type: resolving ? 'issue_resolved' : 'issue_reopened',
         title: resolving
-          ? `Issue ${existing.issueNumber as string} was verified and RESOLVED`
-          : `Issue ${existing.issueNumber as string} was reopened: corrective action not accepted`,
+          ? `Issue ${existing.issueNumber} was verified and RESOLVED`
+          : `Issue ${existing.issueNumber} was reopened: corrective action not accepted`,
         body: comment || undefined,
         resourceType: 'issue', resourceId: issueId, projectId, createdBy: userId,
-        category: 'issue', priority: resolving ? 'normal' : toNotificationPriority(existing.priority as string | null), actionRequired: !resolving,
+        category: 'issue', priority: resolving ? 'normal' : toNotificationPriority(existing.priority), actionRequired: !resolving,
       });
     }
     if (resolving) await this.closeOutPendingNotifications(companyId, issueId);
@@ -1147,7 +1148,7 @@ export class IssuesService {
       }
     }
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql`
+    const [updated] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
       UPDATE issues SET
         status     = ${dto.status},
         closed_at  = CASE WHEN ${isClosing} THEN NOW() ELSE closed_at END,
@@ -1159,7 +1160,7 @@ export class IssuesService {
 
     await this.addActivity(companyId, projectId, issueId, userId, {
       activityType: 'status_force',
-      fromValue: existing.status as string,
+      fromValue: existing.status,
       toValue: dto.status,
       captureId: evidenceCaptureId ?? undefined,
     });
@@ -1313,7 +1314,7 @@ export class IssuesService {
       `;
 
       for (const issue of overdueIssues) {
-        const overdueDays = Math.max(0, Math.floor((Date.now() - new Date(issue.deadline as string).getTime()) / (1000 * 60 * 60 * 24)));
+        const overdueDays = Math.max(0, Math.floor((Date.now() - new Date(issue.deadline).getTime()) / (1000 * 60 * 60 * 24)));
         const message = overdueDays >= 1
           ? `Manual warning: issue is overdue by ${overdueDays} day(s).`
           : `Manual warning: issue is past its deadline.`;
@@ -1432,7 +1433,7 @@ export class IssuesService {
 
     const [reminder] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO issue_reminders (company_id, project_id, issue_id, sent_by, sent_to, message, scheduled_for)
-      VALUES (${companyId}, ${projectId}, ${issueId}, ${userId}, ${issue.assignedTo}::uuid, ${dto.message}, ${scheduledFor.toISOString()})
+      VALUES (${companyId}, ${projectId}, ${issueId}, ${userId}, ${issue.assignedTo ?? null}::uuid, ${dto.message}, ${scheduledFor.toISOString()})
       RETURNING *
     `);
     return reminder;

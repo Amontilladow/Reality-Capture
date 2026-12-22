@@ -31,5 +31,6 @@ export * from './convert.types';
 export * from './cad-agent.types';
 export * from './notification.types';
 export * from './qaqc-roles';
+export * from './qaqc.types';
 export * from './mail.types';
 export * from './natural-order';

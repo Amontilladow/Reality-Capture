@@ -7,7 +7,12 @@ import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import type { CreateDocumentDto } from './dto/create-document.dto';
 import type { LinkDocumentDto } from './dto/link-document.dto';
 import type { GenerateDocumentShareDto } from './dto/generate-document-share.dto';
-import type { PaginationQuery } from '@engineeringos/types';
+import type { DocumentListItem, PaginationMeta, PaginationQuery } from '@engineeringos/types';
+
+/** One link of a document as findOne() returns it. */
+export interface DocumentLinkRef {
+  id: string; captureId?: string; elementId?: string; locationId?: string; issueId?: string; context?: string;
+}
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
@@ -92,12 +97,12 @@ export class DocumentsService {
     return doc;
   }
 
-  async findAll(companyId: string, projectId: string, query: PaginationQuery & { docType?: string; discipline?: string }) {
+  async findAll(companyId: string, projectId: string, query: PaginationQuery & { docType?: string; discipline?: string }): Promise<PaginationMeta & { data: DocumentListItem[] }> {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
 
-    const rows = await this.db.withTenant(companyId, sql => sql`
+    const rows = await this.db.withTenant(companyId, sql => sql<DocumentListItem[]>`
       SELECT d.*, u.first_name || ' ' || u.last_name AS uploaded_by_name,
              COUNT(*) OVER() AS full_count
       FROM documents d
@@ -114,7 +119,7 @@ export class DocumentsService {
   }
 
   async findOne(companyId: string, projectId: string, documentId: string) {
-    const [doc] = await this.db.withTenant(companyId, sql => sql`
+    const [doc] = await this.db.withTenant(companyId, sql => sql<(DocumentListItem & { links: DocumentLinkRef[] })[]>`
       SELECT d.*, u.first_name || ' ' || u.last_name AS uploaded_by_name,
         COALESCE(json_agg(DISTINCT jsonb_build_object(
           'id', dl.id, 'captureId', dl.capture_id, 'elementId', dl.element_id,
@@ -130,7 +135,7 @@ export class DocumentsService {
 
     // Resolve presigned URL if internal
     if (doc.storageKey && doc.source === 'internal') {
-      const url = await this.storage.getReadUrl(doc.storageKey as string);
+      const url = await this.storage.getReadUrl(doc.storageKey);
       return { ...doc, downloadUrl: url };
     }
     return doc;

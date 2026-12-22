@@ -5,7 +5,6 @@ import { StorageService } from '../storage/storage.service';
 import { IssuesService } from './issues.service';
 import {
   ISSUE_TYPE_LABELS, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
-  type IssueType, type IssueDiscipline, type IssueCategory,
 } from '@engineeringos/types';
 import { renderIssuePdf } from './issue-pdf.template';
 import { buildIssueWorkbookBuffer, type IssueXlsData } from './issue-xls';
@@ -18,6 +17,19 @@ import { isThumbnailImage, resizeAttachmentThumbnail } from '../../common/pdf/at
  * XLS), single and bulk. Kept apart from IssuesService so the CRUD and
  * workflow service does not also carry rendering and image processing.
  */
+// The rows getExportData() reads beside the issue itself. Nullable columns
+// are optional, as in the shared types.
+interface ExportActivityRow {
+  activityType: string; content?: string; fromValue?: string; toValue?: string;
+  attachmentName?: string; attachmentUrl?: string; performedByName?: string; createdAt: string;
+}
+interface ExportProjectRow { name: string; code?: string }
+interface ExportPinCaptureRow { id: string; title?: string; captureType: string; originalKey: string; thumbKey?: string }
+/** An attachment as the PDF/XLS see it: an uploaded file, or a pin photo's rendition. */
+interface ExportAttachment { attachmentName: string; attachmentUrl?: string }
+// addAttachment() always writes the name and the storage key together.
+type AttachmentActivity = ExportActivityRow & { attachmentName: string; attachmentUrl: string };
+
 @Injectable()
 export class IssueExportService {
   private readonly logger = new Logger(IssueExportService.name);
@@ -40,14 +52,14 @@ export class IssueExportService {
   // getActivities()); the export splits that single feed three ways.
   private async getExportData(companyId: string, projectId: string, issueId: string) {
     const issue = await this.issues.findOne(companyId, projectId, issueId);
-    const activities = await this.db.withTenant(companyId, sql => sql`
+    const activities = await this.db.withTenant(companyId, sql => sql<ExportActivityRow[]>`
       SELECT a.*, u.first_name || ' ' || u.last_name AS performed_by_name
       FROM issue_activities a
       JOIN users u ON u.id = a.performed_by
       WHERE a.issue_id = ${issueId} AND a.company_id = ${companyId}
       ORDER BY a.created_at ASC
     `);
-    const [project] = await this.db.withTenant(companyId, sql => sql`
+    const [project] = await this.db.withTenant(companyId, sql => sql<ExportProjectRow[]>`
       SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
     `);
     // Photos/videos belonging to the pin (locations row) this issue was
@@ -55,16 +67,16 @@ export class IssueExportService {
     // the same relationship PinPanel.tsx's own "History" grid already
     // reads from (listCaptures({ locationId })), not a new concept.
     const pinCaptures = issue.locationId
-      ? await this.db.withTenant(companyId, sql => sql`
+      ? await this.db.withTenant(companyId, sql => sql<ExportPinCaptureRow[]>`
           SELECT c.id, c.title, c.capture_type, c.original_key,
             (SELECT cr.storage_key FROM capture_renditions cr
              WHERE cr.capture_id = c.id AND cr.rendition_type = 'thumbnail_lg' LIMIT 1) AS thumb_key
           FROM captures c
-          WHERE c.location_id = ${issue.locationId} AND c.company_id = ${companyId} AND c.status = 'ready'
+          WHERE c.location_id = ${issue.locationId ?? null} AND c.company_id = ${companyId} AND c.status = 'ready'
           ORDER BY c.captured_at ASC
         `)
       : [];
-    return { issue, activities: activities as Array<Record<string, unknown>>, project, pinCaptures: pinCaptures as Array<Record<string, unknown>> };
+    return { issue, activities, project, pinCaptures };
   }
 
   // Mirrors CaptureGrid.tsx's TYPE_LABEL exactly; display-only, kept as
@@ -98,9 +110,9 @@ export class IssueExportService {
   // addAttachment()'s own comment: it always inserts as 'comment') vs.
   // everything else (status changes, forwards, reminders, etc.);
   // three-way split shared by both generatePdf() and generateXls().
-  private splitActivitiesForExport(activities: Array<Record<string, unknown>>) {
+  private splitActivitiesForExport(activities: ExportActivityRow[]) {
     const comments = activities.filter((a) => a.activityType === 'comment' && !a.attachmentUrl);
-    const attachments = activities.filter((a) => Boolean(a.attachmentUrl));
+    const attachments = activities.filter((a): a is AttachmentActivity => Boolean(a.attachmentUrl));
     const statusEvents = activities.filter((a) => !(a.activityType === 'comment' && !a.attachmentUrl) && !a.attachmentUrl);
     return { comments, attachments, statusEvents };
   }
@@ -115,21 +127,21 @@ export class IssueExportService {
   // Videos have no static rendition at all; attachmentUrl stays
   // undefined, so the appendix skips them
   // and the summary's own text line is their only representation.
-  private pinPhotoAttachmentRow(capture: Record<string, unknown>): Record<string, unknown> {
-    const typeLabel = IssueExportService.CAPTURE_TYPE_LABELS[capture.captureType as string] ?? (capture.captureType as string);
-    const label = `${(capture.title as string | undefined) || 'Untitled'} (${typeLabel})`;
-    const key = capture.captureType === 'video' ? undefined : ((capture.thumbKey as string | undefined) ?? (capture.originalKey as string));
+  private pinPhotoAttachmentRow(capture: ExportPinCaptureRow): ExportAttachment {
+    const typeLabel = IssueExportService.CAPTURE_TYPE_LABELS[capture.captureType] ?? capture.captureType;
+    const label = `${capture.title || 'Untitled'} (${typeLabel})`;
+    const key = capture.captureType === 'video' ? undefined : (capture.thumbKey ?? capture.originalKey);
     return { attachmentName: label, attachmentUrl: key };
   }
 
   async generatePdf(companyId: string, projectId: string, issueId: string): Promise<{ buffer: Buffer; filename: string }> {
     const { issue, activities, project, pinCaptures } = await this.getExportData(companyId, projectId, issueId);
     const { comments, attachments, statusEvents } = this.splitActivitiesForExport(activities);
-    const filename = `${(issue.issueNumber as string) ?? issueId}.pdf`;
+    const filename = `${issue.issueNumber ?? issueId}.pdf`;
 
     const attachmentsWithImage = await Promise.all(attachments.map(async (a) => {
-      const filename = a.attachmentName as string;
-      const storageKey = a.attachmentUrl as string;
+      const filename = a.attachmentName;
+      const storageKey = a.attachmentUrl;
       const imageBuffer = isThumbnailImage(filename)
         ? await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail)
         : undefined;
@@ -138,8 +150,8 @@ export class IssueExportService {
 
     const pinPhotoRows = pinCaptures.map((c) => this.pinPhotoAttachmentRow(c));
     const pinPhotosWithImage = await Promise.all(pinPhotoRows.map(async (row) => {
-      const filename = row.attachmentName as string;
-      const storageKey = row.attachmentUrl as string | undefined;
+      const filename = row.attachmentName;
+      const storageKey = row.attachmentUrl;
       const imageBuffer = storageKey
         ? await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail)
         : undefined;
@@ -147,42 +159,42 @@ export class IssueExportService {
     }));
 
     const summaryBuffer = await renderIssuePdf({
-      issueNumber: (issue.issueNumber as string) ?? (issue.id as string),
-      title: issue.title as string,
-      status: issue.status as string,
-      priority: issue.priority as string,
-      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as IssueType] ?? (issue.issueType as string),
-      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as IssueDiscipline] : undefined,
-      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as IssueCategory] : undefined,
-      description: issue.description as string | undefined,
-      createdByName: issue.createdByName as string | undefined,
-      createdAt: new Date(issue.createdAt as string).toLocaleDateString('en-GB'),
-      assignedToName: issue.assignedToName as string | undefined,
-      deadline: issue.deadline ? new Date(issue.deadline as string).toLocaleDateString('en-GB') : undefined,
-      locationName: (issue.locationName as string | undefined) ?? (issue.buildingName as string | undefined),
-      closedAt: issue.closedAt ? new Date(issue.closedAt as string).toLocaleString('en-GB') : undefined,
+      issueNumber: issue.issueNumber ?? issue.id,
+      title: issue.title,
+      status: issue.status,
+      priority: issue.priority,
+      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType] ?? issue.issueType,
+      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline] : undefined,
+      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category] : undefined,
+      description: issue.description,
+      createdByName: issue.createdByName,
+      createdAt: new Date(issue.createdAt).toLocaleDateString('en-GB'),
+      assignedToName: issue.assignedToName,
+      deadline: issue.deadline ? new Date(issue.deadline).toLocaleDateString('en-GB') : undefined,
+      locationName: issue.locationName ?? issue.buildingName,
+      closedAt: issue.closedAt ? new Date(issue.closedAt).toLocaleString('en-GB') : undefined,
       attachments: attachmentsWithImage,
       pinPhotos: pinPhotosWithImage,
       comments: comments.map((c) => ({
-        userName: c.performedByName as string | undefined,
-        body: c.content as string,
-        createdAt: new Date(c.createdAt as string).toLocaleString('en-GB'),
+        userName: c.performedByName,
+        body: c.content ?? '',
+        createdAt: new Date(c.createdAt).toLocaleString('en-GB'),
       })),
       statusEvents: statusEvents.map((a) => ({
-        action: this.activityActionLabel(a.activityType as string, a.fromValue as string | undefined, a.toValue as string | undefined),
-        userName: a.performedByName as string | undefined,
-        occurredAt: new Date(a.createdAt as string).toLocaleString('en-GB'),
+        action: this.activityActionLabel(a.activityType, a.fromValue, a.toValue),
+        userName: a.performedByName,
+        occurredAt: new Date(a.createdAt).toLocaleString('en-GB'),
       })),
-      projectName: (project?.name as string) ?? '—',
-      projectCode: project?.code as string | undefined,
+      projectName: project?.name ?? '—',
+      projectCode: project?.code,
     });
 
     // The file type comes from the storage key: a pin photo's name is a label
     // ("Crack near entrance (Photo)") with no extension, while its key (a
     // rendition) always ends .jpg; for uploads the two always match.
     const appendix: MergeableAttachment[] = [...attachments, ...pinPhotoRows].map((row) => {
-      const storageKey = row.attachmentUrl as string | undefined;
-      return { filename: row.attachmentName as string, storageKey, extension: storageKey?.split('.').pop() ?? '' };
+      const storageKey = row.attachmentUrl;
+      return { filename: row.attachmentName, storageKey, extension: storageKey?.split('.').pop() ?? '' };
     });
     const buffer = await mergeAttachmentPdfs(summaryBuffer, appendix, this.storage);
     return { buffer, filename };
@@ -199,8 +211,8 @@ export class IssueExportService {
     const { comments, attachments, statusEvents } = this.splitActivitiesForExport(activities);
 
     const attachmentsWithImage = await Promise.all(attachments.map(async (a) => {
-      const filename = a.attachmentName as string;
-      const storageKey = a.attachmentUrl as string;
+      const filename = a.attachmentName;
+      const storageKey = a.attachmentUrl;
       if (!isThumbnailImage(filename)) return { filename };
       const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail);
       // resizeAttachmentThumbnail always re-encodes to JPEG, whatever the upload was.
@@ -213,42 +225,42 @@ export class IssueExportService {
     // since a pin photo's label has no real extension at all.
     const pinPhotosWithImage = await Promise.all(pinCaptures.map(async (c) => {
       const row = this.pinPhotoAttachmentRow(c);
-      const filename = row.attachmentName as string;
-      const storageKey = row.attachmentUrl as string | undefined;
+      const filename = row.attachmentName;
+      const storageKey = row.attachmentUrl;
       if (!storageKey) return { filename };
       const imageBuffer = await downloadOptionalAsset(this.storage, storageKey, this.logger, resizeAttachmentThumbnail);
       return { filename, imageBuffer, imageExtension: 'jpeg' as const };
     }));
 
     return {
-      issueNumber: (issue.issueNumber as string) ?? (issue.id as string),
-      title: issue.title as string,
-      status: issue.status as string,
-      priority: issue.priority as string,
-      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType as IssueType] ?? (issue.issueType as string),
-      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline as IssueDiscipline] : undefined,
-      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category as IssueCategory] : undefined,
-      description: issue.description as string | undefined,
-      createdByName: issue.createdByName as string | undefined,
-      createdAt: new Date(issue.createdAt as string).toLocaleDateString('en-GB'),
-      assignedToName: issue.assignedToName as string | undefined,
-      deadline: issue.deadline ? new Date(issue.deadline as string).toLocaleDateString('en-GB') : undefined,
-      locationName: (issue.locationName as string | undefined) ?? (issue.buildingName as string | undefined),
-      closedAt: issue.closedAt ? new Date(issue.closedAt as string).toLocaleString('en-GB') : undefined,
+      issueNumber: issue.issueNumber ?? issue.id,
+      title: issue.title,
+      status: issue.status,
+      priority: issue.priority,
+      issueTypeLabel: ISSUE_TYPE_LABELS[issue.issueType] ?? issue.issueType,
+      disciplineLabel: issue.discipline ? ISSUE_DISCIPLINE_LABELS[issue.discipline] : undefined,
+      categoryLabel: issue.category ? ISSUE_CATEGORY_LABELS[issue.category] : undefined,
+      description: issue.description,
+      createdByName: issue.createdByName,
+      createdAt: new Date(issue.createdAt).toLocaleDateString('en-GB'),
+      assignedToName: issue.assignedToName,
+      deadline: issue.deadline ? new Date(issue.deadline).toLocaleDateString('en-GB') : undefined,
+      locationName: issue.locationName ?? issue.buildingName,
+      closedAt: issue.closedAt ? new Date(issue.closedAt).toLocaleString('en-GB') : undefined,
       attachments: attachmentsWithImage,
       pinPhotos: pinPhotosWithImage,
       comments: comments.map((c) => ({
-        userName: c.performedByName as string | undefined,
-        body: c.content as string,
-        createdAt: new Date(c.createdAt as string).toLocaleString('en-GB'),
+        userName: c.performedByName,
+        body: c.content ?? '',
+        createdAt: new Date(c.createdAt).toLocaleString('en-GB'),
       })),
       activityEvents: statusEvents.map((a) => ({
-        action: this.activityActionLabel(a.activityType as string, a.fromValue as string | undefined, a.toValue as string | undefined),
-        userName: a.performedByName as string | undefined,
-        occurredAt: new Date(a.createdAt as string).toLocaleString('en-GB'),
+        action: this.activityActionLabel(a.activityType, a.fromValue, a.toValue),
+        userName: a.performedByName,
+        occurredAt: new Date(a.createdAt).toLocaleString('en-GB'),
       })),
-      projectName: (project?.name as string) ?? '—',
-      projectCode: project?.code as string | undefined,
+      projectName: project?.name ?? '—',
+      projectCode: project?.code,
     };
   }
 

@@ -857,7 +857,7 @@ export default function ReportsPage() {
                   {(documentsQuery.data?.data ?? []).map((d) => (
                     <tr key={d.id} className="border-b border-base-700/60 last:border-0">
                       <td className="px-4 py-2">{d.title}</td>
-                      <td className="px-4 py-2 text-ink-500">{(d as unknown as { uploadedByName?: string }).uploadedByName ?? '—'}</td>
+                      <td className="px-4 py-2 text-ink-500">{d.uploadedByName ?? '—'}</td>
                       <td className="px-4 py-2 text-ink-500">{formatDateTime(d.createdAt)}</td>
                     </tr>
                   ))}
