@@ -7,6 +7,11 @@
  * ceiling is a code change that goes through review, so a migration can only run in the release that
  * explicitly raises it. Files at or below the ceiling behave exactly as before.
  *
+ * 131 = projects_documents_hub (additive: one new RLS table project_contractors linked to project settings, three columns
+ * on site_drawings with CHECKs and a composite foreign key, one nullable column on site_drawing_revisions, the drawing-number
+ * trigger extended to the new categories with Site Drawings behaviour unchanged, the Site Drawings unique index rebuilt as
+ * partial with the same "skip on legacy duplicates" safety, one new unique index; no existing row rewritten). Runs only when
+ * the owner approves merging the Projects Documents Hub Phase 1 PR: merging this file releases it.
  * 130 = workforce_agent_enrollment (additive: one new RLS table for single-use Workforce Agent enrollment codes, two
  * nullable columns on devices, one defaulted column on workforce_privacy_settings; nothing existing changed). Released
  * only when the owner approves merging the workforce capture fix.
@@ -32,7 +37,7 @@
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
  */
-export const APPROVED_MIGRATION_CEILING = 130;
+export const APPROVED_MIGRATION_CEILING = 131;
 
 /** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
  * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */

@@ -60,7 +60,7 @@ export class CommandCenterService {
           COUNT(*) FILTER (WHERE current_workflow_status NOT IN ('SUPERSEDED', 'WITHDRAWN', 'UNKNOWN'))::int AS known,
           COUNT(*) FILTER (WHERE current_workflow_status IN ('APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'))::int AS approved,
           COUNT(*) FILTER (WHERE current_workflow_status = 'UNDER_REVIEW')::int AS under_review
-        FROM site_drawings WHERE company_id = ${companyId} AND project_id = ${projectId}
+        FROM site_drawings WHERE company_id = ${companyId} AND project_id = ${projectId} AND document_category = 'SITE_DRAWING' -- drawing KPIs only (migration 131)
       `;
 
       // Open items with a due date expressed as a local date (YYYY-MM-DD);
@@ -93,7 +93,7 @@ export class CommandCenterService {
         SELECT d.id, d.drawing_number AS reference, d.drawing_title AS title, d.current_workflow_status::text AS status, d.updated_at,
                (d.current_workflow_status = 'SUPERSEDED' OR d.current_is_superseded) AS superseded
         FROM site_drawings d
-        WHERE d.company_id = ${companyId} AND d.project_id = ${projectId}
+        WHERE d.company_id = ${companyId} AND d.project_id = ${projectId} AND d.document_category = 'SITE_DRAWING'
           AND (d.current_workflow_status = 'UNDER_REVIEW'
                OR ((d.current_workflow_status = 'SUPERSEDED' OR d.current_is_superseded) AND d.updated_at > NOW() - INTERVAL '14 days'))
         ORDER BY d.updated_at DESC

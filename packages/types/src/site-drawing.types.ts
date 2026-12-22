@@ -1,3 +1,4 @@
+import type { DocumentCategory, DisciplineTab, ContractorPartyType } from './project-document.types';
 import type { DocSource } from './document.types';
 
 // Reuses DocSource ('internal'|'procore'|'aconex'|'sharepoint'|'bim360'|
@@ -229,6 +230,15 @@ export interface SiteDrawing {
   // by a human; neither is ever inferred from a filename alone.
   originator?: string;
   responsibleSubcontractor?: string;
+  // Projects Documents Hub (migration 131). Absent on responses from before it = SITE_DRAWING.
+  documentCategory?: DocumentCategory;
+  // The tab the document shows under (derived from its discipline or drawing-number code; never stored).
+  disciplineTab?: DisciplineTab;
+  // Required for every category except Site Drawings; part of the document's identity.
+  contractorId?: string;
+  contractorName?: string;
+  // The contractor's party: fixed by the category, chosen per document for Method Statements.
+  submissionType?: ContractorPartyType;
   sourceProvider: SiteDrawingSourceProvider;
   // Stable provider identity: always set, including a generated UUID for
   // 'internal' drawings (see migration 072's own comment on why this is
@@ -339,6 +349,13 @@ export interface SiteDrawingReviewQueueItem extends SiteDrawingRevision {
   // an already-current one (flagged only for a lower-confidence VALUE,
   // e.g. NEEDS_REVIEW from OCR) only ever needed its fields corrected.
   isPendingPromotion: boolean;
+  // Projects Documents Hub (migration 131).
+  documentCategory?: DocumentCategory;
+  contractorName?: string;
+  // Set on a discipline conflict (safeguard 3): the discipline this file was uploaded under, and the document's own.
+  // Confirm = a genuine new revision of this document; split = a separate document (with its own number).
+  proposedDiscipline?: string;
+  documentDiscipline?: string;
 }
 
 // One row per uploaded ZIP/PDF package (brief section 2: "store import

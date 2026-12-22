@@ -29,6 +29,7 @@ import { BimModule } from './modules/bim/bim.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { DrawingsModule } from './modules/drawings/drawings.module';
 import { SiteDrawingsModule } from './modules/site-drawings/site-drawings.module';
+import { ProjectContractorsModule } from './modules/project-contractors/project-contractors.module';
 import { GisPrepModule } from './modules/gis-prep/gis-prep.module';
 import { CadAgentsModule } from './modules/cad-agents/cad-agents.module';
 import { EngineeringLibraryModule } from './modules/engineering-library/engineering-library.module';
@@ -145,6 +146,7 @@ import gmailConfig from './config/google-gmail.config';
     DocumentsModule,
     DrawingsModule,
     SiteDrawingsModule,
+    ProjectContractorsModule,
     GisPrepModule,
     CadAgentsModule,
     PlatformOwnerModule,

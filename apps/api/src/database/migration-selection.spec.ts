@@ -90,3 +90,37 @@ describe('migration 130 (Workforce Agent enrollment) release control', () => {
     expect(sql).toMatch(/CREATE POLICY tenant_isolation ON workforce_agent_enrollment_codes/);
   });
 });
+
+describe('migration 131 (Projects Documents Hub) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '131_projects_documents_hub.sql';
+  const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+  it('runs once the ceiling is 131, with 127 and 128 still held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive: no table or column dropped, nothing truncated or deleted, no existing register row rewritten', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bDROP\s+(TABLE|COLUMN)\b/i);
+    expect(s).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b/i);
+    expect(s).not.toMatch(/\bUPDATE\s+(site_drawings|site_drawing_revisions|project_organizations)\b/i);
+    for (const m of s.matchAll(/ALTER\s+TABLE\s+(\w+)\s+(\w+(?:\s+\w+)?)/gi)) {
+      expect(['ADD COLUMN', 'ADD CONSTRAINT', 'ENABLE ROW', 'FORCE ROW']).toContain(m[2].toUpperCase());
+    }
+  });
+  it('rebuilds the Site Drawings unique index under the same name, still skipped when legacy duplicates exist', () => {
+    const s = sql();
+    expect(s).toMatch(/DROP INDEX IF EXISTS site_drawings_project_number_unique;/);
+    expect(s).toMatch(/CREATE UNIQUE INDEX site_drawings_project_number_unique\s+ON site_drawings \(project_id, site_drawing_number_key\(drawing_number\)\) WHERE document_category = 'SITE_DRAWING'/);
+    expect(s).toMatch(/IF dup_groups = 0 THEN/);
+    expect(s).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS site_documents_identity_unique/);
+  });
+  it('keeps the Site Drawings lock key of migration 114 so every existing path still serialises with the trigger', () => {
+    expect(sql()).toContain("NEW.project_id::text || '|drawing-number|' || num_key");
+  });
+  it('touches no held migration', () => {
+    expect(sql()).not.toMatch(/push_devices|site_drawing_packages/);
+  });
+});

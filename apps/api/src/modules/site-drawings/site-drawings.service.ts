@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'crypto';
 import type { TransactionSql } from 'postgres';
-import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber } from './drawing-number';
+import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber, SITE_DRAWING_SCOPE, type DocumentIdentityScope } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
 import { buildStampedDownloadCopy } from './drawing-stamp';
@@ -14,6 +14,10 @@ import type {
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
 import { siteDrawingOverlay, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
+import {
+  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, disciplineTabFor, isDocumentCategory,
+  type DocumentCategory, type DisciplineTab, type ContractorPartyType, type DocumentHubCounts,
+} from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -48,8 +52,19 @@ export interface SiteDrawingFilters {
   floorOrLevel?: string;
   responsibleSubcontractor?: string;
   workflowStatus?: SiteDrawingWorkflowStatus;
+  // Projects Documents Hub (migration 131). Omitted = SITE_DRAWING, so every existing caller sees what it saw.
+  documentCategory?: DocumentCategory;
+  disciplineTab?: DisciplineTab;
+  contractorId?: string;
   page?: number;
   perPage?: number;
+}
+
+// What a registration resolves to before it reaches the identity resolver (validated, normalised).
+interface DocumentScope extends DocumentIdentityScope {
+  submissionType: ContractorPartyType | null;
+  // For the non-drawing categories: the tab label (Civil, Structural, MEP, ...). Undefined for Site Drawings.
+  discipline?: string;
 }
 
 export interface BulkFailure { id: string; reason: string }
@@ -159,11 +174,13 @@ export class SiteDrawingsService {
   // (drawing-identity.ts): new revision, no-op, history, or review conflict.
   async registerDrawing(companyId: string, projectId: string, userId: string, dto: RegisterSiteDrawingDto): Promise<SiteDrawingWithCurrentRevision> {
     await assertProjectInCompany(this.db, companyId, projectId);
+    const scope = await this.resolveDocumentScope(companyId, projectId, dto);
     const fileSizeBytes = await this.assertUploadedSizeWithinLimit(companyId, projectId, dto.storageKey);
     const contentHash = await this.hashStoredFile(dto.storageKey);
     const result = await this.resolveManual(companyId, projectId, userId, dto.drawingNumber, {
-      drawingTitle: dto.drawingTitle, discipline: dto.discipline, buildingOrZone: dto.buildingOrZone, floorOrLevel: dto.floorOrLevel,
+      drawingTitle: dto.drawingTitle, discipline: scope.discipline ?? dto.discipline, buildingOrZone: dto.buildingOrZone, floorOrLevel: dto.floorOrLevel,
       originator: dto.originator, responsibleSubcontractor: dto.responsibleSubcontractor,
+      documentCategory: scope.documentCategory, contractorId: scope.contractorId, submissionType: scope.submissionType,
     }, dto, fileSizeBytes, contentHash);
     await this.afterManualResolution(companyId, dto.storageKey, result);
     return result;
@@ -179,7 +196,11 @@ export class SiteDrawingsService {
     const contentHash = await this.hashStoredFile(dto.storageKey);
     const [existing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`);
     if (!existing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
-    const result = await this.resolveManual(companyId, projectId, userId, existing.drawingNumber, { drawingTitle: existing.drawingTitle }, {
+    // The revision belongs to THIS document: its category and contractor are its identity (migration 131).
+    const result = await this.resolveManual(companyId, projectId, userId, existing.drawingNumber, {
+      drawingTitle: existing.drawingTitle,
+      documentCategory: existing.documentCategory ?? 'SITE_DRAWING', contractorId: existing.contractorId ?? null, submissionType: existing.submissionType ?? null,
+    }, {
       revisionNumber: dto.revisionNumber, workflowStatus: dto.workflowStatus, issueDate: dto.issueDate, storageKey: dto.storageKey,
     }, fileSizeBytes, contentHash, dto.offlineEligibility);
     await this.afterManualResolution(companyId, dto.storageKey, result);
@@ -188,7 +209,10 @@ export class SiteDrawingsService {
 
   private async resolveManual(
     companyId: string, projectId: string, userId: string, drawingNumber: string,
-    meta: { drawingTitle: string; discipline?: string; buildingOrZone?: string; floorOrLevel?: string; originator?: string; responsibleSubcontractor?: string },
+    meta: {
+      drawingTitle: string; discipline?: string; buildingOrZone?: string; floorOrLevel?: string; originator?: string; responsibleSubcontractor?: string;
+      documentCategory?: DocumentCategory; contractorId?: string | null; submissionType?: ContractorPartyType | null;
+    },
     file: { revisionNumber: string; workflowStatus: SiteDrawingWorkflowStatus; issueDate?: string; storageKey: string },
     fileSizeBytes: number, contentHash: string | null, offlineEligibility?: boolean,
   ): Promise<SiteDrawingWithCurrentRevision & { resolution: SiteDrawingResolution; uploadedFileUnused: boolean }> {
@@ -233,6 +257,43 @@ export class SiteDrawingsService {
     }
   }
 
+  // ── Projects Documents Hub: category, contractor and discipline of a new document ──
+  // Validates what the database also enforces (migration 131), so the user gets a clear message instead of a
+  // constraint error: the contractor must exist in THIS project's registry, be active and have the party type the
+  // category requires; the discipline must be one of the category's tabs. Site Drawings are unchanged and make no
+  // extra query.
+  private async resolveDocumentScope(
+    companyId: string, projectId: string,
+    dto: { documentCategory?: string; contractorId?: string; submissionType?: string; discipline?: string },
+  ): Promise<DocumentScope> {
+    const category = dto.documentCategory ?? 'SITE_DRAWING';
+    if (!isDocumentCategory(category)) throw new BadRequestException(`Unknown document category "${category}".`);
+    if (category === 'SITE_DRAWING') {
+      if (dto.contractorId || dto.submissionType) throw new BadRequestException('Site Drawings do not take a contractor or a submission type.');
+      return { ...SITE_DRAWING_SCOPE, submissionType: null };
+    }
+    const rule = DOCUMENT_CATEGORY_RULES[category];
+    if (!dto.contractorId) throw new BadRequestException(`Choose the contractor that submitted this document. ${rule.label} are identified by contractor and number.`);
+    const party = rule.fixedPartyType ?? (dto.submissionType as ContractorPartyType | undefined) ?? null;
+    if (!party) throw new BadRequestException('Choose the submission type: Main Contractor or Subcontractor.');
+    if (rule.fixedPartyType && dto.submissionType && dto.submissionType !== rule.fixedPartyType) {
+      throw new BadRequestException(`${rule.label} are submitted by the ${rule.fixedPartyType === 'main_contractor' ? 'main contractor' : 'subcontractor'}.`);
+    }
+    const [contractor] = await this.db.withTenant(companyId, (sql) => sql<{ id: string; partyType: ContractorPartyType; isActive: boolean }[]>`
+      SELECT id, party_type, is_active FROM project_contractors WHERE id = ${dto.contractorId!} AND project_id = ${projectId}
+    `);
+    if (!contractor) throw new BadRequestException('That contractor is not registered on this project.');
+    if (!contractor.isActive) throw new BadRequestException('That contractor is deactivated and cannot be used for new documents.');
+    if (contractor.partyType !== party) {
+      throw new BadRequestException(`That contractor is registered as ${contractor.partyType === 'main_contractor' ? 'a main contractor' : 'a subcontractor'}, which does not match ${rule.label}${rule.fixedPartyType ? '' : ' with the chosen submission type'}.`);
+    }
+    const tab = disciplineTabFor(dto.discipline ?? null);
+    if (!dto.discipline || !rule.disciplines.includes(tab)) {
+      throw new BadRequestException(`Choose the discipline: ${rule.label} are filed under ${rule.disciplines.map((t) => DISCIPLINE_TAB_LABELS[t]).join(' or ')}.`);
+    }
+    return { documentCategory: category, contractorId: contractor.id, submissionType: party, discipline: DISCIPLINE_TAB_LABELS[tab] };
+  }
+
   // ── Register: search, filter, list ──────────────────────────────────────
 
   // The Hub's filter bar (SiteDrawingHubPage.tsx) keeps every unset filter
@@ -257,7 +318,23 @@ export class SiteDrawingsService {
       floorOrLevel: clean(filters.floorOrLevel),
       responsibleSubcontractor: clean(filters.responsibleSubcontractor),
       workflowStatus: filters.workflowStatus ? filters.workflowStatus : undefined,
+      documentCategory: this.categoryFilter(filters.documentCategory),
+      disciplineTab: this.tabFilter(filters.disciplineTab),
+      contractorId: clean(filters.contractorId),
     };
+  }
+
+  private categoryFilter(v: string | undefined): DocumentCategory {
+    if (!v || v.trim() === '') return 'SITE_DRAWING';
+    if (!isDocumentCategory(v)) throw new BadRequestException(`Unknown document category "${v}". Use one of: ${DOCUMENT_CATEGORIES.join(', ')}.`);
+    return v;
+  }
+
+  private tabFilter(v: string | undefined): DisciplineTab | undefined {
+    if (!v || v.trim() === '') return undefined;
+    const t = v.toUpperCase() as DisciplineTab;
+    if (!(DISCIPLINE_TABS as readonly string[]).includes(t)) throw new BadRequestException(`Unknown discipline tab "${v}". Use one of: ${DISCIPLINE_TABS.join(', ')}.`);
+    return t;
   }
 
   async listDrawings(companyId: string, projectId: string, rawFilters: SiteDrawingFilters): Promise<{ data: SiteDrawingWithCurrentRevision[]; total: number }> {
@@ -271,7 +348,7 @@ export class SiteDrawingsService {
       // One row per LOGICAL drawing (project + normalised number): legacy registers can still hold several
       // site_drawings rows for one number; they are grouped here (see logical-register.ts), never merged.
       const groups = filterLogicalDrawings(
-        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null)), filters);
+        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null, filters.documentCategory)), filters);
       const total = groups.length;
       const pageGroups = groups.slice(offset, offset + perPage);
       if (pageGroups.length === 0) return { data: [], total };
@@ -305,6 +382,7 @@ export class SiteDrawingsService {
   private loadDrawingRows(sql: TransactionSql, projectId: string, ids: string[]) {
     return sql<(SiteDrawingRow & SiteDrawingRevisionJoinRow)[]>`
       SELECT d.*, (SELECT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') FROM users u WHERE u.id = d.created_by) AS created_by_name,
+             (SELECT pc.name FROM project_contractors pc WHERE pc.id = d.contractor_id) AS contractor_name,
              r.id AS revision_id, r.revision_number, r.workflow_status AS revision_workflow_status,
              r.source_status_raw, r.issue_date, r.source_modified_at, r.last_verified_at, r.content_hash,
              r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
@@ -321,16 +399,35 @@ export class SiteDrawingsService {
   // Distinct discipline/building/floor values actually present, for filter
   // dropdowns; never a hardcoded list, since every project's own taxonomy
   // differs.
-  async getFilterOptions(companyId: string, projectId: string) {
+  // Scoped to one document category (default Site Drawings, exactly the values shown before migration 131).
+  async getFilterOptions(companyId: string, projectId: string, documentCategory?: string) {
+    const category = this.categoryFilter(documentCategory);
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, sql => sql<{ discipline: string | null; buildingOrZone: string | null; floorOrLevel: string | null; responsibleSubcontractor: string | null }[]>`
-      SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId}
+      SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId} AND document_category = ${category}
     `).then((rows) => ({
       disciplines: naturalSorted(new Set(rows.map(r => r.discipline).filter((v): v is string => Boolean(v)))),
       buildingsOrZones: naturalSorted(new Set(rows.map(r => r.buildingOrZone).filter((v): v is string => Boolean(v)))),
       floorsOrLevels: naturalSorted(new Set(rows.map(r => r.floorOrLevel).filter((v): v is string => Boolean(v)))),
       subcontractors: naturalSorted(new Set(rows.map(r => r.responsibleSubcontractor).filter((v): v is string => Boolean(v)))),
     }));
+  }
+
+  // Tab badges for the Projects Documents Hub: logical documents per category and discipline tab. Same grouping
+  // as the register (legacy duplicate drawing rows count once). A Site Drawing whose code is not recognised counts
+  // under OTHER, so the per-tab counts always add up to the category total.
+  async getHubCounts(companyId: string, projectId: string): Promise<DocumentHubCounts> {
+    await assertProjectInCompany(this.db, companyId, projectId);
+    const members = await this.db.withTenant(companyId, (sql) => loadRegisterMembers(sql, projectId, null, 'ALL'));
+    const categories = Object.fromEntries(DOCUMENT_CATEGORIES.map((c) => [c, { total: 0, disciplines: {} }])) as DocumentHubCounts['categories'];
+    for (const g of groupLogicalDrawings(members)) {
+      const rep = g.representative;
+      const c = categories[rep.documentCategory ?? 'SITE_DRAWING'];
+      const tab = rep.disciplineTab ?? 'OTHER';
+      c.total += 1;
+      c.disciplines[tab] = (c.disciplines[tab] ?? 0) + 1;
+    }
+    return { categories };
   }
 
   // Brief section 3: Excel export of the register. Same WHERE clause as
@@ -348,7 +445,7 @@ export class SiteDrawingsService {
         SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}
       `;
       const groups = filterLogicalDrawings(
-        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null)), filters);
+        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null, filters.documentCategory)), filters);
       const fetched = groups.length ? await this.loadDrawingRows(sql, projectId, groups.map((g) => g.representative.id)) : [];
       const byId = new Map(fetched.map((r) => [r.id, r]));
       const drawingRows = groups.map((g) => byId.get(g.representative.id)!);
@@ -411,13 +508,25 @@ export class SiteDrawingsService {
     return this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
-      if (dto.drawingNumber !== undefined) await claimDrawingNumber(sql, projectId, dto.drawingNumber, drawingId);
+      const category = drawing.documentCategory ?? 'SITE_DRAWING';
+      // A rename is checked within the document's own identity scope (migration 131); category never changes.
+      const scope: DocumentIdentityScope = { documentCategory: category, contractorId: category === 'SITE_DRAWING' ? null : (drawing.contractorId ?? null) };
+      if (dto.drawingNumber !== undefined) await claimDrawingNumber(sql, projectId, dto.drawingNumber, drawingId, scope);
+      let discipline = dto.discipline;
+      if (category !== 'SITE_DRAWING' && dto.discipline !== undefined) {
+        const rule = DOCUMENT_CATEGORY_RULES[category];
+        const tab = disciplineTabFor(dto.discipline);
+        if (!dto.discipline || !rule.disciplines.includes(tab)) {
+          throw new BadRequestException(`${rule.label} are filed under ${rule.disciplines.map((t) => DISCIPLINE_TAB_LABELS[t]).join(' or ')}.`);
+        }
+        discipline = DISCIPLINE_TAB_LABELS[tab];
+      }
 
       const [updated] = await sql<SiteDrawingRow[]>`
         UPDATE site_drawings SET
           drawing_number = COALESCE(${dto.drawingNumber ?? null}, drawing_number),
           drawing_title = COALESCE(${dto.drawingTitle ?? null}, drawing_title),
-          discipline = CASE WHEN ${dto.discipline !== undefined} THEN ${(dto.discipline ?? '').trim() || null} ELSE discipline END,
+          discipline = CASE WHEN ${discipline !== undefined} THEN ${(discipline ?? '').trim() || null} ELSE discipline END,
           originator = CASE WHEN ${dto.originator !== undefined} THEN ${(dto.originator ?? '').trim() || null} ELSE originator END,
           building_or_zone = CASE WHEN ${dto.buildingOrZone !== undefined} THEN ${(dto.buildingOrZone ?? '').trim() || null} ELSE building_or_zone END,
           floor_or_level = CASE WHEN ${dto.floorOrLevel !== undefined} THEN ${(dto.floorOrLevel ?? '').trim() || null} ELSE floor_or_level END,
@@ -933,7 +1042,8 @@ export class SiteDrawingsService {
   }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
-      const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null));
+      // Site Drawings only (the default), as before migration 131: these are the drawing KPIs.
+      const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null, 'SITE_DRAWING'));
       const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
       const counts = {
         total: groups.length,
@@ -986,11 +1096,16 @@ export class SiteDrawingsService {
   // flow, not an unchecked gap like these two forms were.
   async checkDrawingNumberExists(
     companyId: string, projectId: string, drawingNumber: string, excludeDrawingId?: string,
+    documentCategory?: string, contractorId?: string,
   ): Promise<{ exists: boolean; existingDrawingId?: string; existingTitle?: string }> {
+    const category = this.categoryFilter(documentCategory);
+    const scopeContractor = category === 'SITE_DRAWING' ? null : (contractorId && contractorId.trim() !== '' ? contractorId : null);
     await assertProjectInCompany(this.db, companyId, projectId);
+    // Outside Site Drawings the number is only meaningful with its contractor: without one, nothing can clash.
+    if (category !== 'SITE_DRAWING' && !scopeContractor) return { exists: false };
     const [existing] = await this.db.withTenant(companyId, sql => sql<{ id: string; drawingTitle: string }[]>`
       SELECT id, drawing_title FROM site_drawings
-      WHERE project_id = ${projectId} AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
+      WHERE project_id = ${projectId} AND document_category = ${category} AND contractor_id IS NOT DISTINCT FROM ${scopeContractor}::uuid AND lower(btrim(regexp_replace(drawing_number, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g'))) = lower(btrim(regexp_replace(${drawingNumber}::text, ${DRAWING_NUMBER_WS_PATTERN}, ' ', 'g')))
         AND (${excludeDrawingId ?? null}::uuid IS NULL OR id != ${excludeDrawingId ?? null})
     `);
     return existing ? { exists: true, existingDrawingId: existing.id, existingTitle: existing.drawingTitle } : { exists: false };
@@ -1065,6 +1180,9 @@ interface SiteDrawingRow {
   currentRevisionId: string | null; currentWorkflowStatus: SiteDrawingWorkflowStatus; currentIsSuperseded: boolean;
   createdBy: string | null; createdAt: string; updatedAt: string;
   createdByName?: string | null; // only on rows loaded for the register list
+  // Migration 131. Optional so rows from hand-built fixtures (and a database before 131) map as Site Drawings.
+  documentCategory?: DocumentCategory; contractorId?: string | null; submissionType?: ContractorPartyType | null;
+  contractorName?: string | null; // only on rows loaded for the register list
 }
 
 interface SiteDrawingRevisionRow {
@@ -1128,6 +1246,10 @@ function toSiteDrawing(row: SiteDrawingRow): SiteDrawing {
     sourceWebUrl: row.sourceWebUrl ?? undefined, currentRevisionId: row.currentRevisionId ?? undefined,
     currentWorkflowStatus: row.currentWorkflowStatus, currentIsSuperseded: row.currentIsSuperseded,
     createdBy: row.createdBy ?? undefined, createdAt: row.createdAt, updatedAt: row.updatedAt,
+    documentCategory: row.documentCategory ?? 'SITE_DRAWING',
+    disciplineTab: disciplineTabFor(row.discipline, row.drawingNumber),
+    contractorId: row.contractorId ?? undefined, contractorName: row.contractorName ?? undefined,
+    submissionType: row.submissionType ?? undefined,
   };
 }
 
