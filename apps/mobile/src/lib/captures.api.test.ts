@@ -46,11 +46,11 @@ beforeEach(() => {
 });
 
 test('read endpoints build project-scoped URLs', async () => {
-  await api.listCaptures('p1', { page: 2, limit: 10, locationId: 'loc1' });
+  await api.listCaptures('p1', { page: 2, perPage: 10, locationId: 'loc1' });
   await api.getViewerData('p1', 'loc1');
   await api.getCapture('p1', 'cap1');
   assert.deepEqual(calls, [
-    { method: 'getWithMeta', url: '/projects/p1/captures', config: { params: { page: 2, limit: 10, locationId: 'loc1' } } },
+    { method: 'getWithMeta', url: '/projects/p1/captures', config: { params: { page: 2, perPage: 10, locationId: 'loc1' } } },
     { method: 'get', url: '/projects/p1/captures/viewer/loc1', config: undefined },
     { method: 'get', url: '/projects/p1/captures/cap1', config: undefined },
   ]);

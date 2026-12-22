@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type * as Api from './api';
+import type { InternalAxiosRequestConfig } from 'axios';
 
 // The real src/lib/api.ts is loaded with inert stubs for its native imports (react-native, expo-*) and a
 // fake axios adapter in place of the server: covers the response unwrapping helpers, the auth header,
@@ -35,8 +36,9 @@ type Seen = { method?: string; url: string; auth?: string; data?: unknown; param
 let seen: Seen[] = [];
 let reply: (s: Seen) => { status: number; data: unknown } = () => ({ status: 200, data: { data: null } });
 
-const adapter = async (config: { method?: string; url?: string; headers?: Record<string, string>; data?: string; params?: unknown }) => {
-  const s: Seen = { method: config.method, url: String(config.url), auth: config.headers?.Authorization, data: config.data ? JSON.parse(config.data) : undefined, params: config.params };
+const adapter = async (config: InternalAxiosRequestConfig) => {
+  const auth = config.headers?.Authorization;
+  const s: Seen = { method: config.method, url: String(config.url), auth: typeof auth === 'string' ? auth : undefined, data: typeof config.data === 'string' ? JSON.parse(config.data) : undefined, params: config.params };
   seen.push(s);
   const r = reply(s);
   const response = { data: r.data, status: r.status, statusText: '', headers: {}, config, request: {} };
