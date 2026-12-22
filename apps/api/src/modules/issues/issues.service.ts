@@ -166,7 +166,7 @@ export class IssuesService {
         ${dto.captureId ?? null}, ${dto.drawingId ?? null},
         ${dto.posXNorm ?? null}, ${dto.posYNorm ?? null},
         ${dto.hotspotYaw ?? null}, ${dto.hotspotPitch ?? null},
-        ${dto.tags ? JSON.stringify(dto.tags) : '{}'}, ${userId},
+        ${dto.tags ?? []}, ${userId},
         ${dto.modelId ?? null}, ${dto.cameraPosX ?? null}, ${dto.cameraPosY ?? null}, ${dto.cameraPosZ ?? null},
         ${dto.cameraTargetX ?? null}, ${dto.cameraTargetY ?? null}, ${dto.cameraTargetZ ?? null},
         ${dto.screenshotStorageKey ?? null}
@@ -441,7 +441,7 @@ export class IssuesService {
         assigned_to         = COALESCE(${dto.assignedTo ?? null}::uuid, assigned_to),
         responsible_company = COALESCE(${dto.responsibleCompany ?? null}, responsible_company),
         deadline            = COALESCE(${dto.deadline ?? null}::timestamptz, deadline),
-        tags                = COALESCE(${dto.tags ? JSON.stringify(dto.tags) : null}::text[], tags),
+        tags                = COALESCE(${dto.tags ?? null}::text[], tags),
         updated_at          = NOW()
       WHERE id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *

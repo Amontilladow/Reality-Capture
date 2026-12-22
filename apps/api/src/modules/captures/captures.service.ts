@@ -131,7 +131,7 @@ export class CapturesService {
       ) VALUES (
         ${companyId}, ${projectId}, ${dto.locationId ?? null}, ${userId},
         ${dto.captureType}, ${dto.phase ?? null}, ${dto.title ?? null},
-        ${dto.description ?? null}, ${dto.tags ? JSON.stringify(dto.tags) : '{}'},
+        ${dto.description ?? null}, ${dto.tags ?? []},
         ${dto.capturedAt}, ${dto.storageKey}, ${actualSizeBytes},
         ${dto.originalMimeType}, ${dto.originalWidthPx ?? null}, ${dto.originalHeightPx ?? null},
         ${dto.gpsLat ?? null}, ${dto.gpsLng ?? null},
@@ -337,7 +337,7 @@ export class CapturesService {
         title       = COALESCE(${dto.title ?? null}, title),
         description = COALESCE(${dto.description ?? null}, description),
         phase       = COALESCE(${dto.phase ?? null}, phase),
-        tags        = COALESCE(${dto.tags ? JSON.stringify(dto.tags) : null}::text[], tags),
+        tags        = COALESCE(${dto.tags ?? null}::text[], tags),
         location_id = COALESCE(${dto.locationId ?? null}, location_id),
         captured_at = COALESCE(${dto.capturedAt ?? null}::timestamptz, captured_at),
         updated_at  = NOW()
