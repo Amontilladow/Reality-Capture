@@ -585,7 +585,7 @@ function NavTree({ groups, basePath }: { groups: NavGroup[]; basePath: string })
                 className={({ isActive }) => `nav-row ${isActive ? 'nav-pill-active' : ''}`}
               >
                 <span className="nav-tile">{icon}</span>
-                <span className="truncate">{item.label}</span>
+                <span className="leading-tight" title={item.label}>{item.label}</span>
               </NavLink>
             );
             return item.anim
