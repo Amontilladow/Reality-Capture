@@ -1,28 +1,8 @@
 import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete } from './client';
+import type { BimModel, BimModelProgress } from '@engineeringos/types';
 import { asPercent, DEFAULT_CONTENT_TYPE, presignedUpload } from './storage-upload';
 
-export interface BimModel {
-  id: string;
-  name: string;
-  format: string;
-  status: 'pending' | 'processing' | 'ready' | 'failed';
-  processingStage: string | null;
-  processingProgress: number;
-  processingError: string | null;
-  elementCount: number | null;
-  uploadedByName?: string;
-  createdAt: string;
-}
-
-export interface BimModelStatus {
-  id: string;
-  status: string;
-  processingStage: string | null;
-  processingProgress: number;
-  processingError: string | null;
-  elementCount: number | null;
-  parsedAt: string | null;
-}
+export type { BimModel, BimModelProgress };
 
 export interface BimModelViewerData {
   status: string;
@@ -113,11 +93,11 @@ export async function uploadBimModel(
 }
 
 export function getModelStatus(projectId: string, modelId: string) {
-  return apiGet<BimModelStatus>(`/projects/${projectId}/bim/models/${modelId}/status`);
+  return apiGet<BimModelProgress>(`/projects/${projectId}/bim/models/${modelId}/status`);
 }
 
 export function reprocessModel(projectId: string, modelId: string) {
-  return apiPost<BimModelStatus>(`/projects/${projectId}/bim/models/${modelId}/reprocess`);
+  return apiPost<BimModelProgress>(`/projects/${projectId}/bim/models/${modelId}/reprocess`);
 }
 
 export function getModelViewerData(projectId: string, modelId: string) {

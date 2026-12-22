@@ -28,7 +28,7 @@ export interface AssistantContext {
   projectId: string;
   // The authenticated user asking the question: required so RFI/Issue
   // tools can pass it as viewerId to RfisService/IssuesService's own
-  // subcontractor-isolation check (isViewerSubcontractor). Without it, that
+  // subcontractor-isolation check (isProjectSubcontractor). Without it, that
   // check silently no-ops (viewerId undefined -> isolateToViewer false) and
   // a subcontractor asking the assistant sees every other subcontractor's
   // records too; the exact leak that check exists to prevent on the
@@ -213,13 +213,10 @@ export class AiToolsService {
     };
   }
 
-  // Issues list: isolation is driven by query.userId here (not a trailing
-  // param): IssuesService.findAll's own isViewerSubcontractor check reads
-  // it off the query object, unlike RfisService/SubmittalsService.
   async getOpenIssues(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
     const page = await this.issues.findAll(ctx.companyId, ctx.projectId, {
-      status: 'open', page: 1, perPage: limit, userId: ctx.userId,
-    });
+      status: 'open', page: 1, perPage: limit,
+    }, ctx.userId);
     return {
       tool: 'getOpenIssues', category: 'issue',
       data: page.data.map((i) => ({

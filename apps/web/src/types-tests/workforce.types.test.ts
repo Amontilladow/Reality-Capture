@@ -44,6 +44,6 @@ describe('workforce.types vocabularies', () => {
   it('absence and calendar vocabularies', () => {
     expect(ABSENCE_TYPES).toEqual(['vacation', 'sick', 'personal', 'other']);
     expect(ABSENCE_STATUSES).toEqual(['pending', 'approved', 'denied']);
-    expect(CALENDAR_PROVIDERS).toEqual(['google_calendar']);
+    expect(CALENDAR_PROVIDERS).toEqual(['google_calendar', 'outlook_calendar', 'caldav']);
   });
 });

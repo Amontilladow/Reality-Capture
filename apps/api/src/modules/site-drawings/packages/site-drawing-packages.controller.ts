@@ -1,12 +1,18 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../../common/decorators/require-category-action.decorator';
 import { SiteDrawingPackagesService } from './site-drawing-packages.service';
 import { CreatePackageCategoryDto, SetDrawingPackageDetailsDto, UpdatePackageCategoryDto } from '../dto/package.dto';
 import type { PackageViewFilters } from './package-grouping';
 import { ok } from '../../../common/http/ok-response';
+import { ListQuery } from '../../../common/decorators/list-query.decorator';
+
+type PackageListQuery = PaginationQuery & {
+  discipline?: string; workflowStatus?: string; revision?: string;
+  uploadedFrom?: string; uploadedTo?: string; categoryId?: string;
+};
 
 // Package view of the Site Drawing Hub. Own path prefix (not nested under site-drawings/:id) so it can never be
 // mistaken for a drawing id. Reads are ungated like the register; the two writes (name/category) need the same
@@ -17,7 +23,7 @@ import { ok } from '../../../common/http/ok-response';
 export class SiteDrawingPackagesController {
   constructor(private readonly svc: SiteDrawingPackagesService) {}
 
-  private filters(q: Record<string, string | undefined>): PackageViewFilters {
+  private filters(q: PackageListQuery): PackageViewFilters {
     return {
       search: q.search, discipline: q.discipline || undefined, workflowStatus: q.workflowStatus || undefined,
       revision: q.revision || undefined, uploadedFrom: q.uploadedFrom || undefined, uploadedTo: q.uploadedTo || undefined,
@@ -28,9 +34,9 @@ export class SiteDrawingPackagesController {
   @Get()
   @ApiOperation({ summary: 'Packages (one per upload) with drawing counts and an honest status roll-up' })
   async list(
-    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query() q: Record<string, string | undefined>,
+    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @ListQuery() q: PackageListQuery,
   ) {
-    const result = await this.svc.listPackages(u.companyId, pid, this.filters(q), q.page ? Number(q.page) : 1, q.perPage ? Number(q.perPage) : 20);
+    const result = await this.svc.listPackages(u.companyId, pid, this.filters(q), q.page, q.perPage);
     return { data: result.packages, meta: { total: result.total, metadataAvailable: result.metadataAvailable }, error: null };
   }
 
@@ -68,9 +74,9 @@ export class SiteDrawingPackagesController {
   @Get(':key/drawings')
   @ApiOperation({ summary: 'The drawings of one package (same rows as the flat register)' })
   async drawings(
-    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('key') key: string, @Query() q: Record<string, string | undefined>,
+    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('key') key: string, @ListQuery() q: PackageListQuery,
   ) {
-    const r = await this.svc.listPackageDrawings(u.companyId, pid, key, this.filters(q), q.page ? Number(q.page) : 1, q.perPage ? Number(q.perPage) : 100);
+    const r = await this.svc.listPackageDrawings(u.companyId, pid, key, this.filters(q), q.page, q.perPage);
     return { data: r.drawings, meta: { total: r.total, packageName: r.packageName }, error: null };
   }
 }

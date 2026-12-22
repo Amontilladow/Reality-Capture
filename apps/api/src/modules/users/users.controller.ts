@@ -1,6 +1,5 @@
 import {
-  Controller, Get, Post, Patch, Delete, Body, Param, Query,
-  HttpCode, HttpStatus,
+  Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UsersService } from './users.service';
@@ -11,6 +10,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -20,7 +20,7 @@ export class UsersController {
 
   @Get()
   @ApiOperation({ summary: 'List all users in the company' })
-  async findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: PaginationQuery) {
+  async findAll(@CurrentUser() user: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.users.findAll(user.companyId, query);
     return paginatedResponse(result);
   }

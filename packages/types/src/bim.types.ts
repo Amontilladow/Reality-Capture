@@ -1,20 +1,36 @@
 export type BimModelStatus = 'pending' | 'processing' | 'ready' | 'failed';
 
+/** One row of GET /projects/:id/bim/models (bim_models plus the uploader's name). */
 export interface BimModel {
   id: string;
   companyId: string;
   projectId: string;
   name: string;
   format: 'IFC' | 'NWD' | 'RVT';
-  ifcSchema?: 'IFC2X3' | 'IFC4' | 'IFC4.3';
+  ifcSchema?: 'IFC2X3' | 'IFC4' | 'IFC4.3' | null;
   storageKey?: string;
-  coordinationOrigin?: { x: number; y: number; z: number; rotation: number };
+  coordinationOrigin?: { x: number; y: number; z: number; rotation: number } | null;
   status: BimModelStatus;
-  version: number;
+  processingStage: string | null;
+  processingProgress: number;
+  processingError: string | null;
+  elementCount: number | null;
+  version?: number;
   uploadedBy: string;
+  uploadedByName?: string;
   createdAt: string;
   updatedAt: string;
-  elementCount?: number;
+}
+
+/** GET /projects/:id/bim/models/:modelId/status and POST .../reprocess. */
+export interface BimModelProgress {
+  id: string;
+  status: BimModelStatus;
+  processingStage: string | null;
+  processingProgress: number;
+  processingError: string | null;
+  elementCount: number | null;
+  parsedAt: string | null;
 }
 
 export interface BimElement {

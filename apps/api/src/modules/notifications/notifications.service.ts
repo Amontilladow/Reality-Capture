@@ -358,16 +358,10 @@ export class NotificationsService {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
-    // `@Query()` has no decorated DTO class here, so query.unreadOnly never
-    // gets coerced from the query-string value "true"/"false" to a real
-    // boolean before this point; and interpolating that string with an
-    // explicit `::boolean` cast doesn't save it either: confirmed by direct
-    // reproduction against postgres.js, a JS *string* parameter cast with
-    // `::boolean` comes back `false` for every input, a real serialization
-    // bug, not just a missing cast (see issues.service.ts findAll()'s
-    // identical fix for the full writeup). Coercing to a real JS
-    // boolean here, before it reaches the SQL template, is the fix.
-    const unreadOnly = query.unreadOnly === true || (query.unreadOnly as unknown) === 'true';
+    // A real boolean, read by @ListQuery('unreadOnly') in the controller: a
+    // JS string bound with `::boolean` in postgres.js comes back false for
+    // every input (see IssuesService.findAll), so only `true` counts.
+    const unreadOnly = query.unreadOnly === true;
     const category = query.category || null;
     const search = query.search?.trim() || null;
 

@@ -5,6 +5,7 @@ import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateSubmittalDto } from './dto/create-submittal.dto';
 import type { UpdateSubmittalDto } from './dto/update-submittal.dto';
 import type { PaginationQuery } from '@engineeringos/types';
+import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 
 const REVIEW_OUTCOMES = new Set(['approved', 'approved_as_noted', 'revise_and_resubmit', 'rejected']);
 
@@ -60,22 +61,13 @@ export class SubmittalsService {
     return submittal;
   }
 
-  // Owner's org-category RBAC sprint, subcontractor isolation: "C,V (own
-  // submittals only") same pattern as RfisService/IssuesService's own
-  // isViewerSubcontractor().
-  private async isViewerSubcontractor(companyId: string, projectId: string, viewerId: string | undefined): Promise<boolean> {
-    if (!viewerId) return false;
-    const [membership] = await this.db.withTenant(companyId, sql => sql`
-      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${viewerId}
-    `);
-    return membership?.role === 'subcontractor';
-  }
-
+  // Subcontractor isolation (owner's org-category RBAC sprint): "C,V (own
+  // submittals only)", checked with isProjectSubcontractor().
   async findAll(companyId: string, projectId: string, query: PaginationQuery & { status?: string; priority?: string }, viewerId?: string) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
-    const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, viewerId);
+    const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT s.*,
@@ -109,7 +101,7 @@ export class SubmittalsService {
       WHERE s.id = ${submittalId} AND s.project_id = ${projectId} AND s.company_id = ${companyId}
     `);
     if (!submittal) throw new NotFoundException(`Submittal ${submittalId} not found.`);
-    if (submittal.createdBy !== viewerId && await this.isViewerSubcontractor(companyId, projectId, viewerId)) {
+    if (submittal.createdBy !== viewerId && await isProjectSubcontractor(this.db, companyId, projectId, viewerId)) {
       throw new NotFoundException(`Submittal ${submittalId} not found.`);
     }
     return submittal;
@@ -159,7 +151,7 @@ export class SubmittalsService {
   }
 
   async getSummary(companyId: string, projectId: string, viewerId?: string) {
-    const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, viewerId);
+    const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
     const [summary] = await this.db.withTenant(companyId, sql => sql`
       SELECT
         COUNT(*) AS total,

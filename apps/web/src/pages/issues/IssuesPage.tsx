@@ -87,12 +87,11 @@ export default function IssuesPage() {
   }, [setSearchParams]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // ── Building/level grouping (same treatment as the Floor plans sidebar);
-  // issues.building_id/level_id are already joined into buildingName/
-  // levelName server-side (issues.service.ts findAll()), so unlike Floor
-  // plans no per-row lookup against level_id alone is needed here; the
-  // hierarchy tree is only needed for building/level ORDER (levelOrder)
-  // and to scope the Level filter's options to the selected building.
+  // ── Building/level filter and grouping (same treatment as the Floor plans
+  // sidebar). The filter is sent to the server with the rest, so it covers
+  // every issue and not just the page on screen; the hierarchy tree is only
+  // needed for building/level ORDER (levelOrder) and to scope the Level
+  // filter's options to the selected building.
   const [buildingFilter, setBuildingFilter] = useState('');
   const [levelFilter, setLevelFilter] = useState('');
 
@@ -114,9 +113,9 @@ export default function IssuesPage() {
     enabled: Boolean(projectId),
   });
 
-  const [page, setPage] = usePage([...issueKeys.lists(projectId), status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo]);
+  const [page, setPage] = usePage([...issueKeys.lists(projectId), status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo, buildingFilter, levelFilter]);
   const issuesQuery = useQuery({
-    queryKey: [...issueKeys.lists(projectId), status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo, page],
+    queryKey: [...issueKeys.lists(projectId), status, priority, quickFilter, debouncedSearch, assignedTo, discipline, dateFrom, dateTo, buildingFilter, levelFilter, page],
     queryFn: () =>
       listIssues(projectId!, {
         page, perPage: 100,
@@ -128,6 +127,8 @@ export default function IssuesPage() {
         search: debouncedSearch || undefined,
         assignedTo: assignedTo || undefined,
         discipline: discipline || undefined,
+        buildingId: buildingFilter || undefined,
+        levelId: levelFilter || undefined,
         dateFrom: dateFrom ? new Date(dateFrom).toISOString() : undefined,
         dateTo: dateTo ? new Date(dateTo).toISOString() : undefined,
       }),
@@ -160,13 +161,6 @@ export default function IssuesPage() {
     return [...(building?.levels ?? [])].sort((a, b) => a.levelOrder - b.levelOrder);
   }, [hierarchy, buildingFilter]);
 
-  const filteredIssues = useMemo(() => {
-    return issuesWithLocation.filter((issue) => {
-      if (buildingFilter && issue._building?.id !== buildingFilter) return false;
-      if (levelFilter && issue.levelId !== levelFilter) return false;
-      return true;
-    });
-  }, [issuesWithLocation, buildingFilter, levelFilter]);
 
   // Grouped for render: buildings in hierarchy order, levels within each
   // sorted by levelOrder (not name), "Unassigned" bucket last; same
@@ -175,7 +169,7 @@ export default function IssuesPage() {
     const byBuilding = new Map<string, Map<string, { level?: ProjectHierarchy['levels'][number]; issues: IssueWithLocation[] }>>();
     const unassigned: IssueWithLocation[] = [];
 
-    for (const issue of filteredIssues) {
+    for (const issue of issuesWithLocation) {
       if (!issue._building) {
         unassigned.push(issue);
         continue;
@@ -197,7 +191,7 @@ export default function IssuesPage() {
       }));
 
     return { buildingGroups, unassigned };
-  }, [filteredIssues, hierarchy]);
+  }, [issuesWithLocation, hierarchy]);
 
   // Manager dashboard figures are counted by the API over every issue in the
   // project (one page of the list only ever held the latest 100).
@@ -276,11 +270,11 @@ export default function IssuesPage() {
   }
 
   function toggleSelectAll() {
-    setSelectedIds((prev) => (prev.size === filteredIssues.length ? new Set() : new Set(filteredIssues.map((r) => r.id))));
+    setSelectedIds((prev) => (prev.size === issuesWithLocation.length ? new Set() : new Set(issuesWithLocation.map((r) => r.id))));
   }
 
   function handleExport() {
-    downloadIssuesListXls(filteredIssues).catch((err) => setBulkDownloadError(apiErrorMessage(err)));
+    downloadIssuesListXls(issuesWithLocation).catch((err) => setBulkDownloadError(apiErrorMessage(err)));
   }
 
   if (!projectId) return null;
@@ -311,7 +305,7 @@ export default function IssuesPage() {
 
   const s = summaryQuery.data;
   const rows = issuesQuery.data?.data ?? [];
-  const allSelected = filteredIssues.length > 0 && selectedIds.size === filteredIssues.length;
+  const allSelected = issuesWithLocation.length > 0 && selectedIds.size === issuesWithLocation.length;
 
   // Views: one row of quick views with their counts, replacing the six
   // stat tiles and the separate quick-filter chips (Open, In progress and
@@ -362,7 +356,7 @@ export default function IssuesPage() {
         subtitle={s ? `${s.total} issues · ${Number(s.active ?? s.open)} open · ${s.overdue} overdue` : undefined}
         actions={
           <>
-            <AnimatedButton animation={aDownload} onClick={handleExport} disabled={filteredIssues.length === 0} className="btn-secondary">
+            <AnimatedButton animation={aDownload} onClick={handleExport} disabled={issuesWithLocation.length === 0} className="btn-secondary">
               Export to Excel
             </AnimatedButton>
             <AnimatedButton animation={aPlus} onClick={() => setCreateOpen(true)} className="btn-primary">
@@ -570,18 +564,15 @@ export default function IssuesPage() {
           {issuesQuery.isSuccess && rows.length === 0 && (
             <div className="panel p-10 text-center text-sm text-ink-500">No issues match this view.</div>
           )}
-          {issuesQuery.isSuccess && rows.length > 0 && filteredIssues.length === 0 && (
-            <div className="panel p-10 text-center text-sm text-ink-500">No issues match these filters.</div>
-          )}
 
           {/* The list: one table-like panel on desktop, grouped by
               building and level (levels in levelOrder), "No location" last;
               phones get the compact two-line register. */}
-          {filteredIssues.length > 0 && (desktop ? (
+          {issuesWithLocation.length > 0 && (desktop ? (
             <div className="panel overflow-hidden" role="table" aria-label="Issues">
               <div role="row" className="flex items-center gap-4 pl-6 pr-2 h-11 border-b border-ink-100/10 text-eyebrow font-medium uppercase text-ink-500">
                 <span role="columnheader" className="w-5">
-                  <input type="checkbox" aria-label={`Select all ${filteredIssues.length} issues`} checked={allSelected} onChange={toggleSelectAll} />
+                  <input type="checkbox" aria-label={`Select all ${issuesWithLocation.length} issues`} checked={allSelected} onChange={toggleSelectAll} />
                 </span>
                 <span role="columnheader" className="flex-1">Issue</span>
                 <span role="columnheader" className="w-28">Priority</span>
