@@ -11,7 +11,8 @@ import { EmailService } from '../email/email.service';
 import { PaymentRequiredException } from '../../common/exceptions/payment-required.exception';
 import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
-import { COMPANY_ROLE_WEIGHT, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
+import { COMPANY_ROLE_WEIGHT, getOrgCategory, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
+import { joinLinkColumnsReady } from '../projects/join-link';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
@@ -220,6 +221,25 @@ export class UsersService {
       WHERE id = ${targetUserId} AND company_id = ${companyId}
       RETURNING id, email, first_name, last_name, company_role, is_active, requested_company_role, preferences
     `);
+
+    // Approving an account that signed up through a project's join link also puts the person on that project, as a
+    // plain viewer (subcontractor staff as 'subcontractor', the same rule as adding a member by hand). The request is
+    // consumed either way, so approving never leaves a stale request behind.
+    if (dto.companyRole && await joinLinkColumnsReady(this.db)) {
+      const subcontractor = getOrgCategory(dto.companyRole as CompanyRole) === 'subcontractor';
+      await this.db.withTenant(companyId, async (sql) => {
+        const [request] = await sql`SELECT requested_project_id FROM users WHERE id = ${targetUserId} AND company_id = ${companyId}`;
+        const projectId = request?.requestedProjectId as string | null | undefined;
+        if (!projectId) return;
+        await sql`
+          INSERT INTO project_members (project_id, user_id, company_id, role, invited_by)
+          SELECT p.id, ${targetUserId}, ${companyId}, ${subcontractor ? 'subcontractor' : 'viewer'}, ${requestingUserId}
+          FROM projects p WHERE p.id = ${projectId} AND p.company_id = ${companyId}
+          ON CONFLICT (project_id, user_id) DO NOTHING
+        `;
+        await sql`UPDATE users SET requested_project_id = NULL WHERE id = ${targetUserId} AND company_id = ${companyId}`;
+      });
+    }
 
     // Take effect immediately instead of at the next 15-minute token refresh.
     // Setting a role explicitly (change or approval) and deactivation both invalidate the user's

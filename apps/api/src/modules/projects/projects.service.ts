@@ -15,6 +15,8 @@ import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSl
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { generateSignupCode } from '../tenancy/tenancy.service';
+import { joinLinkColumnsReady } from './join-link';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 
@@ -355,6 +357,35 @@ export class ProjectsService {
       throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
     }
     return this.projectAccess.listAssignableUsers(companyId, projectId);
+  }
+
+  // ── Project join link ───────────────────────────────────────────────────
+  // One code per project, separate from the company-wide sign-up code. Opening /signup?code=<code> creates an
+  // account that waits for approval, and approval also adds the person to THIS project (see UsersService.update).
+  // Replacing the code only affects this project's link.
+  private async assertJoinLinkAvailable() {
+    if (!(await joinLinkColumnsReady(this.db))) {
+      throw new BadRequestException('Project join links are not available yet: the database update that enables them has not been applied.');
+    }
+  }
+
+  async getJoinCode(companyId: string, projectId: string) {
+    await this.findOne(companyId, projectId);
+    if (!(await joinLinkColumnsReady(this.db))) return { joinCode: null, available: false };
+    const [row] = await this.db.withTenant(companyId, sql => sql`SELECT join_code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`);
+    return { joinCode: (row?.joinCode as string | null) ?? null, available: true };
+  }
+
+  async regenerateJoinCode(companyId: string, projectId: string) {
+    await this.findOne(companyId, projectId);
+    await this.assertJoinLinkAvailable();
+    const code = generateSignupCode();
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE projects SET join_code = ${code}, updated_at = NOW()
+      WHERE id = ${projectId} AND company_id = ${companyId}
+      RETURNING join_code
+    `);
+    return { joinCode: row.joinCode as string, available: true };
   }
 
   async addMember(companyId: string, projectId: string, invitedBy: string, dto: AddMemberDto) {

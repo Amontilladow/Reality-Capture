@@ -175,6 +175,20 @@ export class ProjectsController {
     return ok(await this.projects.bulkSetOrganization(u.companyId, id, u.id, dto.userIds, dto.slot));
   }
 
+  @Get(':id/join-link')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: "This project's own join code (not the company-wide sign-up code)" })
+  async getJoinLink(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+    return ok(await this.projects.getJoinCode(u.companyId, id));
+  }
+
+  @Post(':id/join-link/regenerate')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: "Create or replace this project's join code; the previous one stops working, other projects are unaffected" })
+  async regenerateJoinLink(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+    return ok(await this.projects.regenerateJoinCode(u.companyId, id));
+  }
+
   @Post(':id/members')
   @RequireProjectPermission('manage_team')
   @ApiOperation({ summary: 'Add a member to the project' })

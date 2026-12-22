@@ -252,3 +252,12 @@ export function inviteToProject(projectId: string, payload: { email: string; org
 export function deleteBuilding(projectId: string, buildingId: string) {
   return apiDelete<{ id: string; deleted: boolean }>(`/projects/${projectId}/buildings/${buildingId}`);
 }
+
+// This project's own join code. Separate from the company-wide sign-up code: replacing it affects this project only.
+export interface ProjectJoinCode { joinCode: string | null; available: boolean }
+export function getProjectJoinCode(projectId: string) {
+  return apiGet<ProjectJoinCode>(`/projects/${projectId}/join-link`);
+}
+export function regenerateProjectJoinCode(projectId: string) {
+  return apiPost<ProjectJoinCode>(`/projects/${projectId}/join-link/regenerate`, {});
+}

@@ -38,6 +38,7 @@ vi.mock('../../lib/api/users.api', () => ({
 }));
 vi.mock('../../lib/api/client', () => ({ apiErrorMessage: () => 'error' }));
 vi.mock('./SignupLinkSection', () => ({ SignupLinkSection: () => null }));
+vi.mock('./ProjectJoinLinkSection', () => ({ ProjectJoinLinkSection: () => null }));
 
 import { ManageMembersModal } from './ManageMembersModal';
 import { useAuthStore } from '../../store/auth.store';

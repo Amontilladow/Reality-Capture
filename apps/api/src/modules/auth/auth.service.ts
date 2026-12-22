@@ -1,6 +1,7 @@
 import {
   Injectable, UnauthorizedException, BadRequestException, ConflictException, Logger,
 } from '@nestjs/common';
+import { joinLinkColumnsReady } from '../projects/join-link';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
@@ -244,9 +245,23 @@ export class AuthService {
     // Deliberately global/pre-tenant lookup: the caller doesn't have a
     // companyId yet, that's the whole point of the code. withSystemBypass
     // required; see DatabaseService.withSystemBypass() and migration 052.
-    const [company] = await this.db.withSystemBypass(sql => sql`
+    let [company] = await this.db.withSystemBypass(sql => sql`
       SELECT id, is_active FROM companies WHERE signup_code = ${dto.signupCode}
     `);
+    // Not a company code: it may be one project's own join code. The person still only gets an account that waits
+    // for approval; the project is recorded as a request and the person is added to it when an admin approves.
+    let requestedProjectId: string | null = null;
+    if (!company && await joinLinkColumnsReady(this.db)) {
+      const [project] = await this.db.withSystemBypass(sql => sql`
+        SELECT p.id, c.id AS company_id, c.is_active
+        FROM projects p JOIN companies c ON c.id = p.company_id
+        WHERE p.join_code = ${dto.signupCode}
+      `);
+      if (project) {
+        company = { id: project.companyId, isActive: project.isActive } as typeof company;
+        requestedProjectId = project.id as string;
+      }
+    }
     if (!company || !company.isActive) {
       throw new BadRequestException('Invalid signup code. Check the code with your company administrator.');
     }
@@ -265,7 +280,7 @@ export class AuthService {
         throw new ConflictException('An account with this email already exists for this company.');
       }
 
-      return sql`
+      const created = await sql`
         INSERT INTO users (
           company_id, email, password_hash, first_name, last_name,
           organization_name, company_role, requested_company_role,
@@ -277,6 +292,10 @@ export class AuthService {
         )
         RETURNING *
       `;
+      if (requestedProjectId) {
+        await sql`UPDATE users SET requested_project_id = ${requestedProjectId} WHERE id = ${created[0].id as string} AND company_id = ${companyId}`;
+      }
+      return created;
     });
 
     const tokens = await this.issueTokens(user);
