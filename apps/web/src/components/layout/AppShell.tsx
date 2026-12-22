@@ -22,6 +22,7 @@ import { logout as apiLogout } from '../../lib/api/auth.api';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/api/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
+import { canUseToolboxByRole } from '@engineeringos/types';
 import { applyOwnerNav, withoutSuperAdminOnlyItems, isNavItemActive } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
 import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settle-within';
@@ -266,8 +267,8 @@ export function AppShell() {
   // Mail Centre: the link appears only while the API reports the feature as enabled (it answers 404 otherwise).
   const effectiveProjectNavGroups = isSubcontractor
     ? SUBCONTRACTOR_NAV_GROUPS
-    : withoutSuperAdminOnlyItems(applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
-  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP), isSuperAdmin);
+    : withoutSuperAdminOnlyItems(applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP, canUseToolboxByRole(user?.companyRole)), isSuperAdmin);
+  const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP, canUseToolboxByRole(user?.companyRole)), isSuperAdmin);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col md:flex-row">

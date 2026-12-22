@@ -12,9 +12,10 @@ export interface NavGroup { anim?: Animation; id: string; heading?: string; icon
 // Toolbox items everyone sees, whatever the owner's engineering-tools setting.
 export const OPEN_TOOLBOX_ITEMS = new Set(['share', 'converter']);
 
-export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; engineeringToolsPublic: boolean } | undefined, ownerGroup: NavGroup): NavGroup[] {
+export function applyOwnerNav(groups: NavGroup[], status: { isOwner: boolean; engineeringToolsPublic: boolean } | undefined, ownerGroup: NavGroup, teamRole = false): NavGroup[] {
   const isOwner = status?.isOwner === true;
-  const toolsVisible = isOwner || status?.engineeringToolsPublic === true;
+  // teamRole: the user's company role may use the Toolbox (the API re-checks it).
+  const toolsVisible = isOwner || status?.engineeringToolsPublic === true || teamRole;
   // Share files sits in Toolbox (Moe, 19 Dec 2026) but is for everyone, so
   // when the tools are owner-only the Toolbox keeps just the open items.
   const visible = groups

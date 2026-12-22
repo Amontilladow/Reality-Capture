@@ -75,4 +75,13 @@ describe('PlatformOwnerGuard', () => {
     expect(await guard(true).canActivate(ctx(() => 1, Tool, OWNER).c)).toBe(true);
     expect(await guard(false, true).canActivate(ctx(() => 1, Tool, OWNER).c)).toBe(true);
   });
+  it('engineering tool: the technical and BIM team may use it by company role; others still get 404, and owner-only areas stay owner-only', async () => {
+    for (const role of ['super_admin', 'technical_coordinator', 'technical_manager', 'bim_coordinator', 'bim_lead', 'bim_manager']) {
+      expect(await guard(false).canActivate(ctx(() => 1, Tool, { ...OWNER, companyRole: role }).c)).toBe(true);
+    }
+    for (const role of ['company_admin', 'project_engineer', 'site_engineer']) {
+      await expect(guard(false).canActivate(ctx(() => 1, Tool, { ...OWNER, companyRole: role }).c)).rejects.toBeInstanceOf(NotFoundException);
+    }
+    await expect(guard(false).canActivate(ctx(() => 1, Hidden, { ...OWNER, companyRole: 'bim_lead' }).c)).rejects.toBeInstanceOf(NotFoundException);
+  });
 });

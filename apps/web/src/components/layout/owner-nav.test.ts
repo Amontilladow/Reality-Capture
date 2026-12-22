@@ -33,4 +33,8 @@ describe('applyOwnerNav (presentation only; the API enforces the real rule)', ()
     const owner = applyOwnerNav(withShare, { isOwner: true, engineeringToolsPublic: false });
     expect(owner[2].items.map((i) => i.label)).toEqual(['GIS preparation', 'Share files']);
   });
+  it('the technical and BIM team sees the Toolbox (but never the Vault) even while it is owner-only', () => {
+    const out = apply(groups, { isOwner: false, engineeringToolsPublic: false }, ownerGroup, true);
+    expect(ids(out)).toEqual(['overview', 'engineering-library', 'engineering-tools']);
+  });
 });
