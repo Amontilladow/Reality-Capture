@@ -46,7 +46,7 @@ export class RequestsController {
   async profile(@CurrentUser() u: AuthenticatedUser, @Param('userId', ParseUUIDPipe) userId: string) { return ok(await this.svc.getProfile(u, userId)); }
   @Put('profiles/:userId')
   async setProfile(@CurrentUser() u: AuthenticatedUser, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: ProfileDto) {
-    return ok(await this.svc.upsertProfile(u, userId, dto as Record<string, unknown>));
+    return ok(await this.svc.upsertProfile(u, userId, dto));
   }
 
   @Get('signature') async signature(@CurrentUser() u: AuthenticatedUser) { return ok(await this.svc.getSignature(u)); }

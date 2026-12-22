@@ -20,7 +20,7 @@ import type { IssueAttachmentUploadUrlDto } from './dto/issue-attachment-upload-
 import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
-  COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, ISSUE_FINAL_STATUSES,
+  COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, isFinalIssueStatus,
   type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary, type IssueDashboard, type IssueDashboardPerson,
   type Issue, type IssueDetailItem,
 } from '@engineeringos/types';
@@ -458,7 +458,7 @@ export class IssuesService {
       void this.webhooks.emitEvent(companyId, 'issue.status_changed', {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
-      if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+      if (isFinalIssueStatus(dto.status)) {
         await this.closeOutPendingNotifications(companyId, issueId);
       }
     }
@@ -506,7 +506,7 @@ export class IssuesService {
   // capture is attached as evidence. Still deliberately NOT gated by
   // @RequireProjectPermission at the controller; the role check happens
   // here, same place as before.
-  async close(companyId: string, projectId: string, issueId: string, userId: string, userRole: string) {
+  async close(companyId: string, projectId: string, issueId: string, userId: string, userRole: CompanyRole) {
     const existing = await this.findOne(companyId, projectId, issueId);
     if (existing.status === 'closed') return existing;
 
@@ -550,7 +550,7 @@ export class IssuesService {
   }
 
   // ── Delete ────────────────────────────────────────────────────────────────
-  async delete(companyId: string, projectId: string, issueId: string, userId: string, userRole: string) {
+  async delete(companyId: string, projectId: string, issueId: string, userId: string, userRole: CompanyRole) {
     const issue = await this.findOne(companyId, projectId, issueId);
     // Only creator or admin can delete. Weight-based, not a hardcoded role
     // array: see the identical reasoning on isPermittedApprover below (F5)
@@ -578,7 +578,7 @@ export class IssuesService {
   // runs per issue; one the caller isn't allowed to delete (or that's
   // already gone) is skipped rather than failing the whole batch, same
   // "don't let one bad item block the rest" shape bulkClose() already has.
-  async bulkDelete(companyId: string, projectId: string, issueIds: string[], userId: string, userRole: string) {
+  async bulkDelete(companyId: string, projectId: string, issueIds: string[], userId: string, userRole: CompanyRole) {
     let deleted = 0;
     let failed = 0;
     for (const id of issueIds) {
@@ -688,7 +688,7 @@ export class IssuesService {
   // redundant, not wrong; included anyway for a single, complete,
   // self-contained permission check that doesn't depend on reading the
   // weight branch above it to understand who's covered.
-  private async isPermittedApprover(companyId: string, userRole: string, projectId: string, userId: string): Promise<boolean> {
+  private async isPermittedApprover(companyId: string, userRole: CompanyRole, projectId: string, userId: string): Promise<boolean> {
     const weight = COMPANY_ROLE_WEIGHT[userRole as CompanyRole] ?? 0;
     if (weight >= COMPANY_ROLE_WEIGHT.engineering_manager) return true;
     if (ISSUE_OPERATIONAL_CLOSE_ROLES.includes(userRole)) return true;
@@ -912,7 +912,7 @@ export class IssuesService {
   // creator may forward it instead (functionally an initial assignment).
   // Admins keep the same "creator or admin" escape hatch close()/delete()
   // already use.
-  async forward(companyId: string, projectId: string, issueId: string, userId: string, userRole: string, dto: ForwardIssueDto) {
+  async forward(companyId: string, projectId: string, issueId: string, userId: string, userRole: CompanyRole, dto: ForwardIssueDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
     const isCurrentAssignee = existing.assignedTo === userId;
     const isCreator = existing.createdBy === userId;
@@ -922,7 +922,7 @@ export class IssuesService {
         message: 'Only the current assignee, the issue creator or an authorised engineer can forward this issue.',
       });
     }
-    if (ISSUE_FINAL_STATUSES.includes(existing.status as never) || existing.status === 'pending_verification') {
+    if (isFinalIssueStatus(existing.status) || existing.status === 'pending_verification') {
       throw new BadRequestException({
         code: 'ISSUE_NOT_FORWARDABLE',
         message: existing.status === 'pending_verification'
@@ -1003,10 +1003,10 @@ export class IssuesService {
 
   // What the viewer may do right now. The same rules the endpoints below enforce, so the screen can hide
   // every button the API would refuse.
-  async getViewerActions(companyId: string, projectId: string, issue: { status: string; assignedTo?: unknown; createdBy?: unknown }, userId: string, userRole: string): Promise<IssueViewerActions> {
+  async getViewerActions(companyId: string, projectId: string, issue: { status: string; assignedTo?: unknown; createdBy?: unknown }, userId: string, userRole: CompanyRole): Promise<IssueViewerActions> {
     const isAssignee = issue.assignedTo === userId;
     const isCreator = issue.createdBy === userId;
-    const finished = ISSUE_FINAL_STATUSES.includes(issue.status as never);
+    const finished = isFinalIssueStatus(issue.status);
     const approver = await this.isPermittedApprover(companyId, userRole, projectId, userId);
     const workable = !finished && issue.status !== 'pending_verification' && issue.status !== 'void';
     return {
@@ -1020,9 +1020,9 @@ export class IssuesService {
 
   // ── Submit corrective action ─────────────────────────────────────────────
   // The responsible engineer describes what was done; the issue then waits for its creator to verify.
-  async submitCorrectiveAction(companyId: string, projectId: string, issueId: string, userId: string, userRole: string, dto: { action: string; comment?: string }) {
+  async submitCorrectiveAction(companyId: string, projectId: string, issueId: string, userId: string, userRole: CompanyRole, dto: { action: string; comment?: string }) {
     const existing = await this.findOne(companyId, projectId, issueId, userId);
-    const actions = await this.getViewerActions(companyId, projectId, existing as never, userId, userRole);
+    const actions = await this.getViewerActions(companyId, projectId, existing, userId, userRole);
     if (!actions.canSubmit) {
       throw new ForbiddenException({
         code: 'NOT_ALLOWED_TO_SUBMIT',
@@ -1129,7 +1129,7 @@ export class IssuesService {
     // Even the administrator override cannot bring a resolved or closed
     // issue back to an open status (moving between finished statuses, e.g.
     // resolved to closed, is still allowed).
-    if (isClosedIssueStatus(existing.status) && !ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+    if (isClosedIssueStatus(existing.status) && !isFinalIssueStatus(dto.status)) {
       throw closedIssueError();
     }
     const isClosing = dto.status === 'closed' && existing.status !== 'closed';
@@ -1171,7 +1171,7 @@ export class IssuesService {
         issue: updated, fromStatus: existing.status, toStatus: dto.status,
       });
     }
-    if (ISSUE_FINAL_STATUSES.includes(dto.status as never)) {
+    if (isFinalIssueStatus(dto.status)) {
       await this.closeOutPendingNotifications(companyId, issueId);
     }
 
@@ -1194,7 +1194,7 @@ export class IssuesService {
   // silently skipped (reported back via `skipped`) rather than failing the
   // whole batch, same "don't let one bad item block the rest" shape this
   // method already had.
-  async bulkClose(companyId: string, projectId: string, userId: string, userRole: string, dto: BulkCloseIssuesDto) {
+  async bulkClose(companyId: string, projectId: string, userId: string, userRole: CompanyRole, dto: BulkCloseIssuesDto) {
     const isAdmin = await this.isPermittedApprover(companyId, userRole, projectId, userId);
     const result = await this.db.withTenant(companyId, async (sql) => {
       const targets = await sql`
@@ -1410,7 +1410,7 @@ export class IssuesService {
 
   async scheduleReminder(companyId: string, projectId: string, issueId: string, userId: string, dto: ScheduleIssueReminderDto) {
     const issue = await this.findOne(companyId, projectId, issueId);
-    if (ISSUE_FINAL_STATUSES.includes(issue.status as never)) {
+    if (isFinalIssueStatus(issue.status)) {
       throw new BadRequestException({ code: 'ISSUE_FINISHED', message: 'This issue is finished, so there is nothing to remind anyone about.' });
     }
     if (!issue.assignedTo) {

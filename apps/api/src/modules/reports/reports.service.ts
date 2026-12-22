@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
@@ -113,7 +114,7 @@ export class ReportsService {
   // returning the lean summary fields each project needs for its
   // priority-signal ranking, never the full breakdown/openList payload
   // getKpis() returns (those are heavy and unused at company scale).
-  async getCompanySummary(companyId: string, caller?: { userId: string; companyRole: string }) {
+  async getCompanySummary(companyId: string, caller?: { userId: string; companyRole: CompanyRole }) {
     // Hybrid project-access policy: the cross-project executive view only
     // covers projects the caller may access (all of them for the management team).
     const visibleIds = caller && this.projectAccess

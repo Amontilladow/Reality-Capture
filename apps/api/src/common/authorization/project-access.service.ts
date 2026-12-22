@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { ConfigService } from '@nestjs/config';
 import type postgres from 'postgres';
 import { DatabaseService } from '../../database/database.service';
@@ -56,14 +57,14 @@ export class ProjectAccessService {
     return mode === 'off' || mode === 'log' ? mode : 'enforce';
   }
 
-  hasAllProjectsAccess(companyRole: string): boolean {
+  hasAllProjectsAccess(companyRole: CompanyRole): boolean {
     return this.allProjectsRoles.has(companyRole);
   }
 
   // Server-side decision for one project. Membership and grants are read with
   // the tenant context set, so row-level security still confines the lookup to
   // the caller's own company.
-  async canAccessProject(companyId: string, userId: string, companyRole: string, projectId: string): Promise<boolean> {
+  async canAccessProject(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
     if (this.hasAllProjectsAccess(companyRole)) return true;
     if (!UUID_PATTERN.test(projectId)) return false;
 
@@ -123,7 +124,7 @@ export class ProjectAccessService {
 
   // For list/aggregate endpoints. Returns null when the caller may see every
   // project (or when enforcement is not active), otherwise the explicit list.
-  async accessibleProjectIds(companyId: string, userId: string, companyRole: string): Promise<string[] | null> {
+  async accessibleProjectIds(companyId: string, userId: string, companyRole: CompanyRole): Promise<string[] | null> {
     if (this.mode !== 'enforce') return null;
     if (this.hasAllProjectsAccess(companyRole)) return null;
 
@@ -144,7 +145,7 @@ export class ProjectAccessService {
   // confirmed to be asking about a project of its OWN company (404 otherwise), so a foreign
   // project id can never be attached to a record.
   async assertProjectAccess(
-    user: { id: string; companyId: string; companyRole: string },
+    user: { id: string; companyId: string; companyRole: CompanyRole },
     projectId: string | null | undefined,
     label: string,
   ): Promise<void> {
@@ -173,7 +174,7 @@ export class ProjectAccessService {
   // project of their own company; everyone else needs membership or an explicit grant. Not tied to
   // PROJECT_ACCESS_MODE: these channels were already strict, and this only widens access for the
   // approved management roles.
-  async canParticipate(companyId: string, userId: string, companyRole: string, projectId: string): Promise<boolean> {
+  async canParticipate(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
     if (!UUID_PATTERN.test(projectId)) return false;
     if (this.hasAllProjectsAccess(companyRole)) return this.projectExists(companyId, projectId);
     return this.canAccessProject(companyId, userId, companyRole, projectId);

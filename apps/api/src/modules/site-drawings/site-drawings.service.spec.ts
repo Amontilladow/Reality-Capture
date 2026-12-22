@@ -1,4 +1,5 @@
 import { resolveDocumentScope } from './document-scope';
+import type { CompanyRole } from '@engineeringos/types';
 import { NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import type { DatabaseService } from '../../database/database.service';
@@ -910,7 +911,7 @@ describe('SiteDrawingsService', () => {
 
       it('can be viewed (original file, flagged superseded so the viewer shows its banner)', async () => {
         const { svc } = makeService([single([{ id: projectId }]), single([superseded()]), single([])]);
-        const r = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'site_engineer');
+        const r = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'site_engineer' as CompanyRole);
         expect(r.isSuperseded).toBe(true);
         expect(r.watermarked).toBe(false);
         expect(r.url).toContain('https://');
@@ -918,7 +919,7 @@ describe('SiteDrawingsService', () => {
 
       it('is refused for download to an ordinary role', async () => {
         const { svc } = makeService([single([{ id: projectId }]), single([superseded()])]);
-        await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'site_engineer')).rejects.toThrow(ForbiddenException);
+        await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'site_engineer' as CompanyRole)).rejects.toThrow(ForbiddenException);
       });
 
       it('may be downloaded by a Technical Coordinator', async () => {

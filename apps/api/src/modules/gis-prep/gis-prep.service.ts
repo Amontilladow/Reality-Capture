@@ -106,7 +106,7 @@ export class GisPrepService {
   ): Promise<GisPrepJob> {
     const [row] = await this.db.withTenant(companyId, sql => sql<GisPrepJobRow[]>`
       INSERT INTO gis_prep_jobs (company_id, project_id, profile, source_filename, source_storage_key, settings, parent_job_id, created_by)
-      VALUES (${companyId}, ${projectId}, ${profile}, ${filename}, ${storageKey}, ${sql.json(settings as never)}, ${parentJobId}, ${userId})
+      VALUES (${companyId}, ${projectId}, ${profile}, ${filename}, ${storageKey}, ${sql.json(settings)}, ${parentJobId}, ${userId})
       RETURNING *, settings::text AS settings_text
     `);
     await this.queue.add('run-gis-prep', { jobId: row.id, companyId, projectId }, {

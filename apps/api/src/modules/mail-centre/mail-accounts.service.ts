@@ -49,7 +49,7 @@ export class MailAccountsService {
         refresh_ciphertext, refresh_iv, refresh_auth_tag, token_expires_at)
       VALUES (
         ${companyId}, ${userId}, ${a.provider}, ${a.email.toLowerCase()}, ${a.label ?? null},
-        ${a.config ? sql.json(a.config as never) : null}::jsonb, ${a.scopes ?? null},
+        ${a.config ? sql.json(a.config) : null}::jsonb, ${a.scopes ?? null},
         ${s.ciphertext}, ${s.iv}, ${s.authTag},
         ${r?.ciphertext ?? null}, ${r?.iv ?? null}, ${r?.authTag ?? null}, ${a.tokenExpiresAt ?? null})
       ON CONFLICT (user_id, email) DO UPDATE SET

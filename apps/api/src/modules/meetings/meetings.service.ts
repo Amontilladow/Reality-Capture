@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { randomBytes } from 'crypto';
 import type { Actor } from '@engineeringos/types';
 import type { WebhookEvent } from 'livekit-server-sdk';
@@ -235,7 +236,7 @@ export class MeetingsService {
     const hostName = host ? `${host.firstName} ${host.lastName}`.trim() : 'A colleague';
     const when = m.scheduledFor ? ` Scheduled for ${new Date(m.scheduledFor as Date).toUTCString()}.` : '';
     const invited: string[] = [];
-    for (const p of people as Array<{ id: string; companyRole: string }>) {
+    for (const p of people as Array<{ id: string; companyRole: CompanyRole }>) {
       if (!(await this.access.canAccessProject(u.companyId, p.id, p.companyRole, m.projectId as string))) continue;
       try {
         await this.notifications.create(u.companyId, {

@@ -28,9 +28,9 @@ import {
 import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
   RFI_WORKFLOW_STATUS_LABELS,
-  RFI_PRIORITY_LABELS, isRfiOverdue, formatDate,
+  RFI_PRIORITY_LABELS, isRfiOverdue, getRfiDeadlineTimer, formatDate,
 } from '../../lib/constants/rfi-constants';
-import { getDeadlineTimer, TIMER_BADGE_CLASS } from '../../lib/constants/issue-constants';
+import { TIMER_BADGE_CLASS } from '../../lib/constants/issue-constants';
 import { RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
@@ -262,12 +262,9 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
     },
     {
       id: 'aging', header: 'Aging', size: 130,
-      // getDeadlineTimer is typed for IssueStatus, but its only status-aware
-      // branch is a plain check against 'closed'/'void', which are also
-      // RfiWorkflowStatus values; the same cast RfiDetailPage uses.
-      value: (r) => getDeadlineTimer(r.dueDate, r.status as never).label,
+      value: (r) => getRfiDeadlineTimer(r.dueDate, r.status).label,
       cell: (r) => {
-        const aging = getDeadlineTimer(r.dueDate, r.status as never);
+        const aging = getRfiDeadlineTimer(r.dueDate, r.status);
         return <span className={`badge ${TIMER_BADGE_CLASS[aging.state]}`}>{aging.label}</span>;
       },
     },

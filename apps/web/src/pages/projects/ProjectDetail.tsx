@@ -108,7 +108,7 @@ export default function ProjectDetail() {
   });
 
   const [buildingDeleteError, setBuildingDeleteError] = useState<string | null>(null);
-  const canDeleteBuilding = Boolean(currentUser) && (canDeleteBuildingByRole(currentUser!.companyRole as never) || myProjectRole === 'project_lead');
+  const canDeleteBuilding = Boolean(currentUser) && (canDeleteBuildingByRole(currentUser!.companyRole) || myProjectRole === 'project_lead');
   const deleteBuildingMutation = useMutation({
     mutationFn: (buildingId: string) => deleteBuilding(projectId!, buildingId),
     onSuccess: () => { setBuildingDeleteError(null); queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) }); },

@@ -128,12 +128,12 @@ export class CadAgentsService {
       const policy = dto.policy ? { ...current.policy, ...stripUndefined(dto.policy as Record<string, unknown>) } : current.policy;
       if (policy.workingHoursStart && !policy.workingHoursEnd) throw new BadRequestException('Set both working-hour times, or neither.');
       const updated = await sql<CadAgentRow[]>`
-        UPDATE cad_agents SET enabled = ${dto.enabled ?? current.enabled}, policy = ${sql.json(policy as never)}
+        UPDATE cad_agents SET enabled = ${dto.enabled ?? current.enabled}, policy = ${sql.json(policy)}
         WHERE id = ${agentId} RETURNING *
       `;
       await sql`
         INSERT INTO cad_job_events (company_id, agent_id, actor_id, event_type, detail)
-        VALUES (${companyId}, ${agentId}, ${userId}, 'AGENT_UPDATED', ${sql.json({ enabled: dto.enabled ?? null, policy: (dto.policy ?? null) as never })})
+        VALUES (${companyId}, ${agentId}, ${userId}, 'AGENT_UPDATED', ${sql.json({ enabled: dto.enabled ?? null, policy: dto.policy ?? null })})
       `;
       return updated;
     });

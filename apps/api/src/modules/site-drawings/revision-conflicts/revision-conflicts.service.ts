@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { resolveIncomingRevision } from '../drawing-identity';
-import type { DocumentCategory, ContractorPartyType } from '@engineeringos/types';
+import type { DocumentCategory, ContractorPartyType, SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import type { ResolveRevisionConflictDto } from '../dto/resolve-revision-conflict.dto';
 
 export interface RevisionConflictItem {
@@ -16,7 +16,7 @@ interface ConflictRow {
   id: string; projectId: string; drawingId: string; existingRevisionId: string; revisionNumber: string;
   incomingStorageKey: string | null; incomingContentHash: string | null; incomingFileSize: string | number | null;
   incomingSourceProvider: string | null; incomingSourceFileId: string | null; incomingSourceRevisionId: string | null; incomingSourceWebUrl: string | null;
-  incomingWorkflowStatus: string | null; incomingUploadedBy: string | null; incomingImportBatchId: string | null;
+  incomingWorkflowStatus: SiteDrawingWorkflowStatus | null; incomingUploadedBy: string | null; incomingImportBatchId: string | null;
   incomingMetadata: { drawingTitle?: string | null; discipline?: string | null; issueDate?: string | null; sourceStatusRaw?: string | null } | null;
   reason: string; status: ConflictStatus; resolvedBy: string | null; resolvedAt: string | null; resolutionNote: string | null; resolvedRevisionId: string | null; createdAt: string;
 }
@@ -78,7 +78,7 @@ export class RevisionConflictsService {
           companyId, projectId, origin: 'manual', drawingNumber: drawing.drawingNumber, drawingTitle: drawing.drawingTitle, discipline: drawing.discipline,
           // The file is accepted onto THIS document: its category and contractor are its identity (migration 131).
           documentCategory: drawing.documentCategory ?? 'SITE_DRAWING', contractorId: drawing.contractorId ?? null, submissionType: drawing.submissionType ?? null,
-          revisionNumber: label, workflowStatus: (c.incomingWorkflowStatus ?? 'UNDER_REVIEW') as never,
+          revisionNumber: label, workflowStatus: c.incomingWorkflowStatus ?? 'UNDER_REVIEW',
           issueDate: c.incomingMetadata?.issueDate ?? null, sourceStatusRaw: c.incomingMetadata?.sourceStatusRaw ?? null,
           fileSizeBytes: c.incomingFileSize === null ? null : Number(c.incomingFileSize), contentHash: null, storageKey: c.incomingStorageKey,
           sourceProvider: 'internal', uploadedBy: userId, extractionStatus: 'MANUAL',

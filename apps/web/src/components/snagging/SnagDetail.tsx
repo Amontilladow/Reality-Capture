@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getSnagItem, updateSnagItem, deleteSnagItem, getSnagActivities, addSnagComment,
   forwardSnag, forceSnagStatus, uploadSnagAttachment, verifySnagItem,
-  type SnagListItem,
+  type SnagListItem, type UpdateSnagPayload,
 } from '../../lib/api/snagging.api';
 import { getMembers } from '../../lib/api/projects.api';
 import { EmailComposerModal } from '../email/EmailComposerModal';
@@ -84,7 +84,7 @@ export function SnagDetail({
   }
 
   const statusMutation = useMutation({
-    mutationFn: (status: string) => updateSnagItem(projectId, snagId, { status: status as never }),
+    mutationFn: (status: NonNullable<UpdateSnagPayload['status']>) => updateSnagItem(projectId, snagId, { status }),
     onSuccess: invalidateAll,
   });
 

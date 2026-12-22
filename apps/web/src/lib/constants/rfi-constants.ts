@@ -1,4 +1,5 @@
 import { RFI_DONE_STATUSES, type RfiStatus, type RfiPriority, type RfiWorkflowStatus } from '@engineeringos/types';
+import { getDeadlineTimer, type DeadlineTimer } from './issue-constants';
 import { TONE_CLASS, RFI_LEGACY_STATUS_TONE, RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../status-tone';
 
 export const RFI_STATUSES: RfiStatus[] = ['open', 'answered', 'closed', 'void'];
@@ -44,6 +45,15 @@ export function isRfiOverdue(dueDate: string | undefined, status: RfiWorkflowSta
   if (!dueDate) return false;
   if ((RFI_DONE_STATUSES as readonly RfiWorkflowStatus[]).includes(status)) return false;
   return new Date(dueDate).getTime() < Date.now();
+}
+
+// The Aging badge for an RFI. A done RFI (answered, closed, cancelled...) shows
+// as finished, never as "Overdue", matching isRfiOverdue above.
+export function getRfiDeadlineTimer(dueDate: string | undefined, status: RfiWorkflowStatus): DeadlineTimer {
+  if ((RFI_DONE_STATUSES as readonly RfiWorkflowStatus[]).includes(status)) {
+    return { state: 'closed', label: status === 'answered' || status === 'responded' ? 'Answered' : 'Closed' };
+  }
+  return getDeadlineTimer(dueDate, 'open');
 }
 
 export function formatDate(iso?: string): string {

@@ -15,7 +15,7 @@ describe('ProjectsService.getAssignableMembers access', () => {
     }) as ProjectsService;
     return { svc, projectAccess };
   };
-  const caller = { userId: 'me', companyRole: 'bim_coordinator' };
+  const caller = { userId: 'me', companyRole: 'bim_coordinator' as const };
 
   it('refuses a caller with no access to the project and returns nothing', async () => {
     const { svc, projectAccess } = build(false);

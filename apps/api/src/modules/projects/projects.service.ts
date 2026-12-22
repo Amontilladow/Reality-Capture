@@ -31,7 +31,7 @@ export class ProjectsService {
     @Optional() private readonly invalidation?: SessionInvalidationService,
   ) {}
 
-  async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: string }, restrictToProjectIds?: string[] | null) {
+  async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: CompanyRole }, restrictToProjectIds?: string[] | null) {
     // Hybrid project-access policy: outside the management team, a user's list
     // is limited to projects they belong to (applied when PROJECT_ACCESS_MODE=enforce).
     // RestrictToProjectIds is an explicit list (an API key's project scope); it takes
@@ -350,7 +350,7 @@ export class ProjectsService {
   // Same shape as getMembers() so the web forms can use either list.
   // The roster carries names, emails and avatars, so unlike most project routes it is closed to people without
   // access to the project whatever PROJECT_ACCESS_MODE is set to (members, all-projects roles and grant holders pass).
-  async getAssignableMembers(companyId: string, projectId: string, caller?: { userId: string; companyRole: string }) {
+  async getAssignableMembers(companyId: string, projectId: string, caller?: { userId: string; companyRole: CompanyRole }) {
     await this.findOne(companyId, projectId);
     if (!this.projectAccess) return this.getMembers(companyId, projectId);
     if (caller && !(await this.projectAccess.canAccessProject(companyId, caller.userId, caller.companyRole, projectId))) {

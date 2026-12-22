@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { QaqcService } from './qaqc.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -101,7 +102,7 @@ describe('QaqcService', () => {
         return undefined;
       });
 
-      const result = await svc.create(companyId, projectId, 'user-1', issuerRole, {
+      const result = await svc.create(companyId, projectId, 'user-1', issuerRole as CompanyRole, {
         recordType, subject: 'A', description: 'd', discipline: 'structural',
       } as CreateQaqcRecordDto);
 
@@ -205,7 +206,7 @@ describe('QaqcService', () => {
       '%s CANNOT create an NCR -- only QAQC-in-charge (or admin) can',
       async (role) => {
         const { svc } = makeService(() => undefined);
-        await expect(svc.create(companyId, projectId, 'user-1', role, {
+        await expect(svc.create(companyId, projectId, 'user-1', role as CompanyRole, {
           recordType: 'ncr', subject: 'x', description: 'd', discipline: 'structural',
         } as CreateQaqcRecordDto)).rejects.toBeInstanceOf(ForbiddenException);
       },
@@ -231,7 +232,7 @@ describe('QaqcService', () => {
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: 'WIR-001', recordType: 'wir' }];
         return undefined;
       });
-      await expect(svc.create(companyId, projectId, 'user-1', adminRole, {
+      await expect(svc.create(companyId, projectId, 'user-1', adminRole as CompanyRole, {
         recordType: 'wir', subject: 'x', description: 'd', discipline: 'structural',
       } as CreateQaqcRecordDto)).resolves.toMatchObject({ id: 'qaqc-new' });
     });
@@ -328,7 +329,7 @@ describe('QaqcService', () => {
           }
           return undefined;
         });
-        await expect(svc.respond(companyId, projectId, qaqcId, 'user-2', role, { response: 'x' }))
+        await expect(svc.respond(companyId, projectId, qaqcId, 'user-2', role as CompanyRole, { response: 'x' }))
           .rejects.toBeInstanceOf(ForbiddenException);
       },
     );
@@ -353,7 +354,7 @@ describe('QaqcService', () => {
         if (text.includes('UPDATE qaqc_records')) return [{ id: qaqcId, recordType: 'wir', status: 'pending_confirmation' }];
         return undefined;
       });
-      await expect(svc.respond(companyId, projectId, qaqcId, 'user-2', adminRole, { response: 'x' }))
+      await expect(svc.respond(companyId, projectId, qaqcId, 'user-2', adminRole as CompanyRole, { response: 'x' }))
         .resolves.toMatchObject({ status: 'pending_confirmation' });
     });
   });

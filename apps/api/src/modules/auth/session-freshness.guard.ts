@@ -1,4 +1,5 @@
 import { Injectable, CanActivate, ExecutionContext, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
@@ -41,7 +42,7 @@ export class SessionFreshnessGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
-    const user = request.user as { id: string; companyId: string; companyRole: string; issuedAt?: number } | undefined;
+    const user = request.user as { id: string; companyId: string; companyRole: CompanyRole; issuedAt?: number } | undefined;
     if (!user) return true; // JwtAuthGuard has already rejected unauthenticated requests
 
     if (await this.invalidation.isStale(user.id, user.issuedAt)) {
@@ -79,7 +80,7 @@ export class SessionFreshnessGuard implements CanActivate {
       this.logger.warn(`Session refused (ACCOUNT_INACTIVE) for user ${user.id}: ${row ? 'account inactive' : 'no row returned by the freshness lookup'}`);
       throw new UnauthorizedException({ code: 'ACCOUNT_INACTIVE', message: 'This account is no longer active.' });
     }
-    if (row.companyRole !== user.companyRole) user.companyRole = row.companyRole as string;
+    if (row.companyRole !== user.companyRole) user.companyRole = row.companyRole as CompanyRole;
     return true;
   }
 }

@@ -3,7 +3,7 @@ import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../../store/confirm.store';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { updateTransmittal, deleteTransmittal, type TransmittalListItem } from '../../lib/api/transmittals.api';
+import { updateTransmittal, deleteTransmittal, type TransmittalListItem, type UpdateTransmittalPayload } from '../../lib/api/transmittals.api';
 import {
   TRANSMITTAL_STATUS_LABELS, TRANSMITTAL_STATUS_BADGE_CLASS, TRANSMITTAL_PURPOSE_LABELS, formatDate,
 } from '../../lib/constants/transmittal-constants';
@@ -25,7 +25,7 @@ export function TransmittalDetailModal({
   };
 
   const statusMutation = useMutation({
-    mutationFn: (status: string) => updateTransmittal(projectId, transmittal!.id, { status: status as never }),
+    mutationFn: (status: NonNullable<UpdateTransmittalPayload['status']>) => updateTransmittal(projectId, transmittal!.id, { status }),
     onSuccess: invalidate,
   });
 

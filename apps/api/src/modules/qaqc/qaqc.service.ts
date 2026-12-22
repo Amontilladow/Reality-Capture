@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority, type NotificationCategory } from '../notifications/notifications.service';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
@@ -48,7 +49,7 @@ const ISSUE_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = QAQC_ISSU
 const RESPOND_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = QAQC_RESPOND_ROLES;
 const CONFIRM_ROLES_BY_TYPE: Record<QaqcRecordType, readonly string[]> = QAQC_CONFIRM_ROLES_BY_KIND;
 
-function assertRoleAllowed(userRole: string, allowed: readonly string[], action: string, recordTypeLabel: string): void {
+function assertRoleAllowed(userRole: CompanyRole, allowed: readonly string[], action: string, recordTypeLabel: string): void {
   if ((ADMIN_ROLE_SET as readonly string[]).includes(userRole)) return;
   if (allowed.includes(userRole)) return;
   throw new ForbiddenException(`You do not have permission to ${action} a ${recordTypeLabel}.`);
@@ -86,7 +87,7 @@ export class QaqcService {
     });
   }
 
-  async create(companyId: string, projectId: string, userId: string, userRole: string, dto: CreateQaqcRecordDto) {
+  async create(companyId: string, projectId: string, userId: string, userRole: CompanyRole, dto: CreateQaqcRecordDto) {
     assertRoleAllowed(userRole, ISSUE_ROLES_BY_TYPE[dto.recordType], 'create', dto.recordType.toUpperCase());
     if (dto.locationId) await this.assertLocationInProject(companyId, projectId, dto.locationId);
     const recordNumber = await this.generateRecordNumber(companyId, projectId, dto.recordType);
@@ -203,7 +204,7 @@ export class QaqcService {
   // that's a separate, narrower-gated action that never varies by type
   // (mirrors RfisService's submitForReview(), the first half of its own
   // two-step review chain).
-  async respond(companyId: string, projectId: string, qaqcId: string, userId: string, userRole: string, dto: RespondQaqcRecordDto) {
+  async respond(companyId: string, projectId: string, qaqcId: string, userId: string, userRole: CompanyRole, dto: RespondQaqcRecordDto) {
     const record = await this.findOne(companyId, projectId, qaqcId);
     assertRoleAllowed(userRole, RESPOND_ROLES_BY_TYPE[record.recordType], 'respond to', record.recordType.toUpperCase());
     if (record.status !== 'open' && record.status !== 'reopened') {
@@ -248,7 +249,7 @@ export class QaqcService {
   // functionally like 'open' (can be responded to again) but kept
   // distinct in status/audit history so it's visible this record bounced
   // once already.
-  async confirm(companyId: string, projectId: string, qaqcId: string, userId: string, dto: ConfirmQaqcRecordDto, userRole?: string) {
+  async confirm(companyId: string, projectId: string, qaqcId: string, userId: string, dto: ConfirmQaqcRecordDto, userRole?: CompanyRole) {
     const record = await this.findOne(companyId, projectId, qaqcId);
     // Per record type: the supervision consultant may confirm WIR/MIR, never
     // NCR/SOR. (Optional only so older direct callers in specs still work;

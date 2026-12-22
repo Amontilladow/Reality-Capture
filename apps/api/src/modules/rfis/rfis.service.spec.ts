@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { insertedColumns, updatedColumns } from '../../test-utils/sql-columns';
 import { RfisService } from './rfis.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -313,7 +314,7 @@ describe('RfisService', () => {
         return undefined;
       });
 
-      const result = await svc.submit(companyId, projectId, rfiId, 'user-1', 'member');
+      const result = await svc.submit(companyId, projectId, rfiId, 'user-1', 'member' as CompanyRole);
 
       expect(result.status).toBe('submitted');
       expect(result.queryStamp).toBe('P1-ORG-RFI-CIV-0001-Q-001');
@@ -342,7 +343,7 @@ describe('RfisService', () => {
         return undefined;
       });
 
-      await expect(svc.submit(companyId, projectId, rfiId, 'user-other', 'member')).rejects.toThrow(ForbiddenException);
+      await expect(svc.submit(companyId, projectId, rfiId, 'user-other', 'member' as CompanyRole)).rejects.toThrow(ForbiddenException);
     });
 
     it("throws BadRequestException when called on a non-'draft' RFI, even for the creator", async () => {
@@ -353,7 +354,7 @@ describe('RfisService', () => {
         return undefined;
       });
 
-      await expect(svc.submit(companyId, projectId, rfiId, 'user-1', 'member')).rejects.toThrow(BadRequestException);
+      await expect(svc.submit(companyId, projectId, rfiId, 'user-1', 'member' as CompanyRole)).rejects.toThrow(BadRequestException);
     });
   });
 
