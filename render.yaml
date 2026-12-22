@@ -682,6 +682,9 @@ services:
       - path: /signup
         name: Cache-Control
         value: no-cache
+      - path: /join-project
+        name: Cache-Control
+        value: no-cache
       - path: /register-company
         name: Cache-Control
         value: no-cache
@@ -787,6 +790,9 @@ services:
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /signup
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /join-project
         name: X-Robots-Tag
         value: noindex, nofollow
       - path: /register-company
