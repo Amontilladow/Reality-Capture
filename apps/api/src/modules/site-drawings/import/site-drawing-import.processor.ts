@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { Process, Processor } from '@nestjs/bull';
 import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
-import type { DocSource, ExtractedDrawingFields } from '@engineeringos/types';
+import type { ContractorPartyType, DocSource, DocumentCategory, ExtractedDrawingFields } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
 import { AiClientService } from '../../ai-platform/ai-service-client/ai-client.service';
@@ -29,6 +29,12 @@ interface ImportBatchDbRow {
   originalFilename: string;
   sourceSystem: DocSource;
   uploadedBy: string;
+  // Projects Documents Hub (migration 132): read from the batch row, never from the job data, so a retried or
+  // recovered job files every document in the same category, under the same contractor and discipline.
+  documentCategory?: DocumentCategory | null;
+  contractorId?: string | null;
+  submissionType?: ContractorPartyType | null;
+  discipline?: string | null;
 }
 
 type ImportBatchStatus = 'COMPLETED' | 'PARTIAL' | 'FAILED';
@@ -165,7 +171,7 @@ export class SiteDrawingImportProcessor {
     return status === 'FAILED' && counts.fileCount === 0
       ? `Import of "${batch.originalFilename}" failed: ${errorMessage ?? 'the archive could not be processed.'}`
       : `Import of "${batch.originalFilename}" ${status === 'COMPLETED' ? 'completed' : 'completed with items needing attention'}: `
-        + `${counts.createdCount} new drawing(s), ${counts.revisionCount} new revision(s), ${counts.skippedCount} unchanged file(s) skipped`
+        + `${counts.createdCount} new ${(batch.documentCategory ?? 'SITE_DRAWING') === 'SITE_DRAWING' ? 'drawing' : 'document'}(s), ${counts.revisionCount} new revision(s), ${counts.skippedCount} unchanged file(s) skipped`
         + `${counts.conflictCount > 0 ? `, ${counts.conflictCount} needing review` : ''}${counts.errorCount > 0 ? `, ${counts.errorCount} failed` : ''}.`;
   }
 
@@ -283,8 +289,14 @@ export class SiteDrawingImportProcessor {
     }
 
     return this.db.withTenant(companyId, async (sql) => {
+      // Site Drawings keep the discipline read from the title block. Other categories file every document under
+      // the contractor and discipline tab chosen for the package (the database checks the same rules).
+      const category = batch.documentCategory ?? 'SITE_DRAWING';
+      const isDrawing = category === 'SITE_DRAWING';
       const res = await resolveIncomingRevision(sql, {
-        companyId, projectId, origin: 'import', drawingNumber, drawingTitle, discipline: fields?.discipline ?? null,
+        companyId, projectId, origin: 'import', drawingNumber, drawingTitle,
+        discipline: isDrawing ? (fields?.discipline ?? null) : (batch.discipline ?? null),
+        ...(isDrawing ? {} : { documentCategory: category, contractorId: batch.contractorId ?? null, submissionType: batch.submissionType ?? null }),
         revisionNumber, revisionUnconfirmed: !fields?.revisionNumber && !!hints.revisionFromName,
         // A file arrives without a consultant decision: it enters review. Never an invented approval.
         workflowStatus: 'UNDER_REVIEW', issueDate, fileSizeBytes, contentHash, storageKey,
@@ -302,7 +314,8 @@ export class SiteDrawingImportProcessor {
 
   private async getBatch(companyId: string, batchId: string): Promise<ImportBatchDbRow> {
     const [row] = await this.db.withTenant(companyId, sql => sql<ImportBatchDbRow[]>`
-      SELECT id, storage_key, original_filename, source_system, uploaded_by FROM site_drawing_import_batches WHERE id = ${batchId}
+      SELECT id, storage_key, original_filename, source_system, uploaded_by, document_category, contractor_id, submission_type, discipline
+      FROM site_drawing_import_batches WHERE id = ${batchId}
     `);
     if (!row) throw new Error(`Import batch ${batchId} not found.`);
     return row;

@@ -21,6 +21,7 @@ import { SiteDrawingPdfViewer } from './SiteDrawingPdfViewer';
 import { ShareQrModal } from '../qr/ShareQrModal';
 import { AddRevisionModal } from './AddRevisionModal';
 import { EditSiteDrawingModal } from './EditSiteDrawingModal';
+import { ChangeContractorModal } from './ChangeContractorModal';
 import {
   WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, sourceProviderLabel, formatVerifiedAt, formatDate, formatFileSize,
   needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay, supersededWatermarkLine,
@@ -44,6 +45,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const user = useAuthStore((s) => s.user);
   const [addRevisionOpen, setAddRevisionOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [contractorOpen, setContractorOpen] = useState(false);
   const [reExtractPrefill, setReExtractPrefill] = useState<ExtractedDrawingFields | null>(null);
   const [reExtractEmptyMessage, setReExtractEmptyMessage] = useState(false);
   const [tab, setTab] = useState<'viewer' | 'history'>('viewer');
@@ -262,7 +264,11 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                   </div>
                   <div className="px-4 sm:px-6 py-2 border-ink-100/10 border-t sm:border-t-0 sm:border-r">
                     <dt className="text-xs text-ink-500">Contractor</dt>
-                    <dd className="text-ink-100 break-words">{drawing.contractorName ?? '—'}</dd>
+                    <dd className="text-ink-100 break-words">
+                      {drawing.contractorName ?? '—'}
+                      {' '}
+                      <button type="button" className="text-xs font-semibold text-blueprint underline" onClick={() => setContractorOpen(true)}>Change</button>
+                    </dd>
                   </div>
                   <div className="px-4 sm:px-6 py-2 border-ink-100/10 border-t sm:border-t-0">
                     <dt className="text-xs text-ink-500">Submitted by</dt>
@@ -461,6 +467,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       <FileViewerModal source={officeViewer} onClose={() => setOfficeViewer(null)} />
       {addRevisionOpen && drawing && (
         <AddRevisionModal open onClose={() => setAddRevisionOpen(false)} projectId={projectId} drawingId={drawingId} drawingTitle={drawing.drawingTitle} documentCategory={drawing.documentCategory} />
+      )}
+      {contractorOpen && drawing && isDocument && (
+        <ChangeContractorModal open onClose={() => setContractorOpen(false)} projectId={projectId} drawing={drawing} />
       )}
       {(editOpen || reExtractPrefill) && drawing && (
         <EditSiteDrawingModal

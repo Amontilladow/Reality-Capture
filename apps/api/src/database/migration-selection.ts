@@ -36,8 +36,11 @@
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
+ * 132 = documents_hub_import_scope (additive: four columns, two CHECKs and one composite key on
+ * site_drawing_import_batches, so a ZIP import fills one category with its contractor; existing batches default to
+ * Site Drawings). Merging the PR that raised the ceiling to 132 releases it.
  */
-export const APPROVED_MIGRATION_CEILING = 131;
+export const APPROVED_MIGRATION_CEILING = 132;
 
 /** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
  * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */

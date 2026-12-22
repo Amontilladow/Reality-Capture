@@ -124,3 +124,28 @@ describe('migration 131 (Projects Documents Hub) release control', () => {
     expect(sql()).not.toMatch(/push_devices|site_drawing_packages/);
   });
 });
+
+describe('migration 132 (Documents Hub import scope) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '132_documents_hub_import_scope.sql';
+  const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+  it('runs once the ceiling is 132, with 127 and 128 still held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive and touches only the import batch table', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bDROP\b|\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b/i);
+    for (const m of s.matchAll(/ALTER\s+TABLE\s+(\w+)\s+(\w+(?:\s+\w+)?)/gi)) {
+      expect(m[1]).toBe('site_drawing_import_batches');
+      expect(['ADD COLUMN', 'ADD CONSTRAINT']).toContain(m[2].toUpperCase());
+    }
+    expect(s).toMatch(/document_category VARCHAR\(40\) NOT NULL DEFAULT 'SITE_DRAWING'/);
+    expect(s).toMatch(/REFERENCES project_contractors \(id, project_id, party_type\)/);
+  });
+  it('touches no held migration', () => {
+    expect(sql()).not.toMatch(/push_devices|site_drawing_packages/);
+  });
+});

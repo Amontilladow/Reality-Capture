@@ -390,6 +390,11 @@ export interface SiteDrawingImportBatch {
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;
+  // Projects Documents Hub (migration 132): the category the package fills, and outside Site Drawings the
+  // contractor and discipline tab its documents are filed under.
+  documentCategory?: DocumentCategory;
+  contractorId?: string;
+  discipline?: string;
 }
 
 // What a DrawingSourceAdapter reports about itself (brief section 3's
