@@ -55,10 +55,10 @@ describe('IssuesController', () => {
     expect(res).toEqual({ data: { from: svcMethod, args: expected }, error: null });
   });
 
-  it('findAll adds the caller id to the filters and returns a paginated envelope', async () => {
+  it('findAll passes the caller as the viewer and returns a paginated envelope', async () => {
     svc.findAll.mockResolvedValueOnce({ data: [1], page: 1, perPage: 20, total: 1, totalPages: 1 });
     const res = await ctrl.findAll(u, 'p1', { page: 1, status: 'open' } as never);
-    expect(svc.findAll).toHaveBeenCalledWith('c1', 'p1', { page: 1, status: 'open', userId: 'u1' });
+    expect(svc.findAll).toHaveBeenCalledWith('c1', 'p1', { page: 1, status: 'open' }, 'u1');
     expect(res).toEqual({ data: [1], meta: { page: 1, perPage: 20, total: 1, totalPages: 1 }, error: null });
   });
 
