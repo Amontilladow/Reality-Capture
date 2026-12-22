@@ -30,6 +30,7 @@ import { assertProjectInCompany } from '../../database/assert-project-in-company
 import { errorMessage } from '../../common/exceptions/error-message';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
+import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
@@ -1360,21 +1361,10 @@ export class IssuesService {
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: IssueAttachmentUploadUrlDto) {
     await assertProjectInCompany(this.db, companyId, projectId);
 
-    const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
-      throw new BadRequestException(
-        `File type ".${ext}" is not supported. Allowed: ${[...ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS].join(', ')}.`,
-      );
-    }
-    if (dto.sizeBytes > ISSUE_ATTACHMENT_MAX_SIZE) {
-      throw new BadRequestException(
-        `File too large (${(dto.sizeBytes / 1024 / 1024).toFixed(1)} MB). Max: ${ISSUE_ATTACHMENT_MAX_SIZE / 1024 / 1024} MB.`,
-      );
-    }
-
-    const key = this.storage.generateKey(companyId, projectId, 'issues', dto.filename);
-    const { uploadUrl } = await this.storage.getUploadUrl(key, 'application/octet-stream', dto.sizeBytes);
-    return { uploadUrl, storageKey: key };
+    return presignAttachmentUpload(this.storage, {
+      companyId, projectId, folder: 'issues', filename: dto.filename, sizeBytes: dto.sizeBytes,
+      allowedExtensions: ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: ISSUE_ATTACHMENT_MAX_SIZE,
+    });
   }
 
   // Step 2: client already PUT the bytes to `storageKey` from step 1;

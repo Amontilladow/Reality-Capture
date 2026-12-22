@@ -10,10 +10,7 @@ import { getRiskGraph, getGraphNodeDetail, type RiskGraphNode, type RiskLevel } 
 import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
 import { Listbox } from '../ui/Listbox';
 import { naturalSorted } from '@engineeringos/types';
-
-function riskLevelColors(colors: ThemeColors): Record<RiskLevel, string> {
-  return { LOW: colors.ok, MODERATE: colors.warn, HIGH: colors.high, CRITICAL: colors.danger };
-}
+import { riskLevelColors } from '../../lib/chart-theme';
 
 // Neutral per-node-type colors for nodes with no associated risk (structural
 // context nodes (building/level/location/user) and risk-worthy nodes

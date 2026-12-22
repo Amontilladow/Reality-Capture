@@ -17,7 +17,7 @@ import { getReportKpis, getReportsBriefing } from '../../lib/api/reports.api';
 import { getProject } from '../../lib/api/projects.api';
 import { listDocuments, uploadDocumentFile } from '../../lib/api/documents.api';
 import { remindRfiDrawingUpdate } from '../../lib/api/rfis.api';
-import { getRiskSummary, getTopRisks, downloadRiskPdf, type RiskLevel } from '../../lib/api/risk.api';
+import { getRiskSummary, getTopRisks, downloadRiskPdf } from '../../lib/api/risk.api';
 import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
 import { ISSUE_STATUS_TONE } from '../../lib/status-tone';
@@ -28,7 +28,8 @@ import {
 import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../../lib/constants/snagging-constants';
 import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
 import type { QaqcStatus, QaqcRecordType } from '../../lib/api/qaqc-records.api';
-import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
+import { useThemeColors } from '../../lib/hooks/use-theme-colors';
+import { riskLevelColors, RISK_LEVEL_LABELS } from '../../lib/chart-theme';
 import { StatusBadge } from '../../components/ui/Badge';
 import {
   buildSignals, deriveOverallStatus, buildConclusion,
@@ -47,15 +48,6 @@ function sectionLead(total: number, flags: { label: string; count: number }[], n
   if (flagged.length === 0) return `${total} ${noun} tracked, none critical or overdue.`;
   const parts = flagged.map((f) => `${f.count} ${f.label}`);
   return `${parts.join(' and ')} out of ${total} ${noun} need attention.`;
-}
-
-// Mirrors RiskIntelligenceSection.tsx's own levelColors() exactly; the
-// 0-100/4-level deterministic-engine palette, never the separate 1-25
-// Risk Matrix one (this page never shows Risk Matrix numbers).
-const RISK_LEVEL_LABELS: Record<RiskLevel, string> = { LOW: 'Low', MODERATE: 'Moderate', HIGH: 'High', CRITICAL: 'Critical' };
-
-function riskLevelColors(c: ThemeColors): Record<RiskLevel, string> {
-  return { LOW: c.ok, MODERATE: c.warn, HIGH: c.high, CRITICAL: c.danger };
 }
 
 // Chart rows for one breakdown. Ordinal breakdowns (status, priority) keep

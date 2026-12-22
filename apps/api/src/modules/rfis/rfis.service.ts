@@ -23,6 +23,7 @@ import {
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
+import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 
 // ── Workflow state machine ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
@@ -553,21 +554,10 @@ export class RfisService {
   // attachment methods; RFIs have no activity/comment thread to hang these
   // off, so they're their own flat table (rfi_attachments) instead.
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: RfiAttachmentUploadUrlDto) {
-    const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
-      throw new BadRequestException(
-        `File type ".${ext}" is not supported. Allowed: ${[...ATTACHMENT_ALLOWED_EXTENSIONS].join(', ')}.`,
-      );
-    }
-    if (dto.sizeBytes > ATTACHMENT_MAX_SIZE) {
-      throw new BadRequestException(
-        `File too large (${(dto.sizeBytes / 1024 / 1024).toFixed(1)} MB). Max: ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB.`,
-      );
-    }
-
-    const key = this.storage.generateKey(companyId, projectId, 'rfi-attachments', dto.filename);
-    const { uploadUrl } = await this.storage.getUploadUrl(key, 'application/octet-stream', dto.sizeBytes);
-    return { uploadUrl, storageKey: key };
+    return presignAttachmentUpload(this.storage, {
+      companyId, projectId, folder: 'rfi-attachments', filename: dto.filename, sizeBytes: dto.sizeBytes,
+      allowedExtensions: ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: ATTACHMENT_MAX_SIZE,
+    });
   }
 
   // Step 2: client already PUT the bytes to `storageKey` from step 1;

@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenEx
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority, type NotificationCategory } from '../notifications/notifications.service';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
+import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 
 // Only 'ncr'/'sor' have a matching notification category today; 'wir'/'mir'
 // notifications are still stored and delivered, just absent from category
@@ -346,21 +347,10 @@ export class QaqcService {
   // Same presigned-PUT pattern, allow-list, and size cap as rfis.service.ts's
   // attachment methods (which themselves mirror issues.service.ts's).
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: QaqcAttachmentUploadUrlDto) {
-    const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
-      throw new BadRequestException(
-        `File type ".${ext}" is not supported. Allowed: ${[...ATTACHMENT_ALLOWED_EXTENSIONS].join(', ')}.`,
-      );
-    }
-    if (dto.sizeBytes > ATTACHMENT_MAX_SIZE) {
-      throw new BadRequestException(
-        `File too large (${(dto.sizeBytes / 1024 / 1024).toFixed(1)} MB). Max: ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB.`,
-      );
-    }
-
-    const key = this.storage.generateKey(companyId, projectId, 'qaqc-attachments', dto.filename);
-    const { uploadUrl } = await this.storage.getUploadUrl(key, 'application/octet-stream', dto.sizeBytes);
-    return { uploadUrl, storageKey: key };
+    return presignAttachmentUpload(this.storage, {
+      companyId, projectId, folder: 'qaqc-attachments', filename: dto.filename, sizeBytes: dto.sizeBytes,
+      allowedExtensions: ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: ATTACHMENT_MAX_SIZE,
+    });
   }
 
   async addAttachment(companyId: string, projectId: string, qaqcId: string, userId: string, dto: AddQaqcAttachmentDto) {

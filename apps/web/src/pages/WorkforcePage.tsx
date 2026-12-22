@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { PageHeader } from '../components/layout/PageHeader';
 import { useThemeColors, type ThemeColors } from '../lib/hooks/use-theme-colors';
+import { chartTooltipStyle } from '../lib/chart-theme';
 import {
   getMyActivitySummary, getMyProductivityScore, getWorkforcePrivacySettings, attributeActivity,
   getMyTeam, listReportingLines, setReportingLine, updateWorkforcePrivacySettings, getMyScreenshots,
@@ -45,9 +46,6 @@ const SERIES_ACCENT_HEX = '#FF7A29';
 
 function seriesPalette(c: ThemeColors): string[] {
   return [c.blueprint, SERIES_ACCENT_HEX, c.ok, c.warn, c.danger, c['ink-500']];
-}
-function tooltipStyle(c: ThemeColors) {
-  return { background: c['base-800'], border: `1px solid ${c['base-700']}`, borderRadius: 4, fontSize: 12, color: c['ink-100'] };
 }
 
 // Renders '-' instead of "NaN%"/"NaNh NaNm" whenever a numeric field isn't
@@ -1189,7 +1187,7 @@ function StatusPieChart({ data }: { data: { key: string; name: string; value: nu
             <Cell key={entry.key} fill={SERIES_PALETTE[i % SERIES_PALETTE.length]} stroke={themeColors['base-800']} strokeWidth={1} />
           ))}
         </Pie>
-        <Tooltip contentStyle={tooltipStyle(themeColors)} />
+        <Tooltip contentStyle={chartTooltipStyle(themeColors)} />
       </PieChart>
     </ResponsiveContainer>
   );
@@ -1205,7 +1203,7 @@ function CountBarChart({ data }: { data: { key: string; name: string; value: num
         <CartesianGrid strokeDasharray="3 3" stroke={themeColors['base-700']} vertical={false} />
         <XAxis dataKey="name" tick={{ fill: themeColors['ink-500'], fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={50} />
         <YAxis tick={{ fill: themeColors['ink-500'], fontSize: 10 }} allowDecimals={false} />
-        <Tooltip contentStyle={tooltipStyle(themeColors)} cursor={{ fill: 'rgba(79,182,232,0.08)' }} />
+        <Tooltip contentStyle={chartTooltipStyle(themeColors)} cursor={{ fill: 'rgba(79,182,232,0.08)' }} />
         <Bar dataKey="value" radius={[3, 3, 0, 0]}>
           {data.map((entry, i) => (
             <Cell key={entry.key} fill={SERIES_PALETTE[i % SERIES_PALETTE.length]} />
