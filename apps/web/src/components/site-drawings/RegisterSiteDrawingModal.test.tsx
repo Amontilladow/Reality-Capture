@@ -264,5 +264,16 @@ describe('RegisterSiteDrawingModal', () => {
       expect(api.extractSiteDrawingFields).not.toHaveBeenCalled();
       expect(await screen.findByDisplayValue('MS-001 Excavation')).toBeInTheDocument();
     });
+
+    it('a Method Statement with no contractor chosen says exactly what is missing instead of a silent dead button', async () => {
+      api.uploadSiteDrawingFile.mockResolvedValue({ storageKey: 'key-1.docx' });
+      contractors.listProjectContractors.mockResolvedValue([]);
+      renderIt('METHOD_STATEMENT');
+      dropFile(screen.getByRole('presentation'), wordFile);
+      await screen.findByDisplayValue('MS-001 Excavation');
+      expect(screen.getByRole('button', { name: 'Upload document' })).toBeDisabled();
+      expect(screen.getByTestId('submit-hint')).toHaveTextContent(/choose Main Contractor or Subcontractor|choose the contractor|pick Civil or MEP/);
+      expect(screen.getByText(/not read automatically/i)).toBeInTheDocument();
+    });
   });
 });
