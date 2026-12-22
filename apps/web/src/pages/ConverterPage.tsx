@@ -12,9 +12,8 @@ import {
 
 // Magical converter (Toolbox): one file in, another format out, using Filee (MIT, github.com/KnifeLemon/Filee) on
 // the M4OS server. The list of formats a file can become always comes from the installed converter, so the page
-// never offers a conversion the server cannot do.
-
-const FILEE_URL = 'https://github.com/KnifeLemon/Filee';
+// never offers a conversion the server cannot do. Filee's licence notice is kept in THIRD-PARTY-NOTICES.md and
+// next to the program on the server; the MIT licence needs no on-screen credit (Moe, 22 Dec 2026: removed it).
 
 // The formats people pick most, shown first when the file can become them.
 const COMMON = ['pdf', 'dwg', 'dxf', 'png', 'jpg', 'webp', 'svg', 'docx', 'xlsx', 'csv', 'pptx', 'txt', 'html', 'geojson', 'kml', 'zip'];
@@ -223,11 +222,7 @@ export default function ConverterPage() {
             )}
           </div>
 
-          <p className="text-xs text-ink-500 text-center">
-            Your file is deleted from the server as soon as it is converted. Powered by{' '}
-            <a href={FILEE_URL} target="_blank" rel="noopener noreferrer" className="text-blueprint hover:underline">Filee</a>
-            , open source under the MIT licence.
-          </p>
+          <p className="text-xs text-ink-500 text-center">Your file is deleted from the server as soon as it is converted.</p>
         </div>
       </div>
     </div>

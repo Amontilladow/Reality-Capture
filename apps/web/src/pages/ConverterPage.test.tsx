@@ -83,9 +83,9 @@ describe('Magical converter', () => {
     await waitFor(() => expect(api.getConvertTargets).not.toHaveBeenCalled());
   });
 
-  it('credits Filee', async () => {
+  it('says the file is deleted after converting, with no third-party credit on screen', async () => {
     renderPage();
-    const link = await screen.findByRole('link', { name: 'Filee' });
-    expect(link.getAttribute('href')).toBe('https://github.com/KnifeLemon/Filee');
+    expect(await screen.findByText('Your file is deleted from the server as soon as it is converted.')).toBeTruthy();
+    expect(screen.queryByText(/Filee/)).toBeNull();
   });
 });
