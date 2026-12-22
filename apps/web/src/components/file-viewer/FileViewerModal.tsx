@@ -27,6 +27,8 @@ export interface FileViewerSource {
   getUrl: () => Promise<string>;
   /** Starts a normal download (the app's existing download flow). */
   onDownload?: () => void;
+  /** A warning shown in red under the header, e.g. SUPERSEDED. */
+  banner?: string;
 }
 
 const NEEDS_BYTES: FileKind[] = ['docx', 'pptx', 'sheet', 'csv', 'dxf', 'dwg', 'stl', 'text'];
@@ -152,6 +154,9 @@ function FileViewerBody({ source, titleId, onClose }: { source: FileViewerSource
           </svg>
         </button>
       </div>
+      {source.banner && (
+        <p role="status" className="shrink-0 px-4 py-2 text-sm font-semibold text-red-400 bg-red-500/10 border-b border-red-500/30">{source.banner}</p>
+      )}
       <div className="flex-1 min-h-0 relative">{body}</div>
     </>
   );

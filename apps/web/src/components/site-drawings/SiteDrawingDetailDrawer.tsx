@@ -26,7 +26,9 @@ import {
   needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay, supersededWatermarkLine,
 } from './siteDrawingDisplay';
 import { useAuthStore } from '../../store/auth.store';
-import { canDownloadDrawingPdfByRole, DOCUMENT_CATEGORY_RULES } from '@engineeringos/types';
+import { FileViewerModal, type FileViewerSource } from '../file-viewer/FileViewerModal';
+import { isPdfName } from '../../lib/document-upload';
+import { canDownloadDrawingPdfByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf } from '@engineeringos/types';
 
 // Status controls are shown to any signed-in viewer; there's no
 // company-role -> OrgCategory mapping on the frontend to gate them with
@@ -109,6 +111,20 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   // Save the CURRENT revision as a PDF file. Offered to the Construction Team, Technical Coordinator and Technical
   // Manager; the API refuses it for superseded revisions and writes an audit entry for every download.
   const [pdfBusy, setPdfBusy] = useState(false);
+  // Word, Excel and PowerPoint documents (every category except Site Drawings) open in the shared file viewer instead
+  // of the PDF viewer, and download as the file they are.
+  const [officeViewer, setOfficeViewer] = useState<FileViewerSource | null>(null);
+  const officeFileName = (rev: SiteDrawingRevision) => `${drawing?.drawingNumber ?? 'document'}_Rev-${rev.revisionNumber}.${fileExtensionOf(rev.storageKey)}`.replace(/[^\w.-]+/g, '_');
+  function openOffice(rev: SiteDrawingRevision) {
+    setViewerError('');
+    setViewingRevision(rev);
+    setOfficeViewer({
+      filename: officeFileName(rev),
+      getUrl: async () => (await getSiteDrawingDownloadUrl(projectId, rev.id)).url,
+      onDownload: user && canDownloadDrawingPdfByRole(user.companyRole) ? () => { void downloadPdf(rev); } : undefined,
+      banner: rev.isSuperseded ? 'SUPERSEDED: this revision is not for use. Open the current revision.' : undefined,
+    });
+  }
   async function downloadPdf(rev: SiteDrawingRevision) {
     setViewerError('');
     setPdfBusy(true);
@@ -119,7 +135,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       const blobUrl = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = `${drawing?.drawingNumber ?? 'drawing'}_Rev-${rev.revisionNumber}.pdf`.replace(/[^\w.-]+/g, '_');
+      a.download = isPdfName(rev.storageKey) ? `${drawing?.drawingNumber ?? 'drawing'}_Rev-${rev.revisionNumber}.pdf`.replace(/[^\w.-]+/g, '_') : officeFileName(rev);
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -344,7 +360,12 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
               <div className="space-y-2">
                 {!viewerUrl && !viewerError && revision && (
                   <div className="panel p-8 text-center">
-                    <button onClick={() => openViewer(revision)} className="btn-primary">Open PDF</button>
+                    {isPdfName(revision.storageKey)
+                      ? <button onClick={() => openViewer(revision)} className="btn-primary">Open PDF</button>
+                      : <button onClick={() => openOffice(revision)} className="btn-primary">Open document</button>}
+                    {revision.isSuperseded && !isPdfName(revision.storageKey) && (
+                      <p role="status" className="mt-4 text-sm font-semibold text-red-400">SUPERSEDED: this revision is not for use. Open the current revision.</p>
+                    )}
                   </div>
                 )}
                 {viewerError && <p className="field-error">{viewerError}</p>}
@@ -375,18 +396,18 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                       {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
-                      {!revision.isSuperseded && user && canDownloadDrawingPdfByRole(user.companyRole) && (
+                      {(!revision.isSuperseded || !isPdfName(revision.storageKey)) && user && canDownloadDrawingPdfByRole(user.companyRole) && (
                         <button type="button" onClick={() => downloadPdf(revision)} disabled={pdfBusy} className="btn-secondary !px-2 !py-2">
-                          {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
+                          {pdfBusy ? 'Preparing…' : isPdfName(revision.storageKey) ? 'Download PDF' : 'Download file'}
                         </button>
                       )}
-                      {!revision.isSuperseded && (
+                      {!revision.isSuperseded && isPdfName(revision.storageKey) && (
                         <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !px-2 !py-2">Share with QR</button>
                       )}
                       {offlinePackage && offlinePackage.status !== 'REMOVED' ? (
                         <AnimatedButton animation={aTrash} interaction="hover" onClick={removeOffline} disabled={offlineBusy} className="btn-ghost !px-2 !py-2 ">Remove offline copy</AnimatedButton>
                       ) : (
-                        revision.offlineEligibility && user && (
+                        revision.offlineEligibility && user && isPdfName(revision.storageKey) && (
                           <AnimatedButton animation={aDownload} onClick={downloadForOffline} disabled={offlineBusy} className="btn-secondary !px-2 !py-2 ">
                             {offlineBusy ? 'Downloading…' : 'Download for offline'}
                           </AnimatedButton>
@@ -437,8 +458,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       {shareOpen && drawing && (
         <ShareQrModal open onClose={() => setShareOpen(false)} entityType="site_drawing" entityId={drawing.id} projectId={projectId} title={`${drawing.drawingNumber} ${drawing.drawingTitle}`} />
       )}
+      <FileViewerModal source={officeViewer} onClose={() => setOfficeViewer(null)} />
       {addRevisionOpen && drawing && (
-        <AddRevisionModal open onClose={() => setAddRevisionOpen(false)} projectId={projectId} drawingId={drawingId} drawingTitle={drawing.drawingTitle} />
+        <AddRevisionModal open onClose={() => setAddRevisionOpen(false)} projectId={projectId} drawingId={drawingId} drawingTitle={drawing.drawingTitle} documentCategory={drawing.documentCategory} />
       )}
       {(editOpen || reExtractPrefill) && drawing && (
         <EditSiteDrawingModal

@@ -850,4 +850,58 @@ describe('SiteDrawingsService', () => {
       expect(stats.pendingReview).toBe(1);
     });
   });
+
+  // 22 Dec 2026: Word, Excel and PowerPoint files for every category except Site Drawings.
+  describe('file types by document category', () => {
+    it('Site Drawings accept PDF only', async () => {
+      const { svc } = makeService([single([{ id: projectId }])]);
+      await expect(svc.getUploadUrl(companyId, projectId, 'method.docx')).rejects.toThrow(BadRequestException);
+    });
+
+    it('a Method Statement accepts Word, with the matching content type, and still refuses other types', async () => {
+      const first = makeService([single([{ id: projectId }])]);
+      const ok = await first.svc.getUploadUrl(companyId, projectId, 'MS-001.DOCX', 'METHOD_STATEMENT');
+      expect(ok.storageKey).toBeDefined();
+      expect(first.storage.getUploadUrl).toHaveBeenCalledWith(expect.any(String), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', expect.any(Number));
+      const second = makeService([single([{ id: projectId }])]);
+      await expect(second.svc.getUploadUrl(companyId, projectId, 'run.exe', 'METHOD_STATEMENT')).rejects.toThrow(BadRequestException);
+      const third = makeService([single([{ id: projectId }])]);
+      await expect(third.svc.getUploadUrl(companyId, projectId, 'old.doc', 'METHOD_STATEMENT')).rejects.toThrow(BadRequestException);
+    });
+
+    it('reading numbers and titles is skipped for a Word file (nothing is downloaded or sent to the AI service)', async () => {
+      const { svc, storage, extractDrawingStructure } = makeService([single([{ id: projectId }])]);
+      await expect(svc.extractFields(companyId, projectId, 'company-1/documents/project-1/x.docx')).resolves.toBeNull();
+      expect(storage.download).not.toHaveBeenCalled();
+      expect(extractDrawingStructure).not.toHaveBeenCalled();
+    });
+
+    it('a new revision of a Site Drawing cannot be a Word file', async () => {
+      const { svc } = makeService([single([{ id: projectId }]), single([drawingRow({ id: drawingId })])]);
+      await expect(svc.addRevision(companyId, projectId, drawingId, userId, { revisionNumber: 'B', workflowStatus: 'UNDER_REVIEW', storageKey: 'company-1/documents/project-1/k.docx' })).rejects.toThrow(BadRequestException);
+    });
+
+    describe('a superseded Word file', () => {
+      const superseded = () => ({ id: 'revision-1', drawingId: 'drawing-1', storageKey: 'company-1/documents/project-1/k.docx', workflowStatus: 'SUPERSEDED', isSuperseded: true });
+
+      it('can be viewed (original file, flagged superseded so the viewer shows its banner)', async () => {
+        const { svc } = makeService([single([{ id: projectId }]), single([superseded()]), single([])]);
+        const r = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'site_engineer');
+        expect(r.isSuperseded).toBe(true);
+        expect(r.watermarked).toBe(false);
+        expect(r.url).toContain('https://');
+      });
+
+      it('is refused for download to an ordinary role', async () => {
+        const { svc } = makeService([single([{ id: projectId }]), single([superseded()])]);
+        await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'site_engineer')).rejects.toThrow(ForbiddenException);
+      });
+
+      it('may be downloaded by a Technical Coordinator', async () => {
+        const { svc } = makeService([single([{ id: projectId }]), single([superseded()]), single([])]);
+        const r = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_coordinator');
+        expect(r.isSuperseded).toBe(true);
+      });
+    });
+  });
 });

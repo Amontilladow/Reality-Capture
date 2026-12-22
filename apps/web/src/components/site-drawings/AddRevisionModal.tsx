@@ -6,13 +6,15 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { uploadAndAddSiteDrawingRevision, SITE_DRAWING_SELECTABLE_STATUSES, type SiteDrawingWorkflowStatus } from '../../lib/api/site-drawings.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
+import { acceptedTypesLabel, dropzoneAccept } from '../../lib/document-upload';
+import type { DocumentCategory } from '@engineeringos/types';
 
 // The previous current revision is automatically marked superseded server-
 // side the moment this one is registered (SiteDrawingsService.addRevision);
 // it stays in the register, clearly labeled, never deleted (brief
 // section 5).
-export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingTitle }: {
-  open: boolean; onClose: () => void; projectId: string; drawingId: string; drawingTitle: string;
+export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingTitle, documentCategory }: {
+  open: boolean; onClose: () => void; projectId: string; drawingId: string; drawingTitle: string; documentCategory?: DocumentCategory;
 }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
@@ -21,11 +23,11 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
   const [issueDate, setIssueDate] = useState('');
 
   const onDrop = useCallback((accepted: File[]) => { if (accepted[0]) setFile(accepted[0]); }, []);
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, maxFiles: 1 });
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: dropzoneAccept(documentCategory), maxFiles: 1 });
 
   const [resolutionNote, setResolutionNote] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => uploadAndAddSiteDrawingRevision(projectId, drawingId, file!, { revisionNumber, workflowStatus, issueDate: issueDate || undefined }),
+    mutationFn: () => uploadAndAddSiteDrawingRevision(projectId, drawingId, file!, { revisionNumber, workflowStatus, issueDate: issueDate || undefined }, documentCategory),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawingId] });
@@ -54,7 +56,7 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
           }`}
         >
           <input {...getInputProps()} />
-          {file ? <p className="text-sm text-ink-100">{file.name}</p> : <p className="text-sm text-ink-300">Drag the new revision's PDF here, or click to browse</p>}
+          {file ? <p className="text-sm text-ink-100">{file.name}</p> : <p className="text-sm text-ink-300">Drag the new revision's file here ({acceptedTypesLabel(documentCategory)}), or click to browse</p>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

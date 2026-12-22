@@ -12,6 +12,8 @@ import {
 import { listProjectContractors, createProjectContractor } from '../../lib/api/project-contractors.api';
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
+import { allowedUploadExtensions, fileExtensionOf } from '@engineeringos/types';
+import { acceptedTypesLabel, dropzoneAccept, isPdfName } from '../../lib/document-upload';
 
 // Site Drawing Hub integrity hardening, Phase 3. Upload and extraction are
 // two genuinely separate steps with two separate failure modes, and this
@@ -78,7 +80,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     setExtractPhase('idle');
     let key: string;
     try {
-      const uploaded = await uploadSiteDrawingFile(projectId, f);
+      const uploaded = await uploadSiteDrawingFile(projectId, f, undefined, category);
       key = uploaded.storageKey;
       setStorageKey(key);
       setUploadPhase('uploaded');
@@ -90,6 +92,11 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     // Upload is done; extraction is a separate, independently-failable
     // step from here on. Nothing in this block can put canSubmit back to
     // false -- it only ever moves extractPhase, never uploadPhase/storageKey.
+    // Only a PDF has a title block to read; a Word, Excel or PowerPoint file is filled in by hand.
+    if (!isPdfName(f.name)) {
+      setExtractPhase('none');
+      return;
+    }
     setExtractPhase('working');
     try {
       const fields = await extractSiteDrawingFields(projectId, key);
@@ -130,6 +137,15 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
   });
 
   function changeCategory(next: DocumentCategory) {
+    // A file the new category does not accept (a Word file moved to Site Drawings) is dropped, so the form can never
+    // submit it; the user picks a PDF instead.
+    if (file && !allowedUploadExtensions(next).includes(fileExtensionOf(file.name))) {
+      setFile(null);
+      setStorageKey(null);
+      setUploadPhase('idle');
+      setExtractPhase('idle');
+      setRejectedFileName(file.name);
+    }
     setCategory(next);
     setDocTab((t) => initialTab(next, t));
     setContractorId('');
@@ -146,11 +162,11 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     }
     setRejectedFileName(null);
     setFile(f);
-    setDrawingTitle(f.name.replace(/\.pdf$/i, ''));
+    setDrawingTitle(f.name.replace(/\.(pdf|docx|xlsx|pptx)$/i, ''));
     void runUpload(f);
   }, [runUpload]);
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, maxFiles: 1 });
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: dropzoneAccept(category), maxFiles: 1 });
 
   // A drawing number must be unique in this register -- checked live as
   // the user types (debounced), so a collision is caught and blocked
@@ -287,16 +303,15 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
           <input {...getInputProps()} />
           {file ? <p className="text-sm text-ink-100">{file.name}</p> : (
             <>
-              <p className="text-sm text-ink-300">Drag a PDF here, or click to browse</p>
-              <p className="text-xs text-ink-500 mt-2">PDF only, up to 200 MB</p>
+              <p className="text-sm text-ink-300">Drag a file here, or click to browse</p>
+              <p className="text-xs text-ink-500 mt-2">{acceptedTypesLabel(category)} only, up to 200 MB</p>
             </>
           )}
         </div>
 
         {rejectedFileName && (
           <Alert tone="danger">
-            "{rejectedFileName}" isn't a supported file — only PDF is accepted here. Use the bulk import for ZIP
-            packages, or a .rar/other archive needs extracting first.
+            "{rejectedFileName}" isn't a supported file. Accepted here: {acceptedTypesLabel(category)}.{isDrawing ? ' Use the bulk import for ZIP packages; a .rar or other archive needs extracting first.' : ''}
           </Alert>
         )}
 

@@ -22,6 +22,7 @@ export {
   SITE_DRAWING_EXTRACTION_STATUSES, SITE_DRAWING_ORG_MAPPING_ROLES,
 } from '@engineeringos/types';
 import { presignedUpload } from './storage-upload';
+import { uploadContentType } from '../document-upload';
 
 const base = (projectId: string) => `/projects/${projectId}/site-drawings`;
 
@@ -53,8 +54,8 @@ export interface SiteDrawingFilters {
   perPage?: number;
 }
 
-export const getSiteDrawingUploadUrl = (projectId: string, filename: string) =>
-  apiPost<{ uploadUrl: string; storageKey: string }>(`${base(projectId)}/upload-url`, { filename });
+export const getSiteDrawingUploadUrl = (projectId: string, filename: string, documentCategory?: DocumentCategory) =>
+  apiPost<{ uploadUrl: string; storageKey: string }>(`${base(projectId)}/upload-url`, { filename, ...(documentCategory ? { documentCategory } : {}) });
 
 export interface RegisterSiteDrawingInput {
   drawingNumber: string;
@@ -96,11 +97,11 @@ export const getDocumentHubCounts = (projectId: string) => apiGet<DocumentHubCou
 // modal can upload a dropped file immediately, run extraction against the
 // result, and only call registerSiteDrawing() once the uploader has
 // reviewed/corrected the pre-filled fields.
-export async function uploadSiteDrawingFile(projectId: string, file: File, onProgress?: UploadProgressCallback): Promise<{ storageKey: string }> {
+export async function uploadSiteDrawingFile(projectId: string, file: File, onProgress?: UploadProgressCallback, documentCategory?: DocumentCategory): Promise<{ storageKey: string }> {
   return presignedUpload(file, {
-    requestUrl: () => getSiteDrawingUploadUrl(projectId, file.name),
+    requestUrl: () => getSiteDrawingUploadUrl(projectId, file.name, documentCategory),
     register: async (storageKey) => ({ storageKey }),
-  }, { contentType: 'application/pdf', timeoutMs: UPLOAD_TIMEOUT_MS, onProgress });
+  }, { contentType: uploadContentType(file.name), timeoutMs: UPLOAD_TIMEOUT_MS, onProgress });
 }
 
 // The same embedded-text/OCR pipeline the bulk import pipeline already
@@ -126,11 +127,11 @@ export async function uploadAndRegisterSiteDrawing(projectId: string, file: File
   return registerSiteDrawing(projectId, { ...meta, storageKey });
 }
 
-export async function uploadAndAddSiteDrawingRevision(projectId: string, drawingId: string, file: File, meta: Omit<AddRevisionInput, 'storageKey'>): Promise<SiteDrawingWithCurrentRevision> {
+export async function uploadAndAddSiteDrawingRevision(projectId: string, drawingId: string, file: File, meta: Omit<AddRevisionInput, 'storageKey'>, documentCategory?: DocumentCategory): Promise<SiteDrawingWithCurrentRevision> {
   return presignedUpload(file, {
-    requestUrl: () => getSiteDrawingUploadUrl(projectId, file.name),
+    requestUrl: () => getSiteDrawingUploadUrl(projectId, file.name, documentCategory),
     register: (storageKey) => addSiteDrawingRevision(projectId, drawingId, { ...meta, storageKey }),
-  }, { contentType: 'application/pdf', timeoutMs: UPLOAD_TIMEOUT_MS });
+  }, { contentType: uploadContentType(file.name), timeoutMs: UPLOAD_TIMEOUT_MS });
 }
 
 export const listSiteDrawings = (projectId: string, filters: SiteDrawingFilters) =>
