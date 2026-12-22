@@ -56,4 +56,20 @@ describe('DocumentsHubTabs', () => {
     fireEvent.keyDown(first, { key: 'ArrowRight' });
     expect(onCategory).toHaveBeenLastCalledWith('MAIN_CONTRACTOR_MATERIAL');
   });
+
+  it('Site Drawings show Main Contractor and Subcontractor before the disciplines, with their own counts; other categories do not', () => {
+    const withParties: DocumentHubCounts = { ...counts, siteDrawingParties: { main_contractor: { total: 9, disciplines: { CIVIL: 4 } }, subcontractor: { total: 3, disciplines: { CIVIL: 1 } } } };
+    const onParty = vi.fn();
+    const { rerender } = render(<DocumentsHubTabs category="SITE_DRAWING" discipline={null} counts={withParties} party={null} onPartyChange={onParty} onCategoryChange={() => {}} onDisciplineChange={() => {}} />);
+    const row = within(screen.getByRole('tablist', { name: 'Submitted by' })).getAllByRole('tab');
+    expect(row.map((t) => t.textContent)).toEqual(['All12', 'Main Contractor9', 'Subcontractor3']);
+    const lists = screen.getAllByRole('tablist').map((l) => l.getAttribute('aria-label'));
+    expect(lists.indexOf('Submitted by')).toBeLessThan(lists.indexOf('Site Drawings disciplines'));
+    fireEvent.click(row[2]);
+    expect(onParty).toHaveBeenCalledWith('subcontractor');
+    rerender(<DocumentsHubTabs category="SITE_DRAWING" discipline={null} counts={withParties} party="subcontractor" onPartyChange={onParty} onCategoryChange={() => {}} onDisciplineChange={() => {}} />);
+    expect(screen.getByRole('tab', { name: /^Civil/ })).toHaveTextContent('1'); // disciplines follow the chosen party
+    rerender(<DocumentsHubTabs category="METHOD_STATEMENT" discipline={null} counts={withParties} onPartyChange={onParty} onCategoryChange={() => {}} onDisciplineChange={() => {}} />);
+    expect(screen.queryByRole('tablist', { name: 'Submitted by' })).not.toBeInTheDocument();
+  });
 });

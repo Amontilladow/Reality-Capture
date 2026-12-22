@@ -50,6 +50,8 @@ export interface SiteDrawingFilters {
   documentCategory?: DocumentCategory;
   disciplineTab?: DisciplineTab;
   contractorId?: string;
+  // Site Drawings only: Main Contractor (includes drawings with no party stored) or Subcontractor.
+  party?: ContractorPartyType;
   page?: number;
   perPage?: number;
 }
@@ -209,6 +211,8 @@ export interface UpdateSiteDrawingInput {
   buildingOrZone?: string;
   floorOrLevel?: string;
   responsibleSubcontractor?: string;
+  // Site Drawings only.
+  submissionType?: ContractorPartyType;
 }
 // Corrects a drawing already sitting plainly in the register -- the gap
 // resolveReview() doesn't cover (that flow only ever sees a revision

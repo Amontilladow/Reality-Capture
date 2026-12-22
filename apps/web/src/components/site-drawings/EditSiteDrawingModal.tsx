@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { apiErrorMessage } from '../../lib/api/client';
-import { updateSiteDrawing, checkSiteDrawingNumberExists, type SiteDrawingWithCurrentRevision } from '../../lib/api/site-drawings.api';
+import { updateSiteDrawing, checkSiteDrawingNumberExists, type SiteDrawingWithCurrentRevision, type ContractorPartyType } from '../../lib/api/site-drawings.api';
+import { PartyPicker } from './PartyPicker';
 
 // The write-access gap the user hit directly: once a drawing has left the
 // Review Queue (or was never flagged for review at all), there was no way
@@ -29,6 +30,9 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
   const [buildingOrZone, setBuildingOrZone] = useState(drawing.buildingOrZone ?? '');
   const [floorOrLevel, setFloorOrLevel] = useState(drawing.floorOrLevel ?? '');
   const [responsibleSubcontractor, setResponsibleSubcontractor] = useState(drawing.responsibleSubcontractor ?? '');
+  const isSiteDrawing = (drawing.documentCategory ?? 'SITE_DRAWING') === 'SITE_DRAWING';
+  const storedParty: ContractorPartyType = drawing.submissionType === 'subcontractor' ? 'subcontractor' : 'main_contractor';
+  const [party, setParty] = useState<ContractorPartyType>(storedParty);
 
   // A drawing number must be unique in this register -- same live,
   // debounced check as the Register modal, excluding this drawing's own
@@ -56,6 +60,7 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
       ...(buildingOrZone.trim() !== (drawing.buildingOrZone ?? '') ? { buildingOrZone: buildingOrZone.trim() } : {}),
       ...(floorOrLevel.trim() !== (drawing.floorOrLevel ?? '') ? { floorOrLevel: floorOrLevel.trim() } : {}),
       ...(responsibleSubcontractor.trim() !== (drawing.responsibleSubcontractor ?? '') ? { responsibleSubcontractor: responsibleSubcontractor.trim() } : {}),
+      ...(isSiteDrawing && party !== storedParty ? { submissionType: party } : {}),
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawing.id] });
@@ -120,6 +125,11 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
             <label className="field-label" htmlFor="edit-level">Floor / level</label>
             <input id="edit-level" className="field-input" value={floorOrLevel} onChange={(e) => setFloorOrLevel(e.target.value)} />
           </div>
+          {isSiteDrawing && (
+            <div className="col-span-2">
+              <PartyPicker value={party} onChange={setParty} />
+            </div>
+          )}
           <div className="col-span-2">
             <label className="field-label" htmlFor="edit-subcontractor">Responsible subcontractor</label>
             <input id="edit-subcontractor" className="field-input" value={responsibleSubcontractor} onChange={(e) => setResponsibleSubcontractor(e.target.value)} />

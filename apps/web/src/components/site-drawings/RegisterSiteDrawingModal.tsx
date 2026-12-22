@@ -13,6 +13,7 @@ import { listProjectContractors, createProjectContractor } from '../../lib/api/p
 import { WORKFLOW_STATUS_LABELS } from './siteDrawingDisplay';
 import { Listbox } from '../ui/Listbox';
 import { allowedUploadExtensions, fileExtensionOf } from '@engineeringos/types';
+import { PartyPicker } from './PartyPicker';
 import { acceptedTypesLabel, dropzoneAccept, isPdfName } from '../../lib/document-upload';
 
 // Site Drawing Hub integrity hardening, Phase 3. Upload and extraction are
@@ -35,8 +36,10 @@ type ExtractPhase = 'idle' | 'working' | 'confident' | 'uncertain' | 'none' | 'e
 // Projects Documents Hub: the same form registers every category. It opens on the category and discipline the
 // user is looking at (both can be changed here). Outside Site Drawings the contractor is required, because it is
 // part of the document's identity, and Method Statements also take the submission type.
-export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCategory = 'SITE_DRAWING', disciplineTab = null }: {
+export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCategory = 'SITE_DRAWING', disciplineTab = null, party = 'main_contractor' }: {
   open: boolean; onClose: () => void; projectId: string; documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab | null;
+  // Site Drawings: the party chosen on the page when the form opens (Main Contractor unless the Subcontractor row is selected).
+  party?: ContractorPartyType;
 }) {
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<DocumentCategory>(documentCategory);
@@ -46,6 +49,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     (t && t !== 'OTHER' && DOCUMENT_CATEGORY_RULES[c].disciplines.includes(t) ? t : null);
   const [docTab, setDocTab] = useState<DisciplineTab | null>(initialTab(documentCategory, disciplineTab));
   const [submissionType, setSubmissionType] = useState<ContractorPartyType | ''>('');
+  const [drawingParty, setDrawingParty] = useState<ContractorPartyType>(party);
   const [contractorId, setContractorId] = useState('');
   const [newContractor, setNewContractor] = useState<string | null>(null);
   const partyType: ContractorPartyType | null = rule.fixedPartyType ?? (submissionType || null);
@@ -207,7 +211,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         originator: originator || undefined, responsibleSubcontractor: isDrawing ? (responsibleSubcontractor || undefined) : undefined,
         revisionNumber, workflowStatus, issueDate: issueDate || undefined,
         storageKey: storageKey!,
-        ...(isDrawing ? {} : {
+        ...(isDrawing ? { submissionType: drawingParty } : {
           documentCategory: category, contractorId,
           ...(rule.fixedPartyType ? {} : { submissionType: submissionType as ContractorPartyType }),
         }),
@@ -244,6 +248,11 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
               {DOCUMENT_CATEGORIES.map((c) => <option key={c} value={c}>{DOCUMENT_CATEGORY_RULES[c].label}</option>)}
             </Listbox>
           </div>
+          {isDrawing && (
+            <div>
+              <PartyPicker value={drawingParty} onChange={setDrawingParty} />
+            </div>
+          )}
           {!isDrawing && (
             <div>
               <span className="field-label" id="sd-doc-discipline">Discipline</span>

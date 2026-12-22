@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import {
   DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS,
-  type DocumentCategory, type DisciplineTab, type DocumentHubCounts,
+  type DocumentCategory, type DisciplineTab, type DocumentHubCounts, type ContractorPartyType,
 } from '../../lib/api/site-drawings.api';
+import { PARTY_LABELS } from './PartyPicker';
 
 // Projects Documents Hub navigation: two horizontal levels (category, then the category's disciplines), each one
 // sideways-scrolling row on a phone. Both levels are tab lists the keyboard can walk with the arrow keys; the
@@ -48,7 +49,10 @@ export function documentsHubDisciplines(category: DocumentCategory, counts?: Doc
   return tabs;
 }
 
-export function DocumentsHubTabs({ category, discipline, counts, onCategoryChange, onDisciplineChange }: {
+export function DocumentsHubTabs({ category, discipline, counts, party = null, onPartyChange, onCategoryChange, onDisciplineChange }: {
+  // Site Drawings only: null = All. The row shows Main Contractor and Subcontractor before the disciplines.
+  party?: ContractorPartyType | null;
+  onPartyChange?: (p: ContractorPartyType | null) => void;
   category: DocumentCategory;
   discipline: DisciplineTab | null;
   counts?: DocumentHubCounts;
@@ -56,7 +60,8 @@ export function DocumentsHubTabs({ category, discipline, counts, onCategoryChang
   onDisciplineChange: (d: DisciplineTab | null) => void;
 }) {
   const disciplines = documentsHubDisciplines(category, counts);
-  const catCount = counts?.categories[category];
+  const showParty = category === 'SITE_DRAWING' && Boolean(onPartyChange);
+  const catCount = showParty && party && counts?.siteDrawingParties ? counts.siteDrawingParties[party] : counts?.categories[category];
   return (
     <div className="space-y-2">
       <div role="tablist" aria-label="Document category" className="chip-row !gap-2" onKeyDown={arrowNav}>
@@ -79,6 +84,20 @@ export function DocumentsHubTabs({ category, discipline, counts, onCategoryChang
           );
         })}
       </div>
+      {showParty && (
+        <div role="tablist" aria-label="Submitted by" className="chip-row">
+          <button type="button" role="tab" aria-selected={party === null} tabIndex={party === null ? 0 : -1} onClick={() => onPartyChange!(null)} className={pill(party === null)}>
+            All
+            {counts && <span className="tabular-nums text-ink-500">{counts.categories.SITE_DRAWING.total}</span>}
+          </button>
+          {(['main_contractor', 'subcontractor'] as const).map((p) => (
+            <button key={p} type="button" role="tab" aria-selected={party === p} tabIndex={party === p ? 0 : -1} onClick={() => onPartyChange!(p)} className={pill(party === p)}>
+              {PARTY_LABELS[p]}
+              {counts?.siteDrawingParties && <span className="tabular-nums text-ink-500">{counts.siteDrawingParties[p].total}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <div role="tablist" aria-label={`${DOCUMENT_CATEGORY_RULES[category].label} disciplines`} className="chip-row" onKeyDown={arrowNav}>
         <button
           type="button" role="tab" aria-selected={discipline === null} tabIndex={discipline === null ? 0 : -1}
