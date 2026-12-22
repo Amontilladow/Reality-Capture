@@ -238,6 +238,12 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
     // Dashboard KPIs stay drawing-only.
     const stats = await svc.getDashboardStats(companyId, projectId);
     expect(stats.total).toBe(def.total);
+    // Phase 2: each category tab gets its own KPIs, counted inside that category only.
+    const subStats = await svc.getDashboardStats(companyId, projectId, 'SUBCONTRACTOR_MATERIAL');
+    expect(subStats.total).toBe(counts.categories.SUBCONTRACTOR_MATERIAL.total);
+    expect(subStats.total).toBeGreaterThan(0);
+    const msStats = await svc.getDashboardStats(companyId, projectId, 'METHOD_STATEMENT');
+    expect(msStats.total).toBe(counts.categories.METHOD_STATEMENT.total);
   });
 
   it('number checks and renames stay inside the document identity scope', async () => {

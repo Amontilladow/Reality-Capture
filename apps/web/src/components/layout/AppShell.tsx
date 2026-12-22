@@ -139,7 +139,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   { id: 'overview', items: [{ to: '', label: 'Overview', icon: IconLayers, end: true, anim: aLayers }] },
   // Drawings, Site capture and Reports are one row each; the pages under
   // them are tabs at the top of the page (PageTabs; user test 19 Dec 2026).
-  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Drawings', icon: IconDrawingStack }] },
+  { id: 'drawings', items: [{ to: 'site-drawings', label: 'Projects Documents Hub', icon: IconDrawingStack }] },
   // Issues and Floor plans together, out of Quality (Moe, 19 Dec 2026):
   // issues are pinned on the floor plans, so they are one page with tabs.
   { id: 'issues', items: [{ to: 'issues', label: 'Issues', icon: IconFlag, alsoActive: ['drawings'] }] },
