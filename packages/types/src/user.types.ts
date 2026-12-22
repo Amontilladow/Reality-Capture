@@ -1106,15 +1106,23 @@ export interface UserPreferences {
   defaultProjectId?: string;
 }
 
+/**
+ * One person in GET /projects/:id/members or /assignable-members. `role` is
+ * the project role, or for an assignable person with no membership row their
+ * company role (so it is a plain string).
+ */
 export interface ProjectMember {
-  id: string;
-  projectId: string;
   userId: string;
-  companyId: string;
-  role: ProjectRole;
-  invitedBy?: string;
-  joinedAt: string;
-  user?: Pick<User, 'id' | 'firstName' | 'lastName' | 'fullName' | 'email' | 'avatarUrl' | 'companyRole'>;
+  role: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  /** The person's company-wide position. */
+  companyRole?: string;
+  avatarUrl?: string | null;
+  /** Present on /members rows (the project_members row), not on /assignable-members. */
+  id?: string;
+  joinedAt?: string;
 }
 
 // ── AUTH TYPES ────────────────────────────────────────────────────────────────

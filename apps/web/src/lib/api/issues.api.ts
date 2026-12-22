@@ -11,6 +11,8 @@ export interface IssueFilters {
   priority?: string;
   issueType?: string;
   assignedTo?: string;
+  buildingId?: string;
+  levelId?: string;
   discipline?: string;
   dateFrom?: string;
   dateTo?: string;

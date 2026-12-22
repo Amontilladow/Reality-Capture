@@ -1,68 +1,17 @@
 import { apiGet, apiPatch, apiDelete, apiPost, apiDownloadPost } from './client';
-import type { RiskMatrixLevel, RiskDriver, RiskLevel, RiskConfidenceLevel, RiskTrend, RiskStatus } from '@engineeringos/types';
+import type {
+  Risk, RiskChain, RiskGraphNode, RiskGraphEdge, RiskSnapshot, RiskAssessmentHistoryEntry, RiskMatrixLevel, RiskLevel,
+  RiskDriver, RiskStatus,
+} from '@engineeringos/types';
+// The risk records themselves are the shared contract in packages/types
+// (the API sends whole rows); this file only adds the shapes of its own
+// summary and roll-up reads.
 export {
   RISK_DRIVERS, RISK_DRIVER_LABELS,
+  type Risk, type RiskChain, type RiskChainStep, type RiskGraphNode, type RiskGraphEdge, type RiskSnapshot,
+  type RiskAssessmentHistoryEntry,
   type RiskMatrixLevel, type RiskDriver, type RiskLevel, type RiskConfidenceLevel, type RiskTrend, type RiskStatus,
 } from '@engineeringos/types';
-
-export interface Risk {
-  id: string;
-  companyId: string;
-  projectId: string;
-  rootNodeId: string;
-  title: string;
-  category: string;
-  discipline?: string;
-  locationNodeId?: string;
-  locationLabel?: string;
-  automatedScore: number;
-  automatedLevel: RiskLevel;
-  overrideScore?: number;
-  overrideLevel?: RiskLevel;
-  overrideBy?: string;
-  overrideAt?: string;
-  overrideReason?: string;
-  score: number;
-  level: RiskLevel;
-  probability: number;
-  impact: number;
-  exposure: number;
-  dependency: number;
-  urgency: number;
-  recurrence: number;
-  confidenceLevel: RiskConfidenceLevel;
-  confidenceReason?: string;
-  // Risk Matrix (Probability x Impact, 1-25): a separate scoring system
-  // from automatedScore/score/level above; see risk.service.ts's comment.
-  humanProbability?: number;
-  humanImpact?: number;
-  humanScore?: number;
-  humanLevel?: RiskMatrixLevel;
-  primaryDriver?: RiskDriver;
-  secondaryDriver?: RiskDriver;
-  humanAssessedBy?: string;
-  humanAssessedAt?: string;
-  aiScore?: number;
-  aiLevel?: RiskMatrixLevel;
-  aiConfidence?: number;
-  finalScore?: number;
-  finalLevel?: RiskMatrixLevel;
-  matrixOverrideBy?: string;
-  matrixOverrideAt?: string;
-  matrixOverrideReason?: string;
-  trend: RiskTrend;
-  status: RiskStatus;
-  ownerId?: string;
-  dueDate?: string;
-  explanation?: string;
-  recommendedAction?: string;
-  firstDetectedAt: string;
-  lastCalculatedAt: string;
-  resolvedAt?: string;
-  closedAt?: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface RiskExecutiveSummary {
   overallScore: number;
@@ -126,39 +75,7 @@ export interface RiskDataAvailability {
   procurementData: string;
 }
 
-export interface RiskChainStep {
-  nodeId: string;
-  nodeType?: string;
-  label?: string;
-  relationshipFromPrevious: string | null;
-  confidence: number | null;
-  source: string | null;
-}
 
-export interface RiskChain {
-  riskId: string;
-  steps: RiskChainStep[];
-}
-
-export interface RiskGraphNode {
-  id: string;
-  nodeType: string;
-  label: string;
-  discipline?: string;
-  status?: string;
-  priority?: string;
-  dueDate?: string;
-  risk?: { rootNodeId: string; score: number; level: RiskLevel; status: RiskStatus } | null;
-}
-
-export interface RiskGraphEdge {
-  id: string;
-  fromNodeId: string;
-  toNodeId: string;
-  relationshipType: string;
-  source: string;
-  confidence: number;
-}
 
 export interface RiskGraphNodeDetail {
   node: RiskGraphNode;
@@ -177,14 +94,6 @@ export interface RiskEvidenceItem {
   nodeId: string;
   role: string;
   node?: RiskGraphNode;
-}
-
-export interface RiskSnapshot {
-  id: string;
-  score: number;
-  level: RiskLevel;
-  probability: number; impact: number; exposure: number; dependency: number; urgency: number; recurrence: number;
-  snapshotAt: string;
 }
 
 const base = (projectId: string) => `/projects/${projectId}/risk`;
@@ -223,21 +132,6 @@ export const getRiskChain = (projectId: string, riskId: string) => apiGet<RiskCh
 export const getRiskEvidence = (projectId: string, riskId: string) => apiGet<RiskEvidenceItem[]>(`${base(projectId)}/${riskId}/evidence`);
 export const getRiskHistory = (projectId: string, riskId: string) => apiGet<RiskSnapshot[]>(`${base(projectId)}/${riskId}/history`);
 
-export interface RiskAssessmentHistoryEntry {
-  id: string;
-  assessmentType: 'HUMAN' | 'AI' | 'OVERRIDE';
-  probability?: number;
-  impact?: number;
-  score?: number;
-  level?: RiskMatrixLevel;
-  primaryDriver?: RiskDriver;
-  secondaryDriver?: RiskDriver;
-  confidence?: number;
-  reason?: string;
-  performedBy?: string;
-  performedByName?: string;
-  performedAt: string;
-}
 export const getRiskAssessmentHistory = (projectId: string, riskId: string) =>
   apiGet<RiskAssessmentHistoryEntry[]>(`${base(projectId)}/${riskId}/assessment-history`);
 

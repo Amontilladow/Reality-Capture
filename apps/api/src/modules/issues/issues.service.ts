@@ -28,6 +28,7 @@ import { ProjectAccessService } from '../../common/authorization/project-access.
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { errorMessage } from '../../common/exceptions/error-message';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
@@ -215,49 +216,28 @@ export class IssuesService {
   }
 
   // ── List ──────────────────────────────────────────────────────────────────
-  // Owner's org-category RBAC sprint, "critical" subcontractor isolation:
-  // one subcontractor account must never read another's issues, even on the
-  // same project (the matrix's "Subcontractor: C,V; own company's issues
-  // only"). Same pattern as RfisService's own isViewerSubcontractor();
-  // kept as a private duplicate here rather than a shared util, matching
-  // how ownership checks are already scoped per-module in this codebase
-  // (e.g. SubcontractorRfiAccessService is RFI-specific, not generic).
-  private async isViewerSubcontractor(companyId: string, projectId: string, viewerId: string | undefined): Promise<boolean> {
-    if (!viewerId) return false;
-    const [membership] = await this.db.withTenant(companyId, sql => sql`
-      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${viewerId}
-    `);
-    return membership?.role === 'subcontractor';
-  }
-
+  // Subcontractor isolation (owner's org-category RBAC sprint): a
+  // subcontractor member only ever sees the issues they raised.
   async findAll(companyId: string, projectId: string, query: PaginationQuery & {
     status?: string; priority?: string; issueType?: string;
     assignedTo?: string; locationId?: string; elementId?: string;
+    buildingId?: string; levelId?: string;
     discipline?: string; dateFrom?: string; dateTo?: string;
-    overdue?: boolean; myIssues?: boolean; openOnly?: boolean; userId?: string;
-  }) {
+    overdue?: boolean; myIssues?: boolean; openOnly?: boolean;
+  }, viewerId?: string) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
-    const isolateToViewer = await this.isViewerSubcontractor(companyId, projectId, query.userId);
+    const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
-    // F4: `overdue`/`myIssues` arrive over the wire as the query-string
-    // STRING "true"/"false"; `@Query()` here has no decorated DTO class
-    // for the global ValidationPipe's transform step to coerce against, so
-    // `query.overdue` is never actually converted to a real boolean before
-    // this point. That alone would just be a silent no-op (a truthy string
-    // interpolated into `NOT ${...}` below), but it's worse than that:
-    // confirmed by direct reproduction against postgres.js, a JS *string*
-    // bound as a parameter and cast with `::boolean` in SQL comes back
-    // `false` for every input ('true', 'false', 'hello', 't' all cast to
-    // `false`): a real serialization bug, not just a missing cast. A
-    // real JS *boolean* bound the same way behaves correctly. Coercing
-    // here, before the value ever reaches the SQL template, is the fix.
-    const overdue = query.overdue === true || (query.overdue as unknown) === 'true';
-    const myIssues = query.myIssues === true || (query.myIssues as unknown) === 'true';
-    // openOnly: the Issues list's default "Open" view, so resolved, closed
-    // and void issues stop crowding it (user test 19 Dec 2026).
-    const openOnly = query.openOnly === true || (query.openOnly as unknown) === 'true';
+    // The flags reach here as real booleans: the controller reads them with
+    // @ListQuery('overdue', 'myIssues', 'openOnly'). That matters, because a
+    // JS string bound with `::boolean` in postgres.js comes back false for
+    // every input. `=== true` keeps any other caller from reintroducing it.
+    // openOnly is the Issues list's default "Open" view (user test 19 Dec 2026).
+    const overdue = query.overdue === true;
+    const myIssues = query.myIssues === true;
+    const openOnly = query.openOnly === true;
 
     const rows = await this.db.withTenant(companyId, sql => sql<IssueListItem[]>`
       SELECT
@@ -283,16 +263,18 @@ export class IssuesService {
         AND (${query.discipline ?? null}::text IS NULL OR i.discipline = ${query.discipline ?? null})
         AND (${query.assignedTo ?? null}::uuid IS NULL OR i.assigned_to = ${query.assignedTo ?? null}::uuid)
         AND (${query.locationId ?? null}::uuid IS NULL OR i.location_id = ${query.locationId ?? null}::uuid)
+        AND (${query.buildingId ?? null}::uuid IS NULL OR i.building_id = ${query.buildingId ?? null}::uuid)
+        AND (${query.levelId ?? null}::uuid IS NULL OR i.level_id = ${query.levelId ?? null}::uuid)
         AND (${query.elementId ?? null}::uuid IS NULL OR i.element_id = ${query.elementId ?? null}::uuid)
         AND (${query.dateFrom ?? null}::timestamptz IS NULL OR i.created_at >= ${query.dateFrom ?? null}::timestamptz)
         AND (${query.dateTo ?? null}::timestamptz IS NULL OR i.created_at <= ${query.dateTo ?? null}::timestamptz)
         AND (NOT ${overdue} OR ((CASE WHEN i.deadline = date_trunc('day', i.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved','closed','void')))
-        AND (NOT ${myIssues} OR i.assigned_to = ${query.userId ?? null}::uuid)
+        AND (NOT ${myIssues} OR i.assigned_to = ${viewerId ?? null}::uuid)
         AND (NOT ${openOnly} OR i.status NOT IN ('resolved','closed','void'))
         AND (${query.search ?? null}::text IS NULL OR
           to_tsvector('english', i.title || ' ' || coalesce(i.description,''))
           @@ plainto_tsquery('english', ${query.search ?? null}))
-        AND (${isolateToViewer} = false OR i.created_by = ${query.userId ?? null}::uuid)
+        AND (${isolateToViewer} = false OR i.created_by = ${viewerId ?? null}::uuid)
       ORDER BY
         CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
         i.created_at DESC
@@ -304,7 +286,7 @@ export class IssuesService {
 
   // ── Find one ──────────────────────────────────────────────────────────────
   // viewerId is optional and only matters for subcontractor isolation (see
-  // isViewerSubcontractor() above): every internal caller (update/close/
+  // isProjectSubcontractor()): every internal caller (update/close/
   // delete/forward/...) omits it and is completely unaffected; only the
   // controller's own GET :id route passes it.
   async findOne(companyId: string, projectId: string, issueId: string, viewerId?: string) {
@@ -331,7 +313,7 @@ export class IssuesService {
     // Subcontractor nothing beyond "own company's issues only"; so a
     // subcontractor viewer is isolated from EVERY issue they didn't create
     // themselves, not just other subcontractors'.
-    if (issue.createdBy !== viewerId && await this.isViewerSubcontractor(companyId, projectId, viewerId)) {
+    if (issue.createdBy !== viewerId && await isProjectSubcontractor(this.db, companyId, projectId, viewerId)) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
     if (issue.screenshotStorageKey) {

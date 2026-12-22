@@ -100,10 +100,10 @@ describe('AiToolsService — subcontractor isolation is actually passed through'
     expect(issues.findOne).toHaveBeenCalledWith('company-1', 'project-1', 'issue-1', 'user-1');
   });
 
-  it("getOpenIssues passes ctx.userId as query.userId -- IssuesService.findAll's isolation check reads it from the query object, not a trailing param", async () => {
+  it('getOpenIssues passes ctx.userId as the viewer to IssuesService.findAll', async () => {
     const { tools, issues } = makeTools();
     await tools.getOpenIssues(ctx);
-    expect(issues.findAll).toHaveBeenCalledWith('company-1', 'project-1', expect.objectContaining({ userId: 'user-1' }));
+    expect(issues.findAll).toHaveBeenCalledWith('company-1', 'project-1', expect.any(Object), 'user-1');
   });
 
   it('getOpenSubmittals passes ctx.userId as the viewer to SubmittalsService.findAll', async () => {

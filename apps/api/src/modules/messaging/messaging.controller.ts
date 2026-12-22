@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MessagingService } from './messaging.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -8,6 +8,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('messages')
 @ApiBearerAuth()
@@ -20,14 +21,14 @@ export class MessagingController {
   // param route shadow them.
   @Get('inbox')
   @ApiOperation({ summary: 'List threads where the current user is a recipient (one row per thread)' })
-  async inbox(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
+  async inbox(@CurrentUser() u: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.svc.getInbox(u.companyId, u.id, query);
     return paginatedResponse(result);
   }
 
   @Get('sent')
   @ApiOperation({ summary: 'List threads the current user started (one row per thread)' })
-  async sent(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
+  async sent(@CurrentUser() u: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.svc.getSent(u.companyId, u.id, query);
     return paginatedResponse(result);
   }

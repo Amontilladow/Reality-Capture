@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Post, Delete, Param, Query, Body, Headers, HttpCode } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Delete, Param, Body, Headers, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { NotificationsService, type NotificationCategory } from './notifications.service';
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
@@ -13,6 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('notifications')
 @ApiBearerAuth()
@@ -27,7 +28,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'List the current user\u2019s notifications (poll this endpoint)' })
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
-    @Query() query: PaginationQuery & { unreadOnly?: boolean; category?: string; search?: string },
+    @ListQuery('unreadOnly') query: PaginationQuery & { unreadOnly?: boolean; category?: string; search?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, u.id, query);
     return paginatedResponse(result);
@@ -167,7 +168,7 @@ export class NotificationsController {
   @Get('admin/email-deliveries')
   @Roles('company_admin')
   @ApiOperation({ summary: 'Admin: list this company’s email notification delivery log' })
-  async listEmailDeliveries(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
+  async listEmailDeliveries(@CurrentUser() u: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.svc.listEmailDeliveries(u.companyId, query);
     return paginatedResponse(result);
   }
@@ -175,7 +176,7 @@ export class NotificationsController {
   @Get('admin/whatsapp-deliveries')
   @Roles('company_admin')
   @ApiOperation({ summary: 'Admin: list this company’s WhatsApp notification delivery log' })
-  async listWhatsAppDeliveries(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
+  async listWhatsAppDeliveries(@CurrentUser() u: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.svc.listWhatsAppDeliveries(u.companyId, query);
     return paginatedResponse(result);
   }

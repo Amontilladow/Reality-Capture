@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, Res, StreamableFile, BadRequestException,
+  Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus, Res, StreamableFile, BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -24,6 +24,7 @@ import { IssueAttachmentUploadUrlDto } from './dto/issue-attachment-upload-url.d
 import { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 
@@ -56,9 +57,12 @@ export class IssuesController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { status?: string; priority?: string; overdue?: boolean; myIssues?: boolean; openOnly?: boolean },
+    @ListQuery('overdue', 'myIssues', 'openOnly') query: PaginationQuery & {
+      status?: string; priority?: string; buildingId?: string; levelId?: string;
+      overdue?: boolean; myIssues?: boolean; openOnly?: boolean;
+    },
   ) {
-    const result = await this.svc.findAll(u.companyId, pid, { ...query, userId: u.id });
+    const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return paginatedResponse(result);
   }
 
@@ -117,7 +121,7 @@ export class IssuesController {
   // ── Reminders (ticket 2b) ────────────────────────────────────────────────
   @Get('reminders')
   @ApiOperation({ summary: 'List sent reminders, most recent first' })
-  async listReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query() query: PaginationQuery) {
+  async listReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @ListQuery() query: PaginationQuery) {
     const result = await this.svc.listReminders(u.companyId, pid, query);
     return paginatedResponse(result);
   }

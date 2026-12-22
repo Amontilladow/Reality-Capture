@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus,
+  Controller, Get, Post, Put, Patch, Delete, Body, Param, HttpCode, HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
@@ -20,6 +20,7 @@ import { RequireProjectPermission } from '../../common/decorators/require-projec
 import type { AuthenticatedUser, PaginationQuery, ProjectPermission } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('projects')
 @ApiBearerAuth()
@@ -29,7 +30,7 @@ export class ProjectsController {
 
   @Get()
   @ApiOperation({ summary: 'List all projects for the company' })
-  async findAll(@CurrentUser() u: AuthenticatedUser, @Query() query: PaginationQuery) {
+  async findAll(@CurrentUser() u: AuthenticatedUser, @ListQuery() query: PaginationQuery) {
     const result = await this.projects.findAll(u.companyId, query, { userId: u.id, companyRole: u.companyRole });
     return paginatedResponse(result);
   }
