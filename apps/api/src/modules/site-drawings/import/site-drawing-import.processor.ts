@@ -13,6 +13,7 @@ import { extractPdfEntriesFromRar } from '../extraction/rar-extraction.util';
 import { isConfidentExtraction } from '../extraction/title-block-extractor';
 import { extractDrawingFields } from '../extraction/extract-drawing-fields';
 import { revisionFromFilename } from '../extraction/filename-revision';
+import { reconcileWithFilename } from '../extraction/filename-identity';
 import { rethrowAsDuplicateDrawingNumber } from '../drawing-number';
 import { resolveIncomingRevision, type ResolutionOutcome } from '../drawing-identity';
 import { errorMessage } from '../../../common/exceptions/error-message';
@@ -194,7 +195,12 @@ export class SiteDrawingImportProcessor {
       // (brief: "if existing infrastructure cannot support reliable
       // processing, report the limitation"; this file's own
       // extraction_status is that report, not a thrown error).
-      const { fields, pageCount, extractionFailed } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, entry.buffer, entry.filename);
+      const extracted = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, entry.buffer, entry.filename);
+      const { pageCount, extractionFailed } = extracted;
+      // A file named "<number>[<rev>].pdf" decides its own drawing number and revision; the title block is the
+      // cross-check, and a disagreement goes to review with the reason (22 Dec 2026).
+      const named = reconcileWithFilename(extracted.fields, entry.filename);
+      const fields = named.fields;
 
       // The file's own byte-for-byte identity, independent of anything
       // extraction found (or failed to find) -- see reconcile()'s own
@@ -206,7 +212,7 @@ export class SiteDrawingImportProcessor {
       // hint, never as a confirmed value (reconcile() sends the drawing to review when it is used).
       const revisionFromName = fields?.revisionNumber ? null : revisionFromFilename(entry.filename);
 
-      return await this.reconcile(companyId, projectId, batch, entry.filename, storageKey, entry.buffer.length, contentHash, fields, pageCount, { revisionFromName, extractionFailed: extractionFailed === true });
+      return await this.reconcile(companyId, projectId, batch, entry.filename, storageKey, entry.buffer.length, contentHash, fields, pageCount, { revisionFromName, extractionFailed: extractionFailed === true, filenameNote: named.reviewNote });
     } catch (err) {
       try {
         await this.storage.deleteIfExists(storageKey);
@@ -225,7 +231,7 @@ export class SiteDrawingImportProcessor {
   private async reconcile(
     companyId: string, projectId: string, batch: ImportBatchDbRow, filename: string, storageKey: string, fileSizeBytes: number,
     contentHash: string, fields: ExtractedDrawingFields | null, pageCount: number | null,
-    hints: { revisionFromName: string | null; extractionFailed: boolean } = { revisionFromName: null, extractionFailed: false },
+    hints: { revisionFromName: string | null; extractionFailed: boolean; filenameNote?: string | null } = { revisionFromName: null, extractionFailed: false },
   ): Promise<ReconcileOutcome> {
     const filenameWithoutExtension = filename.replace(/\.pdf$/i, '');
     const drawingNumber = fields?.drawingNumber ?? filenameWithoutExtension;
@@ -271,6 +277,10 @@ export class SiteDrawingImportProcessor {
     }
 
     const notes: string[] = [];
+    if (hints.filenameNote) {
+      baseExtractionStatus = 'NEEDS_REVIEW';
+      notes.push(hints.filenameNote);
+    }
     if (multiPageNote) notes.push(multiPageNote);
     if (hints.extractionFailed) {
       baseExtractionStatus = 'NEEDS_REVIEW';
