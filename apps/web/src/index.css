@@ -796,7 +796,7 @@
     background: linear-gradient(90deg, rgb(var(--rc-ink-100) / 0.14), transparent);
   }
   .nav-row {
-    @apply relative w-full flex items-center gap-2 h-10 px-2 rounded-lg text-sm text-left text-ink-300 transition-colors duration-150;
+    @apply relative w-full flex items-center gap-2 min-h-10 py-2 px-2 rounded-lg text-sm text-left text-ink-300 transition-colors duration-150;
   }
   .nav-row:hover {
     @apply text-ink-100;
@@ -812,16 +812,11 @@
   .nav-row:hover .nav-tile {
     @apply text-ink-100;
   }
-  /* The menu's accent for the current page: gold on wide screens, and on
-     phones the M4OS red of the website (Moe, 20 Dec 2026). The label stays
-     ink, so only the rule, wash, dot and icon carry the colour. */
+  /* The menu's accent for the current page: M4OS Red on every screen size
+     (Moe, 22 Dec 2026, reversing the 20 Dec gold-on-desktop split). The label
+     stays ink, so only the rule, wash, dot and icon carry the colour. */
   :root {
-    --rc-nav-accent: var(--rc-blueprint);
-  }
-  @media (max-width: 767px) {
-    :root {
-      --rc-nav-accent: var(--rc-signal);
-    }
+    --rc-nav-accent: var(--rc-signal);
   }
   /* A section holding the current page: bright label, accent icon. */
   .nav-row-current {
@@ -830,7 +825,7 @@
   .nav-row-current .nav-tile {
     color: rgb(var(--rc-nav-accent));
   }
-  /* The current page: a gold rule on the left edge over a faint gold wash. */
+  /* The current page: a red rule on the left edge over a faint red wash. */
   .nav-pill-active {
     @apply text-ink-100 font-semibold;
     background: linear-gradient(90deg, rgb(var(--rc-nav-accent) / 0.16), rgb(var(--rc-nav-accent) / 0.02));
