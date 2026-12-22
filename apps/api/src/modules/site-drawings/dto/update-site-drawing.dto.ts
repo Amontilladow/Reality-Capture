@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 // Manual correction of an already-registered drawing's identity fields --
 // the gap ResolveReviewDto's own flow doesn't cover: a mistake discovered
@@ -11,6 +11,10 @@ import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 // site_drawings itself, and a superseded revision's own number is edited
 // through its own history entry, not through this route.
 export class UpdateSiteDrawingDto {
+  // Site Drawings only: who submitted it. Main Contractor clears the stored value (nothing stored = Main Contractor).
+  @IsOptional() @IsIn(['main_contractor', 'subcontractor'])
+  submissionType?: 'main_contractor' | 'subcontractor';
+
   @IsOptional() @IsString() @IsNotEmpty()
   drawingNumber?: string;
 

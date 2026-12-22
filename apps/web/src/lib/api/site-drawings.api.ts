@@ -50,6 +50,8 @@ export interface SiteDrawingFilters {
   documentCategory?: DocumentCategory;
   disciplineTab?: DisciplineTab;
   contractorId?: string;
+  // Site Drawings only: Main Contractor (includes drawings with no party stored) or Subcontractor.
+  party?: ContractorPartyType;
   page?: number;
   perPage?: number;
 }
@@ -209,6 +211,8 @@ export interface UpdateSiteDrawingInput {
   buildingOrZone?: string;
   floorOrLevel?: string;
   responsibleSubcontractor?: string;
+  // Site Drawings only.
+  submissionType?: ContractorPartyType;
 }
 // Projects Documents Hub: files a document (outside Site Drawings) under another contractor on the same project.
 // The id, revisions, history, share links and QR codes stay as they are; refused if the new contractor already

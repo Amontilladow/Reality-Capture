@@ -136,4 +136,11 @@ export interface ProjectContractor {
 export interface DocumentHubCounts {
   // Document counts per category and discipline tab for the selected project (tab badges).
   categories: Record<DocumentCategory, { total: number; disciplines: Partial<Record<DisciplineTab, number>> }>;
+  // Site Drawings split by who submitted them (22 Dec 2026). A drawing with no party stored counts as Main Contractor.
+  siteDrawingParties?: Record<ContractorPartyType, { total: number; disciplines: Partial<Record<DisciplineTab, number>> }>;
+}
+
+/** The party a Site Drawing belongs to: only 'subcontractor' is stored; nothing stored (including imports) = main contractor. */
+export function siteDrawingPartyOf(stored: string | null | undefined): ContractorPartyType {
+  return stored === 'subcontractor' ? 'subcontractor' : 'main_contractor';
 }

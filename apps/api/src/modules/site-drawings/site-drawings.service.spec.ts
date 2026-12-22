@@ -1,3 +1,4 @@
+import { resolveDocumentScope } from './document-scope';
 import { NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
 import type { DatabaseService } from '../../database/database.service';
@@ -852,6 +853,29 @@ describe('SiteDrawingsService', () => {
   });
 
   // 22 Dec 2026: Word, Excel and PowerPoint files for every category except Site Drawings.
+  describe('Site Drawings by party (Main Contractor / Subcontractor)', () => {
+    const scope = (svc: unknown, dto: Record<string, unknown>) => resolveDocumentScope({ withTenant: async () => [] } as never, companyId, projectId, dto);
+
+    it('Main Contractor stores nothing and Subcontractor stores subcontractor; no contractor is ever taken', async () => {
+      const { svc } = makeService([]);
+      expect((await scope(svc, { documentCategory: 'SITE_DRAWING' })).submissionType).toBeNull();
+      expect((await scope(svc, { documentCategory: 'SITE_DRAWING', submissionType: 'main_contractor' })).submissionType).toBeNull();
+      const sub = await scope(svc, { documentCategory: 'SITE_DRAWING', submissionType: 'subcontractor' });
+      expect(sub.submissionType).toBe('subcontractor');
+      expect(sub.contractorId).toBeNull();
+      await expect(scope(svc, { documentCategory: 'SITE_DRAWING', contractorId: 'c1' })).rejects.toThrow(BadRequestException);
+    });
+
+    it('a drawing with nothing stored (every existing and imported drawing) is listed under Main Contractor, not Subcontractor', async () => {
+      const { svc } = makeService([]);
+      const sql = (async () => [{ id: 'a', submissionType: null }, { id: 'b', submissionType: 'subcontractor' }]) as never;
+      const groups = [{ representative: { id: 'a' } }, { representative: { id: 'b' } }];
+      const filter = (party: string) => (svc as unknown as { filterByParty: (...a: unknown[]) => Promise<typeof groups> }).filterByParty(sql, projectId, { party }, groups);
+      expect((await filter('main_contractor')).map((g) => g.representative.id)).toEqual(['a']);
+      expect((await filter('subcontractor')).map((g) => g.representative.id)).toEqual(['b']);
+    });
+  });
+
   describe('file types by document category', () => {
     it('Site Drawings accept PDF only', async () => {
       const { svc } = makeService([single([{ id: projectId }])]);

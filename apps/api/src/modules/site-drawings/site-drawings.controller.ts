@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { AuthenticatedUser, PaginationQuery, SiteDrawingWorkflowStatus, DocumentCategory, DisciplineTab } from '@engineeringos/types';
+import type { AuthenticatedUser, PaginationQuery, SiteDrawingWorkflowStatus, DocumentCategory, DisciplineTab, ContractorPartyType } from '@engineeringos/types';
 import { canDeleteDrawingByRole, canEditDrawingDetailsByRole, canDownloadDrawingPdfByRole } from '@engineeringos/types';
 import { OrgCategoryPermissionService } from '../../common/authorization/org-category-permission.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -107,14 +107,14 @@ export class SiteDrawingsController {
     @ListQuery() q: PaginationQuery & {
       discipline?: string; buildingOrZone?: string; floorOrLevel?: string;
       responsibleSubcontractor?: string; workflowStatus?: SiteDrawingWorkflowStatus;
-      documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab; contractorId?: string;
+      documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab; contractorId?: string; party?: ContractorPartyType;
     },
   ) {
     // documentCategory omitted = Site Drawings (every existing client); validated by the service.
     const result = await this.svc.listDrawings(u.companyId, pid, {
       search: q.search, discipline: q.discipline, buildingOrZone: q.buildingOrZone, floorOrLevel: q.floorOrLevel,
       responsibleSubcontractor: q.responsibleSubcontractor, workflowStatus: q.workflowStatus,
-      documentCategory: q.documentCategory, disciplineTab: q.disciplineTab, contractorId: q.contractorId,
+      documentCategory: q.documentCategory, disciplineTab: q.disciplineTab, contractorId: q.contractorId, party: q.party,
       page: q.page, perPage: q.perPage,
     });
     return { data: result.data, meta: { total: result.total }, error: null };
@@ -169,12 +169,12 @@ export class SiteDrawingsController {
     @Query('buildingOrZone') buildingOrZone?: string, @Query('floorOrLevel') floorOrLevel?: string,
     @Query('responsibleSubcontractor') responsibleSubcontractor?: string,
     @Query('workflowStatus') workflowStatus?: string,
-    @Query('documentCategory') documentCategory?: string, @Query('disciplineTab') disciplineTab?: string, @Query('contractorId') contractorId?: string,
+    @Query('documentCategory') documentCategory?: string, @Query('disciplineTab') disciplineTab?: string, @Query('contractorId') contractorId?: string, @Query('party') party?: string,
   ) {
     const { buffer, filename } = await this.svc.exportRegister(u.companyId, pid, {
       search, discipline, buildingOrZone, floorOrLevel, responsibleSubcontractor,
       workflowStatus: workflowStatus as SiteDrawingWorkflowStatus | undefined,
-      documentCategory: documentCategory as DocumentCategory | undefined, disciplineTab: disciplineTab as DisciplineTab | undefined, contractorId,
+      documentCategory: documentCategory as DocumentCategory | undefined, disciplineTab: disciplineTab as DisciplineTab | undefined, contractorId, party: party as ContractorPartyType | undefined,
     });
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

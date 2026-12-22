@@ -1,13 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import {
-  DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, disciplineTabFor, isDocumentCategory,
+  DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, CONTRACTOR_PARTY_TYPES, disciplineTabFor, isDocumentCategory,
   type ContractorPartyType, type DocumentCategory,
 } from '@engineeringos/types';
 import type { DatabaseService } from '../../database/database.service';
 import { SITE_DRAWING_SCOPE, type DocumentIdentityScope } from './drawing-number';
 
 // Projects Documents Hub: one check of a document's category, contractor, submission type and discipline, used by
-// the single upload, the ZIP import and the contractor move. Site Drawings take none of these (no query is made).
+// the single upload, the ZIP import and the contractor move. Site Drawings take no contractor (no query is made); they may carry a party (Main Contractor / Subcontractor).
 // The database enforces the same rules again (migration 131); this gives the person a clear message first.
 export interface DocumentScope extends DocumentIdentityScope {
   documentCategory: DocumentCategory;
@@ -22,8 +22,11 @@ db: Pick<DatabaseService, 'withTenant'>, companyId: string, projectId: string,
   const category = dto.documentCategory ?? 'SITE_DRAWING';
   if (!isDocumentCategory(category)) throw new BadRequestException(`Unknown document category "${category}".`);
   if (category === 'SITE_DRAWING') {
-    if (dto.contractorId || dto.submissionType) throw new BadRequestException('Site Drawings do not take a contractor or a submission type.');
-    return { ...SITE_DRAWING_SCOPE, submissionType: null };
+    if (dto.contractorId) throw new BadRequestException('Site Drawings do not take a contractor.');
+    if (dto.submissionType && !CONTRACTOR_PARTY_TYPES.includes(dto.submissionType as ContractorPartyType)) throw new BadRequestException('Choose Main Contractor or Subcontractor.');
+    // A Site Drawing may be filed under Main Contractor or Subcontractor. Only Subcontractor is stored; nothing
+    // stored means Main Contractor (migration 133), so existing and imported drawings need no change.
+    return { ...SITE_DRAWING_SCOPE, submissionType: dto.submissionType === 'subcontractor' ? 'subcontractor' : null };
   }
   const rule = DOCUMENT_CATEGORY_RULES[category];
   if (!dto.contractorId) throw new BadRequestException(`Choose the contractor that submitted this document. ${rule.label} are identified by contractor and number.`);

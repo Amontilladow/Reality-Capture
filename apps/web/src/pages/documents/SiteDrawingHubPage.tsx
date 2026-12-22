@@ -19,7 +19,7 @@ import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
   revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkDownloadSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
   getDocumentHubCounts, getSiteDrawing, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS,
-  type SiteDrawingFilters, type SiteDrawingWorkflowStatus, type SiteDrawingWithCurrentRevision, type DocumentCategory, type DisciplineTab,
+  type SiteDrawingFilters, type SiteDrawingWorkflowStatus, type SiteDrawingWithCurrentRevision, type DocumentCategory, type DisciplineTab, type ContractorPartyType,
 } from '../../lib/api/site-drawings.api';
 import { listProjectContractors } from '../../lib/api/project-contractors.api';
 import { DocumentsHubTabs, documentsHubDisciplines } from '../../components/site-drawings/DocumentsHubTabs';
@@ -70,6 +70,9 @@ export default function SiteDrawingHubPage() {
   const [newParams, setSearchParams] = useSearchParams();
   const category = readCategory(newParams.get('category'));
   const rawDiscipline = readDiscipline(newParams.get('discipline'));
+  // Site Drawings: Main Contractor / Subcontractor row above the disciplines (URL keeps the choice; none = All).
+  const partyParam = newParams.get('party');
+  const party: ContractorPartyType | null = partyParam === 'main_contractor' || partyParam === 'subcontractor' ? partyParam : null;
   const isDrawings = category === 'SITE_DRAWING';
   const rule = DOCUMENT_CATEGORY_RULES[category];
   const noun = isDrawings ? { one: 'drawing', many: 'drawings', Many: 'Drawings' } : { one: 'document', many: 'documents', Many: 'Documents' };
@@ -104,13 +107,21 @@ export default function SiteDrawingHubPage() {
     const t = setTimeout(() => setFilters((f) => ({ ...f, search: searchInput })), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [filters, category, rawDiscipline]);
+  useEffect(() => { setPage(1); }, [filters, category, rawDiscipline, party]);
+  function changeParty(p: ContractorPartyType | null) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (p) next.set('party', p); else next.delete('party');
+      return next;
+    }, { replace: true });
+  }
 
   function openTab(nextCategory: DocumentCategory, nextDiscipline: DisciplineTab | null) {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (nextCategory === 'SITE_DRAWING') next.delete('category'); else next.set('category', nextCategory);
       if (nextDiscipline) next.set('discipline', nextDiscipline); else next.delete('discipline');
+      if (nextCategory !== category) next.delete('party');
       next.delete('new');
       return next;
     }, { replace: true });
@@ -154,6 +165,7 @@ export default function SiteDrawingHubPage() {
   const listFilters: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
     ...filters, contractorId: filters.contractorId || undefined,
     ...(isDrawings ? {} : { documentCategory: category }), ...(disciplineTab ? { disciplineTab } : {}),
+    ...(isDrawings && party ? { party } : {}),
   };
   const listQuery = useQuery({
     queryKey: ['site-drawings', projectId, listFilters, page],
@@ -345,6 +357,8 @@ export default function SiteDrawingHubPage() {
           category={category}
           discipline={disciplineTab}
           counts={hubCountsQuery.data}
+          party={party}
+          onPartyChange={changeParty}
           onCategoryChange={(c) => openTab(c, null)}
           onDisciplineChange={(d) => openTab(category, d)}
         />
@@ -525,7 +539,7 @@ export default function SiteDrawingHubPage() {
         )}
       </div>
 
-      {registerOpen && <RegisterSiteDrawingModal open onClose={() => setRegisterOpen(false)} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} />}
+      {registerOpen && <RegisterSiteDrawingModal open onClose={() => setRegisterOpen(false)} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
       {importOpen && (
         <ImportDrawingsModal
           open
