@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import type { Actor } from '@engineeringos/types';
+import { DOCUMENT_CATEGORY_RULES, type Actor, type DocumentCategory } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
@@ -24,7 +24,10 @@ export interface QrLinkInfo {
   expiresAt: string | null;
   title: string;
   fileName: string;
-  // Drawings
+  // Drawings and the other Projects Documents Hub categories (all site_drawing entities)
+  documentCategory?: DocumentCategory;
+  categoryLabel?: string;
+  contractorName?: string | null;
   drawingNumber?: string;
   revision?: string;
   scannedRevision?: string | null;
@@ -174,6 +177,9 @@ export class QrLinksService {
       const { drawing, rev } = await this.currentRevisionOf(link);
       return {
         ...base, title: drawing.drawingTitle, fileName: this.drawingFileName(drawing.drawingNumber, rev.revisionNumber),
+        documentCategory: drawing.documentCategory ?? 'SITE_DRAWING',
+        categoryLabel: DOCUMENT_CATEGORY_RULES[drawing.documentCategory ?? 'SITE_DRAWING']?.label ?? 'Site Drawings',
+        contractorName: drawing.contractorName ?? null,
         drawingNumber: drawing.drawingNumber, revision: rev.revisionNumber, scannedRevision: await this.pinnedRevisionLabel(link),
         outOfDate: Boolean(link.revisionId && link.revisionId !== rev.id), statusLabel: STATUS_LABELS[rev.workflowStatus] ?? 'Code UR: Under review',
         issueDate: rev.issueDate ?? null,
@@ -220,12 +226,12 @@ export class QrLinksService {
         if (!res.ok) throw new Error(`source responded ${res.status}`);
         original = Buffer.from(await res.arrayBuffer());
       }
-      const stamped = await buildStatusStampedCopy(original, stampForRevision({ workflowStatus: rev.workflowStatus, isSuperseded: false, documentClassification: rev.documentClassification }));
+      const stamped = await buildStatusStampedCopy(original, stampForRevision({ workflowStatus: rev.workflowStatus, isSuperseded: false, documentClassification: rev.documentClassification }, drawing.documentCategory));
       return { kind: 'bytes', fileName: this.drawingFileName(drawing.drawingNumber, rev.revisionNumber), contentType: 'application/pdf', bytes: stamped };
     } catch (err) {
       this.logger.warn(`Stamped copy for link ${link.id} failed: ${err instanceof Error ? err.message : err}`);
       // Fail closed: never hand out the unstamped original through a link.
-      throw new ServiceUnavailableException('The stamped copy of this drawing could not be prepared. Try again in a moment.');
+      throw new ServiceUnavailableException(`The stamped copy of this ${drawing.documentCategory && drawing.documentCategory !== 'SITE_DRAWING' ? 'document' : 'drawing'} could not be prepared. Try again in a moment.`);
     }
   }
 

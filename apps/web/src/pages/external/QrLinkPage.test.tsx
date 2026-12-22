@@ -63,6 +63,20 @@ describe('QrLinkPage', () => {
     expect(document.title).toMatch(/GF Slab Layout/);
   });
 
+  it('shows a Projects Documents Hub document with its category, number and contractor', async () => {
+    vi.mocked(qrApi.openQrLink).mockResolvedValue({ requiresLogin: false, info: {
+      ...drawing, title: 'Excavation method', drawingNumber: 'MS-01', documentCategory: 'METHOD_STATEMENT', categoryLabel: 'Method Statements',
+      contractorName: 'M4 MEP', statusLabel: 'Code A: Approved',
+    } } as never);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Excavation method' })).toBeInTheDocument();
+    expect(screen.getByText('Method Statements')).toBeInTheDocument();
+    expect(screen.getByText('Document number')).toBeInTheDocument();
+    expect(screen.getByText('M4 MEP')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('when the document was at revision B');
+    expect(screen.queryByText('Drawing')).toBeNull();
+  });
+
   it('shows a library document with its version and no drawing stamp note', async () => {
     vi.mocked(qrApi.openQrLink).mockResolvedValue({ requiresLogin: false, info: { kind: 'library_document', title: 'Spec', version: '3' } } as never);
     renderPage();

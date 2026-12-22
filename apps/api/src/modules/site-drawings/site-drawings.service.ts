@@ -13,7 +13,7 @@ import type {
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
-import { siteDrawingOverlay, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
+import { siteDrawingOverlay, supersededWatermarkLine, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
 import {
   DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, disciplineTabFor, isDocumentCategory,
   type DocumentCategory, type DisciplineTab, type ContractorPartyType, type DocumentHubCounts,
@@ -469,19 +469,26 @@ export class SiteDrawingsService {
       lastVerifiedAt: row.lastVerifiedAt ?? undefined,
       extractionStatus: row.revisionId ? row.extractionStatus : undefined,
       importBatchId: row.importBatchId ?? undefined,
+      contractorName: row.contractorName ?? undefined,
+      submittedBy: row.submissionType === 'main_contractor' ? 'Main Contractor' : row.submissionType === 'subcontractor' ? 'Subcontractor' : undefined,
     }));
 
     const projectLabel = project ? (project.code ? `${project.name} (${project.code})` : project.name) : 'Project';
-    const buffer = await buildSiteDrawingRegisterWorkbookBuffer(registerRows, projectLabel);
+    const category = filters.documentCategory ?? 'SITE_DRAWING';
+    const buffer = await buildSiteDrawingRegisterWorkbookBuffer(registerRows, projectLabel, category);
     const date = new Date().toISOString().slice(0, 10);
-    const filename = `${(project?.code ?? 'drawing-register').replace(/[^a-z0-9-]+/gi, '-')}-drawing-register-${date}.xlsx`;
+    const slug = category === 'SITE_DRAWING' ? 'drawing-register' : `${DOCUMENT_CATEGORY_RULES[category].label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-register`;
+    const filename = `${(project?.code ?? slug).replace(/[^a-z0-9-]+/gi, '-')}-${slug}-${date}.xlsx`;
     return { buffer: Buffer.from(buffer), filename };
   }
 
   async getDrawing(companyId: string, projectId: string, drawingId: string): Promise<SiteDrawingWithCurrentRevision> {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
-      const [drawing] = await sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
+      // The contractor's current name comes with the row (same query), for the detail view and shared links.
+      const [drawing] = await sql<SiteDrawingRow[]>`
+        SELECT d.*, (SELECT pc.name FROM project_contractors pc WHERE pc.id = d.contractor_id) AS contractor_name
+        FROM site_drawings d WHERE d.id = ${drawingId} AND d.project_id = ${projectId}`;
       if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
       const revision = drawing.currentRevisionId
         ? (await sql<SiteDrawingRevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${drawing.currentRevisionId}`)[0]
@@ -644,8 +651,11 @@ export class SiteDrawingsService {
     companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view',
   ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }> {
     await assertProjectInCompany(this.db, companyId, projectId);
-    const [revision] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRevisionRow[]>`
-      SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}
+    // The document's category comes with the revision (same query), because the stamp wording depends on it.
+    const [revision] = await this.db.withTenant(companyId, sql => sql<(SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null })[]>`
+      SELECT r.*, d.document_category FROM site_drawing_revisions r
+      LEFT JOIN site_drawings d ON d.id = r.drawing_id
+      WHERE r.id = ${revisionId} AND r.project_id = ${projectId}
     `);
     if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
 
@@ -679,9 +689,11 @@ export class SiteDrawingsService {
   // The watermarked viewing copy lives under its own key and is generated once per (revision, file content);
   // the original object is only ever read. A revision synced from an external source with no local file is
   // fetched through its adapter's short-lived URL, server-side, and stamped the same way.
-  private async getSupersededViewingCopyUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow): Promise<{ url: string; expiresInSeconds: number }> {
+  private async getSupersededViewingCopyUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null }): Promise<{ url: string; expiresInSeconds: number }> {
     const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
-    const copyKey = `${companyId}/derived/${projectId}/superseded-view-${revision.id}-${fingerprint}.pdf`;
+    // Drawings keep their existing cache key; other categories carry their own wording, so their copies are kept apart.
+    const wording = revision.documentCategory && revision.documentCategory !== 'SITE_DRAWING' ? '-not-for-use' : '';
+    const copyKey = `${companyId}/derived/${projectId}/superseded-view-${revision.id}-${fingerprint}${wording}.pdf`;
     if ((await this.storage.getObjectSize(copyKey)) === null) {
       const [drawing] = await this.db.withTenant(companyId, sql => sql<SiteDrawingRow[]>`SELECT * FROM site_drawings WHERE id = ${revision.drawingId} AND project_id = ${projectId}`);
       let original: Buffer;
@@ -694,7 +706,9 @@ export class SiteDrawingsService {
           if (!res.ok) throw new Error(`source responded ${res.status}`);
           original = Buffer.from(await res.arrayBuffer());
         }
-        const copy = await buildSupersededViewingCopy(original, { drawingNumber: drawing?.drawingNumber ?? '', revisionNumber: revision.revisionNumber });
+        const copy = await buildSupersededViewingCopy(original, {
+          drawingNumber: drawing?.drawingNumber ?? '', revisionNumber: revision.revisionNumber, line2: supersededWatermarkLine(revision.documentCategory ?? (drawing?.documentCategory as DocumentCategory | undefined)),
+        });
         await this.storage.upload(copyKey, copy, 'application/pdf');
       } catch (err) {
         this.logger.warn(`Superseded viewing copy for revision ${revision.id} failed: ${errorMessage(err)}`);
@@ -708,8 +722,8 @@ export class SiteDrawingsService {
   // download date. The stored original is only read. The copy is cached per (revision, file content, status, day).
   // A PDF that cannot be stamped fails the request; it never falls back to the unstamped original. A file that is
   // not a PDF at all cannot carry the stamp and is handed out as it is.
-  private async getStampedDownloadUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow): Promise<{ url: string; expiresInSeconds: number }> {
-    const overlay = siteDrawingOverlay({ workflowStatus: revision.workflowStatus, isSuperseded: false, documentClassification: revision.documentClassification });
+  private async getStampedDownloadUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null }): Promise<{ url: string; expiresInSeconds: number }> {
+    const overlay = siteDrawingOverlay({ workflowStatus: revision.workflowStatus, isSuperseded: false, documentClassification: revision.documentClassification }, revision.documentCategory);
     const today = new Date();
     const day = today.toISOString().slice(0, 10);
     const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
@@ -1180,7 +1194,7 @@ interface SiteDrawingRow {
   sourceProvider: SiteDrawing['sourceProvider']; sourceFileId: string; sourceWebUrl: string | null;
   currentRevisionId: string | null; currentWorkflowStatus: SiteDrawingWorkflowStatus; currentIsSuperseded: boolean;
   createdBy: string | null; createdAt: string; updatedAt: string;
-  createdByName?: string | null; // only on rows loaded for the register list
+  createdByName?: string | null; // on register rows and on getDrawing (detail view, shared links)
   // Migration 131. Optional so rows from hand-built fixtures (and a database before 131) map as Site Drawings.
   documentCategory?: DocumentCategory; contractorId?: string | null; submissionType?: ContractorPartyType | null;
   contractorName?: string | null; // only on rows loaded for the register list

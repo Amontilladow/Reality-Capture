@@ -83,3 +83,29 @@ describe('stamp isolation from the page content', () => {
     expect(all.findIndex((t) => t.includes('cm') && t.includes('gs'))).toBeGreaterThan(at + 1);
   });
 });
+
+// Projects Documents Hub, Phase 3: only a Site Drawing is ever stamped APPROVED FOR CONSTRUCTION.
+describe('stampForRevision by document category', () => {
+  const others = ['MAIN_CONTRACTOR_MATERIAL', 'SUBCONTRACTOR_MATERIAL', 'MAIN_CONTRACTOR_CALCULATION', 'SUBCONTRACTOR_CALCULATION', 'METHOD_STATEMENT'] as const;
+
+  it('keeps the Site Drawing stamp exactly as before, with or without the category', () => {
+    expect(stampForRevision({ workflowStatus: 'APPROVED' }, 'SITE_DRAWING')).toEqual({ lines: ['APPROVED', 'FOR CONSTRUCTION'], color: '#06693a' });
+    expect(stampForRevision({ workflowStatus: 'APPROVED' }, null)).toEqual(stampForRevision({ workflowStatus: 'APPROVED' }));
+  });
+
+  it.each(others)('%s: Code A is APPROVED, Code B is APPROVED WITH COMMENTS, never for construction', (category) => {
+    expect(stampForRevision({ workflowStatus: 'APPROVED' }, category)).toEqual({ lines: ['APPROVED'], color: '#06693a' });
+    expect(stampForRevision({ workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }, category).lines).toEqual(['APPROVED']);
+    expect(stampForRevision({ workflowStatus: 'APPROVED_WITH_COMMENTS' }, category)).toEqual({ lines: ['APPROVED', 'WITH COMMENTS'], color: '#06693a' });
+    for (const status of ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION', 'UNDER_REVIEW', 'REVISE_RESUBMIT', 'REJECTED']) {
+      expect(stampForRevision({ workflowStatus: status }, category).lines.join(' ')).not.toMatch(/CONSTRUCTION/);
+    }
+  });
+
+  it.each(others)('%s: the other stamps are the same as for drawings', (category) => {
+    for (const status of ['UNDER_REVIEW', 'REVISE_RESUBMIT', 'REJECTED', 'WITHDRAWN', 'UNKNOWN']) {
+      expect(stampForRevision({ workflowStatus: status }, category)).toEqual(stampForRevision({ workflowStatus: status }));
+    }
+    expect(stampForRevision({ workflowStatus: 'APPROVED', isSuperseded: true }, category).lines).toEqual(['SUPERSEDED']);
+  });
+});

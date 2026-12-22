@@ -48,3 +48,31 @@ describe('site drawing register XLS', () => {
     expect(sheet.rowCount).toBe(6);
   });
 });
+
+// Projects Documents Hub, Phase 3: each category exports its own register, with the contractor columns.
+describe('document register XLS by category', () => {
+  it('names the register after the category and shows the contractor, not the drawing-only fields', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await buildSiteDrawingRegisterWorkbookBuffer(
+      [row({ drawingNumber: 'MS-01', drawingTitle: 'Excavation', discipline: 'Civil', contractorName: 'M4 MEP', submittedBy: 'Subcontractor', revisionNumber: 'A' })],
+      'Tower', 'METHOD_STATEMENT'));
+    const sheet = wb.getWorksheet('Method Statements Register')!;
+    expect(sheet).toBeDefined();
+    expect(values(sheet, 1)[0]).toBe('Tower — Method Statements Register');
+    expect(String(values(sheet, 2)[0])).toMatch(/1 document$/);
+    expect(values(sheet, 4)).toEqual(['Document No.', 'Title', 'Discipline', 'Contractor', 'Submitted By', 'Revision', 'Workflow Status', 'Superseded', 'Source', 'Issue Date', 'Last Verified']);
+    expect(values(sheet, 5).slice(0, 6)).toEqual(['MS-01', 'Excavation', 'Civil', 'M4 MEP', 'Subcontractor', 'A']);
+  });
+
+  it('keeps the Site Drawings register exactly as before by default', async () => {
+    const sheet = await load([row()]);
+    expect(values(sheet, 4)[0]).toBe('Drawing No.');
+    expect(values(sheet, 4)).toHaveLength(16);
+  });
+
+  it('fits long category names into an Excel sheet name', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await buildSiteDrawingRegisterWorkbookBuffer([row()], 'Tower', 'MAIN_CONTRACTOR_CALCULATION'));
+    expect(wb.worksheets[0].name.length).toBeLessThanOrEqual(31);
+  });
+});

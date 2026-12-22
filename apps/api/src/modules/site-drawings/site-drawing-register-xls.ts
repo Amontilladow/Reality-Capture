@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { DOCUMENT_CATEGORY_RULES, type DocumentCategory } from '@engineeringos/types';
 import { INK_ARGB as INK, MUTED_ARGB as MUTED, BORDER_ARGB as BORDER, SECTION_FILL_ARGB as HEADER_FILL, BLUEPRINT_ARGB as BLUEPRINT, XLS_FONT as FONT } from '../../common/pdf/brand';
 
 // Brief section 3: "Excel export" of the drawing register. A flat,
@@ -26,6 +27,9 @@ export interface SiteDrawingRegisterRow {
   lastVerifiedAt?: string;
   extractionStatus?: string;
   importBatchId?: string;
+  // Projects Documents Hub categories other than Site Drawings
+  contractorName?: string;
+  submittedBy?: string;
 }
 
 const COLUMNS: { header: string; key: keyof SiteDrawingRegisterRow; width: number }[] = [
@@ -47,24 +51,46 @@ const COLUMNS: { header: string; key: keyof SiteDrawingRegisterRow; width: numbe
   { header: 'Import Batch', key: 'importBatchId', width: 24 },
 ];
 
+// Materials, calculations and method statements: the contractor is part of the document's identity, so it leads
+// after the number and title; drawing-only fields (building, floor, originator, classification, import batch) are left out.
+const DOCUMENT_COLUMNS: typeof COLUMNS = [
+  { header: 'Document No.', key: 'drawingNumber', width: 18 },
+  { header: 'Title', key: 'drawingTitle', width: 40 },
+  { header: 'Discipline', key: 'discipline', width: 14 },
+  { header: 'Contractor', key: 'contractorName', width: 26 },
+  { header: 'Submitted By', key: 'submittedBy', width: 16 },
+  { header: 'Revision', key: 'revisionNumber', width: 10 },
+  { header: 'Workflow Status', key: 'workflowStatus', width: 22 },
+  { header: 'Superseded', key: 'isSuperseded', width: 12 },
+  { header: 'Source', key: 'sourceProvider', width: 14 },
+  { header: 'Issue Date', key: 'issueDate', width: 14 },
+  { header: 'Last Verified', key: 'lastVerifiedAt', width: 20 },
+];
+
 export async function buildSiteDrawingRegisterWorkbookBuffer(
   rows: SiteDrawingRegisterRow[],
   projectLabel: string,
+  documentCategory: DocumentCategory = 'SITE_DRAWING',
 ): Promise<ExcelJS.Buffer> {
+  const isDrawing = documentCategory === 'SITE_DRAWING';
+  const COLUMNS_ = isDrawing ? COLUMNS : DOCUMENT_COLUMNS;
+  const registerName = isDrawing ? 'Drawing Register' : `${DOCUMENT_CATEGORY_RULES[documentCategory].label} Register`;
+  const unit = isDrawing ? 'drawing' : 'document';
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet('Drawing Register');
-  sheet.columns = COLUMNS.map((c) => ({ width: c.width }));
+  // Excel limits sheet names to 31 characters.
+  const sheet = workbook.addWorksheet(registerName.slice(0, 31));
+  sheet.columns = COLUMNS_.map((c) => ({ width: c.width }));
 
-  const titleRow = sheet.addRow([`${projectLabel} — Drawing Register`]);
-  sheet.mergeCells(titleRow.number, 1, titleRow.number, COLUMNS.length);
+  const titleRow = sheet.addRow([`${projectLabel} — ${registerName}`]);
+  sheet.mergeCells(titleRow.number, 1, titleRow.number, COLUMNS_.length);
   titleRow.getCell(1).font = { bold: true, size: 13, color: { argb: INK }, name: FONT };
 
-  const generatedRow = sheet.addRow([`Generated ${new Date().toISOString().slice(0, 10)} — ${rows.length} drawing${rows.length === 1 ? '' : 's'}`]);
-  sheet.mergeCells(generatedRow.number, 1, generatedRow.number, COLUMNS.length);
+  const generatedRow = sheet.addRow([`Generated ${new Date().toISOString().slice(0, 10)} — ${rows.length} ${unit}${rows.length === 1 ? '' : 's'}`]);
+  sheet.mergeCells(generatedRow.number, 1, generatedRow.number, COLUMNS_.length);
   generatedRow.getCell(1).font = { italic: true, size: 9, color: { argb: MUTED }, name: FONT };
   sheet.addRow([]);
 
-  const headerRow = sheet.addRow(COLUMNS.map((c) => c.header));
+  const headerRow = sheet.addRow(COLUMNS_.map((c) => c.header));
   headerRow.eachCell((cell) => {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL } };
     cell.font = { bold: true, size: 9.5, color: { argb: BLUEPRINT }, name: FONT };
@@ -74,7 +100,7 @@ export async function buildSiteDrawingRegisterWorkbookBuffer(
   sheet.views = [{ state: 'frozen', ySplit: headerRow.number }];
 
   for (const row of rows) {
-    const dataRow = sheet.addRow(COLUMNS.map((c) => {
+    const dataRow = sheet.addRow(COLUMNS_.map((c) => {
       const value = row[c.key];
       if (c.key === 'isSuperseded') return value ? 'Yes' : 'No';
       return value ?? '—';

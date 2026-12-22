@@ -10,6 +10,7 @@ configure({ asyncUtilTimeout: 8000 });
 const api = vi.hoisted(() => ({
   listSiteDrawings: vi.fn(), getSiteDrawingFilterOptions: vi.fn(), getSiteDrawingSourceHealth: vi.fn(), getSiteDrawingDashboardStats: vi.fn(),
   listOfflinePackages: vi.fn(), revalidateOfflinePackage: vi.fn(), listReviewQueue: vi.fn(), getDocumentHubCounts: vi.fn(),
+  getSiteDrawing: vi.fn(), listSiteDrawingRevisions: vi.fn(), getSiteDrawingNotifyMe: vi.fn(),
 }));
 vi.mock('../../lib/api/project-contractors.api', () => ({
   listProjectContractors: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Al Shams Contracting', partyType: 'main_contractor', isActive: true }]),
@@ -117,4 +118,14 @@ describe('Projects Documents Hub: category and discipline tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^MEP/ }));
     await vi.waitFor(() => expect(api.listSiteDrawings).toHaveBeenLastCalledWith('p1', expect.objectContaining({ documentCategory: 'METHOD_STATEMENT', disciplineTab: 'MEP' })));
   });
+
+  it("a link to one document (as a notification sends) opens that document's category tab", async () => {
+    api.getSiteDrawing.mockResolvedValue({ id: 'm1', drawingNumber: 'MS-CIV-001', drawingTitle: 'Excavation method', documentCategory: 'METHOD_STATEMENT', currentRevision: null });
+    api.listSiteDrawingRevisions.mockResolvedValue([]);
+    api.getSiteDrawingNotifyMe.mockResolvedValue({ notifying: true });
+    renderHub('/projects/p1/site-drawings?drawing=m1');
+    await vi.waitFor(() => expect(api.listSiteDrawings).toHaveBeenLastCalledWith('p1', expect.objectContaining({ documentCategory: 'METHOD_STATEMENT' })));
+    expect(screen.getByRole('tab', { name: /Method Statements/ })).toHaveAttribute('aria-selected', 'true');
+  });
 });
+

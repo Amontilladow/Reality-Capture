@@ -73,24 +73,28 @@ export default function QrLinkPage() {
           </div>
         )}
 
-        {info && (
+        {info && (() => {
+          // Projects Documents Hub: a material, calculation or method statement is shared through the same link type.
+          const isHubDocument = info.kind === 'site_drawing' && Boolean(info.documentCategory && info.documentCategory !== 'SITE_DRAWING');
+          return (
           <div className="panel p-4 space-y-4">
             <div>
-              <div className="text-xs text-ink-500">{info.kind === 'site_drawing' ? 'Drawing' : 'Document'}</div>
+              <div className="text-xs text-ink-500">{info.kind === 'site_drawing' ? (isHubDocument ? info.categoryLabel : 'Drawing') : 'Document'}</div>
               <h1 className="text-xl text-ink-100 break-words">{info.title}</h1>
             </div>
             {info.kind === 'site_drawing' && (
               <dl className="grid grid-cols-2 gap-2 text-xs">
-                <div><dt className="text-ink-500">Drawing number</dt><dd className="text-ink-100">{info.drawingNumber}</dd></div>
+                <div><dt className="text-ink-500">{isHubDocument ? 'Document number' : 'Drawing number'}</dt><dd className="text-ink-100">{info.drawingNumber}</dd></div>
                 <div><dt className="text-ink-500">Current revision</dt><dd className="text-ink-100">{info.revision}</dd></div>
                 <div><dt className="text-ink-500">Status</dt><dd className="text-ink-100">{info.statusLabel}</dd></div>
+                {isHubDocument && info.contractorName && <div><dt className="text-ink-500">Contractor</dt><dd className="text-ink-100 break-words">{info.contractorName}</dd></div>}
                 {info.issueDate && <div><dt className="text-ink-500">Issue date</dt><dd className="text-ink-100">{new Date(info.issueDate).toLocaleDateString()}</dd></div>}
               </dl>
             )}
             {info.kind === 'library_document' && info.version && <p className="text-xs text-ink-500">Version {info.version}</p>}
             {info.outOfDate && (
               <p className="text-xs text-warn" role="status">
-                This link was made when the drawing was at revision {info.scannedRevision}. Revision {info.revision} is now current, and that is the file below.
+                This link was made when the {isHubDocument ? 'document' : 'drawing'} was at revision {info.scannedRevision}. Revision {info.revision} is now current, and that is the file below.
               </p>
             )}
             {info.kind === 'site_drawing' && <p className="text-xs text-ink-500">The download carries the status stamp shown above.</p>}
@@ -107,7 +111,8 @@ export default function QrLinkPage() {
             {fileError && <p className="text-xs text-danger" role="alert">{fileError}</p>}
             {info.expiresAt && <p className="text-xs text-ink-500">This link works until {new Date(info.expiresAt).toLocaleDateString()}.</p>}
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

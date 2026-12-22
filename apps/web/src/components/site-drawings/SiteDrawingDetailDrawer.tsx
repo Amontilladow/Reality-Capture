@@ -23,10 +23,10 @@ import { AddRevisionModal } from './AddRevisionModal';
 import { EditSiteDrawingModal } from './EditSiteDrawingModal';
 import {
   WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONE, sourceProviderLabel, formatVerifiedAt, formatDate, formatFileSize,
-  needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay,
+  needsApprovalWarning, isConfirmedCurrent, DOCUMENT_CLASSIFICATION_LABELS, siteDrawingOverlay, supersededWatermarkLine,
 } from './siteDrawingDisplay';
 import { useAuthStore } from '../../store/auth.store';
-import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, DOCUMENT_CATEGORY_RULES } from '@engineeringos/types';
 
 // Status controls are shown to any signed-in viewer; there's no
 // company-role -> OrgCategory mapping on the frontend to gate them with
@@ -59,6 +59,8 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 
   const drawing = drawingQuery.data;
   const revision = drawing?.currentRevision ?? null;
+  // Projects Documents Hub: anything that is not a Site Drawing is a document (material, calculation, method statement).
+  const isDocument = Boolean(drawing?.documentCategory && drawing.documentCategory !== 'SITE_DRAWING');
   const offlinePackage = offlinePackagesQuery.data?.find((p) => p.revisionId === revision?.id);
 
   const statusMutation = useMutation({
@@ -188,7 +190,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 
   return (
     <>
-      <Modal open onClose={onClose} title={drawing?.drawingTitle ?? 'Drawing'} eyebrow="Drawing" wide>
+      <Modal open onClose={onClose} title={drawing?.drawingTitle ?? (isDocument ? 'Document' : 'Drawing')} eyebrow={isDocument ? DOCUMENT_CATEGORY_RULES[drawing!.documentCategory!].label : 'Drawing'} wide>
         {!drawing ? (
           <p className="text-sm text-ink-500">Loading…</p>
         ) : (
@@ -198,7 +200,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             <section aria-label="Drawing identity" className="panel overflow-hidden">
               <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end gap-4">
                 <div className="min-w-0 flex-1">
-                  <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Drawing No.</p>
+                  <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">{isDocument ? 'Document No.' : 'Drawing No.'}</p>
                   <p className="mt-2 font-mono text-base sm:text-xl font-semibold text-ink-100 break-words">{drawing.drawingNumber}</p>
                 </div>
                 <div className="flex items-stretch gap-2 shrink-0">
@@ -232,6 +234,26 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                   <dd>{revision?.isSuperseded ? <StatusBadge tone="neutral" label="Superseded" /> : revision ? <StatusBadge tone="info" label="Current revision" /> : '—'}</dd>
                 </div>
               </dl>
+              {isDocument && (
+                <dl className="grid grid-cols-2 sm:grid-cols-4 border-t border-ink-100/10 text-sm">
+                  <div className="px-4 sm:px-6 py-2 border-ink-100/10 sm:border-r">
+                    <dt className="text-xs text-ink-500">Category</dt>
+                    <dd className="text-ink-100">{DOCUMENT_CATEGORY_RULES[drawing.documentCategory!].label}</dd>
+                  </div>
+                  <div className="px-4 sm:px-6 py-2 border-ink-100/10 sm:border-r">
+                    <dt className="text-xs text-ink-500">Discipline</dt>
+                    <dd className="text-ink-100">{drawing.discipline ?? '—'}</dd>
+                  </div>
+                  <div className="px-4 sm:px-6 py-2 border-ink-100/10 border-t sm:border-t-0 sm:border-r">
+                    <dt className="text-xs text-ink-500">Contractor</dt>
+                    <dd className="text-ink-100 break-words">{drawing.contractorName ?? '—'}</dd>
+                  </div>
+                  <div className="px-4 sm:px-6 py-2 border-ink-100/10 border-t sm:border-t-0">
+                    <dt className="text-xs text-ink-500">Submitted by</dt>
+                    <dd className="text-ink-100">{drawing.submissionType === 'subcontractor' ? 'Subcontractor' : drawing.submissionType === 'main_contractor' ? 'Main Contractor' : '—'}</dd>
+                  </div>
+                </dl>
+              )}
               <div className="border-t border-ink-100/10 bg-base-900/40 px-4 sm:px-6 py-2 flex flex-wrap items-center gap-2">
               <AnimatedButton animation={aBell} interaction="hover"
                 onClick={() => notifyMeMutation.mutate(!(notifyMeQuery.data?.notifying ?? true))}
@@ -271,7 +293,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 
             {revision && needsApprovalWarning(revision.workflowStatus) && (
               <div className="panel p-4 border border-warn/40 bg-warn/5 text-xs text-ink-100">
-                This revision’s approval status is {revision.workflowStatus === 'UNKNOWN' ? 'unverified' : 'still under review'}. Do not treat it as confirmed current for construction.
+                This revision’s approval status is {revision.workflowStatus === 'UNKNOWN' ? 'unverified' : 'still under review'}. {!drawing.documentCategory || drawing.documentCategory === 'SITE_DRAWING' ? 'Do not treat it as confirmed current for construction.' : 'Do not treat it as approved yet.'}
               </div>
             )}
             {revision && revision.isSuperseded && (
@@ -281,7 +303,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             )}
             {viewingRevision?.isSuperseded && (
               <div role="alert" data-testid="superseded-view-banner" className="panel p-4 border border-danger/60 bg-danger/10 text-xs text-danger font-semibold">
-                SUPERSEDED — NOT FOR CONSTRUCTION. Revision {viewingRevision.revisionNumber} is view-only history: it is watermarked on every page and cannot be downloaded.
+                SUPERSEDED — {supersededWatermarkLine(drawing.documentCategory)}. Revision {viewingRevision.revisionNumber} is view-only history: it is watermarked on every page and cannot be downloaded.
                 Use the current revision for site work.
               </div>
             )}
@@ -328,7 +350,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                 {viewerError && <p className="field-error">{viewerError}</p>}
                 {viewerUrl && (
                   <div className="panel tick-frame" style={{ height: 520 }}>
-                    <SiteDrawingPdfViewer fileUrl={viewerUrl} overlay={viewingRevision ? siteDrawingOverlay(viewingRevision) : undefined} />
+                    <SiteDrawingPdfViewer fileUrl={viewerUrl} overlay={viewingRevision ? siteDrawingOverlay(viewingRevision, drawing.documentCategory) : undefined} />
                   </div>
                 )}
 

@@ -96,4 +96,24 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
       expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
     });
   });
+
+  // Projects Documents Hub, Phase 3: a document shows its category and contractor, and is never "for construction".
+  it('a method statement shows its category, contractor and submission type, and is watermarked NOT FOR USE when superseded', async () => {
+    api.getSiteDrawing.mockResolvedValue({
+      id: 'd1', drawingNumber: 'MS-01', drawingTitle: 'Excavation method', sourceProvider: 'internal', currentRevisionId: 'r1', currentRevision: rev01,
+      documentCategory: 'METHOD_STATEMENT', discipline: 'Civil', contractorName: 'M4 MEP', submissionType: 'subcontractor',
+    });
+    renderIt();
+    expect(await screen.findByText('Document No.')).toBeInTheDocument();
+    expect(screen.queryByText('Drawing No.')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Method Statements').length).toBeGreaterThan(0);
+    expect(screen.getByText('M4 MEP')).toBeInTheDocument();
+    expect(screen.getByText('Subcontractor')).toBeInTheDocument();
+    expect(screen.getByText(/Do not treat it as approved yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/for construction/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Revision history' }));
+    await userEvent.click(within(await screen.findByTestId('revision-row-00')).getByRole('button', { name: /view \(watermarked\)/i }));
+    expect(await screen.findByTestId('superseded-view-banner')).toHaveTextContent(/SUPERSEDED — NOT FOR USE/);
+  });
 });
+
