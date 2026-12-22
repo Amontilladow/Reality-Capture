@@ -4,7 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Listbox } from '../ui/Listbox';
 import { apiErrorMessage } from '../../lib/api/client';
-import { uploadImportBatch, type DocSource, type SiteDrawingImportBatch } from '../../lib/api/site-drawings.api';
+import {
+  uploadImportBatch, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS,
+  type DocSource, type SiteDrawingImportBatch, type DocumentCategory, type DisciplineTab, type ContractorPartyType,
+} from '../../lib/api/site-drawings.api';
+import { DocumentScopeFields } from './DocumentScopeFields';
 import { listPackageCategories, setPackageDetails } from '../../lib/api/site-drawing-packages.api';
 import { sourceProviderLabel } from './siteDrawingDisplay';
 
@@ -50,12 +54,30 @@ function writeLastUsedSource(projectId: string, source: DocSource): void {
 // a single PDF, and hand it to the existing background import pipeline
 // (SiteDrawingImportService/Processor) -- this was already fully built and
 // had no UI calling it at all before this component.
+//
+// Projects Documents Hub: the same import fills any category. It opens on the category and discipline the user is
+// looking at. Outside Site Drawings every document in the package is filed under the one contractor and discipline
+// chosen here (the server checks them, and stores them on the batch so a retry imports into the same place).
 export function ImportDrawingsModal({
-  open, onClose, projectId, onCreated,
+  open, onClose, projectId, onCreated, documentCategory = 'SITE_DRAWING', disciplineTab = null,
 }: {
   open: boolean; onClose: () => void; projectId: string; onCreated: (batch: SiteDrawingImportBatch) => void;
+  documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab | null;
 }) {
   const queryClient = useQueryClient();
+  const [category, setCategory] = useState<DocumentCategory>(documentCategory);
+  const rule = DOCUMENT_CATEGORY_RULES[category];
+  const isDrawing = category === 'SITE_DRAWING';
+  const tabFor = (c: DocumentCategory, t: DisciplineTab | null) =>
+    (t && t !== 'OTHER' && DOCUMENT_CATEGORY_RULES[c].disciplines.includes(t) ? t : null);
+  const [docTab, setDocTab] = useState<DisciplineTab | null>(tabFor(documentCategory, disciplineTab));
+  const [submissionType, setSubmissionType] = useState<ContractorPartyType | ''>('');
+  const [contractorId, setContractorId] = useState('');
+  const partyType: ContractorPartyType | null = rule.fixedPartyType ?? (submissionType || null);
+  const scopeReady = isDrawing || Boolean(docTab && contractorId && partyType);
+  function changeCategory(next: DocumentCategory) {
+    setCategory(next); setDocTab((t) => tabFor(next, t)); setContractorId(''); setSubmissionType('');
+  }
   const [file, setFile] = useState<File | null>(null);
   const [sourceSystem, setSourceSystem] = useState<DocSource>(() => readLastUsedSource(projectId));
   // Phase 5: visible progress for a potentially-long upload (up to
@@ -104,13 +126,16 @@ export function ImportDrawingsModal({
   const mutation = useMutation({
     mutationFn: () => {
       setUploadFraction(0);
-      return uploadImportBatch(projectId, file!, sourceSystem, setUploadFraction);
+      return uploadImportBatch(projectId, file!, sourceSystem, setUploadFraction, isDrawing ? {} : {
+        documentCategory: category, contractorId, discipline: docTab ? DISCIPLINE_TAB_LABELS[docTab] : undefined,
+        ...(rule.fixedPartyType ? {} : { submissionType: submissionType as ContractorPartyType }),
+      });
     },
     onSuccess: (batch) => {
       queryClient.invalidateQueries({ queryKey: ['site-drawing-import-batches', projectId] });
       // The import is already queued and must never be affected by this optional label, so a failure here is
       // ignored: the package keeps its upload name and can be named later from the package view.
-      if (labelAvailable && (packageName.trim() || packageCategoryId)) {
+      if (isDrawing && labelAvailable && (packageName.trim() || packageCategoryId)) {
         void setPackageDetails(projectId, batch.id, { name: packageName.trim() || null, categoryId: packageCategoryId || null })
           .then(() => queryClient.invalidateQueries({ queryKey: ['site-drawing-packages', projectId] }))
           .catch(() => undefined);
@@ -125,14 +150,33 @@ export function ImportDrawingsModal({
   });
 
   return (
-    <Modal open={open} onClose={onClose} eyebrow="Site Drawing Hub" title="Import drawing package" wide>
+    <Modal open={open} onClose={onClose} eyebrow="Projects Documents Hub" title={isDrawing ? 'Import drawing package' : `Import a package to ${rule.label}`} wide>
       <div className="space-y-4">
         <p className="text-xs text-ink-500">
-          Upload a ZIP or RAR package (hundreds of drawings at once) downloaded from Aconex, Procore, or another
-          source, or a single PDF. Each drawing is matched against the existing register; new drawings, new
-          revisions, duplicates, and conflicts are all identified automatically. Nothing is auto-approved — every
-          imported revision starts unreviewed.
+          {isDrawing
+            ? <>Upload a ZIP or RAR package (hundreds of drawings at once) downloaded from Aconex, Procore, or another
+              source, or a single PDF. Each drawing is matched against the existing register; new drawings, new
+              revisions, duplicates, and conflicts are all identified automatically.</>
+            : <>Upload a ZIP or RAR package, or a single PDF. Every document in it is filed under the contractor and
+              discipline chosen below, and matched against that contractor&apos;s documents in {rule.label} by number:
+              new documents, new revisions and duplicates are identified automatically.</>}
+          {' '}Nothing is auto-approved — every imported revision starts unreviewed.
         </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="field-label" htmlFor="import-category">Document category</label>
+            <Listbox id="import-category" className="field-input" value={category} onChange={(e) => changeCategory(e.target.value as DocumentCategory)}>
+              {DOCUMENT_CATEGORIES.map((c) => <option key={c} value={c}>{DOCUMENT_CATEGORY_RULES[c].label}</option>)}
+            </Listbox>
+          </div>
+          <DocumentScopeFields
+            key={category} idPrefix="import" projectId={projectId} enabled={open} category={category}
+            docTab={docTab} onDocTab={setDocTab}
+            submissionType={submissionType} onSubmissionType={(p) => { setSubmissionType(p); setContractorId(''); }}
+            contractorId={contractorId} onContractor={setContractorId}
+          />
+        </div>
 
         <div
           {...getRootProps()}
@@ -168,7 +212,7 @@ export function ImportDrawingsModal({
           </p>
         </div>
 
-        {labelAvailable && (
+        {isDrawing && labelAvailable && (
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <label className="field-label" htmlFor="import-package-name">Package name (optional)</label>
@@ -198,7 +242,7 @@ export function ImportDrawingsModal({
 
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="btn-ghost">Cancel</button>
-          <button onClick={() => mutation.mutate()} disabled={!file || mutation.isPending} className="btn-primary">
+          <button onClick={() => mutation.mutate()} disabled={!file || !scopeReady || mutation.isPending} className="btn-primary">
             {mutation.isPending ? `Uploading… ${Math.round(uploadFraction * 100)}%` : 'Start import'}
           </button>
         </div>

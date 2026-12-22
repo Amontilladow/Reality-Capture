@@ -9,6 +9,7 @@ import type {
 import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../../storage/storage-ownership';
+import { resolveDocumentScope } from '../document-scope';
 import { claimDrawingNumber, type DocumentIdentityScope } from '../drawing-number';
 import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
 import type { ResolveReviewDto } from '../dto/resolve-review.dto';
@@ -82,8 +83,15 @@ export class SiteDrawingImportService {
     return { ...url, storageKey: key };
   }
 
-  async createBatch(companyId: string, projectId: string, userId: string, input: { storageKey: string; originalFilename: string; sourceSystem: DocSource }): Promise<SiteDrawingImportBatch> {
+  async createBatch(companyId: string, projectId: string, userId: string, input: {
+    storageKey: string; originalFilename: string; sourceSystem: DocSource;
+    documentCategory?: string; contractorId?: string; submissionType?: string; discipline?: string;
+  }): Promise<SiteDrawingImportBatch> {
     await assertProjectInCompany(this.db, companyId, projectId);
+    // Projects Documents Hub: the category, contractor and discipline are checked before anything is read from
+    // storage, so a wrong choice is refused with a clear message and the upload is kept for a second try.
+    // Site Drawings make no query here.
+    const scope = await resolveDocumentScope(this.db, companyId, projectId, input);
     // Ownership first (403, no storage access): a key outside this company/project must
     // never be read, registered or deleted. See storage-ownership.ts.
     assertStorageKeyOwnedBy(input.storageKey, companyId, projectId, ['documents']);
@@ -97,8 +105,10 @@ export class SiteDrawingImportService {
     }
 
     const [batch] = await this.db.withTenant(companyId, sql => sql<ImportBatchRow[]>`
-      INSERT INTO site_drawing_import_batches (company_id, project_id, source_system, original_filename, storage_key, uploaded_by)
-      VALUES (${companyId}, ${projectId}, ${input.sourceSystem}, ${input.originalFilename}, ${input.storageKey}, ${userId})
+      INSERT INTO site_drawing_import_batches (company_id, project_id, source_system, original_filename, storage_key, uploaded_by,
+        document_category, contractor_id, submission_type, discipline)
+      VALUES (${companyId}, ${projectId}, ${input.sourceSystem}, ${input.originalFilename}, ${input.storageKey}, ${userId},
+        ${scope.documentCategory}, ${scope.contractorId}, ${scope.submissionType}, ${scope.discipline ?? null})
       RETURNING *
     `);
 
@@ -316,6 +326,7 @@ interface ImportBatchRow {
   id: string; companyId: string; projectId: string; sourceSystem: DocSource; originalFilename: string; storageKey: string;
   status: SiteDrawingImportBatchStatus; fileCount: number; createdCount: number; revisionCount: number; conflictCount: number; skippedCount: number;
   errorCount: number; unsupportedCount: number; errorMessage: string | null; uploadedBy: string; startedAt: string | null; finishedAt: string | null; createdAt: string;
+  documentCategory?: DocumentCategory | null; contractorId?: string | null; discipline?: string | null;
 }
 
 function toImportBatch(row: ImportBatchRow): SiteDrawingImportBatch {
@@ -326,6 +337,8 @@ function toImportBatch(row: ImportBatchRow): SiteDrawingImportBatch {
     skippedCount: row.skippedCount, errorCount: row.errorCount, unsupportedCount: row.unsupportedCount ?? 0,
     errorMessage: row.errorMessage ?? undefined, uploadedBy: row.uploadedBy, startedAt: row.startedAt ?? undefined,
     finishedAt: row.finishedAt ?? undefined, createdAt: row.createdAt,
+    documentCategory: row.documentCategory ?? 'SITE_DRAWING', contractorId: row.contractorId ?? undefined,
+    discipline: row.discipline ?? undefined,
   };
 }
 
