@@ -129,7 +129,7 @@ describe('migration 132 (Documents Hub import scope) release control', () => {
   const dir = join(__dirname, 'migrations');
   const file = '132_documents_hub_import_scope.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
-  it('runs once the ceiling is 132, with 127 and 128 still held', () => {
+  it('runs once the ceiling is at least 132, with 127 and 128 still held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
     const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
     expect(p.run).toEqual([file]);
@@ -147,5 +147,24 @@ describe('migration 132 (Documents Hub import scope) release control', () => {
   });
   it('touches no held migration', () => {
     expect(sql()).not.toMatch(/push_devices|site_drawing_packages/);
+  });
+});
+
+describe('migration 133 (Site Drawing submitted by) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '133_site_drawing_submitted_by.sql';
+  const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+  it('is released: runs, and 127 and 128 stay held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    expect(existsSync(join(__dirname, 'pending-migrations', file))).toBe(false);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('only re-creates the one check constraint and rewrites no rows', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b/i);
+    expect(s.match(/ALTER\s+TABLE\s+(\w+)/gi)).toEqual(['ALTER TABLE site_drawings', 'ALTER TABLE site_drawings']);
+    expect(s).toMatch(/submission_type IS NULL OR submission_type = 'subcontractor'/);
   });
 });
