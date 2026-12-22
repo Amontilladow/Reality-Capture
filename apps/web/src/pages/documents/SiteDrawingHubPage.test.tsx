@@ -62,10 +62,11 @@ describe('Site Drawing Hub: register first, packages one tap away', () => {
 
   it('keeps one primary action and puts the rest under More', async () => {
     renderHub();
-    expect(await screen.findByRole('button', { name: 'Register a drawing' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Import package' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import package' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register a drawing' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Export to Excel/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'More drawing actions' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More drawing actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Register a drawing' })).toBeInTheDocument();
   });
 
   it('remembers "By package", and can switch back to the register', async () => {

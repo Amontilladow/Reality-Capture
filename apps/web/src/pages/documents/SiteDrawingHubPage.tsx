@@ -322,17 +322,20 @@ export default function SiteDrawingHubPage() {
               sections={[{
                 items: [
                   ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
+                  // On the drawing register the red button imports a package; registering a single drawing sits here.
+                  ...(isDrawings ? [{ label: 'Register a drawing', onSelect: () => setRegisterOpen(true) }] : []),
                   { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => { setActivityInitialTab('batches'); setActivityOpen(true); } },
                   // Package import and number-pattern organizations belong to the drawing register.
                   ...(isDrawings ? [
-                    { label: 'Import package', onSelect: () => setImportOpen(true) },
                     { label: 'Organizations', onSelect: () => setOrgMappingsOpen(true) },
                   ] : []),
                   { label: exportBusy ? 'Exporting…' : 'Export to Excel', onSelect: () => { void handleExport(); }, disabled: exportBusy },
                 ],
               }]}
             />
-            <button onClick={() => setRegisterOpen(true)} className="btn-primary">{isDrawings ? 'Register a drawing' : 'Upload document'}</button>
+            {isDrawings
+              ? <button onClick={() => setImportOpen(true)} className="btn-primary">Import package</button>
+              : <button onClick={() => setRegisterOpen(true)} className="btn-primary">Upload document</button>}
           </div>
         }
       />
