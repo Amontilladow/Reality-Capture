@@ -19,8 +19,9 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
   let sql: postgres.Sql;
   const companyId = randomUUID(); const userId = randomUUID();
   const projectId = randomUUID(); const otherProjectId = randomUUID();
-  const db = { withTenant: <T>(company: string, fn: (s: postgres.TransactionSql) => Promise<T>) =>
-    sql.begin(async (tx) => { await tx`SELECT set_config('app.current_company_id', ${company}, true)`; return fn(tx as unknown as postgres.TransactionSql); }) } as never;
+  const tenant = { withTenant: <T>(company: string, fn: (s: postgres.TransactionSql) => Promise<T>) =>
+    sql.begin(async (tx) => { await tx`SELECT set_config('app.current_company_id', ${company}, true)`; return fn(tx as unknown as postgres.TransactionSql); }) as Promise<T> };
+  const db = tenant as never;
   const objects = new Map<string, Buffer>();
   const storage = {
     getObjectSize: async (k: string) => objects.get(k)?.length ?? 1024, download: async (k: string) => objects.get(k) ?? Buffer.from(''),
@@ -39,7 +40,7 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
     await sql`INSERT INTO users (id, company_id, email, first_name, last_name) VALUES (${userId}, ${companyId}, ${userId + '@t.co'}, 'Sara', 'Ali')`;
     await sql`INSERT INTO projects (id, company_id, name, created_by) VALUES (${projectId}, ${companyId}, 'Hub', ${userId}), (${otherProjectId}, ${companyId}, 'Other', ${userId})`;
     // Project settings: the main contractor and the subcontractor slot (one row each), as configured today.
-    await db.withTenant(companyId, (tx) => tx`
+    await tenant.withTenant(companyId, (tx) => tx`
       INSERT INTO project_organizations (project_id, company_id, slot, name)
       VALUES (${projectId}, ${companyId}, 'main_contractor', 'Al Bahar MC'), (${projectId}, ${companyId}, 'subcontractor', 'M4 MEP')`);
     const list = await contractors.list(companyId, projectId);
@@ -127,10 +128,10 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
     await expect(upload('CALC-904', '00', { documentCategory: 'SUBCONTRACTOR_CALCULATION', contractorId: subA, discipline: 'Civil' })).rejects.toThrow(/Structural or MEP/);
     await expect(upload('MAT-905', '00', { contractorId: subA })).rejects.toThrow(/do not take a contractor/);
     // The database refuses the same things even when the service is bypassed.
-    await expect(db.withTenant(companyId, (tx) => tx`
+    await expect(tenant.withTenant(companyId, (tx) => tx`
       INSERT INTO site_drawings (company_id, project_id, drawing_number, drawing_title, discipline, source_file_id, created_by, document_category, contractor_id, submission_type)
       VALUES (${companyId}, ${projectId}, 'RAW-1', 'raw', 'Civil', ${randomUUID()}, ${userId}, 'SUBCONTRACTOR_MATERIAL', ${subOtherProject}, 'subcontractor')`)).rejects.toMatchObject({ code: '23503' });
-    await expect(db.withTenant(companyId, (tx) => tx`
+    await expect(tenant.withTenant(companyId, (tx) => tx`
       INSERT INTO site_drawings (company_id, project_id, drawing_number, drawing_title, discipline, source_file_id, created_by, document_category, contractor_id, submission_type)
       VALUES (${companyId}, ${projectId}, 'RAW-2', 'raw', 'Civil', ${randomUUID()}, ${userId}, 'METHOD_STATEMENT', ${subA}, NULL)`)).rejects.toMatchObject({ code: '23514' });
   });
@@ -159,7 +160,7 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
     expect((await docRows('MAT-001')).filter((r) => r.contractorId === subA)).toHaveLength(1);
     const linked = (await contractors.list(companyId, projectId)).find((c) => c.name === 'M4 MEP')!;
     await expect(contractors.rename(companyId, projectId, linked.id, 'X')).rejects.toThrow(/project settings/);
-    await db.withTenant(companyId, (tx) => tx`UPDATE project_organizations SET name = 'M4 MEP LLC' WHERE project_id = ${projectId} AND slot = 'subcontractor'`);
+    await tenant.withTenant(companyId, (tx) => tx`UPDATE project_organizations SET name = 'M4 MEP LLC' WHERE project_id = ${projectId} AND slot = 'subcontractor'`);
     const after = (await contractors.list(companyId, projectId)).find((c) => c.id === linked.id)!;
     expect(after.name).toBe('M4 MEP LLC');
   });
