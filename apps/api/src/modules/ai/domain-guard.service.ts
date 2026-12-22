@@ -74,6 +74,8 @@ const STRONG_IN_DOMAIN_PATTERNS: RegExp[] = [
   // needed the borderline classifier, which runs on the platform provider and fails closed, so "how many
   // uploaded drawings?" was refused whenever that provider was unavailable.
   /\bdrawing(s)?\b/i,
+  // Projects Documents Hub categories (materials, calculations and method statements are submitted and reviewed like drawings).
+  /\bmethod\s+statement(s)?\b/i, /\bdocuments?\s+hub\b/i, /\b(material|calculation)\s+(submittal|submission|approval)s?\b/i,
   // Discipline and workflow jargon used on every project.
   /\b(mep|hvac|plumbing|fire ?fighting)\b/i, /\bhandover\b/i, /\bpending (approval|review)\b/i, /\bunder review\b/i,
 ];

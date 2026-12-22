@@ -717,8 +717,10 @@ export class WorkspaceService {
           FROM qaqc_records q WHERE q.company_id = ${companyId} AND NOT (q.project_id = ANY(${sub}::uuid[])) AND (q.subject ILIKE ${like} OR q.record_number ILIKE ${like})
           ORDER BY q.updated_at DESC LIMIT 6)
         UNION ALL
-        (SELECT 'drawing', d.id, d.project_id, d.drawing_number, d.drawing_title, d.current_workflow_status::text, NULL
-          FROM site_drawings d WHERE d.company_id = ${companyId} AND d.document_category = 'SITE_DRAWING' AND NOT (d.project_id = ANY(${sub}::uuid[])) AND (d.drawing_title ILIKE ${like} OR d.drawing_number ILIKE ${like})
+        -- Projects Documents Hub: every category is searchable; record_type carries the category so the result is
+        -- labelled and opens on its own tab (a Site Drawing reads and opens exactly as before).
+        (SELECT 'drawing', d.id, d.project_id, d.drawing_number, d.drawing_title, d.current_workflow_status::text, d.document_category::text
+          FROM site_drawings d WHERE d.company_id = ${companyId} AND NOT (d.project_id = ANY(${sub}::uuid[])) AND (d.drawing_title ILIKE ${like} OR d.drawing_number ILIKE ${like})
           ORDER BY d.updated_at DESC LIMIT 6)
         UNION ALL
         (SELECT 'user', u.id, NULL, u.email, u.first_name || ' ' || u.last_name, NULL, NULL

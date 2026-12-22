@@ -29,7 +29,7 @@ function makeTools() {
   const submittals = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
   const transmittals = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
   const qa = { findAll: jest.fn().mockResolvedValue({ data: [] }) };
-  const siteDrawings = { listDrawings: jest.fn().mockResolvedValue({ total: 0, data: [] }) };
+  const siteDrawings = { listDrawings: jest.fn().mockResolvedValue({ total: 0, data: [] }), getHubCounts: jest.fn() };
 
   const tools = new AiToolsService(
     rfis as unknown as RfisService,
@@ -158,6 +158,34 @@ describe('AiToolsService — new QAQC/Transmittals/QA Inspections tools', () => 
     expect(siteDrawings.listDrawings).toHaveBeenCalledWith('c1', 'p1', { page: 1, perPage: 50 });
     expect((result.data as { totalDrawings: number }).totalDrawings).toBe(4);
     expect((result.data as { countsByWorkflowStatus: Record<string, number> }).countsByWorkflowStatus).toEqual({ under_review: 2, approved: 2 });
+  });
+
+  // Projects Documents Hub, Phase 4: the other categories, each counted on its own and never mixed with drawings.
+  it('getProjectDocumentsHub reports each category separately and lists only that category', async () => {
+    const { tools, siteDrawings } = makeTools();
+    const empty = { total: 0, disciplines: {} };
+    siteDrawings.getHubCounts.mockResolvedValue({ categories: {
+      SITE_DRAWING: { total: 40, disciplines: { CIVIL: 40 } }, MAIN_CONTRACTOR_MATERIAL: empty, SUBCONTRACTOR_MATERIAL: empty,
+      MAIN_CONTRACTOR_CALCULATION: empty, SUBCONTRACTOR_CALCULATION: empty, METHOD_STATEMENT: { total: 2, disciplines: { CIVIL: 1, MEP: 1 } },
+    } });
+    siteDrawings.listDrawings.mockResolvedValue({ total: 2, data: [
+      { drawingNumber: 'MS-01', drawingTitle: 'Excavation', discipline: 'Civil', contractorName: 'M4 MEP', submissionType: 'subcontractor', currentWorkflowStatus: 'APPROVED', currentRevision: { revisionNumber: 'A' } },
+      { drawingNumber: 'MS-02', drawingTitle: 'Chilled water', discipline: 'MEP', contractorName: 'Al Bahar MC', submissionType: 'main_contractor', currentWorkflowStatus: 'UNDER_REVIEW', currentRevision: { revisionNumber: 'B' } },
+    ] });
+    const result = await tools.getProjectDocumentsHub({ companyId: 'c1', projectId: 'p1', userId: 'u1' } as never);
+    // Only the category that has documents is listed, and only with its own filter.
+    expect(siteDrawings.listDrawings).toHaveBeenCalledTimes(1);
+    expect(siteDrawings.listDrawings).toHaveBeenCalledWith('c1', 'p1', { documentCategory: 'METHOD_STATEMENT', page: 1, perPage: 25 });
+    const data = result.data as { siteDrawingsTotal: number; categories: { category: string; total: number; countsByDiscipline: Record<string, number>; documents: { contractor: string; submittedBy: string }[] }[] };
+    expect(data.siteDrawingsTotal).toBe(40);
+    expect(data.categories.map((c) => c.category)).toEqual([
+      'Main Contractor Materials', 'Subcontractor Materials', 'Main Contractor Calculations', 'Subcontractor Calculations', 'Method Statements',
+    ]);
+    const ms = data.categories[4];
+    expect(ms.total).toBe(2);
+    expect(ms.countsByDiscipline).toEqual({ Civil: 1, MEP: 1 });
+    expect(ms.documents[0]).toMatchObject({ contractor: 'M4 MEP', submittedBy: 'Subcontractor' });
+    expect(data.categories[0].total).toBe(0);
   });
 
   it('getOpenSubmittals filters to submitted/under_review submittals only', async () => {

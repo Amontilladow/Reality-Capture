@@ -48,6 +48,8 @@ function makeService(opts: {
     getRiskSummary: jest.fn().mockResolvedValue({ tool: 'getRiskSummary', category: 'risk', data: {} }),
     getFloorPlanDetails: jest.fn().mockResolvedValue({ tool: 'getFloorPlanDetails', category: 'drawing', data: [] }),
     getDrawingChanges: jest.fn().mockResolvedValue({ tool: 'getDrawingChanges', category: 'drawing', data: {} }),
+    getSiteDrawings: jest.fn().mockResolvedValue({ tool: 'getSiteDrawings', category: 'drawing', data: {} }),
+    getProjectDocumentsHub: jest.fn().mockResolvedValue({ tool: 'getProjectDocumentsHub', category: 'drawing', data: {} }),
     searchProjectDocuments: jest.fn().mockResolvedValue({ tool: 'searchProjectDocuments', category: 'document', data: [] }),
   };
 
@@ -140,6 +142,17 @@ describe('AiService.ask', () => {
       expect.objectContaining({ companyId: 'company-1', projectId: 'project-1' }),
     );
     expect(tools.getFloorPlanDetails).not.toHaveBeenCalled();
+  });
+
+  // Projects Documents Hub, Phase 4: questions about the other categories reach their own tool.
+  it.each([
+    'How many method statements are approved?',
+    'List the subcontractor materials under review.',
+    'Which calculations has the main contractor submitted?',
+  ])('routes "%s" to getProjectDocumentsHub', async (question) => {
+    const { svc, tools } = makeService();
+    await svc.ask(user, 'project-1', { question });
+    expect(tools.getProjectDocumentsHub).toHaveBeenCalledWith(expect.objectContaining({ companyId: 'company-1', projectId: 'project-1' }));
   });
 
   it('keeps a plain drawings listing question on getFloorPlanDetails', async () => {
