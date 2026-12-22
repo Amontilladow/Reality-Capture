@@ -8,6 +8,7 @@ import { CurrentApiKey, type ApiKeyContext } from '../../common/decorators/curre
 import type { PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 // Read-only, API-key-authenticated surface for external integrations (F3).
 // @Public() so the global JwtAuthGuard/TenancyGuard/RolesGuard/
@@ -25,7 +26,7 @@ export class PublicApiController {
 
   @Get('projects')
   @ApiOperation({ summary: 'List projects in the authenticated tenant' })
-  async listProjects(@CurrentApiKey() key: ApiKeyContext, @Query() query: PaginationQuery) {
+  async listProjects(@CurrentApiKey() key: ApiKeyContext, @ListQuery() query: PaginationQuery) {
     // A scoped key sees only its own projects; a legacy key is governed by API_KEY_PROJECT_SCOPE_MODE.
     const allowed = await this.scope.allowedProjectIds(key, 'GET /public-api/projects');
     const result = await this.svc.listProjects(key.companyId, query, allowed);
@@ -34,7 +35,7 @@ export class PublicApiController {
 
   @Get('projects/:projectId/captures')
   @ApiOperation({ summary: 'List captures for a project in the authenticated tenant' })
-  async listCaptures(@CurrentApiKey() key: ApiKeyContext, @Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PaginationQuery) {
+  async listCaptures(@CurrentApiKey() key: ApiKeyContext, @Param('projectId', ParseUUIDPipe) projectId: string, @ListQuery() query: PaginationQuery) {
     await this.scope.assertProjectAllowed(key, projectId, 'GET /public-api/projects/:projectId/captures');
     const result = await this.svc.listCaptures(key.companyId, projectId, query);
     return paginatedResponse(result);
@@ -42,7 +43,7 @@ export class PublicApiController {
 
   @Get('projects/:projectId/issues')
   @ApiOperation({ summary: 'List issues for a project in the authenticated tenant' })
-  async listIssues(@CurrentApiKey() key: ApiKeyContext, @Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PaginationQuery) {
+  async listIssues(@CurrentApiKey() key: ApiKeyContext, @Param('projectId', ParseUUIDPipe) projectId: string, @ListQuery('overdue', 'openOnly') query: PaginationQuery) {
     await this.scope.assertProjectAllowed(key, projectId, 'GET /public-api/projects/:projectId/issues');
     const result = await this.svc.listIssues(key.companyId, projectId, query);
     return paginatedResponse(result);

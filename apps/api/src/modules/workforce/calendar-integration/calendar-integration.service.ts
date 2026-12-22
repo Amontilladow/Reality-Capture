@@ -7,12 +7,12 @@ import { OutlookCalendarClient } from './outlook-calendar-client';
 import { CalDavClient, CalDavError, type CalDavConfig } from './caldav-client';
 import { SsrfBlockedError, validateUrlShape } from '../../../common/net/ssrf-guard';
 import { signOAuthState, verifyOAuthState, type OAuthReturnTo } from './oauth-state.util';
+import { CALENDAR_PROVIDERS, type CalendarProvider } from '@engineeringos/types';
 
 // One row per (user, provider) in workforce_calendar_integrations, tokens
 // encrypted. Workforce reads today's Google events; the personal calendar
 // (Command Center) reads either provider's events for a date range.
-export const CALENDAR_PROVIDERS = ['google_calendar', 'outlook_calendar', 'caldav'] as const;
-export type CalendarProvider = typeof CALENDAR_PROVIDERS[number];
+export { CALENDAR_PROVIDERS, type CalendarProvider };
 
 interface ProviderClient {
   isConfigured(): boolean;

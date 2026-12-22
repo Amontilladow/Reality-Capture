@@ -1,3 +1,4 @@
+import type { CalendarProvider } from '@engineeringos/types';
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
 
 // The caller's own workspace (/me) and the project Command Center summary.
@@ -134,7 +135,7 @@ export const getWorkspace = (projectId?: string) =>
   apiGet<WorkspaceResponse>('/me/workspace', { params: { projectId, tz: browserTimeZone() } });
 
 export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';
-export type CalendarProvider = 'google_calendar' | 'outlook_calendar' | 'caldav';
+export type { CalendarProvider };
 export interface AgendaItem {
   key: string;
   source: WorkSource | 'event';

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { SubmittalsService } from './submittals.service';
 import { CreateSubmittalDto } from './dto/create-submittal.dto';
@@ -10,6 +10,7 @@ import { RequireCategoryAction } from '../../common/decorators/require-category-
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('submittals')
 @ApiBearerAuth()
@@ -35,7 +36,7 @@ export class SubmittalsController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { status?: string; priority?: string },
+    @ListQuery() query: PaginationQuery & { status?: string; priority?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return paginatedResponse(result);

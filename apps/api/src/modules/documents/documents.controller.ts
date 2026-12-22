@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Body, Param, Query, HttpCode } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { DocumentsService } from './documents.service';
@@ -12,6 +12,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('documents')
 @ApiBearerAuth()
@@ -33,7 +34,7 @@ export class DocumentsController {
   }
 
   @Get()
-  async findAll(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query() query: PaginationQuery & { docType?: string }) {
+  async findAll(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @ListQuery() query: PaginationQuery & { docType?: string }) {
     const result = await this.svc.findAll(u.companyId, pid, query);
     return paginatedResponse(result);
   }

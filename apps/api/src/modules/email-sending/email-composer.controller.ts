@@ -7,6 +7,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 @ApiTags('email-messages')
 @ApiBearerAuth()
@@ -25,7 +26,7 @@ export class EmailComposerController {
   async list(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { relatedRecordType?: string; relatedRecordId?: string },
+    @ListQuery() query: PaginationQuery & { relatedRecordType?: string; relatedRecordId?: string },
   ) {
     const result = await this.svc.listMessages(u.companyId, u.id, u.companyRole, pid, query);
     return paginatedResponse(result);

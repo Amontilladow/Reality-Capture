@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ChatService } from './chat.service';
 import { MarkChatReadDto } from './dto/mark-chat-read.dto';
@@ -6,6 +6,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 // ── Project channel history ────────────────────────────────────────────────
 // Nested under projects/:projectId/chat, matching how other project-scoped
@@ -21,7 +22,7 @@ export class ProjectChatController {
   async messages(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') projectId: string,
-    @Query() query: PaginationQuery,
+    @ListQuery() query: PaginationQuery,
   ) {
     const result = await this.svc.getProjectChannelHistory(u.companyId, u.id, u.companyRole, projectId, query);
     return paginatedResponse(result);
@@ -53,7 +54,7 @@ export class ChatController {
   async dmMessages(
     @CurrentUser() u: AuthenticatedUser,
     @Param('otherUserId') otherUserId: string,
-    @Query() query: PaginationQuery,
+    @ListQuery() query: PaginationQuery,
   ) {
     const result = await this.svc.getDmHistory(u.companyId, u.id, otherUserId, query);
     // channelId lives in `data` (alongside the messages it belongs to), not

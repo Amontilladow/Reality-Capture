@@ -58,6 +58,8 @@ export interface RiskGraphNode {
   metadata: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  /** Added by the graph neighbourhood read when a risk is rooted at this node. */
+  risk?: { rootNodeId: string; score: number; level: RiskLevel; status: RiskStatus } | null;
 }
 
 export interface RiskGraphEdge {
@@ -344,6 +346,8 @@ export interface RiskAssessmentHistoryEntry {
   confidence?: number;
   reason?: string;
   performedBy?: string;
+  /** Joined from users by GET .../assessment-history. */
+  performedByName?: string;
   performedAt: string;
 }
 
@@ -486,10 +490,12 @@ export interface RiskStatusHistoryEntry {
 
 export interface RiskChainStep {
   nodeId: string;
-  nodeType: RiskNodeType;
-  label: string;
-  relationshipFromPrevious?: RiskRelationshipType;
-  confidence?: number; // confidence of the edge leading into this step (absent for the first step)
+  nodeType?: RiskNodeType;
+  label?: string;
+  // The edge leading into this step; all three are null for the first step.
+  relationshipFromPrevious: RiskRelationshipType | null;
+  confidence: number | null;
+  source: RiskEdgeSource | null;
 }
 
 export interface RiskChain {

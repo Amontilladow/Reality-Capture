@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Body, Param, Query, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { QaqcRecordType } from '@engineeringos/types';
@@ -16,6 +16,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { QAQC_ISSUE_OR_RESPOND_ROLES, QAQC_ANY_CONFIRM_ROLES } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 
 // Role lists per §2 of the brief; membership checks (RequireExactRoles),
 // never @Roles()'s weight threshold. See exact-roles.guard.ts's own
@@ -80,7 +81,7 @@ export class QaqcController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
+    @ListQuery() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return paginatedResponse(result);

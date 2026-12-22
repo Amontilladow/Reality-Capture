@@ -13,6 +13,7 @@ import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
+import { ListQuery } from '../../common/decorators/list-query.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 
@@ -51,7 +52,7 @@ export class CapturesController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @Query() query: PaginationQuery & { locationId?: string; levelId?: string; buildingId?: string; phase?: string; captureType?: string },
+    @ListQuery() query: PaginationQuery & { locationId?: string; levelId?: string; buildingId?: string; phase?: string; captureType?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
     return paginatedResponse(result);
