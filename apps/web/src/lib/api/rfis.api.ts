@@ -1,23 +1,14 @@
 import type {
-  Rfi, RfiStatus, RfiPriority, RfiDiscipline, RfiImpactLevel, RfiWorkflowStatus,
+  Rfi, RfiStatus, RfiPriority, RfiDiscipline, RfiImpactLevel,
   RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 import { presignedUpload } from './storage-upload';
 
-// Rfi.status stays RfiStatus (legacy-only) in the shared types package;
-// see the comment on Rfi.status in packages/types/src/rfi.types.ts for why.
-// Every endpoint here can hand back a row carrying the wider workflow
-// vocabulary (submit/requestClarification/respond/close/reopen all write
-// new statuses), so this frontend-only type widens just that one field for
-// every page that needs to render/compare against the full vocabulary.
-// noticeLetterStatus/noticeLetterSharedAt: two additional fields the list
-// endpoint (GET /projects/:projectId/rfis) carries per the notice-letter
-// backend contract; both absent/undefined when no letter exists yet for
-// that RFI. Drives the RfisPage "Notice" column without a separate
-// per-row request.
-export type RfiListItem = Omit<Rfi, 'status'> & {
-  status: RfiWorkflowStatus;
+// A row of GET /projects/:projectId/rfis: the RFI plus the notice-letter
+// fields the list carries (both absent when no letter exists yet), which
+// drive the RfisPage "Notice" column without a per-row request.
+export type RfiListItem = Rfi & {
   noticeLetterStatus?: 'draft' | 'shared';
   noticeLetterSharedAt?: string;
 };

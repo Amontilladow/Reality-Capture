@@ -1,4 +1,4 @@
-import type { RfiStatus, RfiPriority, RfiWorkflowStatus } from '@engineeringos/types';
+import { RFI_DONE_STATUSES, type RfiStatus, type RfiPriority, type RfiWorkflowStatus } from '@engineeringos/types';
 import { TONE_CLASS, RFI_LEGACY_STATUS_TONE, RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../status-tone';
 
 export const RFI_STATUSES: RfiStatus[] = ['open', 'answered', 'closed', 'void'];
@@ -39,13 +39,10 @@ export const RFI_PRIORITY_BADGE_CLASS: Record<RfiPriority, string> = Object.from
 // impact fields read as one consistent visual family.
 export const DRAWING_IMPACT_BADGE_CLASS = 'badge bg-warn/15 text-warn';
 
-// Widened to RfiWorkflowStatus: Rfi.status carries the full workflow
-// vocabulary now (see rfi.types.ts), and every terminal/answered-equivalent
-// value (legacy or new) should stop counting as overdue the same way.
+// Same "done" list as the API's RFI summary (RFI_DONE_STATUSES).
 export function isRfiOverdue(dueDate: string | undefined, status: RfiWorkflowStatus): boolean {
   if (!dueDate) return false;
-  const nonOverdueStatuses: RfiWorkflowStatus[] = ['closed', 'void', 'answered', 'responded', 'rejected', 'cancelled'];
-  if (nonOverdueStatuses.includes(status)) return false;
+  if ((RFI_DONE_STATUSES as readonly RfiWorkflowStatus[]).includes(status)) return false;
   return new Date(dueDate).getTime() < Date.now();
 }
 

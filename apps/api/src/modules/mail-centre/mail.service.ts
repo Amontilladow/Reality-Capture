@@ -5,6 +5,7 @@ import { GraphMailProvider } from './providers/graph-mail.provider';
 import { ImapMailProvider } from './providers/imap-mail.provider';
 import type { ImapAccountConfig, MailProvider } from './mail.types';
 import { isOAuthAuthRejection } from '../../common/net/oauth-auth-rejection';
+import { HttpRequestError } from '../../common/http/request-json';
 
 @Injectable()
 export class MailService {
@@ -44,7 +45,7 @@ export class MailService {
         await this.accounts.recordError(companyId, userId, accountId, account.provider === 'microsoft' ? 'invalid_grant' : 'auth_failed').catch(() => undefined);
         throw new HttpException({ code: 'MAIL_AUTHORIZATION_REQUIRED', message: 'This mail account needs to be reconnected.' }, 409);
       }
-      const status = (e as { response?: { status?: number } })?.response?.status;
+      const status = e instanceof HttpRequestError ? e.status : undefined;
       // Codes and server status only: never the message text (it can echo mailbox names) or any secret.
       const failure = e as { code?: string; command?: string; responseStatus?: string; name?: string };
       this.log.warn(`mail provider error account=${accountId} provider=${account.provider} status=${status ?? 'n/a'} name=${failure.name ?? 'n/a'} code=${failure.code ?? 'n/a'} command=${failure.command ?? 'n/a'} imapStatus=${failure.responseStatus ?? 'n/a'}`);

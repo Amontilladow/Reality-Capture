@@ -44,6 +44,12 @@ export const RFI_TERMINAL_STATUSES = rfiStatusSet('closed', 'rejected', 'cancell
 export const RFI_CLARIFICATION_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review');
 /** Where a response may start. */
 export const RFI_RESPOND_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review', 'awaiting_clarification');
+/** Waiting on someone: counted as open (legacy 'open' = 'submitted'). */
+export const RFI_OPEN_STATUSES = ['open', 'submitted', 'under_review', 'awaiting_clarification'] as const satisfies readonly RfiWorkflowStatus[];
+/** Answered, awaiting closure (legacy 'answered' = 'responded'). */
+export const RFI_ANSWERED_STATUSES = ['answered', 'responded'] as const satisfies readonly RfiWorkflowStatus[];
+/** Nothing more is owed on it, so it can't be overdue: answered or finished. */
+export const RFI_DONE_STATUSES = ['answered', 'responded', 'closed', 'rejected', 'cancelled', 'void'] as const satisfies readonly RfiWorkflowStatus[];
 /** Where a submit-for-review may start: (responded|answered) -> under_review. */
 export const RFI_REVIEW_SOURCE_STATUSES = rfiStatusSet('responded', 'answered');
 

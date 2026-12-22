@@ -49,9 +49,9 @@ export default registerAs('app', () => ({
   internalServiceSecret: process.env.INTERNAL_SERVICE_SECRET ?? '',
   // Project-level access policy (security remediation Phase 1); see
   // common/authorization/project-access.service.ts. off | log | enforce.
-  projectAccessMode: rolloutMode('PROJECT_ACCESS_MODE', ['off', 'log', 'enforce'] as const, 'log'),
+  projectAccessMode: rolloutMode('PROJECT_ACCESS_MODE', ['off', 'log', 'enforce'] as const, 'enforce'),
   // Privileged (all-projects) roles get a per-request database check of role and active
-  // flag, independent of Redis. privileged (default) | all | off. See SessionFreshnessGuard.
+  // flag, independent of Redis. privileged | all (default) | off. See SessionFreshnessGuard.
   // Legacy (company-wide) API keys on project-level Public API routes. off | log (default) | enforce.
   apiKeyProjectScopeMode: rolloutMode('API_KEY_PROJECT_SCOPE_MODE', ['off', 'log', 'enforce'] as const, 'log'),
   sessionFreshnessDbCheck: rolloutMode('SESSION_FRESHNESS_DB_CHECK', ['privileged', 'all', 'off'] as const, 'all'),

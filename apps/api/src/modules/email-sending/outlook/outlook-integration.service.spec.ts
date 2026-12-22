@@ -4,6 +4,7 @@ import { OutlookIntegrationService } from './outlook-integration.service';
 import type { MicrosoftGraphClient } from './microsoft-graph-client';
 import type { EmailTokenStore } from '../email-token-store.service';
 import { signEmailOAuthState } from '../oauth-state.util';
+import { HttpRequestError } from '../../../common/http/request-json';
 
 const secret = 'test-jwt-secret';
 const companyId = 'company-1';
@@ -141,7 +142,7 @@ describe('OutlookIntegrationService.ensureFreshAccessToken', () => {
 
 describe('OutlookIntegrationService refresh failure classification', () => {
   const httpError = (status: number, data?: unknown) =>
-    Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+    new HttpRequestError(status, 'https://login.example.com/token', data === undefined ? '' : JSON.stringify(data));
   const expired = () => ({ userId, connectedEmail: 'user@contoso.com', accessToken: 'stale', refreshToken: 'refresh-1', tokenExpiresAt: new Date(Date.now() - 60_000).toISOString() });
 
   it('treats the token endpoint\'s 400 invalid_grant as reconnect-required', async () => {

@@ -1,4 +1,7 @@
 import { isTransientAiError, withTransientRetry } from './transient-retry';
+import { HttpRequestError } from '../../../common/http/request-json';
+
+const httpError = (status: number) => new HttpRequestError(status, 'http://ai-service:8001/extract', '');
 
 const noSleep = async () => undefined;
 
@@ -7,13 +10,17 @@ describe('isTransientAiError', () => {
     [new Error('connect ECONNREFUSED 10.12.196.14:8001')],
     [new Error('socket hang up')],
     [Object.assign(new Error('x'), { code: 'ECONNRESET' })],
-    [Object.assign(new Error('Request failed'), { response: { status: 503 } })],
+    [httpError(503)],
+    [httpError(502)],
+    [Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })],
+    [Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })],
     [new Error('timeout of 60000ms exceeded')],
   ])('retries a connection-type failure: %s', (err) => expect(isTransientAiError(err)).toBe(true));
 
   it.each([
-    [Object.assign(new Error('Bad request'), { response: { status: 400 } })],
-    [Object.assign(new Error('Unauthorized'), { response: { status: 401 } })],
+    [httpError(400)],
+    [httpError(401)],
+    [httpError(500)],
     [new Error('Cannot read properties of undefined')],
     ['nope'],
     [null],

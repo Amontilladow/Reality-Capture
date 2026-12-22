@@ -191,9 +191,9 @@ describe('ProjectAccessGuard (hybrid project-access policy, enforce mode)', () =
       expect(spy).toHaveBeenCalledTimes(1);
     });
 
-    it('an unset or unknown mode falls back to log (never silently enforce, never silently off)', async () => {
+    it('an unset or unknown mode falls back to enforce (the rollout finished on 21 Dec 2026; never silently off)', async () => {
       const { access } = makeGuard({ mode: 'bogus' });
-      expect(access.mode).toBe('log');
+      expect(access.mode).toBe('enforce');
     });
 
     it('off mode skips the check entirely', async () => {

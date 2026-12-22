@@ -8,7 +8,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   RFI_DISCIPLINES, RFI_DISCIPLINE_LABELS, RFI_IMPACT_LEVELS, RFI_IMPACT_LEVEL_LABELS, DRAWING_UPDATE_STATUS_LABELS,
-  RFI_ORIGINS, RFI_ORIGIN_LABELS,
+  RFI_ORIGINS, RFI_ORIGIN_LABELS, RFI_WORKFLOW_STATUSES,
   type RfiImpactLevel,
 } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -27,7 +27,7 @@ import {
 } from '../../lib/api/rfis.api';
 import { getProject, getMembers } from '../../lib/api/projects.api';
 import {
-  RFI_STATUS_LABELS, RFI_WORKFLOW_STATUS_LABELS,
+  RFI_WORKFLOW_STATUS_LABELS,
   RFI_PRIORITY_LABELS, isRfiOverdue, formatDate,
 } from '../../lib/constants/rfi-constants';
 import { getDeadlineTimer, TIMER_BADGE_CLASS } from '../../lib/constants/issue-constants';
@@ -322,8 +322,8 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
         <div className="filter-bar">
           <Listbox aria-label="Status" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
-            {(['open', 'answered', 'closed', 'void'] as const).map((s) => (
-              <option key={s} value={s}>{RFI_STATUS_LABELS[s]}</option>
+            {RFI_WORKFLOW_STATUSES.map((s) => (
+              <option key={s} value={s}>{RFI_WORKFLOW_STATUS_LABELS[s]}</option>
             ))}
           </Listbox>
 

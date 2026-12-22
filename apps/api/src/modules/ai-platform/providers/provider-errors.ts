@@ -36,8 +36,9 @@ const KEY_PATTERNS = [
 const RATE_PATTERNS = [/rate[_ ]limit/i, /overloaded/i, /too many requests/i, /resource_exhausted/i];
 
 // Collects every piece of text an error carries: its message, an HTTP
-// client's response body (axios: err.response.data, which may be a string,
-// a JSON object or a nested { error: { message } }), and its status code.
+// HTTP error's response body (HttpRequestError.body, or an SDK error's
+// response/error fields: a string, a JSON object or a nested
+// { error: { message } }), and its status code.
 export function aiErrorText(err: unknown): string {
   const parts: string[] = [];
   const visit = (value: unknown, depth: number) => {

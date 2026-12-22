@@ -52,7 +52,8 @@ export class ProjectAccessService {
   // enforce = denials are rejected with 403 PROJECT_ACCESS_DENIED
   get mode(): ProjectAccessMode {
     const mode = this.config.get<string>('app.projectAccessMode');
-    return mode === 'off' || mode === 'enforce' ? mode : 'log';
+    // Enforce unless 'off' or 'log' is set on purpose (production has enforced since 21 Dec 2026).
+    return mode === 'off' || mode === 'log' ? mode : 'enforce';
   }
 
   hasAllProjectsAccess(companyRole: string): boolean {
