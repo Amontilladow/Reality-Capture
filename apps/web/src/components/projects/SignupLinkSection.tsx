@@ -11,10 +11,11 @@ import { apiErrorMessage } from '../../lib/api/client';
 export function SignupLinkSection() {
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const codeQuery = useQuery({ queryKey: ['signup-code'], queryFn: getSignupCode });
   const regenerateMutation = useMutation({
     mutationFn: regenerateSignupCode,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['signup-code'] }),
+    onSuccess: () => { setConfirming(false); return queryClient.invalidateQueries({ queryKey: ['signup-code'] }); },
   });
 
   const code = codeQuery.data?.signupCode;
@@ -30,9 +31,9 @@ export function SignupLinkSection() {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-sm font-semibold text-ink-100">Your company’s sign-up link</h3>
+        <h3 className="text-sm font-semibold text-ink-100">Company-wide sign-up link (the same for every project)</h3>
         <p className="text-xs text-ink-500 mt-2">
-          Send this link to anyone who should join: staff, clients, PMC, consultants, contractors.
+          This link adds a person to the company only, not to any project. To bring someone onto a project, use that project’s own join link above.
           They choose their team and position when signing up, then wait for your approval
           (under <strong className="text-ink-300">Pending approvals</strong>).
           {code && <> Company code: <span className="font-mono text-ink-100">{code}</span></>}
@@ -54,14 +55,24 @@ export function SignupLinkSection() {
 
       {regenerateMutation.isError && <p className="field-error">{apiErrorMessage(regenerateMutation.error)}</p>}
 
-      <button
-        type="button"
-        onClick={() => regenerateMutation.mutate()}
-        className={code ? 'text-xs text-ink-500 hover:text-ink-100 underline underline-offset-2' : 'btn-primary'}
-        disabled={regenerateMutation.isPending}
-      >
-        {regenerateMutation.isPending ? 'Creating…' : code ? 'Replace link (the old one stops working)' : 'Create sign-up link'}
-      </button>
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-300">
+          <span>Every company link already sent, for all projects, stops working.</span>
+          <button type="button" className="btn-primary !px-4 !py-2" disabled={regenerateMutation.isPending} onClick={() => regenerateMutation.mutate()}>
+            {regenerateMutation.isPending ? 'Working…' : 'Yes, replace it'}
+          </button>
+          <button type="button" className="btn-secondary !px-4 !py-2" onClick={() => setConfirming(false)}>Cancel</button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => (code ? setConfirming(true) : regenerateMutation.mutate())}
+          className={code ? 'text-xs text-ink-500 hover:text-ink-100 underline underline-offset-2' : 'btn-primary'}
+          disabled={regenerateMutation.isPending}
+        >
+          {code ? 'Replace company link (the old one stops working)' : 'Create sign-up link'}
+        </button>
+      )}
     </div>
   );
 }

@@ -561,6 +561,9 @@ services:
         source: /signup
         destination: /app-shell.html
       - type: rewrite
+        source: /join-project
+        destination: /app-shell.html
+      - type: rewrite
         source: /register-company
         destination: /app-shell.html
       - type: rewrite

@@ -47,8 +47,13 @@ export interface SelfSignupPayload {
   password: string;
   // The external firm this person actually works for (e.g. "AECOM");
   // distinct from requestedRole, their internal position.
-  organizationName: string;
-  requestedRole: CompanyRole;
+  // Left out for a company whose code is locked: the company's own name is used and an admin sets the position.
+  organizationName?: string;
+  requestedRole?: CompanyRole;
+}
+
+export function getSignupInfo(code: string) {
+  return apiGet<{ companyName: string; locked: boolean }>(`/auth/signup-info?code=${encodeURIComponent(code)}`);
 }
 
 export function selfSignup(payload: SelfSignupPayload) {

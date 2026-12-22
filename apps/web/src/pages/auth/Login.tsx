@@ -31,7 +31,9 @@ export default function Login() {
     mutationFn: login,
     onSuccess: (result) => {
       setSession(result.tokens, result.user);
-      const from = (location.state as { from?: Location })?.from?.pathname ?? '/projects';
+      const fromLocation = (location.state as { from?: Location })?.from;
+      // Keep the query string too, so a project link survives the sign-in.
+      const from = fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ''}` : '/projects';
       navigate(from, { replace: true });
     },
     onError: (err) => setServerError(apiErrorMessage(err)),

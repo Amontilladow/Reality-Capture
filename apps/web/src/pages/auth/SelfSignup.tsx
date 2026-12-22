@@ -1,9 +1,9 @@
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { SELF_REQUESTABLE_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 import { AuthLayout } from './AuthLayout';
-import { selfSignup } from '../../lib/api/auth.api';
+import { getSignupInfo, selfSignup } from '../../lib/api/auth.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Input } from '../../components/ui/Field';
@@ -42,16 +42,22 @@ export default function SelfSignup() {
     formState: { errors },
   } = useForm<FormValues>({ defaultValues: { signupCode: codeFromUrl, requestedRole: 'client_representative' } });
 
+  // A company created by the platform owner has a locked code: its name is filled in and cannot be changed, and the
+  // person does not choose a position (the company's super admin sets it). Other companies keep the full form.
+  const typedCode = (watch('signupCode') ?? '').trim();
+  const info = useQuery({ queryKey: ['signup-info', typedCode], queryFn: () => getSignupInfo(typedCode), enabled: typedCode.length >= 6, retry: false });
+  const locked = info.data?.locked === true;
+
   const mutation = useMutation({
     mutationFn: (values: FormValues) =>
       selfSignup({
         signupCode: values.signupCode.trim(),
-        organizationName: values.organizationName,
+        ...(locked ? {} : { organizationName: values.organizationName }),
         firstName: values.firstName,
         lastName: values.lastName,
         email: values.email,
         password: values.password,
-        requestedRole: values.requestedRole,
+        ...(locked ? {} : { requestedRole: values.requestedRole }),
       }),
     onSuccess: (result) => {
       setSession(result.tokens, result.user);
@@ -70,6 +76,14 @@ export default function SelfSignup() {
           {...register('signupCode', { required: 'Ask your company administrator for this code' })}
         />
 
+        {locked && (
+          <div className="space-y-4">
+            <Input label="Company" value={info.data?.companyName ?? ''} readOnly disabled hint="Set by your company; it cannot be changed" />
+            <p className="text-xs text-ink-500">Your company administrator will set your position when they approve your account.</p>
+          </div>
+        )}
+
+        {!locked && (
         <div className="space-y-4">
           <Input
             label="Organization name"
@@ -95,6 +109,7 @@ export default function SelfSignup() {
             )}
           />
         </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <Input

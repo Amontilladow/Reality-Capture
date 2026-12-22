@@ -70,6 +70,8 @@ const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ContactSupportPage = lazy(() => import('./pages/ContactSupportPage'));
 const EngineeringLibraryPage = lazy(() => import('./pages/documents/EngineeringLibraryPage'));
 const PrivateVaultPage = lazy(() => import('./pages/documents/PrivateVaultPage'));
+const JoinProjectPage = lazy(() => import('./pages/projects/JoinProjectPage'));
+const PlatformCompaniesPage = lazy(() => import('./pages/platform/PlatformCompaniesPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 // These four pull in the heaviest dependencies in the app (Three.js +
@@ -231,6 +233,8 @@ export default function App() {
             <Route path="/mail" element={<MailPage />} />
             <Route path="/projects/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
+            <Route path="/projects/companies" element={<PlatformCompaniesPage />} />
+            <Route path="/join-project" element={<JoinProjectPage />} />
             <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

@@ -252,3 +252,24 @@ export function inviteToProject(projectId: string, payload: { email: string; org
 export function deleteBuilding(projectId: string, buildingId: string) {
   return apiDelete<{ id: string; deleted: boolean }>(`/projects/${projectId}/buildings/${buildingId}`);
 }
+
+// This project's own join code. Separate from the company-wide sign-up code: replacing it affects this project only.
+export interface ProjectJoinCode { joinCode: string | null; available: boolean }
+export function getProjectJoinCode(projectId: string) {
+  return apiGet<ProjectJoinCode>(`/projects/${projectId}/join-link`);
+}
+export function regenerateProjectJoinCode(projectId: string) {
+  return apiPost<ProjectJoinCode>(`/projects/${projectId}/join-link/regenerate`, {});
+}
+
+// Asking to join a project through its link: only for a signed-in, approved member of the company. It files a request.
+export function requestToJoinProject(code: string) {
+  return apiPost<{ status: 'pending' | 'member'; projectId: string; projectName: string }>('/projects/join', { code });
+}
+export interface ProjectJoinRequest { id: string; userId: string; requestedAt: string; firstName: string; lastName: string; email: string; companyRole: string }
+export function getProjectJoinRequests(projectId: string) {
+  return apiGet<ProjectJoinRequest[]>(`/projects/${projectId}/join-requests`);
+}
+export function decideProjectJoinRequest(projectId: string, requestId: string, payload: { approve: boolean; role?: string }) {
+  return apiPost<{ id: string; status: string }>(`/projects/${projectId}/join-requests/${requestId}/decision`, payload);
+}
