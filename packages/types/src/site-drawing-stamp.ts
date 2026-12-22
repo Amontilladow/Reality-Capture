@@ -1,4 +1,5 @@
 import type { SiteDrawingWorkflowStatus, SiteDrawingDocumentClassification } from './site-drawing.types';
+import type { DocumentCategory } from './project-document.types';
 
 // The status stamp printed on a drawing. ONE rule set, shared by the web viewer (paints it on screen) and the API
 // (writes it into the PDF a user downloads), so the two can never disagree.
@@ -26,18 +27,34 @@ const STAMP_YELLOW = '#eab308';
 // document classification (FINAL/AS_BUILT) is informational but still
 // overrides a plain approval label, and only what's left maps to the
 // brief's own vocabulary.
+//
+// Projects Documents Hub: only a Site Drawing can be stamped APPROVED FOR CONSTRUCTION. Materials, calculations and
+// method statements are approved for what they are, never "for construction": Code A prints APPROVED, Code B prints
+// APPROVED / WITH COMMENTS. Every other stamp (superseded, rejected, revise and resubmit, under review) is the same
+// for all categories. The category defaults to Site Drawings, so every existing caller is unchanged.
 export function siteDrawingOverlay(revision: {
   workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; documentClassification: SiteDrawingDocumentClassification;
-}): SiteDrawingOverlay {
+}, documentCategory: DocumentCategory | null | undefined = 'SITE_DRAWING'): SiteDrawingOverlay {
   const { workflowStatus, isSuperseded, documentClassification } = revision;
+  const isDrawing = !documentCategory || documentCategory === 'SITE_DRAWING';
 
   if (isSuperseded) return { label: 'SUPERSEDED', lines: ['SUPERSEDED'], color: STAMP_MAROON };
   if (workflowStatus === 'REJECTED' || workflowStatus === 'WITHDRAWN') return { label: 'CODE D — REJECTED', lines: ['REJECTED'], color: STAMP_BLACK };
   if (workflowStatus === 'REVISE_RESUBMIT') return { label: 'CODE C — REVISE & RESUBMIT', lines: ['REVISE &', 'RESUBMIT'], color: STAMP_RED };
+  if (!isDrawing) {
+    if (workflowStatus === 'APPROVED_WITH_COMMENTS') return { label: 'CODE B — APPROVED WITH COMMENTS', lines: ['APPROVED', 'WITH COMMENTS'], color: STAMP_GREEN };
+    if (workflowStatus === 'APPROVED' || workflowStatus === 'APPROVED_FOR_CONSTRUCTION') return { label: 'CODE A — APPROVED', lines: ['APPROVED'], color: STAMP_GREEN };
+  }
   if (documentClassification === 'AS_BUILT') return { label: 'AS-BUILT', lines: ['AS-BUILT'], color: STAMP_TEAL };
   if (documentClassification === 'FINAL') return { label: 'FINAL', lines: ['FINAL'], color: STAMP_TEAL };
   if (workflowStatus === 'APPROVED' || workflowStatus === 'APPROVED_WITH_COMMENTS' || workflowStatus === 'APPROVED_FOR_CONSTRUCTION') {
     return { label: 'APPROVED FOR CONSTRUCTION', lines: ['APPROVED', 'FOR CONSTRUCTION'], color: STAMP_GREEN };
   }
   return { label: 'CODE UR — UNDER REVIEW', lines: ['UNDER REVIEW'], color: STAMP_YELLOW }; // UNDER_REVIEW, and legacy UNKNOWN
+}
+
+// The second line of the superseded watermark. A superseded drawing is NOT FOR CONSTRUCTION; any other superseded
+// document (a material, calculation or method statement) is NOT FOR USE.
+export function supersededWatermarkLine(documentCategory: DocumentCategory | null | undefined = 'SITE_DRAWING'): string {
+  return !documentCategory || documentCategory === 'SITE_DRAWING' ? 'NOT FOR CONSTRUCTION' : 'NOT FOR USE';
 }

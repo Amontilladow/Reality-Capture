@@ -1,3 +1,4 @@
+import { siteDrawingOverlay, type DocumentCategory, type SiteDrawingDocumentClassification, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb } from 'pdf-lib';
 
 // The review-status stamp written onto every page of a drawing that is handed out through a share link, in the
@@ -6,19 +7,18 @@ import { PDFDocument, PDFFont, PDFPage, StandardFonts, concatTransformationMatri
 
 export interface StampSpec { lines: string[]; color: string }
 
-const COLORS = { green: '#06693a', red: '#dc2626', yellow: '#eab308', black: '#111111', maroon: '#780a45', teal: '#0f766e' } as const;
-
-// Mirrors siteDrawingOverlay() in the web app (siteDrawingDisplay.ts); keep the two in step.
-export function stampForRevision(r: { workflowStatus: string; isSuperseded?: boolean; documentClassification?: string }): StampSpec {
-  if (r.isSuperseded) return { lines: ['SUPERSEDED'], color: COLORS.maroon };
-  if (r.workflowStatus === 'REJECTED' || r.workflowStatus === 'WITHDRAWN') return { lines: ['REJECTED'], color: COLORS.black };
-  if (r.workflowStatus === 'REVISE_RESUBMIT') return { lines: ['REVISE &', 'RESUBMIT'], color: COLORS.red };
-  if (r.documentClassification === 'AS_BUILT') return { lines: ['AS-BUILT'], color: COLORS.teal };
-  if (r.documentClassification === 'FINAL') return { lines: ['FINAL'], color: COLORS.teal };
-  if (r.workflowStatus === 'APPROVED' || r.workflowStatus === 'APPROVED_WITH_COMMENTS' || r.workflowStatus === 'APPROVED_FOR_CONSTRUCTION') {
-    return { lines: ['APPROVED', 'FOR CONSTRUCTION'], color: COLORS.green };
-  }
-  return { lines: ['UNDER REVIEW'], color: COLORS.yellow };
+// The same rule set the in-app viewer and the download stamp use (siteDrawingOverlay in packages/types), so a share
+// link can never print a different stamp. The document's category decides the approval wording: only a Site Drawing
+// is ever stamped APPROVED FOR CONSTRUCTION.
+export function stampForRevision(
+  r: { workflowStatus: string; isSuperseded?: boolean; documentClassification?: string },
+  documentCategory?: DocumentCategory | null,
+): StampSpec {
+  const o = siteDrawingOverlay({
+    workflowStatus: r.workflowStatus as SiteDrawingWorkflowStatus, isSuperseded: Boolean(r.isSuperseded),
+    documentClassification: (r.documentClassification ?? 'CONSTRUCTION') as SiteDrawingDocumentClassification,
+  }, documentCategory);
+  return { lines: [...o.lines], color: o.color };
 }
 
 function hexToRgb(hex: string) {

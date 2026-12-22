@@ -40,3 +40,32 @@ describe('drawing change messages', () => {
     expect(long.endsWith('…')).toBe(true);
   });
 });
+
+// Projects Documents Hub, Phase 3: notifications name what changed, and the link opens its category tab.
+describe('drawing change messages by document category', () => {
+  it('Site Drawings read exactly as before', () => {
+    expect(describeEvent(ev({ eventType: 'drawing_created' })).headline).toBe('New drawing ARC-001');
+    expect(describeEvent(ev()).headline.startsWith('Drawing ARC-001:')).toBe(true);
+    expect(drawingLink('https://app.test/', 'p', 'd1')).toBe('https://app.test/projects/p/site-drawings?drawing=d1');
+    expect(drawingLink('https://app.test', 'p', 'd1', 'SITE_DRAWING')).toBe('https://app.test/projects/p/site-drawings?drawing=d1');
+  });
+
+  it('other categories are named in the headline, and the link opens their tab', () => {
+    expect(describeEvent(ev({ eventType: 'drawing_created', drawingNumber: 'MS-01', documentCategory: 'METHOD_STATEMENT' })).headline).toBe('New method statement MS-01');
+    expect(describeEvent(ev({ drawingNumber: 'MAT-01', documentCategory: 'SUBCONTRACTOR_MATERIAL' })).headline.startsWith('Subcontractor material MAT-01:')).toBe(true);
+    expect(describeEvent(ev({ eventType: 'revision_changed', drawingNumber: 'CAL-01', documentCategory: 'MAIN_CONTRACTOR_CALCULATION' })).headline)
+      .toMatch(/^Main contractor calculation CAL-01: revision/);
+    expect(drawingLink('https://app.test', 'p', 'd1', 'METHOD_STATEMENT')).toBe('https://app.test/projects/p/site-drawings?category=METHOD_STATEMENT&drawing=d1');
+  });
+
+  it('a batch with any non-drawing document counts documents', () => {
+    const drawingsOnly = batchSummaryMessage({ events: [ev(), ev({ drawingNumber: 'ARC-002' })], projectName: 'Tower A', link: 'l', actorName: null });
+    expect(drawingsOnly.title).toBe('Tower A: 2 drawings updated');
+    const mixed = batchSummaryMessage({
+      events: [ev({ eventType: 'drawing_created' }), ev({ eventType: 'drawing_created', drawingNumber: 'MS-01', documentCategory: 'METHOD_STATEMENT' })],
+      projectName: 'Tower A', link: 'l', actorName: null,
+    });
+    expect(mixed.title).toBe('Tower A: 2 documents updated');
+    expect(mixed.body).toContain('2 new documents');
+  });
+});

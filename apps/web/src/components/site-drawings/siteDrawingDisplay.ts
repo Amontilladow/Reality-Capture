@@ -90,7 +90,7 @@ export function needsApprovalWarning(status: SiteDrawingWorkflowStatus): boolean
 }
 
 export type { SiteDrawingOverlay } from '@engineeringos/types';
-export { siteDrawingOverlay } from '@engineeringos/types';
+export { siteDrawingOverlay, supersededWatermarkLine } from '@engineeringos/types';
 
 export const SOURCE_PROVIDER_LABELS: Record<SiteDrawingSourceProvider, string> = {
   internal: 'Local',

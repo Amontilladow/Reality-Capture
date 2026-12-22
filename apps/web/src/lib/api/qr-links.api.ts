@@ -1,4 +1,5 @@
 import { API_BASE, apiDelete, apiGet, apiPost, http } from './client';
+import type { DocumentCategory } from '@engineeringos/types';
 
 export type QrEntityType = 'site_drawing' | 'library_document';
 export type QrAccessMode = 'members' | 'public';
@@ -11,6 +12,8 @@ export interface QrLinkSummary {
 }
 export interface QrLinkInfo {
   kind: QrEntityType; accessMode: QrAccessMode; expiresAt: string | null; title: string; fileName: string;
+  // Projects Documents Hub: which category a shared site_drawing entity belongs to (missing = Site Drawings).
+  documentCategory?: DocumentCategory; categoryLabel?: string; contractorName?: string | null;
   drawingNumber?: string; revision?: string; scannedRevision?: string | null; outOfDate?: boolean; statusLabel?: string; issueDate?: string | null;
   version?: number;
 }

@@ -18,7 +18,7 @@ import { DataGrid, type DataGridColumn } from '../../components/ui/DataGrid';
 import {
   SITE_DRAWING_SELECTABLE_STATUSES, listSiteDrawings, getSiteDrawingFilterOptions, getSiteDrawingSourceHealth, getSiteDrawingDashboardStats, listOfflinePackages,
   revalidateOfflinePackage, listReviewQueue, exportSiteDrawingRegister, bulkDeleteSiteDrawings, bulkDownloadSiteDrawings, bulkSetSiteDrawingWorkflowStatus,
-  getDocumentHubCounts, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS,
+  getDocumentHubCounts, getSiteDrawing, DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS,
   type SiteDrawingFilters, type SiteDrawingWorkflowStatus, type SiteDrawingWithCurrentRevision, type DocumentCategory, type DisciplineTab,
 } from '../../lib/api/site-drawings.api';
 import { listProjectContractors } from '../../lib/api/project-contractors.api';
@@ -121,6 +121,20 @@ export default function SiteDrawingHubPage() {
     setSelectedIds(new Set());
     setMobileSelecting(false);
   }
+
+  // A link to one document (a notification, ?drawing=…) that does not name its category opens the document's own
+  // tab once it is known. Same query key as the detail drawer, so this reads the drawer's request, not a second one.
+  const [linkedDrawingId] = useState(() => (newParams.get('category') ? null : newParams.get('drawing')));
+  const linkedDrawingQuery = useQuery({
+    queryKey: ['site-drawing', projectId, linkedDrawingId], queryFn: () => getSiteDrawing(projectId!, linkedDrawingId!),
+    enabled: Boolean(projectId && linkedDrawingId),
+  });
+  const linkedCategory = linkedDrawingQuery.data?.documentCategory;
+  useEffect(() => {
+    if (linkedCategory && linkedCategory !== 'SITE_DRAWING' && linkedCategory !== category) openTab(linkedCategory, null);
+    // Only when the linked document's category first arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedCategory]);
 
   const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
   const dashboardStatsQuery = useQuery({ queryKey: ['site-drawing-dashboard-stats', projectId, category], queryFn: () => getSiteDrawingDashboardStats(projectId!, category), enabled: Boolean(projectId) });

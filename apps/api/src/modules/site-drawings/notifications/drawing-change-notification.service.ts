@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
+import type { DocumentCategory } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
 import { NotificationsService, type NotificationPriority } from '../../notifications/notifications.service';
 import { WhatsAppService } from '../../whatsapp/whatsapp.service';
@@ -39,6 +40,7 @@ interface ClaimedEvent {
   drawingNumber: string; drawingTitle: string | null; fromRevision: string | null; toRevision: string | null;
   fromStatus: string | null; toStatus: string | null; fromClassification: string | null; toClassification: string | null;
   sourceProvider: string | null; actorUserId: string | null; actorLabel: string | null; occurredAt: string; actorName: string | null;
+  documentCategory?: DocumentCategory | null;
 }
 interface ConsentRow { userId: string; optedIn: boolean; phoneE164: string | null; optedOutAt: string | null }
 
@@ -84,8 +86,10 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
       )
       SELECT c.id, c.project_id, c.drawing_id, c.batch_id, c.event_type, c.drawing_number, c.drawing_title, c.from_revision, c.to_revision,
              c.from_status, c.to_status, c.from_classification, c.to_classification, c.source_provider, c.actor_user_id, c.actor_label, c.occurred_at,
-             NULLIF(btrim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') AS actor_name
+             NULLIF(btrim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') AS actor_name,
+             sd.document_category
       FROM claimed c LEFT JOIN users u ON u.id = c.actor_user_id
+      LEFT JOIN site_drawings sd ON sd.id = c.drawing_id
       ORDER BY c.occurred_at
     `);
   }
@@ -185,7 +189,7 @@ export class DrawingChangeNotificationService implements OnApplicationBootstrap 
           if (!reason && wa.phone) {
             const views = mine.map((e) => viewById.get(e.id)!);
             const msg = views.length === 1
-              ? singleEventMessage(views[0], projectName, drawingLink(frontendUrl, projectId, views[0].drawingId))
+              ? singleEventMessage(views[0], projectName, drawingLink(frontendUrl, projectId, views[0].drawingId, views[0].documentCategory))
               : batchSummaryMessage({ events: views, projectName, link: drawingLink(frontendUrl, projectId), actorName: views[0].actorName });
             deliveryId = await this.queueWhatsApp(companyId, projectId, userId, groupKey, anchors[0].notificationId, wa.phone, views.length, msg);
             if (deliveryId) whatsappQueued++;

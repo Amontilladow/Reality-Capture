@@ -147,6 +147,13 @@ d('Drawing number uniqueness against a real database', () => {
   });
 
   describe('register compatibility and legacy data', () => {
+    // Re-running migration 114 puts back ITS versions of the uniqueness trigger function and index. Migration 131
+    // (Projects Documents Hub) replaced both with category-aware ones, so it is re-applied (it is idempotent) to leave
+    // the shared test database as production has it for every suite that runs after this one.
+    const restoreLatestIdentityRules = async () => {
+      const fs = await import('fs'); const path = await import('path');
+      await sql.unsafe(fs.readFileSync(path.join(__dirname, '../../database/migrations/131_projects_documents_hub.sql'), 'utf8'));
+    };
     it('explicit Add Revision on an existing drawing still works and keeps history', async () => {
       const [a1] = await sql`SELECT id FROM site_drawings WHERE project_id = ${projectA} AND drawing_number = 'A-001'`;
       const out = await service.addRevision(companyId, projectA, a1.id, userId, {
@@ -179,6 +186,7 @@ d('Drawing number uniqueness against a real database', () => {
       await sql`DELETE FROM site_drawings WHERE project_id = ${projectB} AND drawing_number = 'LEG-1'`;
       await sql.unsafe(ddl);
       expect(await sql`SELECT 1 FROM pg_indexes WHERE indexname = 'site_drawings_project_number_unique'`).toHaveLength(1);
+      await restoreLatestIdentityRules();
     });
     it('Unicode whitespace (NBSP, em space, BOM) normalises identically in the application and the database', async () => {
       await expect(reg(projectA, 'U\u00a0100', '00')).resolves.toBeDefined();
@@ -204,7 +212,7 @@ d('Drawing number uniqueness against a real database', () => {
       await sql.unsafe(ddl); await sql.unsafe(ddl);
       expect(Number((await sql`SELECT count(*) FROM site_drawings WHERE company_id = ${companyId}`)[0].count)).toBe(before);
       expect(await sql`SELECT 1 FROM pg_indexes WHERE indexname = 'site_drawings_project_number_unique'`).toHaveLength(1);
-      expect(await sql`SELECT 1 FROM pg_trigger WHERE tgname = 'trg_site_drawings_unique_number' AND NOT tgisinternal`).toHaveLength(1);
+      expect(await sql`SELECT 1 FROM pg_trigger WHERE tgname = 'trg_site_drawings_unique_number' AND NOT tgisinternal`).toHaveLength(1);      await restoreLatestIdentityRules();
     });
     it('claimDrawingNumber is exported for any new write path', () => { expect(typeof claimDrawingNumber).toBe('function'); });
   });
