@@ -22,6 +22,7 @@ import {
 import { apiErrorMessage } from '../../lib/api/client';
 import { getProject, getMembers, type ProjectMember } from '../../lib/api/projects.api';
 import { useThemeColors, type ThemeColors } from '../../lib/hooks/use-theme-colors';
+import { riskLevelColors, RISK_LEVEL_LABELS, chartTooltipStyle } from '../../lib/chart-theme';
 import {
   recalculateRisk, getRiskSummary, getTopRisks, getEmergingRisks, getRiskByDiscipline,
   getRiskClusters, getRiskDataAvailability, listRisks, getRisk, getRiskChain, getRiskEvidence, getRiskHistory,
@@ -47,13 +48,6 @@ import { projectKeys } from '../../lib/query-keys';
 // connected; ..." (RiskService.getDataAvailability).
 const connected = (status: string) => !/^not (available|connected)/i.test(status);
 
-function levelColors(colors: ThemeColors): Record<RiskLevel, string> {
-  return { LOW: colors.ok, MODERATE: colors.warn, HIGH: colors.high, CRITICAL: colors.danger };
-}
-
-const LEVEL_LABELS: Record<RiskLevel, string> = {
-  LOW: 'Low', MODERATE: 'Moderate', HIGH: 'High', CRITICAL: 'Critical',
-};
 
 const STATUS_LABELS: Record<RiskStatus, string> = {
   DETECTED: 'Detected', ACTIVE: 'Active', MITIGATION_IN_PROGRESS: 'Mitigation in progress',
@@ -62,7 +56,7 @@ const STATUS_LABELS: Record<RiskStatus, string> = {
 };
 
 // Risk Matrix (1-25, 5-level): deliberately a different palette/label set
-// from levelColors()/LEVEL_LABELS above, which belong to the 0-100/4-level
+// from riskLevelColors()/RISK_LEVEL_LABELS above, which belong to the 0-100/4-level
 // deterministic engine score. Never mix the two scales in one place.
 function matrixLevelColors(colors: ThemeColors): Record<RiskMatrixLevel, string> {
   return { LOW: colors.ok, MEDIUM: colors.warn, HIGH: colors.high, VERY_HIGH: colors.high, CRITICAL: colors.danger };
@@ -77,19 +71,16 @@ const IMPACT_LABELS: Record<number, string> = {
   1: '1 - Negligible', 2: '2 - Minor', 3: '3 - Moderate', 4: '4 - Major', 5: '5 - Severe',
 };
 
-function tooltipStyle(colors: ThemeColors) {
-  return { background: colors['base-800'], border: `1px solid ${colors['base-700']}`, borderRadius: 4, fontSize: 12, color: colors['ink-100'] };
-}
 
 
 function LevelBadge({ level }: { level: RiskLevel }) {
-  const color = levelColors(useThemeColors())[level];
+  const color = riskLevelColors(useThemeColors())[level];
   return (
     <span
       className="inline-flex items-center gap-2 px-2 py-0 rounded text-xs font-semibold"
       style={{ color, backgroundColor: `${color}22` }}
     >
-      {LEVEL_LABELS[level]}
+      {RISK_LEVEL_LABELS[level]}
     </span>
   );
 }
@@ -295,7 +286,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <DashCard title="Risk index" onOpen={() => setGraphOpen(true)} openLabel="Open the risk graph">
-                <RadialGauge value={summary.overallScore} label="Project risk index" caption={LEVEL_LABELS[summary.overallLevel]} />
+                <RadialGauge value={summary.overallScore} label="Project risk index" caption={RISK_LEVEL_LABELS[summary.overallLevel]} />
                 <p className="text-xs text-ink-500 text-center mt-4">
                   {summary.overallScoreTrendPct === null
                     ? 'No trend yet'
@@ -565,7 +556,7 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
 
 function buildBriefing(summary: ReturnType<typeof getRiskSummary> extends Promise<infer T> ? T : never, topRisks: Risk[], clusters: { location: string; connectedRiskCount: number }[]): string {
   const parts: string[] = [];
-  parts.push(`Overall project risk is currently ${summary.overallScore}/100 (${LEVEL_LABELS[summary.overallLevel].toLowerCase()}).`);
+  parts.push(`Overall project risk is currently ${summary.overallScore}/100 (${RISK_LEVEL_LABELS[summary.overallLevel].toLowerCase()}).`);
   if (summary.overallScoreTrendPct !== null) {
     parts.push(`This is ${summary.overallScoreTrendPct > 0 ? 'up' : 'down'} ${Math.abs(summary.overallScoreTrendPct)}% over the last 7 days.`);
   }
@@ -589,8 +580,8 @@ function RiskDetailDrawer({ projectId, riskId, members, onClose, onChanged, onVi
   onClose: () => void; onChanged: () => void; onViewGraph: (rootNodeId: string) => void;
 }) {
   const themeColors = useThemeColors();
-  const LEVEL_COLORS = levelColors(themeColors);
-  const TOOLTIP_STYLE = tooltipStyle(themeColors);
+  const LEVEL_COLORS = riskLevelColors(themeColors);
+  const TOOLTIP_STYLE = chartTooltipStyle(themeColors);
   const queryClient = useQueryClient();
   const riskQuery = useQuery({ queryKey: ['risk-detail', projectId, riskId], queryFn: () => getRisk(projectId, riskId) });
   const chainQuery = useQuery({ queryKey: ['risk-chain', riskId], queryFn: () => getRiskChain(projectId, riskId) });

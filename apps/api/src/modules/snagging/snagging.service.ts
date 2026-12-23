@@ -16,6 +16,7 @@ import type { PaginationQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { numericCounts } from '../../common/numeric-counts';
+import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 
 @Injectable()
 export class SnaggingService {
@@ -461,21 +462,10 @@ export class SnaggingService {
   async getAttachmentUploadUrl(companyId: string, projectId: string, dto: SnagAttachmentUploadUrlDto) {
     await assertProjectInCompany(this.db, companyId, projectId);
 
-    const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!SNAG_ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
-      throw new BadRequestException(
-        `File type ".${ext}" is not supported. Allowed: ${[...SNAG_ATTACHMENT_ALLOWED_EXTENSIONS].join(', ')}.`,
-      );
-    }
-    if (dto.sizeBytes > SNAG_ATTACHMENT_MAX_SIZE) {
-      throw new BadRequestException(
-        `File too large (${(dto.sizeBytes / 1024 / 1024).toFixed(1)} MB). Max: ${SNAG_ATTACHMENT_MAX_SIZE / 1024 / 1024} MB.`,
-      );
-    }
-
-    const key = this.storage.generateKey(companyId, projectId, 'snag-items', dto.filename);
-    const { uploadUrl } = await this.storage.getUploadUrl(key, 'application/octet-stream', dto.sizeBytes);
-    return { uploadUrl, storageKey: key };
+    return presignAttachmentUpload(this.storage, {
+      companyId, projectId, folder: 'snag-items', filename: dto.filename, sizeBytes: dto.sizeBytes,
+      allowedExtensions: SNAG_ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: SNAG_ATTACHMENT_MAX_SIZE,
+    });
   }
 
   // Step 2: client already PUT the bytes to `storageKey` from step 1;

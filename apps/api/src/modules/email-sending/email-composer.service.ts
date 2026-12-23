@@ -10,6 +10,7 @@ import type { SendEmailDto } from './dto/send-email.dto';
 import type { EmailAttachmentUploadUrlDto } from './dto/email-attachment-upload-url.dto';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { CompanyRole, EmailProvider, PaginationQuery } from '@engineeringos/types';
+import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 
 // A single, project-scoped reference-number lookup; one entry per table
 // the brief names as an email workflow target (Section 7: RFIs, issues,
@@ -65,17 +66,10 @@ export class EmailComposerService {
       throw new ForbiddenException('You are not a member of this project.');
     }
 
-    const ext = dto.filename.split('.').pop()?.toLowerCase() ?? '';
-    if (!ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
-      throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: ${[...ATTACHMENT_ALLOWED_EXTENSIONS].join(', ')}.`);
-    }
-    if (dto.sizeBytes > ATTACHMENT_MAX_SIZE) {
-      throw new BadRequestException(`File too large (${(dto.sizeBytes / 1024 / 1024).toFixed(1)} MB). Max: ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB.`);
-    }
-
-    const key = this.storage.generateKey(companyId, projectId, 'email-attachments', dto.filename);
-    const { uploadUrl } = await this.storage.getUploadUrl(key, 'application/octet-stream', dto.sizeBytes);
-    return { uploadUrl, storageKey: key };
+    return presignAttachmentUpload(this.storage, {
+      companyId, projectId, folder: 'email-attachments', filename: dto.filename, sizeBytes: dto.sizeBytes,
+      allowedExtensions: ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: ATTACHMENT_MAX_SIZE,
+    });
   }
 
   async send(companyId: string, userId: string, companyRole: CompanyRole, projectId: string, dto: SendEmailDto) {
