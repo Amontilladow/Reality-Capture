@@ -128,6 +128,14 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('signup-info')
+  @ApiOperation({ summary: 'The company a sign-up code belongs to, and whether its name and position are locked' })
+  async signupInfo(@Query('code') code: string) {
+    return ok(await this.auth.signupInfo((code ?? '').trim()));
+  }
+
+  @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('forgot-password')
   @HttpCode(HttpStatus.NO_CONTENT)

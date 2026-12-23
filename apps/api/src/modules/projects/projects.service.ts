@@ -15,6 +15,8 @@ import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSl
 import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { generateSignupCode } from '../tenancy/tenancy.service';
+import { joinLinkColumnsReady } from './join-link';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 
@@ -355,6 +357,91 @@ export class ProjectsService {
       throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
     }
     return this.projectAccess.listAssignableUsers(companyId, projectId);
+  }
+
+  // ── Project join link ───────────────────────────────────────────────────
+  // One code per project, separate from the company-wide sign-up code. Opening /signup?code=<code> creates an
+  // account that waits for approval, and approval also adds the person to THIS project (see UsersService.update).
+  // Replacing the code only affects this project's link.
+  private async assertJoinLinkAvailable() {
+    if (!(await joinLinkColumnsReady(this.db))) {
+      throw new BadRequestException('Project join links are not available yet: the database update that enables them has not been applied.');
+    }
+  }
+
+  async getJoinCode(companyId: string, projectId: string) {
+    await this.findOne(companyId, projectId);
+    if (!(await joinLinkColumnsReady(this.db))) return { joinCode: null, available: false };
+    const [row] = await this.db.withTenant(companyId, sql => sql`SELECT join_code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`);
+    return { joinCode: (row?.joinCode as string | null) ?? null, available: true };
+  }
+
+  async regenerateJoinCode(companyId: string, projectId: string) {
+    await this.findOne(companyId, projectId);
+    await this.assertJoinLinkAvailable();
+    const code = generateSignupCode();
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE projects SET join_code = ${code}, updated_at = NOW()
+      WHERE id = ${projectId} AND company_id = ${companyId}
+      RETURNING join_code
+    `);
+    return { joinCode: row.joinCode as string, available: true };
+  }
+
+  // ── Requests to join through the project link ───────────────────────────
+  // The link never creates an account. Only a signed-in, approved member of the SAME company can use it, and it only
+  // files a request; a person with authority over the team approves it and chooses the project role.
+  async requestToJoin(user: { id: string; companyId: string }, code: string) {
+    await this.assertJoinLinkAvailable();
+    const [project] = await this.db.withSystemBypass(sql => sql`SELECT id, company_id, name FROM projects WHERE join_code = ${code}`);
+    // One generic answer for an unknown code and for a code from another company, so a link reveals nothing.
+    if (!project || project.companyId !== user.companyId) throw new NotFoundException('This link is not valid for your account.');
+    const projectId = project.id as string;
+    const result = await this.db.withTenant(user.companyId, async (sql) => {
+      const [me] = await sql`SELECT is_active, requested_company_role FROM users WHERE id = ${user.id} AND company_id = ${user.companyId}`;
+      if (!me?.isActive || me.requestedCompanyRole) throw new ForbiddenException('Your account must be approved by your company administrator before you can join a project.');
+      const [member] = await sql`SELECT 1 AS m FROM project_members WHERE project_id = ${projectId} AND user_id = ${user.id}`;
+      if (member) return 'member' as const;
+      await sql`
+        INSERT INTO project_join_requests (company_id, project_id, user_id)
+        VALUES (${user.companyId}, ${projectId}, ${user.id})
+        ON CONFLICT (project_id, user_id) DO UPDATE SET status = 'pending', requested_at = NOW(), decided_by = NULL, decided_at = NULL
+      `;
+      return 'pending' as const;
+    });
+    return { status: result, projectId, projectName: project.name as string };
+  }
+
+  async listJoinRequests(companyId: string, projectId: string) {
+    await this.findOne(companyId, projectId);
+    if (!(await joinLinkColumnsReady(this.db))) return [];
+    return this.db.withTenant(companyId, sql => sql`
+      SELECT r.id, r.user_id, r.requested_at, u.first_name, u.last_name, u.email, u.company_role
+        FROM project_join_requests r JOIN users u ON u.id = r.user_id AND u.company_id = r.company_id
+       WHERE r.project_id = ${projectId} AND r.company_id = ${companyId} AND r.status = 'pending'
+       ORDER BY r.requested_at
+    `);
+  }
+
+  async decideJoinRequest(companyId: string, projectId: string, requestId: string, decidedBy: string, dto: { approve: boolean; role?: string }) {
+    await this.findOne(companyId, projectId);
+    await this.assertJoinLinkAvailable();
+    return this.db.withTenant(companyId, async (sql) => {
+      const [request] = await sql`
+        SELECT r.id, r.user_id, u.company_role FROM project_join_requests r JOIN users u ON u.id = r.user_id AND u.company_id = r.company_id
+         WHERE r.id = ${requestId} AND r.project_id = ${projectId} AND r.company_id = ${companyId} AND r.status = 'pending'`;
+      if (!request) throw new NotFoundException('This request was not found or has already been decided.');
+      if (dto.approve) {
+        const role = getOrgCategory(request.companyRole as CompanyRole) === 'subcontractor' ? 'subcontractor' : (dto.role ?? 'viewer');
+        await sql`
+          INSERT INTO project_members (project_id, user_id, company_id, role, invited_by)
+          VALUES (${projectId}, ${request.userId as string}, ${companyId}, ${role}, ${decidedBy})
+          ON CONFLICT (project_id, user_id) DO NOTHING
+        `;
+      }
+      await sql`UPDATE project_join_requests SET status = ${dto.approve ? 'approved' : 'rejected'}, decided_by = ${decidedBy}, decided_at = NOW() WHERE id = ${requestId}`;
+      return { id: requestId, status: dto.approve ? 'approved' : 'rejected' };
+    });
   }
 
   async addMember(companyId: string, projectId: string, invitedBy: string, dto: AddMemberDto) {

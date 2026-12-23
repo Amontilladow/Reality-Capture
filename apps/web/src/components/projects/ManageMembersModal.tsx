@@ -18,6 +18,8 @@ import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../ui/Listbox';
 import { CategoryRolePicker } from '../ui/CategoryRolePicker';
 import { SignupLinkSection } from './SignupLinkSection';
+import { ProjectJoinLinkSection } from './ProjectJoinLinkSection';
+import { ProjectJoinRequestsSection } from './ProjectJoinRequestsSection';
 import { projectKeys } from '../../lib/query-keys';
 
 export function ManageMembersModal({
@@ -458,6 +460,15 @@ export function ManageMembersModal({
             </button>
           )}
         </div>
+
+        {canManageOrganizations && (
+          <div className="pt-4 border-t border-base-600">
+            <div className="space-y-6">
+              <ProjectJoinRequestsSection projectId={projectId} />
+              <ProjectJoinLinkSection projectId={projectId} />
+            </div>
+          </div>
+        )}
 
         {isSuperAdmin && (
           <div className="pt-4 border-t border-base-600">

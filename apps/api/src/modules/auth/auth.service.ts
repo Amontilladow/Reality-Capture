@@ -245,12 +245,20 @@ export class AuthService {
     // companyId yet, that's the whole point of the code. withSystemBypass
     // required; see DatabaseService.withSystemBypass() and migration 052.
     const [company] = await this.db.withSystemBypass(sql => sql`
-      SELECT id, is_active FROM companies WHERE signup_code = ${dto.signupCode}
+      SELECT id, is_active, name, settings FROM companies WHERE signup_code = ${dto.signupCode}
     `);
     if (!company || !company.isActive) {
       throw new BadRequestException('Invalid signup code. Check the code with your company administrator.');
     }
     const companyId = company.id as string;
+    // A company created from the platform owner's console has a locked code: the company name is its own and the
+    // person does not choose a position (an administrator sets it on approval). Older companies behave as before.
+    const locked = (company.settings as { signupLocked?: boolean } | null)?.signupLocked === true;
+    const organizationName = locked ? (company.name as string) : dto.organizationName;
+    const requestedRole = locked ? 'client_representative' : dto.requestedRole;
+    if (!organizationName || !requestedRole) {
+      throw new BadRequestException('Enter your organization name and choose your position.');
+    }
 
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
 
@@ -272,7 +280,7 @@ export class AuthService {
           email_verified, is_active
         ) VALUES (
           ${companyId}, ${dto.email.toLowerCase()}, ${passwordHash}, ${dto.firstName}, ${dto.lastName},
-          ${dto.organizationName}, 'client_representative', ${dto.requestedRole},
+          ${organizationName}, 'client_representative', ${requestedRole},
           true, true
         )
         RETURNING *
@@ -294,6 +302,16 @@ export class AuthService {
         onboardingCompleted: false,
       },
     };
+  }
+
+  // What the sign-up page may show before the person has an account: the company the code belongs to and whether
+  // its name and position are locked. One generic answer for an unknown or switched-off code.
+  async signupInfo(code: string): Promise<{ companyName: string; locked: boolean }> {
+    const [company] = await this.db.withSystemBypass(sql => sql`
+      SELECT name, is_active, settings FROM companies WHERE signup_code = ${code}
+    `);
+    if (!company || !company.isActive) throw new BadRequestException('Invalid signup code. Check the code with your company administrator.');
+    return { companyName: company.name as string, locked: (company.settings as { signupLocked?: boolean } | null)?.signupLocked === true };
   }
 
   // ── Forgot password ───────────────────────────────────────────────────────

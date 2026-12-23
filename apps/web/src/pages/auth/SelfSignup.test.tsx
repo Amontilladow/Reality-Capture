@@ -6,7 +6,7 @@ import SelfSignup from './SelfSignup';
 import * as authApi from '../../lib/api/auth.api';
 import { useAuthStore } from '../../store/auth.store';
 
-vi.mock('../../lib/api/auth.api', () => ({ selfSignup: vi.fn() }));
+vi.mock('../../lib/api/auth.api', () => ({ selfSignup: vi.fn(), getSignupInfo: vi.fn() }));
 
 function renderPage(url = '/signup') {
   return render(
@@ -40,6 +40,7 @@ function fillValid(overrides: Partial<Record<string, string>> = {}) {
 describe('SelfSignup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(authApi.getSignupInfo).mockResolvedValue({ companyName: 'Older Co', locked: false });
     useAuthStore.setState({ accessToken: null, user: null });
   });
 
@@ -88,5 +89,37 @@ describe('SelfSignup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('Invalid signup code')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create account' })).not.toBeDisabled());
+  });
+
+  describe('a company whose code is locked', () => {
+    beforeEach(() => vi.mocked(authApi.getSignupInfo).mockResolvedValue({ companyName: 'Acme Builders', locked: true }));
+
+    it('shows the company name read-only and no organization or position fields', async () => {
+      renderPage('/signup?code=ACME2345');
+      const company = await screen.findByLabelText('Company');
+      expect(company).toHaveValue('Acme Builders');
+      expect(company).toBeDisabled();
+      expect(screen.queryByLabelText(/organization name/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/requested role/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/administrator will set your position/i)).toBeInTheDocument();
+    });
+
+    it('signs up with only the person’s own details', async () => {
+      vi.mocked(authApi.selfSignup).mockResolvedValue({ tokens: { accessToken: 'a', refreshToken: 'r' }, user: { id: 'u', pendingApproval: true } } as never);
+      renderPage('/signup?code=ACME2345');
+      await screen.findByLabelText('Company');
+      fireEvent.change(field(/first name/i), { target: { value: 'Ali' } });
+      fireEvent.change(field(/last name/i), { target: { value: 'Rateb' } });
+      fireEvent.change(field(/^email/i), { target: { value: 'ali@acme.test' } });
+      fireEvent.change(field(/^password/i), { target: { value: 'longpassword' } });
+      fireEvent.change(field(/confirm password/i), { target: { value: 'longpassword' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+      await waitFor(() => expect(authApi.selfSignup).toHaveBeenCalled());
+      const sent = vi.mocked(authApi.selfSignup).mock.calls[0][0];
+      expect(sent).not.toHaveProperty('organizationName');
+      expect(sent).not.toHaveProperty('requestedRole');
+      expect(sent).toMatchObject({ signupCode: 'ACME2345', email: 'ali@acme.test' });
+      expect(await screen.findByText('Waiting for approval')).toBeInTheDocument();
+    });
   });
 });

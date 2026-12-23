@@ -1,6 +1,7 @@
 import {
   Controller, Get, Post, Put, Patch, Delete, Body, Param, HttpCode, HttpStatus,
 } from '@nestjs/common';
+import { RequestToJoinDto, JoinRequestDecisionDto } from './dto/join-request.dto';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -173,6 +174,41 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Set (or clear) the organization of several project members at once' })
   async bulkSetOrganization(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BulkSetOrganizationDto) {
     return ok(await this.projects.bulkSetOrganization(u.companyId, id, u.id, dto.userIds, dto.slot));
+  }
+
+  // Any signed-in, approved member of the company that owns the project. Never creates an account.
+  @Post('join')
+  @ApiOperation({ summary: 'Ask to join a project through its link (approved company members only)' })
+  async requestToJoin(@CurrentUser() u: AuthenticatedUser, @Body() dto: RequestToJoinDto) {
+    return ok(await this.projects.requestToJoin({ id: u.id, companyId: u.companyId }, dto.code));
+  }
+
+  @Get(':id/join-requests')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: 'Pending requests to join this project through its link' })
+  async listJoinRequests(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+    return ok(await this.projects.listJoinRequests(u.companyId, id));
+  }
+
+  @Post(':id/join-requests/:requestId/decision')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: 'Approve (with a project role) or reject a request to join' })
+  async decideJoinRequest(@Param('id') id: string, @Param('requestId') requestId: string, @CurrentUser() u: AuthenticatedUser, @Body() dto: JoinRequestDecisionDto) {
+    return ok(await this.projects.decideJoinRequest(u.companyId, id, requestId, u.id, dto));
+  }
+
+  @Get(':id/join-link')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: "This project's own join code (not the company-wide sign-up code)" })
+  async getJoinLink(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+    return ok(await this.projects.getJoinCode(u.companyId, id));
+  }
+
+  @Post(':id/join-link/regenerate')
+  @RequireProjectPermission('manage_team')
+  @ApiOperation({ summary: "Create or replace this project's join code; the previous one stops working, other projects are unaffected" })
+  async regenerateJoinLink(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+    return ok(await this.projects.regenerateJoinCode(u.companyId, id));
   }
 
   @Post(':id/members')
