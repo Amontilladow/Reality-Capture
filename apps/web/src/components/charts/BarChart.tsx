@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState, type MouseEvent } from 'react';
 import { useElementWidth } from '../../lib/hooks/use-element-width';
 
 // Horizontal bar chart following diagram-design's bar spec
@@ -86,6 +86,9 @@ export function BarChart({
 }) {
   const id = useId();
   const [ref, width] = useElementWidth<HTMLDivElement>(480);
+  // The row being pointed at or focused: it stays lit, the others dim, and
+  // its value shows its share of the total (23 Dec 2026 dashboard review).
+  const [active, setActive] = useState<number | null>(null);
   const { rows, folded } = foldTail(data);
 
   if (rows.length === 0 || rows.every((r) => r.value === 0)) {
@@ -109,11 +112,19 @@ export function BarChart({
   const x = (v: number) => plotX0 + (v / ceil) * plotWidth;
   const ticks = Array.from({ length: Math.floor(ceil / step) + 1 }, (_, i) => i * step);
 
+  const total = rows.reduce((sum, r) => sum + Number(r.value), 0);
+  const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
+  const onPointer = (e: MouseEvent<HTMLDivElement>) => {
+    const top = e.currentTarget.getBoundingClientRect().top;
+    const i = Math.floor((e.clientY - top) / ROW_PITCH);
+    setActive(i >= 0 && i < rows.length ? i : null);
+  };
+
   const desc = `${rows.map((r) => `${r.label}: ${r.value}`).join(', ')}.`
     + (folded.length ? ` Other combines ${folded.map((r) => `${r.label} (${r.value})`).join(', ')}.` : '');
 
   return (
-    <div ref={ref} className="relative w-full">
+    <div ref={ref} className="relative w-full" onMouseMove={onPointer} onMouseLeave={() => setActive(null)}>
       <svg
         width={width}
         height={height}
@@ -143,8 +154,9 @@ export function BarChart({
           const tone = FOCAL_CLASSES[focalTone];
           const cy = i * ROW_PITCH + ROW_PITCH / 2;
           const barWidth = r.value > 0 ? Math.max(2, x(r.value) - plotX0) : 0;
+          const dim = active !== null && active !== i;
           return (
-            <g key={r.key}>
+            <g key={r.key} className={`transition-opacity duration-200 motion-reduce:transition-none ${dim ? 'opacity-40' : 'opacity-100'}`}>
               <text
                 x={labelWidth} y={cy} textAnchor="end" dominantBaseline="central"
                 className={`text-xs font-medium ${focal ? 'fill-ink-100' : 'fill-ink-300'}`}
@@ -156,14 +168,14 @@ export function BarChart({
                 <rect
                   x={plotX0} y={cy - BAR_HEIGHT / 2} width={barWidth} height={BAR_HEIGHT} rx={2}
                   strokeWidth={1}
-                  className={focal ? tone.bar : 'fill-ink-500/[0.15] stroke-ink-500'}
+                  className={`grow-x ${focal ? tone.bar : 'fill-ink-500/[0.15] stroke-ink-500'}`}
                 />
               )}
               <text
                 x={plotX0 + barWidth + 6} y={cy} dominantBaseline="central"
                 className={`text-caption font-semibold tabular-nums ${focal ? tone.value : 'fill-ink-300'}`}
               >
-                {r.value}
+                {active === i ? `${r.value} · ${share(r.value)}%` : r.value}
               </text>
             </g>
           );
@@ -175,6 +187,8 @@ export function BarChart({
           key={r.key}
           type="button"
           onClick={() => onSelect(r.key)}
+          onFocus={() => setActive(i)}
+          onBlur={() => setActive(null)}
           aria-label={`${selectLabel}: ${r.label}, ${r.value} ${unit}`}
           style={{ top: i * ROW_PITCH, height: ROW_PITCH }}
           className="absolute inset-x-0 rounded text-ink-100 hover:bg-base-700/50 focus-visible:bg-base-700/50 transition-colors"

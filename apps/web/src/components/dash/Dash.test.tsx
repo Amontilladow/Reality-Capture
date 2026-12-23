@@ -46,7 +46,7 @@ describe('ColumnBars', () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     render(<ColumnBars title="t" unit="open risks" data={[{ key: 'STR', label: 'Structural', short: 'Str', value: 3 }]} onSelect={onSelect} selectLabel="Filter to" />);
-    await user.click(screen.getByRole('button', { name: 'Filter to: Structural, 3 open risks' }));
+    await user.click(screen.getByRole('button', { name: 'Filter to: Structural, 3 open risks, 100% of 3' }));
     expect(onSelect).toHaveBeenCalledWith('STR');
   });
 });
@@ -76,5 +76,18 @@ describe('DashCard + NoirList', () => {
     expect(screen.getByLabelText('Needs action')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Rebar congestion/ }));
     expect(onClick).toHaveBeenCalled();
+  });
+});
+
+describe('ColumnBars focus', () => {
+  it('shows the focused column with its share of the total', async () => {
+    const user = userEvent.setup();
+    render(<ColumnBars title="t" unit="issues" onSelect={() => {}} data={[
+      { key: 'a', label: 'Critical', value: 1 },
+      { key: 'b', label: 'High', value: 3 },
+    ]} />);
+    await user.tab();
+    await user.tab();
+    expect(screen.getByText('3 · 75%')).toBeInTheDocument();
   });
 });

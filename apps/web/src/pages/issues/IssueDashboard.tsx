@@ -78,7 +78,7 @@ export function IssueDashboard({
           <div className="panel px-4 py-2 flex items-center gap-4" data-testid="completion">
             <span className="text-xs font-medium text-ink-500 whitespace-nowrap">Completion</span>
             <div className="flex-1 h-2 rounded-full bg-base-700 overflow-hidden" role="progressbar" aria-label="Completion" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full bg-ok" style={{ width: `${completion}%` }} />
+              <div className="h-full bg-ok rounded-full grow-x" style={{ width: `${completion}%` }} />
             </div>
             <span className="text-sm font-semibold tabular-nums text-ink-100">{completion}%</span>
           </div>
@@ -189,7 +189,7 @@ function BarRow({ label, value, max }: { label: string; value: number; max: numb
     <div className="flex items-center gap-2 text-xs">
       <span className="w-24 sm:w-32 shrink-0 text-ink-300 truncate">{label}</span>
       <div className="flex-1 h-2 rounded-full bg-base-700 overflow-hidden">
-        <div className="h-full bg-signal rounded-full" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-signal rounded-full grow-x" style={{ width: `${pct}%` }} />
       </div>
       <span className="w-6 text-right tabular-nums text-ink-500">{value}</span>
     </div>

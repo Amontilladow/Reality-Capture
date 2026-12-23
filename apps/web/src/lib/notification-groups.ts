@@ -29,3 +29,21 @@ export function groupTitle(g: Extract<NotificationListItem, { kind: 'group' }>):
   const project = g.latest.title.split(':')[0];
   return `${project}: ${g.items.length} drawings updated`;
 }
+
+export type NotificationSection = { title: string; items: NotificationListItem[] };
+export const itemDate = (it: NotificationListItem) => (it.kind === 'group' ? it.latest.createdAt : it.notification.createdAt);
+export const itemUnread = (it: NotificationListItem) => (it.kind === 'group' ? it.unread > 0 : !it.notification.readAt);
+
+/** Splits the feed (already newest first) into Today, Yesterday and Earlier, leaving out empty sections. */
+export function sectionsByDay(items: NotificationListItem[], now = new Date()): NotificationSection[] {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+  const sections: NotificationSection[] = [
+    { title: 'Today', items: [] }, { title: 'Yesterday', items: [] }, { title: 'Earlier', items: [] },
+  ];
+  for (const it of items) {
+    const t = new Date(itemDate(it)).getTime();
+    sections[t >= startOfToday ? 0 : t >= startOfYesterday ? 1 : 2].items.push(it);
+  }
+  return sections.filter((sec) => sec.items.length > 0);
+}

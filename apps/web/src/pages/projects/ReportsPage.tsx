@@ -17,7 +17,9 @@ import { getReportKpis, getReportsBriefing } from '../../lib/api/reports.api';
 import { getProject } from '../../lib/api/projects.api';
 import { listDocuments, uploadDocumentFile } from '../../lib/api/documents.api';
 import { remindRfiDrawingUpdate } from '../../lib/api/rfis.api';
-import { getRiskSummary, getTopRisks, downloadRiskPdf } from '../../lib/api/risk.api';
+import { getRiskSummary, getTopRisks, getRiskTrend, downloadRiskPdf } from '../../lib/api/risk.api';
+import { Sparkline } from '../../components/ui/Sparkline';
+import { TrendBadge } from '../../components/ui/TrendBadge';
 import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
 import { ISSUE_STATUS_TONE } from '../../lib/status-tone';
@@ -103,6 +105,12 @@ export default function ReportsPage() {
   const riskSummaryQuery = useQuery({
     queryKey: ['risk-summary', projectId],
     queryFn: () => getRiskSummary(projectId!),
+    enabled: Boolean(projectId),
+  });
+  // Same cache entry as the Risk page's trend card on its default 30 days.
+  const riskTrendQuery = useQuery({
+    queryKey: ['risk-trend', projectId, 30],
+    queryFn: () => getRiskTrend(projectId!, 30),
     enabled: Boolean(projectId),
   });
   const topRisksQuery = useQuery({
@@ -295,6 +303,17 @@ export default function ReportsPage() {
               <DashCard title="Risk index" to={`/projects/${projectId}/risk`} openLabel="Open Risk Intelligence">
                 <RadialGauge value={risk.overallScore} label="Project risk index" caption={RISK_LEVEL_LABELS[risk.overallLevel]} />
                 <p className="text-xs text-ink-500 text-center mt-4">{risk.totalOpenRisks} open risk{risk.totalOpenRisks === 1 ? '' : 's'}, {risk.criticalCount} critical</p>
+                {(riskTrendQuery.data?.length ?? 0) >= 2 && (
+                  <div className="mt-4 space-y-2">
+                    <Sparkline
+                      values={riskTrendQuery.data!.map((p) => Number(p.averageScore) || 0)}
+                      label={`Risk index, last 30 days: ${Math.round(Number(riskTrendQuery.data![0].averageScore) * 10) / 10} to ${Math.round(Number(riskTrendQuery.data![riskTrendQuery.data!.length - 1].averageScore) * 10) / 10}`}
+                    />
+                    {risk.overallScoreTrendPct !== null && (
+                      <div className="text-center"><TrendBadge pct={risk.overallScoreTrendPct} goodWhen="down" period="over 7 days" /></div>
+                    )}
+                  </div>
+                )}
               </DashCard>
 
               <DashCard title="Issues by priority" to={`/projects/${projectId}/issues`} openLabel="Go to Issues">
