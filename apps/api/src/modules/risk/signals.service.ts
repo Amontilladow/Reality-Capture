@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { ISSUE_FINAL_STATUSES, type RiskSignalType } from '@engineeringos/types';
+import { ISSUE_FINAL_STATUSES, RFI_DONE_STATUSES, type RiskSignalType } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 
 // RFI statuses that mean "this RFI is no longer awaiting action"; everything
 // else (including the legacy 'open' default) counts as still-open for
 // overdue/aging purposes. See architecture assessment: workflow statuses
 // were widened in migration 028 without renaming the legacy ones.
-const CLOSED_RFI_STATUSES = ['answered', 'closed', 'void', 'rejected', 'cancelled'];
+const CLOSED_RFI_STATUSES: string[] = [...RFI_DONE_STATUSES];
 const CLOSED_ISSUE_STATUSES: string[] = [...ISSUE_FINAL_STATUSES];
 const ISSUE_SIGNAL_TYPES = [
   'ISSUE_OVERDUE', 'ISSUE_HIGH_SEVERITY', 'ISSUE_UNRESOLVED_AGING', 'ISSUE_REOPENED',

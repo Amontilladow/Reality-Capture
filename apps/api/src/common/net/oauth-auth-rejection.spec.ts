@@ -1,7 +1,8 @@
 import { isOAuthAuthRejection } from './oauth-auth-rejection';
+import { HttpRequestError } from '../http/request-json';
 
 const httpError = (status: number, data?: unknown) =>
-  Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+  new HttpRequestError(status, 'https://login.example.com/token', data === undefined ? '' : JSON.stringify(data));
 
 describe('isOAuthAuthRejection', () => {
   it.each([
@@ -23,6 +24,7 @@ describe('isOAuthAuthRejection', () => {
     ['timeout', Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' })],
     ['network down', Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' })],
     ['null', null],
+    ['an unrelated object shaped like an old axios error', Object.assign(new Error('x'), { response: { status: 401 } })],
   ])('transient, not a reconnect: %s', (_label, e) => {
     expect(isOAuthAuthRejection(e)).toBe(false);
   });

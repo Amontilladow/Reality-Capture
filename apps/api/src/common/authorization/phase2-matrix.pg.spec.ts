@@ -345,9 +345,9 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
       const r = await get('company_admin', issues(P.ABSENT)); expect(r.status).toBe(200); expect(r.body.titles).toEqual([]);
     });
 
-    it('mode flag: log never blocks, unknown behaves as log, enforce blocks', async () => {
+    it('mode flag: log never blocks, unknown behaves as enforce, enforce blocks', async () => {
       cfg['app.projectAccessMode'] = 'log'; expect((await get('project_member', issues(P.A2))).status).toBe(200);
-      cfg['app.projectAccessMode'] = 'bogus'; expect((await get('project_member', issues(P.A2))).status).toBe(200);
+      cfg['app.projectAccessMode'] = 'bogus'; expect((await get('project_member', issues(P.A2))).status).toBe(403);
       cfg['app.projectAccessMode'] = 'off'; expect((await get('project_member', issues(P.A2))).status).toBe(200);
       cfg['app.projectAccessMode'] = 'enforce'; expect((await get('project_member', issues(P.A2))).status).toBe(403);
     });

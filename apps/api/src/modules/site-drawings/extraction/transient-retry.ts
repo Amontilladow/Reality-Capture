@@ -1,3 +1,5 @@
+import { HttpRequestError } from '../../../common/http/request-json';
+
 // The AI reading service is a separate process that restarts on every deploy and can be killed
 // when it runs out of memory. A call made in that window fails with a connection error, and the
 // drawing used to be saved with nothing read (no revision). These helpers retry only that kind of
@@ -10,11 +12,16 @@ const TRANSIENT_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ECO
 const TRANSIENT_MESSAGE = /econnrefused|econnreset|socket hang up|etimedout|timeout of \d+ms exceeded|eai_again|network error/i;
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 
+// The AI client calls go through requestJson (fetch): a bad gateway arrives as
+// an HttpRequestError, a refused connection as fetch's TypeError with the
+// system code on `cause`, and a timeout as AbortSignal's TimeoutError.
 export function isTransientAiError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
-  const e = err as { code?: unknown; message?: unknown; response?: { status?: unknown } };
+  if (err instanceof HttpRequestError) return TRANSIENT_STATUS.has(err.status);
+  const e = err as { code?: unknown; name?: unknown; message?: unknown; cause?: { code?: unknown } };
   if (typeof e.code === 'string' && TRANSIENT_CODES.has(e.code)) return true;
-  if (typeof e.response?.status === 'number' && TRANSIENT_STATUS.has(e.response.status)) return true;
+  if (typeof e.cause?.code === 'string' && TRANSIENT_CODES.has(e.cause.code)) return true;
+  if (e.name === 'TimeoutError') return true;
   return typeof e.message === 'string' && TRANSIENT_MESSAGE.test(e.message);
 }
 

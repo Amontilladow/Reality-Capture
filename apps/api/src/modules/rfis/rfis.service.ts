@@ -18,7 +18,7 @@ import type { DecideReviewDto } from './dto/decide-review.dto';
 import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dto';
 import {
   RFI_DISCIPLINE_CODES,
-  RFI_TERMINAL_STATUSES, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES,
+  RFI_TERMINAL_STATUSES, RFI_OPEN_STATUSES, RFI_ANSWERED_STATUSES, RFI_DONE_STATUSES, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES,
   type PaginationQuery, type RfiImpactLevel, type RfiSummary, type Rfi,
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -310,9 +310,9 @@ export class RfisService {
     const [summary] = await this.db.withTenant(companyId, sql => sql<RfiSummary[]>`
       SELECT
         COUNT(*) AS total,
-        COUNT(*) FILTER (WHERE status = 'open') AS open,
-        COUNT(*) FILTER (WHERE status = 'answered') AS answered,
-        COUNT(*) FILTER (WHERE due_date < NOW() AND status NOT IN ('closed','void','answered')) AS overdue
+        COUNT(*) FILTER (WHERE status = ANY(${[...RFI_OPEN_STATUSES]})) AS open,
+        COUNT(*) FILTER (WHERE status = ANY(${[...RFI_ANSWERED_STATUSES]})) AS answered,
+        COUNT(*) FILTER (WHERE due_date < NOW() AND status <> ALL(${[...RFI_DONE_STATUSES]})) AS overdue
       FROM rfis
       WHERE project_id = ${projectId} AND company_id = ${companyId}
         AND (${view ?? null}::text IS NULL

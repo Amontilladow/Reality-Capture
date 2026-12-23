@@ -10,11 +10,9 @@ export class HttpRequestError extends Error {
     this.name = 'HttpRequestError';
   }
 
-  /** Axios-compatible view ({ status, data }) so isOAuthAuthRejection reads OAuth error codes from either client. */
-  get response(): { status: number; data: unknown } {
-    let data: unknown = this.body;
-    try { data = JSON.parse(this.body); } catch { /* not JSON: keep the text */ }
-    return { status: this.status, data };
+  /** The reply body parsed as JSON, or the raw text when it isn't JSON. */
+  get json(): unknown {
+    try { return JSON.parse(this.body); } catch { return this.body; }
   }
 }
 
