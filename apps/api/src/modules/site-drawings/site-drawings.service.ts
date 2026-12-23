@@ -801,7 +801,8 @@ export class SiteDrawingsService {
         if (!res.ok) throw new Error(`source responded ${res.status}`);
         original = Buffer.from(await res.arrayBuffer());
       }
-    } catch {
+    } catch (err) {
+      this.logger.warn(`Download of revision ${revision.id} could not read its file: ${errorMessage(err)}`);
       throw new ServiceUnavailableException('The drawing file could not be retrieved for download. Try again.');
     }
     if (original.subarray(0, 5).toString('latin1') !== '%PDF-') {
@@ -813,7 +814,8 @@ export class SiteDrawingsService {
     try {
       const stamped = await buildStampedDownloadCopy(original, overlay, today);
       await this.storage.upload(copyKey, stamped, 'application/pdf');
-    } catch {
+    } catch (err) {
+      this.logger.warn(`Stamped download copy for revision ${revision.id} failed: ${errorMessage(err)}`);
       throw new ServiceUnavailableException('The stamped copy of this drawing could not be prepared, so it is not downloaded. Try again.');
     }
     return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };

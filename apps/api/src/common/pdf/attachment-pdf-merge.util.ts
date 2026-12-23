@@ -1,4 +1,5 @@
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
+import { errorMessage } from '../exceptions/error-message';
 
 // Extracted from RfisService (Phase 3's RFI PDF export): was private to
 // that one service even though "render a summary page, then append every
@@ -127,7 +128,7 @@ async function appendAttachmentPages(
   } catch (err) {
     // Per-attachment failure only: everything else (summary + every
     // other attachment) still comes through fine.
-    console.warn(`[attachment-pdf-merge] Skipping attachment "${filename}" while merging PDF appendix: ${(err as Error)?.message ?? err}`);
+    console.warn(`[attachment-pdf-merge] Skipping attachment "${filename}" while merging PDF appendix: ${errorMessage(err)}`);
   }
 }
 

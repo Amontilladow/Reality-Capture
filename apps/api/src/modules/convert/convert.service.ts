@@ -1,6 +1,7 @@
 import {
   BadRequestException, HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException,
 } from '@nestjs/common';
+import { errorMessage } from '../../common/exceptions/error-message';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import {
@@ -89,7 +90,7 @@ export class ConvertService {
       };
     } finally {
       await this.storage.deleteIfExists(key).catch((err: unknown) =>
-        this.logger.warn(`Could not delete converter upload ${key}: ${err instanceof Error ? err.message : String(err)}`));
+        this.logger.warn(`Could not delete converter upload ${key}: ${errorMessage(err)}`));
     }
   }
 

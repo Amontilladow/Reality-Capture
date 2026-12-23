@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { errorMessage } from '../../../common/exceptions/error-message';
 import { BadRequestException, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import type { SiteDrawingBulkStatusDrawingResult, SiteDrawingBulkStatusMode, SiteDrawingBulkStatusResult, SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
@@ -106,7 +107,7 @@ export class SafeBulkStatusService {
         };
       });
     } catch (err) {
-      this.log.error(`Bulk status operation ${operationId} rolled back: ${err instanceof Error ? err.message : String(err)}`);
+      this.log.error(`Bulk status operation ${operationId} rolled back: ${errorMessage(err)}`);
       if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
       throw new InternalServerErrorException('The bulk status change failed and was rolled back. No drawing was changed.');
     }

@@ -1,4 +1,5 @@
-import { Controller, Delete, Get, HttpStatus, Post, Query, Redirect } from '@nestjs/common';
+import { Controller, Delete, Get, HttpStatus, Post, Query, Redirect, Logger } from '@nestjs/common';
+import { errorMessage } from '../../../common/exceptions/error-message';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { GmailIntegrationService } from './gmail-integration.service';
@@ -14,6 +15,8 @@ import { ok } from '../../../common/http/ok-response';
 @ApiBearerAuth()
 @Controller('email-integration/gmail')
 export class GmailIntegrationController {
+  private readonly logger = new Logger(GmailIntegrationController.name);
+
   constructor(
     private readonly svc: GmailIntegrationService,
     private readonly config: ConfigService,
@@ -41,7 +44,9 @@ export class GmailIntegrationController {
     try {
       await this.svc.handleCallback(query.code, query.state);
       return redirectTo('connected');
-    } catch {
+    } catch (e) {
+      // The user only sees 'failed'; keep the real cause for support.
+      this.logger.warn(`Gmail connection callback failed: ${errorMessage(e)}`);
       return redirectTo('failed');
     }
   }
