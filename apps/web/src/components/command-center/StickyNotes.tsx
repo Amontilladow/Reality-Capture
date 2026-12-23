@@ -7,6 +7,8 @@ import {
 } from '../../lib/api/workspace.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
+import { useAuthStore } from '../../store/auth.store';
+import { TaskFormModal } from '../workspace/TaskFormModal';
 import { CARD_H, CARD_W, DECK_HEIGHT, DECK_TOP, MAX_IN_DECK, cardPose, fanStep } from './deck-layout';
 
 // The pointer light is sized to the cursor: a 32 px cursor x 1.2 = 38.4 px across, i.e. a radius of 19.2 px.
@@ -80,6 +82,10 @@ export function StickyNotes() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deckRef, width] = useWidth<HTMLDivElement>();
   const lastPointer = useRef<string>('mouse');
+  // A task someone gave me opens read-only with the answer box, never in the note editor (owner, 23 Dec 2026).
+  const myId = useAuthStore((st) => st.user?.id);
+  const [answering, setAnswering] = useState<UserTask | null>(null);
+  const isReceived = (t: UserTask) => Boolean(t.assignedById && t.assignedById !== myId);
 
   // Sticky notes are the caller's own list; tasks they delegated to someone else live in My tasks > Delegated.
   const all = useMemo(() => (tasks.data ?? []).filter((t) => t.mine), [tasks.data]);
@@ -152,8 +158,9 @@ export function StickyNotes() {
     onConfirm: setConfirmDelete,
     onComplete: complete,
     onPin: (x: UserTask) => patch.mutate({ id: x.id, body: { pinned: !x.pinned } }),
-    onEdit: (x: UserTask) => setDraft(fromTask(x)),
+    onEdit: (x: UserTask) => (isReceived(x) ? setAnswering(x) : setDraft(fromTask(x))),
     onDelete: (x: UserTask) => remove.mutate(x.id),
+    isReceived,
   };
 
   return (
@@ -266,6 +273,7 @@ export function StickyNotes() {
       )}
 
       <NoteEditor draft={draft} onClose={() => setDraft(null)} onSave={saveNote} />
+      <TaskFormModal open={Boolean(answering)} onClose={() => setAnswering(null)} task={answering} />
     </section>
   );
 }
@@ -275,12 +283,13 @@ export function StickyNotes() {
 interface DeckState { count: number; open: boolean; active: number | null; step: number; onActive: (i: number | null) => void }
 
 function NoteCard({
-  note: n, index, deck, confirmingId, onConfirm, onComplete, onPin, onEdit, onDelete,
+  note: n, index, deck, confirmingId, onConfirm, onComplete, onPin, onEdit, onDelete, isReceived,
 }: {
   note: UserTask; index: number; deck?: DeckState; confirmingId: string | null;
   onConfirm: (id: string | null) => void; onComplete: (n: UserTask) => void; onPin: (n: UserTask) => void;
-  onEdit: (n: UserTask) => void; onDelete: (n: UserTask) => void;
+  onEdit: (n: UserTask) => void; onDelete: (n: UserTask) => void; isReceived: (n: UserTask) => boolean;
 }) {
+  const received = isReceived(n);
   const paper = PAPER[n.color ?? 'yellow'];
   const ref = useRef<HTMLLIElement>(null);
   const still = reducedMotion();
@@ -366,7 +375,7 @@ function NoteCard({
           type="button"
           data-note-title
           onClick={() => onEdit(n)}
-          aria-label={`Edit ${n.title}`}
+          aria-label={received ? `Open ${n.title} to answer` : `Edit ${n.title}`}
           className="text-left text-base font-semibold leading-snug break-words"
           style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
         >
@@ -388,8 +397,8 @@ function NoteCard({
             </>
           ) : (
             <>
-              <button type="button" onClick={() => onEdit(n)} aria-label={`Open details for ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Edit</button>
-              <button type="button" onClick={() => onConfirm(n.id)} aria-label={`Delete ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Delete</button>
+              <button type="button" onClick={() => onEdit(n)} aria-label={received ? `Answer ${n.title}` : `Open details for ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">{received ? 'Answer' : 'Edit'}</button>
+              {!received && <button type="button" onClick={() => onConfirm(n.id)} aria-label={`Delete ${n.title}`} className="h-8 px-2 rounded hover:bg-black/5 font-medium">Delete</button>}
             </>
           )}
         </span>

@@ -3,7 +3,7 @@ import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../store/confirm.store';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { COMPANY_ROLE_WEIGHT } from '@engineeringos/types';
+import { canManageCadWorkstations } from '@engineeringos/types';
 import { useAuthStore } from '../store/auth.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -165,8 +165,9 @@ function buildSettings(f: FormState): GisPrepSettings | GisConvertSettings {
 }
 
 export default function GisPrepPage() {
-  // Workstation administration is for company administrators (the API enforces it; this only hides the link).
-  const canManageCad = useAuthStore((st) => (COMPANY_ROLE_WEIGHT[st.user?.companyRole as keyof typeof COMPANY_ROLE_WEIGHT] ?? 0) >= COMPANY_ROLE_WEIGHT.company_admin);
+  // Workstation administration: company administrators and the technical and BIM team (the API enforces it;
+  // this only hides the link).
+  const canManageCad = useAuthStore((st) => canManageCadWorkstations(st.user?.companyRole));
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => (projectId ? withoutDrawingSpecific(loadSavedForm(formKey(projectId), INITIAL, NEVER_RESTORE)) : INITIAL));

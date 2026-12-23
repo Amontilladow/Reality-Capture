@@ -1,7 +1,7 @@
 BEGIN;
 
 -- ══════════════════════════════════════════════════════════════════════════
--- Migration 135: edited IFC models are saved as new model versions.
+-- Migration 136: edited IFC models are saved as new model versions.
 --
 -- Editing a model in the BIM viewer never overwrites its IFC file: the edits are applied to a copy, which becomes
 -- a new bim_models row linked to the one it was edited from.

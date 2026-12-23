@@ -1,3 +1,4 @@
+import { CadAdminAccessGuard } from './cad-admin-access.guard';
 import { Module } from '@nestjs/common';
 import { CadAdminController } from './cad-admin.controller';
 import { CadAgentApiController } from './cad-agent-api.controller';
@@ -11,7 +12,7 @@ import { CadSweeperService } from './cad-sweeper.service';
 // agent in every respect: own tables, own device credential, own permissions, no activity data.
 @Module({
   controllers: [CadAgentApiController, CadAdminController, CadJobsController],
-  providers: [CadAgentsService, CadJobsService, CadAgentAuthGuard, CadSweeperService],
+  providers: [CadAgentsService, CadJobsService, CadAgentAuthGuard, CadAdminAccessGuard, CadSweeperService],
   exports: [CadJobsService],
 })
 export class CadAgentsModule {}

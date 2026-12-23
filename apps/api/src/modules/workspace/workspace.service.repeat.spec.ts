@@ -7,7 +7,9 @@ function setup(before: Record<string, unknown>, after: Record<string, unknown>) 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sql: any = (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join('?');
-    if (/SELECT t\.id/.test(text)) return Promise.resolve([selects++ === 0 ? before : after]);
+    // taskColumns / taskJoins fragments are spliced into the task SELECT.
+    if (/^\s*(t\.id,|LEFT JOIN projects)/.test(text)) return { fragment: true };
+    if (/SELECT \?\s+FROM user_tasks t/.test(text)) return Promise.resolve([selects++ === 0 ? before : after]);
     if (/INSERT INTO user_tasks/.test(text)) { inserts.push(values); return Promise.resolve([]); }
     return Promise.resolve([]);
   };

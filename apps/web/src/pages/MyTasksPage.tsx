@@ -1,16 +1,19 @@
 import { Loading } from '../components/ui/AnimatedIcon';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../components/layout/PageHeader';
 import { TaskFormModal } from '../components/workspace/TaskFormModal';
 import { StatusBadge } from '../components/ui/Badge';
-import { listMyTasks, updateMyTask, getWorkspace, type UserTask, type RankedItem } from '../lib/api/workspace.api';
+import { listMyTasks, listProjectTasks, updateMyTask, getWorkspace, type UserTask, type RankedItem } from '../lib/api/workspace.api';
+import { canSeeAllProjectTasks } from '@engineeringos/types';
+import { useAuthStore } from '../store/auth.store';
+import { TASK_STATUS_TONE, taskStatusLabel } from '../lib/task-status';
 import { recordHref, RECORD_LABEL, dueLabel } from '../lib/record-links';
 import { buildMyDay, buildImportant, buildPlanned, PLANNED_GROUP_LABEL, type DayEntry } from '../lib/my-day';
 import { usePreferences, useToday, useInvalidateWorkspace } from '../components/command-center/hooks';
 
-type View = 'myday' | 'important' | 'planned' | 'assigned' | 'personal' | 'reminders' | 'delegated' | 'done';
+type View = 'myday' | 'important' | 'planned' | 'assigned' | 'personal' | 'reminders' | 'delegated' | 'done' | 'project';
 const PRIORITY_TONE = { critical: 'critical', high: 'danger', medium: 'warning', low: 'neutral' } as const;
 
 // My tasks: two clearly separate kinds of work. "Assigned to me" is
@@ -29,7 +32,11 @@ export default function MyTasksPage() {
   const today = useToday();
   const invalidate = useInvalidateWorkspace();
 
+  const me = useAuthStore((st) => st.user);
+  // Technical Manager and Super Admin: every task on the project (checked again by the server).
+  const oversee = canSeeAllProjectTasks(me?.companyRole);
   const tasks = useQuery({ queryKey: ['me', 'tasks'], queryFn: () => listMyTasks() });
+  const projectTasks = useQuery({ queryKey: ['me', 'project-tasks', scopedProject ?? null], queryFn: () => listProjectTasks({ projectId: scopedProject }), enabled: oversee });
   const work = useQuery({ queryKey: ['me', 'workspace', scopedProject ?? null], queryFn: () => getWorkspace(scopedProject) });
   const toggle = useMutation({
     mutationFn: (t: UserTask) => updateMyTask(t.id, { status: t.status === 'done' ? 'todo' : 'done' }),
@@ -37,6 +44,16 @@ export default function MyTasksPage() {
   });
 
   const highlighted = params.get('task');
+  // A notification link (?task=id) opens that task, on the list it belongs to.
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (!highlighted || opened === highlighted) return;
+    const t = tasks.data?.find((x) => x.id === highlighted) ?? projectTasks.data?.find((x) => x.id === highlighted);
+    if (!t) return;
+    setOpened(highlighted);
+    setView(t.mine ? 'personal' : t.assignedById === me?.id ? 'delegated' : 'project');
+    setEditing(t);
+  }, [highlighted, opened, tasks.data, projectTasks.data, me?.id]);
   // Tasks I have to do (including ones someone gave me); tasks I gave to others are listed separately under Delegated.
   const own = useMemo(() => (tasks.data ?? []).filter((t) => t.mine).filter((t) => !scopedProject || t.projectId === scopedProject || !t.projectId), [tasks.data, scopedProject]);
   const personal = own.filter((t) => t.kind === 'task' && t.status !== 'done');
@@ -67,6 +84,7 @@ export default function MyTasksPage() {
     { key: 'reminders', label: 'Reminders', n: tasks.data ? reminders.length : undefined },
     { key: 'delegated', label: 'Delegated', n: tasks.data ? delegated.filter((t) => t.status !== 'done').length : undefined },
     { key: 'done', label: 'Completed', n: tasks.data ? done.length : undefined },
+    ...(oversee ? [{ key: 'project' as View, label: 'Project tasks', n: projectTasks.data ? projectTasks.data.filter((t) => t.status !== 'done').length : undefined }] : []),
   ];
 
 
@@ -178,34 +196,45 @@ export default function MyTasksPage() {
               </ul>
             </>
           )}
-          {(view === 'personal' || view === 'reminders' || view === 'delegated' || view === 'done') && (
+          {(view === 'personal' || view === 'reminders' || view === 'delegated' || view === 'done' || view === 'project') && (
             <>
-              <p className="px-6 py-4 text-xs text-ink-500 border-b border-ink-100/10">{view === 'delegated' ? 'Tasks you gave to other people. It is the same task they see in their own list, so their progress shows here.' : 'Your own tasks are private to you. A task someone assigned to you shows who gave it to you.'}</p>
-              {tasks.isLoading && <div className="px-6 py-6"><Loading /></div>}
-              {tasks.isError && <p className="px-6 py-6 text-sm text-danger">Couldn't load your tasks.</p>}
+              <p className="px-6 py-4 text-xs text-ink-500 border-b border-ink-100/10">
+                {view === 'delegated' ? 'Tasks you gave to other people. Their answers and status show here; open one to read them or reply.'
+                  : view === 'project' ? `Every task on ${scopedProject ? 'this project' : 'your projects'}, whoever made it and whoever it was given to. Reminders stay private. Open one to read its answers.`
+                  : 'A task someone gave you shows who it is from. Open it to send your answer and status.'}
+              </p>
+              {(view === 'project' ? projectTasks.isLoading : tasks.isLoading) && <div className="px-6 py-6"><Loading /></div>}
+              {(view === 'project' ? projectTasks.isError : tasks.isError) && <p className="px-6 py-6 text-sm text-danger">Couldn't load the tasks.</p>}
               <ul>
-                {(view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).map((t) => (
-                  <li key={t.id} className={`flex items-center gap-4 px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-blueprint/10' : ''}`}>
+                {(view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : view === 'project' ? (projectTasks.data ?? []) : done).map((t) => (
+                  <li key={t.id} className={`flex items-center gap-2 sm:gap-4 px-4 sm:px-6 py-4 border-b border-ink-100/10 last:border-b-0 ${highlighted === t.id ? 'bg-blueprint/10' : ''}`}>
                     <input type="checkbox" checked={t.status === 'done'} onChange={() => toggle.mutate(t)} disabled={!t.mine} aria-label={`Mark "${t.title}" ${t.status === 'done' ? 'not done' : 'done'}`}
                       className="w-5 h-5 shrink-0 accent-[rgb(var(--rc-signal))]" />
                     <button type="button" onClick={() => setEditing(t)} className="min-w-0 flex-1 text-left">
                       <span className={`block text-sm font-semibold truncate ${t.status === 'done' ? 'line-through text-ink-500' : 'text-ink-100'}`}>{t.title}</span>
                       <span className="block text-xs text-ink-500 truncate">
-                        {t.kind === 'reminder' ? 'Reminder' : t.status === 'in_progress' ? 'In progress' : t.status === 'done' ? 'Completed' : 'To do'}
+                        {t.kind === 'reminder' ? 'Reminder' : taskStatusLabel(t.status)}
                         {t.projectName && ` · ${t.projectName}`}
                         {!t.mine && t.assigneeName && ` · assigned to ${t.assigneeName}`}
-                        {t.mine && t.assignedByName && ` · from ${t.assignedByName}`}
-                        {t.notes && ' · has notes'}
+                        {(t.mine || view === 'project') && t.assignedByName && ` · from ${t.assignedByName}`}
                       </span>
+                      {t.lastUpdateMessage && (
+                        <span className="block text-xs text-ink-300 truncate">{t.lastUpdateBy ? `${t.lastUpdateBy}: ` : ''}{t.lastUpdateMessage}</span>
+                      )}
                     </button>
-                    <StatusBadge tone={PRIORITY_TONE[t.priority]} label={cap(t.priority)} />
-                    <span className={`w-36 text-right text-xs tabular-nums ${t.status !== 'done' && t.dueDate && t.dueDate < today ? 'text-danger font-medium' : 'text-ink-300'}`}>
+                    {t.status === 'blocked' || t.status === 'in_progress'
+                      ? <StatusBadge tone={TASK_STATUS_TONE[t.status]} label={taskStatusLabel(t.status)} />
+                      : <span className="hidden sm:inline-flex"><StatusBadge tone={PRIORITY_TONE[t.priority]} label={cap(t.priority)} /></span>}
+                    <span className={`w-24 sm:w-36 shrink-0 text-right text-xs tabular-nums ${t.status !== 'done' && t.dueDate && t.dueDate < today ? 'text-danger font-medium' : 'text-ink-300'}`}>
                       {t.status === 'done' ? 'Done' : dueLabel(t.dueDate, t.dueTime, today, hour12)}
                     </span>
                   </li>
                 ))}
               </ul>
-              {tasks.data && (view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).length === 0 && (
+              {view === 'project' && projectTasks.data && projectTasks.data.length === 0 && (
+                <div className="px-6 py-6 text-sm text-ink-500">No tasks on {scopedProject ? 'this project' : 'your projects'} yet.</div>
+              )}
+              {view !== 'project' && tasks.data && (view === 'personal' ? personal : view === 'reminders' ? reminders : view === 'delegated' ? delegated : done).length === 0 && (
                 <div className="px-6 py-6 text-sm text-ink-500">
                   {view === 'done' ? 'Nothing completed yet.' : view === 'delegated' ? 'You have not assigned any tasks. Open New task, pick a project and choose who it is for.' : (
                     <>Nothing here yet. <button type="button" onClick={() => setCreating(view === 'reminders' ? 'reminder' : 'task')} className="font-medium text-blueprint">Add one</button></>

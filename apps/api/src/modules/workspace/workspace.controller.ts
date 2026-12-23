@@ -7,7 +7,7 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 import { WorkspaceService } from './workspace.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { CommandCenterService } from './command-center.service';
-import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto, SAVE_TYPES } from './dto/workspace.dto';
+import { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferencesDto, CreateTaskUpdateDto, SAVE_TYPES } from './dto/workspace.dto';
 import { ok } from '../../common/http/ok-response';
 
 // The caller's own workspace. Every route acts on the authenticated user
@@ -49,6 +49,27 @@ export class WorkspaceController {
   async updateTask(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserTaskDto) {
     await this.access.assertProjectAccess(u, dto.projectId, 'PATCH /me/tasks/:id');
     return ok(await this.svc.updateTask(u.companyId, u.id, id, dto, u.companyRole));
+  }
+
+  // The answer and status history of a task: the person doing it, the person who assigned it, and (for a task on a
+  // project) the Technical Manager and Super Admin who can open that project.
+  @Get('tasks/:id/updates')
+  async taskUpdates(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return ok(await this.svc.listTaskUpdates(u.companyId, u.id, u.companyRole, id));
+  }
+
+  // Post an answer and/or a status. The person a task was given to reports on it here instead of editing it.
+  @Post('tasks/:id/updates')
+  async addTaskUpdate(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateTaskUpdateDto) {
+    return ok(await this.svc.addTaskUpdate(u.companyId, u.id, id, dto));
+  }
+
+  // Every task on a project (Technical Manager and Super Admin only; the role is checked in the service).
+  @Get('project-tasks')
+  @ApiOperation({ summary: 'Every task on a project, for the Technical Manager and the Super Admin' })
+  async projectTasks(@CurrentUser() u: AuthenticatedUser, @Query('projectId') projectId?: string, @Query('status') status?: string) {
+    await this.access.assertProjectAccess(u, projectId || undefined, 'GET /me/project-tasks');
+    return ok(await this.svc.listProjectTasks(u.companyId, u.id, u.companyRole, { projectId: projectId || undefined, status }));
   }
 
   @Delete('tasks/:id')

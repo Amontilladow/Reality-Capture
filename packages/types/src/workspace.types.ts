@@ -53,6 +53,8 @@ export interface AgendaItem {
   priority: PriorityLevel | null;
   done: boolean;
   mine: boolean;
+  /** A task someone else gave the caller: they can tick it, but its due date is the assigner's to move. */
+  received?: boolean;
   projectId: string | null;
   projectName: string | null;
   recordType?: string | null;
@@ -87,3 +89,36 @@ export const REPEAT_RULES = ['daily', 'weekdays', 'weekly', 'monthly'] as const;
 export type RepeatRule = (typeof REPEAT_RULES)[number];
 
 export interface TaskStep { text: string; done: boolean }
+
+// ── Task statuses, answers and oversight (migration 135) ────────────────────
+
+export const TASK_STATUSES = ['todo', 'in_progress', 'blocked', 'done'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const TASK_STATUS_LABEL: Record<TaskStatus, string> = { todo: 'To do', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' };
+
+/** The statuses the person a task was given to can report with their answer. */
+export const ASSIGNEE_TASK_STATUSES = ['in_progress', 'blocked', 'done'] as const satisfies readonly TaskStatus[];
+
+/**
+ * Owner decision (23 Dec 2026): the Technical Manager and the Super Admin see every task on a project, whoever made it
+ * and whoever it was given to (reminders stay private). They read tasks and their answers; only the person who assigned
+ * a task changes it. Checked on the server for every read; the web app only hides the tab.
+ */
+export const TASK_OVERSIGHT_ROLES = ['super_admin', 'technical_manager'] as const;
+export function canSeeAllProjectTasks(role: string | null | undefined): boolean {
+  return !!role && (TASK_OVERSIGHT_ROLES as readonly string[]).includes(role);
+}
+
+/** One answer or status change on a task, oldest first in the history. */
+export interface TaskUpdate {
+  id: string;
+  taskId: string;
+  authorId: string | null;
+  authorName: string | null;
+  /** 'assignee' = the person the task was given to; 'assigner' = the person who gave it. */
+  authorRole: 'assignee' | 'assigner' | 'other';
+  statusFrom: TaskStatus | null;
+  statusTo: TaskStatus | null;
+  message: string | null;
+  createdAt: string;
+}

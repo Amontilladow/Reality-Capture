@@ -2,7 +2,7 @@
 
 ## Credentials
 
-1. Enrollment code: 80-bit, single-use, 24 h, created by a company administrator. Only its SHA-256 is stored;
+1. Enrollment code: 80-bit, single-use, 24 h, created by a company administrator or a member of the technical and BIM team (Technical Manager, Technical Coordinator, BIM Coordinator, BIM Lead, BIM Manager). Only its SHA-256 is stored;
    it is consumed in the same SQL statement that checks it, so it cannot be used twice. Rate-limited (10/min).
 2. Device token: 256-bit (`cad_` + base64url), issued once at enrollment, stored on the workstation with
    Windows DPAPI for the signed-in user (`CurrentUser` scope plus entropy). The server keeps only its SHA-256.

@@ -186,9 +186,27 @@ describe('migration 134 (project join link) release control', () => {
   });
 });
 
-describe('migration 135 (BIM model versions) release control', () => {
+describe('migration 135 (task updates) release control', () => {
   const dir = join(__dirname, 'migrations');
-  const file = '135_bim_model_versions.sql';
+  const file = '135_task_updates.sql';
+  const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+  it('is released by this ceiling: runs, and 127 and 128 stay held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive only: rewrites no rows, drops no table or column, keeps every old status', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b|\bDROP\s+(TABLE|COLUMN)\b/i);
+    expect(s).toMatch(/status IN \('todo', 'in_progress', 'blocked', 'done'\)/);
+    expect(s).toMatch(/ENABLE ROW LEVEL SECURITY/);
+  });
+});
+
+describe('migration 136 (BIM model versions) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '136_bim_model_versions.sql';
   const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
   it('is released by this change: runs, and 127 and 128 stay held', () => {
     expect(existsSync(join(dir, file))).toBe(true);
