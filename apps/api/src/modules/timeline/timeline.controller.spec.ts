@@ -23,7 +23,7 @@ describe('TimelineController', () => {
     ['getProjectTimeline', [u, 'p1'], 'getProjectTimeline', ['c1', 'p1', { phase: undefined, locationId: undefined, dateFrom: undefined, dateTo: undefined }]],
     ['getPhaseOverview', [u, 'p1'], 'getPhaseOverview', ['c1', 'p1']],
     ['getLocationHistory', [u, 'p1', 'l1'], 'getLocationHistory', ['c1', 'p1', 'l1']],
-    ['compare', [u, 'capA', 'capB'], 'getComparison', ['c1', 'capA', 'capB']],
+    ['compare', [u, 'p1', 'capA', 'capB'], 'getComparison', ['c1', 'p1', 'capA', 'capB']],
   ];
 
   it.each(cases)('%s passes the caller\'s company and the route inputs to the service and wraps it in ok()', async (method, args, svcMethod, expected) => {

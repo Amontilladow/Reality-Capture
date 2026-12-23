@@ -70,8 +70,8 @@ describe('TimelineService', () => {
   describe('getComparison', () => {
     it('returns null without resolving urls when fewer than two captures are visible to the tenant', async () => {
       const { svc, calls, resolveUrls } = setup([[{ id: 'a', previewKey: 'pv-a' }]]);
-      expect(await svc.getComparison('c1', 'a', 'b')).toBeNull();
-      expect(calls[0].values).toEqual(['a', 'b', 'c1']);
+      expect(await svc.getComparison('c1', 'p1', 'a', 'b')).toBeNull();
+      expect(calls[0].values).toEqual(['a', 'b', 'c1', 'p1']);
       expect(resolveUrls).not.toHaveBeenCalled();
     });
 
@@ -80,7 +80,7 @@ describe('TimelineService', () => {
         [[{ id: 'a', previewKey: 'pv-a', originalKey: 'or-a' }, { id: 'b', previewKey: null, originalKey: 'or-b' }]],
         { 'pv-a': 'https://p/a', 'or-b': 'https://o/b' },
       );
-      const out = await svc.getComparison('c1', 'a', 'b');
+      const out = await svc.getComparison('c1', 'p1', 'a', 'b');
       expect(resolveUrls).toHaveBeenCalledWith(['pv-a', 'or-b']);
       expect(out).toEqual([
         { id: 'a', previewKey: 'pv-a', originalKey: 'or-a', imageUrl: 'https://p/a' },

@@ -77,16 +77,16 @@ describe('SharePublicController', () => {
       const res = fakeRes();
       make().events('room', 'sender', new EventEmitter() as unknown as Request, res as unknown as Response);
       expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith({ data: null, error: { message: 'This share already has a sender.' } });
+      expect(res.json).toHaveBeenCalledWith({ data: null, error: { code: 'CONFLICT', message: 'This share already has a sender.', requestId: undefined } });
       expect(res.flushHeaders).not.toHaveBeenCalled();
     });
 
-    it('answers a non-HTTP join error with 500', () => {
+    it('answers a non-HTTP join error with 500 and never shows its raw text', () => {
       signaling.join.mockImplementation(() => { throw new Error('boom'); });
       const res = fakeRes();
       make().events('room', 'sender', new EventEmitter() as unknown as Request, res as unknown as Response);
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ data: null, error: { message: 'boom' } });
+      expect(res.json).toHaveBeenCalledWith({ data: null, error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.', requestId: undefined } });
     });
 
     it('opens an event stream, says hello, pings, relays sends and leaves the room exactly once on close', () => {
