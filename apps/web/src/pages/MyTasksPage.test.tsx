@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../test/render';
 import MyTasksPage from './MyTasksPage';
 import * as ws from '../lib/api/workspace.api';
+import { useAuthStore } from '../store/auth.store';
 import type { RankedItem, UserTask, WorkspaceResponse } from '../lib/api/workspace.api';
 
 vi.mock('../lib/api/workspace.api', async (orig) => ({
   ...(await orig<typeof import('../lib/api/workspace.api')>()),
-  listMyTasks: vi.fn(), updateMyTask: vi.fn(), getWorkspace: vi.fn(), getPreferences: vi.fn(), updatePreferences: vi.fn(),
+  listMyTasks: vi.fn(), listProjectTasks: vi.fn(), updateMyTask: vi.fn(), getWorkspace: vi.fn(), getPreferences: vi.fn(), updatePreferences: vi.fn(),
 }));
 vi.mock('../components/workspace/TaskFormModal', () => ({
   TaskFormModal: ({ open, task, defaults }: { open: boolean; task?: UserTask | null; defaults?: { kind: string; pinned?: boolean } }) =>
@@ -49,7 +50,11 @@ beforeEach(() => {
   vi.mocked(ws.listMyTasks).mockResolvedValue(tasks);
   vi.mocked(ws.getWorkspace).mockResolvedValue(workspace);
   vi.mocked(ws.updateMyTask).mockResolvedValue({} as never);
+  vi.mocked(ws.listProjectTasks).mockResolvedValue([]);
+  useAuthStore.setState({ user: { id: 'u1', email: 'u@x.co', companyId: 'c', companyRole: 'bim_coordinator', firstName: 'U', lastName: 'One', pendingApproval: false } as never });
 });
+
+const asRole = (companyRole: string) => useAuthStore.setState({ user: { id: 'u1', email: 'u@x.co', companyId: 'c', companyRole, firstName: 'U', lastName: 'One', pendingApproval: false } as never });
 
 describe('MyTasksPage', () => {
   it('opens on My Day with overdue own tasks and assigned records due today', async () => {
@@ -122,5 +127,35 @@ describe('MyTasksPage', () => {
     vi.mocked(ws.getWorkspace).mockRejectedValue(new Error('down'));
     renderPage();
     expect(await screen.findByText("Couldn't load everything. Some items may be missing.")).toBeInTheDocument();
+  });
+
+  it('Technical Manager and Super Admin get a Project tasks tab with every task, its assignee, status and last answer', async () => {
+    const projectWide = [
+      task({ id: 'p1', title: 'Confirm sleeve sizes', mine: false, assigneeName: 'Rahul K', assignedById: 'x', assignedByName: 'Ali Hamad', projectId: 'p1', projectName: 'YBV',
+        status: 'blocked', lastUpdateMessage: 'Waiting for the MEP model.', lastUpdateBy: 'Rahul K' }),
+    ];
+    vi.mocked(ws.listProjectTasks).mockResolvedValue(projectWide);
+    for (const role of ['technical_manager', 'super_admin']) {
+      asRole(role);
+      const user = userEvent.setup();
+      const { unmount } = renderPage();
+      await user.click(await screen.findByRole('tab', { name: /^Project tasks · 1/ }));
+      expect(screen.getByText('Confirm sleeve sizes')).toBeInTheDocument();
+      expect(screen.getByText(/assigned to Rahul K · from Ali Hamad/)).toBeInTheDocument();
+      expect(screen.getByText('Rahul K: Waiting for the MEP model.')).toBeInTheDocument();
+      expect(screen.getAllByText('Blocked').length).toBeGreaterThan(0);
+      expect(screen.getByLabelText('Mark "Confirm sleeve sizes" done')).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: /Confirm sleeve sizes/ }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('Edit Confirm sleeve sizes');
+      unmount();
+    }
+  });
+
+  it('no other position gets the Project tasks tab or asks the server for it', async () => {
+    asRole('engineering_manager');
+    renderPage();
+    await screen.findByText('Sign Debrishi letter');
+    expect(screen.queryByRole('tab', { name: /^Project tasks/ })).not.toBeInTheDocument();
+    expect(ws.listProjectTasks).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,10 @@
 import { IsString, IsOptional, IsUUID, IsIn, MaxLength, MinLength, Matches, IsDateString, IsBoolean, ValidateIf, IsArray, ArrayMaxSize, ValidateNested, IsUrl } from 'class-validator';
 import { Type } from 'class-transformer';
 import { REPEAT_RULES } from '../task-repeat-rules';
+import { TASK_STATUSES } from '@engineeringos/types';
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'];
-const STATUSES = ['todo', 'in_progress', 'done'];
+const STATUSES: string[] = [...TASK_STATUSES];
 export const NOTE_COLORS = ['yellow', 'green', 'pink', 'blue', 'purple', 'orange'];
 export const REMIND_CHOICES = [5, 10, 15, 30, 60, 120, 1440];
 const LINK_TYPES = ['issue', 'rfi', 'snag', 'qaqc', 'submittal', 'inspection', 'drawing'];
@@ -62,6 +63,12 @@ export class UpdateUserTaskDto {
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => TaskStepDto) steps?: TaskStepDto[];
   /** Link back to where the task came from (an email in any mail system, a document, a page). */
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUrl({ protocols: ['http', 'https'], require_protocol: true }) @MaxLength(2000) sourceUrl?: string | null;
+}
+
+/** An answer and/or a status change on a task (migration 135). At least one of the two. */
+export class CreateTaskUpdateDto {
+  @IsOptional() @IsIn(STATUSES) status?: string;
+  @IsOptional() @IsString() @MaxLength(4000) message?: string;
 }
 
 export class SaveItemDto {

@@ -1,6 +1,6 @@
-import type { CalendarProvider, PriorityLevel, RankedItem, AgendaItem, AttentionClass, AttentionItem, RepeatRule, TaskStep, WorkspacePreferences as SavedWorkspacePreferences } from '@engineeringos/types';
+import type { CalendarProvider, PriorityLevel, RankedItem, AgendaItem, AttentionClass, AttentionItem, RepeatRule, TaskStep, TaskStatus, TaskUpdate, WorkspacePreferences as SavedWorkspacePreferences } from '@engineeringos/types';
 
-export type { WorkSource, RankedItem, AgendaCategory, AgendaItem, AttentionClass, AttentionItem, RepeatRule, TaskStep } from '@engineeringos/types';
+export type { WorkSource, RankedItem, AgendaCategory, AgendaItem, AttentionClass, AttentionItem, RepeatRule, TaskStep, TaskStatus, TaskUpdate } from '@engineeringos/types';
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
 
 // The caller's own workspace (/me) and the project Command Center summary.
@@ -34,7 +34,7 @@ export interface UserTask {
   dueDate: string | null;
   dueTime: string | null;
   priority: Priority;
-  status: 'todo' | 'in_progress' | 'done';
+  status: TaskStatus;
   completedAt: string | null;
   projectId: string | null;
   projectName: string | null;
@@ -56,6 +56,11 @@ export interface UserTask {
   assigneeName: string | null;
   assignedById: string | null;
   assignedByName: string | null;
+  /** Migration 135: the latest answer or status change on the task. */
+  lastUpdateMessage: string | null;
+  lastUpdateStatus: TaskStatus | null;
+  lastUpdateAt: string | null;
+  lastUpdateBy: string | null;
 }
 export type NoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orange';
 export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes' | 'repeatRule' | 'steps' | 'sourceUrl'>> & {
@@ -68,6 +73,12 @@ export const listMyTasks = (q: { status?: string; kind?: string; projectId?: str
 export const createMyTask = (body: UserTaskInput & { title: string }) => apiPost<UserTask>('/me/tasks', body);
 export const updateMyTask = (id: string, body: UserTaskInput) => apiPatch<UserTask>(`/me/tasks/${id}`, body);
 export const deleteMyTask = (id: string) => apiDelete<{ id: string }>(`/me/tasks/${id}`);
+/** A task's answers and status changes, oldest first. */
+export const listTaskUpdates = (id: string) => apiGet<{ task: UserTask; updates: TaskUpdate[] }>(`/me/tasks/${id}/updates`);
+/** Post an answer and/or a status on a task (the person it was given to, or the person who gave it). */
+export const addTaskUpdate = (id: string, body: { status?: TaskStatus; message?: string }) => apiPost<UserTask>(`/me/tasks/${id}/updates`, body);
+/** Every task on a project (Technical Manager and Super Admin). Without a project: every project they can open. */
+export const listProjectTasks = (q: { projectId?: string; status?: string } = {}) => apiGet<UserTask[]>('/me/project-tasks', { params: q });
 
 export interface SavedItem {
   id: string;

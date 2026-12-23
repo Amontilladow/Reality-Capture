@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import type { CreateTodayDeferralDto } from './dto/today-deferral.dto';
 
@@ -44,9 +44,11 @@ export class TodayDeferralsService {
       let previous: string | null = null;
       if (dto.newDate && dto.source === 'task') {
         const [task] = await sql`
-          SELECT to_char(due_date, 'YYYY-MM-DD') AS due_date FROM user_tasks
+          SELECT to_char(due_date, 'YYYY-MM-DD') AS due_date, (assigned_by IS NOT NULL AND assigned_by <> user_id) AS received FROM user_tasks
           WHERE id = ${dto.itemId}::uuid AND company_id = ${companyId} AND user_id = ${userId}`;
         if (!task) throw new NotFoundException('Task not found');
+        // The due date of a task someone gave you is theirs to move (owner, 23 Dec 2026): say so in your answer instead.
+        if (task.received) throw new ForbiddenException({ code: 'TASK_ASSIGNED_BY_OTHER', message: 'This task was assigned to you, so only the person who assigned it can move its date. Post your answer on the task instead.' });
         previous = (task.dueDate as string | null) ?? null;
         await sql`
           UPDATE user_tasks SET due_date = ${dto.newDate}::date, updated_at = NOW()
