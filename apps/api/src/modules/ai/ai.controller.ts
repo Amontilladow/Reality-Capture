@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Res, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Res, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -7,11 +7,14 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AiService, AssistantQuotaExceededError } from './ai.service';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { ok } from '../../common/http/ok-response';
+import { errorMessage } from '../../common/exceptions/error-message';
 
 @ApiTags('assistant')
 @ApiBearerAuth()
 @Controller('projects/:projectId/assistant')
 export class AiController {
+  private readonly logger = new Logger(AiController.name);
+
   constructor(private readonly ai: AiService) {}
 
   @Post()
@@ -28,8 +31,9 @@ export class AiController {
       return ok(result);
     } catch (err) {
       if (err instanceof AssistantQuotaExceededError) {
+        // Top-level code and message: the shape GlobalExceptionFilter reads.
         throw new HttpException(
-          { data: null, error: { code: err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED', message: err.message } },
+          { code: err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED', message: err.message },
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
@@ -87,7 +91,11 @@ export class AiController {
       const code = quota
         ? (err.reason === 'daily_limit' ? 'AI_DAILY_LIMIT_EXCEEDED' : 'AI_RATE_LIMIT_EXCEEDED')
         : (typeof providerCode === 'object' && providerCode?.code) || 'AI_UNAVAILABLE';
-      const message = err instanceof Error ? err.message : 'The AI assistant is temporarily unavailable. Please try again shortly.';
+      // Only messages written for users go back: quota and HttpException text. Any other error is logged, never shown raw.
+      const message = quota || err instanceof HttpException
+        ? (err as Error).message
+        : 'The AI assistant is temporarily unavailable. Please try again shortly.';
+      if (!quota && !(err instanceof HttpException)) this.logger.error(`AI stream failed: ${errorMessage(err)}`);
       if (!res.headersSent) {
         const status = quota ? HttpStatus.TOO_MANY_REQUESTS
           : err instanceof HttpException ? err.getStatus() : HttpStatus.SERVICE_UNAVAILABLE;

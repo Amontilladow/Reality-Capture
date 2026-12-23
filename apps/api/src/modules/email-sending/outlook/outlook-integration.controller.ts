@@ -1,4 +1,5 @@
-import { Controller, Delete, Get, HttpStatus, Post, Query, Redirect } from '@nestjs/common';
+import { Controller, Delete, Get, HttpStatus, Post, Query, Redirect, Logger } from '@nestjs/common';
+import { errorMessage } from '../../../common/exceptions/error-message';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { OutlookIntegrationService } from './outlook-integration.service';
@@ -12,6 +13,8 @@ import { ok } from '../../../common/http/ok-response';
 @ApiBearerAuth()
 @Controller('email-integration/outlook')
 export class OutlookIntegrationController {
+  private readonly logger = new Logger(OutlookIntegrationController.name);
+
   constructor(
     private readonly svc: OutlookIntegrationService,
     private readonly config: ConfigService,
@@ -43,7 +46,9 @@ export class OutlookIntegrationController {
     try {
       await this.svc.handleCallback(query.code, query.state);
       return redirectTo('connected');
-    } catch {
+    } catch (e) {
+      // The user only sees 'failed'; keep the real cause for support.
+      this.logger.warn(`Outlook mail connection callback failed: ${errorMessage(e)}`);
       return redirectTo('failed');
     }
   }

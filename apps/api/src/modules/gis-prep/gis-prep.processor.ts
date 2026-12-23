@@ -144,7 +144,7 @@ export class GisPrepProcessor {
       const created = await this.cadJobs.createForGisJob(companyId, projectId, jobId, null);
       this.logger.log(`GIS preparation job ${jobId}: ${created.length} CAD job(s) queued for DWG conversion and official QC.`);
     } catch (err) {
-      this.logger.warn(`GIS preparation job ${jobId}: CAD hand-off skipped (${err instanceof Error ? err.message : String(err)}).`);
+      this.logger.warn(`GIS preparation job ${jobId}: CAD hand-off skipped (${errorMessage(err)}).`);
     }
   }
 

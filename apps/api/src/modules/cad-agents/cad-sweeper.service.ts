@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { errorMessage } from '../../common/exceptions/error-message';
 import { Interval } from '@nestjs/schedule';
 import { CadJobsService } from './cad-jobs.service';
 
@@ -21,7 +22,7 @@ export class CadSweeperService {
       await this.jobs.sweep();
     } catch (err) {
       // Before migration 129 is released the function does not exist; that is expected and quiet.
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       if (!/cad_sweep_leases/.test(message)) this.logger.warn(`CAD lease sweep failed: ${message}`);
     } finally {
       this.running = false;

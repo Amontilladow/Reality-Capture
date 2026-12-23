@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Delete, Body, Param, Query, BadRequestException, HttpStatus, Redirect } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, BadRequestException, HttpStatus, Redirect, Logger } from '@nestjs/common';
+import { errorMessage } from '../../../common/exceptions/error-message';
 import { ConfigService } from '@nestjs/config';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
@@ -23,6 +24,8 @@ function providerOf(slug: string): CalendarProvider {
 @ApiBearerAuth()
 @Controller('me/calendar-connections')
 export class CalendarConnectionsController {
+  private readonly logger = new Logger(CalendarConnectionsController.name);
+
   constructor(
     private readonly calendars: CalendarIntegrationService,
     private readonly config: ConfigService,
@@ -69,7 +72,9 @@ export class CalendarConnectionsController {
     try {
       await this.calendars.handleCallback(code, state, 'outlook_calendar');
       return to('connected');
-    } catch {
+    } catch (e) {
+      // The user only sees 'failed'; keep the real cause for support.
+      this.logger.warn(`Outlook calendar connection callback failed: ${errorMessage(e)}`);
       return to('failed');
     }
   }

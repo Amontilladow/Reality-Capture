@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpException, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +11,7 @@ import { ShareSignalingService } from './share-signaling.service';
 import { ShareStoredService } from './share-stored.service';
 import { CreateStoredShareDto, SharePartUrlsDto, ShareSignalDto } from './dto/share.dto';
 import { ok } from '../../common/http/ok-response';
+import { toErrorResponse } from '../../common/filters/global-exception.filter';
 
 const HEARTBEAT_MS = 20_000;
 
@@ -57,8 +58,9 @@ export class SharePublicController {
     try {
       joined = this.signaling.join(room, role, send);
     } catch (err) {
-      const status = err instanceof HttpException ? err.getStatus() : 500;
-      res.status(status).json({ data: null, error: { message: err instanceof Error ? err.message : 'Error' } });
+      // Same error shape and code as every other endpoint; a server error never shows its raw text.
+      const { status, body } = toErrorResponse(err);
+      res.status(status).json(body);
       return;
     }
     res.status(200);
