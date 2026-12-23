@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { TodayDeferralsService } from './today-deferrals.service';
 import type { DatabaseService } from '../../database/database.service';
 
@@ -40,6 +40,12 @@ describe('TodayDeferralsService', () => {
     const sql = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     await expect(make(sql).create(companyId, userId, { ...base, newDate: '2026-12-08' })).rejects.toBeInstanceOf(NotFoundException);
     expect(sql).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not move the date of a task someone else assigned to the caller', async () => {
+    const sql = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ dueDate: '2026-12-05', received: true }]);
+    await expect(make(sql).create(companyId, userId, { ...base, newDate: '2026-12-08' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(sql).toHaveBeenCalledTimes(2); // no UPDATE, no deferral recorded
   });
 
   it('records an event deferral without touching any task', async () => {

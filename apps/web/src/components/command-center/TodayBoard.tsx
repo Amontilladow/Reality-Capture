@@ -212,7 +212,7 @@ function Sheet({
     if (busy || declined) return;
     setBusy(true);
     try {
-      await onDefer(reason.trim() || undefined, item.source === 'task' && newDate ? newDate : undefined);
+      await onDefer(reason.trim() || undefined, item.source === 'task' && !item.received && newDate ? newDate : undefined);
     } catch (e) {
       onError(e);
       setBusy(false);
@@ -280,7 +280,10 @@ function Sheet({
             <span className="field-label">Reason (optional)</span>
             <input className="field-input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
           </label>
-          {item.source === 'task' && (
+          {item.source === 'task' && item.received && (
+            <p className="text-xs text-ink-500">This task was assigned to you, so its date is the assigner&apos;s to move. Open it in My tasks to send them your answer.</p>
+          )}
+          {item.source === 'task' && !item.received && (
             <label className="block text-sm">
               <span className="field-label">Move the task to (optional)</span>
               <input className="field-input" type="date" min={today} value={newDate} onChange={(e) => setNewDate(e.target.value)} />

@@ -15,6 +15,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { useInvalidateWorkspace } from '../command-center/hooks';
 import { projectKeys } from '../../lib/query-keys';
+import { TaskActivity, TaskReadView } from './TaskActivity';
 
 // Create or edit one of the caller's own tasks or reminders. These are
 // private: only their owner ever sees them.
@@ -43,8 +44,12 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
   const projects = useQuery({ queryKey: projectKeys.picker(), queryFn: () => listProjects({ perPage: 100 }), enabled: open });
 
   const me = useAuthStore((s) => s.user);
-  // A task someone else gave me can be worked (status, notes, steps) but only they can rewrite, reassign or delete it.
+  // A task someone else gave me is not mine to change: I read it and answer with a status (owner, 23 Dec 2026).
   const received = Boolean(task && task.mine && task.assignedById && task.assignedById !== me?.id);
+  // A task I can see only because I oversee the project (Technical Manager, Super Admin): read only.
+  const viewing = Boolean(task && !task.mine && task.assignedById !== me?.id);
+  // A task I gave to someone else: I can still change it, and I see and reply to their answers.
+  const gaveIt = Boolean(task && !task.mine && task.assignedById === me?.id);
   const canAssign = canDelegateTasks(me?.companyRole) && !received && form.kind === 'task';
   const members = useQuery({
     queryKey: ['projects', form.projectId, 'assignable-members'],
@@ -69,10 +74,6 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
         // Only people on the chosen project can be given the task; without a project it stays yours.
         assigneeId: canAssign && form.projectId && form.assigneeId ? form.assigneeId : undefined,
       };
-      if (received) {
-        // The assignee may only work the task.
-        return updateMyTask(task!.id, { status: body.status, notes: body.notes, steps: body.steps });
-      }
       return task ? updateMyTask(task.id, body) : createMyTask(body);
     },
     onSuccess: () => {
@@ -98,6 +99,19 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
     save.mutate();
   };
   const isReminder = form.kind === 'reminder';
+
+  if (task && (received || viewing)) {
+    return (
+      <Modal open={open} onClose={onClose} title={received ? `Task from ${task.assignedByName ?? 'a colleague'}` : 'Task'}>
+        <div className="space-y-4">
+          <TaskReadView key={task.id} task={task} role={received ? 'assignee' : 'viewer'} />
+          <div className="flex justify-end pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary">Close</button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal open={open} onClose={onClose} title={task ? (isReminder ? 'Edit reminder' : 'Edit task') : isReminder ? 'New reminder' : 'New personal task'}>
@@ -127,11 +141,10 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
           <label className="block">
             <span className="field-label">Status</span>
             <Listbox value={form.status} onChange={(e) => set('status', e.target.value as UserTask['status'])} aria-label="Status" className="field-input">
-              <option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option>
+              <option value="todo">To do</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option>
             </Listbox>
           </label>
         </div>
-        {received && <p className="text-xs text-ink-300">Assigned to you by {task?.assignedByName ?? 'a colleague'}. You can update its status, notes and steps.</p>}
         <label className="block">
           <span className="field-label">Project <span className="text-ink-500 font-normal">(optional)</span></span>
           <Listbox value={form.projectId ?? ''} onChange={(e) => set('projectId', e.target.value)} aria-label="Project" className="field-input">
@@ -182,16 +195,17 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
         </fieldset>
         <Input label="Link" requirement="optional" type="url" value={form.sourceUrl ?? ''} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://…" hint="Paste a link to the email, document or page this came from. Works with any mail system." />
         <Textarea label="Description" requirement="optional" rows={3} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} />
-        <Textarea label="Notes" requirement="optional" rows={2} value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} hint={task && (task.assignedById || !task.mine) ? 'Shared with the other person on this task.' : 'Only you can see this.'} />
+        <Textarea label="Notes" requirement="optional" rows={2} value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} hint={task && (task.assignedById || !task.mine) ? 'The person doing this task can read it. They answer below, not here.' : form.projectId && form.kind === 'task' ? "Visible to you, and to the project's Technical Manager and Super Admin." : 'Only you can see this.'} />
         {error && <p role="alert" className="field-error">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 pt-2">
-          {task && !received && (
+          {task && (
             <AnimatedButton animation={aTrash} interaction="hover" type="button" onClick={async () => { if (await confirmDialog({ message: 'Delete this task? This cannot be undone.', tone: 'danger' })) remove.mutate(); }} disabled={remove.isPending} className="btn-ghost text-danger mr-auto">Delete</AnimatedButton>
           )}
           <button type="button" onClick={onClose} className="btn-secondary ml-auto">Cancel</button>
           <button type="submit" disabled={save.isPending} className="btn-primary">{save.isPending ? 'Saving…' : task ? 'Save' : 'Add'}</button>
         </div>
       </form>
+      {gaveIt && task && <div className="mt-6"><TaskActivity key={`${task.id}-activity`} task={task} role="assigner" /></div>}
     </Modal>
   );
 }

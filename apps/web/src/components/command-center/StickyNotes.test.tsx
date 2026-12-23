@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StickyNotes } from './StickyNotes';
 
-const api = vi.hoisted(() => ({ listMyTasks: vi.fn(), createMyTask: vi.fn(), updateMyTask: vi.fn(), deleteMyTask: vi.fn() }));
+const api = vi.hoisted(() => ({ listMyTasks: vi.fn(), createMyTask: vi.fn(), updateMyTask: vi.fn(), deleteMyTask: vi.fn(), listTaskUpdates: vi.fn(async () => ({ updates: [] })) }));
 vi.mock('../../lib/api/workspace.api', async (orig) => ({ ...(await orig<typeof import('../../lib/api/workspace.api')>()), ...api }));
 
 const note = (o: Partial<Record<string, unknown>>) => ({
@@ -138,5 +138,19 @@ describe('StickyNotes deck', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'grid' }));
     expect(screen.queryByRole('group', { name: /Sticky notes deck/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Order rebar' })).toBeInTheDocument();
+  });
+
+  it('a task someone gave me opens to answer, never in the note editor, and has no Delete', async () => {
+    api.listMyTasks.mockResolvedValue([
+      note({ id: 'r', title: 'Check sleeves', assignedById: 'boss', assignedByName: 'Ammar D', assigneeId: 'me', steps: [] }),
+    ]);
+    const user = userEvent.setup();
+    renderIt();
+    const answer = await screen.findByRole('button', { name: 'Answer Check sleeves' });
+    expect(screen.queryByRole('button', { name: 'Delete Check sleeves' })).not.toBeInTheDocument();
+    await user.click(answer);
+    expect(await screen.findByRole('dialog', { name: 'Task from Ammar D' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
+    expect(api.updateMyTask).not.toHaveBeenCalled();
   });
 });
