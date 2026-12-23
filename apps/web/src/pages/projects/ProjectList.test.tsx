@@ -52,7 +52,7 @@ describe('ProjectList: plan and usage card', () => {
   it.each(['super_admin', 'company_admin', 'project_manager', 'engineering_manager'])('%s who is not the Platform Owner never sees it or asks for it', async (role) => {
     setRole(role);
     renderPage();
-    await screen.findByText(/no projects yet|not been added to a project yet/i);
+    await screen.findByText('No projects yet');
     expect(screen.queryByText('Plan card')).toBeNull();
     expect(getSubscription).not.toHaveBeenCalled();
   });

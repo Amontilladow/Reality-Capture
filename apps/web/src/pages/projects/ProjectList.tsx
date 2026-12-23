@@ -65,7 +65,7 @@ export default function ProjectList() {
         }
       />
 
-      <div className={`p-4 sm:p-6 ${showPlanCard ? 'grid grid-cols-1 xl:grid-cols-4 gap-6' : ''}`}>
+      <div className={showPlanCard ? 'p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-4 gap-6' : 'p-4 sm:p-6'}>
         <div className={showPlanCard ? 'xl:col-span-3' : undefined}>
           {projectsQuery.isSuccess && projects.length > 0 && <CompanyExecutiveBriefing />}
 
