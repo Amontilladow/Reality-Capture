@@ -312,4 +312,41 @@ export class IfcRepositoryService {
       VALUES (${companyId}, ${modelId}, ${reportText}, ${JSON.stringify(reportJson)}::jsonb, ${status})
     `);
   }
+
+  // ── IFC editing (new model version) ─────────────────────────────────────
+  async markEditStarted(companyId: string, modelId: string): Promise<void> {
+    await this.db.withTenant(companyId, (sql) => sql`
+      UPDATE bim_models
+      SET status = 'processing', processing_stage = 'applying_edits', processing_progress = 2,
+          processing_error = NULL, updated_at = NOW()
+      WHERE id = ${modelId} AND company_id = ${companyId}
+    `);
+  }
+
+  /** Stores the edited file's key and the edit report, and hands the model to the normal parse job. */
+  async saveEditResult(companyId: string, modelId: string, storageKey: string, report: Record<string, unknown>): Promise<void> {
+    await this.db.withTenant(companyId, (sql) => sql`
+      UPDATE bim_models
+      SET storage_key = ${storageKey}, edit_report = ${JSON.stringify(report)}::jsonb,
+          status = 'pending', processing_stage = NULL, processing_progress = 0,
+          stage_completion = '{}'::jsonb, updated_at = NOW()
+      WHERE id = ${modelId} AND company_id = ${companyId}
+    `);
+  }
+
+  async saveEditFailure(companyId: string, modelId: string, error: string, report: Record<string, unknown> | null): Promise<void> {
+    await this.db.withTenant(companyId, (sql) => sql`
+      UPDATE bim_models
+      SET status = 'failed', processing_error = ${error},
+          edit_report = COALESCE(${report === null ? null : JSON.stringify(report)}::jsonb, edit_report),
+          updated_at = NOW()
+      WHERE id = ${modelId} AND company_id = ${companyId}
+    `);
+  }
+
+  async setJobId(companyId: string, modelId: string, jobId: string): Promise<void> {
+    await this.db.withTenant(companyId, (sql) => sql`
+      UPDATE bim_models SET job_id = ${jobId}, updated_at = NOW() WHERE id = ${modelId} AND company_id = ${companyId}
+    `);
+  }
 }

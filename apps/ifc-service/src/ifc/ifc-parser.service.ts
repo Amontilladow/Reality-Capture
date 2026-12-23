@@ -255,6 +255,7 @@ export class IfcParserService {
       properties.name = unwrapIfcValue(basic.Name);
       properties.description = unwrapIfcValue(basic.Description);
       properties.objectType = unwrapIfcValue(basic.ObjectType);
+      if (basic.Tag !== undefined) properties.tag = unwrapIfcValue(basic.Tag);
     } catch (error) {
       this.logger.warn(`Failed to read basic attributes for element ${guid} (${ifcType}): ${errorMessage(error)}`);
     }
@@ -283,6 +284,39 @@ export class IfcParserService {
       }
     } catch (error) {
       this.logger.warn(`Failed to read property/quantity sets for element ${guid} (${ifcType}): ${errorMessage(error)}`);
+    }
+
+    // Type properties: web-ifc's getPropertySets() does NOT include the
+    // property sets held on the element's type object (IfcTypeObject.
+    // HasPropertySets), and exporters such as Revit put much of an
+    // element's data there. They are added here (an instance value with the
+    // same key wins, as IFC defines), plus two bookkeeping keys the viewer's
+    // editor uses: __type (the type object) and __typePsets (which set
+    // names come from the type, so edits there can say they affect every
+    // element of that type).
+    try {
+      const types = await api.properties.getTypeProperties(modelId, expressId, true);
+      const typePsets: string[] = [];
+      for (const t of types as Array<Record<string, unknown>>) {
+        if (!properties.__type) {
+          properties.__type = {
+            guid: unwrapIfcValue(t.GlobalId) as string | null,
+            name: (unwrapIfcValue(t.Name) as string | null) ?? null,
+          };
+        }
+        for (const set of (Array.isArray(t.HasPropertySets) ? t.HasPropertySets : []) as Array<Record<string, unknown>>) {
+          if (!Array.isArray(set.HasProperties)) continue;
+          const setName = (unwrapIfcValue(set.Name) as string) ?? 'Unnamed';
+          if (!typePsets.includes(setName)) typePsets.push(setName);
+          for (const p of set.HasProperties as Array<Record<string, unknown>>) {
+            const key = `${setName}.${(unwrapIfcValue(p.Name) as string) ?? 'Unnamed'}`;
+            if (!(key in properties)) properties[key] = unwrapIfcValue(p.NominalValue);
+          }
+        }
+      }
+      if (typePsets.length > 0) properties.__typePsets = typePsets;
+    } catch (error) {
+      this.logger.warn(`Failed to read type properties for element ${guid} (${ifcType}): ${errorMessage(error)}`);
     }
 
     try {

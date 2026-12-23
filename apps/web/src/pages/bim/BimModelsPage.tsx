@@ -8,8 +8,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { BimModelUploadModal } from '../../components/bim-viewer/BimModelUploadModal';
 import {
-  listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, type BimModel,
+  listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, getIfcDownloadUrl, type BimModel,
 } from '../../lib/api/bim.api';
+import { stageLabel } from '../../components/bim-viewer/model-edits';
 import { apiErrorMessage } from '../../lib/api/client';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 
@@ -57,6 +58,16 @@ export default function BimModelsPage() {
     }
   }
 
+  async function handleDownload(modelId: string) {
+    if (!projectId) return;
+    try {
+      const { url } = await getIfcDownloadUrl(projectId, modelId);
+      window.location.assign(url);
+    } catch (err) {
+      void alertDialog(apiErrorMessage(err), "Couldn't download the IFC file");
+    }
+  }
+
   const deleteMutation = useMutation({
     mutationFn: (modelId: string) => deleteBimModel(projectId!, modelId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] }),
@@ -73,6 +84,7 @@ export default function BimModelsPage() {
   if (!projectId) return null;
 
   const models = modelsQuery.data ?? [];
+  const parentVersion = (m: BimModel) => models.find((x) => x.id === m.parentModelId)?.version ?? null;
   const allSelected = models.length > 0 && selectedIds.size === models.length;
 
   return (
@@ -142,9 +154,30 @@ export default function BimModelsPage() {
                   <span className={`rounded px-2 py-0 text-xs ${STATUS_COLOR[model.status]}`}>
                     {STATUS_LABEL[model.status]}
                   </span>
+                  {(model.version ?? 1) > 1 && (
+                    <span className="rounded bg-base-800 px-2 py-0 text-xs text-ink-300">
+                      {`v${model.version}${parentVersion(model) ? ` · edited from v${parentVersion(model)}` : ' · edited'}`}
+                    </span>
+                  )}
                 </div>
+                {model.editNote && <p className="mt-2 break-words text-xs text-ink-300">{model.editNote}</p>}
+                {model.editReport && (
+                  <details className="mt-2 text-xs text-ink-500">
+                    <summary className="cursor-pointer">
+                      {`${model.editReport.applied} change${model.editReport.applied === 1 ? '' : 's'} applied`}
+                      {model.editReport.skipped > 0 ? `, ${model.editReport.skipped} not applied` : ''}
+                    </summary>
+                    <ul className="mt-2 space-y-2">
+                      {model.editReport.outcomes.map((o) => (
+                        <li key={o.index} className={o.applied ? 'text-ink-300' : 'text-danger'}>
+                          <span className="font-mono">{o.guid}</span>: {o.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {model.status === 'processing' && (
-                  <div className="mt-2 w-64">
+                  <div className="mt-2 w-full max-w-xs">
                     <div className="h-1.5 w-full rounded-full bg-base-700">
                       <div
                         className="h-1.5 rounded-full bg-blueprint"
@@ -152,7 +185,7 @@ export default function BimModelsPage() {
                       />
                     </div>
                     <p className="mt-2 text-xs text-ink-500">
-                      {model.processingStage ?? 'Starting…'} · {model.processingProgress}%
+                      {model.processingStage ? stageLabel(model.processingStage) : 'Starting…'} · {model.processingProgress}%
                     </p>
                   </div>
                 )}
@@ -169,6 +202,11 @@ export default function BimModelsPage() {
                   <Link to={`/projects/${projectId}/bim/${model.id}`} className="btn-secondary">
                     Open viewer
                   </Link>
+                )}
+                {model.status === 'ready' && (
+                  <button className="btn-secondary" onClick={() => handleDownload(model.id)}>
+                    Download IFC
+                  </button>
                 )}
                 {model.status === 'failed' && (
                   <button className="btn-secondary" onClick={() => handleReprocess(model.id)}>

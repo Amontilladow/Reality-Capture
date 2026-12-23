@@ -43,6 +43,9 @@ describe('BimController', () => {
     ['getLevelProgressSummary', [u, 'p1'], 'getLevelProgressSummary', ['c1', 'p1']],
     ['upsertZoneProgress', [u, 'p1', 'l1', dto], 'upsertZoneProgress', ['c1', 'p1', 'l1', 'u1', dto]],
     ['getZoneProgressHistory', [u, 'p1', 'l1'], 'getZoneProgressHistory', ['c1', 'p1', 'l1']],
+    ['saveEdits', [u, 'p1', 'm1', { edits: [{ op: 'deleteElement', guid: 'g' }], note: 'n' }], 'saveEditsAsNewVersion', ['c1', 'p1', 'm1', 'u1', [{ op: 'deleteElement', guid: 'g' }], 'n']],
+    ['getIfcDownloadUrl', [u, 'p1', 'm1'], 'getIfcDownloadUrl', ['c1', 'p1', 'm1']],
+    ['getModelTypes', [u, 'p1', 'm1', 'IFCWALL'], 'getModelTypes', ['c1', 'p1', 'm1', 'IFCWALL']],
   ];
 
   it.each(cases)('%s passes tenant, project and ids to the service and wraps the result in ok()', async (method, args, svcMethod, expected) => {
@@ -83,6 +86,7 @@ describe('BimController', () => {
     ['linkCapture', 'edit'],
     ['createPinForElement', 'edit'],
     ['upsertZoneProgress', 'edit'],
+    ['saveEdits', 'edit'],
   ])('%s is gated on the bim category action %s with the manage_project_records fallback', (name, action) => {
     expect(Reflect.getMetadata(CATEGORY_ACTION_KEY, p[name as keyof BimController])).toEqual({ module: 'bim', action, fallbackPermissions: ['manage_project_records'] });
   });
@@ -93,7 +97,7 @@ describe('BimController', () => {
   });
 
   it('read routes carry no write gate', () => {
-    for (const h of [p.getModels, p.getElement, p.getElements, p.getProgressSummary, p.getZoneProgressHistory]) {
+    for (const h of [p.getModels, p.getIfcDownloadUrl, p.getModelTypes, p.getElement, p.getElements, p.getProgressSummary, p.getZoneProgressHistory]) {
       expect(Reflect.getMetadata(CATEGORY_ACTION_KEY, h)).toBeUndefined();
       expect(Reflect.getMetadata(PROJECT_PERMISSION_KEY, h)).toBeUndefined();
     }

@@ -36,6 +36,8 @@
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
+ * 136 = bim_model_versions (additive: six nullable columns and one partial index on bim_models, so an edited IFC model is
+ * saved as a new linked version; no existing row changed). Merging the IFC editing PR releases it.
  * 135 = task_updates (additive: user_tasks status CHECK re-created with one more value 'blocked', one new RLS table
  * user_task_updates for a delegated task's answers and status history; no existing row changed). Merging the PR that raised
  * the ceiling to 135 releases it, so it runs only on the owner's word.
@@ -46,7 +48,7 @@
  * site_drawing_import_batches, so a ZIP import fills one category with its contractor; existing batches default to
  * Site Drawings). Merging the PR that raised the ceiling to 132 releases it.
  */
-export const APPROVED_MIGRATION_CEILING = 135;
+export const APPROVED_MIGRATION_CEILING = 136;
 
 /** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
  * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */

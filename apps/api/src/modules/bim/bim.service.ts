@@ -5,8 +5,9 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
-import type { PaginationQuery, IfcParseJobData } from '@engineeringos/types';
-import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME } from '@engineeringos/types';
+import type { PaginationQuery, IfcParseJobData, IfcEditJobData, IfcEditOperation } from '@engineeringos/types';
+import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME } from '@engineeringos/types';
+import { validateEditSet } from './bim-edits.validation';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 
@@ -27,7 +28,7 @@ export class BimService {
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
     private readonly issues: IssuesService,
-    @InjectQueue(IFC_PROCESSING_QUEUE) private readonly ifcQueue: Queue<IfcParseJobData>,
+    @InjectQueue(IFC_PROCESSING_QUEUE) private readonly ifcQueue: Queue<IfcParseJobData | IfcEditJobData>,
   ) {}
 
   // ── BIM Models ────────────────────────────────────────────────────────────
@@ -147,6 +148,111 @@ export class BimService {
     return job;
   }
 
+  // ── Editing: save edits as a new model version ──────────────────────────
+  // The parent's IFC file is never overwritten. A new bim_models row is
+  // created (version = highest version in the chain + 1), and apps/ifc-service
+  // applies the edits to a copy of the parent's original IFC (untouched
+  // content copied byte-for-byte), then parses the copy like any upload.
+  async saveEditsAsNewVersion(companyId: string, projectId: string, modelId: string, userId: string, rawEdits: unknown, note?: string) {
+    const edits: IfcEditOperation[] = validateEditSet(rawEdits);
+    const parent = await this.getModel(companyId, projectId, modelId);
+    if (parent.status !== 'ready') throw new BadRequestException('This model is still processing. Edit it once it is ready.');
+    if (!parent.storageKey) throw new BadRequestException('This model has no IFC file to edit.');
+
+    const rootId = (parent.rootModelId as string | null) ?? (parent.id as string);
+    const baseName = String(parent.name).replace(/\s+\(v\d+\)$/, '');
+    const original = String(parent.originalFilename ?? `${baseName}.ifc`).replace(/(\s*\(v\d+\))?\.ifc$/i, '');
+
+    const model = await this.db.withTenant(companyId, async (sql) => {
+      const [{ maxVersion }] = await sql<{ maxVersion: number }[]>`
+        SELECT COALESCE(MAX(version), 1)::int AS max_version FROM bim_models
+        WHERE company_id = ${companyId} AND project_id = ${projectId} AND (id = ${rootId} OR root_model_id = ${rootId})
+      `;
+      const version = maxVersion + 1;
+      const filename = `${original} (v${version}).ifc`;
+      const targetKey = this.storage.generateKey(companyId, projectId, 'captures', filename);
+      const [row] = await sql`
+        INSERT INTO bim_models (company_id, project_id, name, format, ifc_schema, status, uploaded_by, original_filename,
+          version, parent_model_id, root_model_id, edit_set, edit_note, edited_by, coordination_origin)
+        VALUES (${companyId}, ${projectId}, ${`${baseName} (v${version})`}, 'IFC', ${parent.ifcSchema ?? null}, 'pending', ${userId}, ${filename},
+          ${version}, ${parent.id as string}, ${rootId}, ${JSON.stringify(edits)}::jsonb, ${note?.trim() || null}, ${userId},
+          ${parent.coordinationOrigin ? JSON.stringify(parent.coordinationOrigin) : null}::jsonb)
+        RETURNING *
+      `;
+      return { row, targetKey };
+    });
+
+    const job = await this.ifcQueue.add(
+      IFC_EDIT_JOB_NAME,
+      {
+        modelId: model.row.id as string,
+        parentModelId: parent.id as string,
+        companyId,
+        projectId,
+        sourceStorageKey: parent.storageKey as string,
+        targetStorageKey: model.targetKey,
+        edits,
+      } satisfies IfcEditJobData,
+      { jobId: `${model.row.id as string}:edit:${Date.now()}` },
+    );
+    await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET job_id = ${job.id as string}, updated_at = NOW() WHERE id = ${model.row.id as string} AND company_id = ${companyId}
+    `);
+    this.logger.log(`BIM model ${parent.id as string}: ${edits.length} edit(s) queued as version ${model.row.version as number} (${model.row.id as string}).`);
+    return model.row;
+  }
+
+  private async retryEditJob(companyId: string, projectId: string, model: Record<string, unknown>) {
+    const parent = await this.getModel(companyId, projectId, model.parentModelId as string);
+    if (!parent.storageKey) throw new BadRequestException('The version this was edited from has no IFC file, so the edits cannot be written again.');
+    const filename = String(model.originalFilename ?? `${String(model.name)}.ifc`);
+    const targetKey = this.storage.generateKey(companyId, projectId, 'captures', filename);
+    await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET status = 'pending', processing_progress = 0, processing_stage = NULL, processing_error = NULL, updated_at = NOW()
+      WHERE id = ${model.id as string} AND company_id = ${companyId}
+    `);
+    const job = await this.ifcQueue.add(IFC_EDIT_JOB_NAME, {
+      modelId: model.id as string, parentModelId: parent.id as string, companyId, projectId,
+      sourceStorageKey: parent.storageKey as string, targetStorageKey: targetKey, edits: model.editSet as IfcEditOperation[],
+    } satisfies IfcEditJobData, { jobId: `${model.id as string}:edit:${Date.now()}` });
+    await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET job_id = ${job.id as string}, updated_at = NOW() WHERE id = ${model.id as string} AND company_id = ${companyId}
+    `);
+    return this.getModelStatus(companyId, projectId, model.id as string);
+  }
+
+  // A short-lived download link for the model's IFC file (the uploaded one,
+  // or the edited copy for a saved version).
+  async getIfcDownloadUrl(companyId: string, projectId: string, modelId: string) {
+    const model = await this.getModel(companyId, projectId, modelId);
+    if (!model.storageKey) throw new NotFoundException('This model has no IFC file yet.');
+    const filename = String(model.originalFilename ?? `${model.name}.ifc`);
+    const url = await this.storage.getDownloadUrl(model.storageKey as string, /\.ifc$/i.test(filename) ? filename : `${filename}.ifc`, 300);
+    return { url, filename };
+  }
+
+  // Type objects used in this model by elements of the same IFC class, for
+  // the editor's "change type" list. Read from the __type key the IFC
+  // service records per element (models processed before that key existed
+  // return an empty list until reprocessed).
+  async getModelTypes(companyId: string, projectId: string, modelId: string, ifcType?: string) {
+    await this.getModel(companyId, projectId, modelId);
+    const cls = ifcType ? ifcType.toUpperCase().replace(/(STANDARDCASE|ELEMENTEDCASE)$/, '') : null;
+    return this.db.withTenant(companyId, sql => sql`
+      SELECT e.properties->'__type'->>'guid' AS guid,
+             MAX(e.properties->'__type'->>'name') AS name,
+             COUNT(*)::int AS element_count
+      FROM bim_elements e
+      WHERE e.model_id = ${modelId} AND e.company_id = ${companyId}
+        AND e.properties ? '__type'
+        AND e.properties->'__type'->>'guid' IS NOT NULL
+        ${cls ? sql`AND regexp_replace(upper(e.ifc_type), '(STANDARDCASE|ELEMENTEDCASE)$', '') = ${cls}` : sql``}
+      GROUP BY e.properties->'__type'->>'guid'
+      ORDER BY MAX(e.properties->'__type'->>'name') NULLS LAST
+      LIMIT 500
+    `);
+  }
+
   // The base of every model-scoped method: the model must belong to this
   // project, which also gates the presigned Fragments URL in getModelViewerData.
   async getModel(companyId: string, projectId: string, modelId: string) {
@@ -177,6 +283,11 @@ export class BimService {
   // re-uploading the file; the storage key doesn't change.
   async reprocessModel(companyId: string, projectId: string, modelId: string) {
     const model = await this.getModel(companyId, projectId, modelId);
+    // An edited version whose edits never got written has no IFC file of
+    // its own yet: retry writing it from its parent's file.
+    if (!model.storageKey && model.parentModelId && Array.isArray(model.editSet)) {
+      return this.retryEditJob(companyId, projectId, model);
+    }
     // stage_completion has to be cleared too, not just status; otherwise
     // the resumability logic (built for retrying a crashed job without
     // redoing committed work) sees every stage as already done and skips
