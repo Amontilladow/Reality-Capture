@@ -36,13 +36,14 @@
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
+ * 134 = project_join_link (additive: one nullable column and partial unique index on projects, one new RLS table project_join_requests; no existing data touched; released 23 Dec 2026 on the owner's explicit approval).
  * 133 = site_drawing_submitted_by (one CHECK constraint on site_drawings re-created so a Site Drawing may carry 'subcontractor';
  * NULL stays Main Contractor; no data changed; released 22 Dec 2026 on the owner's explicit approval).
  * 132 = documents_hub_import_scope (additive: four columns, two CHECKs and one composite key on
  * site_drawing_import_batches, so a ZIP import fills one category with its contractor; existing batches default to
  * Site Drawings). Merging the PR that raised the ceiling to 132 releases it.
  */
-export const APPROVED_MIGRATION_CEILING = 133;
+export const APPROVED_MIGRATION_CEILING = 134;
 
 /** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
  * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */

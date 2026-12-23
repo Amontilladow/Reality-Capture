@@ -168,3 +168,20 @@ describe('migration 133 (Site Drawing submitted by) release control', () => {
     expect(s).toMatch(/submission_type IS NULL OR submission_type = 'subcontractor'/);
   });
 });
+
+describe('migration 134 (project join link) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '134_project_join_link.sql';
+  const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+  it('is released: runs, and 127 and 128 stay held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    expect(existsSync(join(__dirname, 'pending-migrations', file))).toBe(false);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive only and rewrites no rows', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b|\bDROP\s+(TABLE|COLUMN)\b/i);
+  });
+});
