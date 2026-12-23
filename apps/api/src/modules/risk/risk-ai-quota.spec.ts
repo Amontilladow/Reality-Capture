@@ -7,7 +7,7 @@ import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 // provider: they must draw on the same per-role AiUsageService quota as the
 // assistant, and must not reach the model once that quota is spent.
 describe('RiskService AI quota', () => {
-  const user = { id: 'user-1', companyRole: 'project_engineer' };
+  const user = { id: 'user-1', companyRole: 'project_engineer' as const };
 
   function makeService(allowed: boolean) {
     const aiClient = {

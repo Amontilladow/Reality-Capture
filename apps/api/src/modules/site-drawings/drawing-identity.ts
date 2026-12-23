@@ -361,7 +361,7 @@ async function recordConflict(sql: TransactionSql, inc: IncomingRevision, drawin
           ${inc.companyId}, ${inc.projectId}, ${drawingId}, ${existingRevisionId}, ${label}, ${inc.storageKey ?? null}, ${inc.contentHash ?? null},
           ${inc.fileSizeBytes ?? null}, ${inc.sourceProvider}, ${inc.sourceFileId ?? null}, ${inc.sourceRevisionId ?? null}, ${inc.sourceWebUrl ?? null},
           ${inc.workflowStatus}, ${inc.uploadedBy ?? null}, ${inc.importBatchId ?? null},
-          ${sp.json({ drawingTitle: inc.drawingTitle ?? null, discipline: inc.discipline ?? null, issueDate: inc.issueDate ?? null, sourceStatusRaw: inc.sourceStatusRaw ?? null, origin: inc.origin } as never)},
+          ${sp.json({ drawingTitle: inc.drawingTitle ?? null, discipline: inc.discipline ?? null, issueDate: inc.issueDate ?? null, sourceStatusRaw: inc.sourceStatusRaw ?? null, origin: inc.origin })},
           ${why}
         ) RETURNING id
       `;
@@ -460,7 +460,7 @@ async function insertRevision(
       ${inc.sourceWebUrl ?? null}, ${inc.fileSizeBytes ?? null}, ${inc.contentHash ?? null}, ${inc.storageKey ?? null}, ${o.supersedes}, ${o.isSuperseded}, ${syncStatus},
       ${inc.origin === 'sync' ? sql`now()` : null}, ${inc.uploadedBy ?? null},
       ${inc.sourceFileId ? inc.sourceProvider : null}, ${inc.sourceFileId ?? null}, ${inc.sourceRevisionId ?? null}, ${o.extractionStatus},
-      ${inc.extractedFieldsRaw === undefined || inc.extractedFieldsRaw === null ? null : sql.json(inc.extractedFieldsRaw as never)},
+      ${inc.extractedFieldsRaw === undefined || inc.extractedFieldsRaw === null ? null : sql.json(inc.extractedFieldsRaw)},
       ${inc.importBatchId ?? null}, ${o.reviewNote}, ${o.proposedDiscipline ?? null}
     ) RETURNING id
   `;

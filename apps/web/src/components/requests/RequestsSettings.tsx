@@ -33,7 +33,7 @@ function EmployeeProfiles() {
   const profile = useQuery({ queryKey: ['requests', 'profile', userId], queryFn: () => getEmployeeProfile(userId), enabled: !!userId });
   useEffect(() => { if (profile.isSuccess) setForm(profile.data ?? {}); }, [profile.data, profile.isSuccess]);
   const save = useMutation({
-    mutationFn: () => saveEmployeeProfile(userId, { employeeNo: form.employeeNo ?? '', designation: form.designation ?? '', department: form.department ?? '', trade: form.trade ?? '', joinDate: form.joinDate ?? '', mobile: form.mobile ?? '' } as never),
+    mutationFn: () => saveEmployeeProfile(userId, { employeeNo: form.employeeNo ?? '', designation: form.designation ?? '', department: form.department ?? '', trade: form.trade ?? '', joinDate: form.joinDate ?? '', mobile: form.mobile ?? '' }),
     onSuccess: () => { showToast('Employee details saved', 'success'); setError(''); },
     onError: (e) => setError(apiErrorMessage(e)),
   });

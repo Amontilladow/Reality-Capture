@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DatabaseService } from '../../database/database.service';
-import { ISSUE_FINAL_STATUSES } from '@engineeringos/types';
+import { isFinalIssueStatus } from '@engineeringos/types';
 import { NotificationsService } from '../notifications/notifications.service';
 
 // Fires issue_reminders rows (migration 048) whose scheduled_for has
@@ -55,7 +55,7 @@ export class IssueScheduledRemindersService {
         // A reminder scheduled before the issue was finished must never fire
         // afterwards (owner's rule: a closed issue does not come back).
         // Cancelled the same way a person cancels one: the pending row goes.
-        if (row && ISSUE_FINAL_STATUSES.includes(row.status as never)) {
+        if (row && isFinalIssueStatus(row.status)) {
           await sql`DELETE FROM issue_reminders WHERE id = ${reminder.id} AND company_id = ${companyId} AND sent_at IS NULL`;
           return null;
         }

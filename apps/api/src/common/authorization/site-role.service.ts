@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 
@@ -12,10 +13,10 @@ export class SiteRoleService {
   constructor(private readonly db: DatabaseService) {}
 
   async isRestricted(
-    user: { companyId: string; companyRole: string; id: string },
+    user: { companyId: string; companyRole: CompanyRole; id: string },
     projectId: string | undefined,
   ): Promise<boolean> {
-    if (SITE_RESTRICTED_COMPANY_ROLES.includes(user.companyRole as never)) return true;
+    if (SITE_RESTRICTED_COMPANY_ROLES.includes(user.companyRole)) return true;
     if (!projectId) return false;
 
     const [member] = await this.db.withTenant(user.companyId, (sql) => sql`

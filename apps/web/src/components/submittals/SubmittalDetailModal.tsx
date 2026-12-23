@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { EmailComposerModal } from '../email/EmailComposerModal';
 import { EmailHistoryList } from '../email/EmailHistoryList';
-import { updateSubmittal, deleteSubmittal, type SubmittalListItem } from '../../lib/api/submittals.api';
+import { updateSubmittal, deleteSubmittal, type SubmittalListItem, type UpdateSubmittalPayload } from '../../lib/api/submittals.api';
 import {
   SUBMITTAL_STATUS_LABELS, SUBMITTAL_STATUS_BADGE_CLASS,
   SUBMITTAL_PRIORITY_LABELS, SUBMITTAL_PRIORITY_BADGE_CLASS,
@@ -37,12 +37,12 @@ export function SubmittalDetailModal({
   };
 
   const reviewMutation = useMutation({
-    mutationFn: (status: string) => updateSubmittal(projectId, submittal!.id, { status: status as never, reviewComments: comments.trim() || undefined }),
+    mutationFn: (status: NonNullable<UpdateSubmittalPayload['status']>) => updateSubmittal(projectId, submittal!.id, { status, reviewComments: comments.trim() || undefined }),
     onSuccess: () => { invalidate(); onClose(); },
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: string) => updateSubmittal(projectId, submittal!.id, { status: status as never }),
+    mutationFn: (status: NonNullable<UpdateSubmittalPayload['status']>) => updateSubmittal(projectId, submittal!.id, { status }),
     onSuccess: invalidate,
   });
 

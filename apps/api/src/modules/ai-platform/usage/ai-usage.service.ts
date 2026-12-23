@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import type { AiRoleLimit, AiRoleLimits } from '../../../config/ai.config';
@@ -6,7 +7,7 @@ import { DatabaseService } from '../../../database/database.service';
 import { errorMessage } from '../../../common/exceptions/error-message';
 
 // The user a paid AI call (briefing, explanation, assistant) is charged to.
-export type AiQuotaSubject = { id: string; companyRole: string };
+export type AiQuotaSubject = { id: string; companyRole: CompanyRole };
 
 // What a feature tells the user when checkAndReserve() refuses the call.
 export const AI_QUOTA_REACHED = "You've reached your AI usage limit for now. Please try again later.";
@@ -22,7 +23,7 @@ export interface UsageLogEntry {
   companyId: string;
   projectId?: string;
   userId: string;
-  userRole: string;
+  userRole: CompanyRole;
   status: 'allowed' | 'blocked' | 'error';
   category?: string;
   provider?: string;

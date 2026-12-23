@@ -1,4 +1,5 @@
 import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { insertedColumns } from '../../test-utils/sql-columns';
 import { IssuesService } from './issues.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -319,7 +320,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       );
 
       // Caller ('user-1') is the issue's current assignee.
-      const result = await svc.forward('company-1', 'project-1', 'issue-1', 'user-1', 'site_engineer', {
+      const result = await svc.forward('company-1', 'project-1', 'issue-1', 'user-1', 'site_engineer' as CompanyRole, {
         toUserId: 'user-new', comment: 'please pick this up',
       });
 
@@ -361,7 +362,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
-      await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer', { toUserId: 'user-new' }))
+      await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer' as CompanyRole, { toUserId: 'user-new' }))
         .resolves.toMatchObject({ assignedTo: 'user-new' });
     });
 
@@ -385,7 +386,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       );
 
       // Caller is neither the current assignee ('user-1') nor the creator, and holds no admin role.
-      await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-bystander', 'site_engineer', { toUserId: 'user-new' }))
+      await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-bystander', 'site_engineer' as CompanyRole, { toUserId: 'user-new' }))
         .rejects.toThrow(ForbiddenException);
     });
 
@@ -440,7 +441,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
-      await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-1', 'site_engineer', { toUserId: 'user-outsider' }))
+      await expect(svc.forward('company-1', 'project-1', 'issue-1', 'user-1', 'site_engineer' as CompanyRole, { toUserId: 'user-outsider' }))
         .rejects.toThrow(BadRequestException);
     });
   });
@@ -501,7 +502,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
       );
 
-      await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer'))
+      await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer' as CompanyRole))
         .rejects.toThrow(ForbiddenException);
     });
 
@@ -538,7 +539,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       // rejected; see the previous test; but this user is specifically
       // this project's project_lead, confirmed via the project_members
       // lookup above.
-      const result = await svc.close('company-1', 'project-1', 'issue-1', 'user-lead', 'site_engineer');
+      const result = await svc.close('company-1', 'project-1', 'issue-1', 'user-lead', 'site_engineer' as CompanyRole);
 
       expect(result.status).toBe('closed');
       expect(calls.some(c => c.text.includes('SELECT role FROM project_members'))).toBe(true);
@@ -577,7 +578,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         projectAccessFromMembers(db),
       );
 
-      await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-surveyor', 'site_engineer'))
+      await expect(svc.close('company-1', 'project-1', 'issue-1', 'user-surveyor', 'site_engineer' as CompanyRole))
         .rejects.toThrow(ForbiddenException);
     });
 
@@ -657,7 +658,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
 
       // Even a non-approver caller doesn't get a 403 here; closing an
       // already-closed issue never reaches the authorization/evidence checks.
-      const result = await svc.close('company-1', 'project-1', 'issue-1', 'user-bystander', 'site_engineer');
+      const result = await svc.close('company-1', 'project-1', 'issue-1', 'user-bystander', 'site_engineer' as CompanyRole);
       expect(result.status).toBe('closed');
     });
   });
@@ -825,7 +826,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         projectAccessFromMembers({ withTenant } as unknown as DatabaseService),
       );
 
-      const result = await svc.bulkClose('company-1', 'project-1', 'user-1', 'site_engineer', { issueIds: ['issue-1', 'issue-2', 'issue-3'] });
+      const result = await svc.bulkClose('company-1', 'project-1', 'user-1', 'site_engineer' as CompanyRole, { issueIds: ['issue-1', 'issue-2', 'issue-3'] });
       expect(result).toEqual({ closed: 0, issueIds: [], skipped: 3 });
     });
 
@@ -902,12 +903,12 @@ describe('IssuesService view-state / screenshot behavior', () => {
 
     it('allows the creator to delete their own issue regardless of role', async () => {
       const svc = makeDeleteSvc();
-      await expect(svc.delete('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer')).resolves.toBeDefined();
+      await expect(svc.delete('company-1', 'project-1', 'issue-1', 'user-creator', 'site_engineer' as CompanyRole)).resolves.toBeDefined();
     });
 
     it('rejects a non-creator below engineering_manager weight', async () => {
       const svc = makeDeleteSvc();
-      await expect(svc.delete('company-1', 'project-1', 'issue-1', 'user-other', 'site_engineer'))
+      await expect(svc.delete('company-1', 'project-1', 'issue-1', 'user-other', 'site_engineer' as CompanyRole))
         .rejects.toThrow(ForbiddenException);
     });
 
@@ -921,7 +922,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       'allows a non-creator with role %s to delete',
       async (role) => {
         const svc = makeDeleteSvc();
-        await expect(svc.delete('company-1', 'project-1', 'issue-1', 'user-other', role)).resolves.toBeDefined();
+        await expect(svc.delete('company-1', 'project-1', 'issue-1', 'user-other', role as CompanyRole)).resolves.toBeDefined();
       },
     );
   });

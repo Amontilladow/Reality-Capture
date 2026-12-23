@@ -131,7 +131,7 @@ describe('Issue workflow', () => {
     });
     it('rejects an unrelated plain user and an empty action', async () => {
       const a = build({ ...base, status: 'under_review' });
-      await expect(a.svc.submitCorrectiveAction('c', 'p', 'i1', 'stranger', 'view_only', { action: 'done done' })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(a.svc.submitCorrectiveAction('c', 'p', 'i1', 'stranger', 'view_only' as CompanyRole, { action: 'done done' })).rejects.toBeInstanceOf(ForbiddenException);
       const b = build({ ...base, status: 'under_review' });
       await expect(b.svc.submitCorrectiveAction('c', 'p', 'i1', 'assignee', 'civil_engineer', { action: '  ' })).rejects.toBeInstanceOf(BadRequestException);
     });
@@ -152,9 +152,9 @@ describe('Issue workflow', () => {
     it('shows RESOLVE only to the creator, and only when pending verification', async () => {
       const { svc } = build(base);
       const issue = { status: 'pending_verification', createdBy: 'creator', assignedTo: 'assignee' };
-      expect((await svc.getViewerActions('c', 'p', issue, 'creator', 'view_only')).canVerify).toBe(true);
+      expect((await svc.getViewerActions('c', 'p', issue, 'creator', 'view_only' as CompanyRole)).canVerify).toBe(true);
       expect((await svc.getViewerActions('c', 'p', issue, 'head', 'engineering_manager')).canVerify).toBe(false);
-      expect((await svc.getViewerActions('c', 'p', { ...issue, status: 'open' }, 'creator', 'view_only')).canVerify).toBe(false);
+      expect((await svc.getViewerActions('c', 'p', { ...issue, status: 'open' }, 'creator', 'view_only' as CompanyRole)).canVerify).toBe(false);
     });
   });
 });

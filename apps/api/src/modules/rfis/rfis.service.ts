@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
@@ -629,7 +630,7 @@ export class RfisService {
   // (requestClarification/respond/close/reopen) are gated at the route with
   // @RequireProjectPermission('manage_rfis') instead; that guard already
   // covers this exact same bypass set, so those methods don't repeat it.
-  private canManageRfiReview(companyId: string, companyRole: string, projectId: string, userId: string): Promise<boolean> {
+  private canManageRfiReview(companyId: string, companyRole: CompanyRole, projectId: string, userId: string): Promise<boolean> {
     return this.projectAuth.hasProjectPermission(companyId, companyRole, userId, projectId, 'manage_rfis');
   }
 
@@ -680,7 +681,7 @@ export class RfisService {
   // an explicit "save as draft" creation path. Implemented per the state
   // machine as specified regardless, so it's correct the moment that
   // exists.
-  async submit(companyId: string, projectId: string, rfiId: string, userId: string, userRole: string) {
+  async submit(companyId: string, projectId: string, rfiId: string, userId: string, userRole: CompanyRole) {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const isCreator = rfi.createdBy === userId;
     if (!isCreator) {

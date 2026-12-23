@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'crypto';
+import type { CompanyRole } from '@engineeringos/types';
 import type { TransactionSql } from 'postgres';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber, type DocumentIdentityScope } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
@@ -693,7 +694,7 @@ export class SiteDrawingsService {
   // mutating methods. Section 9's "audit events for document access,
   // download" needs this logged regardless of HTTP verb.
   async getAuthorizedDownloadUrl(
-    companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view', companyRole?: string,
+    companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view', companyRole?: CompanyRole,
   ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     // The document's category comes with the revision (same query), because the stamp wording depends on it.
@@ -716,7 +717,7 @@ export class SiteDrawingsService {
     // may download drawings (approved 22 Dec 2026). Every other superseded file keeps the rule below.
     const nonPdf = Boolean(revision.storageKey) && fileExtensionOf(revision.storageKey) !== 'pdf';
     if (revision.isSuperseded && nonPdf) {
-      if (purpose === 'download' && !canDownloadDrawingPdfByRole(companyRole as never)) {
+      if (purpose === 'download' && (!companyRole || !canDownloadDrawingPdfByRole(companyRole))) {
         throw new ForbiddenException('This file has been superseded. Only a Technical Coordinator, Technical Manager or administrator can download it; anyone can view it in the browser.');
       }
       const url = await this.storage.getReadUrl(revision.storageKey as string, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision);

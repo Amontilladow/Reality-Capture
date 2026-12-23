@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles and loosely typed HTTP/DB rows */
 import { Body, Controller, Get, INestApplication, Logger, Module, Param, Post, Query, Req, ValidationPipe } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
 import { globalGuardsSubset } from '../../global-guards';
 import { ConfigService } from '@nestjs/config';
@@ -316,7 +317,7 @@ suite('Phase 2 verification matrix (real HTTP + Postgres RLS + Redis + sockets)'
         expect((await get(user, issues(P.A2))).status).toBe(403);
       });
       it('is not in ALL_PROJECTS_ACCESS_ROLES', () => {
-        expect(app.get(ProjectAccessService).hasAllProjectsAccess(USERS[user].role)).toBe(false);
+        expect(app.get(ProjectAccessService).hasAllProjectsAccess(USERS[user].role as CompanyRole)).toBe(false);
       });
     });
 

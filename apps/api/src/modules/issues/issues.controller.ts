@@ -152,7 +152,7 @@ export class IssuesController {
     // Opening the detail as the current assignee moves the issue to UNDER REVIEW (once). Lists never reach this route.
     await this.svc.markOpenedByAssignee(u.companyId, pid, id, u.id).catch(() => false);
     const issue = await this.svc.findOne(u.companyId, pid, id, u.id);
-    const actions = await this.svc.getViewerActions(u.companyId, pid, issue as never, u.id, u.companyRole);
+    const actions = await this.svc.getViewerActions(u.companyId, pid, issue, u.id, u.companyRole);
     return ok({ ...issue, viewerActions: actions });
   }
 

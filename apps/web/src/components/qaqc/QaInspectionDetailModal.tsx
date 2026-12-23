@@ -8,7 +8,7 @@ import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
-import { updateInspection, deleteInspection, type QaInspectionListItem } from '../../lib/api/qa-inspections.api';
+import { updateInspection, deleteInspection, type QaInspectionListItem, type UpdateInspectionPayload } from '../../lib/api/qa-inspections.api';
 import {
   QA_STATUS_LABELS, QA_STATUS_BADGE_CLASS, QA_OUTCOMES, formatDate,
 } from '../../lib/constants/qa-constants';
@@ -35,12 +35,12 @@ export function QaInspectionDetailModal({
   };
 
   const outcomeMutation = useMutation({
-    mutationFn: (status: string) => updateInspection(projectId, inspection!.id, { status: status as never, findings: findings.trim() || undefined }),
+    mutationFn: (status: NonNullable<UpdateInspectionPayload['status']>) => updateInspection(projectId, inspection!.id, { status, findings: findings.trim() || undefined }),
     onSuccess: invalidate,
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: string) => updateInspection(projectId, inspection!.id, { status: status as never }),
+    mutationFn: (status: NonNullable<UpdateInspectionPayload['status']>) => updateInspection(projectId, inspection!.id, { status }),
     onSuccess: invalidate,
   });
 

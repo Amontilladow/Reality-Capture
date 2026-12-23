@@ -270,6 +270,6 @@ export class QrLinksService {
   private async audit(companyId: string, projectId: string | null, userId: string | null, action: string, resourceId: string, metadata: Record<string, unknown>): Promise<void> {
     await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO audit_log (company_id, project_id, user_id, action, resource_type, resource_id, metadata, source)
-      VALUES (${companyId}, ${projectId}, ${userId}, ${action}, 'qr_link', ${resourceId}, ${sql.json(metadata as never)}, 'api')`);
+      VALUES (${companyId}, ${projectId}, ${userId}, ${action}, 'qr_link', ${resourceId}, ${sql.json(metadata)}, 'api')`);
   }
 }

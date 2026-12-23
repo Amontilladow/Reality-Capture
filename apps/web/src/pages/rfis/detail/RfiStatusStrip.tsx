@@ -5,8 +5,8 @@ import {
   markRfiDrawingApplied, markRfiDrawingNotApplied, markRfiDrawingSentToSite, markRfiDrawingNotSentToSite,
   remindRfiDrawingUpdate, type RfiListItem,
 } from '../../../lib/api/rfis.api';
-import { RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS, DRAWING_IMPACT_BADGE_CLASS } from '../../../lib/constants/rfi-constants';
-import { getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime } from '../../../lib/constants/issue-constants';
+import { RFI_WORKFLOW_STATUS_LABELS, RFI_PRIORITY_LABELS, DRAWING_IMPACT_BADGE_CLASS, getRfiDeadlineTimer } from '../../../lib/constants/rfi-constants';
+import { TIMER_BADGE_CLASS, formatDeadline, formatDateTime } from '../../../lib/constants/issue-constants';
 import { RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../../../lib/status-tone';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { apiErrorMessage } from '../../../lib/api/client';
@@ -41,9 +41,7 @@ export function RfiStatusStrip({ projectId, rfi, canEditQuery, canManageRfis, on
     onSuccess: () => setReminderSent(true),
   });
 
-  // getDeadlineTimer is typed for IssueStatus; its only status check is
-  // against 'closed'/'void', which are RFI statuses too.
-  const dueTimer = getDeadlineTimer(rfi.dueDate, rfi.status as never);
+  const dueTimer = getRfiDeadlineTimer(rfi.dueDate, rfi.status);
 
   return (
     <div className="flex items-start justify-between gap-4 flex-wrap">

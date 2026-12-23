@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import type { TransactionSql } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -34,6 +35,15 @@ const MANAGEMENT_ROLES = new Set([
   'civil_operations_manager', 'mep_operations_manager', 'it_manager', 'client_project_director', 'client_project_manager', 'technical_director',
   'engineering_manager', 'project_manager', 'project_director', 'commercial_manager', 'client_representative',
 ]);
+
+/** One user_tasks row as getTask returns it (camel-cased by the database driver). */
+export type WorkspaceTaskRow = {
+  id: string; kind: 'task' | 'reminder'; title: string; description: string | null; notes: string | null;
+  dueDate: string | null; dueTime: string | null; priority: string; status: 'todo' | 'in_progress' | 'done'; completedAt: Date | null;
+  projectId: string | null; projectName: string | null; linkedType: string | null; linkedId: string | null; createdAt: Date; updatedAt: Date;
+  color: string | null; pinned: boolean; remindMinutes: number | null; repeatRule: RepeatRule | null; steps: TaskStep[] | null; sourceUrl: string | null;
+  mine: boolean; assigneeId: string; assigneeName: string | null; assignedById: string | null; assignedByName: string | null;
+};
 
 export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';
 
@@ -144,7 +154,7 @@ export class WorkspaceService {
 
   // ── Preferences ──────────────────────────────────────────────────────────
 
-  async getPreferences(companyId: string, userId: string, companyRole?: string) {
+  async getPreferences(companyId: string, userId: string, companyRole?: CompanyRole) {
     const [row] = await this.db.withTenant(companyId, (sql) => sql`
       SELECT preferences FROM users WHERE id = ${userId} AND company_id = ${companyId}
     `);
@@ -157,7 +167,7 @@ export class WorkspaceService {
     return { ...prefs, defaultPerspective: MANAGEMENT_ROLES.has(companyRole ?? '') ? 'management' : 'engineer' };
   }
 
-  async updatePreferences(companyId: string, userId: string, dto: UpdatePreferencesDto, companyRole?: string) {
+  async updatePreferences(companyId: string, userId: string, dto: UpdatePreferencesDto, companyRole?: CompanyRole) {
     const patch: Record<string, unknown> = {};
     if (dto.timezone !== undefined) {
       if (dto.timezone !== null && !isValidTimeZone(dto.timezone)) throw new BadRequestException('Unknown time zone');
@@ -166,7 +176,7 @@ export class WorkspaceService {
     if (dto.clockFormat !== undefined) patch.clockFormat = dto.clockFormat;
     if (dto.perspective !== undefined) patch.dashboardPerspective = dto.perspective;
     await this.db.withTenant(companyId, (sql) => sql`
-      UPDATE users SET preferences = preferences || ${sql.json(patch as never)}, updated_at = NOW()
+      UPDATE users SET preferences = preferences || ${sql.json(patch)}, updated_at = NOW()
       WHERE id = ${userId} AND company_id = ${companyId}
     `);
     return this.getPreferences(companyId, userId, companyRole);
@@ -213,17 +223,17 @@ export class WorkspaceService {
     }
   }
 
-  private async notifyAssigned(companyId: string, assignerId: string, assigneeId: string, task: Record<string, unknown>) {
+  private async notifyAssigned(companyId: string, assignerId: string, assigneeId: string, task: WorkspaceTaskRow) {
     if (!this.notifications || assigneeId === assignerId) return;
     try {
       await this.notifications.create(companyId, {
         userId: assigneeId,
         type: 'task_assigned',
-        title: `Task assigned to you: ${task.title as string}`,
-        body: task.dueDate ? `Due ${task.dueDate as string}` : null,
+        title: `Task assigned to you: ${task.title}`,
+        body: task.dueDate ? `Due ${task.dueDate}` : null,
         resourceType: 'user_task',
-        resourceId: task.id as string,
-        projectId: (task.projectId as string | null) ?? null,
+        resourceId: task.id,
+        projectId: task.projectId,
         createdBy: assignerId,
       });
     } catch (e) {
@@ -245,7 +255,7 @@ export class WorkspaceService {
                 ${dto.priority ?? 'medium'}, ${status}, ${status === 'done' ? sql`NOW()` : null},
                 ${dto.linkedType ?? null}, ${dto.linkedId ?? null},
                 ${dto.color ?? null}, ${dto.pinned ?? false}, ${dto.remindMinutes ?? null},
-                ${dto.repeatRule ?? null}, ${sql.json((dto.steps ?? []) as never)}, ${dto.sourceUrl ?? null}, ${assigneeId === userId ? null : userId})
+                ${dto.repeatRule ?? null}, ${sql.json(dto.steps ?? [])}, ${dto.sourceUrl ?? null}, ${assigneeId === userId ? null : userId})
         RETURNING id
       `;
       return this.getTask(sql, companyId, userId, row.id);
@@ -268,9 +278,9 @@ export class WorkspaceService {
         if (blocked.length > 0) throw new ForbiddenException({ code: 'TASK_ASSIGNED_BY_OTHER', message: 'This task was assigned to you, so you can update its status, notes and steps, but only the person who assigned it can change the rest.' });
       }
       if (dto.projectId) await this.assertProjectInCompany(sql, companyId, dto.projectId);
-      let newAssignee = before.assigneeId as string;
+      let newAssignee = before.assigneeId;
       if (dto.assigneeId && dto.assigneeId !== before.assigneeId) {
-        await this.assertCanDelegateTo(sql, companyId, userId, callerRole, dto.assigneeId, (dto.projectId !== undefined ? dto.projectId : before.projectId) as string | null);
+        await this.assertCanDelegateTo(sql, companyId, userId, callerRole, dto.assigneeId, dto.projectId !== undefined ? dto.projectId : before.projectId);
         newAssignee = dto.assigneeId;
         if (newAssignee !== userId) reassignedTo = newAssignee;
       }
@@ -290,7 +300,7 @@ export class WorkspaceService {
           pinned      = CASE WHEN ${has('pinned')} THEN ${dto.pinned ?? false} ELSE pinned END,
           remind_minutes = CASE WHEN ${has('remindMinutes')} THEN ${dto.remindMinutes ?? null}::smallint ELSE remind_minutes END,
           repeat_rule = CASE WHEN ${has('repeatRule')} THEN ${dto.repeatRule ?? null} ELSE repeat_rule END,
-          steps       = CASE WHEN ${has('steps')} THEN ${sql.json((dto.steps ?? []) as never)}::jsonb ELSE steps END,
+          steps       = CASE WHEN ${has('steps')} THEN ${sql.json(dto.steps ?? [])}::jsonb ELSE steps END,
           source_url  = CASE WHEN ${has('sourceUrl')} THEN ${dto.sourceUrl ?? null} ELSE source_url END,
           project_id  = CASE WHEN ${has('projectId')} THEN ${dto.projectId ?? null}::uuid ELSE project_id END,
           user_id     = ${newAssignee}::uuid,
@@ -304,7 +314,7 @@ export class WorkspaceService {
       const after = await this.getTask(sql, companyId, userId, id);
       // Ticking a repeating task done creates the next one (once: only on the change to done).
       if (before.status !== 'done' && after.status === 'done' && after.repeatRule && after.dueDate) {
-        await this.createNextOccurrence(sql, companyId, after.assigneeId as string, after, localNow(tz).today);
+        await this.createNextOccurrence(sql, companyId, after.assigneeId, { ...after, dueDate: after.dueDate, repeatRule: after.repeatRule }, localNow(tz).today);
       }
       return after;
     });
@@ -313,14 +323,14 @@ export class WorkspaceService {
   }
 
   /** The follow-up copy of a repeating task: same details, next due date, back to "to do", steps unticked, reminder re-armed. */
-  private async createNextOccurrence(sql: TransactionSql, companyId: string, userId: string, t: Record<string, unknown>, today: string) {
-    const due = nextDueDate(t.dueDate as string, t.repeatRule as RepeatRule, today);
+  private async createNextOccurrence(sql: TransactionSql, companyId: string, userId: string, t: WorkspaceTaskRow & { dueDate: string; repeatRule: RepeatRule }, today: string) {
+    const due = nextDueDate(t.dueDate, t.repeatRule, today);
     await sql`
       INSERT INTO user_tasks (company_id, user_id, project_id, kind, title, description, notes, due_date, due_time,
                               priority, status, linked_type, linked_id, color, pinned, remind_minutes, repeat_rule, steps, source_url, assigned_by)
-      VALUES (${companyId}, ${userId}, ${(t.projectId as string | null) ?? null}, ${t.kind as string}, ${t.title as string}, ${(t.description as string | null) ?? null}, ${(t.notes as string | null) ?? null},
-              ${due}::date, ${(t.dueTime as string | null) ?? null}::time, ${t.priority as string}, 'todo', ${(t.linkedType as string | null) ?? null}, ${(t.linkedId as string | null) ?? null},
-              ${(t.color as string | null) ?? null}, ${(t.pinned as boolean | null) ?? false}, ${(t.remindMinutes as number | null) ?? null}, ${t.repeatRule as string}, ${sql.json(resetSteps((t.steps ?? []) as TaskStep[]) as never)}, ${(t.sourceUrl as string | null) ?? null}, ${(t.assignedById as string | null) ?? null})
+      VALUES (${companyId}, ${userId}, ${t.projectId ?? null}, ${t.kind}, ${t.title}, ${t.description ?? null}, ${t.notes ?? null},
+              ${due}::date, ${t.dueTime ?? null}::time, ${t.priority}, 'todo', ${t.linkedType ?? null}, ${t.linkedId ?? null},
+              ${t.color ?? null}, ${t.pinned ?? false}, ${t.remindMinutes ?? null}, ${t.repeatRule}, ${sql.json(resetSteps(t.steps ?? []))}, ${t.sourceUrl ?? null}, ${t.assignedById ?? null})
     `;
   }
 
@@ -337,8 +347,8 @@ export class WorkspaceService {
     });
   }
 
-  private async getTask(sql: TransactionSql, companyId: string, userId: string, id: string) {
-    const [row] = await sql`
+  private async getTask(sql: TransactionSql, companyId: string, userId: string, id: string): Promise<WorkspaceTaskRow> {
+    const [row] = await sql<WorkspaceTaskRow[]>`
       SELECT t.id, t.kind, t.title, t.description, t.notes, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
              to_char(t.due_time, 'HH24:MI') AS due_time, t.priority, t.status, t.completed_at,
              t.project_id, p.name AS project_name, t.linked_type, t.linked_id, t.created_at, t.updated_at,
@@ -680,7 +690,7 @@ export class WorkspaceService {
 
   // ── Search ───────────────────────────────────────────────────────────────
 
-  async search(companyId: string, userId: string, query: string, companyRole?: string) {
+  async search(companyId: string, userId: string, query: string, companyRole?: CompanyRole) {
     const q = query.trim();
     if (q.length < 2) return { query: q, results: [] };
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

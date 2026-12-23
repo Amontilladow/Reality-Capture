@@ -11,6 +11,7 @@ import {
 } from './request-rules';
 import { errorMessage } from '../../common/exceptions/error-message';
 import type { Actor, AuthenticatedUser } from '@engineeringos/types';
+import type { CreateRequestDto, ProfileDto } from './dto/requests.dto';
 
 // The shared Actor plus the name and email this module puts on requests it creates.
 type RequestActor = Actor & Partial<Pick<AuthenticatedUser, 'firstName' | 'lastName'>> & { email: string };
@@ -33,7 +34,7 @@ export class RequestsService {
     for (const t of DEFAULT_TYPES) {
       await sql`
         INSERT INTO request_types (company_id, slug, name, kind, form_code, brand, chain, sort_order)
-        VALUES (${companyId}, ${t.slug}, ${t.name}, ${t.kind}, ${t.formCode}, ${t.brand}, ${sql.json(t.chain as never)}, ${t.sortOrder})
+        VALUES (${companyId}, ${t.slug}, ${t.name}, ${t.kind}, ${t.formCode}, ${t.brand}, ${sql.json(t.chain)}, ${t.sortOrder})
         ON CONFLICT (company_id, slug) DO NOTHING
       `;
     }
@@ -76,7 +77,7 @@ export class RequestsService {
     return this.db.withTenant(u.companyId, async (sql) => {
       const [row] = await sql`
         INSERT INTO request_types (company_id, slug, name, kind, fields, chain, sort_order)
-        VALUES (${u.companyId}, ${slug}, ${name}, 'generic', ${sql.json(fields as never)}, ${sql.json(chain as never)}, 100)
+        VALUES (${u.companyId}, ${slug}, ${name}, 'generic', ${sql.json(fields)}, ${sql.json(chain)}, 100)
         ON CONFLICT (company_id, slug) DO NOTHING RETURNING id, slug, name, kind, fields, chain, is_active`;
       if (!row) throw new BadRequestException('A request type with that name already exists.');
       return row;
@@ -95,8 +96,8 @@ export class RequestsService {
         UPDATE request_types SET
           name = COALESCE(${dto.name?.trim() || null}, name),
           is_active = COALESCE(${dto.isActive ?? null}, is_active),
-          fields = COALESCE(${fields ? sql.json(fields as never) : null}::jsonb, fields),
-          chain = COALESCE(${chain ? sql.json(chain as never) : null}::jsonb, chain),
+          fields = COALESCE(${fields ? sql.json(fields) : null}::jsonb, fields),
+          chain = COALESCE(${chain ? sql.json(chain) : null}::jsonb, chain),
           updated_at = now()
         WHERE id = ${id} AND company_id = ${u.companyId}
         RETURNING id, slug, name, kind, fields, chain, is_active`;
@@ -173,7 +174,7 @@ export class RequestsService {
     if (!isAdmin(u) && !roles.has('hr_admin_manager') && !roles.has('hr_manager')) throw new ForbiddenException('Only HR can do this.');
   }
 
-  async upsertProfile(u: RequestActor, userId: string, dto: Row) {
+  async upsertProfile(u: RequestActor, userId: string, dto: ProfileDto) {
     return this.db.withTenant(u.companyId, async (sql) => {
       await this.assertHr(sql, u);
       const [target] = await sql`SELECT id FROM users WHERE id = ${userId} AND company_id = ${u.companyId}`;
@@ -236,7 +237,7 @@ export class RequestsService {
 
   // ── Submit ───────────────────────────────────────────────────────────────
 
-  async create(u: RequestActor, dto: { typeSlug: string; projectId?: string | null; data: Row }) {
+  async create(u: RequestActor, dto: CreateRequestDto) {
     const result = await this.db.withTenant(u.companyId, async (sql) => {
       await this.ensureDefaults(sql, u.companyId);
       const [type] = await sql`SELECT id, slug, name, kind, fields, chain FROM request_types WHERE company_id = ${u.companyId} AND slug = ${dto.typeSlug} AND is_active`;
@@ -271,7 +272,7 @@ export class RequestsService {
 
       const [req] = await sql`
         INSERT INTO requests (company_id, type_id, requester_id, project_id, data)
-        VALUES (${u.companyId}, ${type.id}, ${u.id}, ${dto.projectId ?? null}, ${sql.json(data as never)})
+        VALUES (${u.companyId}, ${type.id}, ${u.id}, ${dto.projectId ?? null}, ${sql.json(data)})
         RETURNING id, number`;
       for (const s of steps) {
         await sql`INSERT INTO request_steps (company_id, request_id, seq, role_key, label, action, user_id)
@@ -296,8 +297,8 @@ export class RequestsService {
     }
   }
 
-  private async event(sql: TransactionSql, u: RequestActor, requestId: string, action: string, detail: Row = {}) {
-    await sql`INSERT INTO request_events (company_id, request_id, actor_id, action, detail) VALUES (${u.companyId}, ${requestId}, ${u.id}, ${action}, ${sql.json(detail as never)})`;
+  private async event(sql: TransactionSql, u: RequestActor, requestId: string, action: string, detail: Record<string, unknown> = {}) {
+    await sql`INSERT INTO request_events (company_id, request_id, actor_id, action, detail) VALUES (${u.companyId}, ${requestId}, ${u.id}, ${action}, ${sql.json(detail)})`;
   }
 
   /**
@@ -448,7 +449,7 @@ export class RequestsService {
       await sql`UPDATE request_steps SET status = 'done', acted_by = ${u.id}, acted_at = now(), comment = ${comment}, signature_key = ${sig?.storageKey ?? null} WHERE id = ${stepId}`;
       if (s.action === 'fulfil') {
         const notes = dto.fulfilNotes?.trim().slice(0, 2000) || null;
-        await sql`UPDATE requests SET fulfil_data = ${sql.json({ notes, doneBy: u.id, doneAt: new Date().toISOString() } as never)}, updated_at = now() WHERE id = ${requestId}`;
+        await sql`UPDATE requests SET fulfil_data = ${sql.json({ notes, doneBy: u.id, doneAt: new Date().toISOString() })}, updated_at = now() WHERE id = ${requestId}`;
       }
       await this.event(sql, u, requestId, s.action === 'fulfil' ? 'fulfilled' : 'approved', { role: s.roleKey, comment });
       const notify = await this.activateNext(sql, u, requestId, s.seq as number, r.projectId as string | null);
@@ -468,7 +469,7 @@ export class RequestsService {
       if (r.status !== 'pending' || done > 0) throw new BadRequestException('A request can only be edited before anyone has approved it.');
       const next = this.validateData(r, data ?? {});
       next.employee = (r.data as Row).employee;
-      await sql`UPDATE requests SET data = ${sql.json(next as never)}, updated_at = now() WHERE id = ${id}`;
+      await sql`UPDATE requests SET data = ${sql.json(next)}, updated_at = now() WHERE id = ${id}`;
       await this.event(sql, u, id, 'edited');
     });
     return this.get(u, id);
@@ -531,7 +532,7 @@ export class RequestsService {
         ticketEligible: typeof raw.ticketEligible === 'boolean' ? raw.ticketEligible : null,
         remarks: text('remarks', 500), comments: text('comments', 2000),
       };
-      await sql`UPDATE requests SET hr_data = ${sql.json(hr as never)}, updated_at = now() WHERE id = ${id}`;
+      await sql`UPDATE requests SET hr_data = ${sql.json(hr)}, updated_at = now() WHERE id = ${id}`;
       await this.event(sql, u, id, 'hr_updated');
     });
     return this.get(u, id);

@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { CompanyRole } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { IssuesService } from '../issues/issues.service';
 import { SnaggingService } from '../snagging/snagging.service';
@@ -220,7 +221,7 @@ export class BuildingsService {
   // it's location-based, not drawing/element-based. The new snag item takes
   // over issues.location_id's role via its own location_id; the Issue is
   // then deleted so a pin is never linked to both at once.
-  async convertPinToSnag(companyId: string, projectId: string, locationId: string, userId: string, userRole: string) {
+  async convertPinToSnag(companyId: string, projectId: string, locationId: string, userId: string, userRole: CompanyRole) {
     // The location must belong to this project before its details are copied into a snag.
     const loc = await this.getLocationInProject(companyId, projectId, locationId);
 

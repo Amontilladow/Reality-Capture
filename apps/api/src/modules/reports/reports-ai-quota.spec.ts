@@ -6,7 +6,7 @@ import type { RiskService } from '../risk/risk.service';
 
 // Same quota requirement as RiskService's AI calls (see risk-ai-quota.spec.ts).
 describe('ReportsService AI quota', () => {
-  const user = { id: 'user-1', companyRole: 'project_engineer' };
+  const user = { id: 'user-1', companyRole: 'project_engineer' as const };
   const summary = (total: number) => ({ summary: { total, critical: 0, overdue: 0 } });
 
   function makeService(allowed: boolean) {
