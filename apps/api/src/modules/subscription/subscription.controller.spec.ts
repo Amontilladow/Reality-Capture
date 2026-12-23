@@ -4,6 +4,8 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 import { SubscriptionController } from './subscription.controller';
 import type { SubscriptionService } from './subscription.service';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { PlatformOwnerGuard, PLATFORM_OWNER_ONLY_KEY } from '../../common/platform-owner/platform-owner.guard';
 
 const stub = () => new Proxy({} as Record<string, jest.Mock>, {
   get: (t, k: string) => (t[k] ??= jest.fn(async (...args: unknown[]) => ({ from: k, args }))),
@@ -38,11 +40,21 @@ describe('SubscriptionController', () => {
     expect(body).toHaveLength(0);
   });
 
-  it('only plans and the Stripe webhook are public', () => {
+  it('only the Stripe webhook is public', () => {
     const p = SubscriptionController.prototype;
-    expect(Reflect.getMetadata(IS_PUBLIC_KEY, p.getPlans)).toBe(true);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, p.stripeWebhook)).toBe(true);
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, p.getPlans)).toBeUndefined();
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, p.getSubscription)).toBeUndefined();
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, p.checkout)).toBeUndefined();
+  });
+
+  it('plan and usage details are Platform Owner only, hidden (404) from everyone else', () => {
+    const p = SubscriptionController.prototype;
+    for (const m of [p.getPlans, p.getSubscription]) {
+      expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, m)).toBe('hidden');
+      expect(Reflect.getMetadata(GUARDS_METADATA, m)).toContain(PlatformOwnerGuard);
+    }
+    // The webhook must stay reachable by Stripe.
+    expect(Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, p.stripeWebhook)).toBeUndefined();
   });
 });

@@ -22,7 +22,7 @@ export const dashboardProjectsArticles: HelpArticle[] = [
     category: 'dashboard-projects',
     title: 'Understanding the projects page',
     summary: 'The company-wide landing page listing every project.',
-    whatItDoes: 'Opening the app takes you to "Projects" -- a company-wide list, not scoped to a single project. It shows four summary tiles (total projects, active projects, open issues, and captures across all of them), a card for each project, and your subscription usage.',
+    whatItDoes: 'Opening the app takes you to "Projects" -- a company-wide list, not scoped to a single project. It shows four summary tiles (total projects, active projects, open issues, and captures across all of them), a card for each project. The plan and usage card (projects, users and storage against the plan) is shown to the platform owner only.',
     whoCanUse: 'Any signed-in user. Every non-archived project in your company appears here for every user -- there is no "only my projects" filter, and viewing a project\'s own records once opened is not restricted by membership either. Formal project membership instead controls who can be assigned a project role, organization slot, or narrower permission grant -- see "Understanding Project Access."',
     steps: ['Sign in, or select "Projects" in the sidebar from anywhere in the app.'],
     relatedSlugs: ['creating-a-project', 'switching-between-projects', 'understanding-the-project-dashboard', 'understanding-project-access'],

@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { TenancyController } from './tenancy.controller';
 import type { TenancyService } from './tenancy.service';
+import type { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 
@@ -15,9 +16,34 @@ describe('TenancyController', () => {
   const u = { id: 'u1', companyId: 'c1', companyRole: 'super_admin' } as AuthenticatedUser;
   let svc: Record<string, jest.Mock>;
   let ctrl: TenancyController;
+  let isOwner: jest.Mock;
   beforeEach(() => {
     svc = stub();
-    ctrl = new TenancyController(svc as unknown as TenancyService);
+    isOwner = jest.fn(async () => false);
+    ctrl = new TenancyController(svc as unknown as TenancyService, { isPlatformOwner: isOwner } as unknown as PlatformOwnerService);
+  });
+
+  describe('getCompany: plan and usage fields', () => {
+    const row = {
+      id: 'c1', name: 'Acme', slug: 'acme', settings: {},
+      plan: 'enterprise', planTier: 'enterprise', planName: 'Enterprise', subscriptionStatus: 'active',
+      storageUsedBytes: '0', storageLimitBytes: '107374182400',
+    };
+
+    it('are removed for anyone who is not the Platform Owner, a super admin included', async () => {
+      svc.findById.mockResolvedValueOnce({ ...row });
+      const res = (await ctrl.getCompany(u)) as { data: Record<string, unknown> };
+      expect(svc.findById).toHaveBeenCalledWith('c1');
+      expect(isOwner).toHaveBeenCalledWith(u);
+      expect(res.data).toEqual({ id: 'c1', name: 'Acme', slug: 'acme', settings: {} });
+    });
+
+    it('are returned to the verified Platform Owner', async () => {
+      isOwner.mockResolvedValueOnce(true);
+      svc.findById.mockResolvedValueOnce({ ...row });
+      const res = (await ctrl.getCompany(u)) as { data: Record<string, unknown> };
+      expect(res.data).toEqual(row);
+    });
   });
 
   it('register passes only the whitelisted registration fields and returns company + user only', async () => {
@@ -35,7 +61,6 @@ describe('TenancyController', () => {
   });
 
   it.each([
-    ['getCompany', [u], 'findById', ['c1']],
     ['updateSettings', [u, { timezone: 'Asia/Dubai' }], 'updateSettings', ['c1', { timezone: 'Asia/Dubai' }]],
     ['getSignupCode', [u], 'getSignupCode', ['c1']],
     ['regenerateSignupCode', [u], 'regenerateSignupCode', ['c1']],

@@ -6,8 +6,11 @@ import ProjectList from './ProjectList';
 import { useAuthStore } from '../../store/auth.store';
 
 vi.mock('../../lib/api/projects.api', () => ({ listProjects: vi.fn(async () => ({ data: [], meta: {} })) }));
-vi.mock('../../lib/api/subscription.api', () => ({ getSubscription: vi.fn(async () => ({})) }));
-vi.mock('../../components/billing/SubscriptionBanner', () => ({ SubscriptionBanner: () => null }));
+const owner = vi.hoisted(() => ({ isOwner: false }));
+const getSubscription = vi.hoisted(() => vi.fn(async () => ({ plan: { tier: 'enterprise' }, usage: {} })));
+vi.mock('../../lib/api/subscription.api', () => ({ getSubscription }));
+vi.mock('../../lib/api/platform-owner.api', () => ({ getPlatformOwnerStatus: vi.fn(async () => ({ isOwner: owner.isOwner, engineeringToolsPublic: false })) }));
+vi.mock('../../components/billing/SubscriptionBanner', () => ({ SubscriptionBanner: () => <div>Plan card</div> }));
 vi.mock('../../components/overview/CompanyExecutiveBriefing', () => ({ CompanyExecutiveBriefing: () => null }));
 vi.mock('../../components/projects/CreateProjectModal', () => ({ CreateProjectModal: () => null }));
 
@@ -33,5 +36,24 @@ describe('ProjectList: creating a project', () => {
     renderPage();
     await screen.findByText(/not been added to a project yet/i);
     expect(screen.queryByRole('button', { name: /new project/i })).toBeNull();
+  });
+});
+
+describe('ProjectList: plan and usage card', () => {
+  beforeEach(() => { setRole('super_admin'); owner.isOwner = false; getSubscription.mockClear(); });
+
+  it('the Platform Owner sees the plan card', async () => {
+    owner.isOwner = true;
+    renderPage();
+    expect(await screen.findByText('Plan card')).toBeTruthy();
+    expect(getSubscription).toHaveBeenCalled();
+  });
+
+  it.each(['super_admin', 'company_admin', 'project_manager', 'engineering_manager'])('%s who is not the Platform Owner never sees it or asks for it', async (role) => {
+    setRole(role);
+    renderPage();
+    await screen.findByText(/no projects yet|not been added to a project yet/i);
+    expect(screen.queryByText('Plan card')).toBeNull();
+    expect(getSubscription).not.toHaveBeenCalled();
   });
 });

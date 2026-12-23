@@ -8,6 +8,7 @@ import { CompanyExecutiveBriefing } from '../../components/overview/CompanyExecu
 import { StatTile } from '../../components/ui/StatTile';
 import { listProjects } from '../../lib/api/projects.api';
 import { getSubscription } from '../../lib/api/subscription.api';
+import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
 import { useAuthStore } from '../../store/auth.store';
 import { PlusIcon } from '../../components/ui/icons';
 import { projectKeys } from '../../lib/query-keys';
@@ -22,10 +23,17 @@ export default function ProjectList() {
     queryFn: () => listProjects({ perPage: 50 }),
   });
 
+  // The plan and usage card is for the Platform Owner only (the API answers 404 to everyone else). Same
+  // query key as the navigation's owner check, so this costs no extra request.
+  const ownerQuery = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
+  const isPlatformOwner = ownerQuery.data?.isOwner === true;
   const subscriptionQuery = useQuery({
     queryKey: ['subscription'],
     queryFn: getSubscription,
+    enabled: isPlatformOwner,
+    retry: false,
   });
+  const showPlanCard = isPlatformOwner && !!subscriptionQuery.data;
 
   const projects = projectsQuery.data?.data ?? [];
 
@@ -57,8 +65,8 @@ export default function ProjectList() {
         }
       />
 
-      <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-4 gap-6">
-        <div className="xl:col-span-3">
+      <div className={`p-4 sm:p-6 ${showPlanCard ? 'grid grid-cols-1 xl:grid-cols-4 gap-6' : ''}`}>
+        <div className={showPlanCard ? 'xl:col-span-3' : undefined}>
           {projectsQuery.isSuccess && projects.length > 0 && <CompanyExecutiveBriefing />}
 
           {projectsQuery.isSuccess && projects.length > 0 && (
@@ -107,9 +115,11 @@ export default function ProjectList() {
           )}
         </div>
 
-        <div className="xl:col-span-1">
-          {subscriptionQuery.data && <SubscriptionBanner subscription={subscriptionQuery.data} />}
-        </div>
+        {showPlanCard && subscriptionQuery.data && (
+          <div className="xl:col-span-1">
+            <SubscriptionBanner subscription={subscriptionQuery.data} />
+          </div>
+        )}
       </div>
 
       <CreateProjectModal open={createOpen} onClose={() => setCreateOpen(false)} />
