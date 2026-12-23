@@ -1,4 +1,5 @@
 import { createElement as h } from 'react';
+import { PDF_STYLES, pdfLabel } from '../../common/pdf/pdf-styles';
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandFonts } from '../../common/pdf/brand';
 
 // status/priority/type/discipline/category arrive as raw lowercase DB
@@ -8,9 +9,6 @@ import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandF
 // tables for what's purely a display nicety. Caller passes already-resolved
 // display labels where a real Record<Enum, string> exists (issueTypeLabel,
 // disciplineLabel, categoryLabel); this is only used for status/priority.
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
-}
 
 // @react-pdf/renderer is ESM-only; this API compiles to CommonJS, so it must
 // be loaded via dynamic import(); see rfi-pdf.template.ts's identical
@@ -72,19 +70,19 @@ export async function renderIssuePdf(data: IssuePdfData): Promise<Buffer> {
   registerBrandFonts(Font);
 
   const styles = StyleSheet.create({
-    page: { padding: 32, fontSize: 9, fontFamily: 'Outfit', color: INK },
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12, paddingBottom: 10, borderBottom: `2 solid ${SIGNAL}` },
-    projectEyebrow: { fontSize: 7.5, fontFamily: 'Outfit', fontWeight: 600, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-    title: { fontSize: 15, fontFamily: 'Outfit', fontWeight: 700, letterSpacing: 0.3 },
+    page: PDF_STYLES.page,
+    headerRow: PDF_STYLES.recordHeaderRow,
+    projectEyebrow: PDF_STYLES.projectEyebrow,
+    title: PDF_STYLES.recordTitle,
     issueNumber: { fontSize: 12, fontFamily: 'Outfit', fontWeight: 700, color: SIGNAL, marginTop: 3, letterSpacing: 0.2 },
     badge: { fontSize: 8, fontFamily: 'Outfit', fontWeight: 700, padding: '3 8', borderRadius: 2, backgroundColor: SECTION_FILL, color: BLUEPRINT, textTransform: 'uppercase', letterSpacing: 0.4 },
-    section: { border: `1 solid ${BORDER}`, borderRadius: 3, padding: 10, marginBottom: 10 },
-    sectionTitle: { fontSize: 8, fontFamily: 'Outfit', fontWeight: 700, textTransform: 'uppercase', color: BLUEPRINT, marginBottom: 6, letterSpacing: 0.6 },
-    row: { flexDirection: 'row', marginBottom: 4 },
-    col: { flex: 1, paddingRight: 8 },
-    label: { fontSize: 8, color: INK_MUTED, marginBottom: 1 },
-    value: { fontSize: 9.5 },
-    bodyText: { fontSize: 9.5, lineHeight: 1.5 },
+    section: PDF_STYLES.section,
+    sectionTitle: PDF_STYLES.sectionTitle,
+    row: PDF_STYLES.row,
+    col: PDF_STYLES.col,
+    label: PDF_STYLES.label,
+    value: PDF_STYLES.value,
+    bodyText: PDF_STYLES.bodyText,
     attachmentsBlock: { marginTop: 4 },
     attachmentsHeading: { fontSize: 7, fontFamily: 'Outfit', fontWeight: 700, textTransform: 'uppercase', color: INK_MUTED, marginBottom: 2, letterSpacing: 0.6 },
     attachmentItem: { fontSize: 8.5, fontFamily: 'Outfit', marginBottom: 1.5 },
@@ -100,8 +98,8 @@ export async function renderIssuePdf(data: IssuePdfData): Promise<Buffer> {
     activityUser: { color: INK_MUTED, flex: 1 },
     activityTime: { color: INK_MUTED },
     emptyNote: { fontSize: 8.5, color: INK_MUTED },
-    footerRow: { flexDirection: 'row', marginTop: 16, paddingTop: 10, borderTop: `1 solid ${BORDER}` },
-    footerCol: { flex: 1 },
+    footerRow: PDF_STYLES.footerRow,
+    footerCol: PDF_STYLES.footerCol,
     footerLabel: { fontSize: 8, color: INK_MUTED, marginBottom: 12 },
     signatureLine: { borderTop: `1 solid ${INK_MUTED}`, paddingTop: 3, fontSize: 8.5, width: 160 },
   });
@@ -142,7 +140,7 @@ export async function renderIssuePdf(data: IssuePdfData): Promise<Buffer> {
             h(Text, { style: styles.title }, 'ISSUE'),
             h(Text, { style: styles.issueNumber }, data.issueNumber),
           ),
-          h(Text, { style: styles.badge }, `${capitalize(data.status)} · ${capitalize(data.priority)}`),
+          h(Text, { style: styles.badge }, `${pdfLabel(data.status)} · ${pdfLabel(data.priority)}`),
         ),
 
         h(View, { style: styles.section },

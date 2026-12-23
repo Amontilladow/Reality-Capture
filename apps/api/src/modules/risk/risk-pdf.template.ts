@@ -1,4 +1,5 @@
 import { createElement as h } from 'react';
+import { PDF_STYLES, pdfLabel } from '../../common/pdf/pdf-styles';
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, AI_FILL, OK, WARN, DANGER, HIGH, CHART_PALETTE, registerBrandFonts } from '../../common/pdf/brand';
 
 // Brand colors, chart palette and font registration: see common/pdf/brand.ts,
@@ -7,9 +8,6 @@ const LEVEL_COLORS: Record<string, string> = {
   LOW: OK, MODERATE: WARN, HIGH, CRITICAL: DANGER,
 };
 
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
-}
 
 // @react-pdf/renderer is ESM-only; dynamic import() mirrors
 // reports-pdf.template.ts's own reasoning exactly (this compiles to
@@ -68,18 +66,18 @@ export async function renderRiskPdf(data: RiskPdfData): Promise<Buffer> {
   registerBrandFonts(Font);
 
   const styles = StyleSheet.create({
-    page: { padding: 32, fontSize: 9, fontFamily: 'Outfit', color: INK },
-    headerRow: { marginBottom: 14, paddingBottom: 10, borderBottom: `2 solid ${SIGNAL}` },
-    projectEyebrow: { fontSize: 7.5, fontFamily: 'Outfit', fontWeight: 600, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+    page: PDF_STYLES.page,
+    headerRow: PDF_STYLES.reportHeaderRow,
+    projectEyebrow: PDF_STYLES.projectEyebrow,
     title: { fontSize: 16, fontFamily: 'Outfit', fontWeight: 700, letterSpacing: 0.3 },
-    generatedAt: { fontSize: 8, color: INK_MUTED, marginTop: 3 },
+    generatedAt: PDF_STYLES.generatedAt,
 
     sectionHeading: { fontSize: 12, fontFamily: 'Outfit', fontWeight: 700, color: BLUEPRINT, marginBottom: 8, marginTop: 10, textTransform: 'uppercase', letterSpacing: 0.5 },
 
     tileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
     tile: { border: `1 solid ${BORDER}`, borderRadius: 3, backgroundColor: SECTION_FILL, padding: '6 10', minWidth: 74 },
     tileValue: { fontSize: 15, fontFamily: 'Outfit', fontWeight: 700, color: INK },
-    tileLabel: { fontSize: 7, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.3, marginTop: 2 },
+    tileLabel: PDF_STYLES.tileLabel,
 
     aiCard: { border: `1 solid ${BLUEPRINT}`, borderRadius: 3, backgroundColor: AI_FILL, padding: 10, marginBottom: 4 },
     aiCardLabel: { fontSize: 7, fontFamily: 'Outfit', fontWeight: 700, color: BLUEPRINT, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4 },
@@ -96,15 +94,15 @@ export async function renderRiskPdf(data: RiskPdfData): Promise<Buffer> {
     emptyNote: { fontSize: 8, color: INK_MUTED },
 
     table: { marginTop: 4, marginBottom: 8 },
-    tableHeaderRow: { flexDirection: 'row', backgroundColor: SECTION_FILL, borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
-    tableRow: { flexDirection: 'row', borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
+    tableHeaderRow: PDF_STYLES.tableHeaderRow,
+    tableRow: PDF_STYLES.tableRow,
     tableHeaderCell: { fontSize: 7, fontFamily: 'Outfit', fontWeight: 700, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.3, paddingHorizontal: 3 },
-    tableCell: { fontSize: 7.5, paddingHorizontal: 3 },
+    tableCell: PDF_STYLES.tableCell,
     colTitle: { width: '34%' },
     colCategory: { width: '20%' },
     colScore: { width: '10%', textAlign: 'center' },
     colLevel: { width: '13%' },
-    colStatus: { width: '13%' },
+    colStatus: PDF_STYLES.colStatus,
     colTrend: { width: '10%' },
 
     clusterRow: { flexDirection: 'row', borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
@@ -144,7 +142,7 @@ export async function renderRiskPdf(data: RiskPdfData): Promise<Buffer> {
       ),
       h(Svg, { width: entries.length * slotWidth, height, viewBox: `0 0 ${entries.length * slotWidth} ${height}` }, ...bars),
       h(View, { style: styles.barLabelsRow },
-        ...entries.map(([label], i) => h(Text, { style: [styles.barLabelCell, { width: slotWidth }], key: i }, capitalize(label).slice(0, 14))),
+        ...entries.map(([label], i) => h(Text, { style: [styles.barLabelCell, { width: slotWidth }], key: i }, pdfLabel(label).slice(0, 14))),
       ),
     );
   };
@@ -164,9 +162,9 @@ export async function renderRiskPdf(data: RiskPdfData): Promise<Buffer> {
         h(Text, { style: [styles.tableCell, styles.colTitle] }, r.title),
         h(Text, { style: [styles.tableCell, styles.colCategory] }, r.discipline ? `${r.category} (${r.discipline})` : r.category),
         h(Text, { style: [styles.tableCell, styles.colScore] }, String(r.score)),
-        h(Text, { style: [styles.tableCell, styles.colLevel, { color: LEVEL_COLORS[r.level] ?? INK, fontFamily: 'Outfit', fontWeight: 700 }] }, capitalize(r.level)),
-        h(Text, { style: [styles.tableCell, styles.colStatus] }, capitalize(r.status)),
-        h(Text, { style: [styles.tableCell, styles.colTrend] }, capitalize(r.trend)),
+        h(Text, { style: [styles.tableCell, styles.colLevel, { color: LEVEL_COLORS[r.level] ?? INK, fontFamily: 'Outfit', fontWeight: 700 }] }, pdfLabel(r.level)),
+        h(Text, { style: [styles.tableCell, styles.colStatus] }, pdfLabel(r.status)),
+        h(Text, { style: [styles.tableCell, styles.colTrend] }, pdfLabel(r.trend)),
       )),
     );
   };
@@ -205,7 +203,7 @@ export async function renderRiskPdf(data: RiskPdfData): Promise<Buffer> {
         h(Text, { style: [styles.sectionHeading, { marginTop: 0 }] }, 'Executive Summary'),
         statTiles([
           { label: 'Overall Score', value: `${data.overallScore}/100` },
-          { label: 'Overall Level', value: capitalize(data.overallLevel), color: LEVEL_COLORS[data.overallLevel] },
+          { label: 'Overall Level', value: pdfLabel(data.overallLevel), color: LEVEL_COLORS[data.overallLevel] },
           trendTile,
           { label: 'Open Risks', value: data.totalOpenRisks },
           { label: 'Critical', value: data.criticalCount, color: data.criticalCount > 0 ? LEVEL_COLORS.CRITICAL : undefined },

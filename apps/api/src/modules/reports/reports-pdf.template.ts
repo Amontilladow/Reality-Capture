@@ -1,13 +1,11 @@
 import { createElement as h } from 'react';
-import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, CHART_PALETTE, registerBrandFonts } from '../../common/pdf/brand';
+import { PDF_STYLES, pdfLabel } from '../../common/pdf/pdf-styles';
+import { INK, INK_MUTED, BORDER, SECTION_FILL, BLUEPRINT, CHART_PALETTE, registerBrandFonts } from '../../common/pdf/brand';
 
 // status/priority/discipline/trade arrive as raw lowercase DB enum values
 // ('critical', 'in_progress'): same reasoning as rfi-pdf.template.ts's own
-// capitalize(): no shared label map exists for every one of these across
+// pdfLabel(): no shared label map exists for every one of these across
 // Issues + Snagging, so a plain capitalize is used here for display.
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
-}
 
 // @react-pdf/renderer is ESM-only ("type": "module" in its package.json);
 // this API compiles to CommonJS (see apps/api/.swcrc), so it must be loaded
@@ -68,18 +66,18 @@ export async function renderReportsPdf(data: ReportsPdfData): Promise<Buffer> {
   registerBrandFonts(Font);
 
   const styles = StyleSheet.create({
-    page: { padding: 32, fontSize: 9, fontFamily: 'Outfit', color: INK },
-    headerRow: { marginBottom: 14, paddingBottom: 10, borderBottom: `2 solid ${SIGNAL}` },
-    projectEyebrow: { fontSize: 7.5, fontFamily: 'Outfit', fontWeight: 600, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+    page: PDF_STYLES.page,
+    headerRow: PDF_STYLES.reportHeaderRow,
+    projectEyebrow: PDF_STYLES.projectEyebrow,
     title: { fontSize: 16, fontFamily: 'Outfit', fontWeight: 700, letterSpacing: 0.3 },
-    generatedAt: { fontSize: 8, color: INK_MUTED, marginTop: 3 },
+    generatedAt: PDF_STYLES.generatedAt,
 
     sectionHeading: { fontSize: 12, fontFamily: 'Outfit', fontWeight: 700, color: BLUEPRINT, marginBottom: 8, marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
 
     tileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
     tile: { border: `1 solid ${BORDER}`, borderRadius: 3, backgroundColor: SECTION_FILL, padding: '6 10', minWidth: 68 },
     tileValue: { fontSize: 15, fontFamily: 'Outfit', fontWeight: 700, color: INK },
-    tileLabel: { fontSize: 7, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.3, marginTop: 2 },
+    tileLabel: PDF_STYLES.tileLabel,
 
     chartsRow: { flexDirection: 'row', gap: 14, marginBottom: 12 },
     chartCard: { flex: 1, border: `1 solid ${BORDER}`, borderRadius: 3, padding: 8 },
@@ -98,13 +96,13 @@ export async function renderReportsPdf(data: ReportsPdfData): Promise<Buffer> {
     emptyNote: { fontSize: 8, color: INK_MUTED },
 
     table: { marginTop: 4, marginBottom: 14 },
-    tableHeaderRow: { flexDirection: 'row', backgroundColor: SECTION_FILL, borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
-    tableRow: { flexDirection: 'row', borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
+    tableHeaderRow: PDF_STYLES.tableHeaderRow,
+    tableRow: PDF_STYLES.tableRow,
     tableHeaderCell: { fontSize: 7, fontFamily: 'Outfit', fontWeight: 700, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.3, paddingHorizontal: 3 },
-    tableCell: { fontSize: 7.5, paddingHorizontal: 3 },
+    tableCell: PDF_STYLES.tableCell,
     colNumber: { width: '14%' },
     colTitle: { width: '30%' },
-    colStatus: { width: '13%' },
+    colStatus: PDF_STYLES.colStatus,
     colPriority: { width: '13%' },
     colCategory: { width: '15%' },
     colAssignee: { width: '15%' },
@@ -141,7 +139,7 @@ export async function renderReportsPdf(data: ReportsPdfData): Promise<Buffer> {
     const legend = entries.map(([label, count], i) =>
       h(View, { style: styles.legendRow, key: i },
         h(View, { style: [styles.legendSwatch, { backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }] }),
-        h(Text, { style: styles.legendLabel }, `${capitalize(label)} (${count})`),
+        h(Text, { style: styles.legendLabel }, `${pdfLabel(label)} (${count})`),
       ),
     );
     return h(View, { style: styles.pieRow },
@@ -180,7 +178,7 @@ export async function renderReportsPdf(data: ReportsPdfData): Promise<Buffer> {
       ),
       h(Svg, { width: entries.length * slotWidth, height, viewBox: `0 0 ${entries.length * slotWidth} ${height}` }, ...bars),
       h(View, { style: styles.barLabelsRow },
-        ...entries.map(([label], i) => h(Text, { style: [styles.barLabelCell, { width: slotWidth }], key: i }, capitalize(label).slice(0, 10))),
+        ...entries.map(([label], i) => h(Text, { style: [styles.barLabelCell, { width: slotWidth }], key: i }, pdfLabel(label).slice(0, 10))),
       ),
     );
   };
@@ -207,9 +205,9 @@ export async function renderReportsPdf(data: ReportsPdfData): Promise<Buffer> {
       ...items.map((item, i) => h(View, { style: styles.tableRow, key: i },
         h(Text, { style: [styles.tableCell, styles.colNumber] }, item.number),
         h(Text, { style: [styles.tableCell, styles.colTitle] }, item.title),
-        h(Text, { style: [styles.tableCell, styles.colStatus] }, capitalize(item.status)),
-        h(Text, { style: [styles.tableCell, styles.colPriority] }, capitalize(item.priority)),
-        h(Text, { style: [styles.tableCell, styles.colCategory] }, item.category ? capitalize(item.category) : '—'),
+        h(Text, { style: [styles.tableCell, styles.colStatus] }, pdfLabel(item.status)),
+        h(Text, { style: [styles.tableCell, styles.colPriority] }, pdfLabel(item.priority)),
+        h(Text, { style: [styles.tableCell, styles.colCategory] }, item.category ? pdfLabel(item.category) : '—'),
         h(Text, { style: [styles.tableCell, styles.colAssignee] }, item.assignedToName ?? '—'),
       )),
     );
