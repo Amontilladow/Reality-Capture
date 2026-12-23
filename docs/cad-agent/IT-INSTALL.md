@@ -6,7 +6,7 @@
    licensed to the employee who signs in to it. No education licence, no shared or borrowed Autodesk account.
 2. The approved official QC tool is copied to `C:\M4OS\QC\DRM_CPDQC_V2.3.fas` (or another local folder).
    Do not edit, rename or redistribute it.
-3. A company administrator has created an enrollment code in M4OS: GIS preparation > CAD workstations >
+3. A company administrator, or the Technical Manager, Technical Coordinator or BIM Coordinator, has created an enrollment code in M4OS: GIS preparation > CAD workstations >
    Create enrollment code. It is single-use and valid for 24 hours.
 4. The installer is the "Download installer (Windows)" button on the CAD workstations page, which points to
    https://github.com/Amontilladow/Reality-Capture/releases/download/cad-agent-latest/M4OS-CadAgent-Setup.exe
