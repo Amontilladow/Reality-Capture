@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getWhatsAppConsent, setWhatsAppConsent } from '../../lib/api/notifications.api';
 
@@ -14,7 +15,7 @@ export function WhatsAppConsentCard() {
   const mutation = useMutation({
     mutationFn: setWhatsAppConsent,
     onSuccess: () => { setError(null); queryClient.invalidateQueries({ queryKey: ['whatsapp-consent'] }); },
-    onError: (e: unknown) => setError(e instanceof Error ? e.message : 'Could not save your WhatsApp choice.'),
+    onError: (e: unknown) => setError(apiErrorMessage(e)),
   });
   const c = consentQuery.data;
 
