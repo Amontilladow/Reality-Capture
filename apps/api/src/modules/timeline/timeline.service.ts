@@ -78,14 +78,14 @@ export class TimelineService {
   }
 
   // Side-by-side comparison: two captures at the same location, different dates
-  async getComparison(companyId: string, captureIdA: string, captureIdB: string) {
+  async getComparison(companyId: string, projectId: string, captureIdA: string, captureIdB: string) {
     const captures = await this.db.withTenant(companyId, sql => sql`
       SELECT c.id, c.capture_type, c.captured_at, c.phase, c.title,
              c.location_id, c.original_key,
              cr.storage_key AS preview_key
       FROM captures c
       LEFT JOIN capture_renditions cr ON cr.capture_id = c.id AND cr.rendition_type = 'preview'
-      WHERE c.id IN (${captureIdA}, ${captureIdB}) AND c.company_id = ${companyId}
+      WHERE c.id IN (${captureIdA}, ${captureIdB}) AND c.company_id = ${companyId} AND c.project_id = ${projectId}
     `);
 
     if (captures.length < 2) return null;

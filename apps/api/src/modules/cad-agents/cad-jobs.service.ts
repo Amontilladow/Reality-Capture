@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { errorMessage } from '../../common/exceptions/error-message';
 import JSZip from 'jszip';
 import {
   CAD_JOB_STATUS_LABEL, type CadJob, type CadJobEvent, type CadJobOutput, type CadJobStatus, type CadQcParseResult, type CadQcRow,
@@ -345,7 +346,7 @@ export class CadJobsService {
       `);
       return row;
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       if (message.startsWith('CAD_LEASE_LOST')) {
         throw new ConflictException({ code: 'CAD_LEASE_LOST', message: 'This workstation no longer holds this job. Stop and clean up.' });
       }

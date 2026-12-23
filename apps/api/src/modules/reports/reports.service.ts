@@ -370,7 +370,7 @@ export class ReportsService {
         page.drawImage(image, { x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height });
       }
     } catch (err) {
-      console.warn(`[ReportsService.generatePdf] Skipping attachment "${title}" while merging PDF appendix: ${(err as Error)?.message ?? err}`);
+      console.warn(`[ReportsService.generatePdf] Skipping attachment "${title}" while merging PDF appendix: ${errorMessage(err)}`);
     }
   }
 

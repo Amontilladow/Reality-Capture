@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import type { Response } from 'express';
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { AiController } from './ai.controller';
 import { AssistantQuotaExceededError, type AiService, type AskStreamOptions } from './ai.service';
@@ -66,7 +67,18 @@ describe('AiController.askStream', () => {
     });
     const res = fakeRes();
     await controller.askStream(user, 'p1', { question: 'Summarize the project' }, res as unknown as Response);
-    expect(res.chunks[1]).toBe('event: error\ndata: {"code":"AI_UNAVAILABLE","message":"upstream died"}\n\n');
+    // A raw internal error is logged, never shown: the user gets the standard message.
+    expect(res.chunks[1]).toBe('event: error\ndata: {"code":"AI_UNAVAILABLE","message":"The AI assistant is temporarily unavailable. Please try again shortly."}\n\n');
+  });
+
+  it('passes on the message of an error written for users after streaming started', async () => {
+    const { controller } = controllerWith(async ({ onDelta }) => {
+      onDelta('partial');
+      throw new ServiceUnavailableException({ code: 'AI_PROVIDER_DOWN', message: 'The AI provider is busy. Try again in a minute.' });
+    });
+    const res = fakeRes();
+    await controller.askStream(user, 'p1', { question: 'Summarize the project' }, res as unknown as Response);
+    expect(res.chunks[1]).toBe('event: error\ndata: {"code":"AI_PROVIDER_DOWN","message":"The AI provider is busy. Try again in a minute."}\n\n');
   });
 
   it('aborts the provider call when the client disconnects', async () => {

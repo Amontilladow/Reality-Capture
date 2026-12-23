@@ -112,7 +112,7 @@ export class AiUsageService implements OnModuleDestroy {
       const left = await this.redis.decr(dayKey);
       if (left < 0) await this.redis.set(dayKey, '0', 'KEEPTTL');
     } catch (err) {
-      this.logger.warn(`Failed to release AI usage reservation: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to release AI usage reservation: ${errorMessage(err)}`);
     }
   }
 

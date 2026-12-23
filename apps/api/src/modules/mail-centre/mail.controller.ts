@@ -2,6 +2,7 @@ import {
   BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpStatus, NotFoundException, Param, Patch, Post,
   Query, Redirect, Res, UploadedFiles, UseGuards, UseInterceptors, CanActivate, Injectable, Logger,
 } from '@nestjs/common';
+import { errorMessage } from '../../common/exceptions/error-message';
 import { ConfigService } from '@nestjs/config';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -91,7 +92,9 @@ export class MailController {
         provider: 'microsoft', email: tokens.email!, secret: tokens.accessToken, refreshToken: tokens.refreshToken, tokenExpiresAt: tokens.expiresAt, scopes: tokens.scopes,
       });
       return redirectTo('connected');
-    } catch {
+    } catch (e) {
+      // The user only sees 'failed'; keep the real cause for support.
+      this.logger.warn(`Microsoft mail account sign-in callback failed: ${errorMessage(e)}`);
       return redirectTo('failed');
     }
   }

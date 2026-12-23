@@ -212,7 +212,7 @@ export class NotificationsService {
       const data: NotificationMobilePushJobData = { companyId, userId, notificationId: payload.id };
       await this.emailQueue.add(NOTIFICATION_MOBILE_PUSH_JOB_NAME, data);
     } catch (err) {
-      this.logger.warn(`Mobile push queue unavailable for user ${userId} (${err instanceof Error ? err.message : String(err)}); sending inline.`);
+      this.logger.warn(`Mobile push queue unavailable for user ${userId} (${errorMessage(err)}); sending inline.`);
       await this.mobilePush!.deliver(companyId, userId, payload, preview, 2);
     }
   }

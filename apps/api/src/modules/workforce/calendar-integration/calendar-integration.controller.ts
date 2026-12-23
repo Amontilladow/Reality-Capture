@@ -1,4 +1,5 @@
-import { Controller, Delete, Get, HttpStatus, Query, Redirect } from '@nestjs/common';
+import { Controller, Delete, Get, HttpStatus, Query, Redirect, Logger } from '@nestjs/common';
+import { errorMessage } from '../../../common/exceptions/error-message';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CalendarIntegrationService } from './calendar-integration.service';
@@ -15,6 +16,8 @@ import { WorkforceSuperAdminOnly } from '../workforce-access.decorator';
 @RequireFeature('workforce')
 @Controller('workforce/calendar-integration/google-calendar')
 export class CalendarIntegrationController {
+  private readonly logger = new Logger(CalendarIntegrationController.name);
+
   constructor(
     private readonly svc: CalendarIntegrationService,
     private readonly config: ConfigService,
@@ -57,7 +60,9 @@ export class CalendarIntegrationController {
     try {
       await this.svc.handleCallback(query.code, query.state);
       return redirectTo('connected');
-    } catch {
+    } catch (e) {
+      // The user only sees 'failed'; keep the real cause for support.
+      this.logger.warn(`Calendar connection callback failed: ${errorMessage(e)}`);
       return redirectTo('failed');
     }
   }

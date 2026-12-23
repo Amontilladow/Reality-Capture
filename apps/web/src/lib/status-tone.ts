@@ -1,5 +1,5 @@
 import type {
-  IssueStatus, IssuePriority, RfiStatus, RfiWorkflowStatus, RfiPriority,
+  IssueStatus, IssuePriority, RfiWorkflowStatus, RfiPriority,
   SnagStatus, SnagPriority, SubmittalStatus, SubmittalPriority, TransmittalStatus, QaInspectionStatus,
   ProjectStatus, BimModelStatus, CaptureStatus,
 } from '@engineeringos/types';
@@ -69,15 +69,6 @@ export const PRIORITY_TONE: Record<'critical' | 'high' | 'medium' | 'low', Statu
 };
 
 export const ISSUE_PRIORITY_TONE: Record<IssuePriority, StatusTone> = PRIORITY_TONE;
-
-// Legacy RFI status ('open'/'answered'/'closed'/'void'): still live for
-// rows created before the Phase 1 workflow existed. See rfi.types.ts.
-export const RFI_LEGACY_STATUS_TONE: Record<RfiStatus, StatusTone> = {
-  open: 'info',
-  answered: 'success',
-  closed: 'neutral',
-  void: 'neutral',
-};
 
 export const RFI_WORKFLOW_STATUS_TONE: Record<RfiWorkflowStatus, StatusTone> = {
   draft: 'neutral',

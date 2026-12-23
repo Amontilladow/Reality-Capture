@@ -5,6 +5,7 @@ import { CreateTimelineEntryDto } from './dto/create-entry.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../common/http/ok-response';
+import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
 
 @ApiTags('timeline')
 @ApiBearerAuth()
@@ -12,7 +13,9 @@ import { ok } from '../../common/http/ok-response';
 export class TimelineController {
   constructor(private readonly svc: TimelineService) {}
 
+  // Same rule as registering a capture: anyone who may raise an issue (or holds the old grant).
   @Post()
+  @RequireCategoryAction('issues_snags', 'create', 'manage_project_records')
   @ApiOperation({ summary: 'Add a timeline entry (links a phase, date, and optional capture to a location)' })
   async create(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateTimelineEntryDto) {
     return ok(await this.svc.create(u.companyId, pid, u.id, dto));
@@ -45,7 +48,8 @@ export class TimelineController {
 
   @Get('compare')
   @ApiOperation({ summary: 'Side-by-side comparison of two captures at the same location' })
-  async compare(@CurrentUser() u: AuthenticatedUser, @Query('a') a: string, @Query('b') b: string) {
-    return ok(await this.svc.getComparison(u.companyId, a, b));
+  async compare(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('a') a: string, @Query('b') b: string) {
+    // Both captures must belong to this project, so access to one project never shows another's photos.
+    return ok(await this.svc.getComparison(u.companyId, pid, a, b));
   }
 }

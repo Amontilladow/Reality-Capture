@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { errorMessage } from '../../common/exceptions/error-message';
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CompanyRole } from '@engineeringos/types';
@@ -246,12 +247,12 @@ export class MobilePushService {
           else this.logger.warn(`Mobile push to one ${d.platform} device failed (${result.kind}): ${result.detail}`);
         } catch (err) {
           summary.failed += 1;
-          this.logger.warn(`Mobile push to one device failed: ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.warn(`Mobile push to one device failed: ${errorMessage(err)}`);
         }
       }));
       return summary;
     } catch (err) {
-      this.logger.warn(`Mobile push for user ${userId} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Mobile push for user ${userId} failed: ${errorMessage(err)}`);
       return summary;
     }
   }

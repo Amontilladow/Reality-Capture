@@ -1,12 +1,10 @@
 import { createElement as h } from 'react';
-import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, DANGER, registerBrandFonts } from '../../common/pdf/brand';
+import { PDF_STYLES, pdfLabel } from '../../common/pdf/pdf-styles';
+import { INK, INK_MUTED, BORDER, SECTION_FILL, BLUEPRINT, DANGER, registerBrandFonts } from '../../common/pdf/brand';
 
 // Brand colors and font registration: see common/pdf/brand.ts, the single
 // source of truth every PDF template in this app shares.
 
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
-}
 
 export interface ProgressReportPdfIssueRow {
   issueNumber: string;
@@ -55,19 +53,19 @@ export async function renderProgressReportPdf(data: ProgressReportPdfData): Prom
   registerBrandFonts(Font);
 
   const styles = StyleSheet.create({
-    page: { padding: 32, fontSize: 9, fontFamily: 'Outfit', color: INK },
-    headerRow: { marginBottom: 14, paddingBottom: 10, borderBottom: `2 solid ${SIGNAL}` },
+    page: PDF_STYLES.page,
+    headerRow: PDF_STYLES.reportHeaderRow,
     projectEyebrow: { fontSize: 7.5, fontWeight: 600, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
     title: { fontSize: 16, fontWeight: 700, letterSpacing: 0.3 },
     subtitle: { fontSize: 9, color: INK_MUTED, marginTop: 2 },
-    generatedAt: { fontSize: 8, color: INK_MUTED, marginTop: 3 },
+    generatedAt: PDF_STYLES.generatedAt,
 
     sectionHeading: { fontSize: 12, fontWeight: 700, color: BLUEPRINT, marginBottom: 8, marginTop: 10, textTransform: 'uppercase', letterSpacing: 0.5 },
 
     tileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
     tile: { border: `1 solid ${BORDER}`, borderRadius: 3, backgroundColor: SECTION_FILL, padding: '6 10', minWidth: 76 },
     tileValue: { fontSize: 15, fontWeight: 700, color: INK },
-    tileLabel: { fontSize: 7, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.3, marginTop: 2 },
+    tileLabel: PDF_STYLES.tileLabel,
     tileDanger: { color: DANGER },
 
     captureGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
@@ -79,13 +77,13 @@ export async function renderProgressReportPdf(data: ProgressReportPdfData): Prom
     emptyNote: { fontSize: 8, color: INK_MUTED, marginBottom: 6 },
 
     table: { marginTop: 2, marginBottom: 10 },
-    tableHeaderRow: { flexDirection: 'row', backgroundColor: SECTION_FILL, borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
-    tableRow: { flexDirection: 'row', borderBottom: `1 solid ${BORDER}`, paddingVertical: 3 },
+    tableHeaderRow: PDF_STYLES.tableHeaderRow,
+    tableRow: PDF_STYLES.tableRow,
     tableHeaderCell: { fontSize: 7, fontWeight: 700, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.3, paddingHorizontal: 3 },
-    tableCell: { fontSize: 7.5, paddingHorizontal: 3 },
+    tableCell: PDF_STYLES.tableCell,
     colNumber: { width: '15%' },
     colTitle: { width: '30%' },
-    colStatus: { width: '13%' },
+    colStatus: PDF_STYLES.colStatus,
     colPriority: { width: '12%' },
     colLocation: { width: '15%' },
     colAssignee: { width: '15%' },
@@ -118,8 +116,8 @@ export async function renderProgressReportPdf(data: ProgressReportPdfData): Prom
       ...items.map((item, i) => h(View, { style: styles.tableRow, key: i },
         h(Text, { style: [styles.tableCell, styles.colNumber] }, item.issueNumber),
         h(Text, { style: [styles.tableCell, styles.colTitle] }, item.title),
-        h(Text, { style: [styles.tableCell, styles.colStatus] }, capitalize(item.status)),
-        h(Text, { style: [styles.tableCell, styles.colPriority] }, capitalize(item.priority)),
+        h(Text, { style: [styles.tableCell, styles.colStatus] }, pdfLabel(item.status)),
+        h(Text, { style: [styles.tableCell, styles.colPriority] }, pdfLabel(item.priority)),
         h(Text, { style: [styles.tableCell, styles.colLocation] }, item.locationName ?? '—'),
         h(Text, { style: [styles.tableCell, styles.colAssignee] }, item.assignedToName ?? '—'),
       )),

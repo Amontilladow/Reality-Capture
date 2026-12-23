@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRevisionConflicts, resolveRevisionConflict, type RevisionConflict } from '../../lib/api/site-drawings.api';
 
@@ -37,7 +38,7 @@ function ConflictRow({ projectId, conflict: c }: { projectId: string; conflict: 
       queryClient.invalidateQueries({ queryKey: ['site-drawing-revision-conflicts', projectId] });
       queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
     },
-    onError: (e: unknown) => setError(e instanceof Error ? e.message : 'The decision could not be saved.'),
+    onError: (e: unknown) => setError(apiErrorMessage(e)),
   });
   const ready = note.trim().length > 0 && (mode === 'KEEP_EXISTING' || label.trim().length > 0);
   return (
