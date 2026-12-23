@@ -1,4 +1,5 @@
 import { createElement as h } from 'react';
+import { PDF_STYLES } from '../../common/pdf/pdf-styles';
 import { RFI_DOCUMENT_TYPE_LABELS, RFI_IMPACT_LEVEL_LABELS, RFI_PRIORITY_LABELS, RFI_WORKFLOW_STATUS_LABELS, type RfiDocumentType, type RfiImpactLevel } from '@engineeringos/types';
 import { INK, INK_MUTED, BORDER, SECTION_FILL, SIGNAL, BLUEPRINT, registerBrandFonts } from '../../common/pdf/brand';
 import { richTextToPlain } from '../../common/export/rich-text';
@@ -110,8 +111,8 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
   registerBrandFonts(Font);
 
   const styles = StyleSheet.create({
-    page: { padding: 32, fontSize: 9, fontFamily: 'Outfit', color: INK },
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12, paddingBottom: 10, borderBottom: `2 solid ${SIGNAL}` },
+    page: PDF_STYLES.page,
+    headerRow: PDF_STYLES.recordHeaderRow,
     headerLeft: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
     logo: { width: 44, height: 44, objectFit: 'contain' },
     stamp: { width: 70, height: 70, objectFit: 'contain', marginBottom: 4 },
@@ -119,23 +120,23 @@ export async function renderRfiPdf(data: RfiPdfData): Promise<Buffer> {
     // Project No. into the header instead of their own standalone section,
     // matching the live page's PageHeader eyebrow placed just above the
     // RFI number heading.
-    projectEyebrow: { fontSize: 7.5, fontFamily: 'Outfit', fontWeight: 600, color: INK_MUTED, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-    title: { fontSize: 15, fontFamily: 'Outfit', fontWeight: 700, letterSpacing: 0.3 },
+    projectEyebrow: PDF_STYLES.projectEyebrow,
+    title: PDF_STYLES.recordTitle,
     rfiNumber: { fontSize: 12, fontFamily: 'Outfit', fontWeight: 700, color: SIGNAL, marginTop: 3, letterSpacing: 0.2 },
     badge: { fontSize: 8, fontFamily: 'Outfit', fontWeight: 700, padding: '3 8', borderRadius: 2, backgroundColor: SECTION_FILL, color: BLUEPRINT, textTransform: 'uppercase', letterSpacing: 0.4 },
-    section: { border: `1 solid ${BORDER}`, borderRadius: 3, padding: 10, marginBottom: 10 },
-    sectionTitle: { fontSize: 8, fontFamily: 'Outfit', fontWeight: 700, textTransform: 'uppercase', color: BLUEPRINT, marginBottom: 6, letterSpacing: 0.6 },
-    row: { flexDirection: 'row', marginBottom: 4 },
-    col: { flex: 1, paddingRight: 8 },
-    label: { fontSize: 8, color: INK_MUTED, marginBottom: 1 },
-    value: { fontSize: 9.5 },
+    section: PDF_STYLES.section,
+    sectionTitle: PDF_STYLES.sectionTitle,
+    row: PDF_STYLES.row,
+    col: PDF_STYLES.col,
+    label: PDF_STYLES.label,
+    value: PDF_STYLES.value,
     impactRow: { flexDirection: 'row', gap: 24 },
     impactCol: { flex: 1 },
     impactLevelBadge: { fontSize: 7.5, fontFamily: 'Outfit', fontWeight: 700, padding: '2 6', borderRadius: 2, alignSelf: 'flex-start', marginBottom: 3 },
     impactDetail: { fontSize: 8.5, color: INK_MUTED, marginBottom: 1 },
-    bodyText: { fontSize: 9.5, lineHeight: 1.5 },
-    footerRow: { flexDirection: 'row', marginTop: 16, paddingTop: 10, borderTop: `1 solid ${BORDER}` },
-    footerCol: { flex: 1 },
+    bodyText: PDF_STYLES.bodyText,
+    footerRow: PDF_STYLES.footerRow,
+    footerCol: PDF_STYLES.footerCol,
     footerLabel: { fontSize: 8, color: INK_MUTED, marginBottom: 12 },
     signatureLine: { borderTop: `1 solid ${INK_MUTED}`, paddingTop: 3, fontSize: 8.5, width: 160 },
     // 5-organization header row: sits alongside the existing
