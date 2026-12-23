@@ -1,4 +1,5 @@
 import { AnimatedButton } from '../ui/AnimatedIcon';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import aTrash from 'react-useanimations/lib/trash2';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,19 +24,19 @@ export function OrgMappingsModal({ open, onClose, projectId }: { open: boolean; 
   const [organizationName, setOrganizationName] = useState('');
   const [role, setRole] = useState<SiteDrawingOrgMappingRole>('originator');
 
-  const mappingsQuery = useQuery({ queryKey: ['site-drawing-org-mappings', projectId], queryFn: () => listSiteDrawingOrgMappings(projectId) });
+  const mappingsQuery = useQuery({ queryKey: siteDrawingKeys.orgMappings(projectId), queryFn: () => listSiteDrawingOrgMappings(projectId) });
 
   const createMutation = useMutation({
     mutationFn: () => createSiteDrawingOrgMapping(projectId, pattern.trim(), organizationName.trim(), role),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-org-mappings', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.orgMappings(projectId) });
       setPattern(''); setOrganizationName('');
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (mappingId: string) => deleteSiteDrawingOrgMapping(projectId, mappingId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['site-drawing-org-mappings', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: siteDrawingKeys.orgMappings(projectId) }),
   });
 
   const canCreate = Boolean(pattern.trim() && organizationName.trim());

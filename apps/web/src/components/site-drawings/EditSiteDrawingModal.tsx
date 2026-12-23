@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { apiErrorMessage } from '../../lib/api/client';
@@ -44,7 +45,7 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
     return () => clearTimeout(t);
   }, [drawingNumber]);
   const duplicateCheck = useQuery({
-    queryKey: ['site-drawing-number-exists', projectId, debouncedDrawingNumber, drawing.id],
+    queryKey: siteDrawingKeys.numberExists(projectId, debouncedDrawingNumber, drawing.id),
     queryFn: () => checkSiteDrawingNumberExists(projectId, debouncedDrawingNumber, drawing.id),
     enabled: Boolean(debouncedDrawingNumber),
   });
@@ -63,9 +64,9 @@ export function EditSiteDrawingModal({ open, onClose, projectId, drawing, prefil
       ...(isSiteDrawing && party !== storedParty ? { submissionType: party } : {}),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawing.id] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-revisions', projectId, drawing.id] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.detail(projectId, drawing.id) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.revisions(projectId, drawing.id) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
       onClose();
     },
   });

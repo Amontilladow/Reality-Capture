@@ -1,12 +1,13 @@
-import type { CalendarProvider } from '@engineeringos/types';
+import type { CalendarProvider, PriorityLevel, RankedItem, AgendaItem, AttentionClass, AttentionItem, RepeatRule, TaskStep, WorkspacePreferences as SavedWorkspacePreferences } from '@engineeringos/types';
+
+export type { WorkSource, RankedItem, AgendaCategory, AgendaItem, AttentionClass, AttentionItem, RepeatRule, TaskStep } from '@engineeringos/types';
 import { apiGet, apiPost, apiPatch, apiDelete } from './client';
 
 // The caller's own workspace (/me) and the project Command Center summary.
 // The browser's time zone is sent along so a user who hasn't saved one in
 // their preferences still gets "today" in their own zone.
 
-export type Priority = 'critical' | 'high' | 'medium' | 'low';
-export type WorkSource = 'task' | 'reminder' | 'issue' | 'rfi' | 'snag' | 'qaqc' | 'submittal' | 'inspection';
+export type Priority = PriorityLevel;
 export type RecordType = 'issue' | 'rfi' | 'snag' | 'qaqc' | 'submittal' | 'inspection' | 'drawing' | 'task';
 
 export function browserTimeZone(): string | undefined {
@@ -17,10 +18,7 @@ export function browserTimeZone(): string | undefined {
   }
 }
 
-export interface WorkspacePreferences {
-  timezone: string | null;
-  clockFormat: '12h' | '24h' | 'auto';
-  perspective: 'management' | 'engineer' | 'auto';
+export interface WorkspacePreferences extends SavedWorkspacePreferences {
   defaultPerspective: 'management' | 'engineer';
 }
 export const getPreferences = () => apiGet<WorkspacePreferences>('/me/preferences');
@@ -59,8 +57,6 @@ export interface UserTask {
   assignedById: string | null;
   assignedByName: string | null;
 }
-export type RepeatRule = 'daily' | 'weekdays' | 'weekly' | 'monthly';
-export interface TaskStep { text: string; done: boolean }
 export type NoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orange';
 export type UserTaskInput = Partial<Pick<UserTask, 'kind' | 'title' | 'description' | 'notes' | 'dueDate' | 'dueTime' | 'priority' | 'status' | 'projectId' | 'color' | 'pinned' | 'remindMinutes' | 'repeatRule' | 'steps' | 'sourceUrl'>> & {
   linkedType?: RecordType | null;
@@ -90,25 +86,6 @@ export const listSaved = () => apiGet<SavedItem[]>('/me/saved');
 export const saveItem = (itemType: RecordType, itemId: string, note?: string) => apiPost<SavedItem>('/me/saved', { itemType, itemId, note });
 export const unsaveItem = (itemType: RecordType, itemId: string) => apiDelete(`/me/saved/${itemType}/${itemId}`);
 
-export interface RankedItem {
-  source: WorkSource;
-  id: string;
-  projectId: string | null;
-  projectName: string | null;
-  reference: string | null;
-  title: string;
-  status: string;
-  priority: Priority | null;
-  dueDate: string | null;
-  dueTime: string | null;
-  relation: 'assigned' | 'own' | 'awaiting_review' | 'awaiting_response';
-  recordType?: string | null;
-  score: number;
-  dueState: 'overdue' | 'today' | 'tomorrow' | 'this_week' | 'later' | 'none';
-  daysOverdue: number;
-  reason: string;
-  nextAction: string;
-}
 export interface PrioritiesResponse {
   timezone: string;
   today: string;
@@ -134,30 +111,7 @@ export interface WorkspaceResponse {
 export const getWorkspace = (projectId?: string) =>
   apiGet<WorkspaceResponse>('/me/workspace', { params: { projectId, tz: browserTimeZone() } });
 
-export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';
 export type { CalendarProvider };
-export interface AgendaItem {
-  key: string;
-  source: WorkSource | 'event';
-  /** Events from a connected Google/Outlook calendar (read-only). */
-  provider?: CalendarProvider;
-  url?: string | null;
-  endTime?: string | null;
-  location?: string | null;
-  id: string;
-  category: AgendaCategory;
-  title: string;
-  reference: string | null;
-  date: string;
-  time: string | null;
-  status: string;
-  priority: Priority | null;
-  done: boolean;
-  mine: boolean;
-  projectId: string | null;
-  projectName: string | null;
-  recordType?: string | null;
-}
 export interface AgendaResponse {
   timezone: string; from: string; to: string; meetingsAvailable: boolean;
   /** Connected calendars read for this range, and whether each read worked. */
@@ -194,22 +148,6 @@ export interface SearchResult {
 }
 export const searchEverything = (q: string) => apiGet<{ query: string; results: SearchResult[] }>('/me/search', { params: { q } });
 
-export type AttentionClass = 'critical' | 'overdue' | 'due_soon' | 'pending' | 'info';
-export interface AttentionItem {
-  key: string;
-  type: 'drawing' | 'rfi' | 'qaqc' | 'inspection' | 'submittal' | 'issue' | 'snag';
-  id: string;
-  reference: string | null;
-  title: string;
-  responsible: string | null;
-  dueDate: string | null;
-  since: string | null;
-  priority: string | null;
-  status: string;
-  class: AttentionClass;
-  label: string;
-  recordType?: string | null;
-}
 export interface CommandCenterSummary {
   timezone: string;
   today: string;

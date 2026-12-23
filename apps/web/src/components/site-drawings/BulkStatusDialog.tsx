@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SiteDrawingBulkStatusMode, SiteDrawingBulkStatusResult, SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { previewBulkStatus, applyBulkStatus } from '../../lib/api/site-drawing-packages.api';
@@ -21,7 +22,7 @@ export function BulkStatusDialog({
   const body = { drawingIds, packageKeys, workflowStatus: status };
 
   const preview = useQuery({
-    queryKey: ['site-drawing-bulk-preview', projectId, drawingIds, packageKeys, status],
+    queryKey: siteDrawingKeys.bulkPreview(projectId, drawingIds, packageKeys, status),
     queryFn: () => previewBulkStatus(projectId, body),
     staleTime: 0, gcTime: 0, retry: false, refetchOnWindowFocus: false,
   });
@@ -29,9 +30,9 @@ export function BulkStatusDialog({
     mutationFn: () => applyBulkStatus(projectId, { ...body, mode }),
     onSuccess: (r) => {
       setResult(r);
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-packages', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-package-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.packages(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.packageDrawings(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
     },
   });
   useEffect(() => { if (result) onDone(); }, [result, onDone]);

@@ -1,4 +1,5 @@
 import { RevisionConflictsSection } from './RevisionConflictsSection';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { AnimatedButton } from '../ui/AnimatedIcon';
 import aTrash from 'react-useanimations/lib/trash2';
 import { confirmDialog } from '../../store/confirm.store';
@@ -30,7 +31,7 @@ export function ImportActivityModal({
   const queryClient = useQueryClient();
 
   const batchesQuery = useQuery({
-    queryKey: ['site-drawing-import-batches', projectId],
+    queryKey: siteDrawingKeys.importBatches(projectId),
     queryFn: () => listImportBatches(projectId),
     enabled: open,
     refetchInterval: (query) => (query.state.data ?? []).some((b) => isImportBatchInProgress(b.status)) ? 4000 : false,
@@ -59,14 +60,14 @@ export function ImportActivityModal({
     });
     lastSeenStatuses.current = new Map(batches.map((b) => [b.id, b.status]));
     if (anyJustFinished) {
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-review-queue', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.reviewQueue(projectId) });
     }
   }, [batchesQuery.data, projectId, queryClient]);
 
   const reviewQueueQuery = useQuery({
-    queryKey: ['site-drawing-review-queue', projectId],
+    queryKey: siteDrawingKeys.reviewQueue(projectId),
     queryFn: () => listReviewQueue(projectId),
     enabled: open,
   });
@@ -103,7 +104,7 @@ function BatchesTab({ projectId, batches, isLoading }: { projectId: string; batc
   const clearAllMutation = useMutation({
     mutationFn: () => clearImportActivity(projectId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-import-batches', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.importBatches(projectId) });
     },
   });
 
@@ -144,7 +145,7 @@ function BatchRow({ projectId, batch: b }: { projectId: string; batch: SiteDrawi
   const deleteMutation = useMutation({
     mutationFn: () => deleteImportBatch(projectId, b.id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-import-batches', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.importBatches(projectId) });
     },
   });
 
@@ -207,9 +208,9 @@ function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDraw
   const [decision, setDecision] = useState<'same_drawing' | 'different_drawing'>('same_drawing');
 
   const invalidateAfterResolution = () => {
-    queryClient.invalidateQueries({ queryKey: ['site-drawing-review-queue', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+    queryClient.invalidateQueries({ queryKey: siteDrawingKeys.reviewQueue(projectId) });
+    queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+    queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
   };
 
   // Value-only correction: for an item that's already current (flagged
@@ -254,9 +255,9 @@ function ReviewQueueRow({ projectId, item }: { projectId: string; item: SiteDraw
   const deleteMutation = useMutation({
     mutationFn: () => deleteSiteDrawing(projectId, item.drawingId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-review-queue', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.reviewQueue(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
     },
   });
 

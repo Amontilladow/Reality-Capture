@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useDropzone } from 'react-dropzone';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
@@ -29,10 +30,10 @@ export function AddRevisionModal({ open, onClose, projectId, drawingId, drawingT
   const mutation = useMutation({
     mutationFn: () => uploadAndAddSiteDrawingRevision(projectId, drawingId, file!, { revisionNumber, workflowStatus, issueDate: issueDate || undefined }, documentCategory),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawingId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-revisions', projectId, drawingId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.detail(projectId, drawingId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.revisions(projectId, drawingId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
       const o = result.resolution?.outcome;
       if (!o || o === 'created' || o === 'revision_added') {
         setFile(null); setRevisionNumber(''); setWorkflowStatus('UNDER_REVIEW'); setIssueDate('');

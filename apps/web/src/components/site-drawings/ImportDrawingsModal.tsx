@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
@@ -89,7 +90,7 @@ export function ImportDrawingsModal({
   // Optional label for the package this upload becomes. Offered only once names/categories are available.
   const [packageName, setPackageName] = useState('');
   const [packageCategoryId, setPackageCategoryId] = useState('');
-  const categories = useQuery({ queryKey: ['site-drawing-package-categories', projectId], queryFn: () => listPackageCategories(projectId), enabled: open });
+  const categories = useQuery({ queryKey: siteDrawingKeys.packageCategories(projectId), queryFn: () => listPackageCategories(projectId), enabled: open });
   const labelAvailable = (categories.data?.length ?? 0) > 0;
   // A file of an unsupported type (e.g. a .7z, a password-protected
   // archive) used to be dropped on the floor with zero feedback:
@@ -132,12 +133,12 @@ export function ImportDrawingsModal({
       });
     },
     onSuccess: (batch) => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-import-batches', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.importBatches(projectId) });
       // The import is already queued and must never be affected by this optional label, so a failure here is
       // ignored: the package keeps its upload name and can be named later from the package view.
       if (isDrawing && labelAvailable && (packageName.trim() || packageCategoryId)) {
         void setPackageDetails(projectId, batch.id, { name: packageName.trim() || null, categoryId: packageCategoryId || null })
-          .then(() => queryClient.invalidateQueries({ queryKey: ['site-drawing-packages', projectId] }))
+          .then(() => queryClient.invalidateQueries({ queryKey: siteDrawingKeys.packages(projectId) }))
           .catch(() => undefined);
       }
       setPackageName(''); setPackageCategoryId('');

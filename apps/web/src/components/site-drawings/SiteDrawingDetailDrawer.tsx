@@ -1,4 +1,5 @@
 import { AnimatedButton } from '../ui/AnimatedIcon';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import aTrash from 'react-useanimations/lib/trash2';
 import aDownload from 'react-useanimations/lib/download';
 import aEdit from 'react-useanimations/lib/edit';
@@ -56,10 +57,10 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const [offlineBusy, setOfflineBusy] = useState(false);
   const [offlineError, setOfflineError] = useState('');
 
-  const drawingQuery = useQuery({ queryKey: ['site-drawing', projectId, drawingId], queryFn: () => getSiteDrawing(projectId, drawingId) });
-  const notifyMeQuery = useQuery({ queryKey: ['site-drawing-notify-me', projectId, drawingId], queryFn: () => getSiteDrawingNotifyMe(projectId, drawingId) });
-  const revisionsQuery = useQuery({ queryKey: ['site-drawing-revisions', projectId, drawingId], queryFn: () => listSiteDrawingRevisions(projectId, drawingId) });
-  const offlinePackagesQuery = useQuery({ queryKey: ['site-drawing-offline-packages', projectId], queryFn: () => listOfflinePackages(projectId) });
+  const drawingQuery = useQuery({ queryKey: siteDrawingKeys.detail(projectId, drawingId), queryFn: () => getSiteDrawing(projectId, drawingId) });
+  const notifyMeQuery = useQuery({ queryKey: siteDrawingKeys.notifyMe(projectId, drawingId), queryFn: () => getSiteDrawingNotifyMe(projectId, drawingId) });
+  const revisionsQuery = useQuery({ queryKey: siteDrawingKeys.revisions(projectId, drawingId), queryFn: () => listSiteDrawingRevisions(projectId, drawingId) });
+  const offlinePackagesQuery = useQuery({ queryKey: siteDrawingKeys.offlinePackages(projectId), queryFn: () => listOfflinePackages(projectId) });
 
   const drawing = drawingQuery.data;
   const revision = drawing?.currentRevision ?? null;
@@ -73,17 +74,17 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       return setSiteDrawingWorkflowStatus(projectId, drawingId, revision.id, status);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawingId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-revisions', projectId, drawingId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.detail(projectId, drawingId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.revisions(projectId, drawingId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
     },
   });
 
   const notifyMeMutation = useMutation({
     mutationFn: (notify: boolean) => setSiteDrawingNotifyMe(projectId, drawingId, notify),
     onSuccess: (result) => {
-      queryClient.setQueryData(['site-drawing-notify-me', projectId, drawingId], result);
+      queryClient.setQueryData(siteDrawingKeys.notifyMe(projectId, drawingId), result);
     },
   });
 
@@ -104,8 +105,8 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const deleteMutation = useMutation({
     mutationFn: () => deleteSiteDrawing(projectId, drawingId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
       onClose();
     },
   });
@@ -193,7 +194,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
       setOfflineError(apiErrorMessage(err));
     } finally {
       setOfflineBusy(false);
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-offline-packages', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.offlinePackages(projectId) });
     }
   }
 
@@ -203,7 +204,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
     await deleteOfflinePackage(offlinePackage.id).catch(() => {});
     await removeOfflinePackage(projectId, offlinePackage.id).catch(() => {});
     setOfflineBusy(false);
-    queryClient.invalidateQueries({ queryKey: ['site-drawing-offline-packages', projectId] });
+    queryClient.invalidateQueries({ queryKey: siteDrawingKeys.offlinePackages(projectId) });
   }
 
   return (

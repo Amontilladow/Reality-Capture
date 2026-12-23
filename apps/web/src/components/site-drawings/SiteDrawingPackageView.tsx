@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/api/site-drawings.api';
@@ -67,10 +68,10 @@ export function SiteDrawingPackageView({
   useEffect(() => { setPage(1); }, [filters]);
 
   const list = useQuery({
-    queryKey: ['site-drawing-packages', projectId, filters, page],
+    queryKey: siteDrawingKeys.packages(projectId, filters, page),
     queryFn: () => listSiteDrawingPackages(projectId, filters, page, PACKAGES_PER_PAGE),
   });
-  const categories = useQuery({ queryKey: ['site-drawing-package-categories', projectId], queryFn: () => listPackageCategories(projectId) });
+  const categories = useQuery({ queryKey: siteDrawingKeys.packageCategories(projectId), queryFn: () => listPackageCategories(projectId) });
 
   const packages = list.data?.packages ?? [];
   const total = list.data?.total ?? 0;
@@ -249,7 +250,7 @@ function PackageDrawings({
   const [page, setPage] = useState(1);
   useEffect(() => { setPage(1); }, [filters]);
   const q = useQuery({
-    queryKey: ['site-drawing-package-drawings', projectId, pkgKey, filters, page],
+    queryKey: siteDrawingKeys.packageDrawings(projectId, pkgKey, filters, page),
     queryFn: () => listPackageDrawings(projectId, pkgKey, filters, page, DRAWINGS_PER_PAGE),
   });
   if (q.isLoading) return <div className="p-4 text-xs text-ink-500">Loading drawings…</div>;
@@ -297,7 +298,7 @@ const NEW_CATEGORY = '__new__';
 
 function PackageDetailsDialog({ projectId, pkg, onClose }: { projectId: string; pkg: SiteDrawingPackageSummary; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const categories = useQuery({ queryKey: ['site-drawing-package-categories', projectId], queryFn: () => listPackageCategories(projectId) });
+  const categories = useQuery({ queryKey: siteDrawingKeys.packageCategories(projectId), queryFn: () => listPackageCategories(projectId) });
   const [name, setName] = useState(pkg.nameIsDefault ? '' : pkg.name);
   const [categoryId, setCategoryId] = useState(pkg.categoryId ?? '');
   const [newCategory, setNewCategory] = useState('');
@@ -308,8 +309,8 @@ function PackageDetailsDialog({ projectId, pkg, onClose }: { projectId: string; 
       return setPackageDetails(projectId, pkg.importBatchId!, { name: name.trim() || null, categoryId: chosen });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-packages', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-package-categories', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.packages(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.packageCategories(projectId) });
       onClose();
     },
   });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
@@ -168,7 +169,7 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
     return () => clearTimeout(t);
   }, [drawingNumber]);
   const duplicateCheck = useQuery({
-    queryKey: ['site-drawing-number-exists', projectId, debouncedDrawingNumber, category, contractorId],
+    queryKey: siteDrawingKeys.numberExists(projectId, debouncedDrawingNumber, category, contractorId),
     queryFn: () => checkSiteDrawingNumberExists(projectId, debouncedDrawingNumber, undefined, isDrawing ? undefined : { documentCategory: category, contractorId }),
     // Outside Site Drawings a number only means something together with its contractor.
     enabled: Boolean(debouncedDrawingNumber) && (isDrawing || Boolean(contractorId)),
@@ -203,10 +204,10 @@ export function RegisterSiteDrawingModal({ open, onClose, projectId, documentCat
         }),
       }),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-filter-options', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-hub-counts', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.filterOptions(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.hubCounts(projectId) });
       // Created / new revision: done. Anything else (nothing new, older revision kept as history, needs review)
       // stays on screen so the user reads exactly what happened to their file.
       const o = result.resolution?.outcome;

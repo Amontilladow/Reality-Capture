@@ -1,7 +1,8 @@
 // Pure rules for repeating personal tasks, kept free of the database so they are unit-tested.
 
-export const REPEAT_RULES = ['daily', 'weekdays', 'weekly', 'monthly'] as const;
-export type RepeatRule = (typeof REPEAT_RULES)[number];
+import type { RepeatRule, TaskStep } from '@engineeringos/types';
+
+export { REPEAT_RULES, type RepeatRule, type TaskStep } from '@engineeringos/types';
 
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -40,7 +41,6 @@ export function nextDueDate(date: string, rule: RepeatRule, after?: string): str
 }
 
 /** Checklist shown inside a task. */
-export interface TaskStep { text: string; done: boolean }
 
 /** A repeat copy starts with every step unticked, ready for the next round. */
 export const resetSteps = (steps: TaskStep[]): TaskStep[] => steps.map((s) => ({ text: s.text, done: false }));

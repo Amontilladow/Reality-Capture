@@ -24,3 +24,25 @@ export const notificationKeys = {
   list: () => ['notifications-list'] as const,
   history: (...filters: unknown[]) => ['notifications-history', ...filters] as const,
 };
+
+// Site drawings: the register, the hub, packages, imports and one drawing.
+export const siteDrawingKeys = {
+  list: (projectId: Id, ...rest: unknown[]) => ['site-drawings', projectId, ...rest] as const,
+  detail: (projectId: Id, drawingId: string | null | undefined) => ['site-drawing', projectId, drawingId] as const,
+  revisions: (projectId: Id, drawingId: string | null | undefined) => ['site-drawing-revisions', projectId, drawingId] as const,
+  notifyMe: (projectId: Id, drawingId: string | null | undefined) => ['site-drawing-notify-me', projectId, drawingId] as const,
+  dashboardStats: (projectId: Id, ...rest: unknown[]) => ['site-drawing-dashboard-stats', projectId, ...rest] as const,
+  hubCounts: (projectId: Id) => ['site-drawing-hub-counts', projectId] as const,
+  reviewQueue: (projectId: Id) => ['site-drawing-review-queue', projectId] as const,
+  offlinePackages: (projectId: Id) => ['site-drawing-offline-packages', projectId] as const,
+  packages: (projectId: Id, ...rest: unknown[]) => ['site-drawing-packages', projectId, ...rest] as const,
+  packageDrawings: (projectId: Id, ...rest: unknown[]) => ['site-drawing-package-drawings', projectId, ...rest] as const,
+  packageCategories: (projectId: Id) => ['site-drawing-package-categories', projectId] as const,
+  importBatches: (projectId: Id) => ['site-drawing-import-batches', projectId] as const,
+  orgMappings: (projectId: Id) => ['site-drawing-org-mappings', projectId] as const,
+  filterOptions: (projectId: Id, ...rest: unknown[]) => ['site-drawing-filter-options', projectId, ...rest] as const,
+  revisionConflicts: (projectId: Id) => ['site-drawing-revision-conflicts', projectId] as const,
+  sourceHealth: (projectId: Id) => ['site-drawing-source-health', projectId] as const,
+  numberExists: (projectId: Id, ...rest: unknown[]) => ['site-drawing-number-exists', projectId, ...rest] as const,
+  bulkPreview: (projectId: Id, ...rest: unknown[]) => ['site-drawing-bulk-preview', projectId, ...rest] as const,
+};
