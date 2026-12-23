@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { WebSocketGateway, WebSocketServer, OnGatewayConnection } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import type { Server, Socket } from 'socket.io';
@@ -27,7 +27,7 @@ import { errorMessage } from '../../common/exceptions/error-message';
   cors: { origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, isAllowedSocketOrigin(origin)), credentials: true },
   namespace: '/notifications',
 })
-export class NotificationsGateway implements OnGatewayConnection {
+export class NotificationsGateway implements OnGatewayConnection, OnModuleInit {
   private readonly logger = new Logger(NotificationsGateway.name);
 
   @WebSocketServer() server: Server;
@@ -38,6 +38,15 @@ export class NotificationsGateway implements OnGatewayConnection {
     readonly sessionRevocation: SessionRevocationService,
     @Optional() readonly invalidation?: SessionInvalidationService,
   ) {}
+
+  // A role change, deactivation or sign-out everywhere closes this user's open
+  // notification sockets, exactly as ChatGateway does; the client reconnects
+  // with a fresh token (or is refused at the handshake if deactivated).
+  onModuleInit() {
+    this.invalidation?.onUserInvalidated((userId) => {
+      this.server?.in(`user:${userId}`).disconnectSockets(true);
+    });
+  }
 
   // Same checks as the chat socket and REST: valid token, not pending
   // approval, session not expired/revoked/stale, company still active.

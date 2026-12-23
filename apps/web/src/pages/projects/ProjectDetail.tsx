@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { apiErrorMessage } from '../../lib/api/client';
 import { useParams, Link, Navigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Project, ProjectPhase } from '@engineeringos/types';
@@ -112,7 +113,7 @@ export default function ProjectDetail() {
   const deleteBuildingMutation = useMutation({
     mutationFn: (buildingId: string) => deleteBuilding(projectId!, buildingId),
     onSuccess: () => { setBuildingDeleteError(null); queryClient.invalidateQueries({ queryKey: projectKeys.hierarchy(projectId) }); },
-    onError: (e: unknown) => setBuildingDeleteError(e instanceof Error ? e.message : 'The building could not be deleted.'),
+    onError: (e: unknown) => setBuildingDeleteError(apiErrorMessage(e)),
   });
 
   const hierarchyQuery = useQuery({
