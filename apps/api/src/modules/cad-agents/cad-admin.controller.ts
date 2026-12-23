@@ -2,21 +2,20 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGua
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { EngineeringTool, PlatformOwnerGuard } from '../../common/platform-owner/platform-owner.guard';
+import { CadAdminAccessGuard } from './cad-admin-access.guard';
 import { CadAgentsService } from './cad-agents.service';
 import { CadJobsService } from './cad-jobs.service';
 import { CreateEnrollmentCodeDto, RevokeCadAgentDto, UpdateCadAgentDto } from './dto/cad-agent.dto';
 import { ok } from '../../common/http/ok-response';
 
 // CAD workstation administration: enrollment codes, the agent list, revocation, policy, the job queue.
-// Same gate as GIS preparation (an Engineering Tool: Platform Owner only unless ENGINEERING_TOOLS_PUBLIC=true),
-// and, when the tools are public, company administrators only.
+// Same Toolbox gate as GIS preparation (PlatformOwnerGuard), then CadAdminAccessGuard: company administrators and
+// the technical and BIM team (Technical Manager, Technical Coordinator, BIM Coordinator, BIM Lead, BIM Manager).
 @ApiTags('cad-agents')
 @ApiBearerAuth()
-@UseGuards(PlatformOwnerGuard)
+@UseGuards(PlatformOwnerGuard, CadAdminAccessGuard)
 @EngineeringTool()
-@Roles('company_admin')
 @Controller('cad-agents')
 export class CadAdminController {
   constructor(private readonly agents: CadAgentsService, private readonly jobs: CadJobsService) {}

@@ -4,6 +4,7 @@ import type { CadAgentsService } from './cad-agents.service';
 import type { CadJobsService } from './cad-jobs.service';
 import { ENGINEERING_TOOLS_KEY, PlatformOwnerGuard } from '../../common/platform-owner/platform-owner.guard';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
+import { CadAdminAccessGuard } from './cad-admin-access.guard';
 
 const stub = () => new Proxy({} as Record<string, jest.Mock>, {
   get: (t, k: string) => (t[k] ??= jest.fn(async (...args: unknown[]) => ({ from: k, args }))),
@@ -41,9 +42,9 @@ describe('CadAdminController', () => {
     expect(jobs.adminList).toHaveBeenCalledWith('c1', expected);
   });
 
-  it('is an engineering tool behind the platform-owner guard and limited to company admins', () => {
+  it('is an engineering tool behind the platform-owner guard, then the CAD admin access guard (no weight-only role gate)', () => {
     expect(Reflect.getMetadata(ENGINEERING_TOOLS_KEY, CadAdminController)).toBe(true);
-    expect(Reflect.getMetadata('__guards__', CadAdminController)).toContain(PlatformOwnerGuard);
-    expect(Reflect.getMetadata(ROLES_KEY, CadAdminController)).toEqual(['company_admin']);
+    expect(Reflect.getMetadata('__guards__', CadAdminController)).toEqual([PlatformOwnerGuard, CadAdminAccessGuard]);
+    expect(Reflect.getMetadata(ROLES_KEY, CadAdminController)).toBeUndefined();
   });
 });

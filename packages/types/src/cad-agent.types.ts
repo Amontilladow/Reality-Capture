@@ -2,6 +2,20 @@
 // 2018 (AC1032) DWG with AutoCAD Core Console and run the official ADM/DRM QC tool on it.
 // The original .err report is kept unchanged; M4OS shows a parsed copy.
 
+import { COMPANY_ROLE_WEIGHT, type CompanyRole } from './user.types';
+import { canUseToolboxByRole } from './site-drawing-access';
+
+/**
+ * Who may manage CAD workstations (enrollment codes, the workstation list, policy, revocation, the job queue):
+ * company administrators and above, and (Moe, 23 Dec 2026) the technical and BIM team that uses the Toolbox:
+ * Technical Manager, Technical Coordinator, BIM Coordinator, BIM Lead and BIM Manager. Shared by the API (which
+ * enforces it) and the web app (which decides whether to draw the CAD workstations link).
+ */
+export function canManageCadWorkstations(role: CompanyRole | string | null | undefined): boolean {
+  const weight = COMPANY_ROLE_WEIGHT[role as CompanyRole] ?? 0;
+  return weight >= COMPANY_ROLE_WEIGHT.company_admin || canUseToolboxByRole(role);
+}
+
 export type CadJobStatus =
   | 'WAITING' | 'CLAIMED' | 'CONVERTING' | 'RUNNING_QC' | 'UPLOADING'
   | 'COMPLETED' | 'REVIEW_REQUIRED' | 'FAILED' | 'CANCELLED';
