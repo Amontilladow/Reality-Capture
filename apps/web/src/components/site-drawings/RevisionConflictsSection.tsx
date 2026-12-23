@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRevisionConflicts, resolveRevisionConflict, type RevisionConflict } from '../../lib/api/site-drawings.api';
 
@@ -10,7 +11,7 @@ const short = (h: string | null) => (h ? h.slice(0, 10) : 'n/a');
  * one under a revision number THEY enter. The decision needs a note and is audited by the server.
  */
 export function RevisionConflictsSection({ projectId }: { projectId: string }) {
-  const q = useQuery({ queryKey: ['site-drawing-revision-conflicts', projectId], queryFn: () => listRevisionConflicts(projectId, 'OPEN') });
+  const q = useQuery({ queryKey: siteDrawingKeys.revisionConflicts(projectId), queryFn: () => listRevisionConflicts(projectId, 'OPEN') });
   const items = q.data ?? [];
   if (q.isLoading || items.length === 0) return null;
   return (
@@ -34,8 +35,8 @@ function ConflictRow({ projectId, conflict: c }: { projectId: string; conflict: 
     mutationFn: () => resolveRevisionConflict(projectId, c.id, { action: mode, note: note.trim(), revisionNumber: mode === 'ACCEPT_AS_REVISION' ? label.trim() : undefined }),
     onSuccess: () => {
       setError(null);
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-revision-conflicts', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.revisionConflicts(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
     },
     onError: (e: unknown) => setError(e instanceof Error ? e.message : 'The decision could not be saved.'),
   });

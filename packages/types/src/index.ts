@@ -35,3 +35,4 @@ export * from './qaqc-roles';
 export * from './qaqc.types';
 export * from './mail.types';
 export * from './natural-order';
+export * from './workspace.types';

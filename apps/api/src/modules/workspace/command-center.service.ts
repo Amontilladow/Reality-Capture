@@ -1,6 +1,7 @@
 import { DOCUMENT_CATEGORY_RULES, type DocumentCategory } from '@engineeringos/types';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import type { AttentionItem } from '@engineeringos/types';
 import { classifyAttention, ATTENTION_ORDER, localNow, dayDiff, type AttentionClass } from './priority-rules';
 import { WorkspaceService } from './workspace.service';
 
@@ -21,21 +22,8 @@ import { WorkspaceService } from './workspace.service';
 
 export const COMPLIANCE_MIN_DRAWINGS = 5;
 
-export interface AttentionItem {
-  key: string;
-  type: 'drawing' | 'rfi' | 'qaqc' | 'inspection' | 'submittal' | 'issue' | 'snag';
-  id: string;
-  reference: string | null;
-  title: string;
-  responsible: string | null;
-  dueDate: string | null;
-  since: string | null;
-  priority: string | null;
-  status: string;
-  class: AttentionClass;
-  label: string;
-  recordType?: string | null;
-}
+export type { AttentionItem } from '@engineeringos/types';
+
 
 @Injectable()
 export class CommandCenterService {

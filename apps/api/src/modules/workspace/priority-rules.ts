@@ -12,35 +12,12 @@
 //   priority          critical +30, high +20, medium +10, low 0
 //   awaiting me       +15 (an RFI waiting on my answer, an item waiting on my verification)
 
-export type WorkSource = 'task' | 'reminder' | 'issue' | 'rfi' | 'snag' | 'qaqc' | 'submittal' | 'inspection';
-export type Priority = 'critical' | 'high' | 'medium' | 'low';
+import type { PriorityLevel, WorkItem, RankedItem, AttentionClass, WorkSource } from '@engineeringos/types';
 
-export interface WorkItem {
-  source: WorkSource;
-  id: string;
-  projectId: string | null;
-  projectName: string | null;
-  reference: string | null;
-  title: string;
-  status: string;
-  priority: Priority | null;
-  /** Due date in the user's own timezone, YYYY-MM-DD. */
-  dueDate: string | null;
-  /** Wall-clock due time in the user's timezone, HH:MM, when the record has one. */
-  dueTime: string | null;
-  /** Why this item is the user's: assigned to them, their own task, or waiting on them. */
-  relation: 'assigned' | 'own' | 'awaiting_review' | 'awaiting_response';
-  /** For QA/QC records: the record type used in the link (ncr, sor, wir, mir). */
-  recordType?: string | null;
-}
+export type { WorkSource, WorkItem, RankedItem, AttentionClass } from '@engineeringos/types';
+export type Priority = PriorityLevel;
 
-export interface RankedItem extends WorkItem {
-  score: number;
-  dueState: 'overdue' | 'today' | 'tomorrow' | 'this_week' | 'later' | 'none';
-  daysOverdue: number;
-  reason: string;
-  nextAction: string;
-}
+
 
 const PRIORITY_POINTS: Record<Priority, number> = { critical: 30, high: 20, medium: 10, low: 0 };
 
@@ -123,7 +100,6 @@ export function rankItems(items: WorkItem[], today: string, nowTime: string): Ra
 
 // ── Attention center classification ────────────────────────────────────────
 
-export type AttentionClass = 'critical' | 'overdue' | 'due_soon' | 'pending' | 'info';
 
 /**
  * Overdue needs a real due date in the past; an item without one is never

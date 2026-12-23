@@ -1,4 +1,5 @@
 import { AnimatedButton } from '../../components/ui/AnimatedIcon';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import aTrash from 'react-useanimations/lib/trash2';
 import aDownload from 'react-useanimations/lib/download';
 import { confirmDialog } from '../../store/confirm.store';
@@ -137,7 +138,7 @@ export default function SiteDrawingHubPage() {
   // tab once it is known. Same query key as the detail drawer, so this reads the drawer's request, not a second one.
   const [linkedDrawingId] = useState(() => (newParams.get('category') ? null : newParams.get('drawing')));
   const linkedDrawingQuery = useQuery({
-    queryKey: ['site-drawing', projectId, linkedDrawingId], queryFn: () => getSiteDrawing(projectId!, linkedDrawingId!),
+    queryKey: siteDrawingKeys.detail(projectId, linkedDrawingId), queryFn: () => getSiteDrawing(projectId!, linkedDrawingId!),
     enabled: Boolean(projectId && linkedDrawingId),
   });
   const linkedCategory = linkedDrawingQuery.data?.documentCategory;
@@ -148,9 +149,9 @@ export default function SiteDrawingHubPage() {
   }, [linkedCategory]);
 
   const projectQuery = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
-  const dashboardStatsQuery = useQuery({ queryKey: ['site-drawing-dashboard-stats', projectId, category], queryFn: () => getSiteDrawingDashboardStats(projectId!, category), enabled: Boolean(projectId) });
-  const filterOptionsQuery = useQuery({ queryKey: ['site-drawing-filter-options', projectId, category], queryFn: () => getSiteDrawingFilterOptions(projectId!, category), enabled: Boolean(projectId) });
-  const hubCountsQuery = useQuery({ queryKey: ['site-drawing-hub-counts', projectId], queryFn: () => getDocumentHubCounts(projectId!), enabled: Boolean(projectId) });
+  const dashboardStatsQuery = useQuery({ queryKey: siteDrawingKeys.dashboardStats(projectId, category), queryFn: () => getSiteDrawingDashboardStats(projectId!, category), enabled: Boolean(projectId) });
+  const filterOptionsQuery = useQuery({ queryKey: siteDrawingKeys.filterOptions(projectId, category), queryFn: () => getSiteDrawingFilterOptions(projectId!, category), enabled: Boolean(projectId) });
+  const hubCountsQuery = useQuery({ queryKey: siteDrawingKeys.hubCounts(projectId), queryFn: () => getDocumentHubCounts(projectId!), enabled: Boolean(projectId) });
   const contractorsQuery = useQuery({
     queryKey: ['project-contractors', projectId, rule.fixedPartyType],
     queryFn: () => listProjectContractors(projectId!, rule.fixedPartyType ?? undefined),
@@ -158,9 +159,9 @@ export default function SiteDrawingHubPage() {
   });
   // A discipline the category does not offer (an old link) falls back to "All".
   const disciplineTab = rawDiscipline && documentsHubDisciplines(category, hubCountsQuery.data).concat(isDrawings ? ['OTHER'] : []).includes(rawDiscipline) ? rawDiscipline : null;
-  const sourceHealthQuery = useQuery({ queryKey: ['site-drawing-source-health', projectId], queryFn: () => getSiteDrawingSourceHealth(projectId!), enabled: Boolean(projectId) });
-  const offlinePackagesQuery = useQuery({ queryKey: ['site-drawing-offline-packages', projectId], queryFn: () => listOfflinePackages(projectId!), enabled: Boolean(projectId) });
-  const reviewQueueQuery = useQuery({ queryKey: ['site-drawing-review-queue', projectId], queryFn: () => listReviewQueue(projectId!), enabled: Boolean(projectId) });
+  const sourceHealthQuery = useQuery({ queryKey: siteDrawingKeys.sourceHealth(projectId), queryFn: () => getSiteDrawingSourceHealth(projectId!), enabled: Boolean(projectId) });
+  const offlinePackagesQuery = useQuery({ queryKey: siteDrawingKeys.offlinePackages(projectId), queryFn: () => listOfflinePackages(projectId!), enabled: Boolean(projectId) });
+  const reviewQueueQuery = useQuery({ queryKey: siteDrawingKeys.reviewQueue(projectId), queryFn: () => listReviewQueue(projectId!), enabled: Boolean(projectId) });
 
   const listFilters: Omit<SiteDrawingFilters, 'page' | 'perPage'> = {
     ...filters, contractorId: filters.contractorId || undefined,
@@ -168,7 +169,7 @@ export default function SiteDrawingHubPage() {
     ...(isDrawings && party ? { party } : {}),
   };
   const listQuery = useQuery({
-    queryKey: ['site-drawings', projectId, listFilters, page],
+    queryKey: siteDrawingKeys.list(projectId, listFilters, page),
     queryFn: () => listSiteDrawings(projectId!, { ...listFilters, page, perPage: PER_PAGE }),
     enabled: Boolean(projectId) && view === 'flat',
   });
@@ -186,7 +187,7 @@ export default function SiteDrawingHubPage() {
           .filter((p) => p.status === 'COMPLETE' || p.status === 'STALE')
           .map((p) => revalidateOfflinePackage(projectId!, p.id).catch(() => null)),
       ).finally(() => {
-        queryClient.invalidateQueries({ queryKey: ['site-drawing-offline-packages', projectId] });
+        queryClient.invalidateQueries({ queryKey: siteDrawingKeys.offlinePackages(projectId) });
       });
     }
     window.addEventListener('online', revalidateAll);
@@ -276,9 +277,9 @@ export default function SiteDrawingHubPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteSiteDrawings(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-hub-counts', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.hubCounts(projectId) });
       setSelectedIds(new Set());
       setMobileSelecting(false);
     },
@@ -290,8 +291,8 @@ export default function SiteDrawingHubPage() {
   const bulkStatusMutation = useMutation({
     mutationFn: (status: SiteDrawingWorkflowStatus) => bulkSetSiteDrawingWorkflowStatus(projectId!, [...selectedIds], status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-dashboard-stats', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.dashboardStats(projectId) });
       setSelectedIds(new Set());
       setMobileSelecting(false);
     },

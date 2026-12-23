@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
-import type { CompanyRole } from '@engineeringos/types';
+import type { CompanyRole, AgendaItem, WorkspacePreferences } from '@engineeringos/types';
+
+export type { AgendaCategory, AgendaItem, WorkspacePreferences } from '@engineeringos/types';
 import type { TransactionSql } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -24,11 +26,6 @@ import type { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferenc
 //   * project-wide deadlines (not just the caller's own) are only listed
 //     for one project at a time, the one the caller is looking at.
 
-export interface WorkspacePreferences {
-  timezone: string | null;
-  clockFormat: '12h' | '24h' | 'auto';
-  perspective: 'management' | 'engineer' | 'auto';
-}
 
 const MANAGEMENT_ROLES = new Set([
   'super_admin', 'company_admin', 'chairman', 'general_manager', 'operations_manager', 'mep_general_manager',
@@ -45,30 +42,6 @@ export type WorkspaceTaskRow = {
   mine: boolean; assigneeId: string; assigneeName: string | null; assignedById: string | null; assignedByName: string | null;
 };
 
-export type AgendaCategory = 'my_tasks' | 'project_deadlines' | 'inspections' | 'reminders' | 'meetings';
-
-export interface AgendaItem {
-  key: string;
-  source: WorkItem['source'] | 'event';
-  id: string;
-  category: AgendaCategory;
-  /** Connected-calendar events only: which calendar, and a link to the event there. */
-  provider?: CalendarProvider;
-  url?: string | null;
-  endTime?: string | null;
-  location?: string | null;
-  title: string;
-  reference: string | null;
-  date: string;
-  time: string | null;
-  status: string;
-  priority: Priority | null;
-  done: boolean;
-  mine: boolean;
-  projectId: string | null;
-  projectName: string | null;
-  recordType?: string | null;
-}
 
 const ISSUE_OPEN = ['open', 'assigned', 'in_progress', 'waiting_for_information', 'reopened'];
 const DONE_STATES: Record<string, string[]> = {

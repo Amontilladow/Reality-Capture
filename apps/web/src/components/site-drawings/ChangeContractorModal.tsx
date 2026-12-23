@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { siteDrawingKeys } from '../../lib/query-keys';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { apiErrorMessage } from '../../lib/api/client';
@@ -28,10 +29,10 @@ export function ChangeContractorModal({ open, onClose, projectId, drawing }: {
       contractorId, ...(rule.fixedPartyType ? {} : { submissionType: submissionType as ContractorPartyType }),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-drawing', projectId, drawing.id] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawings', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-hub-counts', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['site-drawing-filter-options', projectId] });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.detail(projectId, drawing.id) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.hubCounts(projectId) });
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.filterOptions(projectId) });
       onClose();
     },
   });
