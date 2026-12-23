@@ -14,6 +14,7 @@ import { EmailHistoryList } from '../components/email/EmailHistoryList';
 import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
 import { timeAgo } from '../lib/format';
+import { apiErrorMessage } from '../lib/api/client';
 
 
 function userLabel(u: CompanyUser): string {
@@ -131,6 +132,7 @@ export default function MessagesPage() {
               value={replyBody}
               onChange={(e) => setReplyBody(e.target.value)}
             />
+            {replyMutation.isError && <p className="field-error">{apiErrorMessage(replyMutation.error)}</p>}
             <div className="flex justify-end">
               <button type="submit" className="btn-primary" disabled={replyMutation.isPending || !replyBody.trim()}>
                 {replyMutation.isPending ? 'Sending…' : 'Reply'}
@@ -336,6 +338,7 @@ function ComposeModal({ open, onClose }: { open: boolean; onClose: () => void })
           />
         </div>
 
+        {sendMutation.isError && <p className="field-error">{apiErrorMessage(sendMutation.error)}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="btn-ghost">
             Cancel

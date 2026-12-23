@@ -1,25 +1,10 @@
-import { RFI_DONE_STATUSES, type RfiStatus, type RfiPriority, type RfiWorkflowStatus } from '@engineeringos/types';
+import { RFI_DONE_STATUSES, type RfiPriority, type RfiWorkflowStatus } from '@engineeringos/types';
 import { getDeadlineTimer, type DeadlineTimer } from './issue-constants';
-import { TONE_CLASS, RFI_LEGACY_STATUS_TONE, RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../status-tone';
+import { TONE_CLASS, RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE } from '../status-tone';
 
-export const RFI_STATUSES: RfiStatus[] = ['open', 'answered', 'closed', 'void'];
 export const RFI_PRIORITIES: RfiPriority[] = ['critical', 'high', 'medium', 'low'];
 
-// Legacy-only label/badge maps: kept exactly as they were (RfisPage's status
-// filter dropdown and any other legacy-only consumer still key off these).
-export const RFI_STATUS_LABELS: Record<RfiStatus, string> = {
-  open: 'Open',
-  answered: 'Answered',
-  closed: 'Closed',
-  void: 'Void',
-};
-
-export const RFI_STATUS_BADGE_CLASS: Record<RfiStatus, string> = Object.fromEntries(
-  Object.entries(RFI_LEGACY_STATUS_TONE).map(([status, tone]) => [status, TONE_CLASS[tone]]),
-) as Record<RfiStatus, string>;
-
-// Full workflow vocabulary (Phase 3, additive): superset of the legacy maps
-// above, used by RfiDetailPage, which renders both legacy RFIs (status
+// Full workflow vocabulary, used by the RFI pages, which render both legacy RFIs (status
 // 'open'/'answered') and RFIs that have moved through the new state machine
 // ('draft'/'submitted'/'under_review'/'awaiting_clarification'/'responded'/
 // 'rejected'/'cancelled') with one consistent badge lookup.

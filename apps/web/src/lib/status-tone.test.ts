@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ISSUE_STATUSES, RFI_WORKFLOW_STATUSES } from '@engineeringos/types';
 import {
-  TONE_CLASS, TONE_DOT_CLASS, ISSUE_STATUS_TONE, PRIORITY_TONE, ISSUE_PRIORITY_TONE, RFI_LEGACY_STATUS_TONE,
+  TONE_CLASS, TONE_DOT_CLASS, ISSUE_STATUS_TONE, PRIORITY_TONE, ISSUE_PRIORITY_TONE,
   RFI_WORKFLOW_STATUS_TONE, RFI_PRIORITY_TONE, SNAG_STATUS_TONE, SNAG_PRIORITY_TONE, SUBMITTAL_STATUS_TONE,
   SUBMITTAL_PRIORITY_TONE, TRANSMITTAL_STATUS_TONE, QA_INSPECTION_STATUS_TONE, PROJECT_STATUS_TONE,
   BIM_MODEL_STATUS_TONE, CAPTURE_STATUS_TONE, type StatusTone,
@@ -29,7 +29,7 @@ describe('status tones', () => {
   it('covers every issue and RFI workflow status with a known tone', () => {
     expect(Object.keys(ISSUE_STATUS_TONE).sort()).toEqual([...ISSUE_STATUSES].sort());
     expect(Object.keys(RFI_WORKFLOW_STATUS_TONE).sort()).toEqual([...RFI_WORKFLOW_STATUSES].sort());
-    const maps = [ISSUE_STATUS_TONE, RFI_WORKFLOW_STATUS_TONE, RFI_LEGACY_STATUS_TONE, SNAG_STATUS_TONE, SUBMITTAL_STATUS_TONE,
+    const maps = [ISSUE_STATUS_TONE, RFI_WORKFLOW_STATUS_TONE, SNAG_STATUS_TONE, SUBMITTAL_STATUS_TONE,
       TRANSMITTAL_STATUS_TONE, QA_INSPECTION_STATUS_TONE, PROJECT_STATUS_TONE, BIM_MODEL_STATUS_TONE, CAPTURE_STATUS_TONE];
     for (const m of maps) for (const tone of Object.values(m)) expect(TONES).toContain(tone);
   });
@@ -54,7 +54,6 @@ describe('status tones', () => {
   it('treats an open snag as a problem, unlike an open issue or RFI', () => {
     expect(SNAG_STATUS_TONE.open).toBe('danger');
     expect(ISSUE_STATUS_TONE.open).toBe('info');
-    expect(RFI_LEGACY_STATUS_TONE.open).toBe('info');
     expect(ISSUE_STATUS_TONE.reopened).toBe('danger');
   });
 
