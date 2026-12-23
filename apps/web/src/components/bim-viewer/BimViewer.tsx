@@ -33,6 +33,9 @@ export interface BimViewerHandle {
   // is the workaround until these two highlight layers are unified.
   applyStatusOverlay: (groups: Array<{ guids: string[]; color: string }>) => Promise<void>;
   clearStatusOverlay: () => Promise<void>;
+  // Hides exactly these elements (e.g. elements marked for deletion in the
+  // editor) and shows any that were hidden by an earlier call.
+  setHiddenGuids: (guids: string[]) => Promise<void>;
 }
 
 interface BimViewerProps {
@@ -66,6 +69,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const modelIdRef = useRef<string>('main');
   const highlightedRef = useRef<OBC.ModelIdMap>({});
   const statusOverlayGroupsRef = useRef<OBC.ModelIdMap[]>([]);
+  const componentsRef = useRef<OBC.Components | null>(null);
+  const hiddenRef = useRef<OBC.ModelIdMap>({});
 
   async function clearHighlight() {
     const fragments = fragmentsRef.current;
@@ -157,6 +162,19 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       statusOverlayGroupsRef.current = maps;
     },
     clearStatusOverlay,
+    setHiddenGuids: async (guids) => {
+      const fragments = fragmentsRef.current;
+      const components = componentsRef.current;
+      if (!fragments || !components) return;
+      const hider = components.get(OBC.Hider);
+      if (Object.keys(hiddenRef.current).length > 0) await hider.set(true, hiddenRef.current);
+      hiddenRef.current = {};
+      if (guids.length === 0) return;
+      const modelIdMap = await fragments.guidsToModelIdMap(guids);
+      if (Object.keys(modelIdMap).length === 0) return;
+      await hider.set(false, modelIdMap);
+      hiddenRef.current = modelIdMap;
+    },
   }));
 
   useEffect(() => {
@@ -165,6 +183,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
     let disposed = false;
 
     const components = new OBC.Components();
+    componentsRef.current = components;
     const worlds = components.get(OBC.Worlds);
     const world = worlds.create<OBC.SimpleScene, OBC.OrthoPerspectiveCamera, OBC.SimpleRenderer>();
     world.scene = new OBC.SimpleScene(components);
@@ -332,6 +351,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       container.removeEventListener('click', handlePointerClick);
       world.camera.controls.removeEventListener('update', onCameraControlsUpdate);
       components.dispose();
+      componentsRef.current = null;
+      hiddenRef.current = {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fragmentsUrl]);

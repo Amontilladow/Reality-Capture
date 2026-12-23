@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import type { Readable } from 'stream';
+import { Readable } from 'stream';
 
 @Injectable()
 export class StorageService {
@@ -46,6 +46,17 @@ export class StorageService {
       Bucket: this.bucket,
       Key: key,
       Body: body,
+      ContentType: contentType,
+    }));
+  }
+
+  /** Uploads a file given as ordered pieces, streamed, so it is never joined in memory. */
+  async uploadParts(key: string, parts: Buffer[], size: number, contentType = 'application/octet-stream'): Promise<void> {
+    await this.s3.send(new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      Body: Readable.from(parts),
+      ContentLength: size,
       ContentType: contentType,
     }));
   }

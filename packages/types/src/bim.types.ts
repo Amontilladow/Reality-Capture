@@ -16,6 +16,16 @@ export interface BimModel {
   processingError: string | null;
   elementCount: number | null;
   version?: number;
+  /** The IFC file name: the uploaded name, or "<name> (vN).ifc" for an edited version. */
+  originalFilename?: string | null;
+  /** Edited versions: the version this one was edited from (null for an upload). */
+  parentModelId?: string | null;
+  /** Edited versions: the first upload of the chain. */
+  rootModelId?: string | null;
+  editNote?: string | null;
+  /** What the IFC service applied or skipped (see IfcEditReport). */
+  editReport?: import('./ifc-processing.types').IfcEditReport | null;
+  editedBy?: string | null;
   uploadedBy: string;
   uploadedByName?: string;
   createdAt: string;

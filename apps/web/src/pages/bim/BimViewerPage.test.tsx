@@ -15,11 +15,13 @@ const handle = vi.hoisted(() => ({
   getScreenshotDataUrl: vi.fn(() => 'data:image/png;base64,AAA' as string | null),
   applyStatusOverlay: vi.fn(async () => {}),
   clearStatusOverlay: vi.fn(async () => {}),
+  setHiddenGuids: vi.fn(async () => {}),
 }));
 
 vi.mock('../../lib/api/bim.api', async (orig) => ({
   ...(await orig<typeof import('../../lib/api/bim.api')>()),
   getModelViewerData: vi.fn(), getModelHierarchy: vi.fn(), getElementByGuid: vi.fn(), listBimModels: vi.fn(), getElementStatusMap: vi.fn(),
+  getIfcDownloadUrl: vi.fn(), saveModelEdits: vi.fn(), getModelStatus: vi.fn(),
 }));
 vi.mock('../../lib/api/projects.api', () => ({ getAssignableMembers: vi.fn(async () => []), getHierarchy: vi.fn(async () => []) }));
 vi.mock('../../lib/api/issues.api', () => ({ uploadIssueScreenshot: vi.fn() }));
@@ -44,11 +46,17 @@ vi.mock('../../components/bim-viewer/ElementSearch', () => ({
   ElementSearch: ({ onSelect }: { onSelect: (e: { ifcGuid: string }) => void }) => <button onClick={() => onSelect({ ifcGuid: 'door-guid' })}>Search result</button>,
 }));
 vi.mock('../../components/bim-viewer/PropertyPanel', () => ({
-  PropertyPanel: ({ element, onRaiseIssue }: { element: { ifcName: string } | null; onRaiseIssue: () => void }) => (
+  PropertyPanel: ({ element, onRaiseIssue, editSlot }: { element: { ifcName: string } | null; onRaiseIssue: () => void; editSlot?: React.ReactNode }) => (
     <div>
       Properties: {element?.ifcName ?? 'none'}
       <button onClick={onRaiseIssue}>Raise issue</button>
+      {editSlot}
     </div>
+  ),
+}));
+vi.mock('../../components/bim-viewer/ElementEditor', () => ({
+  ElementEditor: ({ element, onAdd }: { element: { ifcGuid: string }; onAdd: (e: unknown) => void }) => (
+    <button onClick={() => onAdd({ op: 'deleteElement', guid: element.ifcGuid, elementName: 'Basic Wall' })}>Editor: delete</button>
   ),
 }));
 vi.mock('../../components/issues/IssueFormModal', () => ({
@@ -63,6 +71,7 @@ function renderPage(query = '') {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   handle.selectByGuid.mockResolvedValue(true);
   handle.getCameraState.mockReturnValue({ position: { x: 1, y: 2, z: 3 }, target: { x: 0, y: 0, z: 0 } });
   vi.mocked(bim.listBimModels).mockResolvedValue([{ id: 'm1', name: 'YBV-ARC.ifc' }] as never);
@@ -149,5 +158,46 @@ describe('BimViewerPage', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent('Issue on Basic Wall cam 1');
     expect(uploadIssueScreenshot).toHaveBeenCalledWith('p1', 'data:image/png;base64,AAA');
     expect(await screen.findByText(/shot shots\/1.png/)).toBeInTheDocument();
+  });
+
+  it('edit mode: marks an element for deletion, hides it in the 3D view and saves a new version', async () => {
+    vi.mocked(bim.saveModelEdits).mockResolvedValue({ id: 'm2', name: 'YBV-ARC (v2)', status: 'pending' } as never);
+    vi.mocked(bim.getModelStatus).mockResolvedValue({ id: 'm2', status: 'processing', processingStage: 'applying_edits', processingProgress: 5 } as never);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Model loaded' }));
+    await user.click(screen.getByRole('button', { name: 'Edit model' }));
+    await user.click(screen.getByRole('button', { name: 'Pick wall' }));
+    await user.click(await screen.findByRole('button', { name: 'Editor: delete' }));
+    expect(await screen.findByText('1 unsaved change')).toBeInTheDocument();
+    await waitFor(() => expect(handle.setHiddenGuids).toHaveBeenLastCalledWith(['wall-guid']));
+    expect(JSON.parse(localStorage.getItem('m4os.bim-edits.m1')!)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await user.type(screen.getByPlaceholderText(/For example/), 'Removed temporary wall');
+    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await waitFor(() => expect(bim.saveModelEdits).toHaveBeenCalledWith('p1', 'm1', [{ op: 'deleteElement', guid: 'wall-guid' }], 'Removed temporary wall'));
+    expect(await screen.findByText(/writing the new IFC file/)).toBeInTheDocument();
+    expect(localStorage.getItem('m4os.bim-edits.m1')).toBeNull();
+  });
+
+  it('downloads the IFC file of the open version', async () => {
+    vi.mocked(bim.getIfcDownloadUrl).mockResolvedValue({ url: 'https://r2/m1.ifc', filename: 'YBV-ARC.ifc' });
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign }, writable: true });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Download IFC' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://r2/m1.ifc'));
+  });
+
+  it('lists every version of the model and opens another one', async () => {
+    vi.mocked(bim.listBimModels).mockResolvedValue([
+      { id: 'm1', name: 'YBV-ARC', version: 1, status: 'ready' },
+      { id: 'm2', name: 'YBV-ARC (v2)', version: 2, parentModelId: 'm1', rootModelId: 'm1', status: 'ready', editNote: 'Fire ratings' },
+      { id: 'x', name: 'Other', version: 1, status: 'ready' },
+    ] as never);
+    renderPage();
+    const picker = await screen.findByRole('combobox', { name: 'Version' });
+    expect(picker).toHaveTextContent('v1 (uploaded)');
   });
 });

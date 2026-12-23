@@ -118,3 +118,65 @@ export interface IfcElementInput {
   bbox?: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number };
   properties: Record<string, unknown>;
 }
+
+// ── IFC editing (new version from an edit set) ──────────────────────────────
+// Edits are applied by apps/ifc-service to the parent model's ORIGINAL IFC
+// file as a text-level patch: every line the edit set doesn't touch is
+// copied byte-for-byte, so nothing the user didn't change is re-encoded or
+// lost. The result is written as a NEW bim_models row (a new version); the
+// parent file is never overwritten. The new version is then parsed by the
+// normal parse-ifc job.
+export const IFC_EDIT_JOB_NAME = 'edit-ifc';
+
+/** Element attributes that can be edited directly on an IfcObject. */
+export type IfcEditableAttribute = 'Name' | 'Description' | 'ObjectType' | 'Tag';
+
+/** How a new or changed property value is written to IFC. 'auto' keeps the existing value's IFC type. */
+export type IfcEditValueType = 'auto' | 'text' | 'real' | 'integer' | 'boolean';
+
+export type IfcEditOperation =
+  | { op: 'setAttribute'; guid: string; attribute: IfcEditableAttribute; value: string | null }
+  /**
+   * Change or add a single-value property. `key` is the flattened
+   * "Pset.Property" key the viewer shows (resolved against the file); for a
+   * brand-new property send `pset` + `name` instead.
+   */
+  | { op: 'setProperty'; guid: string; key?: string; pset?: string; name?: string; value: string | number | boolean | null; valueType?: IfcEditValueType }
+  | { op: 'deleteProperty'; guid: string; key?: string; pset?: string; name?: string }
+  | { op: 'deleteElement'; guid: string }
+  /** Move by a delta in metres along the model's own X (east), Y (north), Z (up) axes. */
+  | { op: 'move'; guid: string; dx: number; dy: number; dz: number }
+  /** Reassign the element to another type object (IfcRelDefinesByType). The element's own shape is unchanged. */
+  | { op: 'setType'; guid: string; typeGuid: string };
+
+export interface IfcEditJobData {
+  /** The NEW model version row that receives the edited file. */
+  modelId: string;
+  parentModelId: string;
+  companyId: string;
+  projectId: string;
+  sourceStorageKey: string;
+  targetStorageKey: string;
+  edits: IfcEditOperation[];
+}
+
+export interface IfcEditOutcome {
+  index: number;
+  op: IfcEditOperation['op'];
+  guid: string;
+  applied: boolean;
+  /** Plain-language note: what was changed, or why it was skipped. */
+  message: string;
+}
+
+export interface IfcEditReport {
+  applied: number;
+  skipped: number;
+  outcomes: IfcEditOutcome[];
+  sourceSizeBytes: number;
+  outputSizeBytes: number;
+  entitiesChanged: number;
+  entitiesAdded: number;
+  entitiesRemoved: number;
+  durationMs: number;
+}

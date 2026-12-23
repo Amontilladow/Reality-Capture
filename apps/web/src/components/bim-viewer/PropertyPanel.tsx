@@ -45,11 +45,14 @@ export function PropertyPanel({
   loading,
   projectId,
   onRaiseIssue,
+  editSlot,
 }: {
   element: BimElementDetail | null;
   loading: boolean;
   projectId: string;
   onRaiseIssue: () => void;
+  /** Edit mode: shown in place of the read-only Element and Properties sections. */
+  editSlot?: React.ReactNode;
 }) {
   const queryClient = useQueryClient();
   const [pickingPin, setPickingPin] = useState(false);
@@ -162,12 +165,13 @@ export function PropertyPanel({
     }
   }
   const propertyEntries = Object.entries((rawProperties && typeof rawProperties === 'object' ? rawProperties : {}) as Record<string, unknown>)
-    .filter(([, v]) => v !== null && v !== undefined);
+    // __type / __typePsets are bookkeeping keys for the editor, not IFC properties.
+    .filter(([k, v]) => v !== null && v !== undefined && !k.startsWith('__'));
 
   return (
     <div className="overflow-y-auto p-4">
       <div className="space-y-2 pb-4">
-        <button onClick={onRaiseIssue} className="btn-primary w-full text-sm">
+        <button onClick={onRaiseIssue} className={`${editSlot ? 'btn-secondary' : 'btn-primary'} w-full text-sm`}>
           + Raise an issue here
         </button>
 
@@ -272,6 +276,7 @@ export function PropertyPanel({
         )}
       </div>
 
+      {editSlot ? <div className="border-b border-base-600 py-4">{editSlot}</div> : (
       <Section title="Element">
         <KeyValueRow label="Name" value={element.ifcName ?? '—'} />
         <KeyValueRow label="Type" value={element.ifcType.replace('IFC', '')} />
@@ -280,6 +285,7 @@ export function PropertyPanel({
           <KeyValueRow label="Location" value={`${element.spatialNodeName} (${element.spatialNodeType?.replace('IFC', '')})`} />
         )}
       </Section>
+      )}
 
       <Section title="Construction status">
         {statusDraft === null ? (
@@ -416,7 +422,7 @@ export function PropertyPanel({
         )}
       </Section>
 
-      {propertyEntries.length > 0 && (
+      {!editSlot && propertyEntries.length > 0 && (
         <Section title="Properties">
           {propertyEntries.map(([key, value]) => (
             <KeyValueRow key={key} label={key} value={String(value)} />

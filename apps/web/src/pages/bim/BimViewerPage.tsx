@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
+import { Listbox } from '../../components/ui/Listbox';
 import { useQuery } from '@tanstack/react-query';
 import { BimViewer, type BimViewerHandle } from '../../components/bim-viewer/BimViewer';
 import { SpatialTree } from '../../components/bim-viewer/SpatialTree';
@@ -8,7 +9,12 @@ import { PropertyPanel } from '../../components/bim-viewer/PropertyPanel';
 import { ProgressPanel } from '../../components/bim-viewer/ProgressPanel';
 import { ElementSearch } from '../../components/bim-viewer/ElementSearch';
 import { IssueFormModal } from '../../components/issues/IssueFormModal';
-import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getElementStatusMap, CONSTRUCTION_STATUS_COLORS, type BimElementDetail } from '../../lib/api/bim.api';
+import { getModelViewerData, getModelHierarchy, getElementByGuid, listBimModels, getElementStatusMap, getIfcDownloadUrl, CONSTRUCTION_STATUS_COLORS, type BimElementDetail } from '../../lib/api/bim.api';
+import { ElementEditor } from '../../components/bim-viewer/ElementEditor';
+import { PendingChangesBar } from '../../components/bim-viewer/PendingChangesBar';
+import { useModelEdits } from '../../components/bim-viewer/model-edits';
+import { apiErrorMessage } from '../../lib/api/client';
+import { alertDialog } from '../../store/confirm.store';
 import { getAssignableMembers, getHierarchy } from '../../lib/api/projects.api';
 import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import type { CameraVector } from '../../components/bim-viewer/BimViewer';
@@ -19,6 +25,7 @@ import { projectKeys } from '../../lib/query-keys';
 export default function BimViewerPage() {
   const { projectId, modelId } = useParams<{ projectId: string; modelId: string }>();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const jumpToGuid = searchParams.get('guid');
   const viewerRef = useRef<BimViewerHandle>(null);
   const [selectedGuid, setSelectedGuid] = useState<string | null>(null);
@@ -29,6 +36,12 @@ export default function BimViewerPage() {
   const [modelReady, setModelReady] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<'tree' | 'list' | 'progress'>('tree');
   const [showStatusOverlay, setShowStatusOverlay] = useState(false);
+  // Phone layout: the side panels open as sheets over the 3D view.
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const modelEdits = useModelEdits(modelId);
+  const [editMode, setEditMode] = useState(() => modelEdits.edits.length > 0);
+  const [downloading, setDownloading] = useState(false);
   const [capturedView, setCapturedView] = useState<{
     modelId: string;
     cameraPosition: CameraVector;
@@ -41,7 +54,13 @@ export default function BimViewerPage() {
     queryFn: () => listBimModels(projectId!),
     enabled: Boolean(projectId),
   });
-  const modelName = modelsQuery.data?.find((m) => m.id === modelId)?.name;
+  const currentModel = modelsQuery.data?.find((m) => m.id === modelId);
+  const modelName = currentModel?.name;
+  // Every version of this model (the upload and the versions saved from it).
+  const rootId = currentModel?.rootModelId ?? currentModel?.id;
+  const versions = (modelsQuery.data ?? [])
+    .filter((m) => rootId && (m.id === rootId || m.rootModelId === rootId))
+    .sort((a, b) => (b.version ?? 1) - (a.version ?? 1));
   useDocumentTitle(modelName ? `BIM Viewer: ${modelName}` : undefined);
 
   const viewerDataQuery = useQuery({
@@ -83,6 +102,12 @@ export default function BimViewerPage() {
     }));
     viewerRef.current?.applyStatusOverlay(groups);
   }, [modelReady, showStatusOverlay, statusMapQuery.data]);
+
+  const deletedGuids = modelEdits.edits.filter((e) => e.op === 'deleteElement').map((e) => e.guid).join(',');
+  useEffect(() => {
+    if (!modelReady) return;
+    viewerRef.current?.setHiddenGuids(editMode && deletedGuids ? deletedGuids.split(',') : []);
+  }, [modelReady, editMode, deletedGuids]);
 
   const elementQuery = useQuery({
     queryKey: ['bim-element-by-guid', projectId, modelId, selectedGuid],
@@ -181,30 +206,70 @@ export default function BimViewerPage() {
     setSelectedNodeId(null);
   }
 
+  async function handleDownloadIfc() {
+    if (!projectId || !modelId) return;
+    setDownloading(true);
+    try {
+      const { url } = await getIfcDownloadUrl(projectId, modelId);
+      window.location.assign(url);
+    } catch (err) {
+      void alertDialog(apiErrorMessage(err), "Couldn't download the IFC file");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  function handleSelectFromChangeList(guid: string) {
+    setSelectedNodeId(null);
+    setSelectedGuid(guid);
+    setDetailsOpen(true);
+    viewerRef.current?.selectByGuid(guid);
+  }
+
   function handleSelectFromTree(node: { id: string; ifcGuid: string; name: string | null }) {
     setSelectedNodeId(node.id);
     setSelectedGuid(node.ifcGuid);
+    setTreeOpen(false);
+    setDetailsOpen(true);
   }
 
   function handleSelectFromSearch(element: BimElementDetail) {
     setSelectedNodeId(null);
     setSelectedGuid(element.ifcGuid);
+    setTreeOpen(false);
     viewerRef.current?.selectByGuid(element.ifcGuid);
   }
 
   if (!projectId || !modelId) return null;
 
+  const ready = viewerDataQuery.data?.status === 'ready' && Boolean(viewerDataQuery.data.fragmentsUrl);
+  const selectedLabel = elementQuery.data ? (elementQuery.data.ifcName ?? elementQuery.data.ifcType.replace('IFC', '')) : null;
+
   return (
-    <div className="flex h-screen flex-col">
-      <div className="flex items-center justify-between border-b border-base-600 bg-base-950 px-4 py-2 text-ink-100">
-        <div className="flex items-center gap-4">
-          <Link to={`/projects/${projectId}/bim`} className="text-sm text-ink-500 hover:text-ink-100">
-            Back to models
-          </Link>
-          <h1 className="font-medium text-base">{modelName ?? 'Model'}</h1>
+    <div className="flex h-[100dvh] flex-col">
+      <div className="shrink-0 border-b border-base-600 bg-base-950 px-2 py-2 text-ink-100 sm:px-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            <Link to={`/projects/${projectId}/bim`} className="shrink-0 text-sm text-ink-500 hover:text-ink-100">
+              Back to models
+            </Link>
+            <h1 className="min-w-0 break-words font-medium text-base">{modelName ?? 'Model'}</h1>
+            {versions.length > 1 && (
+              <Listbox
+                id="bim-version" aria-label="Version" className="field-input !py-0 text-xs"
+                value={modelId}
+                onChange={(e) => { if (e.target.value !== modelId) navigate(`/projects/${projectId}/bim/${e.target.value}`); }}
+              >
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id}>{`v${v.version ?? 1}${v.parentModelId ? '' : ' (uploaded)'}${v.status !== 'ready' ? ` · ${v.status}` : ''}`}</option>
+                ))}
+              </Listbox>
+            )}
+          </div>
+          <ThemeToggle />
         </div>
-        {viewerDataQuery.data?.status === 'ready' && viewerDataQuery.data.fragmentsUrl && (
-          <div className="flex items-center gap-4">
+        {ready && (
+          <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-2 sm:gap-4 [&>*]:shrink-0">
             <ElementSearch projectId={projectId} modelId={modelId} onSelect={handleSelectFromSearch} />
             <button
               className={showStatusOverlay ? 'btn-primary' : 'btn-secondary'} onClick={() => setShowStatusOverlay((v) => !v)} title="Colour-code every element by construction status"
@@ -214,13 +279,33 @@ export default function BimViewerPage() {
             <button className="btn-secondary" onClick={() => viewerRef.current?.fitToModel()}>
               Fit to model
             </button>
+            <button
+              className={editMode ? 'btn-secondary !border-warn !text-warn' : 'btn-secondary'}
+              aria-pressed={editMode}
+              onClick={() => { setEditMode((v) => !v); if (!editMode) setDetailsOpen(true); }}
+              title="Edit element data, delete, move or change type; saved as a new version"
+            >
+              {editMode ? 'Stop editing' : 'Edit model'}
+            </button>
+            <button className="btn-secondary" onClick={handleDownloadIfc} disabled={downloading} title="Download this version's IFC file">
+              {downloading ? 'Preparing…' : 'Download IFC'}
+            </button>
           </div>
         )}
-        <ThemeToggle />
+        {currentModel?.parentModelId && currentModel.editNote && (
+          <p className="mt-2 break-words text-xs text-ink-500">Version note: {currentModel.editNote}</p>
+        )}
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
-        <aside className="flex w-72 shrink-0 flex-col overflow-hidden border-r border-base-600 bg-base-950 text-ink-100">
+      <div className="relative flex flex-1 overflow-hidden">
+        <aside
+          className={`${treeOpen ? 'fixed inset-x-0 bottom-0 z-40 flex h-[75dvh] rounded-t-card shadow-xl' : 'hidden'} flex-col overflow-hidden border-r border-base-600 bg-base-950 text-ink-100 md:static md:z-auto md:flex md:h-auto md:w-72 md:shrink-0 md:rounded-none md:shadow-none`}
+          aria-label="Model tree"
+        >
+          <div className="flex items-center justify-between border-b border-base-600 px-4 py-2 md:hidden">
+            <span className="text-sm font-semibold">Model</span>
+            <button type="button" className="text-sm text-ink-500" onClick={() => setTreeOpen(false)}>Close</button>
+          </div>
           <div className="flex shrink-0 border-b border-base-600 text-xs font-medium">
             <button
               type="button"
@@ -261,7 +346,7 @@ export default function BimViewerPage() {
                 projectId={projectId}
                 modelId={modelId}
                 selectedGuid={selectedGuid}
-                onSelect={handleSelectFromSearch}
+                onSelect={(el) => { handleSelectFromSearch(el); setDetailsOpen(true); }}
               />
             ) : (
               <ProgressPanel projectId={projectId} />
@@ -269,36 +354,76 @@ export default function BimViewerPage() {
           </div>
         </aside>
 
-        <main className="relative flex-1 bg-base-900">
+        <main className="relative min-w-0 flex-1 bg-base-900">
           {viewerDataQuery.isLoading && (
             <div className="flex h-full items-center justify-center text-sm text-ink-500">Loading…</div>
           )}
           {viewerDataQuery.data && viewerDataQuery.data.status !== 'ready' && (
-            <div className="flex h-full items-center justify-center text-sm text-ink-500">
+            <div className="flex h-full items-center justify-center p-4 text-center text-sm text-ink-500">
               Model is still {viewerDataQuery.data.status}. Come back once processing finishes.
             </div>
           )}
           {viewerDataQuery.data?.status === 'ready' && !viewerDataQuery.data.fragmentsUrl && (
-            <div className="flex h-full items-center justify-center text-sm text-danger">
+            <div className="flex h-full items-center justify-center p-4 text-center text-sm text-danger">
               {viewerDataQuery.data.processingError ?? 'No viewer geometry is available for this model.'}
             </div>
           )}
-          {viewerDataQuery.data?.status === 'ready' && viewerDataQuery.data.fragmentsUrl && (
+          {ready && (
             <BimViewer
               ref={viewerRef}
-              fragmentsUrl={viewerDataQuery.data.fragmentsUrl}
+              fragmentsUrl={viewerDataQuery.data!.fragmentsUrl!}
               onSelect={handleSelectFromViewer}
               onModelReady={() => setModelReady(true)}
             />
           )}
+
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 space-y-2 p-2 sm:p-4">
+            {editMode && modelName && (
+              <PendingChangesBar
+                projectId={projectId}
+                modelId={modelId}
+                modelName={modelName}
+                edits={modelEdits.edits}
+                onRemoveAt={modelEdits.removeAt}
+                onClear={modelEdits.clear}
+                onSelectGuid={handleSelectFromChangeList}
+              />
+            )}
+            <div className="pointer-events-auto flex items-center justify-between gap-2 md:hidden">
+              <button type="button" className="btn-secondary text-sm" onClick={() => { setTreeOpen(true); setDetailsOpen(false); }}>
+                Model tree
+              </button>
+              <button type="button" className="btn-secondary min-w-0 truncate text-sm" onClick={() => { setDetailsOpen(true); setTreeOpen(false); }}>
+                {selectedLabel ? `Details: ${selectedLabel}` : 'Details'}
+              </button>
+            </div>
+          </div>
         </main>
 
-        <aside className="w-80 shrink-0 overflow-y-auto border-l border-base-600 bg-base-950 text-ink-100">
+        <aside
+          className={`${detailsOpen ? 'fixed inset-x-0 bottom-0 z-40 block h-[80dvh] rounded-t-card shadow-xl' : 'hidden'} overflow-y-auto border-l border-base-600 bg-base-950 text-ink-100 md:static md:z-auto md:block md:h-auto md:w-80 md:shrink-0 md:rounded-none md:shadow-none ${editMode ? 'lg:w-96' : ''}`}
+          aria-label="Element details"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-base-600 bg-base-950 px-4 py-2 md:hidden">
+            <span className="min-w-0 truncate text-sm font-semibold">{selectedLabel ?? 'Details'}</span>
+            <button type="button" className="text-sm text-ink-500" onClick={() => setDetailsOpen(false)}>Close</button>
+          </div>
           <PropertyPanel
             element={elementQuery.data ?? null}
             loading={elementQuery.isFetching}
             projectId={projectId}
             onRaiseIssue={handleRaiseIssue}
+            editSlot={editMode && elementQuery.data ? (
+              <ElementEditor
+                key={elementQuery.data.id}
+                element={elementQuery.data}
+                projectId={projectId}
+                modelId={modelId}
+                edits={modelEdits.edits}
+                onAdd={modelEdits.add}
+                onRemoveWhere={modelEdits.removeWhere}
+              />
+            ) : undefined}
           />
         </aside>
       </div>

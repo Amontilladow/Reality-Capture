@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { BimService } from './bim.service';
 import { GetModelUploadUrlDto } from './dto/get-model-upload-url.dto';
@@ -6,6 +6,7 @@ import { RegisterBimModelDto } from './dto/register-bim-model.dto';
 import { UpdateElementStatusDto } from './dto/update-element-status.dto';
 import { LinkCaptureToElementDto } from './dto/link-capture-to-element.dto';
 import { CreatePinForElementDto } from './dto/create-pin-for-element.dto';
+import { SaveModelEditsDto } from './dto/save-model-edits.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator';
@@ -77,6 +78,25 @@ export class BimController {
   @ApiOperation({ summary: 'Get a presigned Fragments URL + status for opening the model in the viewer' })
   async getModelViewerData(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string) {
     return ok(await this.svc.getModelViewerData(u.companyId, pid, modelId));
+  }
+
+  @Post('models/:modelId/edits')
+  @RequireCategoryAction('bim', 'edit', 'manage_project_records')
+  @ApiOperation({ summary: 'Save viewer edits (properties, attributes, delete, move, type) as a NEW model version; the original IFC is never overwritten' })
+  async saveEdits(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string, @Body() dto: SaveModelEditsDto) {
+    return ok(await this.svc.saveEditsAsNewVersion(u.companyId, pid, modelId, u.id, dto.edits, dto.note));
+  }
+
+  @Get('models/:modelId/ifc-download-url')
+  @ApiOperation({ summary: 'Short-lived download link for the model\'s IFC file' })
+  async getIfcDownloadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string) {
+    return ok(await this.svc.getIfcDownloadUrl(u.companyId, pid, modelId));
+  }
+
+  @Get('models/:modelId/types')
+  @ApiOperation({ summary: 'Type objects used in this model (optionally for one IFC class), for the editor\'s change-type list' })
+  async getModelTypes(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string, @Query('ifcType') ifcType?: string) {
+    return ok(await this.svc.getModelTypes(u.companyId, pid, modelId, ifcType));
   }
 
   @Get('models/:modelId/provenance')

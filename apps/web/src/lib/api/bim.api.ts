@@ -1,5 +1,5 @@
 import { apiGet, apiGetWithMeta, apiPatch, apiPost, apiDelete } from './client';
-import type { BimModel, BimModelProgress } from '@engineeringos/types';
+import type { BimModel, BimModelProgress, IfcEditOperation } from '@engineeringos/types';
 import { asPercent, DEFAULT_CONTENT_TYPE, presignedUpload } from './storage-upload';
 
 export type { BimModel, BimModelProgress };
@@ -237,4 +237,25 @@ export function createPinForElement(projectId: string, elementId: string, name: 
     `/projects/${projectId}/bim/elements/${elementId}/pins`,
     { name },
   );
+}
+
+// ── Editing (saved as a new model version) ──────────────────────────────────
+export type { IfcEditOperation, IfcEditReport, IfcEditOutcome } from '@engineeringos/types';
+
+export function saveModelEdits(projectId: string, modelId: string, edits: IfcEditOperation[], note?: string) {
+  return apiPost<BimModel>(`/projects/${projectId}/bim/models/${modelId}/edits`, { edits, note });
+}
+
+export function getIfcDownloadUrl(projectId: string, modelId: string) {
+  return apiGet<{ url: string; filename: string }>(`/projects/${projectId}/bim/models/${modelId}/ifc-download-url`);
+}
+
+export interface BimTypeOption {
+  guid: string;
+  name: string | null;
+  elementCount: number;
+}
+
+export function getModelTypes(projectId: string, modelId: string, ifcType?: string) {
+  return apiGet<BimTypeOption[]>(`/projects/${projectId}/bim/models/${modelId}/types`, { params: ifcType ? { ifcType } : undefined });
 }

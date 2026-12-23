@@ -6,6 +6,7 @@ import { IfcParserService } from './ifc-parser.service';
 import { IfcFragmentsService } from './ifc-fragments.service';
 import { IfcRepositoryService } from './ifc-repository.service';
 import { IfcReportService } from './ifc-report.service';
+import { IfcEditProcessor } from './ifc-edit.processor';
 
 @Module({
   imports: [
@@ -25,6 +26,6 @@ import { IfcReportService } from './ifc-report.service';
       },
     }),
   ],
-  providers: [IfcProcessingProcessor, IfcParserService, IfcFragmentsService, IfcRepositoryService, IfcReportService],
+  providers: [IfcProcessingProcessor, IfcEditProcessor, IfcParserService, IfcFragmentsService, IfcRepositoryService, IfcReportService],
 })
 export class IfcProcessingModule {}
