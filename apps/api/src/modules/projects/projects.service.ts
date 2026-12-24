@@ -1,4 +1,5 @@
 import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { Row } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { StorageService } from '../storage/storage.service';
@@ -69,7 +70,7 @@ export class ProjectsService {
       LIMIT ${perPage} OFFSET ${offset}
     `);
 
-    return this.db.paginate(await this.withCoverUrls(rows as unknown as CoverRow[]), page, perPage);
+    return this.db.paginate(await this.withCoverUrls(rows as unknown as (Row & CoverRow)[]), page, perPage);
   }
 
   // projects.cover_image_url (from migration 001, unused until 24 Dec 2026) holds the cover photo's STORAGE KEY, like
@@ -715,4 +716,4 @@ export class ProjectsService {
   }
 }
 
-interface CoverRow { coverImageUrl?: string | null }
+export interface CoverRow { coverImageUrl?: string | null }
