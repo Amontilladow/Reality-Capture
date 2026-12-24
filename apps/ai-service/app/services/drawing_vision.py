@@ -36,6 +36,18 @@ RASTERIZE_DPI = 300
 # (rendered on their own, see region_crop_margins_pt) do not depend on sheet size.
 MAX_GRID_DETECTION_LONG_SIDE_PX = 2200
 
+# Memory and time bound for the per-region OCR crops. A title block at 300 DPI is a few
+# megapixels (an A1 corner block is 3 to 7 MP; above 6 MP it is read at a little under
+# 300 DPI). A candidate much larger than that is never the title block, but rendering and
+# OCR-ing it at full resolution meant a half-A0-sized bitmap plus Tesseract's own working
+# copy. Larger crops are rendered at a lower resolution instead.
+MAX_OCR_CROP_PIXELS = 6_000_000
+
+# A line-dense sheet can produce well over a hundred grid candidates, and OCR-ing every
+# one took minutes, far past apps/api's request timeout. Candidates come ranked best
+# first, so only the first few are OCR'd; later ones are still returned, without runs.
+MAX_OCR_REGIONS = 12
+
 # Smaller blobs are noise (stray lines, ticks, hatching), not a title block. In inches so
 # the limit holds at any detection resolution; deliberately generous, since apps/api's
 # drawing-number check filters false candidates.
@@ -251,6 +263,47 @@ def native_text_runs_in_region(
 
 def render_page_to_grayscale(pil_image: Image.Image) -> np.ndarray:
     return np.asarray(pil_image.convert('L'), dtype=np.uint8)
+
+
+def bitmap_to_grayscale(bitmap) -> np.ndarray:
+    """A pypdfium2 bitmap as one owned grayscale array, then the bitmap is closed.
+
+    Pages are rendered in colour and converted here on purpose: pdfium's own grayscale
+    mode decodes an embedded scan at full resolution in an extra working buffer
+    (measured: 207 MB versus 82 MB for one 12000-pixel scanned page), and going through
+    PIL made two more full-size copies."""
+    try:
+        pixels = bitmap.to_numpy()
+        channels = pixels.shape[2] if pixels.ndim == 3 else 1
+        if channels == 1:
+            return np.array(pixels.reshape(pixels.shape[0], pixels.shape[1]), dtype=np.uint8, copy=True)
+        code = cv2.COLOR_BGR2GRAY if channels == 3 else cv2.COLOR_BGRA2GRAY
+        return np.asarray(cv2.cvtColor(np.ascontiguousarray(pixels), code), dtype=np.uint8)
+    finally:
+        bitmap.close()
+
+
+def crop_render_scale(region: GridRegion, official_scale: float) -> float:
+    """Pixels per point for one region's OCR crop: official_scale, lowered so the crop
+    stays within MAX_OCR_CROP_PIXELS. Only ever scales down."""
+    pixels = max(1, region.width * region.height)
+    if pixels <= MAX_OCR_CROP_PIXELS:
+        return official_scale
+    return official_scale * (MAX_OCR_CROP_PIXELS / pixels) ** 0.5
+
+
+def rescale_runs(runs: list[TextRun], ratio: float, offset_left: int, offset_top: int) -> list[TextRun]:
+    """Runs OCR'd from a crop rendered below official_scale, mapped back into official
+    page pixels: scaled by `ratio` (official / crop scale), then offset."""
+    return [
+        TextRun(
+            text=run.text,
+            left=offset_left + round(run.left * ratio), top=offset_top + round(run.top * ratio),
+            width=round(run.width * ratio), height=round(run.height * ratio),
+            conf=run.conf, method=run.method,
+        )
+        for run in runs
+    ]
 
 
 def region_crop_margins_pt(

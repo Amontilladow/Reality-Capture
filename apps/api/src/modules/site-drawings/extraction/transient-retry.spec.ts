@@ -13,6 +13,8 @@ describe('isTransientAiError', () => {
     [httpError(503)],
     [httpError(502)],
     [Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })],
+    [Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_SOCKET', message: 'other side closed' } })],
+    [new Error('other side closed')],
     [Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })],
     [new Error('timeout of 60000ms exceeded')],
   ])('retries a connection-type failure: %s', (err) => expect(isTransientAiError(err)).toBe(true));
