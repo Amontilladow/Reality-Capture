@@ -330,35 +330,33 @@ d('Drawing identity and revision management (real database)', () => {
       expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
       expect(out.url).not.toContain('/derived/');
     });
-    it('the current revision DOWNLOADS as a stamped copy (never superseded-watermarked)', async () => {
+    it('the current revision DOWNLOADS as a stamped copy (EDAR: the AMBER pending-review copy until M4 Engineering releases it)', async () => {
       const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
       const before = await mkPdf('REV 01 CONTENT');
       objects.set(cur.storageKey, before); // the ingest fixture stored no real bytes for this one
       const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
-      expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
+      expect(out).toMatchObject({ isSuperseded: false, edarStamp: 'pending' });
       expect(out.url).toContain('/derived/');
-      expect(out.url).toContain('download-');
-      const copyKey = [...objects.keys()].find((k) => k.includes('/derived/') && k.includes('download-'))!;
+      expect(out.url).toContain('edar-');
+      const copyKey = [...objects.keys()].find((k) => k.includes('/derived/') && k.includes('edar-'))!;
       const copy = await PDFDocument.load(objects.get(copyKey)!);
       expect(textOf(copy, 0)).toContain('REV 01 CONTENT'); // the drawing's own content is still there
-      expect(textOf(copy, 0)).toContain('UNDER REVIEW'); // plus the status stamp
+      expect(textOf(copy, 0)).toContain('NOT RELEASED FOR CONSTRUCTION'); // plus the EDAR stamp
       expect(textOf(copy, 0)).toMatch(/UPLOADED \d{2} [A-Z]{3} \d{4}/);
       expect(objects.get(cur.storageKey)!.equals(before)).toBe(true); // original untouched
     });
-    it('the Construction Team downloads approved copies only, stamped; viewing stays open (Moe, 24 Dec 2026)', async () => {
+    it('the Construction Team downloads released copies only; viewing stays open (Moe, 24 Dec 2026)', async () => {
       const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
       objects.set(cur.storageKey, await mkPdf('REV 01 CONTENT'));
       // Under review: refused for the Construction Team, still viewable, still downloadable by a Technical Manager.
       await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'construction_manager')).rejects.toMatchObject({ status: 403 });
       await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view', 'construction_manager')).resolves.toMatchObject({ isSuperseded: false });
       await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'technical_manager')).resolves.toMatchObject({ isSuperseded: false });
-      // Code A: allowed, and the copy carries the approval stamp.
+      // Code A alone no longer makes it downloadable (EDAR, Moe 24 Dec 2026): only an M4 Engineering release does
+      // (covered end to end in edar/edar.db.spec.ts).
       await sql`UPDATE site_drawing_revisions SET workflow_status = 'APPROVED' WHERE id = ${rev01}`;
       try {
-        const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'project_engineer');
-        expect(out.url).toContain('download-');
-        const copyKey = [...objects.keys()].find((k) => k.includes('/derived/') && k.includes('download-') && k.includes('approved'))!;
-        expect(textOf(await PDFDocument.load(objects.get(copyKey)!), 0)).toContain('APPROVED');
+        await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'project_engineer')).rejects.toMatchObject({ status: 403 });
       } finally {
         await sql`UPDATE site_drawing_revisions SET workflow_status = 'UNDER_REVIEW' WHERE id = ${rev01}`;
       }

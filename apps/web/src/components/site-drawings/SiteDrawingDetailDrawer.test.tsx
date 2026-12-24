@@ -89,15 +89,23 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
       renderIt();
       expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
     });
-    // Moe, 24 Dec 2026: the Construction Team downloads approved copies only, with the stamp.
-    it.each(['construction_manager', 'project_engineer'])('is offered to %s only on an approved copy', async (role) => {
+    // EDAR (Moe, 24 Dec 2026): the Construction Team downloads only drawings M4 Engineering has released. A consultant
+    // Code A alone is not enough.
+    it.each(['construction_manager', 'project_engineer'])('is offered to %s only once M4 Engineering released it', async (role) => {
       asRole(role);
       renderIt(); // current revision is Under review
       await screen.findByRole('button', { name: 'Revision history' });
       expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
-      expect(screen.getByText(/Only approved copies \(Code A or B\) can be downloaded/)).toBeInTheDocument();
+      expect(screen.getByText(/has not been released for construction by M4 Engineering/)).toBeInTheDocument();
       cleanup();
-      const approved = { ...rev01, workflowStatus: 'APPROVED' };
+      const codeAOnly = { ...rev01, workflowStatus: 'APPROVED', m4ReleaseStatus: 'PENDING_REVIEW' };
+      api.getSiteDrawing.mockResolvedValue({ id: 'd1', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', sourceProvider: 'aconex', currentRevisionId: 'r1', currentRevision: codeAOnly });
+      api.listSiteDrawingRevisions.mockResolvedValue([codeAOnly, rev00]);
+      renderIt();
+      await screen.findByRole('button', { name: 'Revision history' });
+      expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
+      cleanup();
+      const approved = { ...rev01, workflowStatus: 'APPROVED', m4ReleaseStatus: 'RELEASED' };
       api.getSiteDrawing.mockResolvedValue({ id: 'd1', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', sourceProvider: 'aconex', currentRevisionId: 'r1', currentRevision: approved });
       api.listSiteDrawingRevisions.mockResolvedValue([approved, rev00]);
       renderIt();
@@ -109,6 +117,23 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
       await screen.findByRole('button', { name: 'Revision history' });
       expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
     });
+  });
+
+  // EDAR: a Site Drawing shows its M4 Engineering status apart from the consultant status, offers the Engineering review
+  // tab, and does not draw a second stamp over a copy the server already stamped.
+  it('shows the M4 Engineering banner and review tab, and skips the on-screen stamp on a server-stamped copy', async () => {
+    useAuthStore.setState({ user: { id: 'u1', companyId: 'c', companyRole: 'construction_manager' } as never });
+    const pending = { ...rev01, workflowStatus: 'APPROVED', m4ReleaseStatus: 'PENDING_REVIEW' };
+    api.getSiteDrawing.mockResolvedValue({ id: 'd1', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', sourceProvider: 'aconex', currentRevisionId: 'r1', currentRevision: pending, documentCategory: 'SITE_DRAWING' });
+    api.listSiteDrawingRevisions.mockResolvedValue([pending, rev00]);
+    api.getSiteDrawingDownloadUrl.mockResolvedValue({ url: 'https://signed.test/derived/edar-pending.pdf', expiresInSeconds: 300, workflowStatus: 'APPROVED', isSuperseded: false, watermarked: true, edarStamp: 'pending' });
+    renderIt();
+    const banner = await screen.findByTestId('edar-banner');
+    expect(banner).toHaveTextContent(/Not released for construction/);
+    expect(screen.getByText('Consultant status')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Engineering review' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open PDF' }));
+    expect(await screen.findByTestId('pdf-viewer')).toHaveTextContent('edar-pending.pdf');
   });
 
   // Projects Documents Hub, Phase 3: a document shows its category and contractor, and is never "for construction".

@@ -30,7 +30,9 @@ import {
 import { useAuthStore } from '../../store/auth.store';
 import { FileViewerModal, type FileViewerSource } from '../file-viewer/FileViewerModal';
 import { isPdfName } from '../../lib/document-upload';
-import { canDownloadDrawingPdfByRole, drawingDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, documentDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf, isEdarGoverned } from '@engineeringos/types';
+import { EngineeringReviewPanel } from './edar/EngineeringReviewPanel';
+import { M4ReleaseBadge, edarOverlay } from './edar/edarDisplay';
 
 // Status controls are shown to any signed-in viewer; there's no
 // company-role -> OrgCategory mapping on the frontend to gate them with
@@ -49,7 +51,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const [contractorOpen, setContractorOpen] = useState(false);
   const [reExtractPrefill, setReExtractPrefill] = useState<ExtractedDrawingFields | null>(null);
   const [reExtractEmptyMessage, setReExtractEmptyMessage] = useState(false);
-  const [tab, setTab] = useState<'viewer' | 'history'>('viewer');
+  const [tab, setTab] = useState<'viewer' | 'review' | 'history'>('viewer');
+  // Set when the server already burned the EDAR stamp into the served copy, so the viewer does not draw a second one.
+  const [servedStamped, setServedStamped] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [viewingRevision, setViewingRevision] = useState<SiteDrawingRevision | null>(null);
@@ -67,6 +71,10 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   // Projects Documents Hub: anything that is not a Site Drawing is a document (material, calculation, method statement).
   const isDocument = Boolean(drawing?.documentCategory && drawing.documentCategory !== 'SITE_DRAWING');
   const offlinePackage = offlinePackagesQuery.data?.find((p) => p.revisionId === revision?.id);
+  // EDAR: Site Drawings are governed by M4 Engineering release; one rule for every download/share button here, the
+  // same rule the API enforces.
+  const governed = isEdarGoverned(drawing?.documentCategory);
+  const blockReason = (rev: SiteDrawingRevision) => (user ? documentDownloadBlockReason(user.companyRole, rev, drawing?.documentCategory) : 'Sign in to download.');
 
   const statusMutation = useMutation({
     mutationFn: (status: SiteDrawingWorkflowStatus) => {
@@ -124,7 +132,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
     setOfficeViewer({
       filename: officeFileName(rev),
       getUrl: async () => (await getSiteDrawingDownloadUrl(projectId, rev.id)).url,
-      onDownload: user && !drawingDownloadBlockReason(user.companyRole, rev) ? () => { void downloadPdf(rev); } : undefined,
+      onDownload: user && !blockReason(rev) ? () => { void downloadPdf(rev); } : undefined,
       banner: rev.isSuperseded ? 'SUPERSEDED: this revision is not for use. Open the current revision.' : undefined,
     });
   }
@@ -155,8 +163,9 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
     setViewerUrl(null);
     setViewingRevision(rev);
     try {
-      const { url } = await getSiteDrawingDownloadUrl(projectId, rev.id);
-      setViewerUrl(url);
+      const res = await getSiteDrawingDownloadUrl(projectId, rev.id);
+      setServedStamped(Boolean(res.edarStamp));
+      setViewerUrl(res.url);
     } catch (err) {
       setViewerError(apiErrorMessage(err));
     }
@@ -228,7 +237,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                     <p className="mt-0 font-mono text-xl font-bold text-ink-100">{revision?.revisionNumber ?? '—'}</p>
                   </div>
                   <div className="rounded-lg border border-ink-100/10 bg-base-900/60 px-4 py-2">
-                    <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Approval status</p>
+                    <p className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">{governed ? 'Consultant status' : 'Approval status'}</p>
                     <div className="mt-2">
                       {revision ? <StatusBadge tone={WORKFLOW_STATUS_TONE[revision.workflowStatus]} label={WORKFLOW_STATUS_LABELS[revision.workflowStatus]} dot /> : '—'}
                     </div>
@@ -319,6 +328,16 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                 This revision’s approval status is {revision.workflowStatus === 'UNKNOWN' ? 'unverified' : 'still under review'}. {!drawing.documentCategory || drawing.documentCategory === 'SITE_DRAWING' ? 'Do not treat it as confirmed current for construction.' : 'Do not treat it as approved yet.'}
               </div>
             )}
+            {governed && revision && !revision.isSuperseded && (
+              <div className={`panel p-4 flex items-center justify-between gap-2 flex-wrap text-xs border ${revision.m4ReleaseStatus === 'RELEASED' ? 'border-ok/40 bg-ok/5' : 'border-warn/40 bg-warn/5'}`} data-testid="edar-banner">
+                <span className="flex items-center gap-2 flex-wrap text-ink-100">
+                  <span className="font-semibold">M4 Engineering:</span>
+                  <M4ReleaseBadge status={revision.m4ReleaseStatus} />
+                  {revision.m4ReleaseStatus === 'RELEASED' ? 'Released for construction.' : 'Not released for construction. The construction team cannot download it yet.'}
+                </span>
+                {tab !== 'review' && <button type="button" className="text-xs font-semibold text-blueprint underline" onClick={() => setTab('review')}>Open engineering review</button>}
+              </div>
+            )}
             {revision && revision.isSuperseded && (
               <div className="panel p-4 border border-base-500 bg-base-800/60 text-xs text-ink-300">
                 A newer revision supersedes this one. Open the Revision History tab to find the current revision.
@@ -355,7 +374,10 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
 
             <div className="flex items-center gap-2 border-b border-ink-100/10">
               <button onClick={() => setTab('viewer')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 ${tab === 'viewer' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Viewer</button>
-              <button onClick={() => setTab('history')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 ${tab === 'history' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Revision history</button>
+              {governed && (
+                <button onClick={() => setTab('review')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'review' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Engineering review</button>
+              )}
+              <button onClick={() => setTab('history')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'history' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Revision history</button>
               <div className="ml-auto flex items-center gap-2 py-2">
                 {revision && (
                   <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 ">Add revision</button>
@@ -378,7 +400,8 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                 {viewerError && <p className="field-error">{viewerError}</p>}
                 {viewerUrl && (
                   <div className="panel tick-frame" style={{ height: 520 }}>
-                    <SiteDrawingPdfViewer fileUrl={viewerUrl} overlay={viewingRevision ? siteDrawingOverlay(viewingRevision, drawing.documentCategory) : undefined} />
+                    <SiteDrawingPdfViewer fileUrl={viewerUrl} overlay={!viewingRevision || servedStamped ? undefined
+                      : governed && !viewingRevision.isSuperseded ? edarOverlay(viewingRevision.m4ReleaseStatus) : siteDrawingOverlay(viewingRevision, drawing.documentCategory)} />
                   </div>
                 )}
 
@@ -399,25 +422,25 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                         </span>
                       )}
                       {!offlinePackage && revision.isSuperseded && 'Superseded revisions are view-only and cannot be downloaded.'}
-                      {!revision.isSuperseded && user && downloadsApprovedOnlyByRole(user.companyRole) && drawingDownloadBlockReason(user.companyRole, revision) && (
-                        <span className="block text-warning">{drawingDownloadBlockReason(user.companyRole, revision)}</span>
+                      {!revision.isSuperseded && user && (governed || downloadsApprovedOnlyByRole(user.companyRole)) && blockReason(revision) && (
+                        <span className="block text-warning">{blockReason(revision)}</span>
                       )}
                       {!offlinePackage && !revision.isSuperseded && !revision.offlineEligibility && 'Not eligible for offline download.'}
                       {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
-                      {(!revision.isSuperseded || !isPdfName(revision.storageKey)) && user && canDownloadDrawingPdfByRole(user.companyRole) && !drawingDownloadBlockReason(user.companyRole, revision) && (
+                      {(!revision.isSuperseded || !isPdfName(revision.storageKey)) && user && canDownloadDrawingPdfByRole(user.companyRole) && !blockReason(revision) && (
                         <button type="button" onClick={() => downloadPdf(revision)} disabled={pdfBusy} className="btn-secondary !px-2 !py-2">
                           {pdfBusy ? 'Preparing…' : isPdfName(revision.storageKey) ? 'Download PDF' : 'Download file'}
                         </button>
                       )}
-                      {!revision.isSuperseded && isPdfName(revision.storageKey) && !(user && downloadsApprovedOnlyByRole(user.companyRole) && drawingDownloadBlockReason(user.companyRole, revision)) && (
+                      {!revision.isSuperseded && isPdfName(revision.storageKey) && !(user && (governed || downloadsApprovedOnlyByRole(user.companyRole)) && blockReason(revision)) && (
                         <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !px-2 !py-2">Share with QR</button>
                       )}
                       {offlinePackage && offlinePackage.status !== 'REMOVED' ? (
                         <AnimatedButton animation={aTrash} interaction="hover" onClick={removeOffline} disabled={offlineBusy} className="btn-ghost !px-2 !py-2 ">Remove offline copy</AnimatedButton>
                       ) : (
-                        revision.offlineEligibility && user && isPdfName(revision.storageKey) && (
+                        revision.offlineEligibility && user && isPdfName(revision.storageKey) && !(governed && blockReason(revision)) && (
                           <AnimatedButton animation={aDownload} onClick={downloadForOffline} disabled={offlineBusy} className="btn-secondary !px-2 !py-2 ">
                             {offlineBusy ? 'Downloading…' : 'Download for offline'}
                           </AnimatedButton>
@@ -428,6 +451,10 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                 )}
                 {offlineError && <p className="field-error">{offlineError}</p>}
               </div>
+            )}
+
+            {tab === 'review' && governed && revision && drawing && (
+              <EngineeringReviewPanel projectId={projectId} drawingId={drawing.id} drawingNumber={drawing.drawingNumber} revisionNumber={revision.revisionNumber} />
             )}
 
             {tab === 'history' && (
@@ -454,6 +481,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge tone={WORKFLOW_STATUS_TONE[r.workflowStatus]} label={WORKFLOW_STATUS_LABELS[r.workflowStatus]} dot />
+                      {governed && !r.isSuperseded && <M4ReleaseBadge status={r.m4ReleaseStatus} short />}
                       <button onClick={() => { setTab('viewer'); openViewer(r); }} className="btn-ghost !px-2 !py-2 ">{r.isSuperseded ? 'View (watermarked)' : 'View'}</button>
                     </div>
                   </div>

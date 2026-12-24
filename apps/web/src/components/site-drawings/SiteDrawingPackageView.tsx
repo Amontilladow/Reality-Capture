@@ -60,7 +60,7 @@ export function SiteDrawingPackageView({
   const flip = <T,>(set: Set<T>, v: T) => { const n = new Set(set); if (n.has(v)) n.delete(v); else n.add(v); return n; };
   const clearSelection = useCallback(() => { setSelDrawings(new Set()); setSelPackages(new Set()); }, []);
   // The merged package PDF: same people as the drawing "Download PDF" button. The server checks again, and for the
-  // Construction Team it keeps only approved (Code A/B) stamped copies.
+  // Construction Team it keeps only drawings M4 Engineering has released (EDAR), each with its green stamp; the rest are listed as left out.
   const user = useAuthStore((st) => st.user);
   const canDownload = Boolean(user && canDownloadDrawingPdfByRole(user.companyRole));
 

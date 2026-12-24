@@ -86,7 +86,10 @@ export default function QrLinkPage() {
               <dl className="grid grid-cols-2 gap-2 text-xs">
                 <div><dt className="text-ink-500">{isHubDocument ? 'Document number' : 'Drawing number'}</dt><dd className="text-ink-100">{info.drawingNumber}</dd></div>
                 <div><dt className="text-ink-500">Current revision</dt><dd className="text-ink-100">{info.revision}</dd></div>
-                <div><dt className="text-ink-500">Status</dt><dd className="text-ink-100">{info.statusLabel}</dd></div>
+                <div><dt className="text-ink-500">{isHubDocument ? 'Status' : 'Consultant status'}</dt><dd className="text-ink-100">{info.statusLabel}</dd></div>
+                {!isHubDocument && info.m4ReleaseLabel && (
+                  <div><dt className="text-ink-500">M4 engineering</dt><dd className={info.releasedForConstruction ? 'text-ok font-semibold' : 'text-warn font-semibold'}>{info.m4ReleaseLabel}</dd></div>
+                )}
                 {isHubDocument && info.contractorName && <div><dt className="text-ink-500">Contractor</dt><dd className="text-ink-100 break-words">{info.contractorName}</dd></div>}
                 {info.issueDate && <div><dt className="text-ink-500">Issue date</dt><dd className="text-ink-100">{new Date(info.issueDate).toLocaleDateString()}</dd></div>}
               </dl>
@@ -96,6 +99,9 @@ export default function QrLinkPage() {
               <p className="text-xs text-warn" role="status">
                 This link was made when the {isHubDocument ? 'document' : 'drawing'} was at revision {info.scannedRevision}. Revision {info.revision} is now current, and that is the file below.
               </p>
+            )}
+            {info.kind === 'site_drawing' && !isHubDocument && info.m4ReleaseLabel && !info.releasedForConstruction && (
+              <p role="status" className="text-xs font-semibold text-warn">Not released for construction. The file carries the M4 Engineering PENDING REVIEW stamp until M4 Engineering releases it.</p>
             )}
             {info.kind === 'site_drawing' && <p className="text-xs text-ink-500">The download carries the status stamp shown above.</p>}
             <div className="flex flex-wrap gap-2">

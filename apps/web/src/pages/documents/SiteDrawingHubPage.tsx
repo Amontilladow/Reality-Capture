@@ -35,12 +35,15 @@ import { SiteDrawingDetailDrawer } from '../../components/site-drawings/SiteDraw
 import { Listbox } from '../../components/ui/Listbox';
 import { SiteDrawingPackageView } from '../../components/site-drawings/SiteDrawingPackageView';
 import { useAuthStore } from '../../store/auth.store';
-import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, EDAR_REGISTER_FILTERS, EDAR_REGISTER_FILTER_LABELS, type EdarRegisterFilter } from '@engineeringos/types';
+import { EngineeringReviewDashboard } from '../../components/site-drawings/edar/EngineeringReviewDashboard';
+import { SubmitForReviewModal } from '../../components/site-drawings/edar/SubmitForReviewModal';
+import { M4ReleaseBadge, SlaCell } from '../../components/site-drawings/edar/edarDisplay';
 import { projectKeys } from '../../lib/query-keys';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage' | 'documentCategory' | 'disciplineTab'> = {
-  search: '', discipline: '', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined, contractorId: '',
+  search: '', discipline: '', buildingOrZone: '', floorOrLevel: '', responsibleSubcontractor: '', workflowStatus: undefined, contractorId: '', edar: undefined,
 };
 
 // Projects Documents Hub: the open category and discipline live in the address (?category=&discipline=), so a
@@ -94,6 +97,8 @@ export default function SiteDrawingHubPage() {
   const [storedView, setViewState] = useState<HubView>(readView);
   // "By package" groups drawing uploads; the other categories always show their register.
   const view: HubView = isDrawings ? storedView : 'flat';
+  // A dashboard figure filters the register, so it switches to the register view.
+  function setStoredFlat() { if (storedView !== 'flat') setView('flat'); }
   function setView(next: HubView) {
     setViewState(next);
     setSelectedIds(new Set());
@@ -167,6 +172,7 @@ export default function SiteDrawingHubPage() {
     ...filters, contractorId: filters.contractorId || undefined,
     ...(isDrawings ? {} : { documentCategory: category }), ...(disciplineTab ? { disciplineTab } : {}),
     ...(isDrawings && party ? { party } : {}),
+    ...(isDrawings ? {} : { edar: undefined }),
   };
   const listQuery = useQuery({
     queryKey: siteDrawingKeys.list(projectId, listFilters, page),
@@ -220,7 +226,7 @@ export default function SiteDrawingHubPage() {
     },
     { id: 'revision', header: 'Rev.', size: 100, minSize: 80, value: (d) => d.currentRevision?.revisionNumber, className: 'font-mono font-semibold text-ink-100' },
     {
-      id: 'status', header: 'Status', size: 300, value: (d) => WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus],
+      id: 'status', header: isDrawings ? 'Consultant status' : 'Status', size: 260, value: (d) => WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus],
       cell: (d) => (
         <div className="flex items-center gap-2 flex-wrap">
           <StatusBadge tone={WORKFLOW_STATUS_TONE[d.currentWorkflowStatus]} label={WORKFLOW_STATUS_LABELS[d.currentWorkflowStatus]} dot />
@@ -229,6 +235,26 @@ export default function SiteDrawingHubPage() {
         </div>
       ),
     },
+    // EDAR (Site Drawings): the M4 Engineering release status, always separate from the consultant's status.
+    ...(isDrawings ? [
+      {
+        id: 'm4release', header: 'M4 engineering release', size: 220, hideable: false, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.m4ReleaseStatus ?? '',
+        cell: (d: SiteDrawingWithCurrentRevision) => <M4ReleaseBadge status={d.edar?.m4ReleaseStatus ?? d.currentRevision?.m4ReleaseStatus} short />,
+      },
+      {
+        id: 'pendingComments', header: 'Open comments', size: 120, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.pendingCommentCount ?? 0,
+        cell: (d: SiteDrawingWithCurrentRevision) => <span className={`tabular-nums ${(d.edar?.pendingCommentCount ?? 0) > 0 ? 'text-warn font-semibold' : 'text-ink-500'}`}>{d.edar?.pendingCommentCount ?? 0}</span>,
+      },
+      { id: 'reviewer', header: 'Reviewer', size: 160, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.responsibleReviewerName ?? '', className: 'text-ink-300' },
+      {
+        id: 'submitted', header: 'Submitted', size: 130, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.submittedAt ?? '',
+        cell: (d: SiteDrawingWithCurrentRevision) => <span className="text-ink-500 text-xs">{d.edar?.submittedAt ? new Date(d.edar.submittedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'Not submitted'}</span>,
+      },
+      {
+        id: 'sla', header: 'SLA (24 h)', size: 150, value: (d: SiteDrawingWithCurrentRevision) => d.edar?.slaDueAt ?? '',
+        cell: (d: SiteDrawingWithCurrentRevision) => <SlaCell slaDueAt={d.edar?.slaDueAt} released={d.edar?.m4ReleaseStatus === 'RELEASED'} disposed={Boolean(d.edar && !d.edar.overdue && d.edar.slaDueAt && d.edar.m4ReleaseStatus !== 'PENDING_REVIEW' && d.edar.m4ReleaseStatus !== 'REVIEW_REQUIRED')} />,
+      },
+    ] : []),
     { id: 'discipline', header: 'Discipline', size: 140, value: (d) => d.discipline, className: 'text-ink-300' },
     ...(isDrawings
       ? [{ id: 'subcontractor', header: 'Subcontractor', size: 170, value: (d: SiteDrawingWithCurrentRevision) => d.responsibleSubcontractor, className: 'text-ink-300' }]
@@ -257,6 +283,7 @@ export default function SiteDrawingHubPage() {
   const user = useAuthStore((st) => st.user);
   const canBulkDownload = Boolean(user && canDownloadDrawingPdfByRole(user.companyRole));
   const [bulkDownloadError, setBulkDownloadError] = useState<string | null>(null);
+  const [submitIds, setSubmitIds] = useState<string[] | null>(null);
   const bulkDownloadMutation = useMutation({
     mutationFn: () => bulkDownloadSiteDrawings(projectId!, [...selectedIds]),
     onMutate: () => setBulkDownloadError(null),
@@ -298,7 +325,7 @@ export default function SiteDrawingHubPage() {
     },
   });
   const hasActiveFilters = Boolean(
-    filters.search || filters.discipline || filters.buildingOrZone || filters.floorOrLevel || filters.responsibleSubcontractor || filters.workflowStatus || filters.contractorId,
+    filters.search || filters.discipline || filters.buildingOrZone || filters.floorOrLevel || filters.responsibleSubcontractor || filters.workflowStatus || filters.contractorId || filters.edar,
   );
 
   async function handleExport() {
@@ -396,6 +423,15 @@ export default function SiteDrawingHubPage() {
         )}
 
         {isDrawings && (
+          <EngineeringReviewDashboard
+            projectId={projectId}
+            active={filters.edar}
+            onFilter={(f) => { setStoredFlat(); setFilters((x) => ({ ...x, edar: f })); }}
+            onOpenDrawing={setSelectedDrawingId}
+          />
+        )}
+
+        {isDrawings && (
         <FilterTabs
           label="Hub view"
           value={view}
@@ -420,6 +456,12 @@ export default function SiteDrawingHubPage() {
             <option value="">All statuses</option>
             {[...SITE_DRAWING_SELECTABLE_STATUSES, 'SUPERSEDED' as const].map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
           </Listbox>
+          {isDrawings && (
+            <Listbox aria-label="Engineering review" value={filters.edar ?? ''} onChange={(e) => setFilters((f) => ({ ...f, edar: (e.target.value || undefined) as EdarRegisterFilter | undefined }))} className="field-input w-auto text-xs !py-2">
+              <option value="">All engineering review states</option>
+              {EDAR_REGISTER_FILTERS.map((k) => <option key={k} value={k}>{EDAR_REGISTER_FILTER_LABELS[k]}</option>)}
+            </Listbox>
+          )}
           {!isDrawings && (
             <Listbox aria-label="Contractor" value={filters.contractorId ?? ''} onChange={(e) => setFilters((f) => ({ ...f, contractorId: e.target.value }))} className="field-input w-auto text-xs !py-2">
               <option value="">All contractors</option>
@@ -482,6 +524,11 @@ export default function SiteDrawingHubPage() {
                   <option value="" hidden>{bulkStatusMutation.isPending ? 'Updating…' : 'Choose a status…'}</option>
                   {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
                 </Listbox>
+                {isDrawings && (
+                  <button type="button" onClick={() => setSubmitIds([...selectedIds])} className="btn-secondary !px-4 !py-2 text-sm" disabled={selectedIds.size > 200}>
+                    Submit for engineering review
+                  </button>
+                )}
                 {canBulkDownload && (
                   <AnimatedButton animation={aDownload} interaction="hover"
                     onClick={() => bulkDownloadMutation.mutate()}
@@ -524,10 +571,12 @@ export default function SiteDrawingHubPage() {
               columns={drawingColumns}
               mobileRow={(d, { selected, toggle }) => {
                 const f = drawingRegisterFields(d);
+                const m4 = isDrawings ? (d.edar?.m4ReleaseStatus ?? d.currentRevision?.m4ReleaseStatus ?? null) : null;
                 return (
                   <RegisterRow
                     code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
                     number={d.drawingNumber} title={d.drawingTitle} onOpen={() => setSelectedDrawingId(d.id)}
+                    trailing={m4 ? <M4ReleaseBadge status={m4} short /> : undefined}
                     selection={mobileSelecting ? { checked: selected, label: `Select ${noun.one} ${d.drawingNumber}`, onToggle: toggle } : undefined}
                   />
                 );
@@ -564,6 +613,13 @@ export default function SiteDrawingHubPage() {
         <ImportActivityModal open onClose={() => setActivityOpen(false)} projectId={projectId} initialTab={activityInitialTab} />
       )}
       {orgMappingsOpen && <OrgMappingsModal open onClose={() => setOrgMappingsOpen(false)} projectId={projectId} />}
+      {submitIds && (
+        <SubmitForReviewModal
+          open onClose={() => setSubmitIds(null)} projectId={projectId}
+          drawings={submitIds.map((id) => { const d = drawings.find((x) => x.id === id); return { id, drawingNumber: d?.drawingNumber ?? id, revisionNumber: d?.currentRevision?.revisionNumber }; })}
+          onSubmitted={() => { setSelectedIds(new Set()); setMobileSelecting(false); }}
+        />
+      )}
       {selectedDrawingId && <SiteDrawingDetailDrawer projectId={projectId} drawingId={selectedDrawingId} onClose={() => setSelectedDrawingId(null)} />}
     </>
   );

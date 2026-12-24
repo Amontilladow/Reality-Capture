@@ -220,3 +220,22 @@ describe('migration 136 (BIM model versions) release control', () => {
     expect(new Set(s.match(/ALTER\s+TABLE\s+(\w+)/gi))).toEqual(new Set(['ALTER TABLE bim_models']));
   });
 });
+
+describe('migration 137 (Engineering Drawing Assurance & Release) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '137_engineering_drawing_release.sql';
+  const sql = () => readFileSync(join(dir, file), 'utf8').replace(/^\s*--.*$/gm, '');
+  it('is released by this change: runs, and 127 and 128 stay held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql']);
+  });
+  it('is additive: no table or column dropped, no row deleted, the only existing table altered is site_drawing_revisions', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bDROP\s+(TABLE|COLUMN)\b|ADD COLUMN[^;]*NOT NULL/i);
+    const altered = new Set((s.match(/ALTER\s+TABLE\s+(\w+)\s+(ADD|DROP)\s+(COLUMN|CONSTRAINT)/gi) ?? []).map((m) => m.split(/\s+/)[2]));
+    expect(altered).toEqual(new Set(['site_drawing_revisions']));
+    expect(s).toMatch(/FORCE ROW LEVEL SECURITY/);
+  });
+});

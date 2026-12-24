@@ -17,6 +17,10 @@ import type {
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
 import { siteDrawingOverlay, supersededWatermarkLine, parseDisciplineFromDrawingNumber, naturalSorted, downloadsApprovedOnlyByRole, drawingDownloadBlockReason } from '@engineeringos/types';
+import { documentDownloadBlockReason, edarStamp, edarViewNeedsPendingCopy, isEdarGoverned, isEdarReleased, isM4ReleaseStatus, type EdarRegisterFilter, type M4ReleaseStatus, EDAR_REGISTER_FILTERS } from '@engineeringos/types';
+import { buildEdarStampedCopy } from './edar/edar-stamp';
+import { loadActiveRelease, loadRowSummaries, revisionIdsForFilter } from './edar/edar-queries';
+import { stampDateLabel } from './drawing-stamp';
 import {
   DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DOCUMENT_UPLOAD_CONTENT_TYPES, allowedUploadExtensions, fileExtensionOf, canDownloadDrawingPdfByRole, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, siteDrawingPartyOf, disciplineTabFor, isDocumentCategory,
   type DocumentCategory, type DisciplineTab, type ContractorPartyType, type DocumentHubCounts,
@@ -60,6 +64,8 @@ export interface SiteDrawingFilters {
   contractorId?: string;
   // Site Drawings only: Main Contractor (includes drawings with no party stored) or Subcontractor.
   party?: ContractorPartyType;
+  // Site Drawings only (EDAR): pending / rectification / verification / on_hold / released / overdue.
+  edar?: EdarRegisterFilter;
   page?: number;
   perPage?: number;
 }
@@ -310,6 +316,7 @@ export class SiteDrawingsService {
       disciplineTab: this.tabFilter(filters.disciplineTab),
       contractorId: clean(filters.contractorId),
       party: filters.party === 'main_contractor' || filters.party === 'subcontractor' ? filters.party : undefined,
+      edar: this.edarFilter(filters.edar),
     };
   }
 
@@ -327,6 +334,27 @@ export class SiteDrawingsService {
     const rows = await sql<{ id: string; submissionType: string | null }[]>`
       SELECT id, submission_type FROM site_drawings WHERE project_id = ${projectId} AND document_category = 'SITE_DRAWING'`;
     return new Map(rows.map((r) => [r.id, r.submissionType]));
+  }
+
+  private edarFilter(v: string | undefined): EdarRegisterFilter | undefined {
+    if (!v || v.trim() === '') return undefined;
+    if (!(EDAR_REGISTER_FILTERS as readonly string[]).includes(v)) throw new BadRequestException(`Unknown engineering review filter "${v}". Use one of: ${EDAR_REGISTER_FILTERS.join(', ')}.`);
+    return v as EdarRegisterFilter;
+  }
+
+  // EDAR register filter: keep only the logical drawings whose current revision matches (Site Drawings only).
+  private async filterByEdar<G extends { representative: { currentRevisionId: string | null } }>(sql: TransactionSql, projectId: string, filters: SiteDrawingFilters, groups: G[]): Promise<G[]> {
+    if (!filters.edar || (filters.documentCategory ?? 'SITE_DRAWING') !== 'SITE_DRAWING') return groups;
+    const ids = await revisionIdsForFilter(sql, projectId, filters.edar);
+    return groups.filter((g) => g.representative.currentRevisionId && ids.has(g.representative.currentRevisionId));
+  }
+
+  // Attach each Site Drawing's EDAR register summary (release status, pending comments, reviewer, SLA).
+  private async withEdarSummaries(sql: TransactionSql, projectId: string, data: SiteDrawingWithCurrentRevision[]): Promise<SiteDrawingWithCurrentRevision[]> {
+    const ids = data.filter((d) => isEdarGoverned(d.documentCategory) && d.currentRevision).map((d) => d.currentRevision!.id);
+    if (ids.length === 0) return data;
+    const summaries = await loadRowSummaries(sql, projectId, ids);
+    return data.map((d) => (d.currentRevision && summaries.has(d.currentRevision.id) ? { ...d, edar: summaries.get(d.currentRevision.id)! } : d));
   }
 
   private categoryFilter(v: string | undefined): DocumentCategory {
@@ -352,8 +380,8 @@ export class SiteDrawingsService {
     return this.db.withTenant(companyId, async (sql) => {
       // One row per LOGICAL drawing (project + normalised number): legacy registers can still hold several
       // site_drawings rows for one number; they are grouped here (see logical-register.ts), never merged.
-      const groups = await this.filterByParty(sql, projectId, filters, filterLogicalDrawings(
-        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null, filters.documentCategory)), filters));
+      const groups = await this.filterByEdar(sql, projectId, filters, await this.filterByParty(sql, projectId, filters, filterLogicalDrawings(
+        groupLogicalDrawings(await loadRegisterMembers(sql, projectId, filters.search ?? null, filters.documentCategory)), filters)));
       const total = groups.length;
       const pageGroups = groups.slice(offset, offset + perPage);
       if (pageGroups.length === 0) return { data: [], total };
@@ -367,7 +395,7 @@ export class SiteDrawingsService {
           ...(g.members.length > 1 ? { consolidatedRecordCount: g.members.length } : {}),
         };
       });
-      return { data, total };
+      return { data: await this.withEdarSummaries(sql, projectId, data), total };
     });
   }
 
@@ -376,11 +404,14 @@ export class SiteDrawingsService {
   async getDrawingsWithCurrentRevision(companyId: string, projectId: string, ids: string[]): Promise<SiteDrawingWithCurrentRevision[]> {
     await assertProjectInCompany(this.db, companyId, projectId);
     if (ids.length === 0) return [];
-    const rows = await this.db.withTenant(companyId, (sql) => this.loadDrawingRows(sql, projectId, ids));
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    return ids.flatMap((id) => {
-      const row = byId.get(id);
-      return row ? [{ ...toSiteDrawing(row), currentRevision: row.revisionId ? toSiteDrawingRevisionFromJoin(row) : null }] : [];
+    return this.db.withTenant(companyId, async (sql) => {
+      const rows = await this.loadDrawingRows(sql, projectId, ids);
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const data = ids.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [{ ...toSiteDrawing(row), currentRevision: row.revisionId ? toSiteDrawingRevisionFromJoin(row) : null }] : [];
+      });
+      return this.withEdarSummaries(sql, projectId, data);
     });
   }
 
@@ -393,7 +424,7 @@ export class SiteDrawingsService {
              r.storage_key, r.source_revision_id, r.source_web_url AS revision_source_web_url, r.file_size_bytes,
              r.supersedes_revision_id, r.is_superseded, r.offline_eligibility, r.synchronization_status,
              r.uploaded_by, r.document_classification, r.suitability_code, r.extraction_status,
-             r.extracted_fields_raw, r.import_batch_id, r.review_notes,
+             r.extracted_fields_raw, r.import_batch_id, r.review_notes, r.m4_release_status,
              r.created_at AS revision_created_at, r.updated_at AS revision_updated_at, r.source_provider AS revision_source_provider
       FROM site_drawings d
       LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
@@ -696,7 +727,7 @@ export class SiteDrawingsService {
   // download" needs this logged regardless of HTTP verb.
   async getAuthorizedDownloadUrl(
     companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view', companyRole?: CompanyRole,
-  ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }> {
+  ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean; m4ReleaseStatus?: M4ReleaseStatus | null; edarStamp?: 'released' | 'pending' }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     // The document's category comes with the revision (same query), because the stamp wording depends on it.
     const [revision] = await this.db.withTenant(companyId, sql => sql<(SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null })[]>`
@@ -718,10 +749,16 @@ export class SiteDrawingsService {
     // may download drawings (approved 22 Dec 2026). Every other superseded file keeps the rule below.
     const nonPdf = Boolean(revision.storageKey) && fileExtensionOf(revision.storageKey) !== 'pdf';
 
-    // Construction Team: approved copies only, and only as the stamped PDF (Moe, 24 Dec 2026). Checked here so the
-    // single download, the bulk ZIP and any other caller all get the same rule; viewing is unchanged.
-    if (purpose === 'download' && downloadsApprovedOnlyByRole(companyRole)) {
-      const reason = drawingDownloadBlockReason(companyRole, revision);
+    // Engineering Drawing Assurance & Release (Site Drawings, Moe 24 Dec 2026): a download needs an authorised M4
+    // Engineering release for the Construction Team and anyone without engineering access; a consultant's Code A/B alone
+    // never makes a drawing downloadable. Other categories keep the Construction Team's approved-copies-only rule.
+    // Checked here so the single download, the bulk ZIP, the package PDF, offline packages and share links all get the
+    // same rule. A call with no role is the server's own internal fetch (a share link's source file), never a user.
+    const governed = isEdarGoverned(revision.documentCategory);
+    if (purpose === 'download' && companyRole) {
+      const reason = governed
+        ? documentDownloadBlockReason(companyRole, revision, revision.documentCategory)
+        : downloadsApprovedOnlyByRole(companyRole) ? drawingDownloadBlockReason(companyRole, revision) : null;
       if (reason) throw new ForbiddenException(reason);
     }
     if (revision.isSuperseded && nonPdf) {
@@ -737,6 +774,17 @@ export class SiteDrawingsService {
       throw new ForbiddenException('This revision has been superseded and can no longer be downloaded through Reality Capture. View it in the browser, or open the current revision to download.');
     }
 
+    // EDAR: a current Site Drawing is handed out only as a controlled, stamped copy: GREEN (released) or AMBER (pending)
+    // on download; AMBER as the viewing copy for anyone who may not download an unreleased drawing (a view URL IS the
+    // file). Never the unstamped original to those people.
+    if (governed && !revision.isSuperseded && (purpose === 'download' || (companyRole && edarViewNeedsPendingCopy(companyRole, revision)))) {
+      const edar = await this.getEdarStampedUrl(companyId, projectId, revision);
+      await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id,
+        purpose === 'download' ? 'site_drawing.downloaded' : 'site_drawing.viewed_pending_release');
+      return { url: edar.url, expiresInSeconds: edar.expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: false,
+        watermarked: true, m4ReleaseStatus: revision.m4ReleaseStatus as M4ReleaseStatus | null, edarStamp: edar.kind };
+    }
+
     // A superseded revision is never handed out as its original file: not as a download, not as a "view" URL
     // (a view URL IS the file: whoever receives it can save it). It is served only as a separate, server-generated
     // copy with the SUPERSEDED / NOT FOR CONSTRUCTION watermark written into every page. If that copy cannot be
@@ -750,7 +798,56 @@ export class SiteDrawingsService {
           : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
 
     await this.writeAccessAudit(companyId, projectId, userId, 'site_drawing_revision', revision.id, purpose === 'download' ? 'site_drawing.downloaded' : revision.isSuperseded ? 'site_drawing.viewed_superseded' : 'site_drawing.viewed');
-    return { url, expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded, watermarked: revision.isSuperseded };
+    return { url, expiresInSeconds, workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded, watermarked: revision.isSuperseded, m4ReleaseStatus: (revision.m4ReleaseStatus ?? null) as M4ReleaseStatus | null };
+  }
+
+  // The EDAR copy of a current Site Drawing: GREEN with reviewer, release date, revision and reference once M4
+  // Engineering released it; AMBER "PENDING REVIEW / NOT RELEASED FOR CONSTRUCTION" otherwise. Generated once per
+  // (revision, file content, release) and cached under its own key; the original is only read. Fails closed.
+  async getEdarStampedUrl(
+    companyId: string, projectId: string, revision: SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null },
+  ): Promise<{ url: string; expiresInSeconds: number; kind: 'released' | 'pending' }> {
+    const bytes = await this.buildEdarCopy(companyId, projectId, revision);
+    return { url: await this.storage.getReadUrl(bytes.key, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision, kind: bytes.kind };
+  }
+
+  // Same copy, as bytes (share links stream it). Returns the cache key too.
+  async buildEdarCopy(
+    companyId: string, projectId: string, revision: SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null },
+  ): Promise<{ key: string; kind: 'released' | 'pending'; bytes: Buffer | null }> {
+    const release = isEdarReleased({ workflowStatus: revision.workflowStatus, isSuperseded: revision.isSuperseded, m4ReleaseStatus: revision.m4ReleaseStatus as M4ReleaseStatus | null })
+      ? await this.db.withTenant(companyId, (sql) => loadActiveRelease(sql, revision.id))
+      : null;
+    const stamp = edarStamp(release, revision.revisionNumber);
+    const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
+    const tag = release ? `released-${release.releaseRef.replace(/[^A-Za-z0-9]+/g, '-')}` : 'pending';
+    const key = `${companyId}/derived/${projectId}/edar-${revision.id}-${fingerprint}-${tag}.pdf`;
+    if ((await this.storage.getObjectSize(key)) !== null) return { key, kind: stamp.kind, bytes: null };
+    if (revision.storageKey && fileExtensionOf(revision.storageKey) !== 'pdf') {
+      throw new ForbiddenException('This file cannot carry the M4 Engineering stamp, so it is not handed out until it is released as a PDF.');
+    }
+    let original: Buffer;
+    try {
+      if (revision.storageKey) {
+        original = await this.storage.download(revision.storageKey);
+      } else {
+        const source = await this.getAuthorizedFileFromSource(companyId, projectId, revision);
+        const res = await fetch(source.url, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
+        if (!res.ok) throw new Error(`source responded ${res.status}`);
+        original = Buffer.from(await res.arrayBuffer());
+      }
+    } catch (err) {
+      this.logger.warn(`EDAR copy of revision ${revision.id} could not read its file: ${errorMessage(err)}`);
+      throw new ServiceUnavailableException('The drawing file could not be retrieved. Try again.');
+    }
+    try {
+      const stamped = await buildEdarStampedCopy(original, stamp, stampDateLabel(revisionUploadDate(revision)));
+      await this.storage.upload(key, stamped, 'application/pdf');
+      return { key, kind: stamp.kind, bytes: stamped };
+    } catch (err) {
+      this.logger.warn(`EDAR stamped copy for revision ${revision.id} failed: ${errorMessage(err)}`);
+      throw new ServiceUnavailableException('The stamped copy of this drawing could not be prepared, so it is not handed out. Try again.');
+    }
   }
 
   // The watermarked viewing copy lives under its own key and is generated once per (revision, file content);
@@ -1053,12 +1150,19 @@ export class SiteDrawingsService {
   // ── Offline packages (brief section 8; metadata only; the PDF bytes
   // live in the client's own IndexedDB, never in Postgres) ───────────────
 
-  async startOfflinePackage(companyId: string, userId: string, projectId: string, revisionId: string): Promise<SiteDrawingOfflinePackage> {
+  async startOfflinePackage(companyId: string, userId: string, projectId: string, revisionId: string, companyRole?: CompanyRole): Promise<SiteDrawingOfflinePackage> {
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
-      const [revision] = await sql<SiteDrawingRevisionRow[]>`SELECT * FROM site_drawing_revisions WHERE id = ${revisionId} AND project_id = ${projectId}`;
+      const [revision] = await sql<(SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null })[]>`
+        SELECT r.*, d.document_category FROM site_drawing_revisions r LEFT JOIN site_drawings d ON d.id = r.drawing_id
+        WHERE r.id = ${revisionId} AND r.project_id = ${projectId}`;
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
       if (revision.isSuperseded) throw new ForbiddenException('A superseded revision cannot be downloaded for offline use. Open the current revision instead.');
+      // An offline copy is a download: the same EDAR / approved-copies rule as the Download button.
+      if (companyRole && isEdarGoverned(revision.documentCategory)) {
+        const reason = documentDownloadBlockReason(companyRole, revision, revision.documentCategory);
+        if (reason) throw new ForbiddenException(reason);
+      }
       if (!revision.offlineEligibility) throw new BadRequestException('This revision is not eligible for offline download.');
 
       const [pkg] = await sql<SiteDrawingOfflinePackageRow[]>`
@@ -1341,6 +1445,7 @@ interface SiteDrawingRevisionRow {
   extractionStatus: SiteDrawingRevision['extractionStatus']; extractedFieldsRaw: SiteDrawingRevision['extractedFieldsRaw'] | null;
   importBatchId: string | null; reviewNotes: string | null;
   sourceProvider: SiteDrawingRevision['sourceProvider'] | null; sourceFileId: string | null;
+  m4ReleaseStatus?: M4ReleaseStatus | null;
   createdAt: string; updatedAt: string;
 }
 
@@ -1352,7 +1457,7 @@ interface SiteDrawingRevisionJoinRow {
   offlineEligibility: boolean; synchronizationStatus: SiteDrawingRevision['synchronizationStatus'];
   uploadedBy: string | null; documentClassification: SiteDrawingRevision['documentClassification']; suitabilityCode: string | null;
   extractionStatus: SiteDrawingRevision['extractionStatus']; extractedFieldsRaw: SiteDrawingRevision['extractedFieldsRaw'] | null;
-  importBatchId: string | null; reviewNotes: string | null;
+  importBatchId: string | null; reviewNotes: string | null; m4ReleaseStatus?: M4ReleaseStatus | null;
   revisionCreatedAt: string; revisionUpdatedAt: string; revisionSourceProvider?: SiteDrawingRevision['sourceProvider'] | null; fullCount: string | number;
 }
 
@@ -1413,6 +1518,7 @@ function toSiteDrawingRevision(r: SiteDrawingRevisionRow): SiteDrawingRevision {
     uploadedBy: r.uploadedBy ?? undefined, documentClassification: r.documentClassification, suitabilityCode: r.suitabilityCode ?? undefined,
     extractionStatus: r.extractionStatus, extractedFieldsRaw: r.extractedFieldsRaw ?? undefined, importBatchId: r.importBatchId ?? undefined,
     reviewNotes: r.reviewNotes ?? undefined, sourceProvider: r.sourceProvider ?? undefined, sourceFileId: r.sourceFileId ?? undefined,
+    m4ReleaseStatus: isM4ReleaseStatus(r.m4ReleaseStatus) ? r.m4ReleaseStatus : null,
     createdAt: r.createdAt, updatedAt: r.updatedAt,
   };
 }
@@ -1431,6 +1537,7 @@ function toSiteDrawingRevisionFromJoin(r: SiteDrawingRow & SiteDrawingRevisionJo
     uploadedBy: r.uploadedBy ?? undefined, documentClassification: r.documentClassification, suitabilityCode: r.suitabilityCode ?? undefined,
     extractionStatus: r.extractionStatus, extractedFieldsRaw: r.extractedFieldsRaw ?? undefined, importBatchId: r.importBatchId ?? undefined,
     reviewNotes: r.reviewNotes ?? undefined, sourceProvider: r.revisionSourceProvider ?? undefined, createdAt: r.revisionCreatedAt, updatedAt: r.revisionUpdatedAt,
+    m4ReleaseStatus: isM4ReleaseStatus(r.m4ReleaseStatus) ? r.m4ReleaseStatus : null,
   };
 }
 

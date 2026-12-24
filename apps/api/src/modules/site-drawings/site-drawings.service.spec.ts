@@ -416,8 +416,37 @@ describe('SiteDrawingsService', () => {
         expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
       });
 
-      describe('DOWNLOAD of a current revision is a stamped copy', () => {
-        const currentRow = { ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED', documentClassification: 'NONE' };
+      describe('EDAR: a current Site Drawing is handed out only as the controlled copy', () => {
+        const drawingRow = { ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED', documentClassification: 'NONE', documentCategory: 'SITE_DRAWING', m4ReleaseStatus: 'PENDING_REVIEW' };
+        it('an unreleased drawing downloads as the AMBER copy for the Technical Manager, never the original', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([drawingRow]), single([]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(await realPdf());
+          (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
+          const result = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_manager');
+          expect(result).toMatchObject({ isSuperseded: false, edarStamp: 'pending', watermarked: true });
+          expect((storage as unknown as { upload: jest.Mock }).upload).toHaveBeenCalledWith(expect.stringMatching(/\/derived\/project-1\/edar-revision-1-.*-pending\.pdf$/), expect.any(Buffer), 'application/pdf');
+          expect(storage.getReadUrl).not.toHaveBeenCalledWith('orig/key.pdf', expect.anything());
+        });
+        it('the Construction Team cannot download it, and views only the AMBER copy', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([drawingRow]), single([]), single([{ id: projectId }]), single([drawingRow]), single([]), single([])]);
+          await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'project_engineer')).rejects.toThrow(ForbiddenException);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(10);
+          const view = await svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'project_engineer');
+          expect(view.edarStamp).toBe('pending');
+          expect(storage.getReadUrl).not.toHaveBeenCalledWith('orig/key.pdf', expect.anything());
+        });
+        it('a file that cannot carry the stamp fails closed (503): the original is NOT served', async () => {
+          const { svc, storage } = makeService([single([{ id: projectId }]), single([drawingRow]), single([]), single([])]);
+          (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
+          (storage.download as jest.Mock).mockResolvedValue(Buffer.from('DWG-binary'));
+          await expect(svc.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_manager')).rejects.toThrow(ServiceUnavailableException);
+          expect(storage.getReadUrl).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('DOWNLOAD of a current revision of another category is a stamped copy', () => {
+        const currentRow = { ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED', documentClassification: 'NONE', documentCategory: 'METHOD_STATEMENT' };
         it('writes a stamped copy, serves it, and never signs the original', async () => {
           const { svc, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([]), single([])]);
           (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);

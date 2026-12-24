@@ -3,6 +3,8 @@ import type { Actor } from '@engineeringos/types';
 import { BadRequestException, ForbiddenException, GoneException, NotFoundException } from '@nestjs/common';
 import { PDFDocument } from 'pdf-lib';
 import { QrLinksService } from './qr-links.service';
+import { buildEdarStampedCopy } from '../site-drawings/edar/edar-stamp';
+import { edarStamp } from '@engineeringos/types';
 import { generateToken, hashToken } from './qr-link-token';
 
 const COMPANY = 'c0000000-0000-0000-0000-000000000001';
@@ -21,7 +23,14 @@ function make(link?: Record<string, unknown>, opts: { drawing?: unknown; revisio
   };
   const access: any = { hasAllProjectsAccess: (r: string) => r === 'company_admin', canAccessProject: jest.fn(async () => true) };
   const storage: any = { download: jest.fn(async () => opts.revisionFile), getDownloadUrl: jest.fn(async () => 'https://signed.example/x') };
-  const drawings: any = { getDrawing: jest.fn(async () => opts.drawing ?? null), getAuthorizedDownloadUrl: jest.fn() };
+  // EDAR copies of a Site Drawing come from the drawings service; here it stamps the stored bytes for real (amber unless released).
+  const drawings: any = {
+    getDrawing: jest.fn(async () => opts.drawing ?? null), getAuthorizedDownloadUrl: jest.fn(),
+    buildEdarCopy: jest.fn(async (_c: string, _p: string, rev: { revisionNumber: string; m4ReleaseStatus?: string }) => ({
+      key: 'derived/x.pdf', kind: rev.m4ReleaseStatus === 'RELEASED' ? 'released' : 'pending',
+      bytes: await buildEdarStampedCopy(opts.revisionFile as Buffer, edarStamp(null, rev.revisionNumber)),
+    })),
+  };
   return { svc: new QrLinksService(db, access, storage, drawings), db, access, storage, drawings, calls };
 }
 
@@ -110,7 +119,7 @@ describe('QrLinksService drawing files', () => {
   });
   const link = () => base({ entityType: 'site_drawing', projectId: 'p0000000-0000-0000-0000-000000000001', revisionId: 'r1', accessMode: 'members' });
 
-  it('serves a stamped copy of the CURRENT revision and flags an out-of-date link', async () => {
+  it('serves the controlled (EDAR) copy of the CURRENT revision, says it is not released, and flags an out-of-date link', async () => {
     const original = await pdf();
     const m = make(link(), { drawing: drawing({}), revisionFile: original });
     const info = await m.svc.open(generateToken(), USER);
@@ -119,7 +128,8 @@ describe('QrLinksService drawing files', () => {
     expect(file.kind).toBe('bytes');
     expect(file.fileName).toBe('A-101_RevB.pdf');
     expect(file.bytes!.equals(original)).toBe(false);
-    expect(m.storage.download).toHaveBeenCalledWith('k/a.pdf');
+    expect(m.drawings.buildEdarCopy).toHaveBeenCalled();
+    expect((info as { info: { releasedForConstruction?: boolean } }).info.releasedForConstruction).toBe(false);
   });
 
   it('never falls back to the unstamped original when stamping fails', async () => {

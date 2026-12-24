@@ -25,6 +25,9 @@ import { DrawingChangeNotificationService } from './notifications/drawing-change
 import { DrawingChangeEventsProcessor } from './notifications/drawing-change-events.processor';
 import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
 import { DrawingEventsAdminController } from './notifications/drawing-events-admin.controller';
+import { EdarController } from './edar/edar.controller';
+import { EdarService } from './edar/edar.service';
+import { EdarSlaService } from './edar/edar-sla.service';
 
 // Scope: the revisioned drawing register at /projects/:projectId/site-drawings:
 // revisions, workflow status, SharePoint sync and bulk import. The PDF plans
@@ -57,13 +60,14 @@ import { DrawingEventsAdminController } from './notifications/drawing-events-adm
   // 500ing with `invalid input syntax for type uuid: "import-batches"`,
   // which is exactly SiteDrawingsController's :id handler choking on a
   // non-UUID "id".
-  controllers: [SiteDrawingPackagesController, SafeBulkStatusController, SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController],
+  controllers: [SiteDrawingPackagesController, SafeBulkStatusController, SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController, EdarController],
   providers: [
     SiteDrawingsService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
     SharePointIntegrationService, SiteDrawingLocalAdapter, SiteDrawingSharePointAdapter,
     SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService, SiteDrawingPackagesService, SafeBulkStatusService,
     DrawingChangeNotificationService, DrawingChangeEventsProcessor, DrawingEventDispatchTrigger,
+    EdarService, EdarSlaService,
   ],
-  exports: [SiteDrawingsService],
+  exports: [SiteDrawingsService, EdarService],
 })
 export class SiteDrawingsModule {}

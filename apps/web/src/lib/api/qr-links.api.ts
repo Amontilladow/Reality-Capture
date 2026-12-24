@@ -16,6 +16,8 @@ export interface QrLinkInfo {
   documentCategory?: DocumentCategory; categoryLabel?: string; contractorName?: string | null;
   drawingNumber?: string; revision?: string; scannedRevision?: string | null; outOfDate?: boolean; statusLabel?: string; issueDate?: string | null;
   version?: number;
+  // EDAR (Site Drawings): the M4 Engineering release status, separate from the consultant status above.
+  m4ReleaseStatus?: string | null; m4ReleaseLabel?: string | null; releasedForConstruction?: boolean;
 }
 export type QrOpenResult = { requiresLogin: true } | { requiresLogin: false; info: QrLinkInfo };
 
