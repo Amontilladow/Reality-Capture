@@ -23,7 +23,7 @@ function make(allowedProject = PROJ) {
   return { server: new McpServer(svc, scope), svc, scope };
 }
 const call = (server: McpServer, name: string, args: Record<string, unknown> = {}) =>
-  server.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name, arguments: args } }, key) as Promise<any>;
+  server.handle({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name, arguments: args } }, key).then((r: any) => r.result);
 
 describe('McpServer', () => {
   it('initialize answers a supported protocol version and the tools capability', async () => {
