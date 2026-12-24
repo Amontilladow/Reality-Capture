@@ -779,6 +779,182 @@
   .ring-fill {
     animation: ring-fill 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
+  /* ── Live layer (24 Dec 2026, "far too quiet" feedback) ───────────────
+     Motion meant to be seen on first open: a slowly moving gold and red
+     aurora behind the page hero, light that travels around the key KPI
+     tiles, a scrolling ticker of the latest activity, a pulsing LIVE dot,
+     new activity sliding in with a gold flash, a shimmer on loading
+     placeholders and a short rise as each page opens. Everything here
+     animates transform, opacity or one custom angle, so it stays cheap on
+     phones, and all of it stops under reduced motion (list below). */
+
+  /* Aurora: two soft blobs drifting behind the hero band. */
+  .live-hero {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .live-hero::before,
+  .live-hero::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    filter: blur(48px);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .live-hero::before {
+    top: -60%;
+    left: -15%;
+    background: radial-gradient(circle, rgb(var(--rc-gold) / 0.55), transparent 65%);
+    animation: aurora-a 16s ease-in-out infinite alternate;
+  }
+  .live-hero::after {
+    bottom: -70%;
+    right: -20%;
+    background: radial-gradient(circle, rgb(var(--rc-signal) / 0.45), transparent 65%);
+    animation: aurora-b 20s ease-in-out infinite alternate;
+  }
+  @keyframes aurora-a {
+    from { transform: translate(0, 0) scale(1); }
+    to { transform: translate(35%, 25%) scale(1.25); }
+  }
+  @keyframes aurora-b {
+    from { transform: translate(0, 0) scale(1.1); }
+    to { transform: translate(-30%, -20%) scale(0.9); }
+  }
+
+  /* A fine moving grid over the hero, like a site survey sweeping by. */
+  .live-grid {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(rgb(var(--rc-gold) / 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--rc-gold) / 0.07) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: linear-gradient(to bottom, #000, transparent 85%);
+    animation: grid-drift 12s linear infinite;
+  }
+  @keyframes grid-drift {
+    to { background-position: 32px 32px, 32px 32px; }
+  }
+
+  /* LIVE dot: a red core with a ring that keeps pulsing outwards. */
+  .live-dot {
+    position: relative;
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background-color: rgb(var(--rc-signal));
+  }
+  .live-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: rgb(var(--rc-signal));
+    animation: live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  @keyframes live-ping {
+    75%, 100% { transform: scale(2.6); opacity: 0; }
+  }
+
+  /* Ticker: the track holds the items twice and slides by half its width,
+     so the loop has no seam. It pauses while pointed at. */
+  .ticker {
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .ticker-track {
+    display: flex;
+    width: max-content;
+    gap: 2.5rem;
+    animation: ticker-slide var(--ticker-duration, 40s) linear infinite;
+  }
+  .ticker:hover .ticker-track,
+  .ticker:focus-within .ticker-track {
+    animation-play-state: paused;
+  }
+  @keyframes ticker-slide {
+    to { transform: translateX(calc(-50% - 1.25rem)); }
+  }
+
+  /* Beam: a gold light that travels around a card's border, with a lift
+     and glow when pointed at. */
+  .beam-card {
+    position: relative;
+    isolation: isolate;
+    transition: transform 200ms ease, box-shadow 200ms ease;
+  }
+  .beam-card::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(from var(--beam-angle), transparent 0 62%, rgb(var(--rc-gold) / 0.95) 78%, rgb(var(--rc-signal) / 0.8) 84%, transparent 92%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: beam-spin 5s linear infinite;
+    pointer-events: none;
+  }
+  .beam-card:nth-child(2)::before { animation-delay: -1.25s; }
+  .beam-card:nth-child(3)::before { animation-delay: -2.5s; }
+  .beam-card:nth-child(4)::before { animation-delay: -3.75s; }
+  .beam-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 1px rgb(var(--rc-gold) / 0.35), 0 12px 32px -12px rgb(var(--rc-gold) / 0.45);
+  }
+  @keyframes beam-spin {
+    to { --beam-angle: 360deg; }
+  }
+
+  /* New activity row: slides in from above with a gold wash that fades. */
+  @keyframes slide-flash {
+    0% { transform: translateY(-12px); opacity: 0; background-color: rgb(var(--rc-gold) / 0.22); }
+    40% { transform: translateY(0); opacity: 1; background-color: rgb(var(--rc-gold) / 0.22); }
+    100% { background-color: transparent; }
+  }
+  .slide-flash {
+    animation: slide-flash 1600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Loading placeholder with a light sweeping across it. */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: rgb(var(--rc-base-700) / 0.45);
+  }
+  .shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--rc-ink-100) / 0.08), transparent);
+    animation: shimmer-sweep 1.4s ease-in-out infinite;
+  }
+  @keyframes shimmer-sweep {
+    to { transform: translateX(100%); }
+  }
+
+  /* Each page rises into place as it opens. */
+  /* Fill mode backwards, and the last frame is transform: none, so no
+     transform stays on the page afterwards (a lasting transform would
+     move every position: fixed panel inside it). */
+  @keyframes page-enter {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  .page-enter {
+    animation: page-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
   /* An unread dot on a notification that just arrived gives one soft
      ring, then stays still. */
   @keyframes dot-ping {
@@ -827,8 +1003,20 @@
     .fade-in,
     .ring-fill,
     .dot-ping,
-    .count-pop {
+    .count-pop,
+    .live-hero::before,
+    .live-hero::after,
+    .live-grid,
+    .live-dot::after,
+    .ticker-track,
+    .beam-card::before,
+    .slide-flash,
+    .shimmer::after,
+    .page-enter {
       animation: none;
+    }
+    .beam-card:hover {
+      transform: none;
     }
   }
 
@@ -1106,4 +1294,12 @@
     pointer-events: none;
     @apply text-ink-500;
   }
+}
+
+/* The beam's travelling angle (.beam-card), declared at the top level so the
+   browser can animate it smoothly. */
+@property --beam-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }

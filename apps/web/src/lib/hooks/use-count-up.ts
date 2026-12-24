@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 //    browser has no IntersectionObserver (tests, old browsers): the final
 //    value is rendered from the first paint.
 
-const DURATION_MS = 700;
+const DURATION_MS = 1200;
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;

@@ -244,7 +244,7 @@ export function ColumnBars({ title, unit, data, focalKey, onSelect, selectLabel 
         {`${title} (${unit}): ${rows.map((d) => `${d.label} ${d.value}`).join(', ')}.`}
       </figcaption>
       <div className="flex-1 min-h-40 flex items-end justify-between gap-2 border-b border-dashed border-ink-500/40 pb-2" aria-hidden="true">
-        {rows.map((d) => {
+        {rows.map((d, i) => {
           const focal = d.key === focalKey && d.value > 0;
           const isActive = active === d.key;
           return (
@@ -264,7 +264,7 @@ export function ColumnBars({ title, unit, data, focalKey, onSelect, selectLabel 
               )}
               <span
                 className={`w-2 rounded-full grow-y ${focal ? 'bg-sun' : 'bg-ink-100'} ${d.value === 0 ? 'opacity-30' : ''}`}
-                style={{ height: `${d.value === 0 ? 8 : Math.max(10, (d.value / max) * 100)}%` }}
+                style={{ height: `${d.value === 0 ? 8 : Math.max(10, (d.value / max) * 100)}%`, animationDelay: `${i * 90}ms` }}
               />
             </div>
           );

@@ -32,7 +32,7 @@ describe('CompanyExecutiveBriefing', () => {
   it('renders nothing when the company has no projects', async () => {
     api.getCompanySummary.mockResolvedValue({ projects: [] });
     const { container } = renderIt();
-    await vi.waitFor(() => expect(container.querySelector('.animate-pulse')).toBeNull());
+    await vi.waitFor(() => expect(container.querySelector('.shimmer')).toBeNull());
     expect(container).toBeEmptyDOMElement();
   });
 

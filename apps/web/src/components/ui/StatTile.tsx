@@ -59,7 +59,8 @@ export function StatTile({
     );
   }
   return (
-    <div ref={ref} className={`panel text-left min-w-0 ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
+    // 'lg' tiles (the Projects dashboard) carry the travelling gold beam.
+    <div ref={ref} className={`panel text-left min-w-0 ${size === 'lg' ? 'beam-card px-6 py-4' : 'px-4 py-4'}`}>
       {/* A long label wraps to a second line instead of being cut ("Revision
           activity (7d)"); every label keeps room for two lines, so the
           figures in a row of tiles still line up. */}

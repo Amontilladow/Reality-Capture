@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { GlobalSearch } from '../workspace/GlobalSearch';
 import type { Animation, EventProps } from 'react-useanimations';
@@ -375,9 +375,11 @@ export function AppShell() {
         {/* Routes inside the shell are lazy-loaded (App.tsx); suspending here
             keeps the sidebar and header on screen while a page's chunk loads,
             instead of App's full-screen loader replacing the whole shell. */}
-        <Suspense fallback={<PageLoading />}>
-          <Outlet />
-        </Suspense>
+        <PageTransition pathname={location.pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </PageTransition>
       </main>
 
       <PhoneTabBar
@@ -884,13 +886,28 @@ function IconClose({ className }: { className?: string }) {
 function PageLoading() {
   return (
     <div className="p-4 sm:p-6 space-y-4" aria-busy="true" aria-label="Loading page">
-      <div className="h-7 w-48 rounded bg-base-700/40 motion-safe:animate-pulse" />
+      <div className="shimmer h-7 w-48 rounded" />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="panel h-[68px] bg-base-700/40 motion-safe:animate-pulse" />
+          <div key={i} className="shimmer panel h-[68px]" />
         ))}
       </div>
-      <div className="panel h-64 bg-base-700/40 motion-safe:animate-pulse" />
+      <div className="shimmer panel h-64" />
     </div>
   );
+}
+
+// Each page rises into place as it opens (.page-enter in index.css). The
+// animation is restarted on the same element when the path changes, rather
+// than remounting the page, so a page keeps its state and scroll.
+function PageTransition({ pathname, children }: { pathname: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.classList.remove('page-enter');
+    void el.offsetWidth;
+    el.classList.add('page-enter');
+  }, [pathname]);
+  return <div ref={ref} className="page-enter">{children}</div>;
 }
