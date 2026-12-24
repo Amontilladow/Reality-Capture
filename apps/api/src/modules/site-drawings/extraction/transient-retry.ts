@@ -8,8 +8,14 @@ import { HttpRequestError } from '../../../common/http/request-json';
 // Waits between attempts: 3s, 8s, 20s, 40s (about 70s in total, longer than a service restart).
 export const AI_RETRY_DELAYS_MS: readonly number[] = [3_000, 8_000, 20_000, 40_000];
 
-const TRANSIENT_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ECONNABORTED', 'EAI_AGAIN', 'EPIPE', 'ENETUNREACH', 'EHOSTUNREACH']);
-const TRANSIENT_MESSAGE = /econnrefused|econnreset|socket hang up|etimedout|timeout of \d+ms exceeded|eai_again|network error/i;
+// Node's fetch (undici) reports a connection the AI service dropped mid-request, as an out-of-memory
+// restart does, as TypeError('fetch failed') with cause.code UND_ERR_SOCKET ("other side closed"). On
+// Dec 24 two drawings came back with nothing read, without a retry, because that code was missing here.
+const TRANSIENT_CODES = new Set([
+  'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ECONNABORTED', 'EAI_AGAIN', 'EPIPE', 'ENETUNREACH', 'EHOSTUNREACH',
+  'UND_ERR_SOCKET', 'UND_ERR_CLOSED', 'UND_ERR_CONNECT_TIMEOUT',
+]);
+const TRANSIENT_MESSAGE = /econnrefused|econnreset|socket hang up|other side closed|etimedout|timeout of \d+ms exceeded|eai_again|network error/i;
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 
 // The AI client calls go through requestJson (fetch): a bad gateway arrives as
