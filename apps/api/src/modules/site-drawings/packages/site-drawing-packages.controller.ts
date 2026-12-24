@@ -24,7 +24,7 @@ type PackageListQuery = PaginationQuery & {
 @ApiBearerAuth()
 @Controller('projects/:projectId/site-drawing-packages')
 export class SiteDrawingPackagesController {
-  constructor(private readonly svc: SiteDrawingPackagesService, private readonly drawings: SiteDrawingsService) {}
+  constructor(private readonly svc: SiteDrawingPackagesService, private readonly drawingsSvc: SiteDrawingsService) {}
 
   private filters(q: PackageListQuery): PackageViewFilters {
     return {
@@ -95,7 +95,7 @@ export class SiteDrawingPackagesController {
       throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
     }
     const { ids, packageName } = await this.svc.packageForMergedDownload(u.companyId, pid, key);
-    const { buffer, filename, excluded } = await this.drawings.mergedPdfCurrent(u.companyId, pid, u.id, ids, packageName, u.companyRole);
+    const { buffer, filename, excluded } = await this.drawingsSvc.mergedPdfCurrent(u.companyId, pid, u.id, ids, packageName, u.companyRole);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
