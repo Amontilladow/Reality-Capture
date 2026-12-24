@@ -342,7 +342,7 @@ d('Drawing identity and revision management (real database)', () => {
       const copy = await PDFDocument.load(objects.get(copyKey)!);
       expect(textOf(copy, 0)).toContain('REV 01 CONTENT'); // the drawing's own content is still there
       expect(textOf(copy, 0)).toContain('UNDER REVIEW'); // plus the status stamp
-      expect(textOf(copy, 0)).toMatch(/DOWNLOADED \d{2} [A-Z]{3} \d{4}/);
+      expect(textOf(copy, 0)).toMatch(/UPLOADED \d{2} [A-Z]{3} \d{4}/);
       expect(objects.get(cur.storageKey)!.equals(before)).toBe(true); // original untouched
     });
     it('the Construction Team downloads approved copies only, stamped; viewing stays open (Moe, 24 Dec 2026)', async () => {

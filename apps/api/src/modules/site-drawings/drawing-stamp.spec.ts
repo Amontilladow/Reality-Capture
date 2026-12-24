@@ -42,12 +42,12 @@ describe('buildStampedDownloadCopy', () => {
     expect(original.subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
-  it('carries the stamp wording and the download date as page content', async () => {
+  it('carries the stamp wording and the upload date as page content', async () => {
     const copy = await buildStampedDownloadCopy(await sample([{ w: 842, h: 595 }]), approved, when);
     const raw = await pageContent(copy);
     expect(raw).toContain(hex('APPROVED'));
     expect(raw).toContain(hex('FOR CONSTRUCTION'));
-    expect(raw).toContain(hex('DOWNLOADED 18 DEC 2026'));
+    expect(raw).toContain(hex('UPLOADED 18 DEC 2026'));
   });
 
   it('uses the same rules as the viewer: under review is yellow UNDER REVIEW', async () => {
@@ -61,6 +61,6 @@ describe('buildStampedDownloadCopy', () => {
   });
 
   it('formats the date label in UTC', () => {
-    expect(stampDateLabel(new Date(Date.UTC(2027, 0, 5)))).toBe('DOWNLOADED 05 JAN 2027');
+    expect(stampDateLabel(new Date(Date.UTC(2027, 0, 5)))).toBe('UPLOADED 05 JAN 2027');
   });
 });

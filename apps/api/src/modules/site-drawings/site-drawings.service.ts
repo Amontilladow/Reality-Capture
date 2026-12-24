@@ -786,16 +786,18 @@ export class SiteDrawingsService {
   }
 
   // A DOWNLOAD of a current revision is a generated copy carrying the same status stamp the viewer shows, plus the
-  // download date. The stored original is only read. The copy is cached per (revision, file content, status, day).
+  // date the revision was uploaded (Moe, 24 Dec 2026: the document's own date, never the download day). The stored
+  // original is only read. The copy is cached per (revision, file content, status, upload day).
   // A PDF that cannot be stamped fails the request; it never falls back to the unstamped original. A file that is
   // not a PDF at all cannot carry the stamp and is handed out as it is.
   private async getStampedDownloadUrl(companyId: string, projectId: string, revision: SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null }): Promise<{ url: string; expiresInSeconds: number }> {
     const overlay = siteDrawingOverlay({ workflowStatus: revision.workflowStatus, isSuperseded: false, documentClassification: revision.documentClassification }, revision.documentCategory);
-    const today = new Date();
-    const day = today.toISOString().slice(0, 10);
+    const uploadedOn = revisionUploadDate(revision);
+    const day = uploadedOn.toISOString().slice(0, 10);
     const fingerprint = (revision.contentHash ?? `size${revision.fileSizeBytes ?? 'x'}`).slice(0, 16);
     const statusKey = overlay.label.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
-    const copyKey = `${companyId}/derived/${projectId}/download-${revision.id}-${fingerprint}-${statusKey}-${day}.pdf`;
+    // "-up" marks copies that carry the upload date, so a copy cached under the old download-date stamp is never served.
+    const copyKey = `${companyId}/derived/${projectId}/download-${revision.id}-${fingerprint}-${statusKey}-up${day}.pdf`;
     if ((await this.storage.getObjectSize(copyKey)) !== null) {
       return { url: await this.storage.getReadUrl(copyKey, SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision), expiresInSeconds: SIGNED_URL_TTL_SECONDS.siteDrawingCurrentRevision };
     }
@@ -820,7 +822,7 @@ export class SiteDrawingsService {
         : await this.getAuthorizedFileFromSource(companyId, projectId, revision);
     }
     try {
-      const stamped = await buildStampedDownloadCopy(original, overlay, today);
+      const stamped = await buildStampedDownloadCopy(original, overlay, uploadedOn);
       await this.storage.upload(copyKey, stamped, 'application/pdf');
     } catch (err) {
       this.logger.warn(`Stamped download copy for revision ${revision.id} failed: ${errorMessage(err)}`);
@@ -1320,6 +1322,12 @@ interface SiteDrawingRow {
   // Migration 131. Optional so rows from hand-built fixtures (and a database before 131) map as Site Drawings.
   documentCategory?: DocumentCategory; contractorId?: string | null; submissionType?: ContractorPartyType | null;
   contractorName?: string | null; // only on rows loaded for the register list
+}
+
+// The date a revision was uploaded to (registered in) M4OS: its own row's creation time. Used on every stamp.
+export function revisionUploadDate(revision: { createdAt?: string | Date | null }): Date {
+  const d = revision.createdAt ? new Date(revision.createdAt) : new Date(NaN);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
 interface SiteDrawingRevisionRow {
