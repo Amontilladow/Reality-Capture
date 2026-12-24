@@ -10,6 +10,7 @@ import {
   absoluteUrl,
   type MarketingPage,
 } from './page-registry';
+import { AGENT_DISCOVERY_PATHS, CONTENT_SIGNAL } from './agent-discovery';
 
 export const HEAD_START = '<!--SEO_HEAD_START-->';
 export const HEAD_END = '<!--SEO_HEAD_END-->';
@@ -96,8 +97,12 @@ export function buildRobotsTxt(pages: MarketingPage[]): string {
     ...indexablePages(pages).map((p) => `Allow: ${p.path === '/' ? '/$' : `${p.path}$`}`),
     'Allow: /sitemap.xml$',
     ...PUBLIC_RESOURCES.map((r) => `Allow: ${r}`),
+    ...AGENT_DISCOVERY_PATHS.map((r) => `Allow: ${r}`),
   ];
-  const rules = [...allow, 'Disallow: /'].join('\n');
+  // Content Signals (contentsignals.org) say the same as the three policies
+  // below, in a form agents read: index yes, answer a person's question yes,
+  // train a model no.
+  const rules = [`Content-Signal: ${CONTENT_SIGNAL}`, ...allow, 'Disallow: /'].join('\n');
   const group = (agents: string[], body: string) =>
     [...agents.map((a) => `User-agent: ${a}`), body].join('\n');
 
@@ -121,7 +126,7 @@ export function buildRobotsTxt(pages: MarketingPage[]): string {
       '',
       '# Policy 3, model training and bulk dataset crawlers: NOT permitted.',
       '# Indexing or retrieval permission above does not grant training use.',
-      group(TRAINING_CRAWLERS, 'Disallow: /'),
+      group(TRAINING_CRAWLERS, `Content-Signal: ${CONTENT_SIGNAL}\nDisallow: /`),
       '',
       '# Every other crawler: same public pages only.',
       group(['*'], rules),

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PublicApiService } from './public-api.service';
 import { PublicApiController } from './public-api.controller';
+import { McpController } from './mcp.controller';
 import { ApiKeyAuthGuard } from '../../common/guards/api-key-auth.guard';
 import { ApiKeyScopeService } from './api-key-scope.service';
 import { ProjectsModule } from '../projects/projects.module';
@@ -10,7 +11,7 @@ import { ProgressReportsModule } from '../progress-reports/progress-reports.modu
 
 @Module({
   imports: [ProjectsModule, CapturesModule, IssuesModule, ProgressReportsModule],
-  controllers: [PublicApiController],
+  controllers: [PublicApiController, McpController],
   providers: [PublicApiService, ApiKeyAuthGuard, ApiKeyScopeService],
 })
 export class PublicApiModule {}

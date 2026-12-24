@@ -16,3 +16,4 @@ export function renderMarketingPage(path: string): string {
 
 export * from '../marketing/seo';
 export * from '../marketing/page-registry';
+export * from '../marketing/agent-discovery';

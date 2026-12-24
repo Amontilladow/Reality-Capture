@@ -9,6 +9,7 @@ import App from './App';
 import { AppUpdate } from './components/AppUpdate';
 import { installChunkErrorReload } from './lib/app-update';
 import { installButtonRipple } from './lib/button-ripple';
+import { registerWebMcpTools } from './lib/webmcp';
 import './fonts.css';
 import './index.css';
 
@@ -36,6 +37,9 @@ if (prerendered && prerendered.childNodes.length > 0) {
 }
 
 installButtonRipple();
+
+// WebMCP tools for AI agents in the browser, public marketing pages only (lib/webmcp.ts).
+registerWebMcpTools();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

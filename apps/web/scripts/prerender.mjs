@@ -6,11 +6,16 @@
 //   dist/404.html             real 404 page (Render serves it with status 404)
 //   dist/robots.txt           generated from the page registry
 //   dist/sitemap.xml          canonical, indexable public URLs only
+//   dist/.well-known/...      agent discovery: API catalog (RFC 9727), AI
+//                             catalog (ARD), agent skills index and skill,
+//   dist/openapi/...          and the Public API's OpenAPI description
+//                             (src/marketing/agent-discovery.ts)
 //
 // Uses Vite's SSR loader so the prerendered HTML comes from the very same React
 // components users see, not a second hand-written copy of the content.
 import { createServer } from 'vite';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +55,22 @@ try {
   await writeFile(path.join(dist, 'robots.txt'), entry.buildRobotsTxt(entry.publishedPages()));
   await writeFile(path.join(dist, 'sitemap.xml'), entry.buildSitemapXml(entry.publishedPages()));
   console.log('wrote robots.txt, sitemap.xml, app-shell.html, 404.html');
+
+  // Agent discovery documents. The skills index carries the SHA-256 of the
+  // exact SKILL.md bytes written here, so the two can never disagree.
+  const put = async (urlPath, body) => {
+    const out = path.join(dist, urlPath);
+    await mkdir(path.dirname(out), { recursive: true });
+    await writeFile(out, body);
+  };
+  const skill = entry.buildPublicApiSkillMd();
+  const skillDigest = createHash('sha256').update(skill, 'utf8').digest('hex');
+  await put(entry.PUBLIC_API_SKILL_PATH, skill);
+  await put(entry.AGENT_SKILLS_INDEX_PATH, entry.buildAgentSkillsIndex(skillDigest));
+  await put(entry.API_CATALOG_PATH, entry.buildApiCatalog());
+  await put(entry.AI_CATALOG_PATH, entry.buildAiCatalog());
+  await put(entry.OPENAPI_PATH, entry.buildOpenApi());
+  console.log('wrote agent discovery documents under .well-known/ and openapi/');
 } finally {
   await server.close();
 }

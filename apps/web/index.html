@@ -74,6 +74,10 @@
          what makes phone notifications possible (iOS 16.4+ only allows web
          notifications for sites added to the home screen). -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Agent discovery (see src/marketing/agent-discovery.ts): the same
+         documents the home page's Link header points to. -->
+    <link rel="api-catalog" href="/.well-known/api-catalog" />
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="M4OS" />
