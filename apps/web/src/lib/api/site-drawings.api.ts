@@ -3,7 +3,7 @@ import type {
   SiteDrawingWithCurrentRevision, SiteDrawingRevision, SiteDrawingWorkflowStatus,
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth,
   SiteDrawingImportBatch, SiteDrawingReviewQueueItem, DocSource, ExtractedDrawingFields,
-  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts,
+  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts, EdarRegisterFilter,
 } from '@engineeringos/types';
 export type {
   DocumentCategory, DisciplineTab, ContractorPartyType, DocumentHubCounts, ProjectContractor,
@@ -52,6 +52,8 @@ export interface SiteDrawingFilters {
   contractorId?: string;
   // Site Drawings only: Main Contractor (includes drawings with no party stored) or Subcontractor.
   party?: ContractorPartyType;
+  // Site Drawings only: M4 engineering review filter (pending, rectification, verification, on_hold, released, overdue).
+  edar?: EdarRegisterFilter;
   page?: number;
   perPage?: number;
 }
@@ -278,7 +280,7 @@ export const bulkSetSiteDrawingWorkflowStatus = (projectId: string, drawingIds: 
 // superseded (master spec section 8: enforced on the backend, not by
 // hiding the button).
 export const getSiteDrawingDownloadUrl = (projectId: string, revisionId: string, purpose: 'view' | 'download' = 'view') =>
-  apiGet<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean }>(`${base(projectId)}/revisions/${revisionId}/download`, { params: { purpose } });
+  apiGet<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean; edarStamp?: 'released' | 'pending' }>(`${base(projectId)}/revisions/${revisionId}/download`, { params: { purpose } });
 
 export const listOfflinePackages = (projectId: string) =>
   apiGet<SiteDrawingOfflinePackage[]>(`${base(projectId)}/offline-packages`);

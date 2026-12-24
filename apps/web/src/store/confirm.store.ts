@@ -19,17 +19,19 @@ export interface ConfirmRequest {
   tone?: 'danger' | 'default';
   /** An alert: one button, no cancel. */
   alert?: boolean;
+  /** Ask for a line of text (a reason, a justification, a reference). */
+  input?: { label: string; required?: boolean; placeholder?: string; multiline?: boolean };
 }
 
 interface Pending extends ConfirmRequest {
   id: number;
-  resolve: (ok: boolean) => void;
+  resolve: (ok: boolean, value?: string) => void;
 }
 
 interface ConfirmState {
   queue: Pending[];
   push: (r: Pending) => void;
-  settle: (id: number, ok: boolean) => void;
+  settle: (id: number, ok: boolean, value?: string) => void;
 }
 
 let nextId = 0;
@@ -37,16 +39,23 @@ let nextId = 0;
 export const useConfirmStore = create<ConfirmState>((set, get) => ({
   queue: [],
   push: (r) => set((s) => ({ queue: [...s.queue, r] })),
-  settle: (id, ok) => {
+  settle: (id, ok, value) => {
     const item = get().queue.find((q) => q.id === id);
     set((s) => ({ queue: s.queue.filter((q) => q.id !== id) }));
-    item?.resolve(ok);
+    item?.resolve(ok, value);
   },
 }));
 
 export function confirmDialog(request: ConfirmRequest | string): Promise<boolean> {
   const r = typeof request === 'string' ? { message: request } : request;
   return new Promise((resolve) => useConfirmStore.getState().push({ ...r, id: nextId++, resolve }));
+}
+
+// The app's own text prompt (in place of window.prompt): resolves to the trimmed text, or null when cancelled.
+export function textDialog(request: ConfirmRequest & { input: NonNullable<ConfirmRequest['input']> }): Promise<string | null> {
+  return new Promise((resolve) => useConfirmStore.getState().push({
+    ...request, id: nextId++, resolve: (ok, value) => resolve(ok ? (value ?? '').trim() || null : null),
+  }));
 }
 
 export function alertDialog(message: string, title = 'Something went wrong'): Promise<void> {

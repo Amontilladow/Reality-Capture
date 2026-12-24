@@ -26,6 +26,13 @@ export const notificationKeys = {
 };
 
 // Site drawings: the register, the hub, packages, imports and one drawing.
+export const edarKeys = {
+  dashboard: (projectId: Id) => ['edar-dashboard', projectId] as const,
+  drawing: (projectId: Id, drawingId: string | null | undefined) => ['edar-drawing', projectId, drawingId] as const,
+  settings: (projectId: Id) => ['edar-settings', projectId] as const,
+  people: (projectId: Id) => ['edar-people', projectId] as const,
+};
+
 export const siteDrawingKeys = {
   list: (projectId: Id, ...rest: unknown[]) => ['site-drawings', projectId, ...rest] as const,
   detail: (projectId: Id, drawingId: string | null | undefined) => ['site-drawing', projectId, drawingId] as const,

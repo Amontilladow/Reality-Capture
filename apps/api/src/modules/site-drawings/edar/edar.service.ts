@@ -813,6 +813,24 @@ export class EdarService {
     return { projects: [...by.values()] };
   }
 
+  // People the review screens offer: responsible reviewers and engineers an action can be assigned to (project members).
+  async people(u: User, projectId: string): Promise<{ reviewers: { id: string; name: string; companyRole: CompanyRole }[]; engineers: { id: string; name: string; companyRole: CompanyRole }[] }> {
+    await this.assertAccess(u, projectId);
+    const rows = await this.db.withTenant(u.companyId, (sql) => sql<{ id: string; name: string | null; email: string; companyRole: CompanyRole }[]>`
+      SELECT id, NULLIF(btrim(concat_ws(' ', first_name, last_name)), '') AS name, email, company_role FROM users
+      WHERE company_id = ${u.companyId} AND is_active ORDER BY first_name, last_name`);
+    const out = { reviewers: [] as { id: string; name: string; companyRole: CompanyRole }[], engineers: [] as { id: string; name: string; companyRole: CompanyRole }[] };
+    for (const r of rows) {
+      const assignable = canBeAssignedEdarByRole(r.companyRole);
+      if (!assignable) continue;
+      if (!(await this.access.canAccessProject(u.companyId, r.id, r.companyRole, projectId))) continue;
+      const p = { id: r.id, name: r.name ?? r.email, companyRole: r.companyRole };
+      out.engineers.push(p);
+      if (canReviewEdarByRole(r.companyRole)) out.reviewers.push(p);
+    }
+    return out;
+  }
+
   // ── Notifications ────────────────────────────────────────────────────────
   // Active users of the company holding one of `roles` who can open this project.
   async projectUsersWithRoles(companyId: string, projectId: string, roles: readonly CompanyRole[]): Promise<string[]> {

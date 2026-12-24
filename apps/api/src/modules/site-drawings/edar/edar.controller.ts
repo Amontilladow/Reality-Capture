@@ -38,6 +38,12 @@ export class EdarController {
     return ok(await this.edar.dashboard(u, pid));
   }
 
+  @Get('people')
+  @ApiOperation({ summary: 'Responsible reviewers and assignable engineers on this project' })
+  async people(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    return ok(await this.edar.people(u, pid));
+  }
+
   @Get('reconciliation')
   @ApiOperation({ summary: 'Release reconciliation: every current Site Drawing of the company by M4 release status (migration validation)' })
   async reconciliation(@CurrentUser() u: AuthenticatedUser) {

@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useConfirmStore, describe } from '../../store/confirm.store';
 import { useDialog } from '../../lib/hooks/use-dialog';
@@ -19,7 +19,10 @@ export function ConfirmHost() {
   return <ConfirmDialog key={current.id} id={current.id} request={current} onSettle={settle} />;
 }
 
-function ConfirmDialog({ id, request, onSettle }: { id: number; request: Parameters<typeof describe>[0]; onSettle: (id: number, ok: boolean) => void }) {
+function ConfirmDialog({ id, request, onSettle }: { id: number; request: Parameters<typeof describe>[0]; onSettle: (id: number, ok: boolean, value?: string) => void }) {
+  const [value, setValue] = useState('');
+  const inputId = useId();
+  const blocked = Boolean(request.input?.required && !value.trim());
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
@@ -49,6 +52,14 @@ function ConfirmDialog({ id, request, onSettle }: { id: number; request: Paramet
             {d.body && <p id={bodyId} className="mt-2 text-sm text-ink-300 break-words">{d.body}</p>}
           </div>
         </div>
+        {request.input && (
+          <div className="mt-4">
+            <label htmlFor={inputId} className="field-label">{request.input.label}{request.input.required ? '' : ' (optional)'}</label>
+            {request.input.multiline === false
+              ? <input id={inputId} className="field-input" value={value} placeholder={request.input.placeholder} onChange={(e) => setValue(e.target.value)} maxLength={4000} />
+              : <textarea id={inputId} className="field-input min-h-[80px]" value={value} placeholder={request.input.placeholder} onChange={(e) => setValue(e.target.value)} maxLength={4000} />}
+          </div>
+        )}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {!request.alert && (
             <button ref={cancelRef} type="button" onClick={() => onSettle(id, false)} className="btn-secondary w-full sm:w-auto justify-center">
@@ -58,7 +69,8 @@ function ConfirmDialog({ id, request, onSettle }: { id: number; request: Paramet
           <button
             ref={okRef}
             type="button"
-            onClick={() => onSettle(id, true)}
+            onClick={() => onSettle(id, true, value)}
+            disabled={blocked}
             className={`${danger ? 'btn-danger' : 'btn-primary'} w-full sm:w-auto justify-center`}
           >
             {d.confirmLabel}
