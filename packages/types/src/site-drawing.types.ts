@@ -1,3 +1,4 @@
+import type { EdarRowSummary, M4ReleaseStatus } from './edar.types';
 import type { DocumentCategory, DisciplineTab, ContractorPartyType } from './project-document.types';
 import type { DocSource } from './document.types';
 
@@ -201,6 +202,8 @@ export interface SiteDrawingRevision {
   // own comment. Defaults to 'CONSTRUCTION' for every revision that was
   // never told otherwise (migration 075).
   documentClassification: SiteDrawingDocumentClassification;
+  // M4 Engineering release status (EDAR, migration 137): Site Drawings' current revision only; null otherwise.
+  m4ReleaseStatus?: M4ReleaseStatus | null;
   suitabilityCode?: string;
   // 'MANUAL' for a human-entered revision (nothing was extracted);
   // otherwise the extraction pipeline's own confidence bucket for THIS
@@ -261,6 +264,8 @@ export interface SiteDrawing {
 // the "requires attention" style warning banner) needs both at once.
 export interface SiteDrawingWithCurrentRevision extends SiteDrawing {
   currentRevision: SiteDrawingRevision | null;
+  // Engineering Drawing Assurance & Release (Site Drawings only): the M4 release summary of the current revision.
+  edar?: EdarRowSummary | null;
   // Set (>= 2) only when a legacy register holds several records for this one Drawing Number and the read side
   // shows them as this single drawing. Informational; nothing has been merged.
   consolidatedRecordCount?: number;

@@ -114,8 +114,15 @@ d('Projects Documents Hub: share links, QR codes and stamps for every category (
     // The file served through the link carries the stamp; "for construction" only ever on a Site Drawing.
     const served = await qr.file(link.token, null);
     const text = await pageTexts(served.bytes!);
-    expect(text).toContain('APPROVED');
-    expect(text.includes('FOR CONSTRUCTION')).toBe(isDrawing);
+    if (isDrawing) {
+      // EDAR: a consultant-approved Site Drawing not yet released by M4 Engineering is served only as the AMBER copy.
+      expect(opened.info).toMatchObject({ releasedForConstruction: false, m4ReleaseStatus: 'PENDING_REVIEW' });
+      expect(text).toContain('NOT RELEASED FOR CONSTRUCTION');
+      expect(text.includes('APPROVED')).toBe(false);
+    } else {
+      expect(text).toContain('APPROVED');
+      expect(text.includes('FOR CONSTRUCTION')).toBe(false);
+    }
     if (!isDrawing && status === 'APPROVED_WITH_COMMENTS') expect(text).toContain('WITH COMMENTS');
 
     // A new revision: the same link (and QR code) now serves revision B and says it moved on.
@@ -125,7 +132,7 @@ d('Projects Documents Hub: share links, QR codes and stamps for every category (
     const reopened = await qr.open(link.token, null);
     if (reopened.requiresLogin) throw new Error('unexpected');
     expect(reopened.info).toMatchObject({ revision: 'B', scannedRevision: 'A', outOfDate: true });
-    expect(await pageTexts((await qr.file(link.token, null)).bytes!)).toContain('UNDER REVIEW');
+    expect(await pageTexts((await qr.file(link.token, null)).bytes!)).toContain(isDrawing ? 'PENDING REVIEW' : 'UNDER REVIEW');
 
     // In the app: the download copy of the current revision and the watermarked view of the superseded one.
     const current = await drawings.getDrawing(companyId, projectId, doc.id);
@@ -133,9 +140,9 @@ d('Projects Documents Hub: share links, QR codes and stamps for every category (
     const revA = revs.find((r) => r.revisionNumber === 'A')!;
     await drawings.setWorkflowStatus(companyId, projectId, doc.id, current.currentRevision!.id, 'APPROVED', userId);
     const download = await drawings.getAuthorizedDownloadUrl(companyId, projectId, userId, current.currentRevision!.id, 'download');
-    expect(download.url).toContain(isDrawing ? '-approved-for-construction-' : '-code-a-approved-');
+    expect(download.url).toContain(isDrawing ? '-pending.pdf' : '-code-a-approved-');
     const downloaded = await pageTexts(objects.get(download.url.replace('https://signed.test/', ''))!);
-    expect(downloaded.includes('FOR CONSTRUCTION')).toBe(isDrawing);
+    expect(downloaded.includes('NOT RELEASED FOR CONSTRUCTION')).toBe(isDrawing);
 
     const superseded = await drawings.getAuthorizedDownloadUrl(companyId, projectId, userId, revA.id, 'view');
     expect(superseded.watermarked).toBe(true);

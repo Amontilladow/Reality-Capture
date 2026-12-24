@@ -10,7 +10,7 @@ import { RequireCategoryAction } from '../../common/decorators/require-category-
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
 import { SiteDrawingImportService } from './import/site-drawing-import.service';
-import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingsService, type SiteDrawingFilters } from './site-drawings.service';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
 import { ExtractSiteDrawingFieldsDto } from './dto/extract-fields.dto';
@@ -127,6 +127,7 @@ export class SiteDrawingsController {
   async list(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string,
     @ListQuery() q: PaginationQuery & {
+      edar?: string;
       discipline?: string; buildingOrZone?: string; floorOrLevel?: string;
       responsibleSubcontractor?: string; workflowStatus?: SiteDrawingWorkflowStatus;
       documentCategory?: DocumentCategory; disciplineTab?: DisciplineTab; contractorId?: string; party?: ContractorPartyType;
@@ -137,6 +138,7 @@ export class SiteDrawingsController {
       search: q.search, discipline: q.discipline, buildingOrZone: q.buildingOrZone, floorOrLevel: q.floorOrLevel,
       responsibleSubcontractor: q.responsibleSubcontractor, workflowStatus: q.workflowStatus,
       documentCategory: q.documentCategory, disciplineTab: q.disciplineTab, contractorId: q.contractorId, party: q.party,
+      edar: q.edar as SiteDrawingFilters['edar'],
       page: q.page, perPage: q.perPage,
     });
     return { data: result.data, meta: { total: result.total }, error: null };
@@ -294,6 +296,7 @@ export class SiteDrawingsController {
   @Post('bulk-download')
   @ApiOperation({ summary: 'Download the current revision of several drawings as one ZIP of stamped PDFs' })
   async bulkDownload(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDownloadSiteDrawingsDto, @Res({ passthrough: true }) res: Response) {
+    // Each file is then checked one by one (EDAR release gate, approved copies, superseded) by the service.
     if (!canDownloadDrawingPdfByRole(u.companyRole)) {
       throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
     }
@@ -362,7 +365,7 @@ export class SiteDrawingsController {
   @Post('offline-packages')
   @ApiOperation({ summary: 'Start tracking an explicit offline download — opt-in, per user' })
   async startOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: StartOfflinePackageDto) {
-    return ok(await this.svc.startOfflinePackage(u.companyId, u.id, pid, dto.revisionId));
+    return ok(await this.svc.startOfflinePackage(u.companyId, u.id, pid, dto.revisionId, u.companyRole));
   }
 
   @Patch('offline-packages/:packageId/complete')

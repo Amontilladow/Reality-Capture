@@ -1,6 +1,8 @@
 import type { CompanyRole } from './user.types';
 import { getOrgCategory } from './user.types';
 import { VALID_FOR_SITE_USE_STATUSES, type SiteDrawingWorkflowStatus } from './site-drawing.types';
+import { edarDownloadBlockReason, isEdarGoverned, type M4ReleaseStatus } from './edar.types';
+import type { DocumentCategory } from './project-document.types';
 
 // Who may do two specific things in the Site Drawing Hub, by company role. Shared by the API (which enforces
 // the delete rule) and the web app (which decides whether to draw the Download PDF button), so the two cannot
@@ -37,6 +39,28 @@ export function drawingDownloadBlockReason(
   if (!isApprovedForDownload(revision)) return 'Only approved copies (Code A or B) can be downloaded. You can still view this one.';
   const key = (revision.storageKey ?? '').toLowerCase();
   if (key && !key.endsWith('.pdf')) return 'Only stamped PDF copies can be downloaded. You can still view this file.';
+  return null;
+}
+
+// The one download rule for every document in the Hub (API and web).
+// Site Drawings (EDAR, Moe 24 Dec 2026): the same people as before may download (the role set above), but the
+// Construction Team only a drawing M4 Engineering has RELEASED, and the Super Admin, Company Admin, Technical
+// Coordinator and Technical Manager get an unreleased one only with the amber PENDING REVIEW stamp. A consultant's
+// Code A/B alone never makes a Site Drawing downloadable for construction. Other categories keep their rule unchanged.
+export function documentDownloadBlockReason(
+  role: CompanyRole | null | undefined,
+  revision: { workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; storageKey?: string | null; m4ReleaseStatus?: M4ReleaseStatus | null },
+  documentCategory: DocumentCategory | null | undefined,
+): string | null {
+  if (!isEdarGoverned(documentCategory)) return drawingDownloadBlockReason(role, revision);
+  if (!role || !canDownloadDrawingPdfByRole(role)) return 'Your role cannot download drawing files.';
+  const edar = edarDownloadBlockReason(role, revision);
+  if (edar) return edar;
+  // Construction Team: only a stamped PDF.
+  if (downloadsApprovedOnlyByRole(role)) {
+    const key = (revision.storageKey ?? '').toLowerCase();
+    if (key && !key.endsWith('.pdf')) return 'Only stamped PDF copies can be downloaded. You can still view this file.';
+  }
   return null;
 }
 

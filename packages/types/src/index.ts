@@ -26,6 +26,7 @@ export * from './email-integration.types';
 export * from './site-drawing.types';
 export * from './site-drawing-access';
 export * from './site-drawing-stamp';
+export * from './edar.types';
 export * from './project-document.types';
 export * from './gis-prep.types';
 export * from './convert.types';

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDownload, type Actor, type DocumentCategory } from '@engineeringos/types';
+import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDownload, documentDownloadBlockReason, isEdarGoverned, isEdarReleased, M4_RELEASE_STATUS_LABELS, type Actor, type DocumentCategory, type M4ReleaseStatus } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
@@ -34,6 +34,10 @@ export interface QrLinkInfo {
   outOfDate?: boolean;
   statusLabel?: string;
   issueDate?: string | null;
+  // Site Drawings (EDAR): the M4 Engineering release status and whether this link serves a released copy.
+  m4ReleaseStatus?: M4ReleaseStatus | null;
+  m4ReleaseLabel?: string | null;
+  releasedForConstruction?: boolean;
   // Library documents
   version?: number;
 }
@@ -85,7 +89,11 @@ export class QrLinksService {
       const drawing = await this.drawings.getDrawing(u.companyId, dto.projectId, dto.entityId);
       // The Construction Team downloads approved copies only (Moe, 24 Dec 2026), so it cannot share a link to one
       // that isn't approved either.
-      if (downloadsApprovedOnlyByRole(u.companyRole) && !(drawing.currentRevision && isApprovedForDownload(drawing.currentRevision))) {
+      // Site Drawings (EDAR): whoever may not download an unreleased drawing cannot share one either.
+      if (isEdarGoverned(drawing.documentCategory)) {
+        const reason = drawing.currentRevision ? documentDownloadBlockReason(u.companyRole, drawing.currentRevision, drawing.documentCategory) : 'This drawing has no revision to share.';
+        if (reason) throw new ForbiddenException(reason.replace('download it', 'share or download it'));
+      } else if (downloadsApprovedOnlyByRole(u.companyRole) && !(drawing.currentRevision && isApprovedForDownload(drawing.currentRevision))) {
         throw new ForbiddenException('Only approved copies (Code A or B) can be shared or downloaded.');
       }
       projectId = dto.projectId;
@@ -188,6 +196,11 @@ export class QrLinksService {
         drawingNumber: drawing.drawingNumber, revision: rev.revisionNumber, scannedRevision: await this.pinnedRevisionLabel(link),
         outOfDate: Boolean(link.revisionId && link.revisionId !== rev.id), statusLabel: STATUS_LABELS[rev.workflowStatus] ?? 'Code UR: Under review',
         issueDate: rev.issueDate ?? null,
+        ...(isEdarGoverned(drawing.documentCategory) ? {
+          m4ReleaseStatus: rev.m4ReleaseStatus ?? null,
+          m4ReleaseLabel: rev.m4ReleaseStatus ? M4_RELEASE_STATUS_LABELS[rev.m4ReleaseStatus] : null,
+          releasedForConstruction: isEdarReleased(rev),
+        } : {}),
       };
     }
     const doc = await this.libraryDoc(link);
@@ -218,8 +231,26 @@ export class QrLinksService {
 
   private async drawingFile(link: LinkRow, viewer: Actor | null = null): Promise<QrLinkFile> {
     const { drawing, rev } = await this.currentRevisionOf(link);
-    // A signed-in Construction Team member gets a file through a link only when its current revision is approved,
-    // the same rule as the Documents Hub's own Download button (Moe, 24 Dec 2026).
+    // Site Drawings (EDAR): a link, an old QR code or a printed QR always serves the controlled copy of the CURRENT
+    // revision: GREEN when M4 Engineering released it, otherwise the AMBER "PENDING REVIEW / NOT RELEASED FOR
+    // CONSTRUCTION" viewing copy. It is never the consultant-stamped or unstamped original, so no link generated before
+    // EDAR can bypass the release gate. The copy is the one the Documents Hub viewer shows.
+    if (isEdarGoverned(drawing.documentCategory)) {
+      if (rev.storageKey && !/\.pdf$/i.test(rev.storageKey)) {
+        throw new BadRequestException('Links and QR codes are available for PDF documents only. Download this file from the Projects Documents Hub instead.');
+      }
+      try {
+        const copy = await this.drawings.buildEdarCopy(link.companyId, link.projectId as string, { ...(rev as object), drawingId: drawing.id, documentCategory: drawing.documentCategory } as never);
+        const bytes = copy.bytes ?? await this.storage.download(copy.key);
+        return { kind: 'bytes', fileName: this.drawingFileName(drawing.drawingNumber, rev.revisionNumber), contentType: 'application/pdf', bytes };
+      } catch (err) {
+        if (err instanceof ForbiddenException || err instanceof BadRequestException) throw err;
+        this.logger.warn(`EDAR copy for link ${link.id} failed: ${err instanceof Error ? err.message : err}`);
+        throw new ServiceUnavailableException('The stamped copy of this drawing could not be prepared. Try again in a moment.');
+      }
+    }
+    // Other documents: a signed-in Construction Team member gets a file through a link only when its current revision
+    // is approved, the same rule as the Documents Hub's own Download button (Moe, 24 Dec 2026).
     if (viewer && downloadsApprovedOnlyByRole(viewer.companyRole) && !isApprovedForDownload({ workflowStatus: rev.workflowStatus, isSuperseded: false })) {
       throw new ForbiddenException('Only approved copies (Code A or B) can be downloaded. You can still view this drawing in M4OS.');
     }
