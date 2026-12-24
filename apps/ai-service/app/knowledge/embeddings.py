@@ -40,6 +40,16 @@ def _model_file(repo: str, filename: str) -> str:
     return hf_hub_download(repo, filename)
 
 
+def _return_freed_memory() -> None:
+    """Hands memory freed inside this process back to the system (glibc keeps it otherwise)."""
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
 class OnnxSentenceEmbedder:
     def __init__(self, repo: str) -> None:
         import onnxruntime as ort
@@ -57,7 +67,11 @@ class OnnxSentenceEmbedder:
         options.inter_op_num_threads = 1
         options.enable_cpu_mem_arena = False
         options.enable_mem_pattern = False
+        # Pre-packing keeps a second, re-laid-out copy of every weight matrix; this model is
+        # small enough that the speed it buys is not worth that memory here.
+        options.add_session_config_entry("session.disable_prepacking", "1")
         self.session = ort.InferenceSession(model_path, options, providers=["CPUExecutionProvider"])
+        _return_freed_memory()  # the parsed model file is freed once the session holds the weights
         self.input_names = {i.name for i in self.session.get_inputs()}
 
     def encode(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
