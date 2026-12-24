@@ -216,7 +216,7 @@ export default function ReportsPage() {
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Analytics"
         actions={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <HelpLink slug="understanding-available-kpis" label="Understanding these KPIs" />
             <button onClick={handleRefresh} disabled={isRefreshing} className="btn-secondary">
               {isRefreshing ? 'Refreshing…' : 'Refresh'}
