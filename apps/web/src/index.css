@@ -1383,12 +1383,12 @@
     border: 1px solid rgb(var(--rc-ink-100) / 0.1);
     background-color: rgb(var(--rc-base-950));
     color: rgb(var(--rc-ink-100));
-    height: 11rem;
+    min-height: 9rem;
     box-shadow: 0 8px 24px -4px rgb(var(--rc-shadow) / 0.14);
     transition: border-color 200ms ease, box-shadow 200ms ease;
   }
   @media (min-width: 768px) {
-    .project-door { height: 14rem; }
+    .project-door { min-height: 11rem; }
   }
   .project-door:hover,
   .project-door:focus-visible {
@@ -1419,21 +1419,39 @@
   }
   .door-leaf--left { left: 0; }
   .door-leaf--right { right: 0; }
-  .door-photo {
+  /* Each leaf holds its half of one photo (200% of the leaf, so the two
+     halves meet at the seam). The photo always fits the card's width, so a
+     wide photo keeps both ends (Moe, 24 Dec 2026: both islands of the Dive
+     photo); a tall one is trimmed top and bottom instead. Where a wide photo
+     is shorter than the card, a blurred copy of it fills the band. The drift
+     is a slow, small zoom, so it never pushes the ends out of the card. */
+  .door-photo,
+  .door-photo-fill {
     position: absolute;
     top: 0;
     bottom: 0;
     width: 200%;
-    background-size: cover;
-    background-position: center;
+  }
+  .door-photo {
+    background-size: 100% auto;
+    background-repeat: no-repeat;
+    background-position: center 20%;
     transform-origin: 50% 50%;
     animation: door-drift 22s ease-in-out infinite alternate;
   }
-  .door-leaf--left .door-photo { left: 0; }
-  .door-leaf--right .door-photo { right: 0; }
+  .door-photo-fill {
+    background-size: cover;
+    background-position: center;
+    filter: blur(16px) brightness(0.7);
+    transform: scale(1.15);
+  }
+  .door-leaf--left .door-photo,
+  .door-leaf--left .door-photo-fill { left: 0; }
+  .door-leaf--right .door-photo,
+  .door-leaf--right .door-photo-fill { right: 0; }
   @keyframes door-drift {
-    from { transform: scale(1.02) translateX(0); }
-    to { transform: scale(1.12) translateX(-2%); }
+    from { transform: scale(1); }
+    to { transform: scale(1.04); }
   }
   /* The seam: a thin line of gold light where the two leaves meet. */
   .door-leaf--left::after,
@@ -1460,16 +1478,17 @@
   /* The writing sits on the doors behind a navy wash, as on the landing
      page, and fades away as the doors open. */
   .door-face {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    min-height: inherit;
     z-index: 2;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     pointer-events: none;
     background:
-      linear-gradient(to top, rgb(var(--rc-base-950) / 0.95), rgb(var(--rc-base-950) / 0.35) 55%, rgb(var(--rc-base-950) / 0.1)),
-      linear-gradient(to right, rgb(var(--rc-base-950) / 0.6), transparent 70%);
+      linear-gradient(to top, rgb(var(--rc-base-950) / 0.85), rgb(var(--rc-base-950) / 0.15) 55%, transparent),
+      linear-gradient(to right, rgb(var(--rc-base-950) / 0.25), transparent 60%);
+    text-shadow: 0 1px 8px rgb(var(--rc-base-950) / 0.7);
     transition: opacity 180ms ease;
   }
   .project-door[data-open='true'] .door-face { opacity: 0; }
@@ -1484,6 +1503,7 @@
     background-color: rgb(var(--rc-gold));
     color: rgb(var(--rc-base-950));
     font-weight: 700;
+    text-shadow: none;
   }
   .door-enter::before {
     content: '';

@@ -75,7 +75,7 @@ export default function ProjectList() {
           {projectsQuery.isLoading && (
             <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 mb-6">
               {Array.from({ length: 2 }).map((_, i) => (
-                <div key={i} className="shimmer panel h-44 md:h-56" />
+                <div key={i} className="shimmer panel h-36 md:h-44" />
               ))}
             </div>
           )}

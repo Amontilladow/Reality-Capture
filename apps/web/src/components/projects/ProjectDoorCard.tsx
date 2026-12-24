@@ -11,6 +11,8 @@ import { projectKeys } from '../../lib/query-keys';
 // landing page hero, a gold seam of light runs down the middle, and a pulsing "Tap to enter" sits on it. Hover sets
 // the door ajar; a tap swings both leaves open and the project opens behind them. The whole card is one link, so a
 // new tab, a long press or a screen reader all still work. Styles: .project-door in index.css.
+// The photo is shown full width (Moe, 24 Dec 2026: both islands of the Dive photo must stay in the card), so a wide
+// photo is never cut at the sides; a soft blurred copy of the same photo fills any band above or below it.
 
 const FALLBACK_PHOTO = '/branding/reality-capture-hero-dark.webp';
 const OPEN_MS = 560;
@@ -53,8 +55,8 @@ export function ProjectDoorCard({ project, canSetPhoto = false }: { project: Pro
         <span className="door-inside" aria-hidden="true">
           <span className="text-sm font-semibold text-ink-100">Opening {project.name}…</span>
         </span>
-        <span className="door-leaf door-leaf--left" aria-hidden="true"><span className="door-photo" style={{ backgroundImage: photo }} /></span>
-        <span className="door-leaf door-leaf--right" aria-hidden="true"><span className="door-photo" style={{ backgroundImage: photo }} /></span>
+        <span className="door-leaf door-leaf--left" aria-hidden="true"><span className="door-photo-fill" style={{ backgroundImage: photo }} /><span className="door-photo" style={{ backgroundImage: photo }} /></span>
+        <span className="door-leaf door-leaf--right" aria-hidden="true"><span className="door-photo-fill" style={{ backgroundImage: photo }} /><span className="door-photo" style={{ backgroundImage: photo }} /></span>
         <span className="door-face p-4 md:p-6">
           {project.code && <span className="text-eyebrow uppercase tracking-[0.14em] text-gold font-semibold">{project.code}</span>}
           <span className="block text-xl md:text-2xl font-extrabold leading-tight text-ink-100 break-words">{project.name}</span>
