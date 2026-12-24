@@ -25,6 +25,9 @@ export function Sparkline({ values, label, tone = 'teal', className = '' }: {
   const area = `${line} L${W},${H} L0,${H} Z`;
   const stroke = { teal: 'stroke-teal', danger: 'stroke-danger', ok: 'stroke-ok' }[tone];
   const fill = { teal: 'fill-teal', danger: 'fill-danger', ok: 'fill-ok' }[tone];
+  // The area's tint is in its colour, not an opacity class: fade-in ends at
+  // opacity 1 and would override one.
+  const areaFill = { teal: 'fill-teal/10', danger: 'fill-danger/10', ok: 'fill-ok/10' }[tone];
   const last = points[points.length - 1];
   return (
     <svg
@@ -34,7 +37,7 @@ export function Sparkline({ values, label, tone = 'teal', className = '' }: {
       {...(label ? { role: 'img', 'aria-labelledby': `${id}-t` } : { 'aria-hidden': true })}
     >
       {label && <title id={`${id}-t`}>{label}</title>}
-      <path d={area} className={`${fill} opacity-10 fade-in`} />
+      <path d={area} className={`${areaFill} fade-in`} />
       <path d={line} pathLength={1} fill="none" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className={`${stroke} draw-in`} />
       <circle cx={W} cy={y(last)} r={2.5} className={`${fill} fade-in`} />
     </svg>
