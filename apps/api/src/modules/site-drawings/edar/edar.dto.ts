@@ -164,3 +164,18 @@ export class EdarSettingsDto {
   @IsOptional() @IsString() @MaxLength(64) timeZone?: string;
   @IsOptional() @IsUUID() defaultReviewerId?: string | null;
 }
+
+export const EDAR_BULK_ACTIONS = ['start', 'release', 'hold', 'resume'] as const;
+export class EdarBulkDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsUUID('all', { each: true })
+  drawingIds!: string[];
+
+  @IsIn(EDAR_BULK_ACTIONS as unknown as string[])
+  action!: (typeof EDAR_BULK_ACTIONS)[number];
+
+  @IsOptional() @IsString() @MaxLength(4000)
+  reason?: string;
+
+  @IsOptional() @IsString() @MaxLength(4000)
+  note?: string;
+}

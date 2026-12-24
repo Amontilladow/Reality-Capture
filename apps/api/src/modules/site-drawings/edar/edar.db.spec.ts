@@ -220,6 +220,24 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
     });
   });
 
+  describe('Bulk engineering decisions from the register', () => {
+    it('releases many drawings at once, each checked on its own; one that cannot move never blocks the rest', async () => {
+      const a = await register('YBV-SD-ST-0951');
+      const b = await register('YBV-SD-ST-0952');
+      const c = await register('YBV-SD-ST-0953', 'UNDER_REVIEW'); // consultant has not approved it
+      await expect(edar.bulk(DC, projectId, [a, b], 'release')).rejects.toThrow();
+      await expect(edar.bulk(TM, projectId, [a], 'hold')).rejects.toThrow(/reason/);
+      const out = await edar.bulk(TM, projectId, [a, b, c], 'release');
+      expect(out.done).toBe(2);
+      expect(out.results.find((r) => r.drawingId === c)).toMatchObject({ ok: false });
+      expect((await rev(a)).m4ReleaseStatus).toBe('RELEASED');
+      expect((await rev(b)).m4ReleaseStatus).toBe('RELEASED');
+      expect((await rev(c)).m4ReleaseStatus).not.toBe('RELEASED');
+      const held = await edar.bulk(TM, projectId, [c], 'hold', 'Awaiting consultant');
+      expect(held.done).toBe(1);
+    });
+  });
+
   describe('7-10. Assignment, evidence, independent verification, unauthorised release', () => {
     let id: string; let actionId: string;
     beforeAll(async () => {

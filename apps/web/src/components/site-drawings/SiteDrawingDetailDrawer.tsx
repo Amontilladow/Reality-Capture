@@ -32,6 +32,7 @@ import { FileViewerModal, type FileViewerSource } from '../file-viewer/FileViewe
 import { isPdfName } from '../../lib/document-upload';
 import { canDownloadDrawingPdfByRole, documentDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf, isEdarGoverned } from '@engineeringos/types';
 import { EngineeringReviewPanel } from './edar/EngineeringReviewPanel';
+import { SubmitForReviewModal } from './edar/SubmitForReviewModal';
 import { M4ReleaseBadge, edarOverlay } from './edar/edarDisplay';
 
 // Status controls are shown to any signed-in viewer; there's no
@@ -54,6 +55,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
   const [tab, setTab] = useState<'viewer' | 'review' | 'history'>('viewer');
   // Set when the server already burned the EDAR stamp into the served copy, so the viewer does not draw a second one.
   const [servedStamped, setServedStamped] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [viewingRevision, setViewingRevision] = useState<SiteDrawingRevision | null>(null);
@@ -335,7 +337,12 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                   <M4ReleaseBadge status={revision.m4ReleaseStatus} />
                   {revision.m4ReleaseStatus === 'RELEASED' ? 'Released for construction.' : 'Not released for construction. The construction team cannot download it yet.'}
                 </span>
-                {tab !== 'review' && <button type="button" className="text-xs font-semibold text-blueprint underline" onClick={() => setTab('review')}>Open engineering review</button>}
+                <span className="flex items-center gap-2 flex-wrap">
+                  {revision.m4ReleaseStatus !== 'RELEASED' && (
+                    <button type="button" className="btn-secondary !px-2 !py-2 text-xs" onClick={() => setSubmitOpen(true)}>Add consultant comments</button>
+                  )}
+                  {tab !== 'review' && <button type="button" className="text-xs font-semibold text-blueprint underline" onClick={() => setTab('review')}>Open engineering review</button>}
+                </span>
               </div>
             )}
             {revision && revision.isSuperseded && (
@@ -372,15 +379,15 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             )}
             {statusMutation.isError && <p className="field-error">{apiErrorMessage(statusMutation.error)}</p>}
 
-            <div className="flex items-center gap-2 border-b border-ink-100/10">
-              <button onClick={() => setTab('viewer')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 ${tab === 'viewer' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Viewer</button>
+            <div className="flex items-center gap-2 border-b border-ink-100/10 overflow-x-auto">
+              <button onClick={() => setTab('viewer')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'viewer' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Viewer</button>
               {governed && (
                 <button onClick={() => setTab('review')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'review' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Engineering review</button>
               )}
               <button onClick={() => setTab('history')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'history' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Revision history</button>
-              <div className="ml-auto flex items-center gap-2 py-2">
+              <div className="ml-auto flex items-center gap-2 py-2 shrink-0">
                 {revision && (
-                  <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 ">Add revision</button>
+                  <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 whitespace-nowrap">Add revision</button>
                 )}
               </div>
             </div>
@@ -497,6 +504,10 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
         <ShareQrModal open onClose={() => setShareOpen(false)} entityType="site_drawing" entityId={drawing.id} projectId={projectId} title={`${drawing.drawingNumber} ${drawing.drawingTitle}`} />
       )}
       <FileViewerModal source={officeViewer} onClose={() => setOfficeViewer(null)} />
+      {submitOpen && drawing && revision && (
+        <SubmitForReviewModal open onClose={() => setSubmitOpen(false)} projectId={projectId}
+          drawings={[{ id: drawing.id, drawingNumber: drawing.drawingNumber, revisionNumber: revision.revisionNumber }]} />
+      )}
       {addRevisionOpen && drawing && (
         <AddRevisionModal open onClose={() => setAddRevisionOpen(false)} projectId={projectId} drawingId={drawingId} drawingTitle={drawing.drawingTitle} documentCategory={drawing.documentCategory} />
       )}

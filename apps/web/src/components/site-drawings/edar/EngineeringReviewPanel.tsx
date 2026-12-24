@@ -84,7 +84,7 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
         <div className="flex flex-wrap gap-2 pt-2">
           {!released && (
             <button type="button" className="btn-secondary !px-2 !py-2" onClick={() => setSubmitOpen(true)}>
-              {c?.submittedAt ? 'Add consultant comments' : 'Submit for engineering review'}
+              {c?.submittedAt ? 'Add consultant comments' : 'Submit with consultant comments'}
             </button>
           )}
           {r.canReview && !released && (r.m4ReleaseStatus === 'PENDING_REVIEW' || r.m4ReleaseStatus === 'REVIEW_REQUIRED') && (

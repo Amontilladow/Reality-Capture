@@ -60,3 +60,8 @@ export async function uploadEdarEvidence(projectId: string, actionId: string, fi
   });
 }
 export const getEdarEvidenceUrl = (projectId: string, evidenceId: string) => apiGet<{ url: string; expiresInSeconds: number }>(`${base(projectId)}/evidence/${evidenceId}/url`);
+
+// Bulk engineering decisions from the register (reviewers). Each drawing is checked on its own by the server.
+export type EdarBulkAction = 'start' | 'release' | 'hold' | 'resume';
+export const bulkEngineeringReview = (projectId: string, drawingIds: string[], action: EdarBulkAction, reason?: string, note?: string) =>
+  apiPost<{ done: number; results: { drawingId: string; ok: boolean; status: string | null; error?: string }[] }>(`${base(projectId)}/bulk`, { drawingIds, action, reason, note });

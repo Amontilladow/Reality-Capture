@@ -867,4 +867,27 @@ export class EdarService {
     const managers = escalate ? await this.projectUsersWithRoles(companyId, projectId, EDAR_ESCALATION_COMPANY_ROLES) : [];
     return Array.from(new Set([...reviewers, ...managers]));
   }
+
+  // Bulk engineering decisions from the register: each drawing goes through the same single-drawing method, with its
+  // own checks (reviewer role, consultant A/B, no open actions, not on hold), so one drawing that can't move never
+  // blocks or hides the rest. Release is still one record per revision. Hold needs a reason.
+  async bulk(u: User, projectId: string, drawingIds: string[], action: 'start' | 'release' | 'hold' | 'resume', reason?: string, note?: string): Promise<{
+    done: number; results: { drawingId: string; ok: boolean; status: string | null; error?: string }[];
+  }> {
+    await this.assertReviewer(u, projectId);
+    if (action === 'hold' && !reason?.trim()) throw new BadRequestException('Give the reason for placing the drawings on hold.');
+    const results: { drawingId: string; ok: boolean; status: string | null; error?: string }[] = [];
+    for (const id of Array.from(new Set(drawingIds))) {
+      try {
+        const r = action === 'start' ? await this.startReview(u, projectId, id)
+          : action === 'release' ? await this.release(u, projectId, id, note)
+          : action === 'hold' ? await this.hold(u, projectId, id, reason!.trim())
+          : await this.resume(u, projectId, id, note);
+        results.push({ drawingId: id, ok: true, status: r.m4ReleaseStatus });
+      } catch (err) {
+        results.push({ drawingId: id, ok: false, status: null, error: err instanceof Error ? err.message : 'Could not be updated.' });
+      }
+    }
+    return { done: results.filter((r) => r.ok).length, results };
+  }
 }
