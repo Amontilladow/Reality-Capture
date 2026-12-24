@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { TransactionSql } from 'postgres';
 import {
-  SITE_DRAWING_UNGROUPED_PACKAGE_KEY,
+  SITE_DRAWING_UNGROUPED_PACKAGE_KEY, naturalCompare,
   type SiteDrawingPackageCategory, type SiteDrawingPackageList, type SiteDrawingWithCurrentRevision,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../../database/database.service';
@@ -108,6 +108,22 @@ export class SiteDrawingPackagesService {
       const found = packages.filter((p) => wanted.has(p.key));
       if (found.length !== wanted.size) throw new NotFoundException('One of the selected packages was not found in this project.');
       return found.flatMap((p) => p.drawings.map((g) => g.representative.id));
+    });
+  }
+
+  // Every drawing of one package, sorted by drawing number, and the package's display name: the input of the
+  // merged package PDF. Read-only.
+  async packageForMergedDownload(companyId: string, projectId: string, key: string): Promise<{ ids: string[]; packageName: string }> {
+    if (key !== SITE_DRAWING_UNGROUPED_PACKAGE_KEY && !UUID_RE.test(key)) throw new BadRequestException('Invalid package key.');
+    await this.assertProject(companyId, projectId);
+    return this.db.withTenant(companyId, async (sql) => {
+      const { packages } = await this.loadModel(sql, projectId, null);
+      const pkg = packages.find((p) => p.key === key);
+      if (!pkg) throw new NotFoundException('Package not found.');
+      const ids = [...pkg.drawings]
+        .sort((a, b) => naturalCompare(a.representative.drawingNumber, b.representative.drawingNumber))
+        .map((g) => g.representative.id);
+      return { ids, packageName: packageDisplayName(pkg) };
     });
   }
 

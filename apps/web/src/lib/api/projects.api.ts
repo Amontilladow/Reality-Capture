@@ -1,6 +1,6 @@
 import type { Project, Building, Level, Location, PaginationQuery, ProjectPhase, ProjectOrganizationSlot, CompanyRole, ProjectHierarchy, ProjectMember } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiPut, apiDelete, type MessageResponse } from './client';
-import { presignedUpload } from './storage-upload';
+import { presignedUpload, putToStorage } from './storage-upload';
 
 export function listProjects(query?: PaginationQuery) {
   return apiGetWithMeta<Project[]>('/projects', { params: query });
@@ -57,6 +57,19 @@ export async function uploadProjectBranding(projectId: string, file: File, kind:
     register: (storageKey) => updateProject(projectId, kind === 'logo' ? { logoStorageKey: storageKey } : { stampStorageKey: storageKey }),
   });
 }
+
+// ── Cover photo (Projects page door cards; super admin only, checked by the API) ──
+// The PUT must carry the exact content type the URL was signed for, which the API returns with it.
+export async function uploadProjectCover(projectId: string, file: File): Promise<{ coverImageUrl: string | null }> {
+  const target = await apiPost<{ uploadUrl: string; storageKey: string; contentType: string }>(
+    `/projects/${projectId}/cover/upload-url`, { filename: file.name, sizeBytes: file.size },
+  );
+  await putToStorage(target.uploadUrl, file, { contentType: target.contentType });
+  return apiPut<{ coverImageUrl: string | null }>(`/projects/${projectId}/cover`, { storageKey: target.storageKey });
+}
+
+export const removeProjectCover = (projectId: string) =>
+  apiPut<{ coverImageUrl: string | null }>(`/projects/${projectId}/cover`, { storageKey: null });
 
 export type { ProjectHierarchy } from '@engineeringos/types';
 

@@ -45,10 +45,12 @@ export function registerDate(iso: string | null | undefined): string {
 
 /** A small square status code (A, B, C, D, UR…). The full status is read out
  * to screen readers and shown on hover. */
-export function CodeBadge({ code, label, tone, codeClass }: { code: string; label: string; tone?: StatusTone; codeClass?: string }) {
+export function CodeBadge({ code, label, tone, codeClass, dense = false }: { code: string; label: string; tone?: StatusTone; codeClass?: string; dense?: boolean }) {
   const color = codeClass ?? TONE_CLASS[tone ?? 'neutral'];
+  // dense: smaller on a phone, so a register row gives its width to the number and title.
+  const size = dense ? 'min-w-10 h-7 text-row-meta md:min-w-16 md:h-8 md:text-xs' : 'min-w-16 h-8 text-xs';
   return (
-    <span title={label} className={`inline-flex items-center justify-center shrink-0 min-w-16 h-8 px-2 rounded-lg text-xs font-semibold tabular-nums ${color}`}>
+    <span title={label} className={`inline-flex items-center justify-center shrink-0 ${size} px-2 rounded-lg font-semibold tabular-nums ${color}`}>
       <span aria-hidden="true">{code}</span>
       <span className="sr-only">{label}</span>
     </span>
@@ -84,19 +86,21 @@ export function RegisterRow({
           onChange={selection.onToggle} aria-label={selection.label} title={selection.title}
         />
       )}
-      <button type="button" onClick={onOpen} className="flex-1 min-w-0 flex items-center gap-4 pr-4 py-2 text-left hover:bg-base-700/50 transition-colors">
-        <CodeBadge code={code} label={codeLabel} tone={tone} codeClass={codeClass} />
+      <button type="button" onClick={onOpen} className="flex-1 min-w-0 min-h-11 flex items-center gap-2 md:gap-4 pr-2 md:pr-4 py-2 text-left hover:bg-base-700/50 transition-colors">
+        <CodeBadge code={code} label={codeLabel} tone={tone} codeClass={codeClass} dense />
         <span className="flex-1 min-w-0">
-          {/* The whole number and title, never cut: a long number wraps at
-              its hyphens and a long title wraps, so a phone row grows taller
-              rather than hiding the part that tells two drawings apart. */}
-          <span className="block font-mono text-xs font-semibold text-ink-300 break-words">{number}</span>
-          <span className="block text-sm text-ink-100 leading-snug break-words">{title}</span>
+          {/* The whole number, never cut: a long number wraps at its hyphens,
+              so a phone row grows taller rather than hiding the part that
+              tells two drawings apart. On a phone the text is a step smaller
+              and the title keeps to two lines (the full title opens with the
+              row), so more of the register fits on one screen (24 Dec 2026). */}
+          <span className="block font-mono text-row-meta md:text-xs font-semibold text-ink-300 break-words">{number}</span>
+          <span className="block text-row md:text-sm text-ink-100 md:leading-snug break-words line-clamp-2 md:line-clamp-none" title={title}>{title}</span>
         </span>
         {meta && (meta.top || meta.bottom) && (
           // Capped, so a long company or discipline name is cut short
           // rather than squeezing the title into one word per line.
-          <span className="shrink-0 max-w-32 text-right text-xs tabular-nums">
+          <span className="shrink-0 max-w-24 md:max-w-32 text-right text-row-meta md:text-xs tabular-nums">
             {meta.top && <span className="block text-ink-300 truncate" title={meta.top}>{meta.top}</span>}
             {meta.bottom && <span className="block text-ink-500 truncate" title={meta.bottom}>{meta.bottom}</span>}
           </span>

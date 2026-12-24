@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
+import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
+import { SiteDrawingsService } from '../site-drawings.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -21,7 +24,7 @@ type PackageListQuery = PaginationQuery & {
 @ApiBearerAuth()
 @Controller('projects/:projectId/site-drawing-packages')
 export class SiteDrawingPackagesController {
-  constructor(private readonly svc: SiteDrawingPackagesService) {}
+  constructor(private readonly svc: SiteDrawingPackagesService, private readonly drawingsSvc: SiteDrawingsService) {}
 
   private filters(q: PackageListQuery): PackageViewFilters {
     return {
@@ -78,5 +81,27 @@ export class SiteDrawingPackagesController {
   ) {
     const r = await this.svc.listPackageDrawings(u.companyId, pid, key, this.filters(q), q.page, q.perPage);
     return { data: r.drawings, meta: { total: r.total, packageName: r.packageName }, error: null };
+  }
+
+  // The whole package as one PDF, merged on the server with no further step (same idea as the RFI PDF that appends
+  // its attachments). Same people as the drawing "Download PDF" button; each page is that button's stamped copy.
+  // Anything left out is listed on the contents page and in X-Export-Warnings.
+  @Get(':key/merged-pdf')
+  @ApiOperation({ summary: 'Download every drawing of one package as a single merged, stamped PDF' })
+  async mergedPdf(
+    @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('key') key: string, @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!canDownloadDrawingPdfByRole(u.companyRole)) {
+      throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
+    }
+    const { ids, packageName } = await this.svc.packageForMergedDownload(u.companyId, pid, key);
+    const { buffer, filename, excluded } = await this.drawingsSvc.mergedPdfCurrent(u.companyId, pid, u.id, ids, packageName, u.companyRole);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Access-Control-Expose-Headers': 'X-Export-Warnings, Content-Disposition',
+      ...(excluded.length ? { 'X-Export-Warnings': encodeURIComponent(JSON.stringify(excluded.map((e) => `${e.label}: ${e.reason}`))) } : {}),
+    });
+    return new StreamableFile(buffer);
   }
 }

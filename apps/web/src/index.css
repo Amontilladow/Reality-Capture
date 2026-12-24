@@ -1367,6 +1367,146 @@
     pointer-events: none;
     @apply text-ink-500;
   }
+
+  /* ── Project door cards (Projects page, Moe 24 Dec 2026) ──────────────
+     Each project is a door made of its own photo: two leaves that meet at a
+     seam of gold light. The photo drifts slowly, like the landing page hero,
+     behind the same navy wash; hovering sets the door ajar, and a tap opens
+     both leaves before the project itself opens. Reduced motion: no drift,
+     no pulse, and the project opens straight away. */
+  .project-door {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(var(--rc-ink-100) / 0.1);
+    background-color: rgb(var(--rc-base-950));
+    color: rgb(var(--rc-ink-100));
+    height: 11rem;
+    box-shadow: 0 8px 24px -4px rgb(var(--rc-shadow) / 0.14);
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+  }
+  @media (min-width: 768px) {
+    .project-door { height: 14rem; }
+  }
+  .project-door:hover,
+  .project-door:focus-visible {
+    border-color: rgb(var(--rc-gold) / 0.55);
+    box-shadow: 0 16px 32px -8px rgb(var(--rc-shadow) / 0.18), 0 0 0 1px rgb(var(--rc-gold) / 0.25);
+  }
+  .project-door:focus-visible { outline: 2px solid rgb(var(--rc-gold)); outline-offset: 2px; }
+
+  /* What waits behind the doors: warm light and the project's name. */
+  .door-inside {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, rgb(var(--rc-gold) / 0.55), rgb(var(--rc-base-950)) 70%);
+  }
+
+  .door-leaf {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    z-index: 1;
+    overflow: hidden;
+    transition: transform 620ms cubic-bezier(0.7, 0, 0.3, 1);
+  }
+  .door-leaf--left { left: 0; }
+  .door-leaf--right { right: 0; }
+  .door-photo {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 200%;
+    background-size: cover;
+    background-position: center;
+    transform-origin: 50% 50%;
+    animation: door-drift 22s ease-in-out infinite alternate;
+  }
+  .door-leaf--left .door-photo { left: 0; }
+  .door-leaf--right .door-photo { right: 0; }
+  @keyframes door-drift {
+    from { transform: scale(1.02) translateX(0); }
+    to { transform: scale(1.12) translateX(-2%); }
+  }
+  /* The seam: a thin line of gold light where the two leaves meet. */
+  .door-leaf--left::after,
+  .door-leaf--right::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgb(var(--rc-gold) / 0.95) 30%, rgb(var(--rc-gold) / 0.95) 70%, transparent);
+    box-shadow: 0 0 12px 2px rgb(var(--rc-gold) / 0.45);
+  }
+  .door-leaf--left::after { right: 0; }
+  .door-leaf--right::after { left: 0; }
+
+  /* Ajar on hover or keyboard focus; wide open once tapped. */
+  .project-door:hover .door-leaf--left,
+  .project-door:focus-visible .door-leaf--left { transform: translateX(-4%); }
+  .project-door:hover .door-leaf--right,
+  .project-door:focus-visible .door-leaf--right { transform: translateX(4%); }
+  .project-door[data-open='true'] .door-leaf--left { transform: translateX(-101%); }
+  .project-door[data-open='true'] .door-leaf--right { transform: translateX(101%); }
+
+  /* The writing sits on the doors behind a navy wash, as on the landing
+     page, and fades away as the doors open. */
+  .door-face {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    pointer-events: none;
+    background:
+      linear-gradient(to top, rgb(var(--rc-base-950) / 0.95), rgb(var(--rc-base-950) / 0.35) 55%, rgb(var(--rc-base-950) / 0.1)),
+      linear-gradient(to right, rgb(var(--rc-base-950) / 0.6), transparent 70%);
+    transition: opacity 180ms ease;
+  }
+  .project-door[data-open='true'] .door-face { opacity: 0; }
+
+  /* "Tap to enter": a gold pill with a ring that keeps pulsing outwards. */
+  .door-enter {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background-color: rgb(var(--rc-gold));
+    color: rgb(var(--rc-base-950));
+    font-weight: 700;
+  }
+  .door-enter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 2px solid rgb(var(--rc-gold));
+    animation: door-pulse 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  @keyframes door-pulse {
+    0% { transform: scale(1); opacity: 0.9; }
+    80%, 100% { transform: scale(1.35, 1.6); opacity: 0; }
+  }
+  .door-enter-arrow { transition: transform 200ms ease; }
+  .project-door:hover .door-enter-arrow { transform: translateX(3px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .door-photo,
+    .door-enter::before { animation: none; }
+    .door-leaf,
+    .door-face,
+    .door-enter-arrow { transition: none; }
+  }
 }
 
 /* The beam's travelling angle (.beam-card), declared at the top level so the
