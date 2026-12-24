@@ -964,17 +964,43 @@
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   }
 
-  /* A set of number tiles. Each tile is at least 7rem wide and the last row
-     stretches to fill the width, so on a phone no tile sits alone beside
-     empty space and no label has to wrap (user test 19 Dec 2026). */
+  /* A set of number tiles. The number per row follows how many tiles there
+     are, so rows come out even and no tile sits alone on a row (live check
+     24 Dec 2026: four tiles on a phone left "Captures" alone on its own
+     row). A short last row still stretches to fill the width, so no tile
+     sits beside empty space (user test 19 Dec 2026).
+     Phone: 3 across; 2 or 4 tiles as 2 across; 7 or 8 as 4 across.
+     Tablet: 4 tiles in one row. Wide: up to 7 in one row, 8 as 4 + 4.
+     Tile counts are read with :has(), so a tile left out by a condition
+     changes the layout with it. */
   .stat-grid {
+    --stat-cols: 3;
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
   .stat-grid > * {
-    flex: 1 1 7rem;
+    /* 1px under the exact share keeps rounding from wrapping a row early. */
+    flex: 1 1 calc((100% - (var(--stat-cols) - 1) * 0.5rem) / var(--stat-cols) - 1px);
     min-width: 0;
+  }
+  .stat-grid:has(> :last-child:nth-child(1)) { --stat-cols: 1; }
+  .stat-grid:has(> :last-child:nth-child(2)),
+  .stat-grid:has(> :last-child:nth-child(4)) { --stat-cols: 2; }
+  .stat-grid:has(> :last-child:nth-child(7)),
+  .stat-grid:has(> :last-child:nth-child(8)) { --stat-cols: 4; }
+  @media (min-width: 640px) {
+    .stat-grid:has(> :last-child:nth-child(4)) { --stat-cols: 4; }
+  }
+  @media (min-width: 1024px) {
+    .stat-grid { --stat-cols: 6; }
+    .stat-grid:has(> :last-child:nth-child(1)) { --stat-cols: 1; }
+    .stat-grid:has(> :last-child:nth-child(2)) { --stat-cols: 2; }
+    .stat-grid:has(> :last-child:nth-child(3)) { --stat-cols: 3; }
+    .stat-grid:has(> :last-child:nth-child(4)) { --stat-cols: 4; }
+    .stat-grid:has(> :last-child:nth-child(5)) { --stat-cols: 5; }
+    .stat-grid:has(> :last-child:nth-child(7)) { --stat-cols: 7; }
+    .stat-grid:has(> :last-child:nth-child(8)) { --stat-cols: 4; }
   }
 
   /* Number tiles that take one sideways-scrolling line on a phone and wrap

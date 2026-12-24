@@ -22,6 +22,58 @@ export function computeProjectRiskIndex(openRisks: { score: number; level: RiskL
   return Math.round(weightedSum / weightTotal);
 }
 
+/**
+ * The Project Risk Index over time, measured the same way as the live index
+ * (computeProjectRiskIndex), so the trend chart ends on the number the
+ * gauge shows. For each day that has at least one real snapshot, every risk
+ * that was open at the end of that day contributes its latest snapshot as of
+ * then; a day with no snapshot is left out, never interpolated. Today is the
+ * live index over the risks open now, replacing any snapshot bucket for
+ * today, because resolving or closing a risk writes no snapshot and the
+ * chart would otherwise end on a stale number.
+ * Dates are UTC calendar days (YYYY-MM-DD).
+ */
+export function computeRiskIndexTrend(
+  snapshots: { riskId: string; score: number; level: RiskLevel; snapshotAt: string | Date }[],
+  risks: Pick<RiskRow, 'id' | 'status' | 'score' | 'level' | 'firstDetectedAt' | 'resolvedAt' | 'closedAt'>[],
+  since: Date,
+  now: Date,
+): { date: string; averageScore: number }[] {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const time = (v: string | Date | null | undefined) => (v ? new Date(v).getTime() : null);
+  const today = day(now);
+  const sorted = [...snapshots].sort((a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime());
+  const days = [...new Set(sorted.filter((s) => new Date(s.snapshotAt) >= since).map((s) => day(new Date(s.snapshotAt))))]
+    .filter((d) => d !== today);
+  const riskById = new Map(risks.map((r) => [r.id, r]));
+  const openAt = (r: (typeof risks)[number], end: number) => {
+    const first = time(r.firstDetectedAt);
+    const resolved = time(r.resolvedAt);
+    const closed = time(r.closedAt);
+    if (first !== null && first > end) return false;
+    if (resolved !== null && resolved <= end) return false;
+    if (closed !== null && closed <= end) return false;
+    return true;
+  };
+
+  const points = days.map((d) => {
+    const end = new Date(`${d}T23:59:59.999Z`).getTime();
+    const latest = new Map<string, { score: number; level: RiskLevel }>();
+    for (const s of sorted) {
+      if (new Date(s.snapshotAt).getTime() > end) break;
+      latest.set(s.riskId, { score: s.score, level: s.level });
+    }
+    const open = [...latest.entries()]
+      .filter(([id]) => { const r = riskById.get(id); return r ? openAt(r, end) : false; })
+      .map(([, v]) => v);
+    return { date: d, averageScore: computeProjectRiskIndex(open) };
+  });
+
+  const liveOpen = risks.filter((r) => r.status !== 'RESOLVED' && r.status !== 'CLOSED');
+  points.push({ date: today, averageScore: computeProjectRiskIndex(liveOpen) });
+  return points;
+}
+
 // The same "material change" threshold recalculateForNode() already uses
 // live when setting trend INCREASING/DECREASING vs STABLE; reused here,
 // not reinvented, so a risk bucketed WORSENED here would also show

@@ -55,7 +55,7 @@ export function RiskTrendCard({ projectId, className = '' }: { projectId: string
           {points.length >= 2 && (
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="text-2xl font-display font-bold tabular-nums text-ink-100">{Math.round(last * 10) / 10}</span>
-              <span className="text-xs text-ink-500">latest reading</span>
+              <span className="text-xs text-ink-500">today</span>
               <TrendBadge pct={changePct} goodWhen="down" period={`over ${days} days`} />
             </div>
           )}
