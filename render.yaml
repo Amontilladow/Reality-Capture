@@ -775,6 +775,45 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()
+      # Agent discovery (apps/web/src/marketing/agent-discovery.ts; agent-discovery.test.ts
+      # keeps these in step with it). RFC 8288 Link header on the home page pointing agents
+      # at the API catalog, the AI catalog, the Public API docs and its OpenAPI description.
+      - path: /
+        name: Link
+        value: '</.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog", </.well-known/agent-skills/m4os-public-api/SKILL.md>; rel="service-doc"; type="text/markdown", </openapi/public-api.json>; rel="service-desc"; type="application/vnd.oai.openapi+json"'
+      # Content Signals: the same policy robots.txt states (index yes, answer a person yes,
+      # train no). Also what Cloudflare's Markdown for Agents passes on, instead of its own
+      # default of ai-train=yes, if that is ever switched on for this zone.
+      - path: /*
+        name: Content-Signal
+        value: ai-train=no, search=yes, ai-input=yes
+      # Discovery documents are public by design and read by agents from any origin.
+      - path: /.well-known/*
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /.well-known/*
+        name: Cache-Control
+        value: public, max-age=3600
+      - path: /openapi/*
+        name: Access-Control-Allow-Origin
+        value: "*"
+      - path: /openapi/*
+        name: Cache-Control
+        value: public, max-age=3600
+      # Media types the specs require; a file with no extension would otherwise go out as
+      # application/octet-stream.
+      - path: /.well-known/api-catalog
+        name: Content-Type
+        value: application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"
+      - path: /.well-known/ai-catalog.json
+        name: Content-Type
+        value: application/ai-catalog+json
+      - path: /.well-known/agent-skills/m4os-public-api/SKILL.md
+        name: Content-Type
+        value: text/markdown; charset=utf-8
+      - path: /openapi/public-api.json
+        name: Content-Type
+        value: application/vnd.oai.openapi+json
       # Private application routes must never be indexed, even by a crawler
       # that ignores robots.txt. Marketing pages are intentionally NOT listed.
       - path: /login
