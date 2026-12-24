@@ -25,7 +25,7 @@ The dev server runs on `http://localhost:5173` and proxies `/api/*` to
 ## What's implemented
 - **Auth**: Login, Accept Invitation, Forgot Password, Reset Password. The JWT session is
   held in Zustand + localStorage, axios interceptor auto-refreshes on 401.
-- **Project browser**: list + create projects, subscription usage panel.
+- **Project browser**: list + create projects; plan and usage panel for the platform owner only.
 - **Project detail**: building → level → location hierarchy tree (expand/add nodes inline),
   capture grid filtered by selected location.
 - **Capture upload**: drag-drop modal → `POST /captures/upload-url` → direct `PUT` to

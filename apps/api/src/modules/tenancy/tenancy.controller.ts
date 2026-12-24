@@ -8,11 +8,18 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../common/http/ok-response';
+import { PlatformOwnerService } from '../../common/platform-owner/platform-owner.service';
+
+// Plan and usage columns of GET /company. Only the verified Platform Owner receives them (owner's decision,
+// 23 Dec 2026); for everyone else they are removed from the response.
+export const OWNER_ONLY_COMPANY_FIELDS = [
+  'plan', 'planTier', 'planName', 'subscriptionStatus', 'storageUsedBytes', 'storageLimitBytes',
+] as const;
 
 @ApiTags('company')
 @Controller('company')
 export class TenancyController {
-  constructor(private readonly tenancy: TenancyService) {}
+  constructor(private readonly tenancy: TenancyService, private readonly owner: PlatformOwnerService) {}
 
   @Public()
   // Unauthenticated tenant + admin-account creation: same 10/min bucket as
@@ -39,9 +46,13 @@ export class TenancyController {
 
   @Get()
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current company details and subscription' })
+  @ApiOperation({ summary: 'Get current company details (plan and usage fields for the Platform Owner only)' })
   async getCompany(@CurrentUser() u: AuthenticatedUser) {
-    return ok(await this.tenancy.findById(u.companyId));
+    const company = (await this.tenancy.findById(u.companyId)) as Record<string, unknown>;
+    if (await this.owner.isPlatformOwner(u)) return ok(company);
+    const visible = { ...company };
+    for (const f of OWNER_ONLY_COMPANY_FIELDS) delete visible[f];
+    return ok(visible);
   }
 
   @Patch('settings')
