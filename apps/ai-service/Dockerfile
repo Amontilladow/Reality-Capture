@@ -51,7 +51,7 @@ WORKDIR /app
 # documents, Arabic included; its PDF/picture libraries load fontconfig and FreeType from the system.
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
         fontconfig fonts-dejavu-core fonts-noto-core && rm -rf /var/lib/apt/lists/*
-# This container gets 0.5 CPU on Render's starter plan; torch/tokenizers
+# This container gets 0.5 CPU on Render's starter plan; ONNX Runtime/tokenizers
 # default to intra-op thread counts sized off the host's full core count,
 # which they can't see is cgroup-limited here, each thread carries its own
 # BLAS workspace, so left unbounded this wastes both memory and CPU time
@@ -72,13 +72,15 @@ COPY --from=dwgbuild /out/ /usr/local/bin/
 ENV M4ADM_DWG_MEMORY_MB=150 \
     M4ADM_MAX_DXF_MB=18
 RUN pip install --no-cache-dir -r requirements.txt
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+# Search embedding model (app/knowledge/embeddings.py): its ONNX export and tokenizer, downloaded at build time so
+# the first search never waits on a live Hugging Face fetch.
+RUN python -c "from huggingface_hub import hf_hub_download as get; [get('sentence-transformers/all-MiniLM-L6-v2', f) for f in ('onnx/model.onnx', 'tokenizer.json')]"
 # Pre-downloads the deep-OCR fallback tier's model weights (drawing_vision.py's
 # indra_ocr_cropped_image/indra_whole_page_ocr) at build time, in the exact
 # math=False configuration _load_indra() actually requests at runtime --
 # so the first real deep-OCR request in production never blocks on a live
 # Hugging Face fetch. This does NOT change this tier's runtime memory cost:
-# _load_indra() still only loads the model into THIS PROCESS's own memory
+# _load_indra() still only loads the model into the drawing reader process's own memory
 # lazily, on the first request that actually needs it (see that function's
 # own comment on why) -- it only avoids paying for the download twice (once
 # here, again at runtime) and removes a network dependency from the request

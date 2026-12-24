@@ -75,6 +75,23 @@ class Settings(BaseSettings):
     convert_gc_heap_mb: int = 192
     convert_timeout_s: int = 180
 
+    # Drawing extraction (routers/drawing_extraction.py): each page is read in its own
+    # short-lived process (services/drawing_extraction_runner.py) whose memory allowance
+    # is the container limit less this margin less what everything else uses at the
+    # time. The container size is read from the cgroup; this value is used only when it
+    # cannot be read.
+    drawing_extraction_container_memory_mb: int = 512
+    drawing_extraction_memory_margin_mb: int = 48
+    # Other jobs (GIS preparation, converter) using at least this much when a read is
+    # stopped make it a 503 "busy, try again" (apps/api retries) rather than "too big".
+    drawing_extraction_busy_threshold_mb: int = 50
+    # The PDF is streamed to a temporary file, never held in memory; this only bounds the disk used.
+    drawing_extraction_max_pdf_mb: int = 300
+    # Just under apps/api's own timeouts (30 s normal, 90 s deep OCR), so a read nobody is
+    # waiting for any more is stopped instead of holding the one reading slot.
+    drawing_extraction_timeout_s: int = 28
+    drawing_extraction_deep_timeout_s: int = 88
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 settings = Settings()

@@ -1,39 +1,25 @@
 import asyncio
 import logging
+import shutil
+import tempfile
+from pathlib import Path
 
 import httpx
-import pypdfium2 as pdfium
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.services.drawing_vision import (
-    RASTERIZE_DPI,
-    detect_title_block_candidates,
-    detect_title_block_region_from_native_text,
-    grid_detection_scale,
-    native_text_runs_in_region,
-    pdf_rect_to_pixel_run,
-    region_crop_margins_pt,
-    render_page_to_grayscale,
-    rescale_region,
-)
-from app.services.ocr_chain import deep_ocr_cropped_image, deep_whole_page_ocr
-from app.services.tesseract_engine import (
-    tesseract_ocr_cropped_image,
-    tesseract_whole_page_ocr,
-)
+from app.config import settings
+from app.services.drawing_extraction_runner import run_worker
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# Below this, the page's own native text layer is treated as having
-# nothing useful at all -- mirrors apps/api's MIN_USABLE_TEXT_LENGTH
-# (pdf-text-extractor.ts) exactly; kept as a SEPARATE constant rather
-# than a shared one across two different languages/services, since the
-# two call sites already tolerate drifting independently if a future
-# tune only applies to one of them (this one only gates whether the
-# deepest whole-page-OCR fallback below is worth attempting at all).
-MIN_USABLE_NATIVE_TEXT_LENGTH = 20
+CHUNK = 1024 * 1024
+
+TOO_BIG = ("This drawing needs more memory than the drawing reader has, so it was not read. "
+           "Enter its details by hand.")
+BUSY = "The drawing reader is busy with another large job. Try again in a minute."
+TOO_SLOW = "This drawing took too long to read, so it was not read. Enter its details by hand."
 
 
 class DrawingExtractionRequest(BaseModel):
@@ -111,116 +97,52 @@ class DrawingExtractionResponse(BaseModel):
     deep_ocr_used: bool = False
 
 
+# One read at a time: each reader process is given most of the container's free memory.
 _EXTRACTION_SLOT = asyncio.Semaphore(1)
+
+
+async def _download(req: DrawingExtractionRequest, target: Path) -> None:
+    """Streams the PDF to `target` in chunks, so its bytes are never all in memory."""
+    max_bytes = settings.drawing_extraction_max_pdf_mb * 1024 * 1024
+    size = 0
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            async with client.stream("GET", req.pdf_url) as resp:
+                resp.raise_for_status()
+                with open(target, "wb") as out:
+                    async for chunk in resp.aiter_bytes(CHUNK):
+                        size += len(chunk)
+                        if size > max_bytes:
+                            raise HTTPException(status_code=413, detail=f"the PDF is larger than {settings.drawing_extraction_max_pdf_mb} MB")
+                        out.write(chunk)
+    except httpx.HTTPError as err:
+        logger.warning("drawing-extraction: failed to fetch PDF for project %s: %s", req.project_id, err)
+        raise HTTPException(status_code=502, detail=f"could not fetch the PDF: {err}") from err
 
 
 @router.post("/extract-structured", response_model=DrawingExtractionResponse)
 async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtractionResponse:
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        try:
-            resp = await client.get(req.pdf_url)
-            resp.raise_for_status()
-        except httpx.HTTPError as err:
-            logger.warning("drawing-extraction: failed to fetch PDF for project %s: %s", req.project_id, err)
-            raise HTTPException(status_code=502, detail=f"could not fetch the PDF: {err}") from err
-
-    # Rendering and OCR are CPU-bound and blocking: run them off the event loop so
-    # /health and the LLM endpoints stay responsive, but one page at a time, as the
-    # blocking loop used to, because a single render can use most of this
-    # container's memory.
-    async with _EXTRACTION_SLOT:
-        return await asyncio.to_thread(_extract_page, req, resp.content)
-
-
-def _extract_page(req: DrawingExtractionRequest, content: bytes) -> DrawingExtractionResponse:
+    workdir = Path(tempfile.mkdtemp(prefix="drawing-extract-"))
     try:
-        pdf = pdfium.PdfDocument(content)
-        page_count = len(pdf)
-    except Exception as err:  # pypdfium2 raises PdfiumError for a corrupt/non-PDF file
-        logger.warning("drawing-extraction: failed to open PDF for project %s: %s", req.project_id, err)
-        raise HTTPException(status_code=422, detail=f"could not open the PDF: {err}") from err
+        pdf_path = workdir / "drawing.pdf"
+        await _download(req, pdf_path)
+        timeout_s = settings.drawing_extraction_deep_timeout_s if req.deep_ocr else settings.drawing_extraction_timeout_s
+        async with _EXTRACTION_SLOT:
+            run = await run_worker(pdf_path, req.page, req.deep_ocr, workdir, timeout_s)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
 
-    page_index = req.page - 1
-    if page_index < 0 or page_index >= page_count:
-        raise HTTPException(status_code=422, detail=f"page {req.page} does not exist in this {page_count}-page PDF")
-
-    page = pdf[page_index]
-    rotation = page.get_rotation()
-    page_width_pt, page_height_pt = page.get_size()
-
-    textpage = page.get_textpage()
-    whole_page_native_text = textpage.get_text_range()
-    # The API's own contracted coordinate space: every region/run this
-    # endpoint reports lives here, regardless of what (lower) resolution
-    # was actually rendered for grid detection below -- see
-    # grid_detection_scale()'s own comment for why those are now
-    # deliberately different on a large sheet.
-    official_scale = RASTERIZE_DPI / 72
-    page_width_px = round(page_width_pt * official_scale)
-    page_height_px = round(page_height_pt * official_scale)
-
-    native_runs = []
-    for i in range(textpage.count_rects()):
-        rect = textpage.get_rect(i)
-        text = textpage.get_text_bounded(*rect)
-        if text.strip():
-            native_runs.append(pdf_rect_to_pixel_run(text, rect, page_height_pt, official_scale))
-
-    # The only full-page bitmap this endpoint holds, at the capped detection scale (see
-    # MAX_GRID_DETECTION_LONG_SIDE_PX). It serves grid detection and the whole-page OCR
-    # last resort; regions needing OCR get their own crop render below.
-    detection_scale = grid_detection_scale(page_width_pt, page_height_pt, official_scale)
-    detection_bitmap = page.render(scale=detection_scale, grayscale=True)
-    detection_gray = render_page_to_grayscale(detection_bitmap.to_pil())
-
-    candidates_at_detection_scale = detect_title_block_candidates(
-        detection_gray, detection_gray.shape[1], detection_gray.shape[0], detection_scale,
-    )
-    candidates = [rescale_region(c, detection_scale, official_scale) for c in candidates_at_detection_scale]
-    # Label-text candidates go last: tried only after every grid candidate.
-    candidates += detect_title_block_region_from_native_text(native_runs)
-
-    crop_ocr_fn = deep_ocr_cropped_image if req.deep_ocr else tesseract_ocr_cropped_image
-    deep_ocr_used = False
-
-    regions: list[RegionWire] = []
-    for region in candidates:
-        runs = native_text_runs_in_region(native_runs, region)
-        if not runs:
-            crop_margins, offset_left, offset_top = region_crop_margins_pt(region, official_scale, page_width_pt, page_height_pt)
-            crop_bitmap = page.render(scale=official_scale, grayscale=True, crop=crop_margins)
-            crop_gray = render_page_to_grayscale(crop_bitmap.to_pil())
-            runs = crop_ocr_fn(crop_gray, offset_left, offset_top)
-            if req.deep_ocr and runs:
-                deep_ocr_used = True
-        regions.append(RegionWire(
-            left=region.left, top=region.top, width=region.width, height=region.height,
-            runs=[TextRunWire(text=r.text, left=r.left, top=r.top, width=r.width, height=r.height, conf=r.conf, method=r.method) for r in runs],
-        ))
-
-    any_region_has_runs = any(len(region.runs) > 0 for region in regions)
-    whole_page_ocr_text = None
-    whole_page_ocr_confidence = None
-    if not any_region_has_runs and len(whole_page_native_text.strip()) < MIN_USABLE_NATIVE_TEXT_LENGTH:
-        # The genuinely rare, deepest-last-resort path: reuses the SAME
-        # (deliberately capped-resolution) array already rendered above
-        # rather than a second, full-resolution whole-page render -- a
-        # real memory-vs-quality tradeoff accepted deliberately, only on
-        # a path that is rare by construction and was already a "worst
-        # case" cost in this pipeline's design.
-        whole_fn = deep_whole_page_ocr if req.deep_ocr else tesseract_whole_page_ocr
-        whole_page_ocr_text, whole_page_ocr_confidence = whole_fn(detection_gray)
-        if req.deep_ocr and whole_page_ocr_text:
-            deep_ocr_used = True
-
-    return DrawingExtractionResponse(
-        page_count=page_count,
-        page_width=page_width_px,
-        page_height=page_height_px,
-        page_rotation_degrees=rotation,
-        regions=regions,
-        whole_page_native_text=whole_page_native_text,
-        whole_page_ocr_text=whole_page_ocr_text,
-        whole_page_ocr_confidence=whole_page_ocr_confidence,
-        deep_ocr_used=deep_ocr_used,
-    )
+    logger.info("drawing-extraction: project %s page %s %s in %.1fs, reader peak %.0f MB",
+                req.project_id, req.page, run.outcome, run.seconds, run.peak_mb)
+    if run.outcome == "ok" and run.result is not None:
+        return DrawingExtractionResponse.model_validate(run.result)
+    if run.outcome == "rejected":
+        raise HTTPException(status_code=422, detail=run.message)
+    if run.outcome == "too_big":
+        raise HTTPException(status_code=422, detail=TOO_BIG)
+    if run.outcome == "busy":
+        raise HTTPException(status_code=503, detail=BUSY)
+    if run.outcome == "timeout":
+        raise HTTPException(status_code=422, detail=TOO_SLOW)
+    logger.warning("drawing-extraction: reader failed for project %s: %s", req.project_id, run.message)
+    raise HTTPException(status_code=500, detail=f"the drawing reader failed: {run.message}")

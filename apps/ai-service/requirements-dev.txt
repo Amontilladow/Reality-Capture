@@ -3,3 +3,9 @@
 -r requirements.txt
 pytest==8.2.0
 mypy==2.5.0
+# tests/test_embeddings.py only: checks the ONNX embeddings against the
+# sentence-transformers + PyTorch pipeline they replaced, so stored vectors stay
+# comparable. Never in the production image.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.3.1+cpu
+sentence-transformers==2.7.0
