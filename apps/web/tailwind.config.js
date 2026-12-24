@@ -126,6 +126,11 @@ export default {
         eyebrow: ['0.75rem', { lineHeight: '1.125rem', letterSpacing: '0.08em' }], // small uppercase section labels
         kpi: ['2rem', { lineHeight: '2.75rem', letterSpacing: '-0.01em' }], // dashboard/report stat-tile numbers (2xl step)
         caption: ['0.75rem', { lineHeight: '1.125rem' }], // chart value labels
+        // Dense register rows on a phone (Moe, 24 Dec 2026: the drawing and document lists showed too few rows).
+        // A row's title at 14/18 and its number, revision and date at 12/16, as Procore, ACC and Fieldwire do on
+        // phones; from md up a row uses text-sm / text-xs again.
+        row: ['0.875rem', { lineHeight: '1.125rem' }],
+        'row-meta': ['0.75rem', { lineHeight: '1rem' }],
         axis: ['0.75rem', { lineHeight: '1.125rem' }], // chart tick labels
       },
       // Shadows are tinted with --rc-shadow (espresso in light, a deep warm

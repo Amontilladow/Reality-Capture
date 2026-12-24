@@ -5,6 +5,7 @@ import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawin
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
 import { buildSupersededViewingCopy } from './drawing-watermark';
 import { buildStampedDownloadCopy } from './drawing-stamp';
+import { buildMergedPackagePdf, type MergedPackagePart } from './packages/package-merged-pdf';
 import { resolveDocumentScope, type DocumentScope } from './document-scope';
 import JSZip from 'jszip';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
@@ -878,6 +879,58 @@ export class SiteDrawingsService {
     return { buffer, filename: `drawings_${stamp}.zip`, included, skipped: skipped.length };
   }
 
+  // A whole package as ONE PDF: the current revision of each drawing, as the same stamped copy the single download
+  // gives, behind a contents page (Moe, 24 Dec 2026). Each drawing goes through getAuthorizedDownloadUrl(), so the
+  // Construction Team still gets approved (Code A/B) stamped PDFs only, and every access is audited. Anything left
+  // out (not approved for this role, not a PDF, too large) is named on the contents page, never silently dropped.
+  async mergedPdfCurrent(
+    companyId: string, projectId: string, userId: string, ids: string[], packageName: string, companyRole?: CompanyRole,
+  ): Promise<{ buffer: Buffer; filename: string; included: number; excluded: { label: string; reason: string }[] }> {
+    await assertProjectInCompany(this.db, companyId, projectId);
+    const unique = Array.from(new Set(ids));
+    if (unique.length === 0) throw new BadRequestException('This package has no drawings to download.');
+    if (unique.length > MERGED_PDF_MAX_DRAWINGS) {
+      throw new BadRequestException(`This package has ${unique.length} drawings; one merged PDF can hold at most ${MERGED_PDF_MAX_DRAWINGS}. Download its drawings in smaller selections.`);
+    }
+    const { rows, projectName } = await this.db.withTenant(companyId, async (sql) => {
+      const rows = await sql<{ id: string; drawingNumber: string; drawingTitle: string | null; revisionId: string | null; revisionNumber: string | null; storageKey: string | null }[]>`
+        SELECT d.id, d.drawing_number, d.drawing_title, r.id AS revision_id, r.revision_number, r.storage_key
+        FROM site_drawings d LEFT JOIN site_drawing_revisions r ON r.id = d.current_revision_id
+        WHERE d.project_id = ${projectId} AND d.id = ANY(${unique}::uuid[])
+      `;
+      const [p] = await sql<{ name: string }[]>`SELECT name FROM projects WHERE id = ${projectId}`;
+      return { rows, projectName: p?.name ?? null };
+    });
+    const byId = new Map(rows.map(r => [r.id, r]));
+    const parts: MergedPackagePart[] = [];
+    const excluded: { label: string; reason: string }[] = [];
+    let total = 0;
+    for (const id of unique) {
+      const row = byId.get(id);
+      if (!row) continue;
+      const label = `${row.drawingNumber}${row.revisionNumber ? ` Rev ${row.revisionNumber}` : ''}`;
+      if (!row.revisionId) { excluded.push({ label, reason: 'no revision on file' }); continue; }
+      if (row.storageKey && fileExtensionOf(row.storageKey) !== 'pdf') { excluded.push({ label, reason: `a ${fileExtensionOf(row.storageKey).toUpperCase() || 'non-PDF'} file, download it on its own` }); continue; }
+      try {
+        const { url } = await this.getAuthorizedDownloadUrl(companyId, projectId, userId, row.revisionId, 'download', companyRole);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`storage responded ${res.status}`);
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (total + bytes.length > MERGED_PDF_MAX_BYTES) { excluded.push({ label, reason: `left out, the file would pass ${Math.round(MERGED_PDF_MAX_BYTES / 1024 / 1024)} MB; download it on its own` }); continue; }
+        total += bytes.length;
+        parts.push({ drawingNumber: row.drawingNumber, revisionNumber: row.revisionNumber, title: row.drawingTitle, bytes });
+      } catch (err) {
+        excluded.push({ label, reason: err instanceof ForbiddenException || err instanceof NotFoundException || err instanceof BadRequestException ? (err as Error).message : 'could not be prepared, try again' });
+      }
+    }
+    if (parts.length === 0) {
+      throw new BadRequestException(`Nothing in this package could be downloaded: ${excluded.map(e => `${e.label}: ${e.reason}`).join('; ')}`);
+    }
+    const merged = await buildMergedPackagePdf({ packageName, projectName, parts, excluded });
+    const base = packageName.replace(/[^A-Za-z0-9._ -]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'drawing-package';
+    return { buffer: merged.buffer, filename: `${base}_${new Date().toISOString().slice(0, 10)}.pdf`, included: merged.included, excluded: merged.excluded };
+  }
+
   // The "not stored locally" branch above: resolves the revision's own
   // drawing (for its sourceProvider + sourceFileId) and asks that
   // provider's adapter for a short-lived URL to the file itself
@@ -1308,6 +1361,9 @@ interface SiteDrawingOrgMappingRow {
 
 const BULK_DOWNLOAD_MAX_DRAWINGS = 25;
 const BULK_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024;
+// One merged package PDF is built in memory, so it has its own, firmer limits.
+const MERGED_PDF_MAX_DRAWINGS = 150;
+const MERGED_PDF_MAX_BYTES = 150 * 1024 * 1024;
 
 function toOrgMapping(row: SiteDrawingOrgMappingRow): SiteDrawingOrgMapping {
   return {

@@ -19,6 +19,9 @@ import { generateSignupCode } from '../tenancy/tenancy.service';
 import { joinLinkColumnsReady } from './join-link';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
+// The project's photo on the Projects page cards (Moe, 24 Dec 2026). A real photo, so it gets more room than a logo.
+const COVER_MAX_SIZE_BYTES = 8 * 1024 * 1024;
+const COVER_CONTENT_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 @Injectable()
 export class ProjectsService {
@@ -66,7 +69,17 @@ export class ProjectsService {
       LIMIT ${perPage} OFFSET ${offset}
     `);
 
-    return this.db.paginate(rows, page, perPage);
+    return this.db.paginate(await this.withCoverUrls(rows as unknown as CoverRow[]), page, perPage);
+  }
+
+  // projects.cover_image_url (from migration 001, unused until 24 Dec 2026) holds the cover photo's STORAGE KEY, like
+  // logo_storage_key; it is turned into a fresh presigned read URL on every read and never stored as a URL. A value
+  // that is already a full URL (none exist today) is passed through unchanged.
+  private async withCoverUrls<T extends CoverRow>(rows: T[]): Promise<T[]> {
+    const keys = rows.map((r) => r.coverImageUrl).filter((k): k is string => Boolean(k) && !/^https?:\/\//i.test(k as string));
+    if (keys.length === 0) return rows;
+    const urls = await this.storage.resolveUrls(keys);
+    return rows.map((r) => (r.coverImageUrl && urls.has(r.coverImageUrl) ? ({ ...r, coverImageUrl: urls.get(r.coverImageUrl) } as T) : r));
   }
 
   async findOne(companyId: string, projectId: string): Promise<Project> {
@@ -89,8 +102,9 @@ export class ProjectsService {
     // time; never persist a URL that can expire, same convention as
     // every other file reference in this codebase.
     const urls = await this.storage.resolveUrls([project.logoStorageKey, project.stampStorageKey]);
+    const [withCover] = await this.withCoverUrls([project as Project & CoverRow]);
     return {
-      ...project,
+      ...withCover,
       logoUrl: project.logoStorageKey ? urls.get(project.logoStorageKey) : undefined,
       stampUrl: project.stampStorageKey ? urls.get(project.stampStorageKey) : undefined,
     };
@@ -171,8 +185,9 @@ export class ProjectsService {
     // Resolve immediately so the frontend can show the new thumbnail
     // without a second round trip; same as findOne() above.
     const urls = await this.storage.resolveUrls([updated.logoStorageKey as string, updated.stampStorageKey as string]);
+    const [withCover] = await this.withCoverUrls([updated as unknown as CoverRow]);
     return {
-      ...updated,
+      ...withCover,
       logoUrl: updated.logoStorageKey ? urls.get(updated.logoStorageKey as string) : undefined,
       stampUrl: updated.stampStorageKey ? urls.get(updated.stampStorageKey as string) : undefined,
     };
@@ -198,6 +213,38 @@ export class ProjectsService {
     const key = this.storage.generateKey(companyId, projectId, 'branding', `${kind}-${filename}`);
     const { uploadUrl } = await this.storage.getUploadUrl(key, 'application/octet-stream', sizeBytes);
     return { uploadUrl, storageKey: key };
+  }
+
+  // ── Project cover photo (Projects page cards) ─────────────────
+  // Only a super admin may upload or change it (Moe, 24 Dec 2026: "only the super admin"); the controller enforces
+  // that with @Roles('super_admin'). Same two-step flow as the logo: presigned PUT, then save the key.
+  async getCoverUploadUrl(companyId: string, projectId: string, filename: string, sizeBytes: number) {
+    await this.findOne(companyId, projectId);
+    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const contentType = COVER_CONTENT_TYPES[ext];
+    if (!contentType) throw new BadRequestException(`The project photo must be a JPG, PNG or WebP image (got ".${ext}").`);
+    if (sizeBytes > COVER_MAX_SIZE_BYTES) {
+      throw new BadRequestException(`Photo too large (${(sizeBytes / 1024 / 1024).toFixed(1)} MB). Max: ${COVER_MAX_SIZE_BYTES / 1024 / 1024} MB.`);
+    }
+    const key = this.storage.generateKey(companyId, projectId, 'branding', `cover-${filename}`);
+    const { uploadUrl } = await this.storage.getUploadUrl(key, contentType, sizeBytes);
+    return { uploadUrl, storageKey: key, contentType };
+  }
+
+  // Saves (or, with null, removes) the project's cover photo. Returns the fresh read URL.
+  async setCover(companyId: string, projectId: string, storageKey: string | null): Promise<{ coverImageUrl: string | null }> {
+    await this.findOne(companyId, projectId);
+    if (storageKey) {
+      assertStorageKeyOwnedBy(storageKey, companyId, projectId, ['branding']);
+      await verifyUploadedSize(this.storage, storageKey, COVER_MAX_SIZE_BYTES, { noun: 'photo', before: 'saving', limitFor: 'a project photo' });
+    }
+    await this.db.withTenant(companyId, sql => sql`
+      UPDATE projects SET cover_image_url = ${storageKey}, updated_at = NOW()
+      WHERE id = ${projectId} AND company_id = ${companyId}
+    `);
+    if (!storageKey) return { coverImageUrl: null };
+    const urls = await this.storage.resolveUrls([storageKey]);
+    return { coverImageUrl: urls.get(storageKey) ?? null };
   }
 
   // ── Project organizations ─────────────────────────────────────
@@ -667,3 +714,5 @@ export class ProjectsService {
     await verifyUploadedSize(this.storage, storageKey, BRANDING_MAX_SIZE_BYTES, { noun: 'image', before: 'saving', limitFor: 'a logo/stamp image' });
   }
 }
+
+interface CoverRow { coverImageUrl?: string | null }

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { siteDrawingKeys } from '../../lib/query-keys';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
+import { useAuthStore } from '../../store/auth.store';
+import { AnimatedButton } from '../ui/AnimatedIcon';
+import aDownload from 'react-useanimations/lib/download';
 import { SITE_DRAWING_SELECTABLE_STATUSES } from '../../lib/api/site-drawings.api';
 import {
-  listSiteDrawingPackages, listPackageDrawings, listPackageCategories, createPackageCategory, setPackageDetails, type PackageFilters,
+  listSiteDrawingPackages, listPackageDrawings, listPackageCategories, createPackageCategory, setPackageDetails, downloadMergedPackagePdf, type PackageFilters,
 } from '../../lib/api/site-drawing-packages.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { StatusBadge } from '../ui/Badge';
@@ -35,10 +38,10 @@ export function PackageStatusBadge({ pkg }: { pkg: Pick<SiteDrawingPackageSummar
 
 // The package's one status as a short code; "Mixed" when its drawings differ.
 function PackageCodeBadge({ pkg }: { pkg: Pick<SiteDrawingPackageSummary, 'overallStatus'> }) {
-  if (pkg.overallStatus === 'MIXED') return <CodeBadge code="Mix" label="Mixed status" tone="warning" />;
-  if (pkg.overallStatus === 'EMPTY') return <CodeBadge code="–" label="No drawings yet" tone="neutral" />;
+  if (pkg.overallStatus === 'MIXED') return <CodeBadge code="Mix" label="Mixed status" tone="warning" dense />;
+  if (pkg.overallStatus === 'EMPTY') return <CodeBadge code="–" label="No drawings yet" tone="neutral" dense />;
   const f = drawingRegisterFields({ currentWorkflowStatus: pkg.overallStatus as SiteDrawingWorkflowStatus });
-  return <CodeBadge code={f.code} label={f.codeLabel} tone={f.tone} />;
+  return <CodeBadge code={f.code} label={f.codeLabel} tone={f.tone} dense />;
 }
 
 export function SiteDrawingPackageView({
@@ -56,6 +59,10 @@ export function SiteDrawingPackageView({
   const [bulk, setBulk] = useState<{ drawingIds: string[]; packageKeys: string[]; status: SiteDrawingWorkflowStatus } | null>(null);
   const flip = <T,>(set: Set<T>, v: T) => { const n = new Set(set); if (n.has(v)) n.delete(v); else n.add(v); return n; };
   const clearSelection = useCallback(() => { setSelDrawings(new Set()); setSelPackages(new Set()); }, []);
+  // The merged package PDF: same people as the drawing "Download PDF" button. The server checks again, and for the
+  // Construction Team it keeps only approved (Code A/B) stamped copies.
+  const user = useAuthStore((st) => st.user);
+  const canDownload = Boolean(user && canDownloadDrawingPdfByRole(user.companyRole));
 
   useEffect(() => {
     // Keep the same filters object when the search text hasn't changed: a new
@@ -164,6 +171,7 @@ export function SiteDrawingPackageView({
                 onOpenDrawing={onOpenDrawing} onEdit={canEditDetails && pkg.importBatchId ? () => setEditing(pkg) : undefined}
                 packageSelected={selPackages.has(pkg.key)} onTogglePackage={() => setSelPackages((s) => flip(s, pkg.key))}
                 selectedDrawings={selDrawings} onToggleDrawing={(id) => setSelDrawings((s) => flip(s, id))}
+                canDownload={canDownload}
               />
             ))}
           </div>
@@ -186,12 +194,15 @@ export function SiteDrawingPackageView({
 }
 
 function PackageCard({
-  projectId, pkg, filters, open, onToggle, onOpenDrawing, onEdit, packageSelected, onTogglePackage, selectedDrawings, onToggleDrawing,
+  projectId, pkg, filters, open, onToggle, onOpenDrawing, onEdit, packageSelected, onTogglePackage, selectedDrawings, onToggleDrawing, canDownload = false,
 }: {
   projectId: string; pkg: SiteDrawingPackageSummary; filters: PackageFilters; open: boolean;
   onToggle: () => void; onOpenDrawing: (id: string) => void; onEdit?: () => void;
   packageSelected: boolean; onTogglePackage: () => void; selectedDrawings: Set<string>; onToggleDrawing: (id: string) => void;
+  canDownload?: boolean;
 }) {
+  // One tap: the server merges every drawing of the package into a single PDF and the browser saves it.
+  const merged = useMutation({ mutationFn: () => downloadMergedPackagePdf(projectId, pkg.key, pkg.name) });
   const breakdown = statusBreakdown(pkg.statusCounts);
   const countLabel = pkg.matchedCount !== pkg.drawingCount
     ? `${pkg.matchedCount} of ${pkg.drawingCount} drawings match`
@@ -211,15 +222,15 @@ function PackageCard({
         )}
         <button
           type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId}
-          className="flex-1 min-w-0 flex items-center gap-4 text-left py-2"
+          className="flex-1 min-w-0 flex items-center gap-2 md:gap-4 text-left py-2"
         >
           <PackageCodeBadge pkg={pkg} />
           <span className="flex-1 min-w-0">
             <span className="flex items-center gap-2 min-w-0">
-              <span className="text-sm font-semibold text-ink-100 break-words min-w-0">{pkg.name}</span>
+              <span className="text-row md:text-sm font-semibold text-ink-100 break-words min-w-0">{pkg.name}</span>
               {pkg.categoryName && <span className="shrink-0"><StatusBadge tone="info" label={pkg.categoryName} /></span>}
             </span>
-            <span className="flex items-center gap-2 text-xs text-ink-500 min-w-0 whitespace-nowrap overflow-hidden">
+            <span className="flex items-center gap-2 text-row-meta md:text-xs text-ink-500 min-w-0 whitespace-nowrap overflow-hidden">
               <span className="shrink-0">{countLabel}</span>
               {pkg.disciplines.length > 0 && <span className="shrink-0">{pkg.disciplines.join(', ')}</span>}
               {pkg.uploadedAt && <span className="break-words">Uploaded {formatDate(pkg.uploadedAt)}{pkg.uploadedByName ? ` by ${pkg.uploadedByName}` : ''}</span>}
@@ -230,8 +241,25 @@ function PackageCard({
           </span>
           <span aria-hidden="true" className={`text-ink-500 text-xs shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
         </button>
+        {canDownload && pkg.drawingCount > 0 && (
+          <AnimatedButton animation={aDownload} interaction="hover"
+            onClick={() => merged.mutate()} disabled={merged.isPending}
+            aria-label={`Download package ${pkg.name} as one PDF`}
+            title={`Download all ${pkg.drawingCount} drawing${pkg.drawingCount === 1 ? '' : 's'} of this package as one merged PDF`}
+            className="btn-secondary !px-2 !py-2 shrink-0 text-xs"
+            data-testid="package-merged-pdf"
+          >
+            {merged.isPending ? 'Merging…' : 'PDF'}
+          </AnimatedButton>
+        )}
         {onEdit && <button type="button" onClick={onEdit} className="btn-ghost !px-2 !py-2 shrink-0 text-xs">Edit</button>}
       </div>
+      {merged.isError && <p className="px-4 pb-2 text-xs text-danger" role="alert">{apiErrorMessage(merged.error)}</p>}
+      {merged.isSuccess && merged.data.length > 0 && (
+        <p className="px-4 pb-2 text-xs text-warn" role="status">
+          Downloaded. Left out ({merged.data.length}), also listed on the PDF's first page: {merged.data.join('; ')}
+        </p>
+      )}
       {open && (
         <div id={panelId} className="border-t border-base-600">
           <PackageDrawings projectId={projectId} pkgKey={pkg.key} filters={filters} onOpenDrawing={onOpenDrawing} packageSelected={packageSelected} selectedDrawings={selectedDrawings} onToggleDrawing={onToggleDrawing} />

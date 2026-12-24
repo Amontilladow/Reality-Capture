@@ -1,4 +1,5 @@
-import { apiGetWithMeta, apiGet, apiPost, apiPut } from './client';
+import axios from 'axios';
+import { apiGetWithMeta, apiGet, apiPost, apiPut, apiDownload, exportWarnings } from './client';
 import type {
   SiteDrawingPackageSummary, SiteDrawingPackageCategory, SiteDrawingWithCurrentRevision,
   SiteDrawingWorkflowStatus, SiteDrawingBulkStatusMode, SiteDrawingBulkStatusResult,
@@ -42,3 +43,25 @@ export const previewBulkStatus = (projectId: string, body: BulkStatusRequest) =>
   apiPost<SiteDrawingBulkStatusResult>(`${bulkBase(projectId)}/preview`, body);
 export const applyBulkStatus = (projectId: string, body: BulkStatusRequest) =>
   apiPost<SiteDrawingBulkStatusResult>(`${bulkBase(projectId)}/apply`, body);
+
+// The whole package as one merged PDF (contents page + every drawing's stamped copy), built on the server.
+// Returns the drawings the server left out, if any. A refusal arrives as a Blob, so its message is read here.
+export async function downloadMergedPackagePdf(projectId: string, key: string, packageName: string): Promise<string[]> {
+  const safe = packageName.replace(/[^A-Za-z0-9._ -]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'drawing-package';
+  try {
+    const headers = await apiDownload(`${base(projectId)}/${key}/merged-pdf`, `${safe}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    return exportWarnings(headers);
+  } catch (err) {
+    const data: unknown = axios.isAxiosError(err) ? err.response?.data : undefined;
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+      try {
+        const parsed = JSON.parse(await data.text()) as { error?: { message?: string }; message?: string };
+        const message = parsed.error?.message ?? parsed.message;
+        if (message) throw new Error(message);
+      } catch (inner) {
+        if (inner instanceof Error && !(inner instanceof SyntaxError)) throw inner;
+      }
+    }
+    throw err;
+  }
+}

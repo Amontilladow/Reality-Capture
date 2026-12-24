@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { ProjectCard } from '../../components/projects/ProjectCard';
+import { ProjectDoorCard } from '../../components/projects/ProjectDoorCard';
 import { CreateProjectModal } from '../../components/projects/CreateProjectModal';
 import { SubscriptionBanner } from '../../components/billing/SubscriptionBanner';
 import { CompanyExecutiveBriefing } from '../../components/overview/CompanyExecutiveBriefing';
@@ -69,6 +69,28 @@ export default function ProjectList() {
 
       <div className={showPlanCard ? 'p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-4 gap-6' : 'p-4 sm:p-6'}>
         <div className={showPlanCard ? 'xl:col-span-3' : undefined}>
+          {/* Projects first (Moe, 24 Dec 2026): the doors into YBV, Dive and
+              every other project come before any figure or activity, so the
+              first thing on the page is where to go. */}
+          {projectsQuery.isLoading && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 mb-6">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div key={i} className="shimmer panel h-44 md:h-56" />
+              ))}
+            </div>
+          )}
+
+          {projects.length > 0 && (
+            <section aria-labelledby="your-projects" className="mb-8">
+              <h2 id="your-projects" className="eyebrow mb-4">Your projects · tap one to enter</h2>
+              <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
+                {projects.map((p) => (
+                  <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} />
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Live layer (24 Dec 2026): the hero band with the KPI tiles,
               then the briefing beside the Live activity feed. */}
           {projectsQuery.isSuccess && projects.length > 0 && (
@@ -89,13 +111,6 @@ export default function ProjectList() {
             </div>
           )}
 
-          {projectsQuery.isLoading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="shimmer panel h-40" />
-              ))}
-            </div>
-          )}
 
           {projectsQuery.isError && (
             <div className="panel p-6 text-sm text-danger">Couldn't load projects. Try refreshing.</div>
@@ -117,13 +132,6 @@ export default function ProjectList() {
             </div>
           )}
 
-          {projects.length > 0 && (
-            <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
-              {projects.map((p) => (
-                <ProjectCard key={p.id} project={p} />
-              ))}
-            </div>
-          )}
         </div>
 
         {showPlanCard && subscriptionQuery.data && (

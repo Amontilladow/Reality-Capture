@@ -7,6 +7,7 @@ import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { BrandingUploadUrlDto } from './dto/branding-upload-url.dto';
+import { CoverUploadUrlDto, SetCoverDto } from './dto/cover-upload.dto';
 import { AddMemberDto } from './dto/add-member.dto';
 import { BulkAddMembersDto, BulkSetOrganizationDto } from './dto/bulk-team.dto';
 import { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
@@ -17,6 +18,7 @@ import { UsersService } from '../users/users.service';
 import { OrganizationLogoUploadUrlDto } from './dto/organization-logo-upload-url.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RequireExactRoles } from '../../common/decorators/require-exact-roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser, PaginationQuery, ProjectPermission } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
@@ -74,6 +76,22 @@ export class ProjectsController {
   @ApiOperation({ summary: "Get a presigned URL for uploading this project's logo or stamp" })
   async getBrandingUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: BrandingUploadUrlDto) {
     return ok(await this.projects.getBrandingUploadUrl(u.companyId, id, dto.filename, dto.sizeBytes, dto.kind));
+  }
+
+  // The project's photo on the Projects page card. Only a super admin may set it (Moe, 24 Dec 2026), enforced here
+  // on the server, not only by hiding the button.
+  @Post(':id/cover/upload-url')
+  @RequireExactRoles('super_admin')
+  @ApiOperation({ summary: "Get a presigned URL for uploading this project's cover photo (super admin only)" })
+  async getCoverUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: CoverUploadUrlDto) {
+    return ok(await this.projects.getCoverUploadUrl(u.companyId, id, dto.filename, dto.sizeBytes));
+  }
+
+  @Put(':id/cover')
+  @RequireExactRoles('super_admin')
+  @ApiOperation({ summary: "Set or remove this project's cover photo (super admin only)" })
+  async setCover(@CurrentUser() u: AuthenticatedUser, @Param('id') id: string, @Body() dto: SetCoverDto) {
+    return ok(await this.projects.setCover(u.companyId, id, dto.storageKey ?? null));
   }
 
   // ── Project organizations ─────────────────────────────────────
