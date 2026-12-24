@@ -3,7 +3,7 @@ import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDown
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
-import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
+import { SiteDrawingsService, revisionUploadDate } from '../site-drawings/site-drawings.service';
 import { buildStatusStampedCopy, stampForRevision } from './drawing-status-stamp';
 import { generateToken, hashToken, isTokenShape } from './qr-link-token';
 import type { CreateQrLinkDto, QrAccessMode, QrEntityType } from './dto/qr-links.dto';
@@ -241,7 +241,7 @@ export class QrLinksService {
         if (!res.ok) throw new Error(`source responded ${res.status}`);
         original = Buffer.from(await res.arrayBuffer());
       }
-      const stamped = await buildStatusStampedCopy(original, stampForRevision({ workflowStatus: rev.workflowStatus, isSuperseded: false, documentClassification: rev.documentClassification }, drawing.documentCategory));
+      const stamped = await buildStatusStampedCopy(original, stampForRevision({ workflowStatus: rev.workflowStatus, isSuperseded: false, documentClassification: rev.documentClassification }, drawing.documentCategory, revisionUploadDate(rev)));
       return { kind: 'bytes', fileName: this.drawingFileName(drawing.drawingNumber, rev.revisionNumber), contentType: 'application/pdf', bytes: stamped };
     } catch (err) {
       this.logger.warn(`Stamped copy for link ${link.id} failed: ${err instanceof Error ? err.message : err}`);

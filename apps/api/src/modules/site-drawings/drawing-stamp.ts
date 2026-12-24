@@ -2,7 +2,8 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from 'pdf-lib'
 import type { SiteDrawingOverlay } from '@engineeringos/types';
 
 // A SEPARATE, generated download copy of a CURRENT revision with the same status stamp the viewer paints on screen
-// (APPROVED FOR CONSTRUCTION, UNDER REVIEW, ...), plus the download date. The stored original is only read, never
+// (APPROVED FOR CONSTRUCTION, UNDER REVIEW, ...), plus the date the revision was uploaded to M4OS (Moe, 24 Dec 2026:
+// the stamp shows the document's own date, not the day someone downloaded it). The stored original is only read, never
 // modified. The stamp is added as new content on top of each page: the drawing's own vector lines, text, fonts and
 // images are not re-rendered or re-compressed, so quality is unchanged. Same corner and proportions as the viewer.
 
@@ -13,16 +14,16 @@ function hexToRgb(hex: string) {
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 export function stampDateLabel(d: Date): string {
-  return `DOWNLOADED ${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return `UPLOADED ${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
-export async function buildStampedDownloadCopy(original: Buffer, overlay: SiteDrawingOverlay, downloadedOn: Date): Promise<Buffer> {
+export async function buildStampedDownloadCopy(original: Buffer, overlay: SiteDrawingOverlay, uploadedOn: Date): Promise<Buffer> {
   // An encrypted/owner-locked PDF is still stamped; a file that cannot be parsed throws and the caller refuses
   // the download rather than handing out an unstamped file.
   const doc = await PDFDocument.load(original, { ignoreEncryption: true, updateMetadata: false });
   const font = await doc.embedFont(StandardFonts.HelveticaBold);
   const color = hexToRgb(overlay.color);
-  const dateLine = stampDateLabel(downloadedOn);
+  const dateLine = stampDateLabel(uploadedOn);
 
   for (const page of doc.getPages()) {
     const { width: w, height: h } = page.getSize();
@@ -74,7 +75,7 @@ export async function buildStampedDownloadCopy(original: Buffer, overlay: SiteDr
     v += gap * k;
     bar(v, barH * k);
     v += barH * k;
-    // Download date under the stamp, so a printed copy shows when this status applied.
+    // Upload date under the stamp: the document's own date in M4OS, the same on every copy whenever it is downloaded.
     text(dateLine, Math.min(fitSize(dateLine, font, S, dateH * k * 1.4), Math.max(5, dateH * k * 1.6)), v + dateH * k * 2.3, 0.85);
   }
   return Buffer.from(await doc.save({ useObjectStreams: false }));

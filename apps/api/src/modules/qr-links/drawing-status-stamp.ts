@@ -1,11 +1,13 @@
 import { siteDrawingOverlay, type DocumentCategory, type SiteDrawingDocumentClassification, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb } from 'pdf-lib';
+import { stampDateLabel } from '../site-drawings/drawing-stamp';
 
 // The review-status stamp written onto every page of a drawing that is handed out through a share link, in the
 // same top-left format as the in-app viewer (bar above and below, heavy condensed capitals, no fill). The stored
 // original is never modified: this returns a separate, new file.
 
-export interface StampSpec { lines: string[]; color: string }
+// dateLine: the revision's upload date (Moe, 24 Dec 2026), printed small under the stamp's bottom bar.
+export interface StampSpec { lines: string[]; color: string; dateLine?: string }
 
 // The same rule set the in-app viewer and the download stamp use (siteDrawingOverlay in packages/types), so a share
 // link can never print a different stamp. The document's category decides the approval wording: only a Site Drawing
@@ -13,12 +15,13 @@ export interface StampSpec { lines: string[]; color: string }
 export function stampForRevision(
   r: { workflowStatus: string; isSuperseded?: boolean; documentClassification?: string },
   documentCategory?: DocumentCategory | null,
+  uploadedOn?: Date | null,
 ): StampSpec {
   const o = siteDrawingOverlay({
     workflowStatus: r.workflowStatus as SiteDrawingWorkflowStatus, isSuperseded: Boolean(r.isSuperseded),
     documentClassification: (r.documentClassification ?? 'CONSTRUCTION') as SiteDrawingDocumentClassification,
   }, documentCategory);
-  return { lines: [...o.lines], color: o.color };
+  return { lines: [...o.lines], color: o.color, ...(uploadedOn ? { dateLine: stampDateLabel(uploadedOn) } : {}) };
 }
 
 function hexToRgb(hex: string) {
@@ -52,7 +55,8 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
   const headH = Math.round(stampW * (subline ? 0.3 : 0.34));
   const subH = subline ? Math.round(stampW * 0.14) : 0;
   const textGap = subline ? Math.round(barH * 0.8) : 0;
-  const totalH = barH * 2 + gap * 2 + headH + subH + textGap;
+  const dateH = spec.dateLine ? Math.round(stampW * 0.075) : 0;
+  const totalH = barH * 2 + gap * 2 + headH + subH + textGap + dateH * 2.3;
   const scale = Math.min(1, (vh * 0.132) / totalH);
 
   // Wrap the page's own content in q/Q so a clip path or transform it leaves open cannot shift or clip the stamp.
@@ -87,6 +91,15 @@ function stampPage(page: PDFPage, spec: StampSpec, font: PDFFont): void {
   }
   y += gap;
   bar(y);
+  if (spec.dateLine) {
+    // Natural width (not stretched), like the download stamp's date line.
+    const size = dateH * 1.4;
+    const w = font.widthOfTextAtSize(spec.dateLine, size) || 1;
+    const fit = Math.min(1, stampW / w);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(fit * scale, 0, 0, fit * scale, margin, topY - (y + barH + dateH * 2) * scale));
+    page.drawText(spec.dateLine, { x: 0, y: 0, size, font, color, opacity: 0.85 });
+    page.pushOperators(popGraphicsState());
+  }
   page.pushOperators(popGraphicsState());
 }
 

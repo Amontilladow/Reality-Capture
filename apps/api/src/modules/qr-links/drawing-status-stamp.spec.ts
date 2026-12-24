@@ -1,5 +1,6 @@
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, degrees } from 'pdf-lib';
 import { buildStatusStampedCopy, displayToUserMatrix, stampForRevision } from './drawing-status-stamp';
+import { revisionUploadDate } from '../site-drawings/site-drawings.service';
 
 const blank = async (w: number, h: number, rotate = 0) => {
   const doc = await PDFDocument.create();
@@ -107,5 +108,25 @@ describe('stampForRevision by document category', () => {
       expect(stampForRevision({ workflowStatus: status }, category)).toEqual(stampForRevision({ workflowStatus: status }));
     }
     expect(stampForRevision({ workflowStatus: 'APPROVED', isSuperseded: true }, category).lines).toEqual(['SUPERSEDED']);
+  });
+});
+
+describe('share-link stamp date (Moe, 24 Dec 2026: the upload date, never the download day)', () => {
+  it('carries the upload date when one is given, and no date line otherwise', async () => {
+    const withDate = stampForRevision({ workflowStatus: 'APPROVED' }, 'SITE_DRAWING', new Date(Date.UTC(2026, 11, 18)));
+    expect(withDate.dateLine).toBe('UPLOADED 18 DEC 2026');
+    expect(stampForRevision({ workflowStatus: 'APPROVED' }).dateLine).toBeUndefined();
+    const stamped = await buildStatusStampedCopy(await blank(842, 595), withDate);
+    const page = (await PDFDocument.load(stamped)).getPage(0);
+    const contents = page.node.Contents();
+    const streams = contents instanceof PDFArray ? contents.asArray().map((r) => page.doc.context.lookup(r)) : [contents];
+    const raw = streams.filter((s): s is PDFRawStream => s instanceof PDFRawStream).map((s) => Buffer.from(decodePDFRawStream(s).decode()).toString('latin1')).join('\n');
+    expect(raw).toContain(Buffer.from('UPLOADED 18 DEC 2026', 'latin1').toString('hex').toUpperCase());
+  });
+});
+
+describe('revisionUploadDate', () => {
+  it('uses the revision row creation time', () => {
+    expect(revisionUploadDate({ createdAt: '2026-12-18T09:30:00Z' }).toISOString()).toBe('2026-12-18T09:30:00.000Z');
   });
 });
