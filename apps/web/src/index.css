@@ -799,23 +799,23 @@
     content: '';
     position: absolute;
     z-index: -1;
-    width: 70%;
+    width: 95%;
     aspect-ratio: 1;
     border-radius: 9999px;
-    filter: blur(48px);
-    opacity: 0.55;
+    filter: blur(40px);
+    opacity: 0.9;
     pointer-events: none;
   }
   .live-hero::before {
-    top: -60%;
-    left: -15%;
-    background: radial-gradient(circle, rgb(var(--rc-gold) / 0.55), transparent 65%);
+    top: -45%;
+    left: -25%;
+    background: radial-gradient(circle, rgb(var(--rc-gold) / 0.7), transparent 62%);
     animation: aurora-a 16s ease-in-out infinite alternate;
   }
   .live-hero::after {
-    bottom: -70%;
-    right: -20%;
-    background: radial-gradient(circle, rgb(var(--rc-signal) / 0.45), transparent 65%);
+    bottom: -55%;
+    right: -30%;
+    background: radial-gradient(circle, rgb(var(--rc-signal) / 0.65), transparent 62%);
     animation: aurora-b 20s ease-in-out infinite alternate;
   }
   @keyframes aurora-a {
@@ -827,14 +827,23 @@
     to { transform: translate(-30%, -20%) scale(0.9); }
   }
 
+  /* Cards inside the hero are frosted glass, so the aurora shows through
+     them instead of being covered (live check 24 Dec 2026: the band read
+     as flat navy behind four solid tiles). */
+  .live-hero .panel {
+    background-color: rgb(var(--rc-base-800) / 0.5);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
   /* A fine moving grid over the hero, like a site survey sweeping by. */
   .live-grid {
     position: absolute;
     inset: 0;
     z-index: -1;
     background-image:
-      linear-gradient(rgb(var(--rc-gold) / 0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--rc-gold) / 0.07) 1px, transparent 1px);
+      linear-gradient(rgb(var(--rc-gold) / 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--rc-gold) / 0.12) 1px, transparent 1px);
     background-size: 32px 32px;
     mask-image: linear-gradient(to bottom, #000, transparent 85%);
     animation: grid-drift 12s linear infinite;
