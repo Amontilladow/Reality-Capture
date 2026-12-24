@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/hooks/use-media-query';
+import { useCountUpOnView } from '../../lib/hooks/use-count-up';
 
 // Building blocks for the dashboard canvas used by the Risk and Reports
 // pages: a soft gradient page, oversized rounded cards, thin oversized
@@ -48,15 +49,17 @@ export function BigStat({ value, label, icon, onClick, actionLabel }: {
   onClick?: () => void;
   actionLabel?: string;
 }) {
+  const [ref, counted] = useCountUpOnView<HTMLSpanElement>(typeof value === 'number' ? value : null);
+  const shownValue = typeof value === 'number' ? (counted ?? value) : value;
   const body = (
     <>
-      <span className="flex items-end gap-2">
+      <span ref={ref} className="flex items-end gap-2">
         {icon && (
           <span aria-hidden="true" className="mb-2 w-7 h-7 rounded-lg border border-base-600 bg-base-800/70 flex items-center justify-center text-ink-300">
             {icon}
           </span>
         )}
-        <span className="text-6xl font-display font-bold tracking-tight tabular-nums text-ink-100 leading-none">{value}</span>
+        <span className="text-6xl font-display font-bold tracking-tight tabular-nums text-ink-100 leading-none">{shownValue}</span>
       </span>
       <span className="block text-sm text-ink-300 mt-2 text-left">{label}</span>
     </>
@@ -180,6 +183,7 @@ export function RadialGauge({ value, max = 100, label, caption }: {
   caption?: string;
 }) {
   const id = useId();
+  const [ref, counted] = useCountUpOnView<SVGSVGElement>(value);
   const share = Math.max(0, Math.min(1, value / max));
   const endDeg = share * 360;
   const start = polar(0, GAUGE_R);
@@ -189,7 +193,7 @@ export function RadialGauge({ value, max = 100, label, caption }: {
   for (let d = Math.ceil((endDeg + 10) / TICK_STEP_DEG) * TICK_STEP_DEG; d < 350; d += TICK_STEP_DEG) ticks.push(d);
 
   return (
-    <svg viewBox={`0 0 ${GAUGE_SIZE} ${GAUGE_SIZE}`} role="img" aria-labelledby={`${id}-t`} className="w-full max-w-[13rem] mx-auto block">
+    <svg ref={ref} viewBox={`0 0 ${GAUGE_SIZE} ${GAUGE_SIZE}`} role="img" aria-labelledby={`${id}-t`} className="w-full max-w-[13rem] mx-auto block">
       <title id={`${id}-t`}>{`${label}: ${value} of ${max}${caption ? `, ${caption}` : ''}`}</title>
       {ticks.map((d) => {
         const a = polar(d, GAUGE_R - 6);
@@ -197,14 +201,14 @@ export function RadialGauge({ value, max = 100, label, caption }: {
         return <line key={d} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={1.2} strokeLinecap="round" className="stroke-ink-500/60" />;
       })}
       {share >= 1 ? (
-        <circle cx={GAUGE_SIZE / 2} cy={GAUGE_SIZE / 2} r={GAUGE_R} fill="none" strokeWidth={GAUGE_STROKE} className="stroke-sun" />
+        <circle cx={GAUGE_SIZE / 2} cy={GAUGE_SIZE / 2} r={GAUGE_R} fill="none" strokeWidth={GAUGE_STROKE} pathLength={1} className="stroke-sun draw-in" />
       ) : share > 0 && (
         <path
           d={`M ${start.x} ${start.y} A ${GAUGE_R} ${GAUGE_R} 0 ${largeArc} 1 ${end.x} ${end.y}`}
-          fill="none" strokeWidth={GAUGE_STROKE} strokeLinecap="round" className="stroke-sun"
+          fill="none" strokeWidth={GAUGE_STROKE} strokeLinecap="round" pathLength={1} className="stroke-sun draw-in"
         />
       )}
-      <text x="50%" y="48%" textAnchor="middle" dominantBaseline="central" className="fill-ink-100 text-5xl font-display font-bold tabular-nums">{value}</text>
+      <text x="50%" y="48%" textAnchor="middle" dominantBaseline="central" className="fill-ink-100 text-5xl font-display font-bold tabular-nums">{counted ?? value}</text>
       <text x="50%" y="66%" textAnchor="middle" className="fill-ink-300 text-sm">{caption ?? `of ${max}`}</text>
     </svg>
   );
@@ -215,6 +219,9 @@ export function RadialGauge({ value, max = 100, label, caption }: {
 // Thin vertical bars, one per category, on a zero baseline. Every column
 // prints its count; the focal column is drawn in sun with its count in a
 // pill. Columns can drill down when onSelect is given.
+// Pointing at or focusing a column keeps it lit, dims the rest and shows
+// its count with its share of the total (pattern from the 23 Dec 2026
+// dashboard review); columns grow from the baseline once on mount.
 export function ColumnBars({ title, unit, data, focalKey, onSelect, selectLabel = 'Show' }: {
   title: string;
   unit: string;
@@ -224,26 +231,39 @@ export function ColumnBars({ title, unit, data, focalKey, onSelect, selectLabel 
   selectLabel?: string;
 }) {
   const id = useId();
+  const [active, setActive] = useState<string | null>(null);
   const rows = data.map((d) => ({ ...d, value: Number(d.value) || 0 }));
   const max = Math.max(1, ...rows.map((d) => d.value));
+  const total = rows.reduce((sum, d) => sum + d.value, 0);
+  const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   if (rows.length === 0) return <p className="text-sm text-ink-500 py-10 text-center">No data yet.</p>;
+  const lit = (key: string) => active === null || active === key;
   return (
-    <figure aria-labelledby={`${id}-cap`} className="flex-1 flex flex-col">
+    <figure aria-labelledby={`${id}-cap`} className="flex-1 flex flex-col" onMouseLeave={() => setActive(null)}>
       <figcaption id={`${id}-cap`} className="sr-only">
         {`${title} (${unit}): ${rows.map((d) => `${d.label} ${d.value}`).join(', ')}.`}
       </figcaption>
       <div className="flex-1 min-h-40 flex items-end justify-between gap-2 border-b border-dashed border-ink-500/40 pb-2" aria-hidden="true">
         {rows.map((d) => {
           const focal = d.key === focalKey && d.value > 0;
+          const isActive = active === d.key;
           return (
-            <div key={d.key} className="flex-1 flex flex-col items-center justify-end h-full gap-2 min-w-0">
-              {focal ? (
+            <div
+              key={d.key}
+              onMouseEnter={() => setActive(d.key)}
+              className={`flex-1 flex flex-col items-center justify-end h-full gap-2 min-w-0 transition-opacity duration-200 motion-reduce:transition-none ${lit(d.key) ? 'opacity-100' : 'opacity-40'}`}
+            >
+              {isActive ? (
+                <span className="px-2 py-2 rounded-full bg-ink-100 text-base-800 text-caption font-medium tabular-nums whitespace-nowrap">
+                  {d.value} · {share(d.value)}%
+                </span>
+              ) : focal ? (
                 <span className="px-2 py-2 rounded-full bg-sun text-noir text-caption font-medium tabular-nums">{d.value}</span>
               ) : (
                 <span className="text-caption text-ink-300 tabular-nums">{d.value}</span>
               )}
               <span
-                className={`w-2 rounded-full ${focal ? 'bg-sun' : 'bg-ink-100'} ${d.value === 0 ? 'opacity-30' : ''}`}
+                className={`w-2 rounded-full grow-y ${focal ? 'bg-sun' : 'bg-ink-100'} ${d.value === 0 ? 'opacity-30' : ''}`}
                 style={{ height: `${d.value === 0 ? 8 : Math.max(10, (d.value / max) * 100)}%` }}
               />
             </div>
@@ -258,14 +278,17 @@ export function ColumnBars({ title, unit, data, focalKey, onSelect, selectLabel 
               key={d.key}
               type="button"
               onClick={() => onSelect(d.key)}
-              aria-label={`${selectLabel}: ${d.label}, ${d.value} ${unit}`}
+              onMouseEnter={() => setActive(d.key)}
+              onFocus={() => setActive(d.key)}
+              onBlur={() => setActive(null)}
+              aria-label={`${selectLabel}: ${d.label}, ${d.value} ${unit}, ${share(d.value)}% of ${total}`}
               title={d.label}
               className="flex-1 min-w-0 truncate text-xs text-ink-300 rounded-full py-2 hover:bg-base-700/60 hover:text-ink-100 transition-colors"
             >
               {text}
             </button>
           ) : (
-            <span key={d.key} title={d.label} className="flex-1 min-w-0 truncate text-center text-xs text-ink-300">{text}</span>
+            <span key={d.key} title={d.label} onMouseEnter={() => setActive(d.key)} className="flex-1 min-w-0 truncate text-center text-xs text-ink-300">{text}</span>
           );
         })}
       </div>

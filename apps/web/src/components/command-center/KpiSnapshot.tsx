@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { CommandCenterSummary } from '../../lib/api/workspace.api';
+import { RingStat } from '../ui/RingStat';
+import { useCountUpOnView } from '../../lib/hooks/use-count-up';
 
 // Four numbers, all aggregated server-side from live records. Each says
 // how it's counted, right under the number, so nobody has to guess.
@@ -22,7 +24,7 @@ export function KpiSnapshot({ projectId, data, isLoading, isError, onShowAttenti
         note="Open issues, RFIs, snags, QA/QC, submittals, inspections" />
       <Kpi as={{ onClick: () => onShowAttention('overdue') }} label="Overdue items" value={k?.overdueItems} loading={isLoading} danger
         note="Open, with a due date already passed" />
-      <Kpi as={{ to: `${base}/site-drawings` }} label="Document compliance" loading={isLoading}
+      <Kpi as={{ to: `${base}/site-drawings` }} label="Document compliance" loading={isLoading} ring
         value={k ? (k.documentCompliance === null ? null : k.documentCompliance) : undefined} suffix="%"
         note={k ? (k.documentCompliance === null
           ? `Not enough data: needs ${k.complianceBasis.minimum}+ drawings with a status`
@@ -31,7 +33,7 @@ export function KpiSnapshot({ projectId, data, isLoading, isError, onShowAttenti
   );
 }
 
-function Kpi({ as, label, value, note, loading, danger, suffix }: {
+function Kpi({ as, label, value, note, loading, danger, suffix, ring }: {
   as: { to: string } | { onClick: () => void };
   label: string;
   value?: number | null;
@@ -39,7 +41,11 @@ function Kpi({ as, label, value, note, loading, danger, suffix }: {
   loading: boolean;
   danger?: boolean;
   suffix?: string;
+  /** Show the figure as a filling ring (a percentage of a whole). */
+  ring?: boolean;
 }) {
+  // The figure counts up once when the card first scrolls into view.
+  const [ref, counted] = useCountUpOnView<HTMLSpanElement>(typeof value === 'number' ? value : null);
   const body: ReactNode = (
     <>
       <span className="flex items-center justify-between gap-2 text-xs text-ink-300">
@@ -48,9 +54,11 @@ function Kpi({ as, label, value, note, loading, danger, suffix }: {
       </span>
       {loading ? (
         <span className="h-10 w-16 rounded bg-ink-100/10 animate-pulse" />
+      ) : ring && value !== undefined ? (
+        <RingStat value={value} label={label} />
       ) : (
-        <span className={`text-2xl font-semibold tabular-nums ${danger && (value ?? 0) > 0 ? 'text-danger' : value === null ? 'text-ink-500' : 'text-ink-100'}`}>
-          {value === null ? '–' : value === undefined ? '–' : `${value}${suffix ?? ''}`}
+        <span ref={ref} className={`text-2xl font-semibold tabular-nums ${danger && (value ?? 0) > 0 ? 'text-danger' : value === null ? 'text-ink-500' : 'text-ink-100'}`}>
+          {value === null ? '–' : value === undefined ? '–' : `${counted ?? value}${suffix ?? ''}`}
         </span>
       )}
       {note && <span className="text-xs text-ink-500 line-clamp-2">{note}</span>}

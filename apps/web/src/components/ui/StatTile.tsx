@@ -1,3 +1,5 @@
+import { useCountUpOnView } from '../../lib/hooks/use-count-up';
+
 // One shared KPI tile for the Projects dashboard, the Reports page's dense
 // per-section stat rows, the per-project dashboard's Issues/BIM tiles, the
 // Issues list's count row and the Workforce figures.
@@ -10,6 +12,8 @@
 // no tone, or a zero number, stays ink. A string value (a formatted time or
 // ratio) is shown as given; a grid of tiles should be quiet until a
 // number needs attention. No top bar or wash: the figure is the hierarchy.
+// A whole-number figure counts up once the first time the tile scrolls
+// into view (use-count-up.ts; still under reduced motion).
 type StatTileTone = 'danger' | 'warn' | 'ok' | 'teal' | 'orange' | 'blueprint';
 
 const TONE_CLASSES: Record<StatTileTone, { text: string; dot: string }> = {
@@ -44,17 +48,18 @@ export function StatTile({
   const n = asCount(value);
   const active = tone !== undefined && (n === null || n > 0);
   const resolved = active ? TONE_CLASSES[tone] : { text: 'text-ink-100', dot: '' };
-  const shown = n === null ? value : n.toLocaleString();
+  const [ref, counted] = useCountUpOnView<HTMLDivElement>(n);
+  const shown = n === null ? value : (counted ?? n).toLocaleString();
   if (size === 'compact') {
     return (
-      <div className="panel px-4 py-2 min-w-0">
+      <div ref={ref} className="panel px-4 py-2 min-w-0">
         <div className="text-xs text-ink-500 font-medium whitespace-nowrap truncate">{label}</div>
         <div className={`text-xl font-semibold tabular-nums ${resolved.text}`}>{shown}{suffix}</div>
       </div>
     );
   }
   return (
-    <div className={`panel text-left min-w-0 ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
+    <div ref={ref} className={`panel text-left min-w-0 ${size === 'lg' ? 'px-6 py-4' : 'px-4 py-4'}`}>
       {/* A long label wraps to a second line instead of being cut ("Revision
           activity (7d)"); every label keeps room for two lines, so the
           figures in a row of tiles still line up. */}

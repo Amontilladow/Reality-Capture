@@ -11,19 +11,46 @@ import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
 import { notificationRoute } from '@engineeringos/types';
-import { groupNotifications, groupTitle } from '../../lib/notification-groups';
+import { groupNotifications, groupTitle, itemUnread, sectionsByDay } from '../../lib/notification-groups';
 import { playNotificationChime } from '../../lib/notification-sound';
 import { timeAgo } from '../../lib/format';
 import { notificationKeys } from '../../lib/query-keys';
+import { Glyph } from '../dash/Dash';
 
 const PRIORITY_DOT: Record<Notification['priority'], string> = {
-  critical: 'bg-danger', high: 'bg-warn', normal: 'bg-blueprint',
+  critical: 'bg-danger text-danger', high: 'bg-warn text-warn', normal: 'bg-blueprint text-blueprint',
 };
+
+// The activity feed (23 Dec 2026 dashboard review, after the "activity
+// dropdown" pattern): an All / Unread switch, rows grouped under Today,
+// Yesterday and Earlier, a small icon for what each row is about, and rows
+// that rise in once when the panel opens. A notification that arrived in
+// the last two minutes gives its unread dot one soft ring.
+
+type GlyphName = Parameters<typeof Glyph>[0]['name'];
+const RESOURCE_GLYPH: Record<string, GlyphName> = {
+  issue: 'flag', rfi: 'doc', snag_item: 'check', qaqc_record: 'shield', submittal: 'doc',
+  site_drawing: 'stack', site_drawing_import_batch: 'stack', site_drawing_sync: 'stack',
+  user_task: 'check', request: 'user', meeting: 'clock', risk: 'alert',
+};
+const glyphFor = (resourceType?: string): GlyphName => (resourceType && RESOURCE_GLYPH[resourceType]) || 'alert';
+
+const JUST_NOW_MS = 2 * 60 * 1000;
+const isJustNow = (iso: string) => Date.now() - new Date(iso).getTime() < JUST_NOW_MS;
+
+function RowIcon({ name, unread }: { name: GlyphName; unread: boolean }) {
+  return (
+    <span aria-hidden="true" className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center ${unread ? 'bg-blueprint/15 text-blueprint' : 'bg-base-700 text-ink-500'}`}>
+      <Glyph name={name} />
+    </span>
+  );
+}
 
 
 /** buttonClassName restyles the icon button for where it sits (the sidebar's glass tiles). */
 export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: string }) {
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuStyle = useMenuPosition(buttonRef, open);
   const queryClient = useQueryClient();
@@ -115,6 +142,9 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
   }
 
   const unreadCount = unreadQuery.data?.count ?? 0;
+  const grouped = listQuery.data ? groupNotifications(listQuery.data.data) : [];
+  const feed = filter === 'unread' ? grouped.filter(itemUnread) : grouped;
+  const sections = sectionsByDay(feed);
 
   return (
     <div className="relative">
@@ -132,9 +162,23 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
       {open && createPortal(
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div style={menuStyle} className="fixed top-16 inset-x-4 md:inset-x-auto z-50 md:w-80 max-h-96 tick-frame panel !bg-base-800 overflow-hidden flex flex-col shadow-xl">
-            <div className="flex items-center justify-between px-4 py-2 border-b border-base-600 shrink-0">
+          <div style={menuStyle} className="fixed top-16 inset-x-4 md:inset-x-auto z-50 md:w-96 max-h-[32rem] tick-frame panel !bg-base-800 overflow-hidden flex flex-col shadow-xl dialog-in">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-base-600 shrink-0">
               <span className="text-sm font-semibold text-ink-100">Notifications</span>
+              <div role="group" aria-label="Show" className="flex items-center gap-0 rounded-full border border-base-600 p-0 text-xs">
+                {(['all', 'unread'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    aria-pressed={filter === f}
+                    onClick={() => setFilter(f)}
+                    className={`min-h-8 px-2 py-0 rounded-full transition-colors ${filter === f ? 'bg-blueprint-muted text-blueprint font-medium' : 'text-ink-300 hover:text-ink-100'}`}
+                  >
+                    {f === 'all' ? 'All' : `Unread${unreadCount > 0 ? ` ${unreadCount > 99 ? '99+' : unreadCount}` : ''}`}
+                  </button>
+                ))}
+              </div>
+              <span className="flex-1" />
               {unreadCount > 0 && (
                 <button
                   onClick={() => markAllReadMutation.mutate()}
@@ -150,42 +194,60 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
               {listQuery.data && listQuery.data.data.length === 0 && (
                 <p className="p-4 text-sm text-ink-500">No notifications yet.</p>
               )}
-              {listQuery.data && groupNotifications(listQuery.data.data).map((it) => it.kind === 'group' ? (
-                <button
-                  key={it.groupKey}
-                  onClick={() => {
-                    if (it.unread > 0) markGroupReadMutation.mutate(it.groupKey);
-                    setOpen(false);
-                    // A bulk update spans many drawings: open the project's drawing register rather than one drawing.
-                    if (it.projectId) navigate(`/projects/${it.projectId}/site-drawings`);
-                  }}
-                  className={`block w-full text-left px-4 py-4 border-b border-base-600 last:border-b-0 hover:bg-base-700 transition-colors ${it.unread > 0 ? 'bg-blueprint/5' : ''}`}
-                  data-testid="notification-group"
-                >
-                  <div className={`text-sm ${it.unread > 0 ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{groupTitle(it)}</div>
-                  <div className="text-xs text-ink-500 mt-0">{timeAgo(it.latest.createdAt)}</div>
-                </button>
-              ) : ((n) => (
-                <button
-                  key={n.id}
-                  onClick={() => handleClick(n)}
-                  className={`block w-full text-left px-4 py-4 border-b border-base-600 last:border-b-0 hover:bg-base-700 transition-colors ${
-                    !n.readAt ? 'bg-blueprint/5' : ''
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    {!n.readAt && <span className={`w-1.5 h-1.5 rounded-full mt-2 shrink-0 ${PRIORITY_DOT[n.priority]}`} />}
-                    <div className="min-w-0 flex-1">
-                      <div className={`text-sm ${!n.readAt ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{n.title}</div>
-                      {n.body && <div className="text-xs text-ink-500 mt-0">{n.body}</div>}
-                      <div className="flex items-center gap-2 mt-0">
-                        <span className="text-xs text-ink-500">{timeAgo(n.createdAt)}</span>
-                        {n.actionRequired && !n.acknowledgedAt && <span className="badge bg-warn/15 text-warn text-xs">Action required</span>}
-                      </div>
-                    </div>
+              {listQuery.data && listQuery.data.data.length > 0 && feed.length === 0 && (
+                <p className="p-4 text-sm text-ink-500">You're all caught up.</p>
+              )}
+              {sections.map((sec) => (
+                <div key={sec.title} role="group" aria-label={sec.title}>
+                  <div className="sticky top-0 z-10 px-4 py-2 text-eyebrow font-semibold uppercase tracking-[0.14em] text-ink-500 bg-base-800 border-b border-base-600">{sec.title}</div>
+                  <div className="enter-stagger">
+                    {sec.items.map((it) => it.kind === 'group' ? (
+                      <button
+                        key={it.groupKey}
+                        onClick={() => {
+                          if (it.unread > 0) markGroupReadMutation.mutate(it.groupKey);
+                          setOpen(false);
+                          // A bulk update spans many drawings: open the project's drawing register rather than one drawing.
+                          if (it.projectId) navigate(`/projects/${it.projectId}/site-drawings`);
+                        }}
+                        className={`flex items-start gap-2 w-full text-left px-4 py-4 border-b border-base-600 last:border-b-0 hover:bg-base-700 transition-colors ${it.unread > 0 ? 'bg-blueprint/5' : ''}`}
+                        data-testid="notification-group"
+                      >
+                        <RowIcon name="stack" unread={it.unread > 0} />
+                        <div className="min-w-0 flex-1">
+                          <div className={`text-sm ${it.unread > 0 ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{groupTitle(it)}</div>
+                          <div className="text-xs text-ink-500 mt-0">{timeAgo(it.latest.createdAt)}</div>
+                        </div>
+                      </button>
+                    ) : ((n) => (
+                      <button
+                        key={n.id}
+                        onClick={() => handleClick(n)}
+                        className={`flex items-start gap-2 w-full text-left px-4 py-4 border-b border-base-600 last:border-b-0 hover:bg-base-700 transition-colors ${
+                          !n.readAt ? 'bg-blueprint/5' : ''
+                        }`}
+                      >
+                        <RowIcon name={glyphFor(n.resourceType)} unread={!n.readAt} />
+                        <div className="min-w-0 flex-1">
+                          <div className={`text-sm ${!n.readAt ? 'text-ink-100 font-medium' : 'text-ink-300'}`}>{n.title}</div>
+                          {n.body && <div className="text-xs text-ink-500 mt-0">{n.body}</div>}
+                          <div className="flex items-center gap-2 mt-0">
+                            <span className="text-xs text-ink-500">{timeAgo(n.createdAt)}</span>
+                            {n.actionRequired && !n.acknowledgedAt && <span className="badge bg-warn/15 text-warn text-xs">Action required</span>}
+                          </div>
+                        </div>
+                        {!n.readAt && (
+                          <span
+                            role="img"
+                            aria-label="Unread"
+                            className={`w-2 h-2 rounded-full mt-2 shrink-0 ${PRIORITY_DOT[n.priority]} ${isJustNow(n.createdAt) ? 'dot-ping' : ''}`}
+                          />
+                        )}
+                      </button>
+                    ))(it.notification))}
                   </div>
-                </button>
-              ))(it.notification))}
+                </div>
+              ))}
             </div>
             <Link
               to="/notifications"

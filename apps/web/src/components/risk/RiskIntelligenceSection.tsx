@@ -12,6 +12,7 @@ import { useRiskIntelligenceData } from './useRiskIntelligenceData';
 import { RiskKpiHero } from './RiskKpiHero';
 import { RiskDataSources } from './RiskDataSources';
 import { RiskIndexCard } from './RiskIndexCard';
+import { RiskTrendCard } from './RiskTrendCard';
 import { RiskDisciplineCard } from './RiskDisciplineCard';
 import { RiskMitigationCard } from './RiskMitigationCard';
 import { RiskAttentionCard } from './RiskAttentionCard';
@@ -150,6 +151,8 @@ export function RiskIntelligenceSection({ projectId }: { projectId: string }) {
             </div>
 
             <RiskHeatmapPanel cells={heatmapQuery.data} allRisks={allRisks} onSelectRisk={openRisk} onFilter={applyFiltersAndScroll} />
+
+            <RiskTrendCard projectId={projectId} className="md:col-span-2" />
           </div>
 
           {/* Risk Movement (brief Phase 3): emerged/worsened/improved/
