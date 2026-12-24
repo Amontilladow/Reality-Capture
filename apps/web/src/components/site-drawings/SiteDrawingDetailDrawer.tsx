@@ -372,15 +372,15 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
             )}
             {statusMutation.isError && <p className="field-error">{apiErrorMessage(statusMutation.error)}</p>}
 
-            <div className="flex items-center gap-2 border-b border-ink-100/10">
-              <button onClick={() => setTab('viewer')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 ${tab === 'viewer' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Viewer</button>
+            <div className="flex items-center gap-2 border-b border-ink-100/10 overflow-x-auto">
+              <button onClick={() => setTab('viewer')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'viewer' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Viewer</button>
               {governed && (
                 <button onClick={() => setTab('review')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'review' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Engineering review</button>
               )}
               <button onClick={() => setTab('history')} className={`-mb-px px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${tab === 'history' ? 'border-blueprint text-blueprint' : 'border-transparent text-ink-500 hover:text-ink-100'}`}>Revision history</button>
-              <div className="ml-auto flex items-center gap-2 py-2">
+              <div className="ml-auto flex items-center gap-2 py-2 shrink-0">
                 {revision && (
-                  <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 ">Add revision</button>
+                  <button onClick={() => setAddRevisionOpen(true)} className="btn-secondary !px-2 !py-2 whitespace-nowrap">Add revision</button>
                 )}
               </div>
             </div>
