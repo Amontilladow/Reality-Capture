@@ -12,11 +12,11 @@ import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-pla
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';
 import { CATEGORY_BY_NODE_TYPE, TITLE_PREFIX_BY_NODE_TYPE, RECOMMENDED_ACTION_BY_SIGNAL, RISK_WORTHY_NODE_TYPES, type RiskRow } from './risk-catalog';
-import { computeProjectRiskIndex, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
+import { computeProjectRiskIndex, computeRiskIndexTrend, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
 
 // Re-exported so existing imports from './risk.service' keep working.
 export { RISK_WORTHY_NODE_TYPES, type RiskRow } from './risk-catalog';
-export { computeProjectRiskIndex, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
+export { computeProjectRiskIndex, computeRiskIndexTrend, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
 
 const AUTOMATED_CONTROLLED_STATUSES: RiskStatus[] = ['DETECTED', 'ACTIVE', 'RESOLVED'];
 
@@ -855,13 +855,29 @@ export class RiskService {
   }
 
   /** Real historical trend from risk_snapshots only; never fabricated (section 25). */
+  /**
+   * The Project Risk Index per day (computeRiskIndexTrend): the same
+   * severity-weighted index the executive summary shows, so the trend ends
+   * on today's live value. Before 24 Dec 2026 this was a plain average of
+   * every snapshot that day, a different measure that also kept showing the
+   * last snapshot after risks were resolved (the Risk page read 0 while its
+   * trend ended on 4). Each risk's latest snapshot from before the window is
+   * read too, so a risk scored before the window still counts inside it.
+   */
   async getProjectRiskTrend(companyId: string, projectId: string, days: 7 | 14 | 30 | 90) {
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const rows = await this.db.withTenant(companyId, sql => sql<{ day: string; avgScore: string }[]>`
-      SELECT date_trunc('day', snapshot_at)::date AS day, AVG(score) AS avg_score
-      FROM risk_snapshots WHERE project_id = ${projectId} AND snapshot_at >= ${since}
-      GROUP BY day ORDER BY day ASC`);
-    return rows.map(r => ({ date: r.day, averageScore: Math.round(Number(r.avgScore)) }));
+    const now = new Date();
+    const since = new Date(now.getTime() - days * 86400000);
+    const [risks, snapshots] = await Promise.all([
+      this.listRisks(companyId, projectId),
+      this.db.withTenant(companyId, sql => sql<{ riskId: string; score: number; level: RiskLevel; snapshotAt: Date }[]>`
+        (SELECT DISTINCT ON (risk_id) risk_id, score, level, snapshot_at FROM risk_snapshots
+          WHERE project_id = ${projectId} AND snapshot_at < ${since.toISOString()}
+          ORDER BY risk_id, snapshot_at DESC)
+        UNION ALL
+        (SELECT risk_id, score, level, snapshot_at FROM risk_snapshots
+          WHERE project_id = ${projectId} AND snapshot_at >= ${since.toISOString()})`),
+    ]);
+    return computeRiskIndexTrend(snapshots, risks, since, now);
   }
 
   /**
