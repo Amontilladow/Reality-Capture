@@ -297,7 +297,7 @@ export class SiteDrawingsController {
     if (!canDownloadDrawingPdfByRole(u.companyRole)) {
       throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
     }
-    const { buffer, filename } = await this.svc.bulkDownloadCurrent(u.companyId, pid, u.id, dto.ids);
+    const { buffer, filename } = await this.svc.bulkDownloadCurrent(u.companyId, pid, u.id, dto.ids, u.companyRole);
     res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }

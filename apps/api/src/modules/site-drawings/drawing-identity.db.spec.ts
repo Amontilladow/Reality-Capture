@@ -345,6 +345,24 @@ d('Drawing identity and revision management (real database)', () => {
       expect(textOf(copy, 0)).toMatch(/DOWNLOADED \d{2} [A-Z]{3} \d{4}/);
       expect(objects.get(cur.storageKey)!.equals(before)).toBe(true); // original untouched
     });
+    it('the Construction Team downloads approved copies only, stamped; viewing stays open (Moe, 24 Dec 2026)', async () => {
+      const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
+      objects.set(cur.storageKey, await mkPdf('REV 01 CONTENT'));
+      // Under review: refused for the Construction Team, still viewable, still downloadable by a Technical Manager.
+      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'construction_manager')).rejects.toMatchObject({ status: 403 });
+      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view', 'construction_manager')).resolves.toMatchObject({ isSuperseded: false });
+      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'technical_manager')).resolves.toMatchObject({ isSuperseded: false });
+      // Code A: allowed, and the copy carries the approval stamp.
+      await sql`UPDATE site_drawing_revisions SET workflow_status = 'APPROVED' WHERE id = ${rev01}`;
+      try {
+        const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'project_engineer');
+        expect(out.url).toContain('download-');
+        const copyKey = [...objects.keys()].find((k) => k.includes('/derived/') && k.includes('download-') && k.includes('approved'))!;
+        expect(textOf(await PDFDocument.load(objects.get(copyKey)!), 0)).toContain('APPROVED');
+      } finally {
+        await sql`UPDATE site_drawing_revisions SET workflow_status = 'UNDER_REVIEW' WHERE id = ${rev01}`;
+      }
+    });
     it('access to a superseded revision from another project is a 404 (no cross-project leak)', async () => {
       const other = await newProject();
       await expect(service.getAuthorizedDownloadUrl(companyId, other, userId, rev00, 'view')).rejects.toMatchObject({ status: 404 });

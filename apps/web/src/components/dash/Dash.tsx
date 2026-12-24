@@ -28,10 +28,21 @@ export function DashHero({ eyebrow, title, aside, children }: {
   aside?: ReactNode;
   children?: ReactNode;
 }) {
+  // The live band (24 Dec 2026, Reports as the management daily view): the
+  // same drifting gold and red light, moving grid and LIVE badge as the
+  // Projects hero (.live-hero in index.css), always dark.
   return (
-    <header className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
+    <header className="live-hero force-dark rounded-card border border-gold/20 bg-base-900 text-ink-100 px-6 py-6 sm:px-8 sm:py-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
+      <div className="live-grid" aria-hidden="true" />
       <div className="min-w-0">
-        {eyebrow && <div className="text-sm text-ink-300 mb-2">{eyebrow}</div>}
+        {eyebrow && (
+          <div className="flex items-center justify-between gap-4 mb-2">
+            <span className="text-sm text-ink-300">{eyebrow}</span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-signal/50 bg-signal/15 px-2 py-0 text-caption font-semibold tracking-[0.14em] text-ink-100">
+              <span className="live-dot" aria-hidden="true" /> LIVE
+            </span>
+          </div>
+        )}
         <h2 className="text-4xl sm:text-5xl font-bold tracking-tight text-ink-100">{title}</h2>
         {children && <div className="mt-6">{children}</div>}
       </div>

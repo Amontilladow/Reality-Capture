@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SiteDrawingDetailDrawer } from './SiteDrawingDetailDrawer';
@@ -84,8 +84,22 @@ describe('SiteDrawingDetailDrawer: revisions and superseded protection', () => {
 
   describe('Download PDF button (current revision only)', () => {
     const asRole = (companyRole: string) => useAuthStore.setState({ user: { id: 'u1', companyId: 'c', companyRole } as never });
-    it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer'])('is offered to %s', async (role) => {
+    it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager'])('is offered to %s, whatever the status', async (role) => {
       asRole(role);
+      renderIt();
+      expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    });
+    // Moe, 24 Dec 2026: the Construction Team downloads approved copies only, with the stamp.
+    it.each(['construction_manager', 'project_engineer'])('is offered to %s only on an approved copy', async (role) => {
+      asRole(role);
+      renderIt(); // current revision is Under review
+      await screen.findByRole('button', { name: 'Revision history' });
+      expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
+      expect(screen.getByText(/Only approved copies \(Code A or B\) can be downloaded/)).toBeInTheDocument();
+      cleanup();
+      const approved = { ...rev01, workflowStatus: 'APPROVED' };
+      api.getSiteDrawing.mockResolvedValue({ id: 'd1', drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan', sourceProvider: 'aconex', currentRevisionId: 'r1', currentRevision: approved });
+      api.listSiteDrawingRevisions.mockResolvedValue([approved, rev00]);
       renderIt();
       expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
     });

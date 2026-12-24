@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { DOCUMENT_CATEGORY_RULES, type Actor, type DocumentCategory } from '@engineeringos/types';
+import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDownload, type Actor, type DocumentCategory } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
@@ -83,6 +83,11 @@ export class QrLinksService {
       if (!dto.projectId) throw new BadRequestException('projectId is required for a drawing.');
       if (!(await this.access.canAccessProject(u.companyId, u.id, u.companyRole, dto.projectId))) throw new ForbiddenException('You do not have access to this project.');
       const drawing = await this.drawings.getDrawing(u.companyId, dto.projectId, dto.entityId);
+      // The Construction Team downloads approved copies only (Moe, 24 Dec 2026), so it cannot share a link to one
+      // that isn't approved either.
+      if (downloadsApprovedOnlyByRole(u.companyRole) && !(drawing.currentRevision && isApprovedForDownload(drawing.currentRevision))) {
+        throw new ForbiddenException('Only approved copies (Code A or B) can be shared or downloaded.');
+      }
       projectId = dto.projectId;
       revisionId = drawing.currentRevision?.id ?? null;
       label = label ?? drawing.drawingNumber;
@@ -153,7 +158,7 @@ export class QrLinksService {
   async file(token: string, viewer: Actor | null): Promise<QrLinkFile> {
     const link = await this.loadLink(token, viewer);
     if (!link) throw new ForbiddenException('Sign in to M4OS to open this link.');
-    const file = link.entityType === 'site_drawing' ? await this.drawingFile(link) : await this.libraryFile(link);
+    const file = link.entityType === 'site_drawing' ? await this.drawingFile(link, viewer) : await this.libraryFile(link);
     await this.touch(link, 'download');
     await this.audit(link.companyId, link.projectId, viewer?.id ?? null, 'qr_link.downloaded', link.id, { entityType: link.entityType, entityId: link.entityId, anonymous: !viewer });
     return file;
@@ -211,8 +216,13 @@ export class QrLinksService {
     return `${number}_Rev${revision}`.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.pdf';
   }
 
-  private async drawingFile(link: LinkRow): Promise<QrLinkFile> {
+  private async drawingFile(link: LinkRow, viewer: Actor | null = null): Promise<QrLinkFile> {
     const { drawing, rev } = await this.currentRevisionOf(link);
+    // A signed-in Construction Team member gets a file through a link only when its current revision is approved,
+    // the same rule as the Documents Hub's own Download button (Moe, 24 Dec 2026).
+    if (viewer && downloadsApprovedOnlyByRole(viewer.companyRole) && !isApprovedForDownload({ workflowStatus: rev.workflowStatus, isSuperseded: false })) {
+      throw new ForbiddenException('Only approved copies (Code A or B) can be downloaded. You can still view this drawing in M4OS.');
+    }
     // A link hands out a status-stamped PDF. A Word, Excel or PowerPoint document cannot carry the stamp, so it is not
     // shared this way (and never as an unstamped original); say so instead of a misleading "try again".
     if (rev.storageKey && !/\.pdf$/i.test(rev.storageKey)) {

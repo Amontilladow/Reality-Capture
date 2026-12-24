@@ -30,7 +30,7 @@ import {
 import { useAuthStore } from '../../store/auth.store';
 import { FileViewerModal, type FileViewerSource } from '../file-viewer/FileViewerModal';
 import { isPdfName } from '../../lib/document-upload';
-import { canDownloadDrawingPdfByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, drawingDownloadBlockReason, downloadsApprovedOnlyByRole, DOCUMENT_CATEGORY_RULES, fileExtensionOf } from '@engineeringos/types';
 
 // Status controls are shown to any signed-in viewer; there's no
 // company-role -> OrgCategory mapping on the frontend to gate them with
@@ -124,7 +124,7 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
     setOfficeViewer({
       filename: officeFileName(rev),
       getUrl: async () => (await getSiteDrawingDownloadUrl(projectId, rev.id)).url,
-      onDownload: user && canDownloadDrawingPdfByRole(user.companyRole) ? () => { void downloadPdf(rev); } : undefined,
+      onDownload: user && !drawingDownloadBlockReason(user.companyRole, rev) ? () => { void downloadPdf(rev); } : undefined,
       banner: rev.isSuperseded ? 'SUPERSEDED: this revision is not for use. Open the current revision.' : undefined,
     });
   }
@@ -399,16 +399,19 @@ export function SiteDrawingDetailDrawer({ projectId, drawingId, onClose }: {
                         </span>
                       )}
                       {!offlinePackage && revision.isSuperseded && 'Superseded revisions are view-only and cannot be downloaded.'}
+                      {!revision.isSuperseded && user && downloadsApprovedOnlyByRole(user.companyRole) && drawingDownloadBlockReason(user.companyRole, revision) && (
+                        <span className="block text-warning">{drawingDownloadBlockReason(user.companyRole, revision)}</span>
+                      )}
                       {!offlinePackage && !revision.isSuperseded && !revision.offlineEligibility && 'Not eligible for offline download.'}
                       {!offlinePackage && !revision.isSuperseded && revision.offlineEligibility && 'Not downloaded for offline use.'}
                     </div>
                     <div className="flex items-center gap-2">
-                      {(!revision.isSuperseded || !isPdfName(revision.storageKey)) && user && canDownloadDrawingPdfByRole(user.companyRole) && (
+                      {(!revision.isSuperseded || !isPdfName(revision.storageKey)) && user && canDownloadDrawingPdfByRole(user.companyRole) && !drawingDownloadBlockReason(user.companyRole, revision) && (
                         <button type="button" onClick={() => downloadPdf(revision)} disabled={pdfBusy} className="btn-secondary !px-2 !py-2">
                           {pdfBusy ? 'Preparing…' : isPdfName(revision.storageKey) ? 'Download PDF' : 'Download file'}
                         </button>
                       )}
-                      {!revision.isSuperseded && isPdfName(revision.storageKey) && (
+                      {!revision.isSuperseded && isPdfName(revision.storageKey) && !(user && downloadsApprovedOnlyByRole(user.companyRole) && drawingDownloadBlockReason(user.companyRole, revision)) && (
                         <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !px-2 !py-2">Share with QR</button>
                       )}
                       {offlinePackage && offlinePackage.status !== 'REMOVED' ? (

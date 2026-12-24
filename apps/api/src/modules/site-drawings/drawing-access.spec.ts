@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { canDeleteDrawingByRole, canDownloadDrawingPdfByRole, canEditDrawingDetailsByRole, parseDisciplineFromDrawingNumber, getOrgCategory } from '@engineeringos/types';
+import { canDeleteDrawingByRole, canDownloadDrawingPdfByRole, canEditDrawingDetailsByRole, parseDisciplineFromDrawingNumber, getOrgCategory, downloadsApprovedOnlyByRole, drawingDownloadBlockReason } from '@engineeringos/types';
 import type { AuthenticatedUser, CompanyRole } from '@engineeringos/types';
 import { SiteDrawingsController } from './site-drawings.controller';
 
@@ -95,7 +95,7 @@ describe('who may bulk-download drawing PDFs (POST bulk-download)', () => {
   it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager', 'construction_manager', 'project_engineer'] as CompanyRole[])('%s may', async (role) => {
     const { ctrl, svc } = make(false);
     await ctrl.bulkDownload(user(role), 'p1', { ids: ['a'] } as never, res());
-    expect(svc.bulkDownloadCurrent).toHaveBeenCalledWith('c1', 'p1', 'u1', ['a']);
+    expect(svc.bulkDownloadCurrent).toHaveBeenCalledWith('c1', 'p1', 'u1', ['a'], role);
   });
   it.each(['bim_coordinator', 'qa_qc_manager', 'client_representative'] as CompanyRole[])('%s may not, and nothing is read', async (role) => {
     const { ctrl, svc } = make(true, true); // even with a project grant: bulk download follows the download role set
@@ -130,5 +130,23 @@ describe('who may delete or clear import activity', () => {
     await expect(refused.ctrl.clearImportActivity(user('project_engineer'), 'p1')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(refused.ctrl.deleteImportActivity(user('project_engineer'), 'p1', 'b1')).rejects.toBeInstanceOf(ForbiddenException);
     expect(refused.imports.deleteBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Construction Team downloads approved, stamped copies only (Moe, 24 Dec 2026)', () => {
+  const rev = (workflowStatus: string, extra: Record<string, unknown> = {}) => ({ workflowStatus, isSuperseded: false, storageKey: 'a/b.pdf', ...extra }) as never;
+  it.each(['construction_manager', 'project_engineer', 'project_manager', 'senior_project_engineer'] as CompanyRole[])('%s is held to approved copies', (role) => {
+    expect(downloadsApprovedOnlyByRole(role)).toBe(true);
+    for (const s of ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION']) expect(drawingDownloadBlockReason(role, rev(s))).toBeNull();
+    for (const s of ['UNDER_REVIEW', 'REVISE_RESUBMIT', 'REJECTED', 'WITHDRAWN', 'UNKNOWN']) expect(drawingDownloadBlockReason(role, rev(s))).toMatch(/approved copies/);
+    expect(drawingDownloadBlockReason(role, rev('APPROVED', { isSuperseded: true }))).toMatch(/approved copies/);
+    expect(drawingDownloadBlockReason(role, rev('APPROVED', { storageKey: 'a/b.docx' }))).toMatch(/stamped PDF/);
+  });
+  it.each(['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager'] as CompanyRole[])('%s keeps full download', (role) => {
+    expect(downloadsApprovedOnlyByRole(role)).toBe(false);
+    expect(drawingDownloadBlockReason(role, rev('UNDER_REVIEW'))).toBeNull();
+  });
+  it('roles that cannot download at all are still refused', () => {
+    expect(drawingDownloadBlockReason('bim_coordinator', rev('APPROVED'))).toMatch(/cannot download/);
   });
 });

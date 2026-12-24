@@ -231,10 +231,18 @@ export default function ProgressReportPage() {
 
         {report && (
           <>
-            <div className="panel tick-frame p-4">
-              <p className="text-base text-ink-100 leading-relaxed font-medium">{progressConclusion(report)}</p>
-            </div>
-
+            {/* The live band (24 Dec 2026, Reports as the management daily
+                view): the conclusion and the period's figures over the
+                moving gold and red light, as on Projects and Analytics. */}
+            <section className="live-hero force-dark rounded-card border border-gold/20 bg-base-900 text-ink-100 p-6 sm:p-8 space-y-6" aria-label="Progress summary">
+              <div className="live-grid" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-eyebrow font-semibold uppercase tracking-[0.14em] text-gold">Progress report</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-signal/50 bg-signal/15 px-2 py-0 text-caption font-semibold tracking-[0.14em] text-ink-100">
+                  <span className="live-dot" aria-hidden="true" /> LIVE
+                </span>
+              </div>
+              <p className="text-xl sm:text-2xl font-display font-bold leading-snug text-ink-100 page-enter">{progressConclusion(report)}</p>
             <div className="stat-grid">
               <StatTile label="Captures" value={report.captureCount} />
               <StatTile label="New issues" value={report.newIssues.length} />
@@ -242,6 +250,7 @@ export default function ProgressReportPage() {
               <StatTile label="Overdue issues" value={report.overdueIssues.length} tone="danger" />
               <StatTile label="Blockers" value={report.blockers.length} tone="danger" />
             </div>
+            </section>
 
             <div className="space-y-2">
               <SectionHeader title={`Captures ${report.captureCount > report.captures.length ? `(showing ${report.captures.length} of ${report.captureCount})` : `(${report.captures.length})`}`} />
