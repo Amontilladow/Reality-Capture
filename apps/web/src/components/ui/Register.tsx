@@ -62,7 +62,7 @@ export function RegisterList({ label, children }: { label: string; children: Rea
 }
 
 export function RegisterRow({
-  code, codeLabel, tone, codeClass, number, title, meta, onOpen, selection, trailing, flagged,
+  code, codeLabel, tone, codeClass, number, title, meta, onOpen, selection, trailing, flagged, badge,
 }: {
   code: string; codeLabel: string;
   /** The code's color: a status tone, or the same badge classes the desktop table uses. */
@@ -77,6 +77,8 @@ export function RegisterRow({
   trailing?: ReactNode;
   /** Marks the row (overdue, cost or time impact) with a warning edge. */
   flagged?: boolean;
+  /** A small status line under the title (e.g. the M4 Engineering release), so it never takes width from the number. */
+  badge?: ReactNode;
 }) {
   return (
     <li className={`flex items-center gap-2 pl-4 ${flagged ? 'border-l-2 border-l-warn' : ''}`}>
@@ -96,6 +98,7 @@ export function RegisterRow({
               row), so more of the register fits on one screen (24 Dec 2026). */}
           <span className="block font-mono text-row-meta md:text-xs font-semibold text-ink-300 break-words">{number}</span>
           <span className="block text-row md:text-sm text-ink-100 md:leading-snug break-words line-clamp-2 md:line-clamp-none" title={title}>{title}</span>
+          {badge && <span className="block mt-2">{badge}</span>}
         </span>
         {meta && (meta.top || meta.bottom) && (
           // Capped, so a long company or discipline name is cut short

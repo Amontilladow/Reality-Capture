@@ -2,7 +2,7 @@ import { AnimatedButton } from '../../components/ui/AnimatedIcon';
 import { siteDrawingKeys } from '../../lib/query-keys';
 import aTrash from 'react-useanimations/lib/trash2';
 import aDownload from 'react-useanimations/lib/download';
-import { confirmDialog } from '../../store/confirm.store';
+import { confirmDialog, textDialog } from '../../store/confirm.store';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,7 +35,9 @@ import { SiteDrawingDetailDrawer } from '../../components/site-drawings/SiteDraw
 import { Listbox } from '../../components/ui/Listbox';
 import { SiteDrawingPackageView } from '../../components/site-drawings/SiteDrawingPackageView';
 import { useAuthStore } from '../../store/auth.store';
-import { canDownloadDrawingPdfByRole, EDAR_REGISTER_FILTERS, EDAR_REGISTER_FILTER_LABELS, type EdarRegisterFilter } from '@engineeringos/types';
+import { canDownloadDrawingPdfByRole, canReviewEdarByRole, EDAR_REGISTER_FILTERS, EDAR_REGISTER_FILTER_LABELS, type EdarRegisterFilter } from '@engineeringos/types';
+import { bulkEngineeringReview, type EdarBulkAction } from '../../lib/api/edar.api';
+import { edarKeys } from '../../lib/query-keys';
 import { EngineeringReviewDashboard } from '../../components/site-drawings/edar/EngineeringReviewDashboard';
 import { SubmitForReviewModal } from '../../components/site-drawings/edar/SubmitForReviewModal';
 import { M4ReleaseBadge, SlaCell } from '../../components/site-drawings/edar/edarDisplay';
@@ -284,6 +286,23 @@ export default function SiteDrawingHubPage() {
   const canBulkDownload = Boolean(user && canDownloadDrawingPdfByRole(user.companyRole));
   const [bulkDownloadError, setBulkDownloadError] = useState<string | null>(null);
   const [submitIds, setSubmitIds] = useState<string[] | null>(null);
+  // EDAR bulk decisions (reviewers): start review, release, hold or resume every selected drawing. Each drawing is
+  // checked on its own on the server; the summary names the ones that could not move and why.
+  const canReviewEdar = Boolean(user && canReviewEdarByRole(user.companyRole));
+  const [edarBulkSummary, setEdarBulkSummary] = useState<string | null>(null);
+  const edarBulkMutation = useMutation({
+    mutationFn: (v: { action: EdarBulkAction; reason?: string }) => bulkEngineeringReview(projectId!, [...selectedIds], v.action, v.reason),
+    onMutate: () => setEdarBulkSummary(null),
+    onSuccess: (out, v) => {
+      const verb = { start: 'Review started for', release: 'Released', hold: 'Placed on hold', resume: 'Review resumed for' }[v.action];
+      const failed = out.results.filter((r) => !r.ok);
+      const name = (id: string) => drawings.find((d) => d.id === id)?.drawingNumber ?? 'a drawing';
+      setEdarBulkSummary(`${verb} ${out.done} of ${out.results.length}.${failed.length ? ` Not changed: ${failed.slice(0, 5).map((f) => `${name(f.drawingId)} (${f.error})`).join('; ')}${failed.length > 5 ? ` and ${failed.length - 5} more` : ''}.` : ''}`);
+      queryClient.invalidateQueries({ queryKey: siteDrawingKeys.list(projectId!) });
+      queryClient.invalidateQueries({ queryKey: edarKeys.dashboard(projectId!) });
+      if (failed.length === 0) setSelectedIds(new Set());
+    },
+  });
   const bulkDownloadMutation = useMutation({
     mutationFn: () => bulkDownloadSiteDrawings(projectId!, [...selectedIds]),
     onMutate: () => setBulkDownloadError(null),
@@ -508,7 +527,7 @@ export default function SiteDrawingHubPage() {
             {selectedIds.size > 0 && (
               <div className="flex items-center gap-2 tick-frame panel px-4 py-2 flex-wrap">
                 <span className="text-sm font-medium">{selectedIds.size} selected</span>
-                <span className="text-xs text-ink-500 ml-auto">Set status:</span>
+                <span className="text-xs text-ink-500 ml-auto">{isDrawings ? 'Consultant status:' : 'Set status:'}</span>
                 <Listbox aria-label="Set status for selected drawings"
                   value=""
                   disabled={bulkStatusMutation.isPending}
@@ -524,9 +543,37 @@ export default function SiteDrawingHubPage() {
                   <option value="" hidden>{bulkStatusMutation.isPending ? 'Updating…' : 'Choose a status…'}</option>
                   {SITE_DRAWING_SELECTABLE_STATUSES.map((s) => <option key={s} value={s}>{WORKFLOW_STATUS_LABELS[s]}</option>)}
                 </Listbox>
+                {isDrawings && canReviewEdar && (
+                  <>
+                    <span className="text-xs text-ink-500">M4 engineering:</span>
+                    <Listbox aria-label="Engineering review decision for selected drawings" value="" disabled={edarBulkMutation.isPending || selectedIds.size > 200}
+                      onChange={async (e) => {
+                        const action = e.target.value as EdarBulkAction;
+                        if (!action) return;
+                        const n = selectedIds.size;
+                        if (action === 'hold') {
+                          const reason = await textDialog({ title: `Place ${n} drawing(s) on hold?`, message: 'The review pauses until the clarification arrives.', confirmLabel: 'Place on hold', input: { label: 'Reason', required: true } });
+                          if (reason) edarBulkMutation.mutate({ action, reason });
+                          return;
+                        }
+                        const message = action === 'release'
+                          ? `Release ${n} drawing(s) for construction? The Construction Team will be able to download each one with the green M4 ENGINEERING RELEASED stamp. Drawings with open actions, on hold or not Code A/B are left as they are.`
+                          : action === 'start' ? `Start the engineering review of ${n} drawing(s)?` : `Resume the review of ${n} drawing(s)?`;
+                        if (await confirmDialog({ message, confirmLabel: action === 'release' ? 'Release for construction' : 'Confirm' })) edarBulkMutation.mutate({ action });
+                      }}
+                      className="field-input w-auto text-xs !py-2"
+                    >
+                      <option value="" hidden>{edarBulkMutation.isPending ? 'Updating…' : 'Choose a decision…'}</option>
+                      <option value="start">Start review</option>
+                      <option value="release">Accept and release for construction</option>
+                      <option value="hold">Place on hold</option>
+                      <option value="resume">Resume review</option>
+                    </Listbox>
+                  </>
+                )}
                 {isDrawings && (
                   <button type="button" onClick={() => setSubmitIds([...selectedIds])} className="btn-secondary !px-4 !py-2 text-sm" disabled={selectedIds.size > 200}>
-                    Submit for engineering review
+                    Submit with consultant comments
                   </button>
                 )}
                 {canBulkDownload && (
@@ -549,6 +596,16 @@ export default function SiteDrawingHubPage() {
                 {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
                 {bulkDownloadError && <span className="text-xs text-danger">{bulkDownloadError}</span>}
                 {bulkStatusMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkStatusMutation.error)}</span>}
+                {edarBulkMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(edarBulkMutation.error)}</span>}
+              </div>
+            )}
+            {edarBulkSummary && <p role="status" className="text-xs text-ink-300 px-2">{edarBulkSummary}</p>}
+            {/* Phones: selecting rows for a bulk change is one tap here, not hidden under More. */}
+            {view === 'flat' && drawings.length > 0 && (
+              <div className="md:hidden flex justify-end">
+                <button type="button" className="btn-secondary !px-4 !py-2 text-sm" onClick={() => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); }}>
+                  {mobileSelecting ? 'Done selecting' : `Select ${noun.many}`}
+                </button>
               </div>
             )}
 
@@ -576,7 +633,7 @@ export default function SiteDrawingHubPage() {
                   <RegisterRow
                     code={f.code} codeLabel={f.codeLabel} tone={f.tone} meta={f.meta}
                     number={d.drawingNumber} title={d.drawingTitle} onOpen={() => setSelectedDrawingId(d.id)}
-                    trailing={m4 ? <M4ReleaseBadge status={m4} short /> : undefined}
+                    badge={m4 ? <M4ReleaseBadge status={m4} short /> : undefined}
                     selection={mobileSelecting ? { checked: selected, label: `Select ${noun.one} ${d.drawingNumber}`, onToggle: toggle } : undefined}
                   />
                 );

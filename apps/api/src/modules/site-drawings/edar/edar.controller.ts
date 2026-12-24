@@ -6,6 +6,7 @@ import { RequireCategoryAction } from '../../../common/decorators/require-catego
 import { ok } from '../../../common/http/ok-response';
 import { EdarService } from './edar.service';
 import {
+  EdarBulkDto,
   EdarAssignDto, EdarEvidenceAttachDto, EdarEvidenceUploadDto, EdarExternalApprovalDto, EdarJustificationDto, EdarNoteDto,
   EdarReasonDto, EdarRegisterCommentsDto, EdarRespondDto, EdarReviewerDto, EdarSettingsDto, EdarSubmitDto, EdarVerifyDto,
 } from './edar.dto';
@@ -85,6 +86,12 @@ export class EdarController {
   @ApiOperation({ summary: 'Issue the M4 Engineering Release (all mandatory actions closed and verified)' })
   async release(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarNoteDto) {
     return ok(await this.edar.release(u, pid, id, dto.note));
+  }
+
+  @Post('bulk')
+  @ApiOperation({ summary: 'Start review, release, hold or resume many drawings at once; each drawing is checked on its own' })
+  async bulk(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: EdarBulkDto) {
+    return ok(await this.edar.bulk(u, pid, dto.drawingIds, dto.action, dto.reason, dto.note));
   }
 
   @Post('drawings/:drawingId/hold')

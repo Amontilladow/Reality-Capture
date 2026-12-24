@@ -23,7 +23,8 @@ export function SubmitForReviewModal({ open, onClose, projectId, drawings, onSub
   const [packageLabel, setPackageLabel] = useState('');
   const multi = drawings.length > 1;
   const blank = (): EdarCommentInput => ({ text: '', scope: multi ? 'package' : 'drawing', drawingId: multi ? undefined : drawings[0]?.id });
-  const [comments, setComments] = useState<EdarCommentInput[]>([]);
+  // One empty comment box from the start, so the Document Controller sees where the consultant's comments go.
+  const [comments, setComments] = useState<EdarCommentInput[]>(() => [blank()]);
   const [error, setError] = useState('');
 
   const mutation = useMutation({
@@ -81,13 +82,13 @@ export function SubmitForReviewModal({ open, onClose, projectId, drawings, onSub
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="field-label !mb-0">Consultant comments ({comments.filter((c) => c.text.trim()).length})</span>
-            <button type="button" className="btn-secondary !px-2 !py-2" onClick={() => setComments((cs) => [...cs, blank()])}>Add comment</button>
+            <button type="button" className="btn-secondary !px-2 !py-2" onClick={() => setComments((cs) => [...cs, blank()])}>Add another comment</button>
           </div>
           {comments.length === 0 && <p className="text-xs text-ink-500">No comments typed. Add each consultant comment, redline or instruction that affects construction.</p>}
           {comments.map((c, i) => (
             <div key={i} className="panel p-4 space-y-2" data-testid={`edar-comment-${i}`}>
               <textarea className="field-input min-h-[72px]" aria-label={`Comment ${i + 1}`} value={c.text} maxLength={8000}
-                onChange={(e) => update(i, { text: e.target.value })} placeholder="Type the consultant's comment exactly as written" />
+                onChange={(e) => update(i, { text: e.target.value })} placeholder="Type the consultant's comment exactly as written. Leave empty if there are none." />
               <div className="flex flex-wrap gap-2 items-center">
                 {multi && (
                   <Listbox aria-label={`Comment ${i + 1} applies to`} className="field-input w-auto text-xs !py-2" value={c.scope === 'package' ? 'package' : (c.drawingId ?? '')}
