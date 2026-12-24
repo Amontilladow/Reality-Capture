@@ -56,8 +56,12 @@ describe('parseDisciplineFromDrawingNumber', () => {
 });
 
 describe('building delete and toolbox', () => {
-  it('building delete and the toolbox share the technical and BIM team list', () => {
-    expect(TOOLBOX_TEAM_COMPANY_ROLES).toBe(BUILDING_DELETE_COMPANY_ROLES);
+  it('the toolbox covers the building-delete team plus the Architectural and Civil BIM Coordinators', () => {
+    expect(TOOLBOX_TEAM_COMPANY_ROLES).toEqual([...BUILDING_DELETE_COMPANY_ROLES, 'architectural_bim_coordinator', 'civil_bim_coordinator']);
+    for (const r of ['architectural_bim_coordinator', 'civil_bim_coordinator'] as const) {
+      expect(canUseToolboxByRole(r)).toBe(true);
+      expect(canDeleteBuildingByRole(r)).toBe(false);
+    }
     for (const r of BUILDING_DELETE_COMPANY_ROLES) {
       expect(canDeleteBuildingByRole(r)).toBe(true);
       expect(canUseToolboxByRole(r)).toBe(true);

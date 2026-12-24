@@ -8,7 +8,7 @@ const ctx = (req: Record<string, unknown>) =>
 describe('CadAdminAccessGuard', () => {
   const guard = new CadAdminAccessGuard();
 
-  it.each(['technical_manager', 'technical_coordinator', 'bim_coordinator', 'bim_lead', 'bim_manager', 'company_admin', 'super_admin'])(
+  it.each(['technical_manager', 'technical_coordinator', 'bim_coordinator', 'bim_lead', 'bim_manager', 'architectural_bim_coordinator', 'civil_bim_coordinator', 'company_admin', 'super_admin'])(
     'lets %s manage CAD workstations', (companyRole) => {
       expect(guard.canActivate(ctx({ user: { companyRole } }))).toBe(true);
       expect(canManageCadWorkstations(companyRole)).toBe(true);

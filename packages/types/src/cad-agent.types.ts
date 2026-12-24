@@ -8,7 +8,8 @@ import { canUseToolboxByRole } from './site-drawing-access';
 /**
  * Who may manage CAD workstations (enrollment codes, the workstation list, policy, revocation, the job queue):
  * company administrators and above, and (Moe, 23 Dec 2026) the technical and BIM team that uses the Toolbox:
- * Technical Manager, Technical Coordinator, BIM Coordinator, BIM Lead and BIM Manager. Shared by the API (which
+ * Technical Manager, Technical Coordinator, BIM Coordinator, BIM Lead, BIM Manager and (24 Dec 2026) the
+ * Architectural and Civil BIM Coordinators. Shared by the API (which
  * enforces it) and the web app (which decides whether to draw the CAD workstations link).
  */
 export function canManageCadWorkstations(role: CompanyRole | string | null | undefined): boolean {
