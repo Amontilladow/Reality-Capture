@@ -83,7 +83,7 @@ export function TrendAreaChart({ title, unit, points, format = (v) => String(Mat
   return (
     <div
       ref={ref}
-      className="relative w-full select-none touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint/60 rounded-lg"
+      className="relative w-full min-w-0 select-none touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint/60 rounded-lg"
       tabIndex={0}
       role="group"
       aria-label={`${title}. Use the left and right arrow keys to read each day.`}
@@ -107,7 +107,7 @@ export function TrendAreaChart({ title, unit, points, format = (v) => String(Mat
             {dayLabel(data[i].date)}
           </text>
         ))}
-        <path d={area} className="fill-teal opacity-10 fade-in" />
+        <path d={area} className="fill-teal/10 fade-in" />
         <path d={line} pathLength={1} fill="none" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="stroke-teal draw-in" />
         {a && active !== null && (
           <g aria-hidden="true">

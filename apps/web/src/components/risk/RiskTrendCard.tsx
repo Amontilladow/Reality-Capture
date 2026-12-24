@@ -27,7 +27,9 @@ export function RiskTrendCard({ projectId, className = '' }: { projectId: string
   return (
     <DashCard
       title="Risk trend"
-      className={className}
+      // min-w-0: a grid item otherwise grows to the chart's first measured
+      // width and pushes the whole Risk page wider than a phone screen.
+      className={`min-w-0 ${className}`}
       aside={
         <div className="flex gap-2" role="group" aria-label="Period">
           {RANGES.map((d) => (
