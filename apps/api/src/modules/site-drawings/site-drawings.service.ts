@@ -15,7 +15,7 @@ import type {
   SiteDrawingOfflinePackage, SiteDrawingOfflinePackageStatus, SiteDrawingSourceHealth, ExtractedDrawingFields,
   SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
 } from '@engineeringos/types';
-import { siteDrawingOverlay, supersededWatermarkLine, parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
+import { siteDrawingOverlay, supersededWatermarkLine, parseDisciplineFromDrawingNumber, naturalSorted, downloadsApprovedOnlyByRole, drawingDownloadBlockReason } from '@engineeringos/types';
 import {
   DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DOCUMENT_UPLOAD_CONTENT_TYPES, allowedUploadExtensions, fileExtensionOf, canDownloadDrawingPdfByRole, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, siteDrawingPartyOf, disciplineTabFor, isDocumentCategory,
   type DocumentCategory, type DisciplineTab, type ContractorPartyType, type DocumentHubCounts,
@@ -716,6 +716,13 @@ export class SiteDrawingsService {
     // clear SUPERSEDED banner (isSuperseded is returned), and the file itself can be downloaded only by the roles that
     // may download drawings (approved 22 Dec 2026). Every other superseded file keeps the rule below.
     const nonPdf = Boolean(revision.storageKey) && fileExtensionOf(revision.storageKey) !== 'pdf';
+
+    // Construction Team: approved copies only, and only as the stamped PDF (Moe, 24 Dec 2026). Checked here so the
+    // single download, the bulk ZIP and any other caller all get the same rule; viewing is unchanged.
+    if (purpose === 'download' && downloadsApprovedOnlyByRole(companyRole)) {
+      const reason = drawingDownloadBlockReason(companyRole, revision);
+      if (reason) throw new ForbiddenException(reason);
+    }
     if (revision.isSuperseded && nonPdf) {
       if (purpose === 'download' && (!companyRole || !canDownloadDrawingPdfByRole(companyRole))) {
         throw new ForbiddenException('This file has been superseded. Only a Technical Coordinator, Technical Manager or administrator can download it; anyone can view it in the browser.');
@@ -825,7 +832,7 @@ export class SiteDrawingsService {
   // "Download PDF" would hand it out (stamped copy, access audited per file), in one ZIP. The caller's role is
   // checked by the controller. Limits keep one request from exhausting memory: at most BULK_DOWNLOAD_MAX_DRAWINGS
   // drawings and BULK_DOWNLOAD_MAX_BYTES in total; anything left out is listed in NOT_INCLUDED.txt, never silently dropped.
-  async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[]): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
+  async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[], companyRole?: CompanyRole): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     const unique = Array.from(new Set(ids));
     if (unique.length === 0) throw new BadRequestException('Select at least one drawing.');
@@ -846,7 +853,7 @@ export class SiteDrawingsService {
       const label = `${row.drawingNumber}${row.revisionNumber ? ` Rev ${row.revisionNumber}` : ''}`;
       if (!row.revisionId) { skipped.push(`${label}: no revision on file`); continue; }
       try {
-        const { url } = await this.getAuthorizedDownloadUrl(companyId, projectId, userId, row.revisionId, 'download');
+        const { url } = await this.getAuthorizedDownloadUrl(companyId, projectId, userId, row.revisionId, 'download', companyRole);
         const res = await fetch(url);
         if (!res.ok) throw new Error(`storage responded ${res.status}`);
         const bytes = Buffer.from(await res.arrayBuffer());

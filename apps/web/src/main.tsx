@@ -8,6 +8,7 @@ import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';
 import { AppUpdate } from './components/AppUpdate';
 import { installChunkErrorReload } from './lib/app-update';
+import { installButtonRipple } from './lib/button-ripple';
 import './fonts.css';
 import './index.css';
 
@@ -33,6 +34,8 @@ if (prerendered && prerendered.childNodes.length > 0) {
   });
   observer.observe(rootEl, { childList: true });
 }
+
+installButtonRipple();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

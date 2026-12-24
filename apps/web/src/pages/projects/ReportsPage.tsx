@@ -20,6 +20,7 @@ import { remindRfiDrawingUpdate } from '../../lib/api/rfis.api';
 import { getRiskSummary, getTopRisks, getRiskTrend, downloadRiskPdf } from '../../lib/api/risk.api';
 import { Sparkline } from '../../components/ui/Sparkline';
 import { TrendBadge } from '../../components/ui/TrendBadge';
+import { LiveActivityFeed } from '../../components/live/LiveActivityFeed';
 import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
 import { ISSUE_STATUS_TONE } from '../../lib/status-tone';
@@ -300,7 +301,7 @@ export default function ReportsPage() {
             </DashHero>
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <DashCard title="Risk index" to={`/projects/${projectId}/risk`} openLabel="Open Risk Intelligence">
+              <DashCard title="Risk index" to={`/projects/${projectId}/risk`} openLabel="Open Risk Intelligence" className="beam-card">
                 <RadialGauge value={risk.overallScore} label="Project risk index" caption={RISK_LEVEL_LABELS[risk.overallLevel]} />
                 <p className="text-xs text-ink-500 text-center mt-4">{risk.totalOpenRisks} open risk{risk.totalOpenRisks === 1 ? '' : 's'}, {risk.criticalCount} critical</p>
                 {(riskTrendQuery.data?.length ?? 0) >= 2 && (
@@ -316,7 +317,7 @@ export default function ReportsPage() {
                 )}
               </DashCard>
 
-              <DashCard title="Issues by priority" to={`/projects/${projectId}/issues`} openLabel="Go to Issues">
+              <DashCard title="Issues by priority" to={`/projects/${projectId}/issues`} openLabel="Go to Issues" className="beam-card">
                 <ColumnBars
                   title="Issues by priority"
                   unit="issues"
@@ -326,6 +327,7 @@ export default function ReportsPage() {
               </DashCard>
 
               <DashCard
+                className="beam-card"
                 title="Snag close-out"
                 aside={<span className="text-4xl font-display font-bold tabular-nums text-ink-100">{snagPct}%</span>}
               >
@@ -346,7 +348,7 @@ export default function ReportsPage() {
                 tone="noir"
                 title="Still open"
                 aside={<span className="text-4xl font-display font-bold tabular-nums text-on-noir">{openIssues.length}</span>}
-                className="xl:row-span-2"
+                className="beam-card xl:row-span-2"
                 to={`/projects/${projectId}/issues`}
                 openLabel="Go to Issues"
               >
@@ -429,6 +431,10 @@ export default function ReportsPage() {
                 )}
               </div>
             </div>
+
+            {/* What is happening on this project right now, for the
+                management daily view (24 Dec 2026). */}
+            <LiveActivityFeed projectId={projectId} limit={5} />
             </>
           );
         })()}

@@ -1,5 +1,6 @@
 import type { CompanyRole } from './user.types';
 import { getOrgCategory } from './user.types';
+import { VALID_FOR_SITE_USE_STATUSES, type SiteDrawingWorkflowStatus } from './site-drawing.types';
 
 // Who may do two specific things in the Site Drawing Hub, by company role. Shared by the API (which enforces
 // the delete rule) and the web app (which decides whether to draw the Download PDF button), so the two cannot
@@ -12,6 +13,32 @@ export const DRAWING_DELETE_COMPANY_ROLES: readonly CompanyRole[] = ['technical_
 // Download the CURRENT revision as a PDF file: the whole Construction Team category, the Technical Coordinator
 // and the Technical Manager. Superseded revisions stay view-only and watermarked for everyone (enforced by the API).
 export const DRAWING_PDF_DOWNLOAD_COMPANY_ROLES: readonly CompanyRole[] = ['super_admin', 'company_admin', 'technical_coordinator', 'technical_manager'];
+
+// Construction Team downloads (Moe, 24 Dec 2026): "construction team should have access to download the approved
+// copies only with our internal stamp". So for the Construction Team category (and not the full-download roles
+// above), a download is allowed only for a CURRENT revision coded A or B (approved / approved with comments), and
+// only as a PDF, because only a PDF carries the stamp. Everything else stays view-only in the browser for them.
+export function downloadsApprovedOnlyByRole(role: CompanyRole | null | undefined): boolean {
+  if (!role || DRAWING_PDF_DOWNLOAD_COMPANY_ROLES.includes(role)) return false;
+  return getOrgCategory(role) === 'construction_team';
+}
+
+export function isApprovedForDownload(revision: { workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean }): boolean {
+  return !revision.isSuperseded && VALID_FOR_SITE_USE_STATUSES.includes(revision.workflowStatus);
+}
+
+// Why a given revision can't be downloaded by this role, or null when it can. One wording for the API and the web.
+export function drawingDownloadBlockReason(
+  role: CompanyRole | null | undefined,
+  revision: { workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; storageKey?: string | null },
+): string | null {
+  if (!role || !canDownloadDrawingPdfByRole(role)) return 'Your role cannot download drawing files.';
+  if (!downloadsApprovedOnlyByRole(role)) return null;
+  if (!isApprovedForDownload(revision)) return 'Only approved copies (Code A or B) can be downloaded. You can still view this one.';
+  const key = (revision.storageKey ?? '').toLowerCase();
+  if (key && !key.endsWith('.pdf')) return 'Only stamped PDF copies can be downloaded. You can still view this file.';
+  return null;
+}
 
 export function canDeleteDrawingByRole(role: CompanyRole): boolean {
   return DRAWING_DELETE_COMPANY_ROLES.includes(role);
