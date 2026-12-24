@@ -69,7 +69,7 @@ export function CompanyExecutiveBriefing() {
   const summaryQuery = useQuery({ queryKey: ['company-summary'], queryFn: getCompanySummary });
 
   if (summaryQuery.isLoading) {
-    return <div className="panel tick-frame p-6 h-40 animate-pulse bg-base-700/40 mb-6" />;
+    return <div className="shimmer panel tick-frame p-6 h-40 mb-6" />;
   }
   if (!summaryQuery.data || summaryQuery.data.projects.length === 0) return null;
 

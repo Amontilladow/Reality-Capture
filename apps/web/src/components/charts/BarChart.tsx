@@ -168,6 +168,7 @@ export function BarChart({
                 <rect
                   x={plotX0} y={cy - BAR_HEIGHT / 2} width={barWidth} height={BAR_HEIGHT} rx={2}
                   strokeWidth={1}
+                  style={{ animationDelay: `${i * 70}ms` }}
                   className={`grow-x ${focal ? tone.bar : 'fill-ink-500/[0.15] stroke-ink-500'}`}
                 />
               )}

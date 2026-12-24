@@ -6,6 +6,8 @@ import { CreateProjectModal } from '../../components/projects/CreateProjectModal
 import { SubscriptionBanner } from '../../components/billing/SubscriptionBanner';
 import { CompanyExecutiveBriefing } from '../../components/overview/CompanyExecutiveBriefing';
 import { StatTile } from '../../components/ui/StatTile';
+import { LiveHero } from '../../components/live/LiveHero';
+import { LiveActivityFeed } from '../../components/live/LiveActivityFeed';
 import { listProjects } from '../../lib/api/projects.api';
 import { getSubscription } from '../../lib/api/subscription.api';
 import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
@@ -67,21 +69,30 @@ export default function ProjectList() {
 
       <div className={showPlanCard ? 'p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-4 gap-6' : 'p-4 sm:p-6'}>
         <div className={showPlanCard ? 'xl:col-span-3' : undefined}>
-          {projectsQuery.isSuccess && projects.length > 0 && <CompanyExecutiveBriefing />}
+          {/* Live layer (24 Dec 2026): the hero band with the KPI tiles,
+              then the briefing beside the Live activity feed. */}
+          {projectsQuery.isSuccess && projects.length > 0 && (
+            <LiveHero eyebrow="Workspace live" subtitle={`${kpis.active} active project${kpis.active === 1 ? '' : 's'} · ${kpis.openIssues} open issue${kpis.openIssues === 1 ? '' : 's'} · ${kpis.captures} capture${kpis.captures === 1 ? '' : 's'}`}>
+              <div className="enter-stagger stat-grid">
+                <StatTile size="lg" label="Projects" value={kpis.total} />
+                <StatTile size="lg" label="Active" value={kpis.active} />
+                <StatTile size="lg" label="Open issues" value={kpis.openIssues} tone={kpis.openIssues > 0 ? 'danger' : undefined} />
+                <StatTile size="lg" label="Captures" value={kpis.captures} />
+              </div>
+            </LiveHero>
+          )}
 
           {projectsQuery.isSuccess && projects.length > 0 && (
-            <div className="enter-stagger stat-grid mb-6">
-              <StatTile size="lg" label="Projects" value={kpis.total} />
-              <StatTile size="lg" label="Active" value={kpis.active} />
-              <StatTile size="lg" label="Open issues" value={kpis.openIssues} tone={kpis.openIssues > 0 ? 'danger' : undefined} />
-              <StatTile size="lg" label="Captures" value={kpis.captures} />
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6 items-start">
+              <div className="xl:col-span-2 min-w-0 [&>*]:mb-0"><CompanyExecutiveBriefing /></div>
+              <LiveActivityFeed className="min-w-0" />
             </div>
           )}
 
           {projectsQuery.isLoading && (
             <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="panel h-40 animate-pulse bg-base-700/40" />
+                <div key={i} className="shimmer panel h-40" />
               ))}
             </div>
           )}
