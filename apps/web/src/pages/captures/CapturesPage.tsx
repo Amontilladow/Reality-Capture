@@ -33,12 +33,12 @@ export default function CapturesPage() {
             <div role="group" aria-label="View" className="flex rounded-full ring-1 ring-inset ring-base-600 p-0">
               {(['library', 'map'] as const).map((v) => (
                 <button key={v} aria-pressed={view === v} onClick={() => { setUploadOpen(false); setParams(v === 'map' ? { view: 'map' } : {}, { replace: true }); }}
-                  className={`rounded-full px-4 py-2 text-xs font-semibold ${view === v ? 'bg-blueprint/15 text-ink-100' : 'text-ink-500 hover:text-ink-100'}`}>
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold ${view === v ? 'bg-blueprint/15 text-ink-100' : 'text-ink-500 hover:text-ink-100'}`}>
                   {v === 'library' ? 'Library' : 'Camera map'}
                 </button>
               ))}
             </div>
-            <button onClick={() => setUploadOpen(true)} className="btn-primary">
+            <button onClick={() => setUploadOpen(true)} className="btn-primary [&>svg]:shrink-0">
               <UploadIcon /> {view === 'map' ? 'Upload plan' : 'Upload captures'}
             </button>
           </div>

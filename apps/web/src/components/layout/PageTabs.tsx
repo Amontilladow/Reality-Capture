@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 
 export interface PageTab { to: string; label: string; badge?: number }
 
@@ -7,8 +8,16 @@ export interface PageTab { to: string; label: string; badge?: number }
 // and this tab bar, so moving between them is one click and the sidebar
 // stays short. Each tab is its own address, so links and Back still work.
 export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
+  // On a phone the row scrolls sideways; keep the page you are on in sight.
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const row = nav.current;
+    const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && active) row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
   return (
-    <nav aria-label={label} className="chip-row">
+    <nav ref={nav} aria-label={label} className="chip-row">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
