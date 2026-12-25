@@ -179,7 +179,8 @@ export class SubcontractorRfiAccessGuard implements CanActivate {
     const user = request.user;
     if (!user) return true; // no authenticated user: not this guard's concern
 
-    const path = request.path ?? request.url;
+    // Express routes ignore letter case and a trailing slash, so compare the address the same way.
+    const path = (request.path ?? request.url).toLowerCase().replace(/\/+$/, '');
     const projectId = PROJECT_ID_FROM_PATH_PATTERN.exec(path)?.[1];
 
     if (!projectId) {
