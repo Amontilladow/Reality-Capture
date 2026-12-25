@@ -17,8 +17,11 @@ with app.app_context():
     from superset.models.core import Database
     d = db.session.query(Database).filter_by(database_name="M4OS BI (staging)").one()
     def q(conn, sql):
-        try: return True, conn.execute(text(sql)).fetchall()
-        except Exception as e: conn.rollback(); return False, str(getattr(e, "orig", e)).splitlines()[0][:90]
+        try:
+            with conn.begin():
+                res = conn.execute(text(sql))
+                return True, (res.fetchall() if res.returns_rows else [])
+        except Exception as e: return False, str(getattr(e, "orig", e)).splitlines()[0][:90]
     views = ["drawing_register_status", "open_rfis_issues", "import_activity", "projects", "data_freshness"]
     with d.get_sqla_engine() as eng:
         conn = eng.connect()
@@ -83,4 +86,19 @@ try:
     if t1: print(f"PERF | chart data calls={len(t1)} first-call avg {sum(t1)/len(t1)*1000:.0f} ms, repeat (cached) avg {sum(t2)/len(t2)*1000:.0f} ms")
 except Exception as e:
     rec("S11", "REST checks", "ok", str(e)[:120], False)
+
+# Viewer account: must see the dashboards and nothing administrative
+try:
+    V = requests.Session()
+    r = V.post(f"{BASE}/api/v1/security/login", json={"username": os.environ.get("SUPERSET_VIEWER_USER", "m4os_bi_viewer"), "password": os.environ["SUPERSET_VIEWER_PASSWORD"], "provider": "db", "refresh": True}, timeout=20)
+    V.headers["Authorization"] = "Bearer " + r.json()["access_token"]
+    V.headers.update({"X-CSRFToken": V.get(f"{BASE}/api/v1/security/csrf_token/").json()["result"], "Referer": BASE})
+    dl = V.get(f"{BASE}/api/v1/dashboard/").json(); rec("V1", "viewer sees the four dashboards", "4", dl.get("count"), dl.get("count") == 4)
+    dbi = V.get(f"{BASE}/api/v1/database/"); rec("V2", "viewer cannot list database connections", "403", dbi.status_code, dbi.status_code in (401, 403))
+    sl = V.post(f"{BASE}/api/v1/sqllab/execute/", json={"database_id": 1, "sql": "select 1", "client_id": "viewercheck1"}); rec("V3", "viewer cannot run SQL Lab", "403", sl.status_code, sl.status_code in (401, 403))
+    up = V.post(f"{BASE}/api/v1/database/1/upload/", data={}); rec("V4", "viewer cannot upload files", "401/403/404", up.status_code, up.status_code in (401, 403, 404))
+    cr = V.post(f"{BASE}/api/v1/dataset/", json={"database": 1, "schema": "public", "table_name": "users"}); rec("V5", "viewer cannot create a dataset on a base table", "403", cr.status_code, cr.status_code in (401, 403))
+    cd = V.post(f"{BASE}/api/v1/dashboard/", json={"dashboard_title": "x"}); rec("V6", "viewer cannot create dashboards", "403", cd.status_code, cd.status_code in (401, 403))
+except Exception as e:
+    rec("V0", "viewer checks", "ok", str(e)[:120], False)
 print(f"ISOLATION SUMMARY | {total - fails} passed, {fails} failed of {total}")

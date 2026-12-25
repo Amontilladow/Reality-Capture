@@ -9,7 +9,8 @@ with app.app_context():
     gamma = sm.find_role("Gamma")
     role = sm.find_role("BI_Viewer") or sm.add_role("BI_Viewer")
     banned = re.compile(r"sql|upload|csv|excel|columnar|database|dataset|import|export|query|savedquery", re.I)
-    keep = [p for p in gamma.permissions if not banned.search(f"{p.permission.name} {p.view_menu.name}")]
+    write = re.compile(r"write|delete|add|edit|post|put|set_embedded|save|share|export", re.I)  # read-only viewer: no creating, changing, deleting, sharing
+    keep = [p for p in gamma.permissions if not banned.search(f"{p.permission.name} {p.view_menu.name}") and not write.search(p.permission.name)]
     # Gamma-level read access to dashboards and charts, and nothing that creates or edits datasets or databases.
     role.permissions = keep
     for ds in db.session.query(SqlaTable).filter(SqlaTable.schema == "bi").all():

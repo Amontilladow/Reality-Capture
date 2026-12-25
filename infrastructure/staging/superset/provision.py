@@ -42,7 +42,7 @@ def ensure_database():
     url = URL.create("postgresql+psycopg2", username="bi_reader", password=os.environ["BI_READER_PASSWORD"],
         host=os.environ["BI_DB_HOST"], port=int(os.environ.get("BI_DB_PORT", "5432")), database=os.environ["BI_DB_NAME"], query={"sslmode": os.environ.get("BI_DB_SSLMODE", "require")})
     opts = f"-c app.current_company_id={os.environ['BI_TENANT_ID']} -c statement_timeout=15000 -c default_transaction_read_only=on"
-    extra = {"engine_params": {"connect_args": {"options": opts}, "pool_size": 2, "max_overflow": 2, "pool_timeout": 20, "pool_recycle": 300, "pool_pre_ping": True},
+    extra = {"engine_params": {"connect_args": {"options": opts}, "pool_pre_ping": True},
              "allows_virtual_table_explore": False}
     body = {"database_name": DB_NAME, "sqlalchemy_uri": url.render_as_string(hide_password=False), "extra": json.dumps(extra),
             "expose_in_sqllab": os.environ.get("BI_SQLLAB_ENABLED", "false") == "true",
