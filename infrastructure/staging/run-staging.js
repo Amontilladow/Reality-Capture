@@ -61,5 +61,7 @@ if (process.env.BI_READER_PASSWORD.length < 24) fail('BI_READER_PASSWORD is too 
   console.log('\n== STEP 5: Phase 3 security tests ==');
   const p3 = await require('./security-tests-phase3').run();
   if (p3.failed) fail(`${p3.failed} Phase 3 security test(s) failed`);
+  console.log('\n== STEP 6: independent KPI reference values (base tables) ==');
+  await require('./independent-kpis').run();
   console.log('\nSTAGING RUN COMPLETE');
 })().catch((e) => fail(e.message));

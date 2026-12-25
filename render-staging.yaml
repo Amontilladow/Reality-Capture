@@ -9,6 +9,13 @@
 # The job refuses to run unless the database it reaches is exactly STAGING_EXPECT_DB_NAME.
 # Delete this Blueprint's job when the work is finished (see docs/staging/STAGING_ENVIRONMENT.md).
 # ══════════════════════════════════════════════════════════════════════════
+# Phase 3: one generated secret shared by the staging job (which sets bi_reader's password) and Superset (which logs in with it).
+envVarGroups:
+  - name: m4os-staging-bi-credentials
+    envVars:
+      - key: BI_READER_PASSWORD
+        generateValue: true
+
 databases:
   - name: m4os-staging-db
     plan: basic-256mb
@@ -44,8 +51,7 @@ services:
         value: app_user
       - key: DB_PASSWORD
         generateValue: true   # becomes app_user's password in staging; nobody needs it, the staging job syncs it
-      - key: BI_READER_PASSWORD
-        generateValue: true   # bi_reader's password; the future Superset service will read the same secret
+      - fromGroup: m4os-staging-bi-credentials   # BI_READER_PASSWORD, shared with Superset; never printed or committed
       - key: DB_SSL
         value: "true"
       - key: DB_SSL_MODE
