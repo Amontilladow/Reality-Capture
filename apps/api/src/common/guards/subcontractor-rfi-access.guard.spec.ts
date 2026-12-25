@@ -351,3 +351,31 @@ describe('SubcontractorRfiAccessGuard', () => {
     });
   });
 });
+
+// Express matches routes whatever the letter case and with or without a trailing slash, so the guard must too.
+describe('SubcontractorRfiAccessGuard with an address written differently', () => {
+  it.each([
+    ['GET', '/api/v1/Projects/p1/captures'],
+    ['GET', '/API/v1/projects/p1/reality/issue-links'],
+    ['GET', '/api/V1/projects/p1/documents'],
+    ['POST', '/api/v1/Projects/p1/captures/upload-url'],
+    ['GET', '/api/v1/Reports/company-summary'],
+    ['POST', '/api/v1/projects/p1/rfis/r1/Respond'],
+    ['POST', '/api/v1/projects/p1/Issues/i1/Close'],
+  ])('still blocks %s %s', async (method, path) => {
+    const { guard } = makeGuard(false, true);
+    await expect(guard.canActivate(makeContext({ user: subcontractor, method, path, params }))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('still checks ownership when an attachment is added with a trailing slash', async () => {
+    const { guard } = makeGuard(false, true, false);
+    await expect(
+      guard.canActivate(makeContext({ user: subcontractor, method: 'POST', path: '/api/v1/projects/p1/rfis/r1/attachments/', params })),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it.each(['/api/v1/Projects/p1/rfis', '/api/v1/projects/p1/drawings/', '/api/v1/projects/p1/'])('still allows the permitted read %s', async (path) => {
+    const { guard } = makeGuard(false, true);
+    await expect(guard.canActivate(makeContext({ user: subcontractor, method: 'GET', path, params }))).resolves.toBe(true);
+  });
+});

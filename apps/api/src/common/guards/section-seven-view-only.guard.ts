@@ -34,7 +34,8 @@ export class SectionSevenViewOnlyGuard implements CanActivate {
 
     if (!SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(user.companyRole)) return true;
 
-    const path = request.path ?? request.url;
+    // Express routes ignore letter case and a trailing slash, so compare the address the same way.
+    const path = (request.path ?? request.url).toLowerCase().replace(/\/+$/, '');
     if (!VIEW_ONLY_MODULE_PATTERN.test(path)) return true;
 
     throw new ForbiddenException({
