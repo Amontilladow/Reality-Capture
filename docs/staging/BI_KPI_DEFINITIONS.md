@@ -15,7 +15,7 @@ Source columns are the real ones from migrations 072/075/133/137. Two separate b
 |---|---|---|
 | Current drawings | `count(*) filter (where is_current)` with `document_category='SITE_DRAWING'` | 30 |
 | Consultant approved | `... and consultant_approved` | 15 |
-| Approved with comments (inside the 15) | `consultant_group = 'CONSULTANT_APPROVED_WITH_COMMENTS'` | see report |
+| Approved with comments (inside the 15) | `consultant_group = 'CONSULTANT_APPROVED_WITH_COMMENTS'` | 6 |
 | Released for construction by M4 | `... and engineering_release = 'RELEASED'` | 3 |
 | Approved but not yet released | `... and consultant_approved and engineering_release <> 'RELEASED'` | 12 |
 | Rejected / revise and resubmit | `consultant_group = 'REJECTED'` / `'REVISE_RESUBMIT'` | 3 / 3 |
