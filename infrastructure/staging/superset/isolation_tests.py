@@ -1,6 +1,13 @@
 """Security and tenant-isolation tests through the REAL Superset connection (the stored Database object, with its stored
 connect options and pool settings), plus the SQL Lab layer when it is enabled, plus cache timing. No secrets printed."""
 import json, os, time, uuid
+import requests
+class InternalSession(requests.Session):
+    """Internal calls use plain http on 127.0.0.1, but the session cookie is Secure (right for the public https address).
+    Before each request, the cookies are marked sendable on this internal connection. Nothing changes for browsers."""
+    def request(self, *a, **k):
+        for ck in self.cookies: ck.secure = False
+        return super().request(*a, **k)
 from superset.app import create_app
 app = create_app()
 OTHER = os.environ.get("BI_OTHER_TENANT_ID", str(uuid.uuid4()))
@@ -59,7 +66,9 @@ with app.app_context():
 
 # SQL Lab layer (only when enabled for admin testing) and cache timings, through the REST API
 import requests
-BASE = f"http://127.0.0.1:{os.environ.get('PORT', '8088')}"; S = requests.Session()
+BASE = f"http://127.0.0.1:{os.environ.get('PORT', '8088')}"; S = InternalSession()
+
+
 try:
     r = S.post(f"{BASE}/api/v1/security/login", json={"username": os.environ.get("SUPERSET_ADMIN_USER", "m4os_bi_admin"), "password": os.environ["SUPERSET_ADMIN_PASSWORD"], "provider": "db", "refresh": True}, timeout=20)
     S.headers["Authorization"] = "Bearer " + r.json()["access_token"]
@@ -89,7 +98,7 @@ except Exception as e:
 
 # Viewer account: must see the dashboards and nothing administrative
 try:
-    V = requests.Session()
+    V = InternalSession()
     r = V.post(f"{BASE}/api/v1/security/login", json={"username": os.environ.get("SUPERSET_VIEWER_USER", "m4os_bi_viewer"), "password": os.environ["SUPERSET_VIEWER_PASSWORD"], "provider": "db", "refresh": True}, timeout=20)
     V.headers["Authorization"] = "Bearer " + r.json()["access_token"]
     V.headers.update({"X-CSRFToken": V.get(f"{BASE}/api/v1/security/csrf_token/").json()["result"], "Referer": BASE})

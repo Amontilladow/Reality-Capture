@@ -5,8 +5,16 @@ import json, os, sys, time
 import requests
 from urllib.parse import quote
 
+class InternalSession(requests.Session):
+    """Internal calls use plain http on 127.0.0.1, but the session cookie is Secure (right for the public https address).
+    Before each request, the cookies are marked sendable on this internal connection. Nothing changes for browsers."""
+    def request(self, *a, **k):
+        for ck in self.cookies: ck.secure = False
+        return super().request(*a, **k)
+
 BASE = f"http://127.0.0.1:{os.environ.get('PORT', '8088')}"
-S = requests.Session()
+S = InternalSession()
+
 DB_NAME = "M4OS BI (staging)"
 
 def wait():
