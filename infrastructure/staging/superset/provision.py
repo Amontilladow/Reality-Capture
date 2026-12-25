@@ -214,20 +214,24 @@ def layout(rows, title):
             pos[r]["children"].append(cid)
     row([("MARKDOWN", {"width": 12, "height": 12, "code": NOTE})])
     for specs in rows:
-        n = len(specs); w = max(3, 12 // n); h = 16 if all(CHARTS[t]["viz_type"] == "big_number_total" for t in specs) else 50
+        n = len(specs); w = max(2, 12 // n); kinds = {CHARTS[t]["viz_type"] for t in specs}; h = 16 if kinds == {"big_number_total"} else 40
         row([("CHART", {"width": w, "height": h, "chartId": CHARTS[t]["id"], "sliceName": t}) for t in specs])
     return pos
 
 def ensure_dashboards(D):
+    links = {}  # chart title -> every dashboard that uses it (a chart shared by two dashboards must be linked to both)
     for title, rows in D.items():
-        pos = layout(rows, title); ids = [CHARTS[t]["id"] for r in rows for t in r]
+        pos = layout(rows, title)
         body = {"dashboard_title": title, "slug": "m4os-" + title.split()[0], "published": True, "position_json": json.dumps(pos),
                 "json_metadata": json.dumps({"refresh_frequency": 0, "color_scheme": "supersetColors", "positions": pos})}
         did = find("dashboard", "dashboard_title", title)
         if did: api("PUT", f"dashboard/{did}", json=body)
         else: did = api("POST", "dashboard/", json=body)["id"]
-        for cid in ids: api("PUT", f"chart/{cid}", json={"dashboards": [did]})
-        print(f"dashboard '{title}' id={did} charts={len(ids)}")
+        for r in rows:
+            for t in r: links.setdefault(t, []).append(did)
+        print(f"dashboard '{title}' id={did} charts={sum(len(r) for r in rows)}")
+    for t, dids in links.items():
+        api("PUT", f"chart/{CHARTS[t]['id']}", json={"dashboards": sorted(set(dids))})
 
 def kpi_lines():
     """Runs every KPI tile through Superset's own chart-data endpoint and prints the value, for reconciliation."""

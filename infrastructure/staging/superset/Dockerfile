@@ -4,7 +4,7 @@ FROM apache/superset:6.1.0
 USER root
 RUN . /app/.venv/bin/activate && uv pip install --no-cache psycopg2-binary==2.9.10
 COPY superset_config.py /app/pythonpath/superset_config.py
-COPY provision.py isolation_tests.py roles.py entrypoint.sh /app/m4os/
+COPY provision.py isolation_tests.py load_test.py roles.py entrypoint.sh /app/m4os/
 RUN chmod +x /app/m4os/entrypoint.sh
 USER superset
 ENV SUPERSET_CONFIG_PATH=/app/pythonpath/superset_config.py FLASK_APP=superset

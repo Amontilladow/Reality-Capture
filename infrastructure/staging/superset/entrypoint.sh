@@ -8,5 +8,5 @@ superset fab create-admin --username "${SUPERSET_ADMIN_USER:-m4os_bi_admin}" --f
 superset init
 gunicorn --bind "0.0.0.0:${PORT}" --workers 1 --threads 4 --timeout 60 --limit-request-line 4094 --access-logfile - "superset.app:create_app()" &
 GPID=$!
-( python /app/m4os/provision.py 2>&1 | sed 's/^/[provision] /' ; python /app/m4os/roles.py 2>&1 | sed 's/^/[roles] /' ; python /app/m4os/isolation_tests.py 2>&1 | sed 's/^/[isolation] /' ) &
+( python /app/m4os/provision.py 2>&1 | sed 's/^/[provision] /' ; python /app/m4os/roles.py 2>&1 | sed 's/^/[roles] /' ; python /app/m4os/isolation_tests.py 2>&1 | sed 's/^/[isolation] /' ; python /app/m4os/load_test.py 2>&1 | sed 's/^/[load] /' ) &
 wait $GPID
