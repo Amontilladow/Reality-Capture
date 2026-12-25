@@ -28,6 +28,9 @@ export interface BimModel {
   /** What the IFC service applied or skipped (see IfcEditReport). */
   editReport?: import('./ifc-processing.types').IfcEditReport | null;
   editedBy?: string | null;
+  /** What the last import could not do, in words for the user. */
+  warnings?: string[] | null;
+  elementsSkipped?: number | null;
   uploadedBy: string;
   uploadedByName?: string;
   createdAt: string;

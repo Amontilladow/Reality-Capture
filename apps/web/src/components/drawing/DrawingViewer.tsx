@@ -17,6 +17,8 @@ export function DrawingViewer({
   onPinClick,
   onNumPages,
   onPageSize,
+  zoom = 1,
+  referencePoints,
 }: {
   fileUrl: string;
   isPdf: boolean;
@@ -31,6 +33,10 @@ export function DrawingViewer({
   onNumPages?: (numPages: number) => void;
   // Fires with the rendered size, for callers that need the page's proportions.
   onPageSize?: (width: number, height: number) => void;
+  // Renders the page this many times wider than the container (scrolls), for picking points precisely.
+  zoom?: number;
+  // Draw the pins as numbered cross-hairs that leave the picked spot visible.
+  referencePoints?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onPageSizeRef = useRef(onPageSize);
@@ -154,7 +160,7 @@ export function DrawingViewer({
           const pageNum = Math.min(Math.max(1, page), pdfDoc.numPages);
           const pdfPage = await pdfDoc.getPage(pageNum);
           if (cancelled) return;
-          const containerWidth = containerRef.current?.clientWidth ?? 900;
+          const containerWidth = (containerRef.current?.clientWidth ?? 900) * zoom;
           const baseViewport = pdfPage.getViewport({ scale: 1 });
           const scale = containerWidth / baseViewport.width;
           const viewport = pdfPage.getViewport({ scale });
@@ -187,7 +193,7 @@ export function DrawingViewer({
           img.onload = () => {
             if (cancelled) return;
             const canvas = canvasRef.current;
-            const containerWidth = containerRef.current?.clientWidth ?? 900;
+            const containerWidth = (containerRef.current?.clientWidth ?? 900) * zoom;
             const scale = containerWidth / img.width;
             const w = img.width * scale;
             const h = img.height * scale;
@@ -238,7 +244,7 @@ export function DrawingViewer({
       currentRenderTask?.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stableUrlKey, isPdf, page, pdfDoc]);
+  }, [stableUrlKey, isPdf, page, pdfDoc, zoom]);
 
   function handleClick(e: React.MouseEvent<HTMLDivElement>) {
     if (!placingMode || !onPlacePin || !size) return;
@@ -269,6 +275,13 @@ export function DrawingViewer({
                   onPinClick?.(pin);
                 }}
               >
+                {referencePoints ? (
+                  <g className="stroke-danger">
+                    <path d="M-10 0H-3M3 0H10M0 -10V-3M0 3V10" strokeWidth="1.5" fill="none" />
+                    <circle r="1" strokeWidth="1" />
+                    <text x="7" y="-7" fontSize="13" fontWeight="700" className="fill-danger stroke-none">{pin.name}</text>
+                  </g>
+                ) : (<>
                 {pin.captureCount > 0 ? (
                   <circle r="9" className="fill-signal stroke-signal-hover" strokeWidth="2" />
                 ) : (
@@ -299,6 +312,7 @@ export function DrawingViewer({
                     strokeWidth="1.5"
                   />
                 )}
+                </>)}
               </g>
             ))}
           </svg>

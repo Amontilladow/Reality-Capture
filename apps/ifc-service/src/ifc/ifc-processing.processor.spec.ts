@@ -169,7 +169,8 @@ describe('IfcProcessingProcessor.handle', () => {
     expect(input.status).toBe('PARTIAL');
     expect(input.elementsSkipped).toBe(1);
     expect(input.elementsProcessed).toBe(2);
-    expect(input.warnings).toContain('Skipped IFCWALL w2: no geometry');
+    expect(input.warnings).toContainEqual(expect.stringContaining('Not imported: IFCWALL with GlobalId w2'));
+    expect(input.warnings.join(' ')).not.toContain('no geometry');
     expect(t.repo.saveReport.mock.calls[0][4]).toBe('PARTIAL');
     expect(t.repo.finalize.mock.calls[0][2].elementsSkipped).toBe(1);
   });
@@ -190,7 +191,8 @@ describe('IfcProcessingProcessor.handle', () => {
     const finalized = t.repo.finalize.mock.calls[0][2];
     expect(finalized.status).toBe('ready');
     expect(finalized.fragmentsStorageKey).toBeUndefined();
-    expect(finalized.warnings).toContain('Fragments generation/upload failed: wasm missing');
+    expect(finalized.warnings).toContainEqual(expect.stringContaining('Elements and properties were imported'));
+    expect(finalized.warnings.join(' ')).not.toContain('wasm');
     expect(t.buildSpy.mock.calls[0][0].fragmentsGenerated).toBe(false);
     expect(t.buildSpy.mock.calls[0][0].status).toBe('SUCCESS');
   });

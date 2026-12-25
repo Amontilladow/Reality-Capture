@@ -45,9 +45,10 @@ export class JobMetrics {
     }));
   }
 
-  recordSkippedElement(guid: string, ifcType: string, reason: string) {
+  // `warning` is what the user reads; `reason` is the raw error, for the log only.
+  recordSkippedElement(guid: string, ifcType: string, reason: string, warning: string) {
     this.elementsSkipped++;
-    this.warnings.push(`Skipped ${ifcType} ${guid}: ${reason}`);
+    this.warnings.push(warning);
     this.logger.warn(JSON.stringify({ event: 'element_skipped', modelId: this.modelId, guid, ifcType, reason }));
   }
 

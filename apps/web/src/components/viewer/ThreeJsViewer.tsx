@@ -8,6 +8,8 @@ interface ScreenHotspot extends Hotspot {
   visible: boolean;
 }
 
+const LOAD_TIMEOUT_MS = 60_000;
+
 export function ThreeJsViewer({
   imageUrl,
   hotspots,
@@ -15,6 +17,7 @@ export function ThreeJsViewer({
   initialYaw,
   view,
   onViewChange,
+  onRetry,
 }: {
   imageUrl: string;
   hotspots: Hotspot[];
@@ -28,10 +31,14 @@ export function ThreeJsViewer({
   view?: { lon: number; lat: number };
   /** Called for changes the user makes by dragging or zooming. */
   onViewChange?: (view: { lon: number; lat: number; fov: number }) => void;
+  /** Called on retry, so the caller can fetch a fresh link (signed links expire). */
+  onRetry?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [screenHotspots, setScreenHotspots] = useState<ScreenHotspot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Mutable interaction state kept outside React render cycle for performance.
   const state = useRef({ lon: 0, lat: 0, onPointerDownLon: 0, onPointerDownLat: 0, onPointerDownX: 0, onPointerDownY: 0, isDown: false });
@@ -75,14 +82,32 @@ export function ThreeJsViewer({
     const mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);
 
+    // Callbacks of an earlier photo must never touch this one.
+    let stale = false;
+    setLoading(true);
+    setFailed(false);
+    const fail = () => {
+      if (stale) return;
+      setLoading(false);
+      setFailed(true);
+    };
+    // A request that never answers would otherwise show "Loading" for ever.
+    const timeout = window.setTimeout(fail, LOAD_TIMEOUT_MS);
+
     const loader = new THREE.TextureLoader();
     loader.load(imageUrl, (texture) => {
+      if (stale) { texture.dispose(); return; }
+      window.clearTimeout(timeout);
+      setFailed(false);
       texture.colorSpace = THREE.SRGBColorSpace;
       // The dark placeholder colour would otherwise multiply the photo and render it almost black.
       material.color.set(0xffffff);
       material.map = texture;
       material.needsUpdate = true;
       setLoading(false);
+    }, undefined, () => {
+      window.clearTimeout(timeout);
+      fail();
     });
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -180,6 +205,8 @@ export function ThreeJsViewer({
     animate();
 
     return () => {
+      stale = true;
+      window.clearTimeout(timeout);
       cancelAnimationFrame(raf);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
@@ -194,13 +221,19 @@ export function ThreeJsViewer({
       container.removeChild(renderer.domElement);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageUrl]);
+  }, [imageUrl, attempt]);
 
   return (
     <div className="relative w-full h-full bg-base-900 overflow-hidden select-none" ref={containerRef}>
       {loading && (
         <div className="absolute inset-0 flex items-center justify-center text-ink-500 text-sm">
           Loading panorama…
+        </div>
+      )}
+      {failed && (
+        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm">
+          <p className="text-danger">The panorama could not be loaded. Check the connection and try again, or choose another camera location.</p>
+          <button type="button" className="btn-secondary !py-2" onClick={() => { onRetry?.(); setAttempt((n) => n + 1); }}>Retry</button>
         </div>
       )}
 

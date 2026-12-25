@@ -140,6 +140,7 @@ export default function RealityPage() {
   const [draft, setDraft] = useState<DraftPoint[]>([]);
   const [range, setRange] = useState<{ min: number; max: number } | null>(null);
   const [floors, setFloors] = useState<FloorLevel[]>([]);
+  const [snap, setSnap] = useState(true);
 
   const groupsPresent = useMemo(() => GROUPS.filter((g) => (elements.data ?? []).some((e) => e.ifcType && disciplineOf(e.ifcType) === g)), [elements.data]);
   useEffect(() => {
@@ -192,7 +193,7 @@ export default function RealityPage() {
   const markers = useMemo<BimMarker[]>(() => [
     ...stations.filter((s) => !(linked && s.id === stationId)).map((s) => ({ id: s.id, label: s.label, ...s.position, tone: 'station' as const })),
     ...measure.map((p, i) => ({ id: `measure-${i}`, label: `Measure point ${i + 1}`, ...p, tone: 'point' as const })),
-    ...draft.flatMap((p, i) => (p.model ? [{ id: `draft-${i}`, label: `Registration point ${i + 1}`, ...p.model, tone: 'point' as const }] : [])),
+    ...draft.flatMap((p, i) => (p.model ? [{ id: `draft-${i}`, label: `Registration point ${i + 1}`, ...p.model, tone: 'point' as const, text: String(i + 1) }] : [])),
   ], [stations, measure, draft, linked, stationId]);
 
   const distance = measure.length === 2 ? Math.hypot(measure[1].x - measure[0].x, measure[1].y - measure[0].y, measure[1].z - measure[0].z) : null;
@@ -303,6 +304,7 @@ export default function RealityPage() {
                       void bim.current?.getStoreyFloors?.().then(setFloors).catch(() => setFloors([]));
                     }}
                     showEdges
+                    snapCorners={registering && snap}
                     onPick={onPick} markers={markers} onLook={onModelLook}
                     onMarkerClick={(id) => { if (stations.some((s) => s.id === id)) { setLinked(true); setParam('location', id); } }} />
                 ) : (
@@ -313,7 +315,7 @@ export default function RealityPage() {
 
             <section aria-label={registering ? 'Floor plan registration' : 'Site reality'} className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
               {registering ? (
-                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
+                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} snap={snap} onSnapChange={setSnap} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
               ) : !capture || !captureUrl ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-ink-500">
                   {stationCaptures.isLoading && stationId ? 'Loading captures…' : stationCaptures.isError ? (
@@ -333,7 +335,7 @@ export default function RealityPage() {
                   </div>
                   <div className="flex-1 min-h-0 bg-base-950 flex items-center justify-center">
                     {is360 ? (
-                      <ThreeJsViewer key={capture.id} imageUrl={captureUrl} hotspots={[]} view={panoView} onViewChange={onPanoChange} />
+                      <ThreeJsViewer key={capture.id} imageUrl={captureUrl} hotspots={[]} view={panoView} onViewChange={onPanoChange} onRetry={() => void stationCaptures.refetch()} />
                     ) : capture.captureType === 'video' ? (
                       <video key={capture.id} src={captureUrl} controls preload="metadata" className="max-w-full max-h-full" />
                     ) : (

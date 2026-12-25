@@ -1,4 +1,4 @@
-import { classifyIfcError, ifcUserMessage } from './ifc-user-error';
+import { classifyIfcError, ifcUserMessage, skippedElementWarning, noViewWarning } from './ifc-user-error';
 
 const step = Buffer.from('ISO-10303-21;\nHEADER;');
 
@@ -18,5 +18,21 @@ describe('IFC import error messages', () => {
     [new Error('something else'), 'finalizing', step, 'unknown'],
   ])('keeps the reason (%#)', (error, stage, source, kind) => {
     expect(classifyIfcError(error, stage, source)).toBe(kind);
+  });
+});
+
+describe('import warnings', () => {
+  it('says which element is missing without the technical text', () => {
+    const text = skippedElementWarning('IFCWALL', '2abc', new TypeError('v[7]?.map is not a function'));
+    expect(text).toContain('IFCWALL with GlobalId 2abc');
+    expect(text).not.toContain('map');
+  });
+
+  it('tells a failed 3D view from a storage fault, and says what was imported', () => {
+    expect(noViewWarning(new Error('boom'), 'generating_fragments')).toContain('could not be built from the model geometry');
+    const stored = noViewWarning(new Error('NoSuchBucket'), 'uploading_fragments');
+    expect(stored).toContain('could not be saved to storage');
+    expect(stored).toContain('Elements and properties were imported');
+    expect(stored).not.toContain('NoSuchBucket');
   });
 });

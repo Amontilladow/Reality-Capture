@@ -5,7 +5,8 @@ import * as OBC from '@thatopen/components';
 // (OBC.FragmentsManager.getWorker() downloads this same file from unpkg.com).
 import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
 import { median, storeyElements, type FloorLevel } from '../../lib/floorDatum';
-import { ModelEdges, floorGrid } from '../../lib/modelEdges';
+import { ModelEdges, edgesOf, floorGrid } from '../../lib/modelEdges';
+import { snapToCorner } from '../../lib/registrationAids';
 
 function viewerErrorMessage(err: unknown): string {
   const status = /HTTP (\d{3})/.exec(err instanceof Error ? err.message : '')?.[1];
@@ -63,12 +64,16 @@ export interface BimViewerHandle {
 // A clicked model point. baseY is the underside of the element that was hit, used to find its floor.
 export interface PickedPoint extends CameraVector {
   baseY?: number;
+  /** True when the point was moved onto a corner of the clicked element; 'crowded' when corners were too close to choose. */
+  snapped?: boolean | 'crowded';
 }
 
 export interface BimMarker extends CameraVector {
   id: string;
   label: string;
   tone?: 'station' | 'active' | 'point';
+  // Short text drawn in the marker, e.g. the registration point number.
+  text?: string;
 }
 
 interface BimViewerProps {
@@ -88,6 +93,8 @@ interface BimViewerProps {
   onLook?: (headingDeg: number, pitchDeg: number) => void;
   // Draw element outlines, so walls and corners can be told apart from inside the model.
   showEdges?: boolean;
+  // Move picked points onto a corner of the clicked element when the cursor is within a few pixels of one.
+  snapCorners?: boolean;
 }
 
 // Core BIM model viewer. Loads a pre-generated Fragments file (never parses
@@ -100,7 +107,7 @@ interface BimViewerProps {
 // enhancements on top of this foundation; not implemented here, and not
 // silently stubbed either. See MASTER_BACKLOG.md for status.
 export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function BimViewer(
-  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges },
+  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges, snapCorners },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -115,8 +122,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const hiddenRef = useRef<OBC.ModelIdMap>({});
   const edgesRef = useRef<ModelEdges | null>(null);
   // Latest callbacks and markers for listeners registered once per model.
-  const live = useRef({ onSelect, onPick, onLook, markers });
-  live.current = { onSelect, onPick, onLook, markers };
+  const live = useRef({ onSelect, onPick, onLook, markers, snapCorners });
+  live.current = { onSelect, onPick, onLook, markers, snapCorners };
   const stationViewRef = useRef(false);
   const markerLayerRef = useRef<HTMLDivElement>(null);
 
@@ -394,8 +401,25 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       }
       if (live.current.onPick) {
         const picked: PickedPoint = { x: result.point.x, y: result.point.y, z: result.point.z };
-        const box = await fragments.list.get(result.fragments.modelId)?.getMergedBox?.([result.localId]);
+        const hitModel = fragments.list.get(result.fragments.modelId);
+        const box = await hitModel?.getMergedBox?.([result.localId]);
         if (box && !box.isEmpty()) picked.baseY = box.min.y;
+        if (live.current.snapCorners && hitModel) {
+          // The element's own geometry, so this works with or without outlines.
+          const [meshes] = await hitModel.getItemsGeometry([result.localId]);
+          const rect = world.renderer!.three.domElement.getBoundingClientRect();
+          const corner = snapToCorner(
+            edgesOf((meshes ?? []) as Parameters<typeof edgesOf>[0]),
+            picked,
+            { x: event.clientX - rect.left, y: event.clientY - rect.top },
+            (point) => {
+              const s = point.clone().project(world.camera.three);
+              return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height };
+            },
+          );
+          if (corner && corner !== 'crowded') Object.assign(picked, corner);
+          picked.snapped = corner === 'crowded' ? 'crowded' : Boolean(corner);
+        }
         live.current.onPick(picked);
       }
 
@@ -548,8 +572,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         {(markers ?? []).map((m) => (
           <button key={m.id} data-id={m.id} type="button" onClick={() => onMarkerClick?.(m.id)} title={m.label} aria-label={m.label} style={{ display: 'none' }}
             className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
-              m.tone === 'active' ? 'w-5 h-5 bg-signal border-ink-100' : m.tone === 'point' ? 'w-3 h-3 bg-warn border-base-950' : 'w-4 h-4 bg-blueprint border-base-950'
-            }`} />
+              m.tone === 'active' ? 'w-5 h-5 bg-signal border-ink-100' : m.tone === 'point' ? `bg-warn border-base-950 ${m.text ? 'w-5 h-5 text-xs font-bold leading-none text-base-950' : 'w-3 h-3'}` : 'w-4 h-4 bg-blueprint border-base-950'
+            }`}>{m.text}</button>
         ))}
       </div>
       {loading && !error && (

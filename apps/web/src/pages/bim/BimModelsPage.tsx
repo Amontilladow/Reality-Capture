@@ -18,6 +18,7 @@ import { getHierarchy } from '../../lib/api/projects.api';
 import { setModelContext } from '../../lib/api/reality.api';
 import { projectKeys } from '../../lib/query-keys';
 import { REALITY_EYEBROW } from '../../lib/reality';
+import { readableWarning } from '../../lib/importWarnings';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',
@@ -201,10 +202,22 @@ export default function BimModelsPage() {
                   </div>
                 )}
                 {model.status === 'failed' && (
-                  <p className="mt-2 text-xs text-danger">{model.processingError}</p>
+                  <p className="mt-2 text-xs text-danger"><span className="font-semibold">Import failed.</span> {model.processingError}</p>
                 )}
                 {model.status === 'ready' && (
                   <p className="mt-2 text-xs text-ink-500">{model.elementCount} elements</p>
+                )}
+                {model.status === 'ready' && Boolean(model.warnings?.length) && (
+                  <details className="mt-2 text-xs">
+                    <summary className="cursor-pointer text-warn">
+                      {model.elementsSkipped
+                        ? `Partially imported: ${model.elementsSkipped} element${model.elementsSkipped === 1 ? '' : 's'} missing`
+                        : `Imported with ${model.warnings!.length} warning${model.warnings!.length === 1 ? '' : 's'}`}
+                    </summary>
+                    <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-ink-300">
+                      {model.warnings!.map((w, i) => <li key={i} className="break-words">{readableWarning(w)}</li>)}
+                    </ul>
+                  </details>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-500">
                   <Listbox aria-label={`Building of ${model.name}`} className="field-input !py-2 !text-xs w-44" value={model.buildingId ?? ''}

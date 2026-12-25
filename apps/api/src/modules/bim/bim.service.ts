@@ -313,7 +313,7 @@ export class BimService {
       return { status: model.status, fragmentsUrl: null, processingError: model.processingError };
     }
     if (!model.fragmentsStorageKey) {
-      return { status: 'ready', fragmentsUrl: null, processingError: 'Fragments were not generated for this model — see the import report for warnings.' };
+      return { status: 'ready', fragmentsUrl: null, processingError: 'No 3D view was built for this model. See its warnings under BIM Models.' };
     }
     const fragmentsUrl = await this.storage.getReadUrl(model.fragmentsStorageKey as string, 3600);
     return { status: 'ready', fragmentsUrl, processingError: null };

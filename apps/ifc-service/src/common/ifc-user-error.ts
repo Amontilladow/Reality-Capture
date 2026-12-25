@@ -32,3 +32,29 @@ export function ifcUserMessage(error: unknown, stage: string, source?: Uint8Arra
 function looksLikeStep(bytes: Uint8Array): boolean {
   return Buffer.from(bytes.subarray(0, 256)).toString('latin1').includes('ISO-10303-21');
 }
+
+// ── Warnings: the import succeeded, but something is missing. ──
+
+const SKIP_REASONS: Record<IfcErrorKind, string> = {
+  not_ifc: 'its record could not be read',
+  invalid_data: 'its data is missing or invalid',
+  too_large: 'it is too large or complex to process',
+  storage: 'it could not be read from storage',
+  database: 'it could not be saved',
+  unknown: 'its data could not be read',
+};
+
+export function skippedElementWarning(ifcType: string, guid: string, error: unknown): string {
+  return `Not imported: ${ifcType} with GlobalId ${guid}, because ${SKIP_REASONS[classifyIfcError(error, 'extracting_properties')]}. Check this element in the authoring tool and export again.`;
+}
+
+export function noViewWarning(error: unknown, stage: string): string {
+  const reason = stage === 'uploading_fragments'
+    ? 'The 3D view was built but could not be saved to storage'
+    : classifyIfcError(error, stage) === 'too_large'
+      ? 'The model is too large or complex to build a 3D view'
+      : 'The 3D view could not be built from the model geometry';
+  return `${reason}. Elements and properties were imported, but this model cannot be opened in the viewer. Delete it and upload it again; if it fails again, check the geometry in the authoring tool.`;
+}
+
+export const NO_FINGERPRINT_WARNING = 'The source file fingerprint could not be recorded. No model content is affected.';

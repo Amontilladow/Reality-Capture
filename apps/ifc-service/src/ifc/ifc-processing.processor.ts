@@ -15,7 +15,7 @@ import { IfcReportService } from './ifc-report.service';
 import { JobMetrics } from './job-metrics';
 import { digest, captureGenerationVersions, type GenerationVersions } from './provenance.util';
 import { errorMessage } from '../common/error-message';
-import { ifcUserMessage } from '../common/ifc-user-error';
+import { ifcUserMessage, noViewWarning, skippedElementWarning, NO_FINGERPRINT_WARNING } from '../common/ifc-user-error';
 
 // Elements are extracted and written in fixed-size batches so memory use
 // stays bounded by batch size, not total element count; see
@@ -91,7 +91,7 @@ export class IfcProcessingProcessor {
         sourceSizeBytes = sourceDigest.sizeBytes;
         versions = captureGenerationVersions();
       } catch (error) {
-        metrics.warnings.push(`Provenance capture (source hash/versions) failed: ${errorMessage(error)}`);
+        metrics.warnings.push(NO_FINGERPRINT_WARNING);
         this.logger.warn(`Model ${modelId} — provenance capture failed, continuing without it: ${errorMessage(error)}`);
       }
       metrics.endStage('downloading');
@@ -166,7 +166,7 @@ export class IfcProcessingProcessor {
                 batchMaterials.push(...extracted.materials);
                 batchElementMaterials.push(...extracted.elementMaterials);
               } catch (error) {
-                metrics.recordSkippedElement(skeleton.guid, skeleton.ifcType, errorMessage(error));
+                metrics.recordSkippedElement(skeleton.guid, skeleton.ifcType, errorMessage(error), skippedElementWarning(skeleton.ifcType, skeleton.guid, error));
               }
             }
 
@@ -244,8 +244,8 @@ export class IfcProcessingProcessor {
           // a failure here is recorded as a warning, not a job failure,
           // since the model's hierarchy/properties/quantities are already
           // safely persisted by this point.
-          metrics.warnings.push(`Fragments generation/upload failed: ${errorMessage(error)}`);
-          this.logger.warn(`Model ${modelId} — Fragments step failed, continuing without it: ${errorMessage(error)}`);
+          metrics.warnings.push(noViewWarning(error, currentStage));
+          this.logger.warn(`Model ${modelId} — Fragments step failed at ${currentStage}, continuing without it: ${errorMessage(error)}`, error instanceof Error ? error.stack : undefined);
         }
       }
 
