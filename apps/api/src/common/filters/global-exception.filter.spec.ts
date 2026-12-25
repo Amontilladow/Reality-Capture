@@ -59,4 +59,32 @@ describe('GlobalExceptionFilter', () => {
     expect(status).toBe(500);
     expect(body.error).toMatchObject({ code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' });
   });
+
+  // 25 Dec 2026: a delete Postgres refused (a record still in use, or a rule
+  // it would break) answered 500 "An unexpected error occurred.".
+  function pgError(code: string, extra: Record<string, unknown>) {
+    return Object.assign(new Error('raw postgres text'), { name: 'PostgresError', code, ...extra });
+  }
+
+  it('turns a foreign-key refusal on delete into a plain 409 naming what still uses it', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { status, body } = run(pgError('23503', { table_name: 'qaqc_records', detail: 'Key (id)=(x) is still referenced from table "qaqc_records".' }));
+    expect(status).toBe(409);
+    expect(body.error).toMatchObject({ code: 'IN_USE', message: "This can't be deleted because other records still use it (qaqc records). Remove or move those first." });
+  });
+
+  it('turns a check-constraint refusal into a plain 409 and never shows the raw text', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { status, body } = run(pgError('23514', { table_name: 'locations' }));
+    expect(status).toBe(409);
+    expect(body.error.message).toBe('This change was refused because it would leave a location record incomplete. Nothing was changed.');
+    expect(JSON.stringify(body)).not.toContain('raw postgres text');
+  });
+
+  it('keeps every other database error a generic 500', () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { status, body } = run(pgError('42P01', {}));
+    expect(status).toBe(500);
+    expect(body.error.message).toBe('An unexpected error occurred.');
+  });
 });

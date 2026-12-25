@@ -11,6 +11,7 @@ import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import type { DrawingVersionRow } from './drawing-version-row';
+import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure } from './release-pins';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -154,16 +155,19 @@ export class DrawingsService {
   }
 
   // capture_drawing_links.drawing_id -> drawings(id) ON DELETE CASCADE
-  // (migration 001) removes every capture-pin link on this drawing;
-  // locations.drawing_id -> drawings(id) ON DELETE SET NULL (migration 005)
-  // leaves any pin placed on it intact but unplaced, rather than destroying
-  // the issue/snag/QAQC record it may still carry. Only the drawing's own
-  // S3 objects (storage_key/thumbnail_key) need separate cleanup.
+  // (migration 001) removes every capture-pin link on this drawing.
+  // locations.drawing_id -> drawings(id) is ON DELETE SET NULL (migration
+  // 005), but a pin must keep a place, so releasePinsLosingTheirPlace() first
+  // moves each pin to the drawing's level, or removes a pin with nowhere left
+  // to be (its issues/snags survive unplaced), or refuses with a clear 409 if
+  // a QA/QC record is pinned there. Only the drawing's own S3 objects
+  // (storage_key/thumbnail_key) need separate cleanup.
   async delete(companyId: string, projectId: string, drawingId: string): Promise<void> {
     const result = await this.db.withTenant(companyId, async (sql) => {
       const [drawing] = await sql<{ storageKey: string; thumbnailKey: string | null }[]>`
         SELECT storage_key, thumbnail_key FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
+      if (drawing) await releasePinsLosingTheirPlace(sql, companyId, { kind: 'drawing', drawingId }, 'floor plan');
       const deleteResult = await sql`
         DELETE FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
@@ -176,18 +180,18 @@ export class DrawingsService {
     await this.riskSync.remove(companyId, 'drawing', drawingId);
   }
 
-  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {
+  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number; failures: BulkDeleteFailure[] }> {
     let deleted = 0;
-    let failed = 0;
+    const failures: BulkDeleteFailure[] = [];
     for (const id of drawingIds) {
       try {
         await this.delete(companyId, projectId, id);
         deleted++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(bulkDeleteFailure(id, err, this.logger));
       }
     }
-    return { deleted, failed };
+    return { deleted, failed: failures.length, failures };
   }
 
   // Deletes a pin (a `locations` row created as a drawing marker) scoped to

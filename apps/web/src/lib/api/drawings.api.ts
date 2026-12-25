@@ -95,7 +95,7 @@ export function deleteDrawing(projectId: string, drawingId: string) {
 }
 
 export function bulkDeleteDrawings(projectId: string, drawingIds: string[]) {
-  return apiPost<{ deleted: number; failed: number }>(`/projects/${projectId}/drawings/bulk-delete`, { ids: drawingIds });
+  return apiPost<{ deleted: number; failed: number; failures?: { id: string; reason: string }[] }>(`/projects/${projectId}/drawings/bulk-delete`, { ids: drawingIds });
 }
 
 export function deletePin(projectId: string, drawingId: string, locationId: string) {

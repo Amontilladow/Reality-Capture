@@ -10,6 +10,7 @@ import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME } from '@en
 import { validateEditSet } from './bim-edits.validation';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure } from '../drawings/release-pins';
 
 // apps/ifc-service's processor assumes IFC SPF syntax unconditionally;
 // there is no NWD/RVT parsing path, so those are not accepted for upload
@@ -97,6 +98,9 @@ export class BimService {
       const [model] = await sql<{ storageKey: string | null }[]>`
         SELECT storage_key FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
+      // Pins raised from a 3D element only have that element as their place;
+      // the cascade below would leave them placeless (see release-pins.ts).
+      if (model) await releasePinsLosingTheirPlace(sql, companyId, { kind: 'model', modelId }, 'model');
       const deleteResult = await sql`
         DELETE FROM bim_models WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
@@ -109,18 +113,18 @@ export class BimService {
     }
   }
 
-  async bulkDeleteModels(companyId: string, projectId: string, modelIds: string[]): Promise<{ deleted: number; failed: number }> {
+  async bulkDeleteModels(companyId: string, projectId: string, modelIds: string[]): Promise<{ deleted: number; failed: number; failures: BulkDeleteFailure[] }> {
     let deleted = 0;
-    let failed = 0;
+    const failures: BulkDeleteFailure[] = [];
     for (const id of modelIds) {
       try {
         await this.deleteModel(companyId, projectId, id);
         deleted++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(bulkDeleteFailure(id, err, this.logger));
       }
     }
-    return { deleted, failed };
+    return { deleted, failed: failures.length, failures };
   }
 
 
