@@ -173,6 +173,10 @@ describe('CapturesPage', () => {
     renderPage();
     expect(await screen.findByText('No floor plans on the camera map yet.')).toBeInTheDocument();
     expect(screen.queryByTestId('viewer')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Add existing floor plan')).toBeInTheDocument();
+    expect(screen.getByText('1 project floor plan is not on the camera map yet.')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText('Add existing floor plan'));
+    await user.click(await screen.findByRole('option', { name: 'Plan uploaded for an issue' }));
+    await waitFor(() => expect(drawingsApi.setCameraMap).toHaveBeenCalledWith('p1', 'issue-plan', true));
   });
 });

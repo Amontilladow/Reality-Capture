@@ -1,6 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import * as OBC from '@thatopen/components';
+// Bundled with the app so loading a model never depends on a third-party CDN
+// (OBC.FragmentsManager.getWorker() downloads this same file from unpkg.com).
+import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
 
 export interface CameraVector {
   x: number;
@@ -415,7 +418,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
 
     async function loadModel() {
       try {
-        await fragments.init(await OBC.FragmentsManager.getWorker());
+        await fragments.init(fragmentsWorkerUrl);
         world.camera.controls.addEventListener('update', onCameraControlsUpdate);
 
         const response = await fetch(fragmentsUrl);

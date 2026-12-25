@@ -200,6 +200,11 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
             {otherDrawings.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
           </SelectField>
         )}
+        {otherDrawings.length > 0 && (
+          <p className="text-xs text-ink-500">
+            {otherDrawings.length === 1 ? '1 project floor plan is' : `${otherDrawings.length} project floor plans are`} not on the camera map yet.
+          </p>
+        )}
         {addToMapMutation.isError && <p className="field-error">{apiErrorMessage(addToMapMutation.error)}</p>}
       </div>
 

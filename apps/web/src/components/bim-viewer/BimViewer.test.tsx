@@ -43,7 +43,7 @@ const h = vi.hoisted(() => {
 
 vi.mock('@thatopen/components', () => {
   class Worlds { create() { return {}; } }
-  class FragmentsManager { static getWorker = vi.fn(async () => 'worker-url'); }
+  class FragmentsManager {}
   class SimpleScene { three: any = { background: 'x', add: vi.fn() }; setup = vi.fn(); }
   class SimpleRenderer { three = { render: h.state.render, domElement: { toDataURL: h.state.toDataURL } }; }
   class OrthoPerspectiveCamera { controls = h.state.controls; three = h.state.camera3; }
@@ -79,7 +79,8 @@ describe('BimViewer', () => {
   it('loads the fragments file, fits the camera and sizes zoom limits to the model', async () => {
     const { onModelReady } = await renderLoaded();
     expect(fetchMock).toHaveBeenCalledWith('https://x/model.frag');
-    expect(h.state.fragments.init).toHaveBeenCalledWith('worker-url');
+    expect(h.state.fragments.init).toHaveBeenCalledWith(expect.stringContaining('worker'));
+    expect(h.state.fragments.init).not.toHaveBeenCalledWith(expect.stringContaining('unpkg'));
     expect(h.state.fragments.core.load).toHaveBeenCalledWith(expect.any(ArrayBuffer), { modelId: 'main' });
     expect(h.state.controls.dollyToCursor).toBe(false);
     expect(h.state.controls.infinityDolly).toBe(false);
