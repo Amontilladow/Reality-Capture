@@ -100,8 +100,13 @@ def ensure_datasets(dbid):
         for r in api("GET", f"dataset/?q={q}")["result"]:
             if r["schema"] == "bi": did = r["id"]
         if not did: did = api("POST", "dataset/", json={"database": dbid, "schema": "bi", "table_name": name})["id"]
-        api("PUT", f"dataset/{did}?override_columns=true", json={"cache_timeout": int(os.environ.get("CACHE_SECONDS", "300")),
-            "metrics": [{"metric_name": k, "expression": v, "verbose_name": k.replace("_", " ").capitalize()} for k, v in metrics.items()]})
+        have = {m["metric_name"]: m["id"] for m in api("GET", f"dataset/{did}")["result"]["metrics"]}  # re-runs update metrics in place
+        ml = []
+        for k, v in metrics.items():
+            m = {"metric_name": k, "expression": v, "verbose_name": k.replace("_", " ").capitalize()}
+            if k in have: m["id"] = have[k]
+            ml.append(m)
+        api("PUT", f"dataset/{did}?override_columns=true", json={"cache_timeout": int(os.environ.get("CACHE_SECONDS", "300")), "metrics": ml})
         DS[name] = did
     print("datasets", DS)
 
