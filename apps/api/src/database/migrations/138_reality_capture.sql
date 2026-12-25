@@ -21,6 +21,15 @@ DO $$ BEGIN
   ALTER TABLE captures ADD CONSTRAINT captures_origin_check CHECK (origin IN ('site', 'issue_evidence', 'qaqc_evidence'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+-- Row-level security is forced even for the table owner (migration 052), so without this the two data
+-- backfills below would silently match no rows. Lifted for this transaction only (same approach as 090) and
+-- restored before COMMIT; a failure rolls the whole transaction back, including this.
+ALTER TABLE captures       NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE drawings       NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE locations      NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE issue_captures NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE qaqc_captures  NO FORCE ROW LEVEL SECURITY;
+
 -- Existing evidence photos: titled "Evidence: ..." by the issue and QA/QC forms AND still linked to such a record.
 UPDATE captures c SET origin = 'issue_evidence'
  WHERE c.origin = 'site' AND c.title LIKE 'Evidence: %'
@@ -34,6 +43,12 @@ ALTER TABLE drawings ADD COLUMN IF NOT EXISTS camera_map BOOLEAN NOT NULL DEFAUL
 UPDATE drawings d SET camera_map = true
  WHERE NOT d.camera_map
    AND EXISTS (SELECT 1 FROM locations l WHERE l.drawing_id = d.id AND l.pin_purpose = 'camera_location');
+
+ALTER TABLE captures       FORCE ROW LEVEL SECURITY;
+ALTER TABLE drawings       FORCE ROW LEVEL SECURITY;
+ALTER TABLE locations      FORCE ROW LEVEL SECURITY;
+ALTER TABLE issue_captures FORCE ROW LEVEL SECURITY;
+ALTER TABLE qaqc_captures  FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE bim_models ADD COLUMN IF NOT EXISTS building_id UUID REFERENCES buildings(id) ON DELETE SET NULL;
 ALTER TABLE bim_models ADD COLUMN IF NOT EXISTS level_id    UUID REFERENCES levels(id) ON DELETE SET NULL;
