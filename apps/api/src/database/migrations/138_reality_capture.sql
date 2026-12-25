@@ -1,5 +1,7 @@
 BEGIN;
 
+SET LOCAL lock_timeout = '5s';
+
 -- ══════════════════════════════════════════════════════════════════════════
 -- Migration 138: Reality Capture as its own module.
 --
