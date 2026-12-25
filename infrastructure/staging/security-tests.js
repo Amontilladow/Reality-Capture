@@ -70,7 +70,8 @@ async function run() {
   const priv = await attempt(r, `select count(*)::int n from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','v','m','p','f') and n.nspname not in ('information_schema','pg_catalog','pg_toast') and n.nspname<>'bi' and (has_table_privilege(c.oid,'SELECT') or has_table_privilege(c.oid,'INSERT') or has_table_privilege(c.oid,'UPDATE') or has_table_privilege(c.oid,'DELETE') or has_table_privilege(c.oid,'TRUNCATE'))`);
   rec('B3', 'reader holds no privilege on any relation outside bi', '0', fmt(priv), priv.ok && priv.rows[0].n === 0);
   const bip = await attempt(r, `select count(*) filter (where has_table_privilege(c.oid,'SELECT'))::int sel, count(*) filter (where has_table_privilege(c.oid,'INSERT') or has_table_privilege(c.oid,'UPDATE') or has_table_privilege(c.oid,'DELETE') or has_table_privilege(c.oid,'TRUNCATE') or has_table_privilege(c.oid,'REFERENCES') or has_table_privilege(c.oid,'TRIGGER'))::int other from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='bi' and c.relkind='v'`);
-  rec('B4', 'on bi views the reader holds SELECT only', 'select=3 other=0', fmt(bip), bip.ok && bip.rows[0].sel === 3 && bip.rows[0].other === 0);
+  const expViews = parseInt(process.env.BI_EXPECTED_VIEWS || '3', 10); // Phase 2: 3 approved views; Phase 3 sets 5 (adds bi.projects, bi.data_freshness)
+  rec('B4', 'on bi views the reader holds SELECT only', `select=${expViews} other=0`, fmt(bip), bip.ok && bip.rows[0].sel === expViews && bip.rows[0].other === 0);
 
   // ── C. No DML (also after switching off read-only mode) ──
   const dml = [

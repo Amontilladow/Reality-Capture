@@ -54,8 +54,12 @@ if (process.env.BI_READER_PASSWORD.length < 24) fail('BI_READER_PASSWORD is too 
   await sql2.end();
 
   console.log('\n== STEP 4: security tests (as bi_reader) ==');
+  process.env.BI_EXPECTED_VIEWS = '5'; // Phase 3: five approved views (Phase 2 had three)
   const { run } = require('./security-tests');
   const res = await run();
   if (res.failed) fail(`${res.failed} security test(s) failed`);
+  console.log('\n== STEP 5: Phase 3 security tests ==');
+  const p3 = await require('./security-tests-phase3').run();
+  if (p3.failed) fail(`${p3.failed} Phase 3 security test(s) failed`);
   console.log('\nSTAGING RUN COMPLETE');
 })().catch((e) => fail(e.message));
