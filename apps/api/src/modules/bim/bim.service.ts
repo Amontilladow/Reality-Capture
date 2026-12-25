@@ -460,7 +460,7 @@ export class BimService {
   async getElementStatusMap(companyId: string, projectId: string, modelId: string) {
     await this.getModel(companyId, projectId, modelId);
     return this.db.withTenant(companyId, sql => sql`
-      SELECT ifc_guid, construction_status, completion_pct
+      SELECT ifc_guid, ifc_type, construction_status, completion_pct
       FROM bim_elements WHERE model_id = ${modelId} AND company_id = ${companyId}
     `);
   }
@@ -550,6 +550,32 @@ export class BimService {
       WHERE h.element_id = ${elementId} AND h.project_id = ${projectId} AND h.company_id = ${companyId}
       ORDER BY h.created_at DESC
     `);
+  }
+
+  // Building and floor of a model. Both must belong to this project, and a floor to its building.
+  async setModelContext(companyId: string, projectId: string, modelId: string, dto: { buildingId?: string | null; levelId?: string | null }) {
+    let buildingId = dto.buildingId ?? null;
+    const levelId = dto.levelId ?? null;
+    if (levelId) {
+      const [level] = await this.db.withTenant(companyId, sql => sql`
+        SELECT lvl.building_id FROM levels lvl JOIN buildings b ON b.id = lvl.building_id
+        WHERE lvl.id = ${levelId} AND b.project_id = ${projectId} AND b.company_id = ${companyId}
+      `);
+      if (!level || (buildingId && level.buildingId !== buildingId)) throw new NotFoundException('Floor not found in this building.');
+      buildingId = level.buildingId as string;
+    } else if (buildingId) {
+      const [building] = await this.db.withTenant(companyId, sql => sql`
+        SELECT 1 FROM buildings WHERE id = ${buildingId} AND project_id = ${projectId} AND company_id = ${companyId}
+      `);
+      if (!building) throw new NotFoundException('Building not found.');
+    }
+    const [model] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET building_id = ${buildingId}, level_id = ${levelId}, updated_at = NOW()
+      WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
+      RETURNING *
+    `);
+    if (!model) throw new NotFoundException('BIM model not found.');
+    return model;
   }
 
   // Ownership check for routes that do not otherwise read the element row.

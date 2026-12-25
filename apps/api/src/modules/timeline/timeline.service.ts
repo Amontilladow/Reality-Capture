@@ -64,6 +64,7 @@ export class TimelineService {
         AND c.project_id = ${projectId}
         AND c.company_id = ${companyId}
         AND c.status = 'ready'
+        AND c.origin = 'site'
       ORDER BY c.captured_at ASC
     `);
 

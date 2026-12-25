@@ -2,6 +2,8 @@ import type { ProjectPhase } from './project.types';
 
 export type CaptureType = 'photo_360' | 'photo_standard' | 'video';
 export type CaptureStatus = 'uploading' | 'processing' | 'ready' | 'failed';
+/** 'site' is the Reality Capture library. Evidence photos belong to their issue or QA/QC record until added to it. */
+export type CaptureOrigin = 'site' | 'issue_evidence' | 'qaqc_evidence';
 
 export interface Capture {
   id: string;
@@ -9,6 +11,10 @@ export interface Capture {
   projectId: string;
   locationId?: string;
   capturedBy: string;
+  origin?: CaptureOrigin;
+  buildingId?: string;
+  levelId?: string;
+  capturedByName?: string;
   captureType: CaptureType;
   phase?: ProjectPhase;
   title?: string;
@@ -81,6 +87,23 @@ export interface Hotspot {
 
 // Upload flow: client requests a presigned URL, uploads directly to S3,
 // then calls the register endpoint to create the capture record
+/** A place a capture can be assigned to: a room on a level, or a camera pin on a floor plan. */
+export interface CameraLocation {
+  id: string;
+  name: string | null;
+  buildingId: string | null;
+  buildingName: string | null;
+  levelId: string | null;
+  levelName: string | null;
+  drawingId: string | null;
+  drawingTitle: string | null;
+  pageNumber: number | null;
+  posXNorm: number | null;
+  posYNorm: number | null;
+  elementId: string | null;
+  captureCount: number;
+}
+
 export interface UploadUrlRequest {
   filename: string;
   mimeType: string;
@@ -110,6 +133,7 @@ export interface RegisterCaptureDto {
   gpsLng?: number;
   gpsAccuracyM?: number;
   compassHeadingDeg?: number;
+  origin?: CaptureOrigin;
 }
 
 // Mobile offline-queue batch sync (POST /captures/sync?projectId=...);

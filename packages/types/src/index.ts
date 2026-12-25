@@ -8,6 +8,7 @@ export * from './user.types';
 export * from './org-permission.types';
 export * from './project.types';
 export * from './capture.types';
+export * from './registration';
 export * from './bim.types';
 export * from './ifc-processing.types';
 export * from './issue.types';

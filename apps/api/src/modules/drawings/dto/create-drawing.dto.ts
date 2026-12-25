@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsNumber } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsNumber, IsBoolean } from 'class-validator';
 
 export class CreateDrawingDto {
   @IsString()  title: string;
@@ -12,4 +12,6 @@ export class CreateDrawingDto {
   @IsOptional() @IsNumber() heightPx?: number;
   @IsOptional() @IsNumber() scaleRatio?: number;
   @IsOptional() @IsNumber() scalePxPerM?: number;
+  // Added from Reality Capture's camera map, so it is listed there.
+  @IsOptional() @IsBoolean() cameraMap?: boolean;
 }
