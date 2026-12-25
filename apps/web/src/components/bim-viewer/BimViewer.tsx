@@ -4,6 +4,14 @@ import * as OBC from '@thatopen/components';
 // Bundled with the app so loading a model never depends on a third-party CDN
 // (OBC.FragmentsManager.getWorker() downloads this same file from unpkg.com).
 import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
+import { median, storeyElements, type FloorLevel } from '../../lib/floorDatum';
+import { ModelEdges, floorGrid } from '../../lib/modelEdges';
+
+function viewerErrorMessage(err: unknown): string {
+  const status = /HTTP (\d{3})/.exec(err instanceof Error ? err.message : '')?.[1];
+  if (status) return `The 3D model could not be downloaded (HTTP ${status}). Refresh the page to try again.`;
+  return 'The 3D model could not be opened. Refresh the page; if it fails again, re-import the IFC file.';
+}
 
 export interface CameraVector {
   x: number;
@@ -48,6 +56,13 @@ export interface BimViewerHandle {
   setSectionHeight: (y: number | null) => void;
   // Lowest and highest model height, for the section slider; null until loaded.
   getHeightRange: () => { min: number; max: number } | null;
+  // Floor height of each storey, from the undersides of its walls; empty if the model has no storeys.
+  getStoreyFloors: () => Promise<FloorLevel[]>;
+}
+
+// A clicked model point. baseY is the underside of the element that was hit, used to find its floor.
+export interface PickedPoint extends CameraVector {
+  baseY?: number;
 }
 
 export interface BimMarker extends CameraVector {
@@ -66,11 +81,13 @@ interface BimViewerProps {
   // silently overwritten by the load sequence's own positioning.
   onModelReady?: () => void;
   // The model point under each click that hits geometry.
-  onPick?: (point: CameraVector) => void;
+  onPick?: (point: PickedPoint) => void;
   markers?: BimMarker[];
   onMarkerClick?: (id: string) => void;
   // Direction changes the user makes by dragging while in station view.
   onLook?: (headingDeg: number, pitchDeg: number) => void;
+  // Draw element outlines, so walls and corners can be told apart from inside the model.
+  showEdges?: boolean;
 }
 
 // Core BIM model viewer. Loads a pre-generated Fragments file (never parses
@@ -83,7 +100,7 @@ interface BimViewerProps {
 // enhancements on top of this foundation; not implemented here, and not
 // silently stubbed either. See MASTER_BACKLOG.md for status.
 export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function BimViewer(
-  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook },
+  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -96,6 +113,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const statusOverlayGroupsRef = useRef<OBC.ModelIdMap[]>([]);
   const componentsRef = useRef<OBC.Components | null>(null);
   const hiddenRef = useRef<OBC.ModelIdMap>({});
+  const edgesRef = useRef<ModelEdges | null>(null);
   // Latest callbacks and markers for listeners registered once per model.
   const live = useRef({ onSelect, onPick, onLook, markers });
   live.current = { onSelect, onPick, onLook, markers };
@@ -192,6 +210,23 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       const box = fragmentsRef.current?.list.get(modelIdRef.current)?.box;
       return box && !box.isEmpty() ? { min: box.min.y, max: box.max.y } : null;
     },
+    getStoreyFloors: async () => {
+      const model = fragmentsRef.current?.list.get(modelIdRef.current);
+      if (!model) return [];
+      const floors: FloorLevel[] = [];
+      for (const storey of storeyElements(await model.getSpatialStructure())) {
+        const walls = storey.elements.filter((e) => /^IFC(WALL|COLUMN)/i.test(e.category));
+        const ids = (walls.length ? walls : storey.elements).map((e) => e.localId);
+        if (!ids.length) continue;
+        const boxes = await model.getBoxes(ids);
+        const bases = boxes.filter((b) => !b.isEmpty()).map((b) => b.min.y);
+        if (!bases.length) continue;
+        const [data] = await model.getItemsData([storey.localId]);
+        const name = (data?.Name as { value?: unknown } | undefined)?.value;
+        floors.push({ id: String(storey.localId), name: typeof name === 'string' && name ? name : `Storey ${floors.length + 1}`, y: median(bases) });
+      }
+      return floors.sort((a, b) => a.y - b.y);
+    },
     setSectionHeight: (y) => {
       const world = worldRef.current;
       if (!world?.renderer) return;
@@ -257,8 +292,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       const hider = components.get(OBC.Hider);
       if (Object.keys(hiddenRef.current).length > 0) await hider.set(true, hiddenRef.current);
       hiddenRef.current = {};
-      if (guids.length === 0) return;
-      const modelIdMap = await fragments.guidsToModelIdMap(guids);
+      const modelIdMap = guids.length ? await fragments.guidsToModelIdMap(guids) : {};
+      edgesRef.current?.setHidden(modelIdMap[modelIdRef.current] ?? new Set());
       if (Object.keys(modelIdMap).length === 0) return;
       await hider.set(false, modelIdMap);
       hiddenRef.current = modelIdMap;
@@ -357,7 +392,12 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         live.current.onSelect?.(null);
         return;
       }
-      live.current.onPick?.({ x: result.point.x, y: result.point.y, z: result.point.z });
+      if (live.current.onPick) {
+        const picked: PickedPoint = { x: result.point.x, y: result.point.y, z: result.point.z };
+        const box = await fragments.list.get(result.fragments.modelId)?.getMergedBox?.([result.localId]);
+        if (box && !box.isEmpty()) picked.baseY = box.min.y;
+        live.current.onPick(picked);
+      }
 
       const modelIdMap: OBC.ModelIdMap = { [result.fragments.modelId]: new Set([result.localId]) };
       await highlightModelIdMap(modelIdMap);
@@ -469,8 +509,17 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         }
         setLoading(false);
         onModelReady?.();
+        if (showEdges) {
+          if (!box.isEmpty()) world.scene.three.add(floorGrid(box));
+          const edges = new ModelEdges();
+          edgesRef.current = edges;
+          world.scene.three.add(edges.object);
+          // Outlines are an aid only: the model stays usable if they cannot be built.
+          edges.build(model, () => disposed).catch((err) => console.warn('Model outlines unavailable', err));
+        }
       } catch (err) {
-        if (!disposed) setError(err instanceof Error ? err.message : 'Failed to load model');
+        console.error('Model failed to load', err);
+        if (!disposed) setError(viewerErrorMessage(err));
         setLoading(false);
       }
     }
@@ -483,6 +532,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       cancelAnimationFrame(markerFrame);
       world.camera.controls.removeEventListener('control', onUserLook);
       world.camera.controls.removeEventListener('update', onCameraControlsUpdate);
+      edgesRef.current?.dispose();
+      edgesRef.current = null;
       components.dispose();
       componentsRef.current = null;
       hiddenRef.current = {};

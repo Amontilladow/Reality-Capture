@@ -18,7 +18,7 @@ export const getAlignment = (projectId: string, modelId: string) =>
   apiGet<RealityAlignment>(`${base(projectId)}/alignment`, { params: { modelId } });
 
 export const saveRegistration = (projectId: string, body: {
-  modelId: string; drawingId: string; pageNumber: number; pageAspect: number; cameraHeightM: number; points: RegistrationPoint[];
+  modelId: string; drawingId: string; pageNumber: number; pageAspect: number; cameraHeightM: number; points: RegistrationPoint[]; floorY?: number;
 }) => apiPut<PlanRegistration>(`${base(projectId)}/registrations`, body);
 
 export const deleteRegistration = (projectId: string, id: string) => apiDelete<MessageResponse>(`${base(projectId)}/registrations/${id}`);

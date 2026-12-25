@@ -229,11 +229,11 @@ describe('IfcProcessingProcessor.handle', () => {
   it('marks the model failed, saves a FAILED report and rethrows when parsing fails', async () => {
     const t = setup({ openFails: true });
     await expect(t.processor.handle(t.job)).rejects.toThrow('bad IFC header');
-    expect(t.repo.markFailed).toHaveBeenCalledWith('c1', 'm1', 'bad IFC header');
+    expect(t.repo.markFailed).toHaveBeenCalledWith('c1', 'm1', expect.stringContaining('could not be read as an IFC model'));
     expect(t.repo.finalize).not.toHaveBeenCalled();
     const input = t.buildSpy.mock.calls[0][0];
     expect(input.status).toBe('FAILED');
-    expect(input.errors).toEqual(['bad IFC header']);
+    expect(input.errors).toEqual([expect.stringContaining('could not be read as an IFC model')]);
     expect(input.fragmentsGenerated).toBe(false);
     expect(t.repo.saveReport.mock.calls[0][4]).toBe('FAILED');
     expect(t.parser.closeModel).not.toHaveBeenCalled();

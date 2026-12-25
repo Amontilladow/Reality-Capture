@@ -78,6 +78,8 @@ export function ThreeJsViewer({
     const loader = new THREE.TextureLoader();
     loader.load(imageUrl, (texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
+      // The dark placeholder colour would otherwise multiply the photo and render it almost black.
+      material.color.set(0xffffff);
       material.map = texture;
       material.needsUpdate = true;
       setLoading(false);

@@ -3,9 +3,10 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
-import { BimViewer, type BimMarker, type BimViewerHandle } from '../../components/bim-viewer/BimViewer';
+import { BimViewer, type BimMarker, type BimViewerHandle, type PickedPoint } from '../../components/bim-viewer/BimViewer';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
 import { RegistrationPanel, type DraftPoint } from '../../components/reality/RegistrationPanel';
+import type { FloorLevel } from '../../lib/floorDatum';
 import { SelectField } from '../../components/ui/Field';
 import { getElementByGuid, getElementStatusMap, getModelViewerData, listBimModels } from '../../lib/api/bim.api';
 import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/captures.api';
@@ -138,6 +139,7 @@ export default function RealityPage() {
   const [measure, setMeasure] = useState<Vec3[]>([]);
   const [draft, setDraft] = useState<DraftPoint[]>([]);
   const [range, setRange] = useState<{ min: number; max: number } | null>(null);
+  const [floors, setFloors] = useState<FloorLevel[]>([]);
 
   const groupsPresent = useMemo(() => GROUPS.filter((g) => (elements.data ?? []).some((e) => e.ifcType && disciplineOf(e.ifcType) === g)), [elements.data]);
   useEffect(() => {
@@ -146,7 +148,7 @@ export default function RealityPage() {
     void bim.current?.setHiddenGuids([...hidden, ...hiddenElements]);
   }, [modelReady, elements.data, hiddenGroups, hiddenElements, isolated]);
   useEffect(() => { if (modelReady) bim.current?.setSectionHeight(section); }, [modelReady, section]);
-  useEffect(() => { setGuid(null); setHiddenElements([]); setIsolated(null); setSection(null); setMeasure([]); setDraft([]); setRange(null); }, [modelId]);
+  useEffect(() => { setGuid(null); setHiddenElements([]); setIsolated(null); setSection(null); setMeasure([]); setDraft([]); setRange(null); setFloors([]); }, [modelId]);
 
   const element = useQuery({ queryKey: ['bim-element', projectId, modelId, guid], queryFn: () => getElementByGuid(projectId, modelId, guid!), enabled: Boolean(guid && modelId), retry: false });
   const [near, setNear] = useState<{ guid: string; id: string; distanceM: number } | 'none' | null>(null);
@@ -162,7 +164,7 @@ export default function RealityPage() {
     return () => { stale = true; };
   }, [guid, modelReady, stations]);
 
-  const onPick = (point: Vec3) => {
+  const onPick = (point: PickedPoint) => {
     if (registering) {
       setDraft((d) => (d.length && !d[d.length - 1].model ? [...d.slice(0, -1), { ...d[d.length - 1], model: point }] : d));
     } else if (measuring) {
@@ -295,7 +297,12 @@ export default function RealityPage() {
                 {viewerData.data?.fragmentsUrl ? (
                   <BimViewer key={modelId} ref={bim} fragmentsUrl={viewerData.data.fragmentsUrl}
                     onSelect={(g) => { if (!registering && !measuring) setGuid(g); }}
-                    onModelReady={() => { setModelReady(true); setRange(bim.current?.getHeightRange() ?? null); }}
+                    onModelReady={() => {
+                      setModelReady(true);
+                      setRange(bim.current?.getHeightRange() ?? null);
+                      void bim.current?.getStoreyFloors?.().then(setFloors).catch(() => setFloors([]));
+                    }}
+                    showEdges
                     onPick={onPick} markers={markers} onLook={onModelLook}
                     onMarkerClick={(id) => { if (stations.some((s) => s.id === id)) { setLinked(true); setParam('location', id); } }} />
                 ) : (
@@ -306,7 +313,7 @@ export default function RealityPage() {
 
             <section aria-label={registering ? 'Floor plan registration' : 'Site reality'} className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
               {registering ? (
-                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
+                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
               ) : !capture || !captureUrl ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-ink-500">
                   {stationCaptures.isLoading && stationId ? 'Loading captures…' : stationCaptures.isError ? (

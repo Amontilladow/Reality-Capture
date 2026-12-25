@@ -7,6 +7,7 @@ import { StorageService } from '../storage/storage.service';
 import { IfcRepositoryService } from './ifc-repository.service';
 import { applyIfcEdits } from './edit/ifc-patcher';
 import { errorMessage } from '../common/error-message';
+import { ifcUserMessage } from '../common/ifc-user-error';
 
 // Builds a new model version from an edit set: download the parent's
 // original IFC, patch it (untouched entities copied byte-for-byte; see
@@ -54,8 +55,8 @@ export class IfcEditProcessor {
       await job.progress(100);
     } catch (error) {
       const message = errorMessage(error);
-      this.logger.error(`Model ${modelId} — applying edits failed: ${message}`);
-      await this.repo.saveEditFailure(companyId, modelId, `Saving the edits failed: ${message}`, report).catch(() => undefined);
+      this.logger.error(`Model ${modelId} — applying edits failed: ${message}`, error instanceof Error ? error.stack : undefined);
+      await this.repo.saveEditFailure(companyId, modelId, `Saving the edits failed. ${ifcUserMessage(error, 'applying_edits')}`, report).catch(() => undefined);
       throw error;
     }
   }

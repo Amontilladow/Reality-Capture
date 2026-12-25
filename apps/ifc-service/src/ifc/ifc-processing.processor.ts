@@ -15,6 +15,7 @@ import { IfcReportService } from './ifc-report.service';
 import { JobMetrics } from './job-metrics';
 import { digest, captureGenerationVersions, type GenerationVersions } from './provenance.util';
 import { errorMessage } from '../common/error-message';
+import { ifcUserMessage } from '../common/ifc-user-error';
 
 // Elements are extracted and written in fixed-size batches so memory use
 // stays bounded by batch size, not total element count; see
@@ -47,12 +48,16 @@ export class IfcProcessingProcessor {
     const stageDone = (stage: IfcProcessingStage) => this.repo.isStageComplete(model, stage);
     const stageIndex = (stage: IfcProcessingStage) => IFC_PROCESSING_STAGES.indexOf(stage);
     const reportProgress = async (stage: IfcProcessingStage) => {
+      currentStage = stage;
       const percent = Math.round(((stageIndex(stage) + 1) / IFC_PROCESSING_STAGES.length) * 100);
       await this.repo.updateProgress(companyId, modelId, stage, percent);
       await job.progress(percent);
     };
 
     let api: import('web-ifc').IfcAPI | null = null;
+    // Kept for the failure message: what was running, and the file it was running on.
+    let currentStage: IfcProcessingStage = 'downloading';
+    let source: Uint8Array | undefined;
     let ifcModelId: number | null = null;
     let elementCount = 0;
     let fragmentsSizeBytes: number | undefined;
@@ -74,6 +79,7 @@ export class IfcProcessingProcessor {
       metrics.startStage('downloading');
       await reportProgress('downloading');
       const bytes = await this.storage.download(storageKey);
+      source = bytes;
       // Provenance metadata is best-effort: a hashing/version-detection
       // failure must never fail the actual import. Degrade to NULL and
       // keep going rather than letting either of these throw out of the
@@ -289,8 +295,9 @@ export class IfcProcessingProcessor {
       metrics.logJobEnd(metrics.elementsSkipped > 0 ? 'PARTIAL' : 'SUCCESS');
       this.logger.log(`Model ${modelId} — IFC processing complete.\n${text}`);
     } catch (error) {
-      const message = errorMessage(error);
-      this.logger.error(`Model ${modelId} — IFC processing failed: ${message}`);
+      // The raw error goes to the log only; the model card, viewer and report get a readable message.
+      this.logger.error(`Model ${modelId} — IFC processing failed at ${currentStage}: ${errorMessage(error)}`, error instanceof Error ? error.stack : undefined);
+      const message = ifcUserMessage(error, currentStage, source);
       await this.repo.markFailed(companyId, modelId, message);
       metrics.logJobEnd('FAILED');
       const { report: failureReportJson, text } = this.report.build({

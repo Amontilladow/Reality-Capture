@@ -8,18 +8,20 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import { Input, SelectField } from '../ui/Field';
 import type { Vec3 } from '../../lib/reality';
+import { floorForBases, median, type FloorLevel } from '../../lib/floorDatum';
 
-export interface DraftPoint { planX: number; planY: number; model?: Vec3 }
+export interface DraftPoint { planX: number; planY: number; model?: Vec3 & { baseY?: number } }
 
 /**
  * Registers one floor-plan page to the model: click a point on the plan, then the same point on the model
  * floor, at least twice. The points live in the page so the model panel can feed them.
  */
-export function RegistrationPanel({ projectId, modelId, registrations, points, onPointsChange, onClose }: {
+export function RegistrationPanel({ projectId, modelId, registrations, points, floors, onPointsChange, onClose }: {
   projectId: string;
   modelId: string;
   registrations: PlanRegistration[];
   points: DraftPoint[];
+  floors: FloorLevel[];
   onPointsChange: (points: DraftPoint[]) => void;
   onClose: () => void;
 }) {
@@ -29,6 +31,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, o
   const [numPages, setNumPages] = useState(1);
   const [aspect, setAspect] = useState<number | null>(null);
   const [height, setHeight] = useState('1.6');
+  const [floorId, setFloorId] = useState('');
 
   const drawings = useQuery({ queryKey: ['drawings', projectId], queryFn: () => listDrawings(projectId) });
   const drawing = useQuery({ queryKey: ['drawing', projectId, drawingId], queryFn: () => getDrawing(projectId, drawingId), enabled: Boolean(drawingId) });
@@ -39,11 +42,17 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, o
     if (complete.length < 2 || !aspect) return null;
     try { return { fit: fitPlanToModel(complete, aspect), error: null }; } catch (e) { return { fit: null, error: (e as Error).message }; }
   }, [complete, aspect]);
+  // Horizontal fit uses the clicked points; the floor height comes from the model, not from the click.
+  const bases = points.flatMap((p) => (p.model?.baseY !== undefined ? [p.model.baseY] : []));
+  const floor = floors.find((f) => f.id === floorId) ?? floorForBases(floors, bases);
+  const floorY = floor?.y ?? (bases.length ? median(bases) : undefined);
   const awaitingModel = points.length > 0 && !points[points.length - 1].model;
 
   const done = () => { queryClient.invalidateQueries({ queryKey: ['reality-alignment', projectId] }); onPointsChange([]); };
   const save = useMutation({
-    mutationFn: () => saveRegistration(projectId, { modelId, drawingId, pageNumber: page, pageAspect: aspect!, cameraHeightM: Number(height), points: complete }),
+    mutationFn: () => saveRegistration(projectId, { modelId, drawingId, pageNumber: page, pageAspect: aspect!, cameraHeightM: Number(height), floorY,
+      points: complete.map(({ planX, planY, model }) => ({ planX, planY, model: { x: model.x, y: model.y, z: model.z } })),
+    }),
     onSuccess: () => { done(); onClose(); },
   });
   const remove = useMutation({ mutationFn: () => deleteRegistration(projectId, existing!.id), onSuccess: done });
@@ -58,7 +67,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, o
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold">Register a floor plan to this model</h2>
-          <p className="text-xs text-ink-500">Click a point on the plan, then the same point on the model floor (a wall corner works well). Two points are the minimum; use three or more to check the accuracy. Use a section cut to reach a floor inside the building.</p>
+          <p className="text-xs text-ink-500">Click a point on the plan, then the same point in the model (a wall corner works well; the height you click does not matter). Two points are the minimum; use three or more to check the accuracy. Use a section cut to see inside the building.</p>
         </div>
         <button className="btn-ghost !py-2" onClick={() => { onPointsChange([]); onClose(); }}>Close</button>
       </div>
@@ -69,6 +78,12 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, o
         </SelectField>
         <Input label="Camera height above floor (m)" type="number" step="0.1" min="0" max="10" value={height} onChange={(e) => setHeight(e.target.value)} />
       </div>
+      {floors.length > 0 && (
+        <SelectField label="Floor level" value={floorId} onChange={(e) => setFloorId(e.target.value)}>
+          <option value="">{floor && !floorId ? `Automatic: ${floor.name}` : 'Automatic (from the clicked elements)'}</option>
+          {floors.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+        </SelectField>
+      )}
       {drawings.isSuccess && drawings.data.length === 0 && <p className="text-xs text-warn">This project has no floor plans yet. Upload one under Captures, Camera map.</p>}
       {existing && (
         <p className="text-xs text-ink-300">

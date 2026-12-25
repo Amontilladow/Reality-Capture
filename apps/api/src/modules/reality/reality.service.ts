@@ -58,7 +58,7 @@ export class RealityService {
         a, b, tx, tz, floor_y, camera_height_m, rms_error_m, created_by
       ) VALUES (
         ${companyId}, ${projectId}, ${rootId}, ${dto.drawingId}, ${dto.pageNumber}, ${dto.pageAspect}, ${sql.json(points)},
-        ${fit.a}, ${fit.b}, ${fit.tx}, ${fit.tz}, ${fit.floorY}, ${dto.cameraHeightM}, ${fit.rmsErrorM}, ${userId}
+        ${fit.a}, ${fit.b}, ${fit.tx}, ${fit.tz}, ${dto.floorY ?? fit.floorY}, ${dto.cameraHeightM}, ${fit.rmsErrorM}, ${userId}
       )
       ON CONFLICT (model_id, drawing_id, page_number) DO UPDATE SET
         page_aspect = EXCLUDED.page_aspect, points = EXCLUDED.points, a = EXCLUDED.a, b = EXCLUDED.b,

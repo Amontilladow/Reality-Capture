@@ -103,7 +103,7 @@ describe('BimViewer', () => {
     fetchMock.mockResolvedValue({ ok: false, status: 404 });
     const onModelReady = vi.fn();
     render(<BimViewer fragmentsUrl="u" onModelReady={onModelReady} />);
-    expect(await screen.findByText('Failed to download Fragments file (HTTP 404)')).toBeInTheDocument();
+    expect(await screen.findByText('The 3D model could not be downloaded (HTTP 404). Refresh the page to try again.')).toBeInTheDocument();
     expect(screen.queryByText('Loading model…')).not.toBeInTheDocument();
     expect(onModelReady).not.toHaveBeenCalled();
   });
