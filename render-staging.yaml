@@ -13,7 +13,7 @@
 envVarGroups:
   - name: m4os-staging-bi-credentials
     envVars:
-      - key: BI_READER_PASSWORD
+      - key: M4OS_BI_READER_PASSWORD   # a distinct name, so a service-level variable can never shadow the shared secret
         generateValue: true
 
 databases:

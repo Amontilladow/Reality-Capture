@@ -1,4 +1,6 @@
 'use strict';
+// Phase 3: the shared secret arrives from the Render environment group under this name; it takes precedence.
+if (process.env.M4OS_BI_READER_PASSWORD) process.env.BI_READER_PASSWORD = process.env.M4OS_BI_READER_PASSWORD;
 /**
  * STAGING ONLY. One manual run does, in order, and stops at the first failure:
  *   0. refuses to run unless the target database is exactly the expected staging database;
