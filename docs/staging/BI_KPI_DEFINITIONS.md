@@ -18,10 +18,10 @@ Source columns are the real ones from migrations 072/075/133/137. Two separate b
 | Approved with comments (inside the 15) | `consultant_group = 'CONSULTANT_APPROVED_WITH_COMMENTS'` | see report |
 | Released for construction by M4 | `... and engineering_release = 'RELEASED'` | 3 |
 | Approved but not yet released | `... and consultant_approved and engineering_release <> 'RELEASED'` | 12 |
-| Rejected / revise and resubmit | `consultant_group = 'REJECTED'` / `'REVISE_RESUBMIT'` | counted separately |
+| Rejected / revise and resubmit | `consultant_group = 'REJECTED'` / `'REVISE_RESUBMIT'` | 3 / 3 |
 | Under consultant review | `consultant_status = 'UNDER_REVIEW'` | 6 |
 | Superseded or withdrawn | `not is_current` | 6 |
 | Open RFIs / overdue RFIs | `item_type='RFI'` (and `is_overdue`) on `bi.open_rfis_issues`; open = open, submitted, under_review, awaiting_clarification | 8 / 4 |
-| Open issues / critical issues | `item_type='ISSUE'`; open = not resolved, closed or void; critical = `priority='critical'` | 21 / see report |
+| Open issues / critical issues | `item_type='ISSUE'`; open = not resolved, closed or void; critical = `priority='critical'` | 21 / 4 (4 computed on the identical rehearsal copy of the data; the staging run itself printed 21 open issues and 11 critical-or-high) |
 
 Not available from the three views: total active projects and project-level bottleneck ranking need the project dimension (a small fourth view, `bi.projects`, is proposed for approval). Never count RFIs and issues together without `item_type`.
