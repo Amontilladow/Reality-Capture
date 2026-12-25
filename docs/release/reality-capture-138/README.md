@@ -25,44 +25,75 @@ with the previous release still serving.
 
    **Copy the output and save it on your own computer.** The shell's `/tmp` is lost on deploy.
 
-## 2. Deployment checklist
+## 2. Rehearse on the export (before merging)
 
-- [ ] CI is green on the pull request.
-- [ ] Export downloaded, time and live commit written down, "before" snapshot saved.
-- [ ] No other unreleased change is queued on `main`.
-- [ ] Someone is available for the next 30 minutes to verify.
-- [ ] Merge the pull request.
-- [ ] `engineeringos-api` pre-deploy log shows `RUN   138_reality_capture.sql`, `OK    138_reality_capture.sql`
-      and `1 migration(s) applied successfully.` No other file shows `RUN`.
-- [ ] `engineeringos-api`, `engineeringos-web`, `engineeringos-ifc-service` and `engineeringos-ai-service`
-      deploys all show Live.
+In a checkout of this branch with PostgreSQL 16 running locally and `pnpm --filter api build` done:
 
-The website and the API deploy separately. For a few minutes a new page can talk to the old API; reload
-after both show Live.
+    PGSUPERPASSWORD=... bash docs/release/reality-capture-138/rehearse.sh <export.dir.tar.gz>
 
-## 3. Post-deployment verification
+It restores the export into a throwaway local database, runs `evidence-report.js`, applies the migration with
+the release runner, compares every record, re-runs it and runs the schema rollback. It connects to localhost
+only. The export holds real data: delete it when finished. Do not merge unless every comparison says IDENTICAL.
+
+## 3. Deployment sequence
+
+**Deploy the API before the website.** Render deploys each service separately. A new website on the old API
+rejects photo uploads on issues and QA/QC records and camera map plan uploads, and BIM + Reality does not load.
+The same happens if the migration fails but the website still deploys.
+
+1. CI green; export downloaded; rehearsal passed; time and live commit written down; "before" snapshot saved.
+2. Render > `engineeringos-web` > Settings: set **Auto-Deploy to Off**.
+3. Merge the pull request (quiet hour, nothing else queued on `main`).
+4. `engineeringos-api` pre-deploy log shows `RUN   138_reality_capture.sql`, `OK    138_reality_capture.sql` and
+   `1 migration(s) applied successfully.` No other file shows `RUN`. **If it fails, stop:** the old API and old
+   website keep serving and the database is unchanged.
+5. Wait until the API deploy is Live and `/api/v1/health/ready` returns `"status":"ok"`.
+6. `engineeringos-web` > Manual Deploy > Deploy latest commit. Wait until Live.
+7. Set Auto-Deploy back to **On**. Check `engineeringos-ifc-service` and `engineeringos-ai-service` are Live.
+8. The GitHub "Post-deploy health check" may fail because the website deployed late: re-run it.
+
+Expected impact: no planned downtime; the previous API serves until the new one is healthy. The migration
+locks `captures`, `drawings`, `bim_models`, `locations`, `issue_captures`, `qaqc_captures` and `capture_points`
+until it commits (about 0.1 s locally with 100,000 captures). It has no lock timeout: if a long-running query
+holds one of these tables, the migration waits and new queries on that table queue behind it.
+
+## 4. Smoke test and verification
 
 - [ ] `https://engineeringos-api.onrender.com/api/v1/health/ready` returns `"status":"ok"`.
 - [ ] `https://www.m4os.com/version.json` shows the merge commit.
-- [ ] The GitHub "Post-deploy health check" run is green.
 - [ ] Run the snapshot again (create the file again; the container is new). Every line must match the
       "before" output. A higher count with a different checksum means someone worked in between: check the
       new records. **A lower count is a stop: go to rollback.**
-- [ ] Issues: open an existing issue; its attachments and evidence photos open.
+- [ ] Issues: open an existing issue (attachments and photos open); create a test issue with a photo.
+- [ ] QA/QC: add a photo to a test record; it must not appear in the default captures list.
 - [ ] Documents and Drawings: open a drawing and check its approval/release history.
-- [ ] Reality Capture > Captures: existing captures are listed. Evidence photos are not in the default list.
+- [ ] Reality Capture > Captures: existing captures are listed; upload one.
 - [ ] Captures > Camera map: plans that had camera pins are listed, pins in place. A plan without pins is
       not listed, the hint counts it, and "Add existing floor plan" adds it.
 - [ ] BIM + Reality: open a model. In the browser's Network tab, filter `unpkg`: no requests.
 - [ ] Register one floor plan with three points and check that "stand at camera" lands where expected.
 - [ ] Delete a throwaway floor plan (the action that returned an error before this release).
+- [ ] Phone browser: open Captures and BIM + Reality.
 - [ ] API logs: no new 500 errors for 30 minutes.
 
-## 4. Rollback
+## Evidence photos the migration cannot classify
+
+`evidence-report.js` counts them and lists ids (read-only; run it like the snapshot). The QA/QC record page
+used to upload photos with no title, so those stay in the library until reclassified. Nothing is changed
+automatically. After the release, and only for ids the owner has reviewed and approved (categories B and F):
+
+    BEGIN;
+    UPDATE captures SET origin = 'qaqc_evidence' WHERE id IN (<approved ids>) AND origin = 'site';
+    COMMIT;
+
+Use `'issue_evidence'` for a category F photo that matches an issue. Keep the id list; setting `origin` back
+to `'site'` reverses it. Categories C, D, E and G are left as they are.
+
+## 5. Rollback
 
 **Level 1: previous code, keep the new schema (preferred).** In Render, redeploy the commit written down in
-step 1 on `engineeringos-api` and `engineeringos-web` (and the two other services if they misbehave), and
-turn auto-deploy off until `main` is reverted. Then revert the merge on GitHub. The schema change is additive
+step 1 on `engineeringos-web` first and then `engineeringos-api` (the reverse of release), and the two other
+services if they misbehave. Turn auto-deploy off until `main` is reverted. Then revert the merge on GitHub. The schema change is additive
 and the old migration runner ignores it. Tested locally: the previous API reads data and uploads captures
 against the new schema. Under the old code, evidence photos appear in the capture list again.
 
