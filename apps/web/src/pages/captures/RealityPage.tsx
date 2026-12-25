@@ -11,6 +11,8 @@ import { getElementByGuid, getElementStatusMap, getModelViewerData, listBimModel
 import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/captures.api';
 import { getAlignment, getIssueLinks, savePose } from '../../lib/api/reality.api';
 import { getProject } from '../../lib/api/projects.api';
+import { useAuthStore } from '../../store/auth.store';
+import { SECTION_7_VIEW_ONLY_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
 import { projectKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
@@ -27,6 +29,9 @@ export default function RealityPage() {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
+  // Chairman, GM and Operations Manager view alignment but cannot change it (the API refuses them too).
+  const companyRole = useAuthStore((s) => s.user?.companyRole) as CompanyRole | undefined;
+  const canAlign = !companyRole || !SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(companyRole);
   const setParam = useCallback((key: string, value: string | null) => {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -193,7 +198,7 @@ export default function RealityPage() {
   const sync = !station ? { tone: 'text-ink-500', text: 'Choose a camera location.' }
     : !position ? { tone: 'text-warn', text: 'Not registered: the floor plan of this camera location is not matched to the model, so the two panels move independently.' }
     : !is360 ? { tone: 'text-blueprint', text: 'Position linked. Only 360° photos can also follow the viewing direction.' }
-    : !aligned ? { tone: 'text-warn', text: 'Position linked, direction not aligned. Turn both panels to face the same feature, then press Align view.' }
+    : !aligned ? { tone: 'text-warn', text: 'Position linked, direction not aligned.' + (canAlign ? ' Turn both panels to face the same feature, then press Align view.' : '') }
     : { tone: 'text-ok', text: linked ? 'Aligned: position and direction move together.' : 'Aligned, linking switched off.' };
 
   const error = models.error ?? viewerData.error ?? alignment.error ?? locations.error;
@@ -206,11 +211,13 @@ export default function RealityPage() {
         title="BIM + Reality"
         subtitle={project.data?.name}
         actions={modelId ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
             <Link to={`/projects/${projectId}/bim/${modelId}`} className="btn-secondary !py-2">Full model viewer</Link>
-            <button className="btn-secondary !py-2" onClick={() => { setRegistering((r) => !r); setDraft([]); setMeasuring(false); setLinked(true); bim.current?.fitToModel(); }}>
-              {registering ? 'Close registration' : 'Register floor plan'}
-            </button>
+            {canAlign && (
+              <button className="btn-secondary !py-2" onClick={() => { setRegistering((r) => !r); setDraft([]); setMeasuring(false); setLinked(true); bim.current?.fitToModel(); }}>
+                {registering ? 'Close registration' : 'Register floor plan'}
+              </button>
+            )}
           </div>
         ) : undefined}
       />
@@ -256,7 +263,7 @@ export default function RealityPage() {
               </span>
             )}
             <span className="ml-auto flex flex-wrap gap-2">
-              {position && is360 && <button className="btn-secondary !py-2" disabled={align.isPending || !modelReady} onClick={() => align.mutate()}>{aligned ? 'Re-align view' : 'Align view'}</button>}
+              {canAlign && position && is360 && <button className="btn-secondary !py-2" disabled={align.isPending || !modelReady} onClick={() => align.mutate()}>{aligned ? 'Re-align view' : 'Align view'}</button>}
               {position && <button className="btn-ghost !py-2" aria-pressed={linked} onClick={() => { if (linked) bim.current?.fitToModel(); setLinked(!linked); }}>{linked ? 'Unlink panels' : 'Link panels'}</button>}
             </span>
           </div>

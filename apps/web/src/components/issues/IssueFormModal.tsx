@@ -157,8 +157,8 @@ export function IssueFormModal({
             const capture = await uploadCapture(projectId, file, {
               captureType: 'photo_standard',
               locationId: place.locationId || undefined,
+              // No origin here: linking marks it as evidence, so a failed link leaves it visible in the library.
               title: `Evidence: ${title.trim()}`,
-              origin: 'issue_evidence',
             });
             await addEvidenceCapture(projectId, created.id, capture.id);
             attached += 1;

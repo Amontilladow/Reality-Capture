@@ -152,7 +152,7 @@ describe('QaqcDetailPage', () => {
     const file = new File(['x'], 'p.jpg', { type: 'image/jpeg' });
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => expect(qaqcApi.linkQaqcCapture).toHaveBeenCalledWith('p1', 'q1', 'cap9', 'issue'));
-    expect(capturesApi.uploadCapture).toHaveBeenCalledWith('p1', file, { captureType: 'photo_standard', origin: 'qaqc_evidence' });
+    expect(capturesApi.uploadCapture).toHaveBeenCalledWith('p1', file, { captureType: 'photo_standard' });
   });
 
   it('lets an admin delete the record after confirming, then returns to the list', async () => {

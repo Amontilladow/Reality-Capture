@@ -91,7 +91,6 @@ export function QaqcFormModal({
         const capture = await uploadCapture(projectId, file, {
           captureType: 'photo_standard',
           title: `Evidence: ${subject.trim()}`,
-          origin: 'qaqc_evidence',
         });
         await linkQaqcCapture(projectId, created.id, capture.id, 'issue');
       }

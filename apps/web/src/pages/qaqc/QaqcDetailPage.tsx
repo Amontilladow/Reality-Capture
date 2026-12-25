@@ -518,7 +518,7 @@ function CaptureSection({
 }) {
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
-      const capture = await uploadCapture(projectId, file, { captureType: 'photo_standard', origin: 'qaqc_evidence' });
+      const capture = await uploadCapture(projectId, file, { captureType: 'photo_standard' });
       return linkQaqcCapture(projectId, qaqcId, capture.id, kind);
     },
     onSuccess: onChanged,

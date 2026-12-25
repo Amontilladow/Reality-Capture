@@ -29,7 +29,7 @@ export default function CapturesPage() {
         title="Captures"
         subtitle={project.data?.name}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
             <div role="group" aria-label="View" className="flex rounded-full ring-1 ring-inset ring-base-600 p-0">
               {(['library', 'map'] as const).map((v) => (
                 <button key={v} aria-pressed={view === v} onClick={() => { setUploadOpen(false); setParams(v === 'map' ? { view: 'map' } : {}, { replace: true }); }}

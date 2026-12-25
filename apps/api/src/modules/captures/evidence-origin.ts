@@ -1,10 +1,10 @@
 import type postgres from 'postgres';
 
 /**
- * A photo uploaded on an issue or a QA/QC record is evidence, not part of the Reality Capture library. The current
- * website says so when it uploads (`origin`). An older website, or a tab left open across a release, does not, so the
- * upload is also recognised at the moment it is linked: the linker's own capture, registered within the last few
- * minutes, carrying what those forms send. Anything else (a library or site photo attached later) is left alone.
+ * A photo uploaded on an issue or a QA/QC record is evidence, not part of the Reality Capture library. It is marked
+ * at the moment it is linked, so an upload whose link fails stays visible in the library. Recognised as the linker's
+ * own capture, registered within the last few minutes, carrying what those forms send. Anything else (a library or
+ * site photo attached later) is left alone.
  */
 export async function markIssueEvidence(sql: postgres.TransactionSql, companyId: string, captureId: string, userId: string) {
   // The issue form titles its photos "Evidence: <issue title>". An existing capture can also be picked on an issue.
