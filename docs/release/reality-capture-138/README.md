@@ -8,8 +8,17 @@ pre-deploy step runs migration 138. Do not merge until you intend both. Only the
 Adds columns (`captures.origin`, `drawings.camera_map`, `bim_models.building_id` / `level_id`,
 `capture_points.model_id`), one table (`plan_registrations`) and one index. It sets `origin` on existing
 evidence photos and `camera_map` on plans that already have camera pins. It removes no row, column or file and
-does not touch object storage. It runs in one transaction: if it fails, nothing changes and the deploy stops
-with the previous release still serving.
+does not touch object storage. It runs in one transaction with `lock_timeout = 5s`: if it fails, nothing changes
+and the deploy stops with the previous release still serving.
+
+It runs only from the API's pre-deploy command (`node apps/api/dist/database/run-migrations.js`), not at API
+startup. The release needs no new environment variable, external service, storage bucket or manual database step.
+
+## What has been checked, and what has not
+
+Local rehearsal on a production export taken 25 Dec 2026 10:57 UTC (PostgreSQL 16.16): every record identical
+through migrate, re-run and rollback. **This is not a production verification.** Production itself has not been
+migrated or checked. Steps 1, 2 and 4 below are the production checks and are still outstanding.
 
 ## 1. Backup (before merging)
 
@@ -27,22 +36,39 @@ with the previous release still serving.
 
 ## 2. Rehearse on the export (before merging)
 
-In a checkout of this branch with PostgreSQL 16 running locally and `pnpm --filter api build` done:
+Use a **fresh** export from step 1. In a checkout of this branch, with PostgreSQL 16 running locally, `psql`,
+`pg_restore` and `dropdb` on PATH, and `pnpm --filter api build` done:
 
-    PGSUPERPASSWORD=... bash docs/release/reality-capture-138/rehearse.sh <export.dir.tar.gz>
+    PGSUPERPASSWORD=... PGPORT=5432 OUT=./rehearsal-report bash docs/release/reality-capture-138/rehearse.sh <export.dir.tar.gz>
 
-It restores the export into a throwaway local database, runs `evidence-report.js`, applies the migration with
-the release runner, compares every record, re-runs it and runs the schema rollback. It connects to localhost
-only. The export holds real data: delete it when finished. Do not merge unless every comparison says IDENTICAL.
+It only reads the export. In a throwaway local database it records the export time and PostgreSQL version,
+lists a photo and attachment inventory, takes checksums, proves that a held lock stops the migration with nothing
+changed, applies the migration with the release runner, compares every record, checks the evidence
+classification, re-runs it and runs the schema rollback. It connects to localhost only.
+
+To tie the export to production, the table lines in `OUT/before.txt` must match the "before" snapshot saved in
+step 1 (point 5). A difference means someone worked between the export and the snapshot: explain it or export again.
+
+`report.md` and `report.json` in `OUT` hold the result, also when a step fails. **Do not merge unless the result
+is PASS and the exit code is 0.** Exit code 70 means the checks passed but something was not cleaned up: remove
+what the message names. The export and the report folder concern real data: delete them when finished.
+
+`test-rehearse.sh` tests the script itself with made-up data. Tested on Linux only. It has **not** been run in
+Git Bash on Windows.
 
 ## 3. Deployment sequence
 
-**Deploy the API before the website.** Render deploys each service separately. A new website on the old API
-rejects photo uploads on issues and QA/QC records and camera map plan uploads, and BIM + Reality does not load.
-The same happens if the migration fails but the website still deploys.
+**Deploy the API first and the website second.** Render deploys each service separately.
+
+- Old website on the new API works. It sends no capture `origin`, so the API recognises form and record page
+  photos when they are linked. This also covers browser tabs left open across the release.
+- New website on the old API does not: it rejects photo uploads on issues and QA/QC records and camera map plan
+  uploads, and BIM + Reality does not load. The same happens if the migration fails but the website deploys.
 
 1. CI green; export downloaded; rehearsal passed; time and live commit written down; "before" snapshot saved.
-2. Render > `engineeringos-web` > Settings: set **Auto-Deploy to Off**.
+2. Render > `engineeringos-web` > Settings: set **Auto-Deploy to Off**. Check that it shows Off before the next
+   step, and leave it Off until step 5 has passed. (`render.yaml` sets no auto-deploy value; if you sync the
+   Blueprint in between, check it again.)
 3. Merge the pull request (quiet hour, nothing else queued on `main`).
 4. `engineeringos-api` pre-deploy log shows `RUN   138_reality_capture.sql`, `OK    138_reality_capture.sql` and
    `1 migration(s) applied successfully.` No other file shows `RUN`. **If it fails, stop:** the old API and old
@@ -53,9 +79,25 @@ The same happens if the migration fails but the website still deploys.
 8. The GitHub "Post-deploy health check" may fail because the website deployed late: re-run it.
 
 Expected impact: no planned downtime; the previous API serves until the new one is healthy. The migration
-locks `captures`, `drawings`, `bim_models`, `locations`, `issue_captures`, `qaqc_captures` and `capture_points`
-until it commits (about 0.1 s locally with 100,000 captures). It has no lock timeout: if a long-running query
-holds one of these tables, the migration waits and new queries on that table queue behind it.
+locks `captures`, `drawings`, `bim_models`, `locations`, `issue_captures`, `qaqc_captures` and `capture_points`,
+and blocks writes to the tables the new foreign keys point at (`companies`, `projects`, `users`, `buildings`,
+`levels`), until it commits (about 0.1 s locally with 100,000 captures).
+
+### If the migration hits the lock timeout
+
+Each lock is waited for at most 5 seconds. While it waits, new queries on that table queue behind it, and
+queries already running on tables it has locked wait until it gives up.
+
+- **How it looks:** the pre-deploy step fails and the log shows `Migration failed:` with
+  `canceling statement due to lock timeout` (code `55P03`). The deploy stops, the old API keeps serving and the
+  database is unchanged. The website is not touched because its Auto-Deploy is Off.
+- **Find the blocker** (read-only), in the API shell:
+
+      cd /app/apps/api && node -e 'const p=require("postgres");const s=(p.default||p)({host:process.env.DB_HOST,port:+process.env.DB_PORT||5432,database:process.env.DB_NAME,username:process.env.DB_MIGRATOR_USER||process.env.DB_USER,password:process.env.DB_MIGRATOR_PASSWORD||process.env.DB_PASSWORD,ssl:require("./dist/database/pg-ssl.js").buildPgSsl({ssl:process.env.DB_SSL,mode:process.env.DB_SSL_MODE,caCert:process.env.DB_CA_CERT})});s`SELECT pid,usename,state,now()-xact_start AS open_for FROM pg_stat_activity WHERE datname=current_database() AND xact_start < now()-interval \x275 seconds\x27 ORDER BY xact_start`.then(r=>console.log(r)).finally(()=>s.end())'
+
+- **Retry:** wait until that transaction has finished (usually a report, export or import), then
+  `engineeringos-api` > Manual Deploy > Deploy latest commit. Do not raise the timeout or end sessions to force
+  it through. Continue from step 4 once it passes.
 
 ## 4. Smoke test and verification
 
@@ -65,7 +107,7 @@ holds one of these tables, the migration waits and new queries on that table que
       "before" output. A higher count with a different checksum means someone worked in between: check the
       new records. **A lower count is a stop: go to rollback.**
 - [ ] Issues: open an existing issue (attachments and photos open); create a test issue with a photo.
-- [ ] QA/QC: add a photo to a test record; it must not appear in the default captures list.
+- [ ] QA/QC: add a photo to a test record; it opens on the record and does not appear in the captures list.
 - [ ] Documents and Drawings: open a drawing and check its approval/release history.
 - [ ] Reality Capture > Captures: existing captures are listed; upload one.
 - [ ] Captures > Camera map: plans that had camera pins are listed, pins in place. A plan without pins is
@@ -79,8 +121,10 @@ holds one of these tables, the migration waits and new queries on that table que
 ## Evidence photos the migration cannot classify
 
 `evidence-report.js` counts them and lists ids (read-only; run it like the snapshot). The QA/QC record page
-used to upload photos with no title, so those stay in the library until reclassified. Nothing is changed
-automatically. After the release, and only for ids the owner has reviewed and approved (categories B and F):
+used to upload photos with no title, so any uploaded before the migration runs stay in the library until
+reclassified. The 25 Dec export had none; run the report again on the fresh export, because more can be added
+until the release. Nothing is changed automatically. These photos are ordinary `captures` rows linked through
+`qaqc_captures`: reclassifying changes only `origin`, never the link or the file. After the release, and only for ids the owner has reviewed and approved (categories B and F):
 
     BEGIN;
     UPDATE captures SET origin = 'qaqc_evidence' WHERE id IN (<approved ids>) AND origin = 'site';
@@ -90,6 +134,9 @@ Use `'issue_evidence'` for a category F photo that matches an issue. Keep the id
 to `'site'` reverses it. Categories C, D, E and G are left as they are.
 
 ## 5. Rollback
+
+Rollback is not automatic. A failed migration needs none. The levels below are for problems found after a
+successful release.
 
 **Level 1: previous code, keep the new schema (preferred).** In Render, redeploy the commit written down in
 step 1 on `engineeringos-web` first and then `engineeringos-api` (the reverse of release), and the two other

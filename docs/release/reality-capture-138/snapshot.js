@@ -14,7 +14,7 @@ const TABLES = {
   drawings: ['camera_map'], locations: [], buildings: [], levels: [],
   captures: ['origin'], capture_renditions: [], capture_points: ['model_id'],
   capture_drawing_links: [], capture_element_links: [],
-  issues: [], issue_activities: [], issue_captures: [], qaqc_captures: [], qaqc_attachments: [], rfi_attachments: [],
+  issues: [], issue_activities: [], issue_captures: [], qaqc_records: [], qaqc_captures: [], qaqc_attachments: [], rfi_attachments: [],
   bim_models: ['building_id', 'level_id'], bim_elements: [],
   site_drawings: [], site_drawing_revisions: [],
 };
