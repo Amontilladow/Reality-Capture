@@ -168,6 +168,13 @@ export class DrawingsService {
       // A pin whose only place is this plan cannot outlive it (locations_has_a_place_check); deleting the plan
       // used to fail with a 500 for that reason. Empty pins go with the plan. A pin that holds records moves to
       // the plan's floor, and if the plan has no floor the delete is refused so nothing is silently lost.
+      // Lock those pins before looking: a record being attached to one right now holds a lock on it, so this waits
+      // for it and the check below then sees it, instead of deleting the pin and cascading the new link away.
+      await sql`
+        SELECT id FROM locations
+        WHERE drawing_id = ${drawingId} AND company_id = ${companyId} AND level_id IS NULL AND element_id IS NULL
+        FOR UPDATE
+      `;
       const held = await sql<{ id: string; inUse: boolean }[]>`
         SELECT l.id, (
           EXISTS (SELECT 1 FROM captures x WHERE x.location_id = l.id)
@@ -175,6 +182,7 @@ export class DrawingsService {
           OR EXISTS (SELECT 1 FROM snag_items x WHERE x.location_id = l.id)
           OR EXISTS (SELECT 1 FROM qaqc_records x WHERE x.location_id = l.id)
           OR EXISTS (SELECT 1 FROM timeline_entries x WHERE x.location_id = l.id)
+          OR EXISTS (SELECT 1 FROM document_links x WHERE x.location_id = l.id)
         ) AS in_use
         FROM locations l
         WHERE l.drawing_id = ${drawingId} AND l.company_id = ${companyId}
@@ -184,7 +192,7 @@ export class DrawingsService {
       if (inUse.length > 0) {
         if (!drawing.levelId) {
           throw new ConflictException(
-            `This floor plan cannot be deleted: ${inUse.length} pin(s) on it hold photos, issues or other records, and the plan is not linked to a floor they could move to. Remove or reassign those records first.`,
+            `This floor plan cannot be deleted: ${inUse.length} pin(s) on it hold photos, issues, documents or other records, and the plan is not linked to a floor they could move to. Remove or reassign those records first.`,
           );
         }
         await sql`UPDATE locations SET level_id = ${drawing.levelId} WHERE id IN ${sql(inUse)} AND company_id = ${companyId}`;
