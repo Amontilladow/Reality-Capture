@@ -66,8 +66,8 @@ export function IssueFormModal({
   const [place, setPlace] = useState<HierarchySelection>({ buildingId: '', levelId: '', locationId: '' });
   const [deadline, setDeadline] = useState('');
   const [error, setError] = useState('');
-  // Evidence photos picked before the issue exists yet; uploaded as real
-  // captures (so they show up in the Captures tab like any other capture)
+  // Evidence photos picked before the issue exists yet; uploaded as captures
+  // marked as issue evidence (kept out of the Reality Capture library)
   // and linked via issue_captures right after the issue itself is created,
   // same mechanism IssueDetail's "Attach existing capture" already uses,
   // just for a brand-new photo instead of picking one already on the project.
@@ -143,8 +143,8 @@ export function IssueFormModal({
         screenshotStorageKey: viewState?.screenshotStorageKey ?? undefined,
       });
 
-      // Upload each picked photo as a real capture (so it also shows up in
-      // the Captures tab), then link it to the new issue as evidence;
+      // Upload each picked photo as an evidence capture, then link it to the
+      // new issue;
       // sequential, not parallel, so uploadProgress reflects real completion
       // and one failed upload doesn't race the others.
       // The issue already exists at this point, so a failed photo must not look like a failed save (a retry
@@ -158,6 +158,7 @@ export function IssueFormModal({
               captureType: 'photo_standard',
               locationId: place.locationId || undefined,
               title: `Evidence: ${title.trim()}`,
+              origin: 'issue_evidence',
             });
             await addEvidenceCapture(projectId, created.id, capture.id);
             attached += 1;
@@ -324,7 +325,7 @@ export function IssueFormModal({
               />
             </div>
             {photos.length === 0 && (
-              <p className="text-xs text-ink-500 mt-2">Optional: attach photos as evidence. They’ll also appear in the project’s Captures tab.</p>
+              <p className="text-xs text-ink-500 mt-2">Optional: attach photos as evidence. They stay with this issue; open one in Reality Capture to add it to the library.</p>
             )}
             {photos.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">

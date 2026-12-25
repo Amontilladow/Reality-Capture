@@ -2,10 +2,11 @@ import { confirmDialog } from '../../store/confirm.store';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../../lib/hooks/use-dialog';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Capture, ProjectPhase } from '@engineeringos/types';
 import { PROJECT_PHASES, PROJECT_PHASE_LABELS } from '@engineeringos/types';
-import { updateCapture, deleteCapture } from '../../lib/api/captures.api';
+import { updateCapture, deleteCapture, listCameraLocations } from '../../lib/api/captures.api';
+import { cameraLocationLabel, unassignedReason } from '../../lib/camera-locations';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { EditIcon, TrashIcon } from '../ui/icons';
@@ -56,6 +57,22 @@ export function CaptureLightbox({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
       setEditingPhase(false);
+    },
+  });
+
+  const locationsQuery = useQuery({
+    queryKey: ['camera-locations', projectId],
+    queryFn: () => listCameraLocations(projectId),
+    enabled: Boolean(capture),
+  });
+  // The capture passed in is a snapshot, so remember what was just saved.
+  const [saved, setSaved] = useState<{ id: string; locationId?: string; inLibrary?: boolean } | null>(null);
+  const placeMutation = useMutation({
+    mutationFn: (patch: { locationId?: string; origin?: 'site' }) => updateCapture(projectId, capture!.id, patch),
+    onSuccess: (_d, patch) => {
+      setSaved((s) => ({ ...(s?.id === capture!.id ? s : { id: capture!.id }), ...(patch.locationId ? { locationId: patch.locationId } : {}), ...(patch.origin ? { inLibrary: true } : {}) }));
+      for (const key of ['captures', 'camera-locations', 'viewer']) queryClient.invalidateQueries({ queryKey: [key, projectId] });
+      queryClient.invalidateQueries({ queryKey: ['buildlens', 'locations', projectId] });
     },
   });
 
@@ -125,7 +142,24 @@ export function CaptureLightbox({
           )}
         </div>
 
-        <div className="px-4 py-4 border-t border-base-600 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
+        <div className="px-4 pt-4 border-t border-base-600 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
+          <label className="flex items-center gap-2 min-w-0">
+            <span>Camera location</span>
+            <Listbox aria-label="Camera location" className="field-input !py-2 !text-xs w-auto max-w-[16rem]"
+              value={(saved?.id === capture.id && saved.locationId) || capture.locationId || ''}
+              onChange={(e) => { if (e.target.value) placeMutation.mutate({ locationId: e.target.value }); }}>
+              <option value="">Not assigned</option>
+              {(locationsQuery.data ?? []).map((l) => <option key={l.id} value={l.id}>{cameraLocationLabel(l)}</option>)}
+            </Listbox>
+          </label>
+          {!capture.locationId && !(saved?.id === capture.id && saved.locationId) && <span>{unassignedReason(capture)}</span>}
+          {capture.origin && capture.origin !== 'site' && !(saved?.id === capture.id && saved.inLibrary) && (
+            <button onClick={() => placeMutation.mutate({ origin: 'site' })} disabled={placeMutation.isPending} className="btn-secondary !py-2">Add to Reality Capture</button>
+          )}
+          {placeMutation.isError && <span className="text-danger">{apiErrorMessage(placeMutation.error)}</span>}
+        </div>
+
+        <div className="px-4 py-4 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
           <span>{new Date(capture.capturedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
 
           {editingPhase ? (
@@ -156,6 +190,8 @@ export function CaptureLightbox({
           )}
 
           <span className="capitalize">{capture.status}</span>
+          {capture.originalWidthPx && capture.originalHeightPx ? <span className="tabular-nums">{capture.originalWidthPx} × {capture.originalHeightPx}</span> : null}
+          {capture.capturedByName && <span>By {capture.capturedByName}</span>}
 
           <button
             onClick={async () => { if (await confirmDialog('Delete this capture and all its renditions? This cannot be undone.')) deleteMutation.mutate(); }}

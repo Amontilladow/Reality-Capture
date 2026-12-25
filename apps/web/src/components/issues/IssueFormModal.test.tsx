@@ -105,7 +105,7 @@ describe('IssueFormModal', () => {
     expect(screen.getByText('Photos (2)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create issue' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(uploadCapture).toHaveBeenNthCalledWith(1, 'p1', a, { captureType: 'photo_standard', locationId: undefined, title: 'Evidence: Crack' });
+    expect(uploadCapture).toHaveBeenNthCalledWith(1, 'p1', a, { captureType: 'photo_standard', locationId: undefined, title: 'Evidence: Crack', origin: 'issue_evidence' });
     expect(api.addEvidenceCapture).toHaveBeenNthCalledWith(1, 'p1', 'iss-1', 'cap-1');
     expect(api.addEvidenceCapture).toHaveBeenNthCalledWith(2, 'p1', 'iss-1', 'cap-2');
   });

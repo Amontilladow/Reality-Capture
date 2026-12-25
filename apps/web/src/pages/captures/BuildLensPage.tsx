@@ -12,6 +12,11 @@ import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/p
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 import { projectKeys } from '../../lib/query-keys';
+import { listCameraLocations, updateCapture } from '../../lib/api/captures.api';
+import { cameraLocationLabel } from '../../lib/camera-locations';
+import { REALITY_EYEBROW } from '../../lib/reality';
+import { Input, SelectField } from '../../components/ui/Field';
+import { Listbox } from '../../components/ui/Listbox';
 
 interface LocationSummary {
   locationId: string;
@@ -70,13 +75,42 @@ export default function BuildLensPage() {
     enabled: Boolean(projectId),
   });
 
+  const [buildingId, setBuildingId] = useState('');
+  const [levelId, setLevelId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const captures = useMemo(() => {
+    const min = from ? new Date(`${from}T00:00:00`).getTime() : -Infinity;
+    const max = to ? new Date(`${to}T23:59:59.999`).getTime() : Infinity;
+    return (capturesQuery.data ?? []).filter((c) => {
+      const at = new Date(c.capturedAt).getTime();
+      return at >= min && at <= max && (!buildingId || c.buildingId === buildingId) && (!levelId || c.levelId === levelId);
+    });
+  }, [capturesQuery.data, buildingId, levelId, from, to]);
+  const filtered = Boolean(buildingId || levelId || from || to);
+  // Unassigned captures have no building or floor, so only the date range applies to them.
+  const unlinked = useMemo(() => (capturesQuery.data ?? []).filter((c) => !c.locationId), [capturesQuery.data]);
+  const [showUnlinked, setShowUnlinked] = useState(false);
+  const locationsQuery = useQuery({
+    queryKey: ['camera-locations', projectId],
+    queryFn: () => listCameraLocations(projectId!),
+    enabled: Boolean(projectId) && showUnlinked,
+  });
+  const assignMutation = useMutation({
+    mutationFn: (v: { captureId: string; locationId: string }) => updateCapture(projectId!, v.captureId, { locationId: v.locationId }),
+    onSuccess: () => {
+      for (const key of ['captures', 'camera-locations', 'viewer']) queryClient.invalidateQueries({ queryKey: [key, projectId] });
+      queryClient.invalidateQueries({ queryKey: ['buildlens', 'locations', projectId] });
+    },
+  });
+
   // Per-location capture count/most-recent-date, keyed by locationId.
   // Deliberately separate from getHierarchy()'s own location.captureCount;
   // that field carries no date at all, so it can't drive this page on its
   // own even though it now counts the same thing (every capture type).
   const summaryByLocation = useMemo(() => {
     const map = new Map<string, LocationSummary>();
-    for (const c of capturesQuery.data ?? []) {
+    for (const c of captures) {
       if (!c.locationId) continue; // unassigned captures have nowhere to timeline
       const existing = map.get(c.locationId);
       const label = c.locationName || [c.buildingName, c.levelName].filter(Boolean).join(' · ') || 'Unnamed location';
@@ -90,7 +124,7 @@ export default function BuildLensPage() {
       }
     }
     return map;
-  }, [capturesQuery.data]);
+  }, [captures]);
 
   // Every capture id at each location, so bulk-deleting a selection of
   // LOCATIONS can be expressed as the one capture-bulk-delete endpoint
@@ -99,13 +133,13 @@ export default function BuildLensPage() {
   // not a separate "delete location" action.
   const captureIdsByLocation = useMemo(() => {
     const map = new Map<string, string[]>();
-    for (const c of capturesQuery.data ?? []) {
+    for (const c of captures) {
       if (!c.locationId) continue;
       const existing = map.get(c.locationId);
       if (existing) existing.push(c.id); else map.set(c.locationId, [c.id]);
     }
     return map;
-  }, [capturesQuery.data]);
+  }, [captures]);
 
   const bulkDeleteMutation = useMutation({
     mutationFn: () => {
@@ -163,7 +197,6 @@ export default function BuildLensPage() {
   }, [summaryByLocation, claimedLocationIds, sortMode]);
 
   const isLoading = capturesQuery.isLoading || hierarchyQuery.isLoading;
-  const unlinkedCount = (capturesQuery.data ?? []).filter((c) => !c.locationId).length;
   const isEmpty =
     capturesQuery.isSuccess && hierarchyQuery.isSuccess &&
     prunedBuildings.length === 0 && unassigned.length === 0;
@@ -191,12 +224,13 @@ export default function BuildLensPage() {
   return (
     <>
       <PageHeader
-        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
-        eyebrow={projectQuery.data?.name ?? 'Project'}
+        tabs={<PageTabs label="Reality Capture" tabs={captureTabs(projectId ?? '')} />}
+        eyebrow={REALITY_EYEBROW}
         title="Timeline"
+        subtitle={projectQuery.data?.name}
         actions={
           <div className="flex items-center gap-2">
-            {!isEmpty && !isLoading && (
+            {(!isEmpty || filtered) && !isLoading && (
               <button
                 onClick={() => { setSelecting(!selecting); setSelectedLocationIds(new Set()); }}
                 className="btn-secondary"
@@ -205,7 +239,7 @@ export default function BuildLensPage() {
               </button>
             )}
             <button
-              onClick={() => navigate(`/projects/${projectId}/captures`)}
+              onClick={() => navigate(`/projects/${projectId}/captures?view=map`)}
               className="btn-secondary"
             >
               + Pin a camera location
@@ -260,17 +294,61 @@ export default function BuildLensPage() {
           </div>
         )}
 
-        {/* Photos attached to issues have no location, so they never appear
-            here while the project's capture count includes them (user test
-            19 Dec 2026: 3 captures on Projects, 0 here). Say so. */}
-        {!isLoading && unlinkedCount > 0 && (
-          <p className="text-xs text-ink-500" data-testid="buildlens-unlinked-note">
-            {unlinkedCount} {unlinkedCount === 1 ? 'capture is' : 'captures are'} not linked to a location (for example, photos attached to issues), so {unlinkedCount === 1 ? 'it is' : 'they are'} not shown here.
-          </p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <SelectField label="Building" value={buildingId} onChange={(e) => { setBuildingId(e.target.value); setLevelId(''); setSelectedLocationIds(new Set()); }}>
+            <option value="">All buildings</option>
+            {(hierarchyQuery.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </SelectField>
+          <SelectField label="Floor" value={levelId} disabled={!buildingId} onChange={(e) => { setLevelId(e.target.value); setSelectedLocationIds(new Set()); }}>
+            <option value="">{buildingId ? 'All floors' : 'Pick a building first'}</option>
+            {((hierarchyQuery.data ?? []).find((b) => b.id === buildingId)?.levels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </SelectField>
+          <Input label="From" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setSelectedLocationIds(new Set()); }} />
+          <Input label="To" type="date" value={to} onChange={(e) => { setTo(e.target.value); setSelectedLocationIds(new Set()); }} />
+        </div>
+
+        {(capturesQuery.isError || hierarchyQuery.isError) && (
+          <div role="alert" className="panel p-6 text-center space-y-4">
+            <p className="text-sm text-danger">The timeline could not be loaded. {apiErrorMessage(capturesQuery.error ?? hierarchyQuery.error)}</p>
+            <button className="btn-secondary !py-2" onClick={() => { capturesQuery.refetch(); hierarchyQuery.refetch(); }}>Try again</button>
+          </div>
+        )}
+
+        {!isLoading && unlinked.length > 0 && (
+          <div className="panel tick-frame" data-testid="buildlens-unlinked-note">
+            <button aria-expanded={showUnlinked} onClick={() => setShowUnlinked((v) => !v)} className="w-full flex items-center justify-between gap-4 px-4 py-4 text-left">
+              <span className="text-sm">
+                <span className="font-semibold text-warn">{unlinked.length} {unlinked.length === 1 ? 'capture is' : 'captures are'} not linked to a location</span>
+                <span className="block text-xs text-ink-500">{unlinked.length === 1 ? 'It was' : 'They were'} saved without a camera location, so {unlinked.length === 1 ? 'it has' : 'they have'} no place on the timeline.</span>
+              </span>
+              <span className="text-xs text-blueprint shrink-0">{showUnlinked ? 'Hide' : 'Review and assign'}</span>
+            </button>
+            {showUnlinked && (
+              <ul className="divide-y divide-base-600 border-t border-base-600">
+                {unlinked.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-4 px-4 py-2">
+                    {c.captureType === 'video'
+                      ? <video src={c.thumbnailUrl} preload="metadata" muted className="w-16 h-12 object-cover rounded bg-base-900" />
+                      : <img src={c.thumbnailUrl} alt="" className="w-16 h-12 object-cover rounded bg-base-900" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm truncate">{c.title || 'Untitled capture'}</span>
+                      <span className="block text-xs text-ink-500">{new Date(c.capturedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}{c.capturedByName ? ` · ${c.capturedByName}` : ''}</span>
+                    </span>
+                    <Listbox aria-label={`Camera location for ${c.title || 'capture'}`} className="field-input !py-2 !text-xs w-full sm:w-64" value=""
+                      onChange={(e) => { if (e.target.value) assignMutation.mutate({ captureId: c.id, locationId: e.target.value }); }}>
+                      <option value="">{locationsQuery.data?.length === 0 ? 'No camera locations yet' : 'Assign to…'}</option>
+                      {(locationsQuery.data ?? []).map((l) => <option key={l.id} value={l.id}>{cameraLocationLabel(l)}</option>)}
+                    </Listbox>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {assignMutation.isError && <p className="field-error px-4 pb-2">{apiErrorMessage(assignMutation.error)}</p>}
+          </div>
         )}
         {isEmpty && (
           <div className="panel p-8 text-center text-sm text-ink-500">
-            No location has any captures yet. Upload a 360° photo, photo, or video to a location to build its timeline.
+            {filtered ? 'Nothing was captured in this building, floor or date range.' : 'No location has any captures yet. Upload a 360° photo, photo, or video to a location to build its timeline.'}
           </div>
         )}
 

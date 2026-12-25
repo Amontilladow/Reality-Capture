@@ -2,6 +2,8 @@ export type BimModelStatus = 'pending' | 'processing' | 'ready' | 'failed';
 
 /** One row of GET /projects/:id/bim/models (bim_models plus the uploader's name). */
 export interface BimModel {
+  buildingId?: string | null;
+  levelId?: string | null;
   id: string;
   companyId: string;
   projectId: string;

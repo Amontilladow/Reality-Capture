@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 export interface PageTab { to: string; label: string; badge?: number }
 
 // One page with tabs (user test 19 Dec 2026): pages that hold the same kind
-// of content (Reports, Drawings, Site capture, RFIs) share one sidebar row
+// of content (Reports, Drawings, Reality Capture, RFIs) share one sidebar row
 // and this tab bar, so moving between them is one click and the sidebar
 // stays short. Each tab is its own address, so links and Back still work.
 export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
@@ -37,7 +37,8 @@ export const issueTabs = (pid: string): PageTab[] => [
   { to: `/projects/${pid}/drawings`, label: 'Floor plans' },
 ];
 export const captureTabs = (pid: string): PageTab[] => [
-  { to: `/projects/${pid}/bim`, label: 'Models' },
+  { to: `/projects/${pid}/reality`, label: 'BIM + Reality' },
+  { to: `/projects/${pid}/bim`, label: 'BIM Models' },
   { to: `/projects/${pid}/captures`, label: 'Captures' },
   { to: `/projects/${pid}/buildlens`, label: 'Timeline' },
 ];

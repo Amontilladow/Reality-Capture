@@ -124,7 +124,7 @@ export default function ProjectDetail() {
 
   const capturesQuery = useQuery({
     queryKey: ['captures', projectId, selectedLocation?.id],
-    queryFn: () => listCaptures(projectId!, { locationId: selectedLocation?.id, perPage: 24 }),
+    queryFn: () => listCaptures(projectId!, { locationId: selectedLocation?.id, perPage: 24, origin: 'site' }),
     // Only fetch once something is actually selected; there is no
     // "browse everything" view here by design; an unfiltered fetch would
     // just be every capture in the project dumped on screen at once.

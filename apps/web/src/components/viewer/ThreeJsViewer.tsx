@@ -13,6 +13,8 @@ export function ThreeJsViewer({
   hotspots,
   onHotspotClick,
   initialYaw,
+  view,
+  onViewChange,
 }: {
   imageUrl: string;
   hotspots: Hotspot[];
@@ -22,6 +24,10 @@ export function ThreeJsViewer({
   // switches. Purely additive/opt-in; when omitted, behavior is identical
   // to before this prop existed (state.current.lon is left untouched).
   initialYaw?: number;
+  /** Drive the view from outside (BIM + Reality). A new object applies it; it does not call onViewChange. */
+  view?: { lon: number; lat: number };
+  /** Called for changes the user makes by dragging or zooming. */
+  onViewChange?: (view: { lon: number; lat: number; fov: number }) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [screenHotspots, setScreenHotspots] = useState<ScreenHotspot[]>([]);
@@ -29,6 +35,15 @@ export function ThreeJsViewer({
 
   // Mutable interaction state kept outside React render cycle for performance.
   const state = useRef({ lon: 0, lat: 0, onPointerDownLon: 0, onPointerDownLat: 0, onPointerDownX: 0, onPointerDownY: 0, isDown: false });
+
+  const onViewChangeRef = useRef(onViewChange);
+  onViewChangeRef.current = onViewChange;
+  const fovRef = useRef(75);
+  useEffect(() => {
+    if (!view) return;
+    state.current.lon = view.lon;
+    state.current.lat = view.lat;
+  }, [view]);
 
   const resetView = useCallback(() => {
     state.current.lon = 0;
@@ -84,6 +99,7 @@ export function ThreeJsViewer({
       if (!state.current.isDown) return;
       state.current.lon = (state.current.onPointerDownX - e.clientX) * 0.15 + state.current.onPointerDownLon;
       state.current.lat = (e.clientY - state.current.onPointerDownY) * 0.15 + state.current.onPointerDownLat;
+      onViewChangeRef.current?.({ lon: state.current.lon, lat: state.current.lat, fov: camera.fov });
     }
     function onPointerUp() {
       state.current.isDown = false;
@@ -92,6 +108,8 @@ export function ThreeJsViewer({
       e.preventDefault();
       camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.04, 20, 100);
       camera.updateProjectionMatrix();
+      fovRef.current = camera.fov;
+      onViewChangeRef.current?.({ lon: state.current.lon, lat: state.current.lat, fov: camera.fov });
     }
     function onResize() {
       if (!container) return;
@@ -107,6 +125,9 @@ export function ThreeJsViewer({
     window.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', onResize);
+    // Split layouts resize the pane without resizing the window.
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    observer?.observe(container);
 
     const target = new THREE.Vector3();
     const hotspotVec = new THREE.Vector3();
@@ -163,6 +184,7 @@ export function ThreeJsViewer({
       window.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
+      observer?.disconnect();
       geometry.dispose();
       material.dispose();
       material.map?.dispose();

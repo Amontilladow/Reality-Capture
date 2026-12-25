@@ -87,7 +87,7 @@ describe('QaqcFormModal', () => {
       recordType: 'ncr', subject: 'Honeycombing', description: 'At column C4', priority: 'high',
       discipline: 'mechanical', disciplineOther: undefined, assignedTo: 'u1', dueDate: undefined,
     });
-    expect(uploadCapture).toHaveBeenCalledWith('p1', photo, { captureType: 'photo_standard', title: 'Evidence: Honeycombing' });
+    expect(uploadCapture).toHaveBeenCalledWith('p1', photo, { captureType: 'photo_standard', title: 'Evidence: Honeycombing', origin: 'qaqc_evidence' });
     expect(linkQaqcCapture).toHaveBeenCalledWith('p1', 'rec-1', 'cap-1', 'issue');
     expect(uploadQaqcAttachment).toHaveBeenCalledWith('p1', 'rec-1', doc, { kind: 'issue', documentType: 'method_statement' });
   });

@@ -16,6 +16,7 @@ export function DrawingViewer({
   onPlacePin,
   onPinClick,
   onNumPages,
+  onPageSize,
 }: {
   fileUrl: string;
   isPdf: boolean;
@@ -28,8 +29,12 @@ export function DrawingViewer({
   // Fires once per document load with the PDF's total page count, so the
   // caller can show page navigation controls for multi-page drawings.
   onNumPages?: (numPages: number) => void;
+  // Fires with the rendered size, for callers that need the page's proportions.
+  onPageSize?: (width: number, height: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const onPageSizeRef = useRef(onPageSize);
+  onPageSizeRef.current = onPageSize;
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +181,7 @@ export function DrawingViewer({
             throw new Error('RENDER_TIMEOUT');
           }
           setSize({ width: viewport.width, height: viewport.height });
+          onPageSizeRef.current?.(viewport.width, viewport.height);
         } else {
           const img = new Image();
           img.onload = () => {
@@ -191,6 +197,7 @@ export function DrawingViewer({
             const ctx = canvas.getContext('2d');
             ctx?.drawImage(img, 0, 0, w, h);
             setSize({ width: w, height: h });
+            onPageSizeRef.current?.(w, h);
           };
           img.onerror = () => setError('Could not load drawing image.');
           img.src = currentUrl;
