@@ -39,7 +39,7 @@ def find(kind, col, value):
 # ── database ─────────────────────────────────────────────────────────────────────────────────────────────────
 def ensure_database():
     from sqlalchemy.engine import URL
-    url = URL.create("postgresql+psycopg2", username="bi_reader", password=os.environ["BI_READER_PASSWORD"],
+    url = URL.create("postgresql+psycopg2", username="bi_reader", password=os.environ.get("M4OS_BI_READER_PASSWORD") or os.environ["BI_READER_PASSWORD"],
         host=os.environ["BI_DB_HOST"], port=int(os.environ.get("BI_DB_PORT", "5432")), database=os.environ["BI_DB_NAME"], query={"sslmode": os.environ.get("BI_DB_SSLMODE", "require")})
     opts = f"-c app.current_company_id={os.environ['BI_TENANT_ID']} -c statement_timeout=15000 -c default_transaction_read_only=on"
     extra = {"engine_params": {"connect_args": {"options": opts}, "pool_pre_ping": True},

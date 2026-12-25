@@ -24,7 +24,62 @@ databases:
     postgresMajorVersion: "16"
     ipAllowList: [] # no public internet access
 
+  # Phase 3: Superset's own metadata database (dashboards, users, settings). Separate from the M4OS data; private network only.
+  - name: m4os-superset-meta
+    databaseName: superset_meta
+    plan: basic-256mb
+    diskSizeGB: 1
+    region: oregon
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
 services:
+  # Phase 3: Apache Superset 6.1.0, web only (no Redis, Celery worker, Beat or headless browser). Reaches the staging database over
+  # Render's private network as bi_reader only. Login is required; there is no public role and no self-registration.
+  - type: web
+    name: m4os-superset
+    runtime: docker
+    dockerfilePath: infrastructure/staging/superset/Dockerfile
+    dockerContext: infrastructure/staging/superset
+    plan: standard
+    region: oregon
+    autoDeploy: false
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: m4os-staging-bi-credentials
+      - key: SUPERSET_SECRET_KEY
+        generateValue: true
+      - key: SUPERSET_ADMIN_PASSWORD
+        generateValue: true
+      - key: SUPERSET_VIEWER_PASSWORD
+        generateValue: true
+      - key: META_DB_HOST
+        fromDatabase: { name: m4os-superset-meta, property: host }
+      - key: META_DB_PORT
+        fromDatabase: { name: m4os-superset-meta, property: port }
+      - key: META_DB_NAME
+        fromDatabase: { name: m4os-superset-meta, property: database }
+      - key: META_DB_USER
+        fromDatabase: { name: m4os-superset-meta, property: user }
+      - key: META_DB_PASSWORD
+        fromDatabase: { name: m4os-superset-meta, property: password }
+      - key: BI_DB_HOST
+        fromDatabase: { name: m4os-staging-db, property: host }
+      - key: BI_DB_PORT
+        fromDatabase: { name: m4os-staging-db, property: port }
+      - key: BI_DB_NAME
+        fromDatabase: { name: m4os-staging-db, property: database }
+      - key: BI_TENANT_ID            # synthetic pilot company id of the staging database (not a secret)
+        value: e1a62761-2aef-4866-a556-68c2982c7452
+      - key: BI_OTHER_TENANT_ID      # synthetic second company, used only by the isolation tests
+        value: c4908044-3a7b-4f7c-ae78-9dad90f95214
+      - key: BI_SQLLAB_ENABLED       # true only while administrator tests run; set back to false afterwards
+        value: "true"
+      - key: CACHE_SECONDS
+        value: "300"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+
   - type: cron
     name: m4os-staging-ops
     runtime: docker
