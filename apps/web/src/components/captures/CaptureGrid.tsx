@@ -9,6 +9,7 @@ import { CaptureLightbox } from './CaptureLightbox';
 import { CAPTURE_STATUS_LABELS } from '../../lib/constants/capture-constants';
 import { bulkDeleteCaptures } from '../../lib/api/captures.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { captureKeys } from '../../lib/query-keys';
 
 const TYPE_LABEL: Record<string, string> = {
   photo_360: '360°',
@@ -115,7 +116,7 @@ export function CaptureGrid({
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteCaptures(projectId, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       // A deleted capture also renders in BuildLens Timeline, cached per
       // location under ['viewer', projectId, locationId]; without this it
       // keeps showing there until a hard reload. No single locationId to

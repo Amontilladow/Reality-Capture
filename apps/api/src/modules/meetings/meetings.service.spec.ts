@@ -232,7 +232,7 @@ describe('MeetingsService inviting colleagues', () => {
 
   it('notifies only people who can open the project, and reports the rest as skipped', async () => {
     const r = make({ rows: [[meeting()], [{ id: other, companyRole: 'engineer' }, { id: denied, companyRole: 'engineer' }], [{ firstName: 'Sara', lastName: 'Khan' }], []] });
-    r.access.canAccessProject.mockImplementation(async (_c: string, uid: string) => uid !== denied);
+    r.access.canAccessProject.mockImplementation(async (user: { id: string }) => user.id !== denied);
     const res = await r.svc.inviteMembers(MEMBER, 'm', [other, denied, MEMBER.id]);
     expect(res).toEqual({ invited: 1, skippedUserIds: [denied] });
     expect(r.notifications.create).toHaveBeenCalledTimes(1);

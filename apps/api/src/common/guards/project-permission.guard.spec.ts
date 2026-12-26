@@ -32,7 +32,7 @@ describe('ProjectPermissionGuard', () => {
     const hasProjectPermission = jest.fn().mockResolvedValue(true);
     const guard = makeGuard(['manage_rfis'], hasProjectPermission);
     await expect(guard.canActivate(makeContext(user, { projectId: 'p1' }))).resolves.toBe(true);
-    expect(hasProjectPermission).toHaveBeenCalledWith('company-1', 'member', 'user-1', 'p1', 'manage_rfis');
+    expect(hasProjectPermission).toHaveBeenCalledWith({ companyId: 'company-1', id: 'user-1', companyRole: 'member' }, 'p1', 'manage_rfis');
   });
 
   it('a single required permission is denied when missing', async () => {
@@ -46,7 +46,7 @@ describe('ProjectPermissionGuard', () => {
     const guard = makeGuard(['manage_rfis', 'approve_rfis'], hasProjectPermission);
     await expect(guard.canActivate(makeContext(user, { projectId: 'p1' }))).resolves.toBe(true);
     expect(hasProjectPermission).toHaveBeenCalledTimes(1);
-    expect(hasProjectPermission).toHaveBeenCalledWith('company-1', 'member', 'user-1', 'p1', 'manage_rfis');
+    expect(hasProjectPermission).toHaveBeenCalledWith({ companyId: 'company-1', id: 'user-1', companyRole: 'member' }, 'p1', 'manage_rfis');
   });
 
   it('two permissions (OR): passes on the second when only that one is granted', async () => {
@@ -83,6 +83,6 @@ describe('ProjectPermissionGuard', () => {
     const hasProjectPermission = jest.fn().mockResolvedValue(true);
     const guard = makeGuard(['manage_team'], hasProjectPermission);
     await expect(guard.canActivate(makeContext(user, { id: 'p1' }))).resolves.toBe(true);
-    expect(hasProjectPermission).toHaveBeenCalledWith('company-1', 'member', 'user-1', 'p1', 'manage_team');
+    expect(hasProjectPermission).toHaveBeenCalledWith({ companyId: 'company-1', id: 'user-1', companyRole: 'member' }, 'p1', 'manage_team');
   });
 });

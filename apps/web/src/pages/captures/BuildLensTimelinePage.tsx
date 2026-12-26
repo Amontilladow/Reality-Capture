@@ -15,7 +15,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getHierarchy } from '../../lib/api/projects.api';
 import { EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
 import { Menu } from '../../components/ui/Menu';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys } from '../../lib/query-keys';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 // Base time between auto-advance steps at 1x. Scaled inversely by speed
@@ -301,7 +301,7 @@ export default function BuildLensTimelinePage() {
       // deleted here still shows there until a hard reload re-fetches it
       // from scratch, the same real bug CaptureGrid's/CaptureLightbox's own
       // delete mutations had in the opposite direction (see their comments).
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       setActiveCaptureId(null);
     },
   });
@@ -310,7 +310,7 @@ export default function BuildLensTimelinePage() {
     mutationFn: () => bulkDeleteCaptures(projectId!, [...selectedIds]),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['viewer', projectId, locationId] });
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       setSelectedIds(new Set());
       setSelecting(false);
       setActiveCaptureId(null);

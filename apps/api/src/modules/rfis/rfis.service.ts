@@ -631,7 +631,7 @@ export class RfisService {
   // @RequireProjectPermission('manage_rfis') instead; that guard already
   // covers this exact same bypass set, so those methods don't repeat it.
   private canManageRfiReview(companyId: string, companyRole: CompanyRole, projectId: string, userId: string): Promise<boolean> {
-    return this.projectAuth.hasProjectPermission(companyId, companyRole, userId, projectId, 'manage_rfis');
+    return this.projectAuth.hasProjectPermission({ companyId, id: userId, companyRole }, projectId, 'manage_rfis');
   }
 
   // Deterministic, unique-per-RFI stamp sequence: counts how many RFIs in

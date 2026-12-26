@@ -3,6 +3,7 @@ import { getRiskSummary } from '../../lib/api/risk.api';
 import { getReportKpis } from '../../lib/api/reports.api';
 import { listBimModels } from '../../lib/api/bim.api';
 import { buildSignals, deriveOverallStatus, buildConclusion } from '../../lib/executive-signals';
+import { bimModelKeys } from '../../lib/query-keys';
 
 // Executive Command Center (Minto Pyramid Principle): the conclusion first,
 // the reasons behind it second, full evidence only on demand. Every number
@@ -18,7 +19,7 @@ import { buildSignals, deriveOverallStatus, buildConclusion } from '../../lib/ex
 export function useProjectBriefing(projectId: string, enabled = true) {
   const riskQuery = useQuery({ queryKey: ['risk-summary', projectId], queryFn: () => getRiskSummary(projectId), enabled });
   const kpisQuery = useQuery({ queryKey: ['report-kpis', projectId], queryFn: () => getReportKpis(projectId), enabled });
-  const bimQuery = useQuery({ queryKey: ['bim-models', projectId], queryFn: () => listBimModels(projectId), enabled });
+  const bimQuery = useQuery({ queryKey: bimModelKeys.list(projectId), queryFn: () => listBimModels(projectId), enabled });
 
   const kpis = kpisQuery.data;
   const bimFailedCount = (bimQuery.data ?? []).filter((m) => m.status === 'failed').length;

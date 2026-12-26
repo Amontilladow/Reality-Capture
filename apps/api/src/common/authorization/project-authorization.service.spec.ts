@@ -25,7 +25,7 @@ describe('ProjectAuthorizationService.hasProjectPermission', () => {
     const svc = makeService(() => {
       throw new Error('should not query for super_admin');
     });
-    await expect(svc.hasProjectPermission(companyId, 'super_admin', userId, projectId, 'manage_rfis')).resolves.toBe(true);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'super_admin' }, projectId, 'manage_rfis')).resolves.toBe(true);
   });
 
   it("the project's own project_lead passes, without needing a grant", async () => {
@@ -34,7 +34,7 @@ describe('ProjectAuthorizationService.hasProjectPermission', () => {
       if (text.includes('SELECT id FROM project_permission_grants')) return [];
       return undefined;
     });
-    await expect(svc.hasProjectPermission(companyId, 'member', userId, projectId, 'manage_rfis')).resolves.toBe(true);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'member' }, projectId, 'manage_rfis')).resolves.toBe(true);
   });
 
   it('a non-lead member with a matching grant passes', async () => {
@@ -43,7 +43,7 @@ describe('ProjectAuthorizationService.hasProjectPermission', () => {
       if (text.includes('SELECT id FROM project_permission_grants')) return [{ id: 'grant-1' }];
       return undefined;
     });
-    await expect(svc.hasProjectPermission(companyId, 'member', userId, projectId, 'manage_rfis')).resolves.toBe(true);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'member' }, projectId, 'manage_rfis')).resolves.toBe(true);
   });
 
   it('a non-lead member with no grant is denied', async () => {
@@ -52,7 +52,7 @@ describe('ProjectAuthorizationService.hasProjectPermission', () => {
       if (text.includes('SELECT id FROM project_permission_grants')) return [];
       return undefined;
     });
-    await expect(svc.hasProjectPermission(companyId, 'member', userId, projectId, 'manage_rfis')).resolves.toBe(false);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'member' }, projectId, 'manage_rfis')).resolves.toBe(false);
   });
 
   it('a non-member (no project_members row at all) with no grant is denied', async () => {
@@ -61,7 +61,7 @@ describe('ProjectAuthorizationService.hasProjectPermission', () => {
       if (text.includes('SELECT id FROM project_permission_grants')) return [];
       return undefined;
     });
-    await expect(svc.hasProjectPermission(companyId, 'member', userId, projectId, 'manage_rfis')).resolves.toBe(false);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'member' }, projectId, 'manage_rfis')).resolves.toBe(false);
   });
 
   it('checks the grant for the exact permission requested, not any permission', async () => {
@@ -73,7 +73,7 @@ describe('ProjectAuthorizationService.hasProjectPermission', () => {
       }
       return undefined;
     });
-    await expect(svc.hasProjectPermission(companyId, 'member', userId, projectId, 'manage_rfis')).resolves.toBe(false);
-    await expect(svc.hasProjectPermission(companyId, 'member', userId, projectId, 'manage_issues')).resolves.toBe(true);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'member' }, projectId, 'manage_rfis')).resolves.toBe(false);
+    await expect(svc.hasProjectPermission({ companyId, id: userId, companyRole: 'member' }, projectId, 'manage_issues')).resolves.toBe(true);
   });
 });

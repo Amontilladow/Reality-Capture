@@ -16,7 +16,7 @@ import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 import { Listbox } from '../../components/ui/Listbox';
 import { getHierarchy } from '../../lib/api/projects.api';
 import { setModelContext } from '../../lib/api/reality.api';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, bimModelKeys } from '../../lib/query-keys';
 import { REALITY_EYEBROW } from '../../lib/reality';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
@@ -47,7 +47,7 @@ export default function BimModelsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const modelsQuery = useQuery({
-    queryKey: ['bim-models', projectId],
+    queryKey: bimModelKeys.list(projectId),
     queryFn: () => listBimModels(projectId!),
     enabled: Boolean(projectId),
     // Poll while anything is still pending/processing so progress bars and
@@ -63,14 +63,14 @@ export default function BimModelsPage() {
   const hierarchyQuery = useQuery({ queryKey: projectKeys.hierarchy(projectId), queryFn: () => getHierarchy(projectId!), enabled: Boolean(projectId) });
   const contextMutation = useMutation({
     mutationFn: ({ modelId, ...body }: { modelId: string; buildingId: string | null; levelId: string | null }) => setModelContext(projectId!, modelId, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) }),
   });
 
   async function handleReprocess(modelId: string) {
     if (!projectId) return;
     try {
       await reprocessModel(projectId, modelId);
-      queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) });
     } catch (err) {
       void alertDialog(apiErrorMessage(err), "Couldn't reprocess the model");
     }
@@ -88,7 +88,7 @@ export default function BimModelsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (modelId: string) => deleteBimModel(projectId!, modelId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) }),
   });
 
   const [bulkNote, setBulkNote] = useState<string | null>(null);
@@ -97,7 +97,7 @@ export default function BimModelsPage() {
     onMutate: () => setBulkNote(null),
     onSuccess: (result) => {
       setBulkNote(bulkDeleteNote(result, (id) => modelsQuery.data?.find((m) => m.id === id)?.name));
-      queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) });
       setSelectedIds(new Set());
     },
   });

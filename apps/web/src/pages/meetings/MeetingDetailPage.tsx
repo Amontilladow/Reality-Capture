@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { JoinPanel } from '../../components/meetings/JoinPanel';
 import { apiErrorMessage } from '../../lib/api/client';
 import { getAssignableMembers } from '../../lib/api/projects.api';
+import { projectKeys } from '../../lib/query-keys';
 import { useAuthStore } from '../../store/auth.store';
 import {
   createMeetingInvitation, endMeeting, inviteMeetingMembers, formatDuration, getMeeting, guestMeetingUrl, joinMeeting, removeMeetingParticipant, revokeMeetingInvitation, type InvitationCreated,
@@ -34,7 +35,7 @@ export default function MeetingDetailPage() {
     onSuccess: (r) => { setFresh(r); setLabel(''); setError(''); setCopied(false); refresh(); },
     onError: (e) => setError(apiErrorMessage(e)),
   });
-  const people = useQuery({ queryKey: ['projects', projectId, 'assignable-members'], queryFn: () => getAssignableMembers(projectId), enabled: Boolean(projectId) && Boolean(meeting.data?.isHost) });
+  const people = useQuery({ queryKey: projectKeys.assignableMembers(projectId), queryFn: () => getAssignableMembers(projectId), enabled: Boolean(projectId) && Boolean(meeting.data?.isHost) });
   const invitePeople = useMutation({
     mutationFn: () => inviteMeetingMembers(meetingId, pick),
     onSuccess: (r) => { setSent(`${r.invited} ${r.invited === 1 ? 'colleague was' : 'colleagues were'} notified${r.skippedUserIds.length ? `; ${r.skippedUserIds.length} skipped (no access to this project)` : ''}.`); setPick([]); setError(''); refresh(); },

@@ -607,9 +607,9 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
       await flush();
       // A member may open it; a colleague of the same company who is not on the project may not; management keeps its
       // company-wide read policy (this is access, never notification eligibility: see scenario 5).
-      expect(await access.canAccessProject(companyId, ids.a, 'project_engineer', p)).toBe(true);
-      expect(await access.canAccessProject(companyId, ids.other, 'project_engineer', p)).toBe(false);
-      expect(await access.canAccessProject(companyId, ids.mgmt, 'general_manager', p)).toBe(true);
+      expect(await access.canAccessProject({ companyId, id: ids.a, companyRole: 'project_engineer' }, p)).toBe(true);
+      expect(await access.canAccessProject({ companyId, id: ids.other, companyRole: 'project_engineer' }, p)).toBe(false);
+      expect(await access.canAccessProject({ companyId, id: ids.mgmt, companyRole: 'general_manager' }, p)).toBe(true);
       // Notification rows themselves are private to their recipient: another user cannot read or mark them.
       const [n] = await inApp(ids.a, p, 'workflow_status_changed');
       await expect(notifications.markRead(companyId, ids.other, n.id)).rejects.toThrow(/not found/i);

@@ -24,7 +24,7 @@ describe('who may delete drawings in the Site Drawing Hub', () => {
   it('the existing rule still works: a manage_project_records grant (or Project Lead) may delete', async () => {
     const { ctrl, svc, projectAuth } = make(true);
     await ctrl.deleteDrawing(user('civil_engineer'), 'p1', 'd1');
-    expect(projectAuth.hasProjectPermission).toHaveBeenCalledWith('c1', 'civil_engineer', 'u1', 'p1', 'manage_project_records');
+    expect(projectAuth.hasProjectPermission).toHaveBeenCalledWith({ companyId: 'c1', id: 'u1', companyRole: 'civil_engineer' }, 'p1', 'manage_project_records');
     expect(svc.delete).toHaveBeenCalled();
   });
 

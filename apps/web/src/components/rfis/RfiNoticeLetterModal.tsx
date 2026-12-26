@@ -14,6 +14,7 @@ import { apiErrorMessage, apiDownload } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../ui/Listbox';
 import { CheckIcon } from '../ui/icons';
+import { rfiKeys } from '../../lib/query-keys';
 
 const RECIPIENT_TITLE_PRESETS = ['Cost Controller', 'QS Engineer', 'Project Manager', 'Other'] as const;
 type RecipientTitlePreset = typeof RECIPIENT_TITLE_PRESETS[number];
@@ -94,7 +95,7 @@ export function RfiNoticeLetterModal({
     onSuccess: (saved) => {
       setError('');
       queryClient.setQueryData(['rfi-letter', projectId, rfi?.id], saved);
-      queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
     },
     onError: (err) => setError(apiErrorMessage(err)),
   });
@@ -107,7 +108,7 @@ export function RfiNoticeLetterModal({
     onSuccess: (shared) => {
       setError('');
       queryClient.setQueryData(['rfi-letter', projectId, rfi?.id], shared);
-      queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
     },
     onError: (err) => setError(apiErrorMessage(err)),
   });

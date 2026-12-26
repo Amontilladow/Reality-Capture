@@ -54,7 +54,7 @@ export class BuildingsController {
   async deleteBuilding(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('bid') bid: string) {
     // Allowed: the named company roles, or anyone who could already manage project records (Project Lead / grant).
     const allowed = canDeleteBuildingByRole(u.companyRole)
-      || await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, pid, 'manage_project_records');
+      || await this.projectAuth.hasProjectPermission(u, pid, 'manage_project_records');
     if (!allowed) throw new ForbiddenException('You do not have permission to delete buildings in this project.');
     return ok(await this.svc.deleteBuilding(u.companyId, pid, u.id, bid));
   }

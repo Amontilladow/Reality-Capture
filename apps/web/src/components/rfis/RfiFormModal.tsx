@@ -13,6 +13,7 @@ import { RFI_PRIORITIES, RFI_PRIORITY_LABELS } from '../../lib/constants/rfi-con
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { rfiKeys } from '../../lib/query-keys';
 
 export function RfiFormModal({
   open, onClose, projectId, members, initialValues, raisedByOrganizationSlot,
@@ -123,7 +124,7 @@ export function RfiFormModal({
       return rfi;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
       queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
       reset();
       onClose();

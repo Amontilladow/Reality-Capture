@@ -45,7 +45,7 @@ import { formatBytes } from '../../lib/format';
 import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
 import { ChevronLeftIcon, DotsIcon, PaperclipIcon } from '../ui/icons';
 import { FileAttachmentLink } from '../file-viewer/FileAttachmentLink';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys } from '../../lib/query-keys';
 
 export function IssueDetail({
   projectId,
@@ -106,7 +106,7 @@ export function IssueDetail({
   // either side shows up in both). Distinct from the "Evidence photos"
   // section below (issue_captures, manually attached, unrelated pin or not).
   const pinCapturesQuery = useQuery({
-    queryKey: ['captures', projectId, 'pin', issueQuery.data?.locationId],
+    queryKey: captureKeys.pin(projectId, issueQuery.data?.locationId),
     queryFn: () => listCaptures(projectId, { locationId: issueQuery.data!.locationId, perPage: 50 }),
     enabled: Boolean(issueQuery.data?.locationId),
   });
@@ -888,7 +888,7 @@ function activityLabel(type: string, from?: string, to?: string): string {
 function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; issueId: string; onDone: () => void }) {
   const queryClient = useQueryClient();
   const capturesQuery = useQuery({
-    queryKey: ['captures', projectId, 'picker'],
+    queryKey: captureKeys.picker(projectId),
     queryFn: () => listCaptures(projectId, { perPage: 30 }),
   });
 

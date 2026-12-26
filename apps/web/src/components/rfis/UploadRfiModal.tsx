@@ -8,6 +8,7 @@ import { createRfi, uploadRfiAttachment } from '../../lib/api/rfis.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { rfiKeys } from '../../lib/query-keys';
 
 // For a DC backfilling an RFI that was actually raised and answered on
 // another platform (Aconex, Procore, email) and just needs recording here
@@ -65,7 +66,7 @@ export function UploadRfiModal({
       return rfi;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
       queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
       reset();
       onClose();

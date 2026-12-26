@@ -18,6 +18,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { EditIcon } from '../ui/icons';
+import { captureKeys } from '../../lib/query-keys';
 
 type LinkedElement = { id: string; name: string; ifcType: string };
 
@@ -163,7 +164,7 @@ export function PinPanel({
   });
 
   const capturesQuery = useQuery({
-    queryKey: ['captures', projectId, 'pin', pin?.locationId],
+    queryKey: captureKeys.pin(projectId, pin?.locationId),
     queryFn: () => listCaptures(projectId, { locationId: pin!.locationId, perPage: 50 }),
     enabled: Boolean(pin),
   });
@@ -200,7 +201,7 @@ export function PinPanel({
         locationId: pin.locationId,
         title: file.name.replace(/\.[^./]+$/, ''),
       });
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId, 'pin', pin.locationId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.pin(projectId, pin.locationId) });
       invalidatePin();
       // Reset rather than leave it checked: a 360° photo is the
       // exception here, not the common case, so the next upload from this

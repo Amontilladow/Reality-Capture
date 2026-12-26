@@ -96,7 +96,7 @@ export class EdarService {
   // ── Permissions ───────────────────────────────────────────────────────────
   private async assertAccess(u: User, projectId: string): Promise<void> {
     await assertProjectInCompany(this.db, u.companyId, projectId);
-    if (!(await this.access.canAccessProject(u.companyId, u.id, u.companyRole as CompanyRole, projectId))) {
+    if (!(await this.access.canAccessProject({ companyId: u.companyId, id: u.id, companyRole: u.companyRole as CompanyRole }, projectId))) {
       throw new ForbiddenException('You do not have access to this project.');
     }
   }
@@ -168,7 +168,7 @@ export class EdarService {
   private async assertReviewerUser(sql: Sql, companyId: string, projectId: string, userId: string): Promise<void> {
     const [r] = await sql<{ companyRole: CompanyRole; isActive: boolean }[]>`SELECT company_role, is_active FROM users WHERE id = ${userId} AND company_id = ${companyId}`;
     if (!r || !r.isActive || !canReviewEdarByRole(r.companyRole)) throw new BadRequestException('Choose an active engineering reviewer.');
-    if (!(await this.access.canAccessProject(companyId, userId, r.companyRole, projectId))) throw new BadRequestException('The reviewer must be a member of this project.');
+    if (!(await this.access.canAccessProject({ companyId, id: userId, companyRole: r.companyRole }, projectId))) throw new BadRequestException('The reviewer must be a member of this project.');
   }
 
   // ── Loading ───────────────────────────────────────────────────────────────
@@ -441,7 +441,7 @@ export class EdarService {
     const drawingIds = await this.db.withTenant(u.companyId, async (sql) => {
       const [assignee] = await sql<{ companyRole: CompanyRole; isActive: boolean }[]>`SELECT company_role, is_active FROM users WHERE id = ${input.assignedTo} AND company_id = ${u.companyId}`;
       if (!assignee || !assignee.isActive || !canBeAssignedEdarByRole(assignee.companyRole)) throw new BadRequestException('Assign the action to an active member of the Engineering team.');
-      if (!(await this.access.canAccessProject(u.companyId, input.assignedTo, assignee.companyRole, projectId))) throw new BadRequestException('The engineer must be a member of this project.');
+      if (!(await this.access.canAccessProject({ companyId: u.companyId, id: input.assignedTo, companyRole: assignee.companyRole }, projectId))) throw new BadRequestException('The engineer must be a member of this project.');
       const rows = await sql<{ id: string; status: EdarActionStatus; cycleId: string; drawingId: string; revisionId: string; assignedTo: string | null }[]>`
         SELECT id, status, cycle_id, drawing_id, revision_id, assigned_to FROM drawing_comment_applicability
         WHERE project_id = ${projectId} AND id = ANY(${ids}::uuid[]) FOR UPDATE`;
@@ -823,7 +823,7 @@ export class EdarService {
     for (const r of rows) {
       const assignable = canBeAssignedEdarByRole(r.companyRole);
       if (!assignable) continue;
-      if (!(await this.access.canAccessProject(u.companyId, r.id, r.companyRole, projectId))) continue;
+      if (!(await this.access.canAccessProject({ companyId: u.companyId, id: r.id, companyRole: r.companyRole }, projectId))) continue;
       const p = { id: r.id, name: r.name ?? r.email, companyRole: r.companyRole };
       out.engineers.push(p);
       if (canReviewEdarByRole(r.companyRole)) out.reviewers.push(p);
@@ -837,7 +837,7 @@ export class EdarService {
     const users = await this.db.withTenant(companyId, (sql) => sql<{ id: string; companyRole: CompanyRole }[]>`
       SELECT id, company_role FROM users WHERE company_id = ${companyId} AND is_active AND company_role::text = ANY(${roles as string[]}::text[])`);
     const out: string[] = [];
-    for (const x of users) if (await this.access.canAccessProject(companyId, x.id, x.companyRole, projectId)) out.push(x.id);
+    for (const x of users) if (await this.access.canAccessProject({ companyId, id: x.id, companyRole: x.companyRole }, projectId)) out.push(x.id);
     return out;
   }
 

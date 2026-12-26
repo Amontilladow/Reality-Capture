@@ -46,7 +46,7 @@ export class ProjectAccessGuard implements CanActivate {
       return true;
     }
 
-    const allowed = await this.access.canAccessProject(user.companyId, user.id, user.companyRole, projectId);
+    const allowed = await this.access.canAccessProject({ companyId: user.companyId, id: user.id, companyRole: user.companyRole }, projectId);
     if (allowed) return true;
 
     if (mode === 'log') {

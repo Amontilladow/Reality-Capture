@@ -6,6 +6,7 @@ import { uploadDrawing } from '../../lib/api/drawings.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import type { ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
+import { drawingKeys } from '../../lib/query-keys';
 
 export function DrawingUploadModal({
   open,
@@ -58,7 +59,7 @@ export function DrawingUploadModal({
         cameraMap,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       setFile(null);
       setTitle('');
       setPlace({ buildingId: '', levelId: '', locationId: '' });

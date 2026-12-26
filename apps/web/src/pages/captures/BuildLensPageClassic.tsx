@@ -11,7 +11,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys } from '../../lib/query-keys';
 import { Chevron, LocationRow, sortLocations, type LocationSummary, type SortMode } from './BuildLensPage';
 
 export default function BuildLensPageClassic() {
@@ -100,7 +100,7 @@ export default function BuildLensPageClassic() {
       // on BuildLens Timeline -- both cache this data under their own key
       // (see the capture-delete cache-sync fix), so both need invalidating
       // too or they'd keep showing captures this page just deleted.
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       queryClient.invalidateQueries({ queryKey: ['viewer', projectId] });
       setSelectedLocationIds(new Set());
       setSelecting(false);

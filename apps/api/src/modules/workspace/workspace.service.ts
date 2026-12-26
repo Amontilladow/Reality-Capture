@@ -407,7 +407,7 @@ export class WorkspaceService {
     if (!row) throw new NotFoundException('Task not found');
     if (row.assigneeId === userId || row.assignedById === userId) return row;
     if (canSeeAllProjectTasks(callerRole) && row.kind === 'task' && row.projectId && this.projectAccess
-      && (await this.projectAccess.canAccessProject(companyId, userId, callerRole as CompanyRole, row.projectId))) return row;
+      && (await this.projectAccess.canAccessProject({ companyId, id: userId, companyRole: callerRole as CompanyRole }, row.projectId))) return row;
     throw new NotFoundException('Task not found');
   }
 
