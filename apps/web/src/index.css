@@ -1500,6 +1500,23 @@
   .door-enter-arrow { transition: transform 200ms ease; }
   .project-door:hover .door-enter-arrow { transform: translateX(3px); }
 
+  /* "Install M4OS app" beside the project doors (Moe, 26 Dec 2026): a gold-edged pill that matches the doors'
+     "Enter" pill, easy to spot without competing with them. Blueprint is gold in dark, bronze in light. */
+  .install-app-btn {
+    @apply btn shrink-0 rounded-full text-sm font-semibold text-blueprint border border-blueprint/70 bg-blueprint/10;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    box-shadow: 0 0 0 0 rgb(var(--rc-gold) / 0.4), 0 6px 18px -10px rgb(var(--rc-gold) / 0.8);
+  }
+  .install-app-btn:hover:not(:disabled) {
+    @apply bg-blueprint/20 border-blueprint;
+    box-shadow: 0 0 0 3px rgb(var(--rc-gold) / 0.18), 0 10px 24px -10px rgb(var(--rc-gold) / 0.9);
+  }
+  .install-app-btn:focus-visible {
+    outline: 2px solid rgb(var(--rc-gold));
+    outline-offset: 2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .door-photo,
     .door-enter::before { animation: none; }

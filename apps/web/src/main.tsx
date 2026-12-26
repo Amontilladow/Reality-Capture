@@ -9,6 +9,7 @@ import { AppUpdate } from './components/AppUpdate';
 import { installChunkErrorReload } from './lib/app-update';
 import { installButtonRipple } from './lib/button-ripple';
 import { registerWebMcpTools } from './lib/webmcp';
+import { startInstallPromptCapture } from './lib/pwa-install';
 import './fonts.css';
 import './index.css';
 
@@ -40,6 +41,10 @@ if (prerendered && prerendered.childNodes.length > 0) {
 }
 
 installButtonRipple();
+
+// Keep the browser's install offer for the Install M4OS app button (lib/pwa-install.ts); it can arrive before the
+// Projects page has painted.
+startInstallPromptCapture();
 
 // WebMCP tools for AI agents in the browser, public marketing pages only (lib/webmcp.ts).
 registerWebMcpTools();
