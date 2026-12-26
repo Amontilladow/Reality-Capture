@@ -5,9 +5,12 @@ if (process.env.M4OS_BI_READER_PASSWORD) process.env.BI_READER_PASSWORD = proces
  * STAGING ONLY. One manual run does, in order, and stops at the first failure:
  *   0. refuses to run unless the target database is exactly the expected staging database;
  *   1. applies the repository's SQL migrations (the existing runner: approved ceiling, migrations 127/128 held);
- *   2. runs infrastructure/staging/sql/*.sql in order (synthetic data, BI roles and views);
- *   3. sets bi_reader's password from a secret Render generated (never printed);
- *   4. runs the security test matrix as bi_reader.
+ * then, by M4OS_STAGING_MODE (default "isolation"):
+ *   isolation  Phase 4: proves the target holds only synthetic companies, applies sql-p4 P01, P03 and the reader registrations
+ *              (P02, ported to Node), runs the isolation checks, then the independent KPI values. The legacy sql/*.sql files
+ *              are NOT run, so 030_phase3_views.sql cannot overwrite the isolated views.
+ *   legacy     the Phase 3 flow: sql/*.sql, bi_reader password, Phase 3 security tests. Refused while isolation is installed.
+ *   rollback   removes the Phase 4 objects (P90 ported to Node), then runs the legacy flow to restore the Phase 3 views.
  * Every step is safe to repeat. Nothing here prints credentials.
  */
 const { spawnSync } = require('child_process');
@@ -39,6 +42,35 @@ if (process.env.BI_READER_PASSWORD.length < 24) fail('BI_READER_PASSWORD is too 
 
   const sql2 = postgres({ host: process.env.DB_HOST, port: parseInt(process.env.DB_PORT || '5432', 10), database: process.env.DB_NAME,
     username: process.env.DB_MIGRATOR_USER, password: process.env.DB_MIGRATOR_PASSWORD, ssl, max: 1, onnotice: (n) => console.log(`  NOTICE ${n.message}`) });
+  const mode = process.env.M4OS_STAGING_MODE || 'isolation';
+  if (!['isolation', 'legacy', 'rollback'].includes(mode)) fail(`unknown M4OS_STAGING_MODE "${mode}"`);
+  console.log(`\nMODE ${mode}`);
+  const iso = require('./isolation-p4');
+
+  if (mode === 'isolation') {
+    console.log('\n== STEP 2: Phase 4 multi-company isolation (legacy sql/*.sql deliberately skipped) ==');
+    await iso.assertSyntheticStaging(sql2);
+    const pwB = await iso.apply(sql2, process.env.BI_READER_PASSWORD);
+    await sql2.end();
+    console.log('\n== STEP 3: isolation checks ==');
+    const v = await iso.verify(process.env.BI_READER_PASSWORD, pwB);
+    // the synthetic second-company login existed only for the checks: close its login whatever the result
+    const c = iso.owner(); await c.unsafe(`ALTER ROLE ${iso.READER_B} NOLOGIN`); await c.end();
+    console.log(`  OK    ${iso.READER_B} login closed (mapping kept)`);
+    if (v.failed) fail(`${v.failed} isolation check(s) failed`);
+    console.log('\n== STEP 4: independent KPI reference values (base tables) ==');
+    await require('./independent-kpis').run();
+    console.log('\nSTAGING RUN COMPLETE (isolation)');
+    return;
+  }
+  if (mode === 'rollback') {
+    console.log('\n== STEP 2: roll back Phase 4 isolation ==');
+    await iso.assertSyntheticStaging(sql2);
+    await iso.rollback(sql2);
+  } else {
+    const [has] = await sql2`select exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'bi' and c.relname = 'reader_company') as on`;
+    if (has.on) fail('Phase 4 isolation is installed; the legacy SQL would overwrite its views. Run M4OS_STAGING_MODE=rollback first');
+  }
   console.log('\n== STEP 2: staging SQL ==');
   const dir = path.join(__dirname, 'sql');
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
