@@ -96,8 +96,8 @@ jobs:
           "$bt/apksigner" verify --min-sdk-version 24 "$apk"
           certs=$("$bt/apksigner" verify --print-certs "$apk" 2>/dev/null)
           echo "$certs"
-          # "Signer #1 certificate SHA-256 digest: ..." (the label varies by apksigner version and signing scheme)
-          digest=$(echo "$certs" | sed -n 's/^Signer.*certificate SHA-256 digest: *//p' | sort -u)
+          # "Signer #1 certificate SHA-256 digest: ..." or "V2 Signer: certificate SHA-256 digest: ..." (the label varies by apksigner version and signing scheme)
+          digest=$(echo "$certs" | sed -n 's/^.*[Ss]igner.*certificate SHA-256 digest: *//p' | sort -u)
           [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "Expected one SHA-256 signing certificate, found: $digest"; exit 1; }
           cert=$(echo "$digest" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
           echo "APK signed by $cert"
