@@ -63,6 +63,7 @@ const WorkforcePage = lazy(() => import('./pages/WorkforcePage'));
 const DeveloperSettingsPage = lazy(() => import('./pages/settings/DeveloperSettingsPage'));
 const AiSettingsPage = lazy(() => import('./pages/settings/AiSettingsPage'));
 const SharePointIntegrationPage = lazy(() => import('./pages/settings/SharePointIntegrationPage'));
+const MailIntakePage = lazy(() => import('./pages/settings/MailIntakePage'));
 const EmailSettingsPage = lazy(() => import('./pages/settings/EmailSettingsPage'));
 const MailPage = lazy(() => import('./pages/MailPage'));
 const BuildLensPage = lazy(() => import('./pages/captures/BuildLensPage'));
@@ -228,6 +229,7 @@ export default function App() {
             <Route path="/projects/workforce" element={<RequireSuperAdmin><WorkforcePage /></RequireSuperAdmin>} />
             <Route path="/projects/developer" element={<RequireSuperAdmin><DeveloperSettingsPage /></RequireSuperAdmin>} />
             <Route path="/projects/sharepoint-integration" element={<RequireSuperAdmin><SharePointIntegrationPage /></RequireSuperAdmin>} />
+            <Route path="/projects/email-intake" element={<RequireSuperAdmin><MailIntakePage /></RequireSuperAdmin>} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
             <Route path="/mail" element={<MailPage />} />
