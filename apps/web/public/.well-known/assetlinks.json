@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.m4contracting.m4os",
+      "sha256_cert_fingerprints": [
+        "A5:BF:8F:90:3C:C5:92:C1:F3:69:8D:85:7F:E7:99:F7:44:47:95:B6:DF:37:D2:81:DD:51:D2:80:65:C2:65:0B"
+      ]
+    }
+  }
+]

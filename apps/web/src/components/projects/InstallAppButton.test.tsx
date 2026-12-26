@@ -44,12 +44,68 @@ describe('InstallAppButton', () => {
     expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument();
   });
 
-  it('shows on an Android phone before the browser offers installing, with the menu steps', () => {
+  it('on an Android phone, offers the M4OS Android app first, with the two lines on allowing the install', () => {
     setUa(ANDROID_CHROME);
     Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 5, configurable: true });
     render(<InstallAppButton />);
     fireEvent.click(screen.getByTestId('install-app-button'));
     expect(screen.getByRole('dialog', { name: 'Install M4OS on this phone' })).toBeInTheDocument();
+    const link = screen.getByTestId('android-apk-download');
+    expect(link).toHaveTextContent('Download the Android app');
+    expect(link).toHaveAttribute('href', '/downloads/m4os.apk');
+    expect(screen.getByText('Allow from this source')).toBeInTheDocument();
+    expect(screen.getByText('Install anyway')).toBeInTheDocument();
+  });
+
+  it('on Android, keeps installing from the browser as the second choice: menu steps before the offer', () => {
+    setUa(ANDROID_CHROME);
+    render(<InstallAppButton />);
+    fireEvent.click(screen.getByTestId('install-app-button'));
+    fireEvent.click(screen.getByTestId('android-browser-install'));
+    expect(screen.getByText('Add to Home screen')).toBeInTheDocument();
+    expect(screen.queryByTestId('android-browser-install')).not.toBeInTheDocument();
+  });
+
+  it("on Android, a tap opens the app download, not the browser's window, and the browser choice opens that window", async () => {
+    setUa(ANDROID_CHROME);
+    render(<InstallAppButton />);
+    const { prompt } = fireInstallPrompt('accepted');
+    fireEvent.click(screen.getByTestId('install-app-button'));
+    expect(prompt).not.toHaveBeenCalled();
+    expect(screen.getByTestId('android-apk-download')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByTestId('android-browser-install')); });
+    expect(prompt).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument());
+  });
+
+  it('is hidden inside the M4OS Android app', () => {
+    setUa(ANDROID_CHROME);
+    Object.defineProperty(document, 'referrer', { value: 'android-app://com.m4contracting.m4os/', configurable: true });
+    render(<InstallAppButton />);
+    expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument();
+    Object.defineProperty(document, 'referrer', { value: '', configurable: true });
+  });
+
+  it('hides when Android says the M4OS app is installed', async () => {
+    setUa(ANDROID_CHROME);
+    Object.defineProperty(window.navigator, 'getInstalledRelatedApps', { configurable: true, value: () => Promise.resolve([{ platform: 'play', id: 'com.m4contracting.m4os' }]) });
+    render(<InstallAppButton />);
+    await waitFor(() => expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument());
+    delete (window.navigator as unknown as Record<string, unknown>).getInstalledRelatedApps;
+  });
+
+  it('offers no Android app download on iPhone or a PC', () => {
+    setUa(IPHONE);
+    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 5, configurable: true });
+    const { unmount } = render(<InstallAppButton />);
+    fireEvent.click(screen.getByTestId('install-app-button'));
+    expect(screen.queryByTestId('android-apk-download')).not.toBeInTheDocument();
+    unmount();
+    setUa(DESKTOP_CHROME);
+    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+    render(<InstallAppButton />);
+    fireEvent.click(screen.getByTestId('install-app-button'));
+    expect(screen.queryByTestId('android-apk-download')).not.toBeInTheDocument();
   });
 
   it('shows on Chrome or Edge on a PC before the offer, with the install steps', () => {
