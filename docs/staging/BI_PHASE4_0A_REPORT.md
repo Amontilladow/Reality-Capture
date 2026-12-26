@@ -1,10 +1,12 @@
 # M4OS BI Phase 4.0a report: controlled production-readiness preparation
 
+**Status: historical record of Phase 4.0a (superseded where it conflicts with Revision 4, section 13 of the plan).** Branch statements below describe the position at the time of writing; both branches are now pushed.
+
 Date: 26 December 2026. Reference: Phase 4 plan, Revision 2. Scope: inspection, review and planning only. Nothing was pushed, deployed, provisioned or tested on any external service.
 
 ## 1. Branch, commit and working tree
 
-1. Phase 3 branch `staging/bi-pilot-phase3`: local tip `e6272f77`. The remote tip is `e099acc6` (Phase 3 plus the KPI and brief documents). Three local commits are **not pushed**: `e35fbcbc` (Phase 4 plan, KPI count reconciliation, four added independent checks), `2f1fe913` (Revision 2) and `e6272f77` (wording). All are documents, one test script (`independent-kpis.js`) and one probe script; none changes a service.
+1. Phase 3 branch `staging/bi-pilot-phase3`: local tip `e6272f77`. The remote tip is `e099acc6` (Phase 3 plus the KPI and brief documents). Three local commits were **not pushed at the time of writing** (they are now pushed on `staging/bi-phase4-prep`): `e35fbcbc` (Phase 4 plan, KPI count reconciliation, four added independent checks), `2f1fe913` (Revision 2) and `e6272f77` (wording). All are documents, one test script (`independent-kpis.js`) and one probe script; none changes a service.
 2. New preparation branch `staging/bi-phase4-prep`, created from `e6272f77`, holding only this report and a Revision 3 corrections section in the plan. The Phase 3 branch is unchanged by it.
 3. Working tree clean. The branch is 16 commits ahead of `origin/main` (`b75b0b27`), and its diff against main touches only `docs/staging`, `infrastructure/staging` and `render-staging.yaml`; `render.yaml`, migrations (127, 128 untouched; ceiling 137: highest file `137_engineering_drawing_release.sql`) and application code are unchanged.
 4. The live Superset service runs commit `92999ab8` (deploy of 21:15 UTC on 25 Dec; later commits are documents only), with SQL Lab turned off by an environment variable set through the Render API.
