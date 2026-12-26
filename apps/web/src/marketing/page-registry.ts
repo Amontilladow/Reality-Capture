@@ -113,6 +113,33 @@ export const MARKETING_PAGES: MarketingPage[] = [
     breadcrumb: ['Resources', 'Engineering operations platform'],
   },
   {
+    path: '/demo',
+    title: 'Book a Demo of M4OS | Engineering Operations Platform',
+    description:
+      'Book a live demo of M4OS. See site drawings, issues, RFIs, QA/QC, BIM coordination and Reality Capture on a construction project like yours.',
+    indexable: true,
+    lastModified: '2026-12-26',
+    breadcrumb: ['Book a demo'],
+  },
+  {
+    path: '/developers',
+    title: 'M4OS Developer Docs: Public API, Webhooks and MCP',
+    description:
+      'Developer documentation for M4OS: the read-only Public API, API keys, pagination, rate limits, signed webhooks, the MCP endpoint and the OpenAPI file.',
+    indexable: true,
+    lastModified: '2026-12-26',
+    breadcrumb: ['Developers'],
+  },
+  {
+    path: '/status',
+    title: 'M4OS System Status',
+    description:
+      'Live status of the M4OS platform: the website, the app and API, project data, file storage, background processing and the AI assistant, with 90-day uptime.',
+    indexable: true,
+    lastModified: '2026-12-26',
+    breadcrumb: ['Status'],
+  },
+  {
     // UNPUBLISHED DRAFT: contains owner-approval placeholders. It is not
     // built, routed or reachable (404) until the owner supplies and approves
     // the official company information.

@@ -7,6 +7,10 @@
  * ceiling is a code change that goes through review, so a migration can only run in the release that
  * explicitly raises it. Files at or below the ceiling behave exactly as before.
  *
+ * 140 = website_status_and_demo_requests (additive: four new platform-level tables with system-bypass-only RLS, for the
+ * public /status page and the /demo form; nothing existing touched). Merging the website upgrade PR releases it. 138
+ * (Reality Capture, its own PR) and 139 (OpenInbox, kept in pending-migrations/) are not part of this release: 138 is not
+ * on main yet and pending-migrations/ is never read by the runner.
  * 131 = projects_documents_hub (additive: one new RLS table project_contractors linked to project settings, three columns
  * on site_drawings with CHECKs and a composite foreign key, one nullable column on site_drawing_revisions, the drawing-number
  * trigger extended to the new categories with Site Drawings behaviour unchanged, the Site Drawings unique index rebuilt as
@@ -53,7 +57,7 @@
  * site_drawing_import_batches, so a ZIP import fills one category with its contractor; existing batches default to
  * Site Drawings). Merging the PR that raised the ceiling to 132 releases it.
  */
-export const APPROVED_MIGRATION_CEILING = 137;
+export const APPROVED_MIGRATION_CEILING = 140;
 
 /** Numbers that must never run from this release even though they sit below the ceiling: 127 (mobile push devices) and
  * 128 (site drawing packages) wait for their own reviewed release; the ceiling went to 129 for the CAD Agent only. */

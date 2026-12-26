@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BrandLockup, Wordmark } from '../components/ui/LogoMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { signInIntent } from '../lib/prefetch-routes';
 
 // Shared header and footer for every public marketing page (Direction 1,
 // "Futuristic Modern Bold"). Plain <a> for in-page anchors, <Link> for real
@@ -17,6 +18,11 @@ const PLATFORM_PAGES = [
   { href: '/product/bim-coordination', label: 'BIM', blurb: 'IFC models in 3D, linked to issues (beta)' },
   { href: '/product/construction-project-management', label: 'Project management', blurb: 'Issues, snags, RFIs, QA/QC and reports' },
   { href: '/product/reality-capture', label: 'Reality Capture', blurb: '360° captures tied to building, level and room' },
+];
+// Real pages beside Platform, then the home page's sections.
+const TOP_LINKS = [
+  { to: '/resources', label: 'Resources' },
+  { to: '/developers', label: 'Developers' },
 ];
 const SECTIONS = [
   { href: '/#how-it-works', label: 'How it works' },
@@ -51,7 +57,7 @@ function DesktopNav() {
           </div>
         </div>
       </div>
-      <Link to="/resources" className={NAV_LINK}>Resources</Link>
+      {TOP_LINKS.map((l) => <Link key={l.to} to={l.to} className={NAV_LINK}>{l.label}</Link>)}
       {SECTIONS.map((n) => (
         <a key={n.href} href={n.href} className={NAV_LINK}>{n.label}</a>
       ))}
@@ -86,8 +92,8 @@ function MarketingHeader() {
         <DesktopNav />
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline-flex"><ThemeToggle /></span>
-          <Link to="/signup" className="hidden md:inline-flex btn-ghost !h-10 !px-4">Create account</Link>
-          <Link to="/login" className="btn-primary !h-10 !px-6">
+          <Link to="/demo" className="hidden md:inline-flex btn-secondary !h-10 !px-5">Book a demo</Link>
+          <Link to="/login" {...signInIntent} className="btn-primary !h-10 !px-6">
             Sign in
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </Link>
@@ -115,13 +121,17 @@ function MarketingHeader() {
           {PLATFORM_PAGES.map((p) => (
             <Link key={p.href} to={p.href} className={`${MENU_LINK} pl-8`}>{p.label}</Link>
           ))}
-          <Link to="/resources" className={MENU_LINK}>Resources</Link>
+          {TOP_LINKS.map((l) => <Link key={l.to} to={l.to} className={MENU_LINK}>{l.label}</Link>)}
+          <Link to="/status" className={MENU_LINK}>System status</Link>
           {SECTIONS.map((n) => (
             <a key={n.href} href={n.href} className={MENU_LINK}>{n.label}</a>
           ))}
           <div className="h-px my-2 bg-ink-100/10" />
-          <div className="flex items-center gap-2 px-2 pb-2">
-            <Link to="/signup" className="btn-secondary flex-1 !h-11">Create account</Link>
+          <div className="grid grid-cols-2 gap-2 px-2">
+            <Link to="/demo" className="btn-secondary !h-11">Book a demo</Link>
+            <Link to="/signup" className="btn-ghost !h-11">Create account</Link>
+          </div>
+          <div className="flex items-center justify-end px-2 pt-2 pb-2">
             <ThemeToggle />
           </div>
         </nav>
@@ -146,6 +156,15 @@ const FOOTER_COLUMNS = [
     links: [
       { to: '/resources', label: 'Resources' },
       { to: '/resources/what-is-an-engineering-operations-platform', label: 'What is an engineering operations platform?' },
+      { to: '/developers', label: 'Developer docs' },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { to: '/demo', label: 'Book a demo' },
+      { to: '/status', label: 'System status' },
+      { to: '/#contact', label: 'Contact us' },
     ],
   },
   {
@@ -169,7 +188,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
             <p className="text-sm text-ink-500 max-w-xs">The engineering operations platform for construction companies.</p>
             <p className="text-eyebrow font-bold uppercase tracking-[0.2em] text-ink-300">Build smarter. Operate better.</p>
           </div>
-          <nav aria-label="Footer" className="lg:col-span-3 grid gap-8 sm:grid-cols-3">
+          <nav aria-label="Footer" className="lg:col-span-3 grid gap-8 grid-cols-2 sm:grid-cols-4">
             {FOOTER_COLUMNS.map((col) => (
               <div key={col.title}>
                 <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-ink-500 mb-4">{col.title}</h2>

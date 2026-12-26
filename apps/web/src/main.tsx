@@ -1,10 +1,9 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { queryClient } from './lib/query-client';
 import { ToastViewport } from './components/ui/Toast';
-import { ConfirmHost } from './components/ui/ConfirmHost';
 import App from './App';
 import { AppUpdate } from './components/AppUpdate';
 import { installChunkErrorReload } from './lib/app-update';
@@ -12,6 +11,10 @@ import { installButtonRipple } from './lib/button-ripple';
 import { registerWebMcpTools } from './lib/webmcp';
 import './fonts.css';
 import './index.css';
+
+// The confirm dialog (with its animated icons) is only needed once someone is asked to confirm something, so it
+// loads in its own chunk after the first paint instead of with every page (homepage speed, 26 Dec 2026).
+const ConfirmHost = lazy(() => import('./components/ui/ConfirmHost').then((m) => ({ default: m.ConfirmHost })));
 
 // Public marketing pages ship prerendered HTML inside #prerender (see
 // scripts/prerender.mjs) so crawlers and link previews get real text without
@@ -48,7 +51,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <App />
         <AppUpdate />
         <ToastViewport />
-        <ConfirmHost />
+        <Suspense fallback={null}><ConfirmHost /></Suspense>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,
