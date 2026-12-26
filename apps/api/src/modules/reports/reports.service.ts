@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { CompanyRole } from '@engineeringos/types';
 import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -18,6 +18,8 @@ import { errorMessage } from '../../common/exceptions/error-message';
 
 @Injectable()
 export class ReportsService {
+  private readonly logger = new Logger(ReportsService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
@@ -201,7 +203,7 @@ export class ReportsService {
       }
       return parsed;
     } catch (err) {
-      console.warn(`[ReportsService.generateAiBriefing] AI reports briefing generation failed: ${errorMessage(err)}`);
+      this.logger.warn(`generateAiBriefing: AI reports briefing generation failed: ${errorMessage(err)}`);
       await this.aiUsage.release(user.id);
       return { unavailable: true, reason: aiBriefingUnavailableReason(err) };
     }
@@ -332,7 +334,7 @@ export class ReportsService {
   // Downloads one report attachment and appends its divider page + real
   // content pages to mainDoc. Deliberately swallows every failure here (bad
   // storage key, network error, corrupt/encrypted PDF, corrupt image);
-  // console.warn plus a skipped attachment, never a thrown error, same
+  // a logged warning plus a skipped attachment, never a thrown error, same
   // isolation guarantee as rfis.service.ts's appendAttachmentPages().
   private async appendAttachmentPages(mainDoc: PDFDocument, row: Record<string, unknown>, headingFont: PDFFont, bodyFont: PDFFont): Promise<void> {
     const title = (row.title as string | null) ?? 'Attachment';
@@ -370,7 +372,7 @@ export class ReportsService {
         page.drawImage(image, { x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height });
       }
     } catch (err) {
-      console.warn(`[ReportsService.generatePdf] Skipping attachment "${title}" while merging PDF appendix: ${errorMessage(err)}`);
+      this.logger.warn(`generatePdf: skipping attachment "${title}" while merging PDF appendix: ${errorMessage(err)}`);
     }
   }
 

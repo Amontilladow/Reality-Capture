@@ -1,4 +1,5 @@
-import { buildRiskBriefingContext, buildRiskExplanationContext, type RiskRow } from './risk.service';
+import { buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
+import type { RiskRow } from './risk-catalog';
 
 const baseRisk: RiskRow = {
   id: 'risk-1', companyId: 'c1', projectId: 'p1', rootNodeId: 'node-1',

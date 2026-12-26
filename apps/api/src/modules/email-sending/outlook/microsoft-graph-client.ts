@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { requestJson } from '../../../common/http/request-json';
+import { requestJson, requestNoContent } from '../../../common/http/request-json';
 import { MicrosoftIdentity, emailFromIdToken, expiresAtFrom } from '../../../common/oauth/microsoft-identity';
 import type { EmailProviderClient, InitialProviderTokens, OutgoingMessage, ProviderTokens, SendResult } from '../email-integration.types';
 
@@ -108,7 +108,7 @@ export class MicrosoftGraphClient implements EmailProviderClient {
     // sent; a minor, self-correcting edge case (visible and deletable by
     // the user in their own mailbox, not a data-safety issue) rather than
     // something worth a compensating-transaction cleanup call here.
-    await requestJson(`https://graph.microsoft.com/v1.0/me/messages/${draft.id}/send`, { headers, body: {}, timeoutMs: SEND_TIMEOUT_MS });
+    await requestNoContent(`https://graph.microsoft.com/v1.0/me/messages/${draft.id}/send`, { headers, body: {}, timeoutMs: SEND_TIMEOUT_MS });
 
     return { providerMessageId: draft.id, threadId: draft.conversationId };
   }

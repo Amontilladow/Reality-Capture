@@ -25,17 +25,7 @@ function toMessage(message: unknown): unknown {
   return Array.isArray(message) ? message.join('; ') : message;
 }
 
-/**
- * The status and { data: null, error } body for any thrown value: the one error
- * shape every endpoint returns, also used by the streaming endpoints that write
- * their own response. A server error never shows its raw text.
- */
-// A database integrity refusal is the user's record being in use, not a
-// server fault: before this, deleting something other records still pointed
-// at (or that would leave a record breaking a rule) answered 500 with
-// "An unexpected error occurred.", so nobody could tell why it failed.
-// 23503 foreign_key_violation, 23514 check_violation -> 409 in plain words.
-// The raw Postgres text is never shown; only the table, made readable.
+/** Maps Postgres 23503 (foreign key) and 23514 (check) refusals to a 409 in plain words, never the raw Postgres text; null for anything else. */
 export function dbConflict(exception: unknown): HttpException | null {
   if (!exception || typeof exception !== 'object') return null;
   const e = exception as { name?: string; code?: unknown; table_name?: unknown; detail?: unknown };
@@ -57,6 +47,11 @@ export function dbConflict(exception: unknown): HttpException | null {
   return null;
 }
 
+/**
+ * The status and { data: null, error } body for any thrown value: the one error
+ * shape every endpoint returns, also used by the streaming endpoints that write
+ * their own response. A server error never shows its raw text.
+ */
 export function toErrorResponse(rawException: unknown, requestId?: string): { status: number; body: { data: null; error: Record<string, unknown> } } {
   const exception = dbConflict(rawException) ?? rawException;
   const status = exception instanceof HttpException

@@ -50,14 +50,20 @@ export class LibraryService {
   }
 
   // ── Categories ────────────────────────────────────────────────────────────
+  /**
+   * Lists the company's categories. Writes only for a company with no categories yet: it seeds the default
+   * set first, in one statement (no production data is written by migration). Every later call only reads.
+   */
   async listCategories(u: LibraryUser) {
     await this.assertTeamMember(u);
     return this.db.withTenant(u.companyId, async (sql) => {
-      // Idempotent per-company seed of the default set, on first use (no production data is written by migration).
-      for (const [i, c] of DEFAULT_LIBRARY_CATEGORIES.entries()) {
+      const [existing] = await sql`SELECT EXISTS (SELECT 1 FROM library_categories WHERE company_id = ${u.companyId}) AS seeded`;
+      if (!existing?.seeded) {
         await sql`
           INSERT INTO library_categories (company_id, slug, name, sort_order, is_system)
-          VALUES (${u.companyId}, ${c.slug}, ${c.name}, ${i}, true)
+          SELECT ${u.companyId}::uuid, d.slug, d.name, (d.ord - 1)::int, true
+          FROM unnest(${DEFAULT_LIBRARY_CATEGORIES.map((c) => c.slug)}::text[], ${DEFAULT_LIBRARY_CATEGORIES.map((c) => c.name)}::text[])
+            WITH ORDINALITY AS d(slug, name, ord)
           ON CONFLICT (company_id, slug) DO NOTHING`;
       }
       return sql`

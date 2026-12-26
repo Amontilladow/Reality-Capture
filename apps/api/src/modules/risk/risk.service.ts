@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
-import type { RiskLevel, RiskStatus, RiskDiscipline, RiskNodeType, RiskMatrixLevel, RiskDriver, RiskMatrixSettings } from '@engineeringos/types';
+import type { RiskLevel, RiskStatus, RiskDiscipline, RiskNodeType, RiskMatrixLevel, RiskDriver, RiskMatrixSettings, RiskChain } from '@engineeringos/types';
 import { RISK_DRIVERS, RISK_MATRIX_LEVELS, DEFAULT_RISK_MATRIX_THRESHOLDS, scoreToMatrixLevel } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { RiskGraphService, type GraphNodeRow } from './risk-graph.service';
@@ -11,12 +11,8 @@ import { AiClientService } from '../ai-platform/ai-service-client/ai-client.serv
 import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';
-import { CATEGORY_BY_NODE_TYPE, TITLE_PREFIX_BY_NODE_TYPE, RECOMMENDED_ACTION_BY_SIGNAL, RISK_WORTHY_NODE_TYPES, type RiskRow } from './risk-catalog';
+import { CATEGORY_BY_NODE_TYPE, TITLE_PREFIX_BY_NODE_TYPE, RECOMMENDED_ACTION_BY_SIGNAL, RISK_WORTHY_NODE_TYPES, type RiskEvidenceWithNode, type RiskExecutiveSummary, type RiskRow } from './risk-catalog';
 import { computeProjectRiskIndex, computeRiskIndexTrend, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
-
-// Re-exported so existing imports from './risk.service' keep working.
-export { RISK_WORTHY_NODE_TYPES, type RiskRow } from './risk-catalog';
-export { computeProjectRiskIndex, computeRiskIndexTrend, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
 
 const AUTOMATED_CONTROLLED_STATUSES: RiskStatus[] = ['DETECTED', 'ACTIVE', 'RESOLVED'];
 
@@ -785,7 +781,7 @@ export class RiskService {
   }
 
   /** Executive Risk Summary (section 20) + AI-briefing-grounding data (section 21). */
-  async getExecutiveSummary(companyId: string, projectId: string) {
+  async getExecutiveSummary(companyId: string, projectId: string): Promise<RiskExecutiveSummary> {
     const risks = await this.listRisks(companyId, projectId);
     const openRisks = risks.filter(r => this.isOpenStatus(r.status));
 
@@ -924,7 +920,7 @@ export class RiskService {
     return rows.map(r => ({ location: r.locationLabel, connectedRiskCount: Number(r.c), averageScore: Math.round(Number(r.avgScore)) }));
   }
 
-  async getRiskChain(companyId: string, riskId: string) {
+  async getRiskChain(companyId: string, riskId: string): Promise<RiskChain> {
     const risk = await this.getRisk(companyId, riskId);
     const chain = await this.graph.buildRepresentativeChain(companyId, risk.rootNodeId, 6);
     const nodes = await Promise.all(chain.map(step => this.graph.getNode(companyId, step.nodeId)));
@@ -940,7 +936,7 @@ export class RiskService {
     };
   }
 
-  async getEvidenceWithNodes(companyId: string, riskId: string) {
+  async getEvidenceWithNodes(companyId: string, riskId: string): Promise<RiskEvidenceWithNode[]> {
     const rows = await this.db.withTenant(companyId, sql => sql<{ id: string; nodeId: string; role: string }[]>`
       SELECT id, node_id, role FROM risk_evidence WHERE risk_id = ${riskId}`);
     const withNodes = await Promise.all(rows.map(async (r) => ({ ...r, node: await this.graph.getNode(companyId, r.nodeId) })));

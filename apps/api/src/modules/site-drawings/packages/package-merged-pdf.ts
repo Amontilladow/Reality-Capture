@@ -1,5 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { PDFDocument, PDFFont, PageSizes, StandardFonts, rgb } from 'pdf-lib';
 import { errorMessage } from '../../../common/exceptions/error-message';
+
+const logger = new Logger('PackageMergedPdf');
 
 // One merged PDF for a whole drawing package (Moe, 24 Dec 2026: "full download for each package ... merged in one
 // file ... without any human interference", same idea as the RFI PDF that appends every attachment). The pages are
@@ -90,7 +93,7 @@ export async function buildMergedPackagePdf(input: MergedPackageInput): Promise<
       loaded.push({ part, doc });
     } catch (err) {
       excluded.push({ label: partLabel(part), reason: 'the PDF could not be read' });
-      console.warn(`[package-merged-pdf] Skipping ${partLabel(part)}: ${errorMessage(err)}`);
+      logger.warn(`Skipping ${partLabel(part)}: ${errorMessage(err)}`);
     }
   }
 

@@ -1,6 +1,6 @@
 // Must stay the first import; see tracing.ts.
-import { API_PREFIX } from './config/api-prefix';
 import './tracing';
+import { API_PREFIX } from './config/api-prefix';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, ClassSerializerInterceptor, Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';

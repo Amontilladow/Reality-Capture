@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { PDFDocument } from 'pdf-lib';
 import { mergeAttachmentPdfs, type MergeableAttachment } from './attachment-pdf-merge.util';
 
@@ -61,7 +62,7 @@ describe('mergeAttachmentPdfs', () => {
       if (key === 'bad') throw new Error('network error');
       return goodBytes;
     });
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const merged = await mergeAttachmentPdfs(summary, attachments, { download });
     warnSpy.mockRestore();
 

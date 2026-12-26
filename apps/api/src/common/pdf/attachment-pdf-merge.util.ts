@@ -1,5 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { errorMessage } from '../exceptions/error-message';
+
+const logger = new Logger('AttachmentPdfMerge');
 
 // Extracted from RfisService (Phase 3's RFI PDF export): was private to
 // that one service even though "render a summary page, then append every
@@ -76,7 +79,7 @@ function addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bo
 // Downloads one attachment and appends its divider page + real content
 // pages to mainDoc. Deliberately swallows every failure here (bad storage
 // key, network error, corrupt/encrypted PDF pdf-lib can't parse, corrupt
-// image): a console.warn plus a skipped attachment, never a thrown
+// image): a logged warning plus a skipped attachment, never a thrown
 // error, so one bad attachment can't take the rest of the merged document
 // (summary + every other attachment) down with it.
 async function appendAttachmentPages(
@@ -128,7 +131,7 @@ async function appendAttachmentPages(
   } catch (err) {
     // Per-attachment failure only: everything else (summary + every
     // other attachment) still comes through fine.
-    console.warn(`[attachment-pdf-merge] Skipping attachment "${filename}" while merging PDF appendix: ${errorMessage(err)}`);
+    logger.warn(`Skipping attachment "${filename}" while merging PDF appendix: ${errorMessage(err)}`);
   }
 }
 

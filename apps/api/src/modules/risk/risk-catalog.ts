@@ -1,4 +1,5 @@
 import type { RiskLevel, RiskStatus, RiskDiscipline, RiskMatrixLevel, RiskDriver } from '@engineeringos/types';
+import type { GraphNodeRow } from './risk-graph.service';
 
 // The risk engine's fixed catalogue: which records can carry a risk, how each
 // kind is titled and categorised, the recommended action per signal, and the
@@ -86,3 +87,13 @@ export interface RiskRow {
   firstDetectedAt: string; lastCalculatedAt: string; resolvedAt: string | null; closedAt: string | null;
   createdAt: string; updatedAt: string;
 }
+
+/** RiskService.getExecutiveSummary()'s result, also the AI briefing's grounding (risk-calculations.ts). */
+export interface RiskExecutiveSummary {
+  overallScore: number; overallLevel: RiskLevel; overallScoreTrendPct: number | null;
+  criticalCount: number; highCount: number; increasingCount: number; overdueCount: number;
+  openDiscrepancyCount: number; totalOpenRisks: number;
+}
+
+/** One risk_evidence row with its graph node (RiskService.getEvidenceWithNodes()). */
+export interface RiskEvidenceWithNode { id: string; nodeId: string; role: string; node: GraphNodeRow | null }

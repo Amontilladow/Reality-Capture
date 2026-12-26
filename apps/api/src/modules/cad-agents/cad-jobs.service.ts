@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import {
   CAD_JOB_STATUS_LABEL, type CadJob, type CadJobEvent, type CadJobOutput, type CadJobStatus, type CadQcParseResult, type CadQcRow,
 } from '@engineeringos/types';
-import { DatabaseService } from '../../database/database.service';
+import { DatabaseService, asJson } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import {
   CAD_DEFAULT_TIMEOUT_SECONDS, CAD_DWG_FORMAT, CAD_LEASE_RENEW_SECONDS, CAD_LEASE_SECONDS, CAD_MAX_OUTPUT_BYTES,
@@ -209,8 +209,7 @@ export class CadJobsService {
 
     const problems = [...verified.problems, ...qc.problems];
     const updated = await this.db.withTenant(agent.companyId, async (sql) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const j = (v: unknown) => sql.json(v as any);
+      const j = (v: unknown) => sql.json(asJson(v));
       const [u] = await sql<CadJobRow[]>`
         UPDATE cad_jobs SET status = ${status}, outputs = ${j(verified.outputs)}, package_storage_key = ${packageKey},
           dwg_version = ${verified.dwgVersion}, autocad_version = ${dto.autocadVersion ?? null}, qc_tool_sha256 = ${dto.qcToolSha256 ?? null},
@@ -249,8 +248,7 @@ export class CadJobsService {
       const retry = dto.retryable && attempt < cur.maxAttempts;
       const to: CadJobStatus = retry ? 'WAITING' : 'FAILED';
       const backoff = notCounted ? 0 : CAD_RETRY_BACKOFF_BASE_SECONDS * 2 ** Math.max(attempt - 1, 0);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const j = (v: unknown) => sql.json(v as any);
+      const j = (v: unknown) => sql.json(asJson(v));
       await sql`
         UPDATE cad_jobs SET status = ${to}, attempt = ${attempt}, lease_token = NULL, lease_expires_at = NULL,
           agent_id = ${retry ? null : agent.agentId},

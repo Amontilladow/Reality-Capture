@@ -1,4 +1,4 @@
-import { computeRiskIndexTrend, computeProjectRiskIndex } from './risk.service';
+import { computeRiskIndexTrend, computeProjectRiskIndex } from './risk-calculations';
 
 // The trend is the same severity-weighted index as the live gauge, so the
 // chart ends on the number the Risk page shows (24 Dec 2026: the page read

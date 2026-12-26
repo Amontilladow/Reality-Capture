@@ -56,11 +56,17 @@ describe('workforce.api endpoints', () => {
     ['getMyShiftPreferences', () => wf.getMyShiftPreferences(), '/workforce/scheduling/shift-preferences/me'],
     ['listCompanyShiftPreferences', () => wf.listCompanyShiftPreferences(), '/workforce/scheduling/shift-preferences'],
     ['getGoogleCalendarStatus', () => wf.getGoogleCalendarStatus(), '/workforce/calendar-integration/google-calendar/status'],
-    ['getTodayCalendarEvents', () => wf.getTodayCalendarEvents(), '/workforce/calendar-integration/google-calendar/events/today'],
     ['listWorkforceDevices', () => wf.listWorkforceDevices(), '/workforce/devices'],
   ])('%s GETs %s', async (_n, call, url) => {
     await expect(call()).resolves.toBe('get-result');
     expect(get).toHaveBeenCalledWith(url);
+  });
+
+  it("sends the browser's time zone with today's calendar events", async () => {
+    await expect(wf.getTodayCalendarEvents()).resolves.toBe('get-result');
+    expect(get).toHaveBeenLastCalledWith('/workforce/calendar-integration/google-calendar/events/today', {
+      params: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    });
   });
 
   it('passes date ranges as params for screenshots and company reports', async () => {
