@@ -36,4 +36,5 @@ fingerprint of the key that signed the APK (`apps/web/public/.well-known/assetli
    update when installed over it.
 
 The same key must sign every version: Android refuses an update signed by another key, and staff would have to
-uninstall the old app first. The keystore and its password are never committed (see `.gitignore`).
+uninstall the old app first. The keystore and its password are held by M4 Contracting and are never committed (see `.gitignore`).
+The key's certificate fingerprint (SHA-256) is the one in `assetlinks.json`.

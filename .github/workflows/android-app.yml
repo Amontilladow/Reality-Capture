@@ -35,8 +35,6 @@ jobs:
   build:
     name: Build the Android wrapper
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # TEMPORARY with the step below
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -49,19 +47,6 @@ jobs:
       - name: Build the release APK (unsigned)
         working-directory: apps/android-twa
         run: ./gradlew --no-daemon assembleRelease
-
-      # TEMPORARY (PR 448 only, removed before merge): hand the unsigned build to a separate branch so it can be
-      # signed with the M4OS key, which is not stored in GitHub.
-      - name: TEMP hand over the unsigned build
-        if: github.event_name == 'pull_request' && github.head_ref == 'claude/android-apk'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/out" && cp apps/android-twa/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/out/"
-          cd "$RUNNER_TEMP/out"
-          git init -q -b android-unsigned-build && git add . 
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "unsigned build of ${{ github.sha }}"
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" android-unsigned-build
 
       - name: Sign it, when the signing key is stored as repository secrets
         env:

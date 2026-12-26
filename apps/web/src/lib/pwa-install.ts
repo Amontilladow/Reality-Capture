@@ -63,7 +63,7 @@ export const ANDROID_APP: { packageId: string; url: string; version: string; siz
   packageId: 'com.m4contracting.m4os',
   url: '/downloads/m4os.apk',
   version: '1.0.0',
-  sizeMb: 1,
+  sizeMb: 2.5,
 };
 
 export function isAndroidDevice(): boolean {
