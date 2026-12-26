@@ -1,19 +1,12 @@
 // ── Brand ────────────────────────────────────────────────────────────────
-// The SINGLE source of truth for every generated PDF or Excel export's
-// colors and font, so a downloaded document reads as the same product as
-// the live app without several separate copy-pasted palettes quietly
-// drifting out of sync with it (confirmed by hand: every PDF template, plus
-// this API's own Excel exports, had their own hardcoded copy of an old
-// "dark blueprint/orange technical" palette and IBM Plex Sans, neither of
-// which matched the live app any more after apps/web/src/index.css's
-// "Jet Black / Smoke Grey / Cherry Red" rebrand). When the app's palette or
-// font changes again, THIS is the one file to update for every API-side
-// export; apps/web/src/lib/xls-brand.ts is this file's web-side
-// counterpart, for the two exports (rfi-xls.ts, reports-xls.ts) that run
-// client-side and can't import from this app.
+// The single source of truth for every generated PDF or Excel export's
+// colors and font, so a downloaded document matches the live app
+// (apps/web/src/index.css). When the app's palette or font changes, this is
+// the one file to update for every API-side export; apps/web/src/lib/xls-brand.ts
+// is its web-side counterpart for exports that run client-side.
 //
 // Values are the LIGHT theme's from apps/web/src/index.css's :root block,
-// not the dark theme that's now the app's default: a generated document
+// not the app's default dark theme: a generated document
 // prints on white paper, never the app's own dark canvas, so the light
 // theme's foreground/accent tones (chosen for contrast on a light surface)
 // are what belongs here, same as any print letterhead vs. its parent
@@ -34,12 +27,10 @@ export const WARN = '#8A5C0A';
 export const DANGER = '#B91C1C';
 export const HIGH = '#AA4014';
 
-// A chart needs genuinely distinguishable hues for its series, which
-// SIGNAL and BLUEPRINT no longer are under the new palette (both are
-// Cherry Red family by design -- see index.css's own comment: "One accent
-// across the platform: Cherry Red"). Built instead from the app's own
-// status tones, which are already spread across distinct hues, plus one
-// violet kept for a 5th/6th series that doesn't carry a status meaning.
+// A chart needs distinguishable hues for its series, and SIGNAL and
+// BLUEPRINT are both Cherry Red by design (one accent across the platform).
+// So the palette uses the status tones, which are spread across distinct
+// hues, plus one violet for a series that carries no status meaning.
 export const CHART_PALETTE = [SIGNAL, OK, WARN, HIGH, '#6B3FA0', INK_MUTED];
 
 // Real product font (Outfit, self-hosted via @fontsource; same family the
@@ -48,14 +39,9 @@ export const CHART_PALETTE = [SIGNAL, OK, WARN, HIGH, '#6B3FA0', INK_MUTED];
 // below and used directly as every style's fontFamily value -- no
 // separate exported name constant, since react-pdf takes it as a literal
 // string either way.
-//
-// IBM Plex Mono was deliberately never registered in the old palette's
-// fonts (its current "latin" WOFF build crashes fontkit's glyph-metrics
-// parser on a bare space -- "Offset is outside the bounds of the
-// DataView"); confirmed by hand that Outfit does NOT share this bug
-// (rendered cleanly with spaces, numbers and punctuation in the same
-// positions that broke Plex Mono), so there's nothing to route around
-// here.
+// Do not register IBM Plex Mono: its "latin" WOFF build crashes fontkit's
+// glyph-metrics parser on a bare space ("Offset is outside the bounds of the
+// DataView"). Outfit renders spaces, numbers and punctuation cleanly.
 // ExcelJS cell fonts/fills take an ARGB string ("FF" + RRGGBB, no "#"),
 // not the "#RRGGBB" react-pdf and CSS take; exported separately rather than
 // making every XLS call site convert the hex constants above itself.

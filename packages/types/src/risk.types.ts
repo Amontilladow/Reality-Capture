@@ -119,12 +119,11 @@ export const RFI_DISCIPLINE_TO_RISK_DISCIPLINE: Record<RfiDiscipline, RiskDiscip
   other: 'OTHER',
 };
 
-// ── Risk signal catalog (brief section 9) ───────────────────────────────────
+// ── Risk signal catalog ─────────────────────────────────────────────────────
 // Only signal types this codebase's real data can actually produce.
-// Programme/procurement signal families from the brief are intentionally
-// absent; no programme-activity or material/procurement module exists
-// (see the architecture assessment); adding fabricated signals for data
-// that doesn't exist is explicitly forbidden.
+// Programme and procurement signals are intentionally absent: no
+// programme-activity or material/procurement module exists, and signals must
+// never be fabricated for data that doesn't exist.
 
 export const RFI_SIGNAL_TYPES = [
   'RFI_OVERDUE',
@@ -284,7 +283,7 @@ export interface RiskMatrixThresholds {
   critical: [number, number];
 }
 
-// The exact 5x5 table the brief specifies (section 4): a company can
+// The default 5x5 table: a company can
 // override this via PATCH /company/settings { riskMatrix: { thresholds } },
 // which RiskService reads at assessment time rather than this constant
 // being hardcoded into any UI component.
@@ -327,7 +326,7 @@ export const RISK_DRIVER_LABELS: Record<RiskDriver, string> = {
 // Company-level configuration, read from companies.settings.riskMatrix (the
 // existing generic settings JSONB column + PATCH /company/settings endpoint;
 // no new settings table/endpoint needed). Both fields optional: unset
-// means "use the brief's own defaults above."
+// means "use the defaults above."
 export interface RiskMatrixSettings {
   thresholds?: RiskMatrixThresholds;
   drivers?: string[];
@@ -389,7 +388,7 @@ export interface Risk {
   // ── Risk Matrix (Probability x Impact, 1-25); see the block above this
   // interface. Independent of automatedScore/score/level above. humanScore/
   // humanLevel are null until an engineer actually assesses this risk
-  // (status stays DETECTED, the brief's "Not Assessed", until then).
+  // (status stays DETECTED, shown as "Not Assessed", until then).
   humanProbability?: number;
   humanImpact?: number;
   humanScore?: number;
@@ -399,10 +398,9 @@ export interface Risk {
   humanAssessedBy?: string;
   humanAssessedAt?: string;
 
-  // Phase 18 populates these: the deterministic engine's own output
-  // re-expressed on the same 1-25/5-level scale as humanScore/humanLevel,
-  // purely so the two can be compared; never a second, independent LLM
-  // guess (brief section 36).
+  // The deterministic engine's own output re-expressed on the same
+  // 1-25/5-level scale as humanScore/humanLevel, purely so the two can be
+  // compared; never a second, independent LLM guess.
   aiScore?: number;
   aiLevel?: RiskMatrixLevel;
   aiConfidence?: number;
@@ -513,8 +511,7 @@ export interface RiskDataConfidenceInput {
 
 // percent (0-100) is the same underlying direct-vs-inferred-relationship
 // signal as level, just continuous rather than bucketed into HIGH/MODERATE/
-// LOW; added for the Risk Matrix's AI Confidence (brief sections 7-10),
-// which the brief explicitly wants shown as a percentage ("Confidence:
+// LOW; the Risk Matrix shows AI Confidence as a percentage ("Confidence:
 // 91%") rather than a 3-level bucket. Both are derived from the exact same
 // inferredShare computation below, so they can never disagree with each
 // other; level is just percent read through the existing breakpoints.

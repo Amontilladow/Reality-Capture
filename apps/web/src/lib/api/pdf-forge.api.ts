@@ -1,7 +1,7 @@
-import axios from 'axios';
 import {
   PDF_FORGE_MAX_UPLOAD_BYTES, PDF_FORGE_MAX_UPLOAD_MB, type PdfForgeOperation, type PdfForgeStatus,
 } from '@engineeringos/types';
+import { blobErrorMessage, saveBlob as saveBlobFile } from './blob';
 import { apiGet, apiPost, http } from './client';
 import { DEFAULT_CONTENT_TYPE, putToStorage, type PresignedTarget } from './storage-upload';
 
@@ -61,33 +61,13 @@ export async function runPdfForge(
     }
     return { kind: 'file', blob, filename, files: Number(res.headers['x-pdf-files'] ?? 1) || 1 };
   } catch (err) {
-    throw new Error(await blobErrorMessage(err));
+    throw new Error(await blobErrorMessage(err, 'This took too long. Try a smaller file.', 'Peditor could not do this with this file.'));
   }
-}
-
-// With responseType 'blob', an error body (the API's JSON envelope) also arrives as a Blob.
-async function blobErrorMessage(err: unknown): Promise<string> {
-  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
-    try {
-      const parsed = JSON.parse(await err.response.data.text()) as { error?: { message?: string }; message?: string };
-      const message = parsed.error?.message ?? parsed.message;
-      if (message) return message;
-    } catch { /* not JSON */ }
-  }
-  if (axios.isAxiosError(err) && err.code === 'ECONNABORTED') return 'This took too long. Try a smaller file.';
-  return err instanceof Error && err.message ? err.message : 'Peditor could not do this with this file.';
 }
 
 /** Saves a file through the browser. */
 export function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  saveBlobFile(blob, filename, 30_000);
 }
 
 /**

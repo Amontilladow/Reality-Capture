@@ -1,27 +1,7 @@
 // apps/api/src/config/app.config.ts
 import { registerAs } from '@nestjs/config';
 import { parseAllowedOrigins } from './allowed-origins';
-
-const MIN_SECRET_LENGTH = 32;
-
-// Mirrors jwt.config.ts's requireStrongSecret();
-// fails the process at startup rather than letting CredentialEncryptionService
-// silently fall back to its hardcoded 'dev-only-insecure-placeholder-key'
-// string (committed in common/crypto/credential-encryption.service.ts) when
-// this var is unset. That fallback previously let the app boot fine (just a
-// warning log) while every OAuth token (Outlook/Gmail) and every BYO AI
-// provider API key got encrypted with a key anyone with read access to this
-// repo can derive; confirmed as a Critical finding by the Phase 6 audit,
-// independently flagged by two separate reviews. CREDENTIAL_ENCRYPTION_KEY
-// was also missing from .env.example and render.yaml entirely; both are
-// fixed alongside this change.
-function requireStrongSecret(envVar: string): string {
-  const value = process.env[envVar];
-  if (!value || value.length < MIN_SECRET_LENGTH) {
-    throw new Error(`${envVar} must be set to a random string of at least ${MIN_SECRET_LENGTH} characters.`);
-  }
-  return value;
-}
+import { requireStrongSecret } from './require-strong-secret';
 
 // Staged-rollout switches fail at startup on an unrecognised value. A typo such
 // as PROJECT_ACCESS_MODE=enforced would otherwise fall back to a default and
@@ -59,7 +39,7 @@ export default registerAs('app', () => ({
   projectAccessExtraRoles: process.env.PROJECT_ACCESS_EXTRA_ALL_ROLES ?? '',
   // Used by CredentialEncryptionService (common/crypto/) to derive the
   // AES-256-GCM key for OAuth email-integration tokens and BYO AI provider
-  // credentials. No insecure fallback; the process refuses to start
-  // without a real, sufficiently random value set.
+  // credentials. Required: the process refuses to start without a real,
+  // sufficiently random value, so no token is ever encrypted with a fallback key.
   credentialEncryptionKey: requireStrongSecret('CREDENTIAL_ENCRYPTION_KEY'),
 }));

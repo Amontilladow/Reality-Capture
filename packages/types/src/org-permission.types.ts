@@ -1,37 +1,34 @@
 import type { OrgCategory } from './user.types';
 
-// Declarative module x category permission matrix implementing the owner's
-// RBAC sprint spec (sections 1-6 of their permission matrix). Checked by
+// Declarative module x category permission matrix (create/view/edit/approve/
+// close per organizational category). Checked by
 // OrgCategoryPermissionService (apps/api/src/common/authorization/
 // org-category-permission.service.ts): this file is pure data/types, kept
 // in the shared package so both API and web can read it without duplicating
 // the table.
 //
-// Section 7 (Risk Register/Reports/Snagging-reads/BuildLens/BuildLens
-// Captures/AI Assistant) is NOT part of this matrix; it isn't a C/V/E/A/X
-// grant table, it's a single narrower restriction (3 specific company-wide
-// titles get view-only, everyone else keeps today's existing, unchanged
-// access); see SECTION_7_VIEW_ONLY_COMPANY_ROLES in user.types.ts instead.
+// The view-only rule for senior management on Risk Register, Reports,
+// Snagging reads, BuildLens, BuildLens Captures and the AI Assistant is not
+// part of this matrix: it is a single narrower restriction, see
+// SECTION_7_VIEW_ONLY_COMPANY_ROLES in user.types.ts.
 //
-// Subcontractor/"External" is also NOT a column here; it's project-scoped,
-// not company-wide (see OrgCategory's own header comment), and every module
-// that grants it anything also requires an ownership check (their own
-// company's/their own created records only) that a flat category table can't
-// express. OrgCategoryPermissionService checks it as a separate path.
+// Subcontractor access also needs an ownership check (own company's / own
+// created records only) that a flat category table can't express, so
+// OrgCategoryPermissionService checks project subcontractors as a separate path.
 export const ORG_MODULES = [
   'rfis',
   'drawings',
-  // Issues + Snagging share one line in the owner's matrix ("Issues/Snags");
+  // Issues + Snagging share one line of the matrix ("Issues/Snags");
   // both apps/api/src/modules/issues and apps/api/src/modules/snagging
   // are checked against this one module key.
   'issues_snags',
   'bim',
-  // "QAQC Checklists / Inspections"; confirmed with the owner to cover
+  // "QAQC Checklists / Inspections"; covers
   // both apps/api/src/modules/qa-inspections (qa_inspections, literally "inspections")
   // and apps/api/src/modules/qaqc (NCR/SOR/WIR/MIR records), since both are
   // QAQC-domain record types distinct from the issues_snags module above.
   'qaqc_checklists',
-  // Submittals + Transmittals share the owner's "Document Approvals" line.
+  // Submittals + Transmittals share the "Document Approvals" line.
   'document_approvals',
 ] as const;
 
@@ -42,23 +39,13 @@ export type OrgAction = typeof ORG_ACTIONS[number];
 
 type ModuleCategoryMatrix = Record<OrgModule, Record<OrgCategory, readonly OrgAction[]>>;
 
-// Transcribed directly from the owner's permission matrix (sections 1-6).
-// Two deliberate, explicitly-flagged inferences beyond a literal transcript:
+// Two entries go beyond the literal summary table:
+//  1. RFIs: document_control may 'close', because the RFI lifecycle has
+//     Document Control log, route and close RFIs.
+//  2. Document Approvals: management has 'view' with 'approve', since
+//     approving something you cannot view isn't meaningful.
 //
-//  1. RFIs: the summary table doesn't list an 'approve'/'close' action for
-//     Document Control, but the owner's own worked lifecycle example in the
-//     same message ("Document Control logs and routes... Document Control
-//     closes (X)") explicitly assigns RFI-closing to Document Control. The
-//     narrative is more specific than the summary table, so 'close' is
-//     included here for document_control on rfis; flagged for the owner to
-//     correct if the table was in fact authoritative.
-//  2. Document Approvals: Management's row reads only "A; final sign-off
-//     where required" with no explicit 'view'. Approving something you
-//     cannot view isn't meaningful, so 'view' is included alongside
-//     'approve' for management on document_approvals.
-//
-// engineering_manager holds every action on every module (the owner's
-// explicit, named exception): OrgCategoryPermissionService actually
+// engineering_manager holds every action on every module: OrgCategoryPermissionService actually
 // bypasses the matrix lookup entirely for this category (so a future edit
 // to this table can never accidentally narrow Engineering Manager's access),
 // but the full row is still spelled out here so the table reads correctly

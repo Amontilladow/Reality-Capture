@@ -43,16 +43,12 @@ export const NOTIFICATION_CATEGORIES = [
 ] as const;
 export type NotificationCategory = typeof NOTIFICATION_CATEGORIES[number];
 
-// Phase 4 of the notification engine: per-user channel preferences,
-// stored in the existing users.preferences JSONB column under a
-// 'notifications' sub-key -- same reuse-not-new-column pattern as
-// UsersService.update()'s onboardingCompleted. Defaults are deliberately
-// asymmetric: email defaults ON (matches Phase 2's original fixed rule,
-// so nobody's email notifications silently stop the day this ships) while
-// WhatsApp defaults OFF (explicit opt-in required even once Meta
-// credentials exist, since it's the one channel with a real per-message
-// cost -- master spec section 10's zero-unapproved-cost requirement,
-// applied per-user this time rather than per-deployment).
+// Per-user channel preferences, stored in users.preferences JSONB under a
+// 'notifications' sub-key (same pattern as UsersService.update()'s
+// onboardingCompleted). Defaults are deliberately asymmetric: email defaults
+// ON, while WhatsApp defaults OFF and needs an explicit opt-in even once Meta
+// credentials exist, because it is the one channel with a per-message cost and
+// no cost may be incurred without approval.
 export interface NotificationPreferences {
   emailEnabled: boolean;
   whatsappEnabled: boolean;
@@ -82,7 +78,7 @@ function parsePreferences(raw: unknown): NotificationPreferences {
 // Shared by every module whose own record carries a critical/high/medium/low
 // (issues, qaqc_records) or critical/high/normal/low severity: 'critical'
 // and 'high' both carry real urgency a notification's own priority should
-// reflect (master spec section 6); 'medium'/'low'/anything else collapses
+// reflect; 'medium'/'low'/anything else collapses
 // to 'normal' rather than inventing a 4th notification-priority tier.
 export function toNotificationPriority(recordPriority: string | null | undefined): NotificationPriority {
   if (recordPriority === 'critical') return 'critical';
@@ -141,20 +137,18 @@ export class NotificationsService {
       RETURNING id, user_id, type, title, body, resource_type, resource_id, project_id, read_at, created_at,
                 category, priority, action_required, acknowledged_at
     `);
-    // Real-time push (master spec section 4): best-effort, never allowed to
-    // fail the write itself -- a client with no open socket just falls back
-    // to the existing poll, same as before this existed.
+    // Real-time push: best-effort, never allowed to fail the write itself;
+    // a client with no open socket falls back to polling.
     try {
       this.gateway.emitToUser(input.userId, row);
     } catch (err) {
       this.logger.warn(`Failed to push real-time notification to user ${input.userId}: ${errorMessage(err)}`);
     }
 
-    // Phases 2/3 (email + WhatsApp channels): best-effort, never allowed to
-    // fail or slow down the write above -- identical contract to the
-    // gateway push. Phase 4 replaces Phases 2/3's original fixed
-    // high/critical/actionRequired rules with the user's own preferences,
-    // with one deliberate override: 'critical' priority always reaches
+    // Email and WhatsApp channels: best-effort, never allowed to fail or slow
+    // down the write above (same contract as the gateway push). Delivery
+    // follows the user's own preferences, with one deliberate override:
+    // 'critical' priority always reaches
     // email regardless of emailEnabled/mutedCategories (an incident a
     // human marked critical should not be silently muted), the same
     // escalation-overrides-preference principle NotificationEscalationService
@@ -287,7 +281,7 @@ export class NotificationsService {
     // row or queues a job, not just before the processor would actually
     // call Meta's API, so a WhatsApp channel without real credentials (or
     // a user who hasn't opted in) costs nothing and leaves no delivery-log
-    // noise -- master spec section 10's zero-unapproved-cost requirement.
+    // noise: no per-message cost is ever incurred without approval.
     // Drawing-change events never take this legacy critical-only path: their WhatsApp delivery is decided by
     // DrawingChangeNotificationService against explicit consent records.
     const shouldWhatsApp = !options.skipWhatsApp && priority === 'critical' && prefs.whatsappEnabled && this.whatsapp.isConfigured();
@@ -437,9 +431,8 @@ export class NotificationsService {
     return { updated: rows.length };
   }
 
-  // Distinct from markRead (master spec section 6: "acknowledgment must be
-  // distinct from merely reading a notification"), for the escalation rules
-  // a later phase adds: opening the dropdown is not the same signal as a
+  // Distinct from markRead: acknowledgment is a separate signal from reading,
+  // and the escalation rules depend on it. Opening the dropdown is not the same signal as a
   // human confirming they will act on an action-required item. Implicitly
   // marks it read too -- there's no real scenario where a notification is
   // acknowledged but still shown as unread.
@@ -472,7 +465,7 @@ export class NotificationsService {
     return rows.length;
   }
 
-  // Admin console (master spec section 8): company_admin-gated in the
+  // Admin console: company_admin-gated in the
   // controller via @Roles(), not here -- same split as every other
   // company_admin-only service method in this codebase (e.g.
   // ReportingLinesService.upsert(), which also trusts its controller's

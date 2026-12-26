@@ -5,11 +5,8 @@ import { ISSUE_FINAL_STATUSES } from '@engineeringos/types';
 import { NotificationsService } from './notifications.service';
 
 // How long a critical, action-required notification can sit
-// unacknowledged before it escalates to the recipient's manager (master
-// spec section 6's own escalation rule). A fixed default for now --
-// per-category/per-company configurable thresholds are a natural Phase 4
-// follow-up once there's a real admin console surface to set them from,
-// but a working fixed rule beats no escalation at all.
+// unacknowledged before it escalates to the recipient's manager. A fixed
+// default; there is no per-category or per-company setting yet.
 const ESCALATION_THRESHOLD_HOURS = 2;
 
 // Runs across every company (same withSystemBypass + per-company
