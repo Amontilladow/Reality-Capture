@@ -37,7 +37,7 @@ export class CategoryActionGuard implements CanActivate {
 
     for (const permission of spec.fallbackPermissions ?? []) {
       const authorized = await this.projectAuth.hasProjectPermission(
-        user.companyId, user.companyRole, user.id, projectId, permission,
+        { companyId: user.companyId, id: user.id, companyRole: user.companyRole }, projectId, permission,
       );
       if (authorized) return true;
     }

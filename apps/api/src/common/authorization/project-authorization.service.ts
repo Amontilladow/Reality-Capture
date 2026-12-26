@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
-import type { ProjectPermission, CompanyRole } from '@engineeringos/types';
+import type { Actor, ProjectPermission, CompanyRole } from '@engineeringos/types';
 
 // Single source of truth for "can this user do X on this project";
 // previously duplicated near-verbatim in three places (ProjectPermissionGuard,
@@ -15,17 +15,23 @@ import type { ProjectPermission, CompanyRole } from '@engineeringos/types';
 // needing a company-wide title or an explicit grant, same as a real
 // construction project lead would, (3) anyone else needs a matching row in
 // project_permission_grants.
+//
+// The caller is passed as one object (the signed-in user, or this slice of
+// it) rather than as separate positional ids, so a swapped user id and
+// company role can no longer compile. companyRole stays as wide as before
+// (CompanyRole | string) so no existing caller changes behaviour.
+export type ProjectPermissionCaller = Pick<Actor, 'id' | 'companyId'> & { companyRole: CompanyRole | string };
+
 @Injectable()
 export class ProjectAuthorizationService {
   constructor(private readonly db: DatabaseService) {}
 
   async hasProjectPermission(
-    companyId: string,
-    companyRole: CompanyRole | string,
-    userId: string,
+    user: ProjectPermissionCaller,
     projectId: string,
     permission: ProjectPermission,
   ): Promise<boolean> {
+    const { companyId, companyRole, id: userId } = user;
     if (companyRole === 'super_admin') return true;
 
     return this.db.withTenant(companyId, async (sql) => {

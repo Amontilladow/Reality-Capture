@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import { Modal } from '../ui/Modal';
 import { describeEdit, toOperations, stageLabel, type PendingEdit } from './model-edits';
+import { bimModelKeys } from '../../lib/query-keys';
 
 // The unsaved-changes tray over the 3D view: how many changes are waiting,
 // the full list with undo per change, and Save as a new version. After a
@@ -35,7 +36,7 @@ export function PendingChangesBar({
       setListOpen(false);
       setNote('');
       onClear();
-      queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) });
     },
   });
 

@@ -51,7 +51,7 @@ describe('CategoryActionGuard', () => {
       true,
     );
     await expect(guard.canActivate(makeContext({ user, params }))).resolves.toBe(true);
-    expect(projectAuth.hasProjectPermission).toHaveBeenCalledWith('c1', 'project_manager', 'u1', 'p1', 'manage_project_records');
+    expect(projectAuth.hasProjectPermission).toHaveBeenCalledWith({ companyId: 'c1', id: 'u1', companyRole: 'project_manager' }, 'p1', 'manage_project_records');
   });
 
   it('rejects when neither the category nor any fallback permission grants it', async () => {

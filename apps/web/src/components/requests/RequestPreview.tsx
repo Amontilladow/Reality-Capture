@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { fetchRequestPdf } from '../../lib/api/requests.api';
+import { requestKeys } from '../../lib/query-keys';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 /** Shows the printed form in the page itself (no download, no browser PDF plug-in), sized to the available width so it reads on a phone. */
 export function RequestPreview({ id, version }: { id: string; version: string }) {
-  const bytes = useQuery({ queryKey: ['requests', 'pdf', id, version], queryFn: () => fetchRequestPdf(id), staleTime: 0 });
+  const bytes = useQuery({ queryKey: requestKeys.pdf(id, version), queryFn: () => fetchRequestPdf(id), staleTime: 0 });
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'idle' | 'rendering' | 'done' | 'error'>('idle');
 

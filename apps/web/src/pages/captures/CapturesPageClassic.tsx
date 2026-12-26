@@ -18,7 +18,7 @@ import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, drawingKeys } from '../../lib/query-keys';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
 // internal name, same convention as RFI/Issues/QAQC) is the camera-location
@@ -57,7 +57,7 @@ export default function CapturesPageClassic() {
   });
 
   const drawingsQuery = useQuery({
-    queryKey: ['drawings', projectId],
+    queryKey: drawingKeys.list(projectId),
     queryFn: () => listDrawings(projectId!),
     enabled: Boolean(projectId),
   });
@@ -89,7 +89,7 @@ export default function CapturesPageClassic() {
   const deleteDrawingMutation = useMutation({
     mutationFn: (drawingId: string) => deleteDrawing(projectId!, drawingId),
     onSuccess: (_data, drawingId) => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       if (selectedDrawingId === drawingId) setSelectedDrawingId(null);
     },
   });
@@ -117,7 +117,7 @@ export default function CapturesPageClassic() {
     onMutate: () => setBulkNote(null),
     onSuccess: (result) => {
       setBulkNote(bulkDeleteNote(result, (id) => drawingsQuery.data?.find((d) => d.id === id)?.title));
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       if (selectedIds.has(activeDrawingId ?? '')) setSelectedDrawingId(null);
       setSelectedIds(new Set());
       setSelecting(false);

@@ -401,7 +401,7 @@ export class ProjectsService {
   async getAssignableMembers(companyId: string, projectId: string, caller?: { userId: string; companyRole: CompanyRole }) {
     await this.findOne(companyId, projectId);
     if (!this.projectAccess) return this.getMembers(companyId, projectId);
-    if (caller && !(await this.projectAccess.canAccessProject(companyId, caller.userId, caller.companyRole, projectId))) {
+    if (caller && !(await this.projectAccess.canAccessProject({ companyId, id: caller.userId, companyRole: caller.companyRole }, projectId))) {
       throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
     }
     return this.projectAccess.listAssignableUsers(companyId, projectId);

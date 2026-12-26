@@ -8,6 +8,7 @@ import { uploadCapture } from '../../lib/api/captures.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { UploadIcon } from '../ui/icons';
+import { captureKeys } from '../../lib/query-keys';
 
 interface QueuedFile {
   id: string;
@@ -86,7 +87,7 @@ export function CaptureUploadModal({
       }
     }
     setUploading(false);
-    queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+    queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
     queryClient.invalidateQueries({ queryKey: ['camera-locations', projectId] });
   }
 

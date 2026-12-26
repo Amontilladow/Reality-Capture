@@ -13,6 +13,7 @@ import {
 import { stageLabel } from '../../components/bim-viewer/model-edits';
 import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
+import { bimModelKeys } from '../../lib/query-keys';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',
@@ -35,7 +36,7 @@ export default function BimModelsPageClassic() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const modelsQuery = useQuery({
-    queryKey: ['bim-models', projectId],
+    queryKey: bimModelKeys.list(projectId),
     queryFn: () => listBimModels(projectId!),
     enabled: Boolean(projectId),
     // Poll while anything is still pending/processing so progress bars and
@@ -52,7 +53,7 @@ export default function BimModelsPageClassic() {
     if (!projectId) return;
     try {
       await reprocessModel(projectId, modelId);
-      queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) });
     } catch (err) {
       void alertDialog(apiErrorMessage(err), "Couldn't reprocess the model");
     }
@@ -70,7 +71,7 @@ export default function BimModelsPageClassic() {
 
   const deleteMutation = useMutation({
     mutationFn: (modelId: string) => deleteBimModel(projectId!, modelId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) }),
   });
 
   const [bulkNote, setBulkNote] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export default function BimModelsPageClassic() {
     onMutate: () => setBulkNote(null),
     onSuccess: (result) => {
       setBulkNote(bulkDeleteNote(result, (id) => modelsQuery.data?.find((m) => m.id === id)?.name));
-      queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) });
       setSelectedIds(new Set());
     },
   });

@@ -4,7 +4,7 @@ import type { Location } from '@engineeringos/types';
 import { listCameraLocations, listCaptures } from '../../lib/api/captures.api';
 import { getHierarchy } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import { Input, SelectField } from '../ui/Field';
 import { CaptureGrid } from './CaptureGrid';
@@ -34,13 +34,13 @@ export function CaptureLibrary({ projectId, uploadOpen, onCloseUpload }: { proje
     ...(onlyUnassigned ? { unassigned: 'true' as const } : {}),
   };
   const captures = useQuery({
-    queryKey: ['captures', projectId, 'library', query],
+    queryKey: captureKeys.library(projectId, query),
     queryFn: () => listCaptures(projectId, query),
     // Uploads are processed in the background; refresh until they are ready.
     refetchInterval: (q) => (q.state.data?.data.some((c) => c.status === 'processing') ? 3000 : false),
   });
   const unassigned = useQuery({
-    queryKey: ['captures', projectId, 'unassigned-count'],
+    queryKey: captureKeys.unassignedCount(projectId),
     queryFn: () => listCaptures(projectId, { origin: 'site', unassigned: 'true', perPage: 1 }),
   });
 

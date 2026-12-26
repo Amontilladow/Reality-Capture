@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { getSignature, removeSignature, saveSignature } from '../../lib/api/requests.api';
+import { requestKeys } from '../../lib/query-keys';
 
 // The signature is shrunk in the browser so it stays small; it is placed on a form only when its owner approves.
 async function toSignatureDataUrl(file: File): Promise<string> {
@@ -22,13 +23,13 @@ export function SignatureCard({ compact = false }: { compact?: boolean }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
-  const sig = useQuery({ queryKey: ['requests', 'signature'], queryFn: getSignature });
+  const sig = useQuery({ queryKey: requestKeys.signature(), queryFn: getSignature });
   const save = useMutation({
     mutationFn: async (f: File) => saveSignature(await toSignatureDataUrl(f)),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['requests', 'signature'] }); showToast('Signature saved', 'success'); setError(''); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: requestKeys.signature() }); showToast('Signature saved', 'success'); setError(''); },
     onError: (e) => setError(e instanceof Error && !('response' in e) ? e.message : apiErrorMessage(e)),
   });
-  const remove = useMutation({ mutationFn: removeSignature, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['requests', 'signature'] }); showToast('Signature removed', 'success'); } });
+  const remove = useMutation({ mutationFn: removeSignature, onSuccess: () => { void qc.invalidateQueries({ queryKey: requestKeys.signature() }); showToast('Signature removed', 'success'); } });
   return (
     <section className="space-y-4" data-testid="signature-card">
       {compact ? <h3 className="field-label">Your signature</h3> : <h2 className="text-lg font-medium text-ink-100">My signature</h2>}

@@ -10,6 +10,7 @@ import { Input, SelectField } from '../ui/Field';
 import type { Vec3 } from '../../lib/reality';
 import { floorForBases, median, type FloorLevel } from '../../lib/floorDatum';
 import { assessRegistration, residuals, unresolved } from '../../lib/registrationAids';
+import { drawingKeys } from '../../lib/query-keys';
 
 export interface DraftPoint { planX: number; planY: number; model?: Vec3 & { baseY?: number; snapped?: boolean | 'crowded' } }
 
@@ -39,7 +40,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
   const [floorId, setFloorId] = useState('');
   const [zoom, setZoom] = useState(1);
 
-  const drawings = useQuery({ queryKey: ['drawings', projectId], queryFn: () => listDrawings(projectId) });
+  const drawings = useQuery({ queryKey: drawingKeys.list(projectId), queryFn: () => listDrawings(projectId) });
   const drawing = useQuery({ queryKey: ['drawing', projectId, drawingId], queryFn: () => getDrawing(projectId, drawingId), enabled: Boolean(drawingId) });
   const existing = registrations.find((r) => r.drawingId === drawingId && r.pageNumber === page);
 

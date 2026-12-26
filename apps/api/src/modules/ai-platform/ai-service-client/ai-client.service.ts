@@ -98,14 +98,23 @@ export interface DrawingExtractionResult {
 }
 
 /**
- * Talks to the Python AI service's ingestion endpoints so new captures and
- * issues become searchable (AI search, AI assistant) shortly after creation.
+ * The one HTTP client for the Python AI service (apps/ai-service). Its methods
+ * follow one of two contracts; which one is fixed by the return type.
  *
- * Every call here is fire-and-forget: indexing failures must never block or
- * fail the primary request that created the resource. If the AI service is
- * down, the resource still exists correctly in Postgres; it's just not
- * searchable yet. This mirrors the AuditInterceptor's error-isolation pattern
- * used elsewhere in this codebase.
+ * 1. Indexing (ingestCapture, ingestIssue, deleteResource) returns void and is
+ *    fire-and-forget. Nothing is awaited, and a failure is only logged as a
+ *    warning: indexing must never block or fail the primary request that
+ *    created or removed the resource. If the AI service is down, the resource
+ *    is still correct in Postgres; it is just not searchable yet. This mirrors
+ *    the AuditInterceptor's error isolation.
+ *
+ * 2. Queries (search, generateRiskBriefing, explainRisk,
+ *    generateReportsBriefing, extractDrawingStructure) return a Promise that
+ *    the caller awaits, because the result is used or shown straight away.
+ *    The Promise rejects when the AI service fails, times out or is down.
+ *    Callers must catch that and degrade (an empty result, no narrative, or
+ *    manual entry), never let an AI outage surface as a 500 or fail the
+ *    surrounding work.
  */
 @Injectable()
 export class AiClientService {
@@ -159,7 +168,7 @@ export class AiClientService {
    * call in one request) is no longer used by anything in apps/api; the new
    * Gateway owns prompt building, tool orchestration and the provider call
    * itself, and only needs this service for its working Qdrant/embeddings
-   * layer, not its old ask() entry point.
+   * layer. Awaited and rejects on failure (contract 2 in the class doc).
    */
   async search(companyId: string, projectId: string | undefined, query: string, collections?: string[], limit = 8): Promise<{
     query: string; total: number;
@@ -178,7 +187,7 @@ export class AiClientService {
    * Risk reasoning layer (brief section 13): the caller builds `context` from
    * real, already-computed risk data (never raw retrieval): this call is
    * awaited, not fire-and-forget, since its result is shown directly to the
-   * user, but it throws on failure exactly like ask() does. Callers must
+   * user, and it rejects on failure (contract 2 in the class doc). Callers must
    * catch and degrade gracefully (never surface a 500 for an AI outage);
    * see RiskService.generateAiBriefing()/generateAiExplanation().
    */

@@ -29,7 +29,7 @@ import { RfiCommentsSection } from './detail/RfiCommentsSection';
 import { RfiAuditTrail } from './detail/RfiAuditTrail';
 import { RfiStatusStrip } from './detail/RfiStatusStrip';
 import { RfiInformationSection } from './detail/RfiInformationSection';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, rfiKeys } from '../../lib/query-keys';
 
 export default function RfiDetailPage() {
   const { projectId, rfiId } = useParams<{ projectId: string; rfiId: string }>();
@@ -92,7 +92,7 @@ export default function RfiDetailPage() {
 
   function invalidateAll() {
     queryClient.invalidateQueries({ queryKey: ['rfi', projectId, rfiId] });
-    queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+    queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
     queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
     // Every workflow transition writes an audit_log row; keep the audit
     // trail panel in sync without requiring a manual page reload.

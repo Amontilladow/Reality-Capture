@@ -15,6 +15,7 @@ import { RequestBrandHeader } from './RequestBrandHeader';
 import { SignatureCard } from './SignatureUpload';
 import { RequestPreview } from './RequestPreview';
 import { Tabs } from '../ui/Tabs';
+import { requestKeys } from '../../lib/query-keys';
 
 const STEP_LABEL = { waiting: 'Waiting', active: 'Needs action', done: 'Done', rejected: 'Rejected', skipped: 'Skipped' } as const;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -29,9 +30,9 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [view, setView] = useState<'details' | 'form'>('details');
-  const q = useQuery({ queryKey: ['requests', 'detail', id], queryFn: () => getRequest(id) });
-  const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
-  const refresh = (r: RequestDetail) => { qc.setQueryData(['requests', 'detail', id], r); void qc.invalidateQueries({ queryKey: ['requests'] }); };
+  const q = useQuery({ queryKey: requestKeys.detail(id), queryFn: () => getRequest(id) });
+  const meta = useQuery({ queryKey: requestKeys.meta(), queryFn: getRequestMeta });
+  const refresh = (r: RequestDetail) => { qc.setQueryData(requestKeys.detail(id), r); void qc.invalidateQueries({ queryKey: requestKeys.all() }); };
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
   const decide = useMutation({
@@ -39,14 +40,14 @@ export function RequestDetailModal({ id, onClose }: { id: string; onClose: () =>
     onSuccess: (r, d) => { refresh(r); setComment(''); setNotes(''); showToast(d === 'approve' ? 'Done' : 'Request rejected', 'success'); },
     onError: fail,
   });
-  const signature = useQuery({ queryKey: ['requests', 'signature'], queryFn: getSignature });
+  const signature = useQuery({ queryKey: requestKeys.signature(), queryFn: getSignature });
   const pdf = useMutation({ mutationFn: () => downloadRequestPdf(q.data!), onError: fail });
   const cancel = useMutation({ mutationFn: () => cancelRequest(id), onSuccess: (r) => { refresh(r); showToast('Request cancelled', 'success'); }, onError: fail });
 
   const r = q.data;
   if (editing && r && meta.data) {
     const type = meta.data.types.find((t) => t.slug === r.typeSlug);
-    if (type) return <RequestForm type={type} meta={meta.data} existing={{ id, data: r.data, projectId: r.projectId }} onClose={() => setEditing(false)} onCreated={() => { setEditing(false); void qc.invalidateQueries({ queryKey: ['requests'] }); }} />;
+    if (type) return <RequestForm type={type} meta={meta.data} existing={{ id, data: r.data, projectId: r.projectId }} onClose={() => setEditing(false)} onCreated={() => { setEditing(false); void qc.invalidateQueries({ queryKey: requestKeys.all() }); }} />;
   }
 
   return (

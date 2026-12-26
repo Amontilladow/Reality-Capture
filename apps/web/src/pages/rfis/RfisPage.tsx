@@ -37,7 +37,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { CheckIcon } from '../../components/ui/icons';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, rfiKeys } from '../../lib/query-keys';
 
 // Warning-colored badge classes for the Cost/Time impact columns; uses
 // this codebase's `warn` token, same as RFI_WORKFLOW_STATUS_BADGE_CLASS's
@@ -101,7 +101,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
 
   const [page, setPage] = usePage(['rfis', projectId, view, status, discipline, costImpactLevel, timeImpactLevel, assignedTo, dateFrom, dateTo, origin]);
   const rfisQuery = useQuery({
-    queryKey: ['rfis', projectId, view, status, discipline, costImpactLevel, timeImpactLevel, assignedTo, dateFrom, dateTo, origin, page],
+    queryKey: rfiKeys.list(projectId, view, status, discipline, costImpactLevel, timeImpactLevel, assignedTo, dateFrom, dateTo, origin, page),
     queryFn: () => listRfis(projectId!, {
       page, perPage: 100,
       view,
@@ -120,7 +120,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const [drawingActionError, setDrawingActionError] = useState('');
 
   function invalidateDrawingViews() {
-    queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+    queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
     queryClient.invalidateQueries({ queryKey: ['report-kpis', projectId] });
   }
 
@@ -156,7 +156,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteRfis(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rfis', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
       queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
       setSelectedIds(new Set());
     },

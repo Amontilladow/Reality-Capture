@@ -20,7 +20,7 @@ import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import type { CameraVector } from '../../components/bim-viewer/BimViewer';
 import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, bimModelKeys } from '../../lib/query-keys';
 
 export default function BimViewerPage() {
   const { projectId, modelId } = useParams<{ projectId: string; modelId: string }>();
@@ -50,7 +50,7 @@ export default function BimViewerPage() {
   } | null>(null);
 
   const modelsQuery = useQuery({
-    queryKey: ['bim-models', projectId],
+    queryKey: bimModelKeys.list(projectId),
     queryFn: () => listBimModels(projectId!),
     enabled: Boolean(projectId),
   });

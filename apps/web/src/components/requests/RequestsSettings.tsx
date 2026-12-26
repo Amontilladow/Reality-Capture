@@ -10,10 +10,10 @@ import {
   getEmployeeProfile, getProjectDirectors, getRequestMeta, getRoleHolders, saveEmployeeProfile,
   setProjectDirectors, setRoleHolders, type EmployeeProfile,
 } from '../../lib/api/requests.api';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, requestKeys } from '../../lib/query-keys';
 
 export function RequestsSettings({ isAdmin }: { isAdmin: boolean }) {
-  const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
+  const meta = useQuery({ queryKey: requestKeys.meta(), queryFn: getRequestMeta });
   const isHr = isAdmin || (meta.data?.myRoles ?? []).some((r) => r === 'hr_manager' || r === 'hr_admin_manager');
   return (
     <div className="space-y-8 max-w-3xl">
@@ -26,11 +26,11 @@ export function RequestsSettings({ isAdmin }: { isAdmin: boolean }) {
 }
 
 function EmployeeProfiles() {
-  const users = useQuery({ queryKey: ['requests', 'users'], queryFn: () => listUsers().then((r) => r.data) });
+  const users = useQuery({ queryKey: requestKeys.users(), queryFn: () => listUsers().then((r) => r.data) });
   const [userId, setUserId] = useState('');
   const [form, setForm] = useState<Partial<EmployeeProfile>>({});
   const [error, setError] = useState('');
-  const profile = useQuery({ queryKey: ['requests', 'profile', userId], queryFn: () => getEmployeeProfile(userId), enabled: !!userId });
+  const profile = useQuery({ queryKey: requestKeys.profile(userId), queryFn: () => getEmployeeProfile(userId), enabled: !!userId });
   useEffect(() => { if (profile.isSuccess) setForm(profile.data ?? {}); }, [profile.data, profile.isSuccess]);
   const save = useMutation({
     mutationFn: () => saveEmployeeProfile(userId, { employeeNo: form.employeeNo ?? '', designation: form.designation ?? '', department: form.department ?? '', trade: form.trade ?? '', joinDate: form.joinDate ?? '', mobile: form.mobile ?? '' }),
@@ -61,7 +61,7 @@ function EmployeeProfiles() {
 
 function RoleHolders() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['requests', 'roles'], queryFn: getRoleHolders });
+  const q = useQuery({ queryKey: requestKeys.roles(), queryFn: getRoleHolders });
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   useEffect(() => {
@@ -72,7 +72,7 @@ function RoleHolders() {
   }, [q.data]);
   const save = useMutation({
     mutationFn: (k: string) => setRoleHolders(k, draft[k].split(/[,\s;]+/).filter(Boolean)),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['requests', 'roles'] }); showToast('Saved', 'success'); setError(''); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: requestKeys.roles() }); showToast('Saved', 'success'); setError(''); },
     onError: (e) => setError(apiErrorMessage(e)),
   });
   if (!q.data) return null;
@@ -98,10 +98,10 @@ function RoleHolders() {
 
 function ProjectDirectors() {
   const projects = useQuery({ queryKey: projectKeys.picker(), queryFn: () => listProjects({ perPage: 100 }) });
-  const users = useQuery({ queryKey: ['requests', 'users'], queryFn: () => listUsers().then((r) => r.data) });
+  const users = useQuery({ queryKey: requestKeys.users(), queryFn: () => listUsers().then((r) => r.data) });
   const [projectId, setProjectId] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const cur = useQuery({ queryKey: ['requests', 'directors', projectId], queryFn: () => getProjectDirectors(projectId), enabled: !!projectId });
+  const cur = useQuery({ queryKey: requestKeys.directors(projectId), queryFn: () => getProjectDirectors(projectId), enabled: !!projectId });
   useEffect(() => { if (cur.data) setPicked(cur.data.map((d) => d.userId)); }, [cur.data]);
   const save = useMutation({ mutationFn: () => setProjectDirectors(projectId, picked), onSuccess: () => showToast('Saved', 'success'), onError: (e) => showToast(apiErrorMessage(e), 'danger') });
   return (

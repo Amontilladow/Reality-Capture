@@ -36,7 +36,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { issueKeys } from '../../lib/issue-queries';
 import { EditIcon, PlusIcon, SearchIcon } from '../../components/ui/icons';
 import { canDeleteBuildingByRole } from '@engineeringos/types';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys } from '../../lib/query-keys';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
@@ -125,7 +125,7 @@ export default function ProjectDetail() {
 
   const { enabled: reality } = useRealityCapture();
   const capturesQuery = useQuery({
-    queryKey: ['captures', projectId, selectedLocation?.id, reality],
+    queryKey: captureKeys.forLocation(projectId, selectedLocation?.id, reality),
     queryFn: () => listCaptures(projectId!, { locationId: selectedLocation?.id, perPage: 24, origin: reality ? 'site' : undefined }),
     // Only fetch once something is actually selected; there is no
     // "browse everything" view here by design; an unfiltered fetch would

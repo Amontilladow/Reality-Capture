@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { uploadBimModel } from '../../lib/api/bim.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { bimModelKeys } from '../../lib/query-keys';
 
 interface QueuedFile {
   id: string;
@@ -73,7 +74,7 @@ export function BimModelUploadModal({
       }
     }
     setUploading(false);
-    queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
+    queryClient.invalidateQueries({ queryKey: bimModelKeys.list(projectId) });
   }
 
   function handleClose() {

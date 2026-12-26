@@ -53,7 +53,7 @@ export class MeetingsService {
   }
 
   private async requireProject(u: Actor, projectId: string): Promise<void> {
-    if (!(await this.access.canAccessProject(u.companyId, u.id, u.companyRole, projectId))) throw new ForbiddenException('You do not have access to this project.');
+    if (!(await this.access.canAccessProject(u, projectId))) throw new ForbiddenException('You do not have access to this project.');
   }
 
   private async loadMeeting(u: Actor, id: string): Promise<MeetingRow> {
@@ -150,7 +150,7 @@ export class MeetingsService {
     const [m] = await this.db.withTenant(u.companyId, (sql) => sql<MeetingRow[]>`
       SELECT * FROM meetings WHERE join_code = ${normalizeJoinCode(code)} AND company_id = ${u.companyId}`);
     // Same answer for "no such code" and "a project you cannot open": a code never reveals which projects exist.
-    if (!m || !(await this.access.canAccessProject(u.companyId, u.id, u.companyRole, m.projectId))) throw new NotFoundException('No meeting matches that code.');
+    if (!m || !(await this.access.canAccessProject(u, m.projectId))) throw new NotFoundException('No meeting matches that code.');
     return { meetingId: m.id };
   }
 
@@ -237,7 +237,7 @@ export class MeetingsService {
     const when = m.scheduledFor ? ` Scheduled for ${new Date(m.scheduledFor as Date).toUTCString()}.` : '';
     const invited: string[] = [];
     for (const p of people as Array<{ id: string; companyRole: CompanyRole }>) {
-      if (!(await this.access.canAccessProject(u.companyId, p.id, p.companyRole, m.projectId as string))) continue;
+      if (!(await this.access.canAccessProject({ companyId: u.companyId, id: p.id, companyRole: p.companyRole }, m.projectId as string))) continue;
       try {
         await this.notifications.create(u.companyId, {
           userId: p.id, type: 'meeting_invited', title: `${hostName} invited you to a meeting`,

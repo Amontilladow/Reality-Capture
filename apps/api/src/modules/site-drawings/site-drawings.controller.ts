@@ -53,7 +53,7 @@ export class SiteDrawingsController {
   // @RequireProjectPermission, which could not express the role; every other global guard still runs first.
   private async assertCanDeleteDrawings(u: AuthenticatedUser, projectId: string): Promise<void> {
     if (canDeleteDrawingByRole(u.companyRole)) return;
-    if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
+    if (await this.projectAuth.hasProjectPermission(u, projectId, 'manage_project_records')) return;
     throw new ForbiddenException({ code: 'INSUFFICIENT_PROJECT_PERMISSION', message: "This project requires the 'manage_project_records' permission." });
   }
 
@@ -84,7 +84,7 @@ export class SiteDrawingsController {
   private async assertCanEditDrawingDetails(u: AuthenticatedUser, projectId: string): Promise<void> {
     if (canEditDrawingDetailsByRole(u.companyRole)) return;
     if (await this.orgPerm.canPerformAction(u, projectId, 'drawings', 'edit')) return;
-    if (await this.projectAuth.hasProjectPermission(u.companyId, u.companyRole, u.id, projectId, 'manage_project_records')) return;
+    if (await this.projectAuth.hasProjectPermission(u, projectId, 'manage_project_records')) return;
     throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: "Your organizational category does not have 'edit' access to this module." });
   }
 

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { CompanyRole } from '@engineeringos/types';
+import type { Actor, CompanyRole } from '@engineeringos/types';
 import { ConfigService } from '@nestjs/config';
 import type postgres from 'postgres';
 import { DatabaseService } from '../../database/database.service';
@@ -63,8 +63,10 @@ export class ProjectAccessService {
 
   // Server-side decision for one project. Membership and grants are read with
   // the tenant context set, so row-level security still confines the lookup to
-  // the caller's own company.
-  async canAccessProject(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
+  // the caller's own company. The user is passed as one object (the signed-in
+  // user, or the same slice of any other user) so its id and role cannot be swapped.
+  async canAccessProject(user: Actor, projectId: string): Promise<boolean> {
+    const { companyId, id: userId, companyRole } = user;
     if (this.hasAllProjectsAccess(companyRole)) return true;
     if (!UUID_PATTERN.test(projectId)) return false;
 
@@ -161,7 +163,7 @@ export class ProjectAccessService {
       }
       return;
     }
-    if (await this.canAccessProject(user.companyId, user.id, user.companyRole, projectId)) return;
+    if (await this.canAccessProject(user, projectId)) return;
 
     if (this.mode === 'log') {
       this.logDenied(user.id, projectId, label);
@@ -177,7 +179,7 @@ export class ProjectAccessService {
   async canParticipate(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
     if (!UUID_PATTERN.test(projectId)) return false;
     if (this.hasAllProjectsAccess(companyRole)) return this.projectExists(companyId, projectId);
-    return this.canAccessProject(companyId, userId, companyRole, projectId);
+    return this.canAccessProject({ companyId, id: userId, companyRole }, projectId);
   }
 
   async projectExists(companyId: string, projectId: string): Promise<boolean> {

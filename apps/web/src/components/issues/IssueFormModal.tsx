@@ -20,6 +20,7 @@ import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { invalidateIssue, invalidateProjectIssues } from '../../lib/issue-queries';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
+import { captureKeys } from '../../lib/query-keys';
 
 export function IssueFormModal({
   open,
@@ -179,7 +180,7 @@ export function IssueFormModal({
     onSuccess: () => {
       if (isEdit && issue) invalidateIssue(queryClient, projectId, issue.id);
       else invalidateProjectIssues(queryClient, projectId);
-      if (photos.length > 0) queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      if (photos.length > 0) queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       onClose();
     },
     onError: (err) => setError(apiErrorMessage(err)),

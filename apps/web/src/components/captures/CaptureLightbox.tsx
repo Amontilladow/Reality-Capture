@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { EditIcon, TrashIcon } from '../ui/icons';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
+import { captureKeys } from '../../lib/query-keys';
 
 export function CaptureLightbox({
   projectId,
@@ -48,7 +49,7 @@ export function CaptureLightbox({
   const renameMutation = useMutation({
     mutationFn: () => updateCapture(projectId, capture!.id, { title: title.trim() || undefined }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       setEditingTitle(false);
     },
   });
@@ -56,7 +57,7 @@ export function CaptureLightbox({
   const phaseMutation = useMutation({
     mutationFn: () => updateCapture(projectId, capture!.id, { phase: phase || undefined }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       setEditingPhase(false);
     },
   });
@@ -81,7 +82,7 @@ export function CaptureLightbox({
   const deleteMutation = useMutation({
     mutationFn: () => deleteCapture(projectId, capture!.id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       // This same capture also renders in BuildLens Timeline, cached per
       // location under ['viewer', projectId, locationId]; without this it
       // keeps showing there until a hard reload re-fetches it from scratch.

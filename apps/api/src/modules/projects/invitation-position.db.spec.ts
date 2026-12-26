@@ -227,11 +227,11 @@ d('Invitation, registration and project organization designation (real database)
   });
 
   it('only people holding manage_team on the project can change a designation or invite into it', async () => {
-    expect(await projectAuth.hasProjectPermission(companyA, 'super_admin', adminId, projectA, 'manage_team')).toBe(true);
-    expect(await projectAuth.hasProjectPermission(companyA, 'bim_coordinator', bystanderId, projectA, 'manage_team')).toBe(false);
+    expect(await projectAuth.hasProjectPermission({ companyId: companyA, id: adminId, companyRole: 'super_admin' }, projectA, 'manage_team')).toBe(true);
+    expect(await projectAuth.hasProjectPermission({ companyId: companyA, id: bystanderId, companyRole: 'bim_coordinator' }, projectA, 'manage_team')).toBe(false);
     // an invitee created by the flow above is only a viewer: no manage_team either
     const [viewer] = await sql`SELECT user_id FROM project_members WHERE project_id = ${projectA} AND role = 'viewer' AND user_id <> ${bystanderId} LIMIT 1`;
-    expect(await projectAuth.hasProjectPermission(companyA, 'client_representative', viewer.userId, projectA, 'manage_team')).toBe(false);
+    expect(await projectAuth.hasProjectPermission({ companyId: companyA, id: viewer.userId, companyRole: 'client_representative' }, projectA, 'manage_team')).toBe(false);
   });
 
   it('the invitation endpoint cannot be used to mint a more senior account or reach another company\'s project', async () => {

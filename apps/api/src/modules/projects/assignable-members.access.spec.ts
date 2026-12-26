@@ -26,6 +26,6 @@ describe('ProjectsService.getAssignableMembers access', () => {
   it('returns the roster to a caller who has access', async () => {
     const { svc, projectAccess } = build(true);
     await expect(svc.getAssignableMembers('c1', 'p1', caller)).resolves.toEqual([{ userId: 'u1' }]);
-    expect(projectAccess.canAccessProject).toHaveBeenCalledWith('c1', 'me', 'bim_coordinator', 'p1');
+    expect(projectAccess.canAccessProject).toHaveBeenCalledWith({ companyId: 'c1', id: 'me', companyRole: 'bim_coordinator' }, 'p1');
   });
 });

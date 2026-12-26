@@ -15,7 +15,7 @@ import { Input, SelectField } from '../ui/Field';
 import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { DrawingGroupList } from '../drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, drawingKeys } from '../../lib/query-keys';
 
 // Camera map: floor plans chosen for Reality Capture, with camera-location pins. The plans are the same
 // files as under Issues > Floor plans and Drawings (nothing is copied); a plan appears here only when it was
@@ -36,7 +36,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
   const [titleSearch, setTitleSearch] = useState('');
 
   const drawingsQuery = useQuery({
-    queryKey: ['drawings', projectId],
+    queryKey: drawingKeys.list(projectId),
     queryFn: () => listDrawings(projectId),
     enabled: Boolean(projectId),
   });
@@ -47,7 +47,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
   const addToMapMutation = useMutation({
     mutationFn: (drawingId: string) => setCameraMap(projectId, drawingId, true),
     onSuccess: (_d, drawingId) => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       selectDrawing(drawingId);
     },
   });
@@ -79,7 +79,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
   const deleteDrawingMutation = useMutation({
     mutationFn: (drawingId: string) => deleteDrawing(projectId, drawingId),
     onSuccess: (_data, drawingId) => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       if (selectedDrawingId === drawingId) setSelectedDrawingId(null);
     },
   });
@@ -107,7 +107,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
     onMutate: () => setBulkNote(null),
     onSuccess: (result) => {
       setBulkNote(bulkDeleteNote(result, (id) => drawingsQuery.data?.find((d) => d.id === id)?.title));
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       if (selectedIds.has(activeDrawingId ?? '')) setSelectedDrawingId(null);
       setSelectedIds(new Set());
       setSelecting(false);

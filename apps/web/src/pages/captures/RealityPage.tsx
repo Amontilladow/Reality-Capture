@@ -16,7 +16,7 @@ import { getProject } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import { SECTION_7_VIEW_ONLY_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, bimModelKeys, captureKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import {
   REALITY_EYEBROW, disciplineOf, modelHeading, nearestStation, panoLon, registrationFor, stationInModel,
@@ -44,7 +44,7 @@ export default function RealityPage() {
   }, [setParams]);
 
   const project = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId), enabled: Boolean(projectId) });
-  const models = useQuery({ queryKey: ['bim-models', projectId], queryFn: () => listBimModels(projectId), enabled: Boolean(projectId) });
+  const models = useQuery({ queryKey: bimModelKeys.list(projectId), queryFn: () => listBimModels(projectId), enabled: Boolean(projectId) });
   const ready = useMemo(() => (models.data ?? []).filter((m) => m.status === 'ready' && m.viewable !== false), [models.data]);
   const modelId = ready.find((m) => m.id === params.get('model'))?.id ?? ready[0]?.id ?? '';
 
@@ -65,7 +65,7 @@ export default function RealityPage() {
   const registration = registrationFor(station, registrations);
 
   const stationCaptures = useQuery({
-    queryKey: ['captures', projectId, 'station', stationId],
+    queryKey: captureKeys.station(projectId, stationId),
     queryFn: () => listCaptures(projectId, { locationId: stationId, perPage: 100 }),
     enabled: Boolean(projectId && stationId),
   });
@@ -73,7 +73,7 @@ export default function RealityPage() {
   const wanted = params.get('capture');
   // An evidence photo without a camera location can still be opened from its issue.
   const loose = useQuery({
-    queryKey: ['captures', projectId, 'one', wanted],
+    queryKey: captureKeys.one(projectId, wanted),
     queryFn: () => getCapture(projectId, wanted!),
     enabled: Boolean(wanted) && stationCaptures.isSuccess && !captures.some((c) => c.id === wanted),
   });

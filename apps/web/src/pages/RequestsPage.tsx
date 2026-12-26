@@ -9,6 +9,7 @@ import { getRequestInbox, getRequestMeta, listMyRequests, requestRef, STATUS_LAB
 import { RequestForm } from '../components/requests/RequestForm';
 import { RequestDetailModal } from '../components/requests/RequestDetailModal';
 import { RequestsSettings } from '../components/requests/RequestsSettings';
+import { requestKeys } from '../lib/query-keys';
 
 type Tab = 'new' | 'mine' | 'inbox' | 'settings';
 const fmt = (s: string) => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -27,10 +28,10 @@ export default function RequestsPage() {
   const [tab, setTab] = useState<Tab>('new');
   const [formType, setFormType] = useState<RequestType | null>(null);
   const openId = params.get('id');
-  const meta = useQuery({ queryKey: ['requests', 'meta'], queryFn: getRequestMeta });
+  const meta = useQuery({ queryKey: requestKeys.meta(), queryFn: getRequestMeta });
   const [team, setTeam] = useState('');
-  const mine = useQuery({ queryKey: ['requests', 'mine', team], queryFn: () => listMyRequests(team || undefined) });
-  const inbox = useQuery({ queryKey: ['requests', 'inbox', team], queryFn: () => getRequestInbox(team || undefined), refetchInterval: 60_000 });
+  const mine = useQuery({ queryKey: requestKeys.mine(team), queryFn: () => listMyRequests(team || undefined) });
+  const inbox = useQuery({ queryKey: requestKeys.inbox(team), queryFn: () => getRequestInbox(team || undefined), refetchInterval: 60_000 });
 
   useEffect(() => { if (openId) setTab((t) => (t === 'new' ? 'mine' : t)); }, [openId]);
 

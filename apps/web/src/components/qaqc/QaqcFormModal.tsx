@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
+import { captureKeys } from '../../lib/query-keys';
 
 // Field set deliberately mirrors RfiFormModal's "subject/question(->description)/
 // priority/discipline+disciplineOther/assignedTo/dueDate" shape; see
@@ -105,7 +106,7 @@ export function QaqcFormModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['qaqc-records', projectId] });
       queryClient.invalidateQueries({ queryKey: ['qaqc-summary', projectId] });
-      if (photos.length > 0) queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+      if (photos.length > 0) queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       reset();
       onClose();
     },

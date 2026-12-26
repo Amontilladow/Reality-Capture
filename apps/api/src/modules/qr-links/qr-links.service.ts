@@ -85,7 +85,7 @@ export class QrLinksService {
     let label = dto.label?.trim() || null;
     if (dto.entityType === 'site_drawing') {
       if (!dto.projectId) throw new BadRequestException('projectId is required for a drawing.');
-      if (!(await this.access.canAccessProject(u.companyId, u.id, u.companyRole, dto.projectId))) throw new ForbiddenException('You do not have access to this project.');
+      if (!(await this.access.canAccessProject(u, dto.projectId))) throw new ForbiddenException('You do not have access to this project.');
       const drawing = await this.drawings.getDrawing(u.companyId, dto.projectId, dto.entityId);
       // The Construction Team downloads approved copies only (Moe, 24 Dec 2026), so it cannot share a link to one
       // that isn't approved either.
@@ -129,7 +129,7 @@ export class QrLinksService {
     if (entityType === 'site_drawing') {
       const projectIds = [...new Set(rows.map((r) => r.projectId as string | null).filter((v): v is string => Boolean(v)))];
       for (const pid of projectIds) {
-        if (!(await this.access.canAccessProject(u.companyId, u.id, u.companyRole, pid))) return [];
+        if (!(await this.access.canAccessProject(u, pid))) return [];
       }
     }
     const mine = (r: { createdBy: string | null }) => r.createdBy === u.id || this.access.hasAllProjectsAccess(u.companyRole);

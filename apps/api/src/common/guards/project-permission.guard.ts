@@ -43,7 +43,7 @@ export class ProjectPermissionGuard implements CanActivate {
     // first-listed, broader permission) never pays for a second query.
     for (const permission of permissions) {
       const authorized = await this.projectAuth.hasProjectPermission(
-        user.companyId, user.companyRole, user.id, projectId, permission,
+        { companyId: user.companyId, id: user.id, companyRole: user.companyRole }, projectId, permission,
       );
       if (authorized) return true;
     }

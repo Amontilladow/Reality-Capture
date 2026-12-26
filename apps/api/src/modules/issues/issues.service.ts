@@ -694,7 +694,7 @@ export class IssuesService {
     if (weight >= COMPANY_ROLE_WEIGHT.engineering_manager) return true;
     if (ISSUE_OPERATIONAL_CLOSE_ROLES.includes(userRole)) return true;
     if (categoryCan(getOrgCategory(userRole as CompanyRole), 'issues_snags', 'close')) return true;
-    return this.projectAuth.hasProjectPermission(companyId, userRole, userId, projectId, 'manage_issues');
+    return this.projectAuth.hasProjectPermission({ companyId, id: userId, companyRole: userRole }, projectId, 'manage_issues');
   }
 
   // F5: the capture that justifies closing this issue, for the closure's

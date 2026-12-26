@@ -20,7 +20,7 @@ import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, issueTabs } from '../../components/layout/PageTabs';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, drawingKeys } from '../../lib/query-keys';
 
 export default function FloorPlanViewer() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -59,7 +59,7 @@ export default function FloorPlanViewer() {
   });
 
   const drawingsQuery = useQuery({
-    queryKey: ['drawings', projectId],
+    queryKey: drawingKeys.list(projectId),
     queryFn: () => listDrawings(projectId!),
     enabled: Boolean(projectId),
   });
@@ -99,7 +99,7 @@ export default function FloorPlanViewer() {
   const deleteDrawingMutation = useMutation({
     mutationFn: (drawingId: string) => deleteDrawing(projectId!, drawingId),
     onSuccess: (_data, drawingId) => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       if (selectedDrawingId === drawingId) setSelectedDrawingId(null);
     },
   });
@@ -124,7 +124,7 @@ export default function FloorPlanViewer() {
   const bulkDeleteDrawingsMutation = useMutation({
     mutationFn: () => bulkDeleteDrawings(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
+      queryClient.invalidateQueries({ queryKey: drawingKeys.list(projectId) });
       if (selectedIds.has(activeDrawingId ?? '')) setSelectedDrawingId(null);
       setSelectedIds(new Set());
       setSelecting(false);
