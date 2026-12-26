@@ -335,6 +335,17 @@ export class IfcRepositoryService {
     `);
   }
 
+  // Only closes a model that is still waiting on this very job, so it cannot
+  // overwrite a result, a clearer error, or a newer retry.
+  async markFailedIfUnfinished(companyId: string, modelId: string, jobId: string, error: string): Promise<void> {
+    await this.db.withTenant(companyId, (sql) => sql`
+      UPDATE bim_models
+      SET status = 'failed', processing_error = ${error}, updated_at = NOW()
+      WHERE id = ${modelId} AND company_id = ${companyId} AND job_id = ${jobId}
+        AND status IN ('pending', 'processing')
+    `);
+  }
+
   async saveReport(companyId: string, modelId: string, reportText: string, reportJson: Record<string, unknown>, status: string): Promise<void> {
     await this.db.withTenant(companyId, (sql) => sql`
       INSERT INTO bim_import_reports (company_id, model_id, report_text, report_json, status)

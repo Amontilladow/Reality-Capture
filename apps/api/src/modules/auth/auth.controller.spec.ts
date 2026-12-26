@@ -16,7 +16,6 @@ const THROTTLER_TTL = 'THROTTLER:TTL';
 describe('AuthController rate limiting', () => {
   const guessableRoutes: Array<[string, keyof AuthController]> = [
     ['login', 'login'],
-    ['refresh', 'refresh'],
     ['accept-invitation', 'acceptInvitation'],
     ['self-signup', 'selfSignup'],
     ['forgot-password', 'forgotPassword'],
@@ -26,6 +25,13 @@ describe('AuthController rate limiting', () => {
   it.each(guessableRoutes)('%s is throttled at 10 req/min', (_name, method) => {
     const handler = AuthController.prototype[method] as unknown as object;
     expect(Reflect.getMetadata(THROTTLER_LIMIT + 'default', handler)).toBe(10);
+    expect(Reflect.getMetadata(THROTTLER_TTL + 'default', handler)).toBe(60_000);
+  });
+
+  // Session renewal is not guessable-credential traffic: see the note on the route.
+  it('refresh is throttled at 60 req/min', () => {
+    const handler = AuthController.prototype.refresh as unknown as object;
+    expect(Reflect.getMetadata(THROTTLER_LIMIT + 'default', handler)).toBe(60);
     expect(Reflect.getMetadata(THROTTLER_TTL + 'default', handler)).toBe(60_000);
   });
 });
