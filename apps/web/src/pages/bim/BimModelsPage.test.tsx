@@ -88,4 +88,26 @@ describe('BimModelsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Upload IFC model' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Upload IFC');
   });
+
+  it('shows why an imported model cannot be viewed, and disables the viewer', async () => {
+    const reason = 'The 3D view could not be built from the model geometry. Elements and properties were imported, but this model cannot be opened in the viewer.';
+    vi.mocked(bim.listBimModels).mockResolvedValue([
+      { id: 'm4', name: 'NoView.ifc', status: 'ready', viewable: false, elementCount: 7, warnings: [reason] },
+      { id: 'm5', name: 'Partial.ifc', status: 'ready', viewable: true, elementCount: 7, elementsSkipped: 2, warnings: ['Not imported: IFCWALL.'] },
+    ] as never);
+    renderPage();
+    await screen.findByText('NoView.ifc');
+    const blocked = within(item('NoView.ifc'));
+    expect(blocked.getByRole('alert')).toHaveTextContent('cannot be opened in the viewer');
+    expect(blocked.getAllByText(/could not be built from the model geometry/)).toHaveLength(1);
+    expect(blocked.getByRole('alert')).toHaveTextContent('could not be built from the model geometry');
+    expect(blocked.getByText('Not viewable')).toBeInTheDocument();
+    expect(blocked.queryByText('Ready')).not.toBeInTheDocument();
+    expect(blocked.getByRole('button', { name: 'Open viewer' })).toBeDisabled();
+    expect(blocked.queryByRole('link', { name: 'Open viewer' })).not.toBeInTheDocument();
+    const partial = within(item('Partial.ifc'));
+    expect(partial.getByText('Partially imported: 2 elements missing')).toBeInTheDocument();
+    expect(partial.getByRole('link', { name: 'Open viewer' })).toBeInTheDocument();
+    expect(partial.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

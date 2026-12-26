@@ -117,6 +117,7 @@ export class IfcRepositoryService {
     // one, otherwise remove the pin (its issues/captures survive unplaced).
     // A pin a QA/QC record still points at is never removed here; its
     // element is kept instead, so the reprocess can't fail or rewrite QA/QC.
+    // The same for a pin with a document link: deleting it would cascade the link away.
     await sql`
       UPDATE locations l SET level_id = e.level_id
       FROM bim_elements e
@@ -133,6 +134,7 @@ export class IfcRepositoryService {
         AND l.element_id = e.id AND l.company_id = ${companyId}
         AND l.level_id IS NULL AND l.drawing_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM qaqc_records q WHERE q.location_id = l.id)
+        AND NOT EXISTS (SELECT 1 FROM document_links d WHERE d.location_id = l.id)
     `;
     // Cascades (ON DELETE CASCADE) clean up quantities/material-links/
     // classifications for whatever elements actually get removed here.

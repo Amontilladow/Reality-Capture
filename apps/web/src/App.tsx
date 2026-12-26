@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { RealityGate } from './components/layout/RealityGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { useSessionBootstrap } from './lib/hooks/use-session-bootstrap';
 import { useAppFonts } from './lib/hooks/use-app-fonts';
@@ -110,6 +111,10 @@ const BuildLensTimelinePage = lazy(() => import('./pages/captures/BuildLensTimel
 // the same way. Deliberately separate from FloorPlanViewer: Floor Plans is
 // the Issues/Snags pin workflow and stays that way.
 const CapturesPage = lazy(() => import('./pages/captures/CapturesPage'));
+const RealityPage = lazy(() => import('./pages/captures/RealityPage'));
+const CapturesPageClassic = lazy(() => import('./pages/captures/CapturesPageClassic'));
+const BuildLensPageClassic = lazy(() => import('./pages/captures/BuildLensPageClassic'));
+const BimModelsPageClassic = lazy(() => import('./pages/bim/BimModelsPageClassic'));
 // Site Drawing Hub pulls in pdf.js too (SiteDrawingPdfViewer), same
 // bundle-splitting reason as the routes above.
 const SiteDrawingHubPage = lazy(() => import('./pages/documents/SiteDrawingHubPage'));
@@ -251,11 +256,12 @@ export default function App() {
             <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/projects/:projectId" element={<ProjectDetail />} />
-            <Route path="/projects/:projectId/captures" element={<CapturesPage />} />
+            <Route path="/projects/:projectId/reality" element={<RealityGate on={<RealityPage />} off={<Navigate to="../captures" relative="path" replace />} />} />
+            <Route path="/projects/:projectId/captures" element={<RealityGate on={<CapturesPage />} off={<CapturesPageClassic />} />} />
             <Route path="/projects/:projectId/drawings" element={<FloorPlanViewer />} />
-            <Route path="/projects/:projectId/buildlens" element={<BuildLensPage />} />
+            <Route path="/projects/:projectId/buildlens" element={<RealityGate on={<BuildLensPage />} off={<BuildLensPageClassic />} />} />
             <Route path="/projects/:projectId/buildlens/:locationId" element={<BuildLensTimelinePage />} />
-            <Route path="/projects/:projectId/bim" element={<BimModelsPage />} />
+            <Route path="/projects/:projectId/bim" element={<RealityGate on={<BimModelsPage />} off={<BimModelsPageClassic />} />} />
             <Route path="/projects/:projectId/issues" element={<IssuesPage />} />
             <Route path="/projects/:projectId/rfis" element={<RfisLandingPage />} />
             {/* Literal path segments, not a shared :view param; React

@@ -41,6 +41,9 @@
  * 107 = api_key_project_scopes (applied 3 Dec 2026). 106 = company_registration_invites (released
  * separately, after 107, under its own approval). 117 to 126 were reviewed and
  * released; 127 and above stay HELD until a reviewed change raises the ceiling.
+ * 138 = reality_capture (additive: captures.origin, drawings.camera_map, bim_models.building_id/level_id,
+ * capture_points.model_id, one new RLS table plan_registrations; existing evidence photos and camera plans are classified,
+ * nothing is deleted or moved). Merging the Reality Capture module PR releases it, so it runs only on the owner's word.
  * 137 = engineering_drawing_release (EDAR, additive: one nullable column with a CHECK on site_drawing_revisions, eight new
  * RLS tables for review cycles, consultant comments, per-drawing actions, evidence, immutable release records, events and
  * project settings, one system-only backfill report table, triggers that keep the M4 release status honest on every register

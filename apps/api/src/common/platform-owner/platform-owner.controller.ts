@@ -16,6 +16,7 @@ export class PlatformOwnerController {
   @Get('me')
   @ApiOperation({ summary: 'Is the caller the Platform Owner? (navigation hint only)' })
   async me(@CurrentUser() u: AuthenticatedUser) {
-    return ok({ isOwner: await this.owner.isPlatformOwner(u), engineeringToolsPublic: this.owner.engineeringToolsPublic });
+    const isOwner = await this.owner.isPlatformOwner(u);
+    return ok({ isOwner, engineeringToolsPublic: this.owner.engineeringToolsPublic, realityCapture: isOwner || this.owner.realityCapturePublic });
   }
 }

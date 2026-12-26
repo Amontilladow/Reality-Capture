@@ -1,5 +1,5 @@
 import type {
-  Capture, CaptureType, ProjectPhase, Hotspot, PaginationQuery,
+  CameraLocation, Capture, CaptureOrigin, CaptureType, ProjectPhase, Hotspot, PaginationQuery,
   UploadUrlRequest, UploadUrlResponse, RegisterCaptureDto,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, type MessageResponse } from './client';
@@ -10,9 +10,14 @@ export function listCaptures(
   query?: PaginationQuery & {
     locationId?: string; levelId?: string; buildingId?: string;
     phase?: string; captureType?: string; status?: string;
+    origin?: CaptureOrigin; unassigned?: 'true'; dateFrom?: string; dateTo?: string; search?: string;
   },
 ) {
   return apiGetWithMeta<Capture[]>(`/projects/${projectId}/captures`, { params: query });
+}
+
+export function listCameraLocations(projectId: string) {
+  return apiGet<CameraLocation[]>(`/projects/${projectId}/captures/locations`);
 }
 
 export function getCapture(projectId: string, captureId: string) {
@@ -75,6 +80,7 @@ export async function uploadCapture(
     title?: string;
     description?: string;
     capturedAt?: string;
+    origin?: CaptureOrigin;
   },
   onProgress?: (pct: number) => void,
 ): Promise<Capture> {
@@ -98,5 +104,6 @@ export async function uploadCapture(
     phase: meta.phase,
     title: meta.title,
     description: meta.description,
+    origin: meta.origin,
   });
 }

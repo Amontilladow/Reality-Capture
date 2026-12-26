@@ -60,7 +60,7 @@ describe('IfcReportService.build', () => {
     expect(text).toContain('Peak memory:          300.0 MB');
     expect(text).toContain('Fragments generated: YES (2.0 MB)');
     expect(text).toContain('Storeys:    5');
-    expect(text.trimEnd().endsWith('Status:\nSUCCESS')).toBe(true);
+    expect(text.trimEnd().endsWith('Status:\nSUCCESS: all elements were imported.')).toBe(true);
   });
 
   it('formats long durations as minutes and seconds, small memory in KB, project id fallback', () => {
@@ -84,16 +84,16 @@ describe('IfcReportService.build', () => {
 
   it('lists warnings and errors only when present', () => {
     const clean = service.build(inputs()).text;
-    expect(clean).not.toContain('Warnings:\n');
+    expect(clean).not.toContain('Warnings (these');
     expect(clean).not.toContain('Errors:\n');
     expect(clean).toContain('Warnings:             0');
 
     const { text, report } = service.build(inputs({ status: 'FAILED', warnings: ['w1', 'w2'], errors: ['boom'] }));
     expect(text).toContain('Warnings:             2');
     expect(text).toContain('Errors:               1');
-    expect(text).toContain('Warnings:\n  - w1\n  - w2\n\n');
-    expect(text).toContain('Errors:\n  - boom\n\n');
-    expect(text.trimEnd().endsWith('Status:\nFAILED')).toBe(true);
+    expect(text).toContain('Warnings (these did not stop the import):\n  - w1\n  - w2\n\n');
+    expect(text).toContain('Errors (the import failed):\n  - boom\n\n');
+    expect(text.trimEnd().endsWith('Status:\nFAILED: nothing usable was imported.')).toBe(true);
     expect(report.errors).toEqual(['boom']);
   });
 

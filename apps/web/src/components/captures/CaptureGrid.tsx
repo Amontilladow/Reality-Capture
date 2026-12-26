@@ -255,7 +255,10 @@ function CaptureCardBody({ c }: { c: Capture }) {
   return (
     <>
       <div className="bg-base-900 relative overflow-hidden" style={{ aspectRatio }}>
-        {c.thumbnailUrl ? (
+        {c.captureType === 'video' && c.thumbnailUrl ? (
+          // Videos have no still rendition; the browser draws the first frame.
+          <video src={`${c.thumbnailUrl}#t=0.5`} preload="metadata" muted playsInline aria-label={c.title ?? 'Video capture'} className="w-full h-full object-contain" />
+        ) : c.thumbnailUrl ? (
           <img
             src={c.thumbnailUrl}
             alt={c.title ?? 'Capture'}
