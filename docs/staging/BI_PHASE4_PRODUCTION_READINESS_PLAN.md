@@ -93,7 +93,7 @@ Order of work, cheapest first (infrastructure last):
 1. **Measure on production-sized data** in the replica or restored copy (workstream F). Do not tune against 36 synthetic drawings.
 2. **Query shape.** Collapse the 4 to 5 near-identical tile queries on a dashboard into fewer chart calls, drop unused columns, and check each view with `EXPLAIN (ANALYZE)` for sequential scans on `company_id`, `project_id`, `status`, `deadline` and `due_date`; add indexes only where a plan proves it (decision D8, as indexes are production migrations).
 3. **Cache before servers.** 15-minute cache, dashboard cache warm-up after each deploy (the existing load script does it), asynchronous loading is not needed.
-4. **Pre-aggregation.** If a view is slow at production volume, add one materialised view per heavy dashboard refreshed by the existing Nest scheduler (no new worker), which also provides the explicit "last successful refresh" time.
+4. **Pre-aggregation.** If a view is slow at production volume, add one materialised view per heavy dashboard refreshed by the existing Nest scheduler (no new worker), which would also create a genuine "reporting data refreshed" timestamp (see 11.1); without it no refresh timestamp exists.
 5. **Then capacity, only if the load tests in 11.3 fail.** Two gunicorn workers on the same Standard plan (memory permits; reader limit must rise with it). A larger plan or a second instance, and Redis for a shared cache, only if measured p95 misses the target after steps 1 to 4. Not recommended now.
 
 ### E. Data freshness and morning brief (implementation design, not built; revised in 11.1)
