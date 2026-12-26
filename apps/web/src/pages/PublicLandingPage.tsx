@@ -6,6 +6,7 @@ import { MarketingLayout } from '../marketing/MarketingLayout';
 import { usePageMeta } from '../marketing/usePageMeta';
 import { MARKETING_PAGES } from '../marketing/page-registry';
 import { ContactSection } from '../components/contact/ContactForm';
+import { signInIntent } from '../lib/prefetch-routes';
 
 const PAGE = MARKETING_PAGES.find((p) => p.path === '/')!;
 
@@ -50,11 +51,14 @@ function Hero() {
           full contrast whatever part of the photo sits behind it. */}
       <img
         src="/branding/reality-capture-hero-dark.webp"
+        srcSet="/branding/reality-capture-hero-dark-800.webp 800w, /branding/reality-capture-hero-dark-1200.webp 1200w, /branding/reality-capture-hero-dark.webp 1600w"
+        sizes="(min-width: 1280px) 1248px, 100vw"
         alt=""
         aria-hidden="true"
         width={1600}
         height={900}
         decoding="async"
+        {...{ fetchpriority: "high" }}
         className="absolute inset-x-0 top-0 -z-10 w-full h-[125%] object-cover object-[78%_0%]"
       />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-base-950 via-base-950/90 to-base-950/20" />
@@ -70,13 +74,15 @@ function Hero() {
           Connect site capture, drawings, BIM, issues and RFIs in one powerful platform.
         </p>
         <div className="mt-10 flex flex-wrap items-center gap-4">
-          <Link to="/product" className="btn-primary !h-12 !px-8 text-base">
-            Explore <Wordmark />
+          <Link to="/demo" className="btn-primary !h-12 !px-8 text-base">
+            Book a demo
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </Link>
-          <Link to="/signup" className="btn-secondary !h-12 !px-8 text-base">Create an account</Link>
+          <Link to="/product" className="btn-secondary !h-12 !px-8 text-base">Explore <Wordmark /></Link>
         </div>
-        <p className="mt-4 text-sm text-ink-500">Creating an account needs your company’s signup code.</p>
+        <p className="mt-4 text-sm text-ink-500">
+          Already with a company on <Wordmark />? <Link to="/signup" className="underline underline-offset-4 hover:text-ink-100">Create an account</Link> with your company’s signup code.
+        </p>
 
         <ul aria-label="Platform modules" className="mt-16 lg:mt-24 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t border-ink-100/10">
           {HERO_MODULES.map((m) => (
@@ -264,12 +270,12 @@ function ClosingCta() {
         <p className="eyebrow">Get started</p>
         <h2 className="mt-2 text-4xl sm:text-5xl font-extrabold tracking-tight">Bring your project into focus.</h2>
         <p className="text-ink-300 text-base mt-4 max-w-xl">
-          Sign in to pick up where your team left off, or create an account with your company’s signup code.
+          See it on a project like yours, or sign in to pick up where your team left off.
         </p>
       </div>
       <div className="flex flex-wrap gap-4">
-        <Link to="/login" className="btn-primary !h-12 !px-8 text-base">Sign in</Link>
-        <Link to="/signup" className="btn-secondary !h-12 !px-8 text-base">Create an account</Link>
+        <Link to="/demo" className="btn-primary !h-12 !px-8 text-base">Book a demo</Link>
+        <Link to="/login" {...signInIntent} className="btn-secondary !h-12 !px-8 text-base">Sign in</Link>
       </div>
     </section>
   );

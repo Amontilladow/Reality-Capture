@@ -549,6 +549,15 @@ services:
         source: /resources/what-is-an-engineering-operations-platform
         destination: /resources/what-is-an-engineering-operations-platform/index.html
       - type: rewrite
+        source: /status
+        destination: /status/index.html
+      - type: rewrite
+        source: /demo
+        destination: /demo/index.html
+      - type: rewrite
+        source: /developers
+        destination: /developers/index.html
+      - type: rewrite
         source: /login
         destination: /app-shell.html
       - type: rewrite
@@ -668,6 +677,15 @@ services:
         name: Cache-Control
         value: no-cache
       - path: /resources/what-is-an-engineering-operations-platform
+        name: Cache-Control
+        value: no-cache
+      - path: /status
+        name: Cache-Control
+        value: no-cache
+      - path: /demo
+        name: Cache-Control
+        value: no-cache
+      - path: /developers
         name: Cache-Control
         value: no-cache
       - path: /login

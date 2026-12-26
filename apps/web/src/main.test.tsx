@@ -18,7 +18,8 @@ describe('main entry', () => {
     expect(await screen.findByText('App shell')).toBeInTheDocument();
     expect(screen.getByText('Update banner')).toBeInTheDocument();
     expect(screen.getByText('Toasts')).toBeInTheDocument();
-    expect(screen.getByText('Confirm host')).toBeInTheDocument();
+    // The confirm dialog host is a lazy chunk (homepage speed), mounted just after the first paint.
+    expect(await screen.findByText('Confirm host')).toBeInTheDocument();
     await waitFor(() => expect(document.getElementById('prerender')).toBeNull());
   });
 });

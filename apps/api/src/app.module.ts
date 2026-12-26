@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { TenancyModule } from './modules/tenancy/tenancy.module';
 import { PlatformCompaniesModule } from './modules/platform-companies/platform-companies.module';
 import { FutureUpdatesModule } from './modules/future-updates/future-updates.module';
+import { WebsiteModule } from './modules/website/website.module';
 import { UsersModule } from './modules/users/users.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { BuildingsModule } from './modules/buildings/buildings.module';
@@ -132,6 +133,7 @@ import gmailConfig from './config/google-gmail.config';
     TenancyModule,
     PlatformCompaniesModule,
     FutureUpdatesModule,
+    WebsiteModule,
     AuthModule,
     UsersModule,
     ProjectsModule,

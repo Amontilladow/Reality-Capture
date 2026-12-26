@@ -1,0 +1,77 @@
+name: Lighthouse
+
+# Measures the public website (home, status, demo and developer pages) on a pull request that touches the web app,
+# for the pull request and for its base branch on the same runner, and writes a before/after table to the job
+# summary. Informational: it never fails a pull request on a score.
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/lighthouse.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: Measure ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        side: [base, head]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.side == 'base' && github.event.pull_request.base.sha || github.sha }}
+
+      # The measuring scripts always come from the pull request, so the base is measured the same way.
+      - name: Checkout measuring scripts
+        uses: actions/checkout@v4
+        with:
+          path: measure
+          sparse-checkout: apps/web/scripts
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (web only)
+        run: pnpm install --frozen-lockfile --filter web...
+
+      - name: Build the website
+        env:
+          VITE_API_BASE: https://api.m4os.com/api/v1
+        run: pnpm --filter @engineeringos/types build && pnpm --filter web build
+
+      - name: Run Lighthouse
+        run: node measure/apps/web/scripts/lighthouse-run.mjs apps/web/dist ${{ matrix.side }} lighthouse-${{ matrix.side }}.json / /status /demo /developers
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ matrix.side }}
+          path: lighthouse-${{ matrix.side }}.json
+
+  compare:
+    name: Before and after
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apps/web/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lighthouse-*
+          merge-multiple: true
+      - name: Write the table
+        run: node apps/web/scripts/lighthouse-compare.mjs lighthouse-base.json lighthouse-head.json | tee -a "$GITHUB_STEP_SUMMARY"

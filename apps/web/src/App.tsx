@@ -2,8 +2,6 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RealityGate } from './components/layout/RealityGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { AppShell } from './components/layout/AppShell';
-import { HelpWindowLayout } from './components/layout/HelpWindowLayout';
 import { LogoMark } from './components/ui/LogoMark';
 import { useSessionBootstrap } from './lib/hooks/use-session-bootstrap';
 import { useAppFonts } from './lib/hooks/use-app-fonts';
@@ -12,11 +10,21 @@ import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
 import { RequireSuperAdmin } from './components/RequireSuperAdmin';
 import { useAuthStore } from './store/auth.store';
 
-// The public landing page and login are the first screen for signed-out
-// visitors, so they stay in the main bundle. Every other page is its own
-// lazily-loaded chunk: a user downloads only the pages they open.
+// The public landing page is the first screen for signed-out visitors, so it
+// stays in the main bundle. Every other page is its own lazily-loaded chunk: a
+// user downloads only the pages they open.
+//
+// Homepage speed (website upgrade, 26 Dec 2026): the app shell (sidebar,
+// chat, assistant mascot, live notifications over socket.io) and the sign-in
+// page used to be in that main bundle too, so every visitor to www.m4os.com
+// downloaded ~700 kB of application code before the page could respond. They
+// are now chunks of their own; the shell loads with the first app page and
+// sign-in is fetched in the background once the home page is idle
+// (lib/prefetch-routes.ts), so opening it stays instant.
 import PublicLandingPage from './pages/PublicLandingPage';
-import Login from './pages/auth/Login';
+const Login = lazy(() => import('./pages/auth/Login'));
+const AppShell = lazy(() => import('./components/layout/AppShell').then((m) => ({ default: m.AppShell })));
+const HelpWindowLayout = lazy(() => import('./components/layout/HelpWindowLayout').then((m) => ({ default: m.HelpWindowLayout })));
 const ProductPage = lazy(() => import('./marketing/pages/ProductPage'));
 const RealityCapturePage = lazy(() => import('./marketing/pages/RealityCapturePage'));
 const ResourcesPage = lazy(() => import('./marketing/pages/ResourcesPage'));
@@ -24,6 +32,9 @@ const EngineeringOperationsPlatformArticle = lazy(() => import('./marketing/page
 const DrawingManagementPage = lazy(() => import('./marketing/pages/DrawingManagementPage'));
 const BimCoordinationPage = lazy(() => import('./marketing/pages/BimCoordinationPage'));
 const ConstructionProjectManagementPage = lazy(() => import('./marketing/pages/ConstructionProjectManagementPage'));
+const StatusPage = lazy(() => import('./marketing/pages/StatusPage'));
+const DemoPage = lazy(() => import('./marketing/pages/DemoPage'));
+const DevelopersPage = lazy(() => import('./marketing/pages/DevelopersPage'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const AcceptInvitation = lazy(() => import('./pages/auth/AcceptInvitation'));
@@ -75,6 +86,7 @@ const PrivateVaultPage = lazy(() => import('./pages/documents/PrivateVaultPage')
 const JoinProjectPage = lazy(() => import('./pages/projects/JoinProjectPage'));
 const PlatformCompaniesPage = lazy(() => import('./pages/platform/PlatformCompaniesPage'));
 const FutureUpdatesPage = lazy(() => import('./pages/platform/FutureUpdatesPage'));
+const WebsiteAdminPage = lazy(() => import('./pages/platform/WebsiteAdminPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 // These four pull in the heaviest dependencies in the app (Three.js +
@@ -165,6 +177,9 @@ export default function App() {
         <Route path="/product/drawing-management" element={<DrawingManagementPage />} />
         <Route path="/product/bim-coordination" element={<BimCoordinationPage />} />
         <Route path="/product/construction-project-management" element={<ConstructionProjectManagementPage />} />
+        <Route path="/status" element={<StatusPage />} />
+        <Route path="/demo" element={<DemoPage />} />
+        <Route path="/developers" element={<DevelopersPage />} />
 
         {/* Public / auth routes */}
         <Route path="/login" element={<Login />} />
@@ -243,6 +258,7 @@ export default function App() {
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
             <Route path="/projects/companies" element={<PlatformCompaniesPage />} />
             <Route path="/projects/future-updates" element={<FutureUpdatesPage />} />
+            <Route path="/projects/website" element={<WebsiteAdminPage />} />
             <Route path="/join-project" element={<JoinProjectPage />} />
             <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />
