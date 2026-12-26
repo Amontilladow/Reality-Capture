@@ -1,6 +1,13 @@
 # STAGING ONLY: Reality Capture (PR #429). This is NOT the production Blueprint and refers to no production resource.
 # Own database, queue, storage bucket and secrets. Auto-deploy is off on every service.
-# Frankfurt region. S3_ENDPOINT must be the EU jurisdiction endpoint: https://<account>.eu.r2.cloudflarestorage.com
+#
+# WHERE DATA IS HANDLED
+#   - Database, queue and API/IFC compute are configured in Frankfurt.
+#   - The R2 bucket uses the EU jurisdiction. S3_ENDPOINT must be https://<account>.eu.r2.cloudflarestorage.com
+#   - The static website is delivered globally.
+#   - Render logs and processing are NOT guaranteed to remain within the EU.
+#   - THIS ARCHITECTURE DOES NOT GUARANTEE EU-ONLY PROCESSING.
+#
 # Delete the Blueprint and its resources when validation is finished.
 databases:
   - name: m4os-rc-staging-db
