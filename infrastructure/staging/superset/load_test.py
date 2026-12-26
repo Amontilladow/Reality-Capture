@@ -22,7 +22,8 @@ class InternalSession(requests.Session):
         for ck in self.cookies: ck.secure = False
         return super().request(*a, **k)
 
-BASE = f"http://127.0.0.1:{os.environ.get('PORT', '8088')}"
+# LOAD_BASE_URL lets the external runner (load_runner.py) point the same code at the staging URL; unset, behaviour is unchanged.
+BASE = (os.environ.get("LOAD_BASE_URL") or f"http://127.0.0.1:{os.environ.get('PORT', '8088')}").rstrip("/")
 PROFILE = os.environ.get("LOAD_PROFILE", "legacy")
 
 def login(user, password):
@@ -100,7 +101,12 @@ def dashboards(S):
     return out
 
 class Stats:
-    def __init__(self): self.lock = threading.Lock(); self.dash = []; self.chart = []; self.codes = {}; self.refused = 0; self.timeouts = 0; self.loads = 0; self.exc = {}; self.retries = 0
+    def __init__(self): self.lock = threading.Lock(); self.dash = []; self.chart = []; self.codes = {}; self.refused = 0; self.timeouts = 0; self.loads = 0; self.exc = {}; self.retries = 0; self.active = 0; self.peak_active = 0
+    def begin(self):
+        with self.lock:
+            self.active += 1; self.peak_active = max(self.peak_active, self.active)
+    def end(self):
+        with self.lock: self.active -= 1
     def chart_done(self, dt, code, text=""):
         with self.lock:
             self.chart.append(dt); self.codes[code] = self.codes.get(code, 0) + 1
@@ -113,6 +119,10 @@ class Stats:
 def view_dashboard(session, qcs, force, st, parallel, timeout):
     t0 = time.time(); ok = True
     def one(q):
+        st.begin()
+        try: return _one(q)
+        finally: st.end()
+    def _one(q):
         q = dict(q); q["force"] = bool(force); a = time.time()
         for attempt in (1, 2):
             try:
@@ -132,15 +142,15 @@ def view_dashboard(session, qcs, force, st, parallel, timeout):
         ok = all(list(ex.map(one, qcs)))
     st.dash_done(time.time() - t0, ok)
 
-def run_level(base_session, dashes, users, scenario, duration, st, mon):
+def run_level(base_session, dashes, users, scenario, duration, st, mon, abort=None):
     parallel = int(os.environ.get("LOAD_BROWSER_PARALLEL", "6")); timeout = float(os.environ.get("LOAD_REQUEST_TIMEOUT_S", "60"))
     tmin, tmax = float(os.environ.get("LOAD_THINK_MIN_S", "10")), float(os.environ.get("LOAD_THINK_MAX_S", "40")); scale = float(os.environ.get("LOAD_THINK_SCALE", "1.0"))
     cold_share = float(os.environ.get("LOAD_MIXED_COLD_SHARE", "0.2"))
     end = time.time() + duration; barrier = threading.Barrier(users) if scenario == "refresh" else None
     def vu(i):
         rnd = random.Random(1000 + i); sess = clone(base_session)
-        time.sleep(rnd.uniform(0, min(2.0, tmin * scale + 0.5)))       # users do not all arrive in the same millisecond (except in "refresh")
-        while time.time() < end:
+        (abort.wait if abort else time.sleep)(rnd.uniform(0, min(2.0, tmin * scale + 0.5)))       # users do not all arrive in the same millisecond (except in "refresh")
+        while time.time() < end and not (abort and abort.is_set()):
             _, _, qcs = dashes[rnd.randrange(len(dashes))]
             if scenario == "cold": force = True
             elif scenario == "warm": force = False
@@ -149,9 +159,12 @@ def run_level(base_session, dashes, users, scenario, duration, st, mon):
                 force = True
                 try: barrier.wait(timeout=max(5, tmax * scale + 30))      # everybody presses "refresh" together
                 except threading.BrokenBarrierError: pass
+            if abort and abort.is_set(): break
             view_dashboard(sess, qcs, force, st, parallel, timeout)
-            time.sleep(rnd.uniform(tmin, tmax) * scale)
+            (abort.wait if abort else time.sleep)(rnd.uniform(tmin, tmax) * scale)
         if barrier is not None: barrier.abort()
+    if abort is not None and barrier is not None:
+        threading.Thread(target=lambda: (abort.wait(duration + 60), barrier.abort()), daemon=True).start()   # an abort must not leave users parked at the barrier
     with ThreadPoolExecutor(users) as ex:
         list(ex.map(vu, range(users)))
 
@@ -184,6 +197,9 @@ def vu_profile(base):
         with open(os.environ["LOAD_REPORT_PATH"], "w") as f: json.dump(report, f, indent=1)
 
 if __name__ == "__main__":
+    if PROFILE == "vu" and os.environ.get("LOAD_ALLOW_IN_PROCESS") != "1":
+        # The first staging run showed that generating this load inside the Superset container starves its single Gunicorn worker.
+        raise SystemExit("LOAD | profile=vu must not run inside the Superset container. Use infrastructure/staging/superset/load_runner.py from a separate process (set LOAD_ALLOW_IN_PROCESS=1 only for a local functional test).")
     if os.environ.get("LOAD_USER", "admin") == "viewer" and os.environ.get("SUPERSET_VIEWER_PASSWORD"):
         S = login(os.environ.get("SUPERSET_VIEWER_USER", "m4os_bi_viewer"), os.environ["SUPERSET_VIEWER_PASSWORD"])
     else:
