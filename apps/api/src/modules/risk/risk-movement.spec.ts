@@ -1,4 +1,5 @@
-import { classifyRiskMovement, type RiskRow } from './risk.service';
+import { classifyRiskMovement } from './risk-calculations';
+import type { RiskRow } from './risk-catalog';
 
 const since = new Date('2024-06-01T00:00:00Z');
 const beforeWindow = '2024-05-01T00:00:00Z';

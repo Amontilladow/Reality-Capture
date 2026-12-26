@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
-import { DatabaseService } from '../../database/database.service';
+import { DatabaseService, asJson } from '../../database/database.service';
 import { WEBHOOK_DELIVERY_QUEUE, WEBHOOK_DELIVER_JOB_NAME, type WebhookDeliveryJobData } from './webhook-delivery.constants';
 import type { CreateWebhookEndpointDto } from './dto/create-webhook-endpoint.dto';
 import type { WebhookEventType } from './webhook-events';
@@ -99,8 +99,7 @@ export class WebhooksService {
           // comment for the exact failure mode this caused there
           // (confirmed by direct reproduction here too: the delivered
           // webhook body came out double-JSON-encoded).
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const payloadJson = sql.json(payload as any);
+          const payloadJson = sql.json(asJson(payload));
           return sql`
             INSERT INTO webhook_deliveries (company_id, webhook_endpoint_id, event_type, payload)
             VALUES (${companyId}, ${endpoint.id}, ${eventType}, ${payloadJson})

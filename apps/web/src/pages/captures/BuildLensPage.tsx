@@ -18,16 +18,17 @@ import { REALITY_EYEBROW } from '../../lib/reality';
 import { Input, SelectField } from '../../components/ui/Field';
 import { Listbox } from '../../components/ui/Listbox';
 
-interface LocationSummary {
+// sortLocations, LocationRow and Chevron are shared with BuildLensPageClassic.tsx.
+export interface LocationSummary {
   locationId: string;
   label: string;
   count: number;
   mostRecent: string;
 }
 
-type SortMode = 'recent' | 'alpha';
+export type SortMode = 'recent' | 'alpha';
 
-function sortLocations(rows: LocationSummary[], mode: SortMode): LocationSummary[] {
+export function sortLocations(rows: LocationSummary[], mode: SortMode): LocationSummary[] {
   const sorted = [...rows];
   if (mode === 'alpha') {
     sorted.sort((a, b) => a.label.localeCompare(b.label));
@@ -423,7 +424,7 @@ export default function BuildLensPage() {
   );
 }
 
-function LocationRow({
+export function LocationRow({
   loc, onClick, wide, selecting, checked, onToggleSelect,
 }: {
   loc: LocationSummary; onClick: () => void; wide?: boolean;
@@ -468,7 +469,7 @@ function LocationRow({
   );
 }
 
-function Chevron({ open }: { open: boolean }) {
+export function Chevron({ open }: { open: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={`w-3.5 h-3.5 shrink-0 text-ink-500 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />

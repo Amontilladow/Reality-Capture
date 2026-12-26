@@ -217,8 +217,12 @@ export function disconnectGoogleCalendar() {
   return apiDelete<{ disconnected: boolean }>('/workforce/calendar-integration/google-calendar');
 }
 
+// "Today" is the browser's calendar day; the server falls back to UTC without it.
+// Takes no arguments, so it can be passed straight to useQuery as queryFn.
 export function getTodayCalendarEvents() {
-  return apiGet<CalendarEventSummary[]>('/workforce/calendar-integration/google-calendar/events/today');
+  return apiGet<CalendarEventSummary[]>('/workforce/calendar-integration/google-calendar/events/today', {
+    params: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+  });
 }
 
 // ── Capture PCs (Windows Workforce Agent). Super admin only, enforced server-side. ──────────────────────

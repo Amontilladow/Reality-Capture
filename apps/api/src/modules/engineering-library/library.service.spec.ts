@@ -180,10 +180,17 @@ describe('Engineering Library: owner actions', () => {
     expect(storage.copy.mock.calls[0][1]).not.toBe(`${CO}/library/x.pdf`);
     expect(auditActions(calls)).toContain('library.version_added');
   });
-  it('seeds the ten default categories idempotently and allows new ones', async () => {
+  it('seeds the ten default categories in one idempotent statement for a company with none', async () => {
     const { svc, calls } = build();
     await svc.listCategories(U);
-    expect(calls.filter((c) => /INSERT INTO library_categories/.test(c.text))).toHaveLength(10);
-    expect(calls.find((c) => /INSERT INTO library_categories/.test(c.text))!.text).toContain('ON CONFLICT');
+    const inserts = calls.filter((c) => /INSERT INTO library_categories/.test(c.text));
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0].text).toContain('ON CONFLICT');
+    expect(inserts[0].values[1]).toHaveLength(10); // the slugs
+  });
+  it('only reads once the company has categories', async () => {
+    const { svc, calls } = build({ extraRules: [{ match: /SELECT EXISTS \(SELECT 1 FROM library_categories/, result: [{ seeded: true }] }] });
+    await svc.listCategories(U);
+    expect(calls.some((c) => /INSERT INTO library_categories/.test(c.text))).toBe(false);
   });
 });

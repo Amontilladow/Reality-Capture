@@ -1,4 +1,4 @@
-import { HttpRequestError, requestJson } from './request-json';
+import { HttpRequestError, requestJson, requestNoContent } from './request-json';
 
 describe('requestJson', () => {
   const realFetch = global.fetch;
@@ -21,8 +21,15 @@ describe('requestJson', () => {
     await expect(requestJson('http://svc/x', { timeoutMs: 1000 })).rejects.toBeInstanceOf(HttpRequestError);
   });
 
-  it('returns undefined for an empty body', async () => {
+  it('refuses an empty 2xx body instead of resolving undefined as T', async () => {
     global.fetch = jest.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    await expect(requestJson('http://svc/x', { method: 'DELETE', timeoutMs: 1000 })).resolves.toBeUndefined();
+    await expect(requestJson('http://svc/x', { method: 'DELETE', timeoutMs: 1000 })).rejects.toThrow(/empty body/);
+  });
+
+  it('requestNoContent resolves for an empty body and still throws on a non-2xx reply', async () => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(requestNoContent('http://svc/x', { method: 'DELETE', timeoutMs: 1000 })).resolves.toBeUndefined();
+    global.fetch = jest.fn().mockResolvedValue(new Response('nope', { status: 503 }));
+    await expect(requestNoContent('http://svc/x', { timeoutMs: 1000 })).rejects.toBeInstanceOf(HttpRequestError);
   });
 });

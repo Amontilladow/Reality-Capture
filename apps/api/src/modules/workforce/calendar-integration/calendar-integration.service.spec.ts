@@ -259,6 +259,31 @@ describe('CalendarIntegrationService.getTodayEvents', () => {
 
     await expect(svc.getTodayEvents(companyId, userId)).rejects.toThrow(/no usable access token/);
   });
+
+  describe('day window', () => {
+    afterEach(() => jest.useRealTimers());
+
+    async function windowFor(timeZone: string | undefined) {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-25T22:30:00.000Z'));
+      const encryption = makeEncryption();
+      const sqlMock = jest.fn()
+        .mockResolvedValueOnce([encryptedRow(encryption, 'access-1', 'refresh-1', '2027-01-01T00:00:00.000Z')])
+        .mockResolvedValueOnce([]);
+      const { svc, googleClient } = makeService(sqlMock, { listEvents: jest.fn().mockResolvedValue([]) }, encryption);
+      await svc.getTodayEvents(companyId, userId, timeZone);
+      return (googleClient.listEvents as jest.Mock).mock.calls[0].slice(1);
+    }
+
+    it("uses the caller's time zone: 22:30 UTC on 25 Dec is already 26 Dec in Dubai", async () => {
+      expect(await windowFor('Asia/Dubai')).toEqual(['2026-12-25T20:00:00.000Z', '2026-12-26T20:00:00.000Z']);
+    });
+
+    it('falls back to the UTC day when the time zone is missing or unknown', async () => {
+      const utcDay = ['2026-12-25T00:00:00.000Z', '2026-12-26T00:00:00.000Z'];
+      expect(await windowFor(undefined)).toEqual(utcDay);
+      expect(await windowFor('Not/AZone')).toEqual(utcDay);
+    });
+  });
 });
 
 // Key errors: CredentialEncryptionService itself refuses to construct

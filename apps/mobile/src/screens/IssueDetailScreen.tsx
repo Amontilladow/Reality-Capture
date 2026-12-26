@@ -83,7 +83,7 @@ export default function IssueDetailScreen({ route, navigation }: Props) {
       <Section title="History">
         {activities.length === 0 ? <Text style={styles.muted}>No activity recorded.</Text> : activities.slice(0, 30).map((a) => (
           <View key={a.id} style={styles.activity}>
-            <Text style={styles.activityHead}>{label(a.activityType)} · {when(a.createdAt as unknown as string)}</Text>
+            <Text style={styles.activityHead}>{label(a.activityType)} · {when(a.createdAt)}</Text>
             {a.content ? <Text style={styles.text}>{a.content}</Text> : null}
             {a.fromValue || a.toValue ? <Text style={styles.muted}>{label(a.fromValue)} → {label(a.toValue)}</Text> : null}
           </View>

@@ -84,8 +84,8 @@ export class CalendarIntegrationController {
 
   @WorkforceSuperAdminOnly()
   @Get('events/today')
-  @ApiOperation({ summary: 'The current user\'s calendar events for today (live read, not persisted into activities)' })
-  async getTodayEvents(@CurrentUser() u: AuthenticatedUser) {
-    return ok(await this.svc.getTodayEvents(u.companyId, u.id));
+  @ApiOperation({ summary: 'The current user\'s calendar events for today in their time zone (live read, not persisted into activities)' })
+  async getTodayEvents(@CurrentUser() u: AuthenticatedUser, @Query('timeZone') timeZone?: string) {
+    return ok(await this.svc.getTodayEvents(u.companyId, u.id, timeZone));
   }
 }

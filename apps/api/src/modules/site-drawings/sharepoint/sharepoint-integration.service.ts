@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { HttpRequestError } from '../../../common/http/request-json';
-import { DatabaseService } from '../../../database/database.service';
+import { DatabaseService, asJson } from '../../../database/database.service';
 import { SharePointGraphClient } from '../adapters/sharepoint-graph-client';
 import type { SharePointIntegrationConfig, SharePointProjectSiteConfig } from '../adapters/sharepoint-integration-config.types';
 import type { ConnectSharePointDto } from '../dto/connect-sharepoint.dto';
@@ -121,12 +121,7 @@ export class SharePointIntegrationService {
 
     const siteConfig = this.buildSiteConfig(dto);
     await this.db.withTenant(companyId, (sql) => {
-      // sql.json()'s JSONValue type requires an index signature a plain
-      // interface can't structurally satisfy; same boundary
-      // TenancyService.updateSettings() already documents for the same
-      // reason.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const siteConfigJson = sql.json(siteConfig as any);
+      const siteConfigJson = sql.json(asJson(siteConfig));
       return sql`
         UPDATE doc_integrations
         SET config = jsonb_set(config, ARRAY['projectSites', ${projectId}], ${siteConfigJson})
