@@ -13,7 +13,7 @@ import {
   listEmailDeliveries, listWhatsAppDeliveries, markNotificationGroupRead,
   NOTIFICATION_CATEGORIES, type Notification, type NotificationCategory,
 } from '../lib/api/notifications.api';
-import { notificationRoute } from '@engineeringos/types';
+import { isProjectlessResource, notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/notifications/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 import { useDebouncedValue } from '../lib/hooks/use-debounced-value';
@@ -138,7 +138,7 @@ export default function NotificationsPage() {
     if (!n.readAt) markReadMutation.mutate(n.id);
     if (!n.resourceType || !n.resourceId) return;
     // A personal task needs no project: open My tasks directly.
-    if (n.resourceType === 'user_task' || n.resourceType === 'request') {
+    if (isProjectlessResource(n.resourceType)) {
       const route = notificationRoute(n.resourceType, n.projectId ?? '', n.resourceId);
       if (route) navigate(route);
       return;

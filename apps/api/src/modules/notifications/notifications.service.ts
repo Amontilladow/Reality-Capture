@@ -102,6 +102,8 @@ export interface CreateNotificationInput {
   category?: NotificationCategory | null;
   priority?: NotificationPriority;
   actionRequired?: boolean;
+  /** Bell, real-time push and device push only: never email or WhatsApp (used for website demo requests). */
+  inAppOnly?: boolean;
 }
 
 @Injectable()
@@ -158,10 +160,12 @@ export class NotificationsService {
     // escalation-overrides-preference principle NotificationEscalationService
     // applies on its own timer for unacknowledged items. WhatsApp never
     // gets that override -- see whatsappEnabled's own comment above.
-    try {
-      await this.dispatchChannels(companyId, row.id as string, input.userId, priority, input.actionRequired ?? false, input.category ?? null);
-    } catch (err) {
-      this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${errorMessage(err)}`);
+    if (!input.inAppOnly) {
+      try {
+        await this.dispatchChannels(companyId, row.id as string, input.userId, priority, input.actionRequired ?? false, input.category ?? null);
+      } catch (err) {
+        this.logger.warn(`Failed to dispatch channel notifications for user ${input.userId}: ${errorMessage(err)}`);
+      }
     }
 
     // Phone/browser push (Web Push): fire-and-forget so a slow push service
