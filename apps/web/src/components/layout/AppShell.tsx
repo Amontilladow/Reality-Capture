@@ -184,7 +184,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
-const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', label: 'Companies', icon: IconVault }] };
+const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link
