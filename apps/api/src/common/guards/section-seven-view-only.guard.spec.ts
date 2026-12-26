@@ -89,3 +89,26 @@ describe('SectionSevenViewOnlyGuard with an address written differently', () => 
     expect(() => makeGuard(false).canActivate(makeContext({ user: chairman, method: 'POST', path }))).toThrow(ForbiddenException);
   });
 });
+
+describe('SectionSevenViewOnlyGuard on Reality Capture alignment', () => {
+  const writes = [
+    ['PUT', '/api/v1/projects/p1/reality/registrations'],
+    ['DELETE', '/api/v1/projects/p1/reality/registrations/r1'],
+    ['PUT', '/api/v1/projects/p1/reality/captures/c1/pose'],
+  ];
+
+  it.each([chairman, generalManager, operationsManager])('blocks $companyRole from every alignment write', (user) => {
+    for (const [method, path] of writes) {
+      expect(() => makeGuard(false).canActivate(makeContext({ user, method, path }))).toThrow(ForbiddenException);
+    }
+  });
+
+  it('keeps viewing open to them and alignment open to other roles', () => {
+    for (const path of ['/api/v1/projects/p1/reality', '/api/v1/projects/p1/reality/issue-links']) {
+      expect(makeGuard(false).canActivate(makeContext({ user: chairman, method: 'GET', path }))).toBe(true);
+    }
+    for (const [method, path] of writes) {
+      expect(makeGuard(false).canActivate(makeContext({ user: engineeringManager, method, path }))).toBe(true);
+    }
+  });
+});

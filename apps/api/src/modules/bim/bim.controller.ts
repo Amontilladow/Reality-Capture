@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { BimService } from './bim.service';
 import { GetModelUploadUrlDto } from './dto/get-model-upload-url.dto';
@@ -6,6 +6,7 @@ import { RegisterBimModelDto } from './dto/register-bim-model.dto';
 import { UpdateElementStatusDto } from './dto/update-element-status.dto';
 import { LinkCaptureToElementDto } from './dto/link-capture-to-element.dto';
 import { CreatePinForElementDto } from './dto/create-pin-for-element.dto';
+import { SetModelContextDto } from './dto/set-model-context.dto';
 import { SaveModelEditsDto } from './dto/save-model-edits.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -16,6 +17,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
+import { PlatformOwnerGuard, RealityCapture } from '../../common/platform-owner/platform-owner.guard';
 
 @ApiTags('bim')
 @ApiBearerAuth()
@@ -42,6 +44,15 @@ export class BimController {
   @ApiOperation({ summary: 'Register a BIM model after upload and queue IFC parsing' })
   async registerModel(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: RegisterBimModelDto) {
     return ok(await this.svc.registerModel(u.companyId, pid, u.id, dto));
+  }
+
+  @Patch('models/:modelId/context')
+  @RealityCapture()
+  @UseGuards(PlatformOwnerGuard)
+  @RequireCategoryAction('bim', 'edit', 'manage_project_records')
+  @ApiOperation({ summary: 'Set the building and floor a model belongs to' })
+  async setModelContext(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string, @Body() dto: SetModelContextDto) {
+    return ok(await this.svc.setModelContext(u.companyId, pid, modelId, dto));
   }
 
   @Get('models/:modelId/status')

@@ -1,0 +1,404 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PageHeader } from '../../components/layout/PageHeader';
+import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
+import { BimViewer, type BimMarker, type BimViewerHandle, type PickedPoint } from '../../components/bim-viewer/BimViewer';
+import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
+import { residuals, unresolved } from '../../lib/registrationAids';
+import { RegistrationPanel, type DraftPoint } from '../../components/reality/RegistrationPanel';
+import type { FloorLevel } from '../../lib/floorDatum';
+import { SelectField } from '../../components/ui/Field';
+import { getElementByGuid, getElementStatusMap, getModelViewerData, listBimModels } from '../../lib/api/bim.api';
+import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/captures.api';
+import { getAlignment, getIssueLinks, savePose } from '../../lib/api/reality.api';
+import { getProject } from '../../lib/api/projects.api';
+import { useAuthStore } from '../../store/auth.store';
+import { SECTION_7_VIEW_ONLY_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { apiErrorMessage } from '../../lib/api/client';
+import { projectKeys } from '../../lib/query-keys';
+import { cameraLocationLabel } from '../../lib/camera-locations';
+import {
+  REALITY_EYEBROW, disciplineOf, modelHeading, nearestStation, panoLon, registrationFor, stationInModel,
+  type DisciplineGroup, type Vec3,
+} from '../../lib/reality';
+
+const DATE = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
+const TYPE: Record<string, string> = { photo_360: '360°', photo_standard: 'Photo', video: 'Video' };
+const GROUPS: DisciplineGroup[] = ['Architecture', 'Structure', 'MEP', 'Other'];
+
+export default function RealityPage() {
+  const { projectId = '' } = useParams<{ projectId: string }>();
+  const [params, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  // Chairman, GM and Operations Manager view alignment but cannot change it (the API refuses them too).
+  const companyRole = useAuthStore((s) => s.user?.companyRole) as CompanyRole | undefined;
+  const canAlign = !companyRole || !SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(companyRole);
+  const setParam = useCallback((key: string, value: string | null) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value); else next.delete(key);
+      if (key === 'location') next.delete('capture');
+      return next;
+    }, { replace: true });
+  }, [setParams]);
+
+  const project = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId), enabled: Boolean(projectId) });
+  const models = useQuery({ queryKey: ['bim-models', projectId], queryFn: () => listBimModels(projectId), enabled: Boolean(projectId) });
+  const ready = useMemo(() => (models.data ?? []).filter((m) => m.status === 'ready' && m.viewable !== false), [models.data]);
+  const modelId = ready.find((m) => m.id === params.get('model'))?.id ?? ready[0]?.id ?? '';
+
+  const viewerData = useQuery({ queryKey: ['bim-viewer-data', projectId, modelId], queryFn: () => getModelViewerData(projectId, modelId), enabled: Boolean(modelId), staleTime: 30 * 60_000 });
+  const elements = useQuery({ queryKey: ['bim-status-map', projectId, modelId], queryFn: () => getElementStatusMap(projectId, modelId), enabled: Boolean(modelId) });
+  const alignment = useQuery({ queryKey: ['reality-alignment', projectId, modelId], queryFn: () => getAlignment(projectId, modelId), enabled: Boolean(modelId) });
+  const locations = useQuery({ queryKey: ['camera-locations', projectId], queryFn: () => listCameraLocations(projectId), enabled: Boolean(projectId) });
+  const issues = useQuery({ queryKey: ['reality-issue-links', projectId], queryFn: () => getIssueLinks(projectId), enabled: Boolean(projectId) });
+
+  const registrations = useMemo(() => alignment.data?.registrations ?? [], [alignment.data]);
+  const stations = useMemo(
+    () => (locations.data ?? []).flatMap((l) => { const position = stationInModel(l, registrations); return position ? [{ id: l.id, position, label: cameraLocationLabel(l) }] : []; }),
+    [locations.data, registrations],
+  );
+  const stationId = params.get('location') ?? (locations.data ?? []).find((l) => l.captureCount > 0)?.id ?? locations.data?.[0]?.id ?? '';
+  const station = (locations.data ?? []).find((l) => l.id === stationId);
+  const position = stations.find((s) => s.id === stationId)?.position;
+  const registration = registrationFor(station, registrations);
+
+  const stationCaptures = useQuery({
+    queryKey: ['captures', projectId, 'station', stationId],
+    queryFn: () => listCaptures(projectId, { locationId: stationId, perPage: 100 }),
+    enabled: Boolean(projectId && stationId),
+  });
+  const captures = useMemo(() => [...(stationCaptures.data?.data ?? [])].sort((a, b) => b.capturedAt.localeCompare(a.capturedAt)), [stationCaptures.data]);
+  const wanted = params.get('capture');
+  // An evidence photo without a camera location can still be opened from its issue.
+  const loose = useQuery({
+    queryKey: ['captures', projectId, 'one', wanted],
+    queryFn: () => getCapture(projectId, wanted!),
+    enabled: Boolean(wanted) && stationCaptures.isSuccess && !captures.some((c) => c.id === wanted),
+  });
+  const capture = captures.find((c) => c.id === wanted)
+    ?? (loose.data && loose.data.id === wanted ? loose.data : undefined)
+    ?? captures.find((c) => c.captureType === 'photo_360') ?? captures[0];
+  const captureUrl = capture?.previewUrl ?? capture?.thumbnailUrl;
+  const is360 = capture?.captureType === 'photo_360';
+
+  // ── Synchronisation ────────────────────────────────────────────────────
+  const bim = useRef<BimViewerHandle>(null);
+  const [modelReady, setModelReady] = useState(false);
+  const pano = useRef({ lon: 0, lat: 0, fov: 75 });
+  const [panoView, setPanoView] = useState<{ lon: number; lat: number } | undefined>();
+  const [linked, setLinked] = useState(true);
+  const yawOffset = alignment.data?.poses.find((p) => p.captureId === capture?.id)?.yawOffsetDeg;
+  const aligned = Boolean(position && is360 && yawOffset !== undefined);
+  const [registering, setRegistering] = useState(false);
+
+  useEffect(() => { setModelReady(false); }, [viewerData.data?.fragmentsUrl]);
+  useEffect(() => { pano.current = { lon: 0, lat: 0, fov: 75 }; setPanoView({ lon: 0, lat: 0 }); }, [capture?.id]);
+
+  const standAtStation = useCallback(() => {
+    if (!position) return;
+    const heading = yawOffset !== undefined && is360 ? modelHeading(pano.current.lon, yawOffset) : 0;
+    bim.current?.lookFrom(position, heading, yawOffset !== undefined ? pano.current.lat : 0, pano.current.fov);
+  }, [position, yawOffset, is360]);
+
+  useEffect(() => {
+    if (!modelReady || !linked || registering) return;
+    standAtStation();
+    // Re-run when the station or capture changes, not on every new position object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelReady, linked, registering, stationId, capture?.id, Boolean(position), yawOffset]);
+
+  const onPanoChange = (view: { lon: number; lat: number; fov: number }) => {
+    pano.current = view;
+    if (linked && aligned && position) bim.current?.lookFrom(position, modelHeading(view.lon, yawOffset!), view.lat, view.fov);
+  };
+  const onModelLook = (heading: number, pitch: number) => {
+    if (!linked || !aligned) return;
+    const next = { lon: panoLon(heading, yawOffset!), lat: pitch };
+    pano.current = { ...pano.current, ...next };
+    setPanoView(next);
+  };
+
+  const align = useMutation({
+    mutationFn: () => {
+      const camera = bim.current?.getCameraState();
+      if (!camera) throw new Error('The model is not ready yet.');
+      const heading = (Math.atan2(camera.target.z - camera.position.z, camera.target.x - camera.position.x) * 180) / Math.PI;
+      return savePose(projectId, capture!.id, modelId, ((heading - pano.current.lon) % 360));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reality-alignment', projectId] }),
+  });
+
+  // ── Model tools ────────────────────────────────────────────────────────
+  const [guid, setGuid] = useState<string | null>(null);
+  const [hiddenGroups, setHiddenGroups] = useState<Set<DisciplineGroup>>(new Set());
+  const [hiddenElements, setHiddenElements] = useState<string[]>([]);
+  const [isolated, setIsolated] = useState<string | null>(null);
+  const [section, setSection] = useState<number | null>(null);
+  const [measuring, setMeasuring] = useState(false);
+  const [measure, setMeasure] = useState<Vec3[]>([]);
+  const [draft, setDraft] = useState<DraftPoint[]>([]);
+  const [range, setRange] = useState<{ min: number; max: number } | null>(null);
+  const [floors, setFloors] = useState<FloorLevel[]>([]);
+  const [footprint, setFootprint] = useState<number | null>(null);
+  const [snap, setSnap] = useState(true);
+
+  const groupsPresent = useMemo(() => GROUPS.filter((g) => (elements.data ?? []).some((e) => e.ifcType && disciplineOf(e.ifcType) === g)), [elements.data]);
+  useEffect(() => {
+    if (!modelReady) return;
+    const hidden = (elements.data ?? []).filter((e) => (isolated ? e.ifcGuid !== isolated : e.ifcType && hiddenGroups.has(disciplineOf(e.ifcType)))).map((e) => e.ifcGuid);
+    void bim.current?.setHiddenGuids([...hidden, ...hiddenElements]);
+  }, [modelReady, elements.data, hiddenGroups, hiddenElements, isolated]);
+  useEffect(() => { if (modelReady) bim.current?.setSectionHeight(section); }, [modelReady, section]);
+  useEffect(() => { setGuid(null); setHiddenElements([]); setIsolated(null); setSection(null); setMeasure([]); setDraft([]); setRange(null); setFloors([]); setFootprint(null); }, [modelId]);
+
+  const element = useQuery({ queryKey: ['bim-element', projectId, modelId, guid], queryFn: () => getElementByGuid(projectId, modelId, guid!), enabled: Boolean(guid && modelId), retry: false });
+  const [near, setNear] = useState<{ guid: string; id: string; distanceM: number } | 'none' | null>(null);
+  useEffect(() => {
+    setNear(null);
+    if (!guid || !modelReady) return;
+    let stale = false;
+    void bim.current?.getElementCenter(guid).then((centre) => {
+      if (stale || !centre) return;
+      const found = nearestStation(centre, stations);
+      setNear(found ? { guid, ...found } : 'none');
+    });
+    return () => { stale = true; };
+  }, [guid, modelReady, stations]);
+
+  const onPick = (point: PickedPoint) => {
+    if (registering) {
+      setDraft((d) => {
+        const at = d.findIndex(unresolved);
+        return at < 0 ? d : d.map((p, i) => (i === at ? { ...p, model: point } : p));
+      });
+    } else if (measuring) {
+      setMeasure((m) => (m.length >= 2 ? [point] : [...m, point]));
+    }
+  };
+
+  const issueId = params.get('issue') ?? '';
+  const issue = (issues.data ?? []).find((i) => i.id === issueId);
+  function chooseIssue(id: string) {
+    const next = (issues.data ?? []).find((i) => i.id === id);
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.delete('capture');
+      if (id) p.set('issue', id); else p.delete('issue');
+      if (next?.locationId && (locations.data ?? []).some((l) => l.id === next.locationId)) p.set('location', next.locationId);
+      return p;
+    }, { replace: true });
+    setGuid(next?.elementGuid ?? null);
+  }
+  useEffect(() => {
+    if (modelReady && guid) void bim.current?.selectByGuid(guid);
+  }, [modelReady, guid]);
+
+  const markers = useMemo<BimMarker[]>(() => [
+    ...stations.filter((s) => !(linked && s.id === stationId)).map((s) => ({ id: s.id, label: s.label, ...s.position, tone: 'station' as const })),
+    ...measure.map((p, i) => ({ id: `measure-${i}`, label: `Measure point ${i + 1}`, ...p, tone: 'point' as const })),
+    ...draft.flatMap((p, i) => (p.model ? [{ id: `draft-${i}`, label: `Registration point ${i + 1}`, ...p.model, tone: 'point' as const, text: String(i + 1) }] : [])),
+  ], [stations, measure, draft, linked, stationId]);
+
+  const distance = measure.length === 2 ? Math.hypot(measure[1].x - measure[0].x, measure[1].y - measure[0].y, measure[1].z - measure[0].z) : null;
+
+  const sync = !station ? { tone: 'text-ink-500', text: 'Choose a camera location.' }
+    : !position ? { tone: 'text-warn', text: 'Not registered: the floor plan of this camera location is not matched to the model, so the two panels move independently.' }
+    : !is360 ? { tone: 'text-blueprint', text: 'Position linked. Only 360° photos can also follow the viewing direction.' }
+    : !aligned ? { tone: 'text-warn', text: 'Position linked, direction not aligned.' + (canAlign ? ' Turn both panels to face the same feature, then press Align view.' : '') }
+    : { tone: 'text-ok', text: linked ? 'Aligned: position and direction move together.' : 'Aligned, linking switched off.' };
+
+  const error = models.error ?? viewerData.error ?? alignment.error ?? locations.error;
+
+  return (
+    <div className="flex flex-col">
+      <PageHeader
+        tabs={<PageTabs label="Reality Capture" tabs={captureTabs(projectId)} />}
+        eyebrow={REALITY_EYEBROW}
+        title="BIM + Reality"
+        subtitle={project.data?.name}
+        actions={modelId ? (
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            <Link to={`/projects/${projectId}/bim/${modelId}`} className="btn-secondary !py-2">Full model viewer</Link>
+            {canAlign && (
+              <button className="btn-secondary !py-2" onClick={() => { setRegistering((r) => !r); setDraft([]); setMeasuring(false); setLinked(true); bim.current?.fitToModel(); }}>
+                {registering ? 'Close registration' : 'Register floor plan'}
+              </button>
+            )}
+          </div>
+        ) : undefined}
+      />
+
+      {error ? (
+        <div role="alert" className="m-4 panel p-8 text-center space-y-4">
+          <p className="text-sm text-danger">BIM + Reality could not be loaded. {apiErrorMessage(error)}</p>
+          <button className="btn-secondary !py-2" onClick={() => queryClient.refetchQueries({ type: 'active' })}>Try again</button>
+        </div>
+      ) : models.isLoading ? (
+        <p className="p-6 text-sm text-ink-500">Loading…</p>
+      ) : !modelId ? (
+        <div className="m-4 panel p-8 text-center text-sm text-ink-500 space-y-4">
+          <p>{(models.data ?? []).length ? 'No model is ready yet. Processing has to finish first.' : 'No BIM model yet. Upload an IFC file to compare the design with the site.'}</p>
+          <Link className="btn-primary inline-flex" to={`/projects/${projectId}/bim`}>Go to BIM Models</Link>
+        </div>
+      ) : (
+        <div className="p-2 sm:p-4 space-y-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <SelectField label="Model" value={modelId} onChange={(e) => setParam('model', e.target.value)}>
+              {ready.map((m) => <option key={m.id} value={m.id}>{m.name}{(m.version ?? 1) > 1 ? ` (v${m.version})` : ''}</option>)}
+            </SelectField>
+            <SelectField label="Camera location" value={stationId} onChange={(e) => setParam('location', e.target.value)}>
+              {(locations.data ?? []).length === 0 && <option value="">No camera locations yet</option>}
+              {(locations.data ?? []).map((l) => <option key={l.id} value={l.id}>{cameraLocationLabel(l)} ({l.captureCount})</option>)}
+            </SelectField>
+            <SelectField label="Capture date" value={capture?.id ?? ''} disabled={!capture} onChange={(e) => setParam('capture', e.target.value)}>
+              {!capture && <option value="">No captures here</option>}
+              {capture && !captures.some((c) => c.id === capture.id) && <option value={capture.id}>{capture.title || 'Evidence photo'} (not at this location)</option>}
+              {captures.map((c) => <option key={c.id} value={c.id}>{new Date(c.capturedAt).toLocaleString('en-GB', DATE)} · {TYPE[c.captureType]}{c.origin && c.origin !== 'site' ? ' · evidence' : ''}</option>)}
+            </SelectField>
+            <SelectField label="Issue" value={issueId} onChange={(e) => chooseIssue(e.target.value)}>
+              <option value="">{(issues.data ?? []).length ? 'Follow an issue…' : 'No linked issues'}</option>
+              {(issues.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.issueNumber ? `${i.issueNumber} · ` : ''}{i.title}</option>)}
+            </SelectField>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <p role="status" data-testid="sync-state" className={`${sync.tone} font-medium`}>{sync.text}</p>
+            {registration && (
+              <span className="text-ink-500">
+                {registration.points.length > 2
+                  ? `Largest point error ${Math.max(...residuals(registration, registration.points)).toFixed(2)} m (fit only, not checked on site)`
+                  : 'Registration unchecked (2 points)'}
+              </span>
+            )}
+            <span className="ml-auto flex flex-wrap gap-2">
+              {canAlign && position && is360 && <button className="btn-secondary !py-2" disabled={align.isPending || !modelReady} onClick={() => align.mutate()}>{aligned ? 'Re-align view' : 'Align view'}</button>}
+              {position && <button className="btn-ghost !py-2" aria-pressed={linked} onClick={() => { if (linked) bim.current?.fitToModel(); setLinked(!linked); }}>{linked ? 'Unlink panels' : 'Link panels'}</button>}
+            </span>
+          </div>
+          {align.isError && <p className="field-error">{apiErrorMessage(align.error)}</p>}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+            <section aria-label="BIM model" className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
+              <div className="flex flex-wrap items-center gap-2 px-2 py-2 border-b border-base-600 text-xs">
+                <button className="btn-ghost !px-2 !py-2" onClick={() => { setLinked(false); bim.current?.fitToModel(); }}>Fit model</button>
+                {position && <button className="btn-ghost !px-2 !py-2" onClick={() => { setLinked(true); standAtStation(); }}>Stand at camera</button>}
+                <button className={`btn-ghost !px-2 !py-2 ${measuring ? '!text-warn' : ''}`} aria-pressed={measuring} disabled={registering} onClick={() => { setMeasuring(!measuring); setMeasure([]); }}>Measure</button>
+                {measuring && <span className="tabular-nums text-warn">{distance === null ? `Click point ${measure.length + 1}` : `${distance.toFixed(2)} m`}</span>}
+                {groupsPresent.map((g) => (
+                  <label key={g} className="inline-flex items-center gap-2">
+                    <input type="checkbox" checked={!hiddenGroups.has(g)} onChange={() => setHiddenGroups((s) => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n; })} />
+                    {g}
+                  </label>
+                ))}
+                {(hiddenElements.length > 0 || isolated) && <button className="btn-ghost !px-2 !py-2" onClick={() => { setHiddenElements([]); setIsolated(null); }}>Show all</button>}
+                {range && (
+                  <label className="inline-flex items-center gap-2 ml-auto">
+                    Section
+                    <input type="range" aria-label="Section height" min={range.min} max={range.max} step="0.05" value={section ?? range.max}
+                      onChange={(e) => setSection(Number(e.target.value) >= range.max - 0.05 ? null : Number(e.target.value))} />
+                  </label>
+                )}
+              </div>
+              <div className="flex-1 min-h-0 relative">
+                {viewerData.data?.fragmentsUrl ? (
+                  <BimViewer key={modelId} ref={bim} fragmentsUrl={viewerData.data.fragmentsUrl}
+                    onSelect={(g) => { if (!registering && !measuring) setGuid(g); }}
+                    onModelReady={() => {
+                      setModelReady(true);
+                      setRange(bim.current?.getHeightRange() ?? null);
+                      setFootprint(bim.current?.getFootprint?.() ?? null);
+                      void bim.current?.getStoreyFloors?.().then(setFloors).catch(() => setFloors([]));
+                    }}
+                    showEdges
+                    snapCorners={registering && snap}
+                    onPick={onPick} markers={markers} onLook={onModelLook}
+                    onMarkerClick={(id) => { if (stations.some((s) => s.id === id)) { setLinked(true); setParam('location', id); } }} />
+                ) : (
+                  <p className="p-6 text-sm text-ink-500">{viewerData.isLoading ? 'Loading model…' : viewerData.data?.processingError ?? 'This model has no 3D data.'}</p>
+                )}
+              </div>
+            </section>
+
+            <section aria-label={registering ? 'Floor plan registration' : 'Site reality'} className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
+              {registering ? (
+                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} footprintM={footprint} snap={snap} onSnapChange={setSnap} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
+              ) : !capture || !captureUrl ? (
+                <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-ink-500">
+                  {stationCaptures.isLoading && stationId ? 'Loading captures…' : stationCaptures.isError ? (
+                    <><span className="text-danger">{apiErrorMessage(stationCaptures.error)}</span><button className="btn-secondary !py-2" onClick={() => stationCaptures.refetch()}>Try again</button></>
+                  ) : (
+                    <>
+                      <span>{station ? 'No captures at this camera location yet.' : 'Place camera locations on a floor plan, then add captures to them.'}</span>
+                      <Link className="btn-secondary !py-2" to={`/projects/${projectId}/captures?view=map`}>Open camera map</Link>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-base-600 text-xs">
+                    <span className="font-semibold truncate">{capture.title || 'Untitled capture'}</span>
+                    <span className="text-ink-500">{TYPE[capture.captureType]} · {new Date(capture.capturedAt).toLocaleString('en-GB', DATE)}{capture.capturedByName ? ` · ${capture.capturedByName}` : ''}{capture.phase ? ` · ${capture.phase.replace(/_/g, ' ')}` : ''}</span>
+                  </div>
+                  <div className="flex-1 min-h-0 bg-base-950 flex items-center justify-center">
+                    {is360 ? (
+                      <ThreeJsViewer key={capture.id} imageUrl={captureUrl} hotspots={[]} view={panoView} onViewChange={onPanoChange} onRetry={() => void stationCaptures.refetch()} />
+                    ) : capture.captureType === 'video' ? (
+                      <video key={capture.id} src={captureUrl} controls preload="metadata" className="max-w-full max-h-full" />
+                    ) : (
+                      <img src={captureUrl} alt={capture.title ?? 'Capture'} className="max-w-full max-h-full object-contain" />
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+
+          {(guid || issue) && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs">
+              {guid && (
+                <div className="panel p-4 space-y-2" data-testid="element-panel">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold break-words">{element.data?.ifcName || element.data?.ifcType || (element.isError ? 'Element not in this model' : 'Element')}</div>
+                      <div className="text-ink-500">{element.data ? [element.data.ifcType, element.data.spatialNodeName, element.data.constructionStatus?.replace(/_/g, ' ')].filter(Boolean).join(' · ') : element.isError ? '' : 'Loading…'}</div>
+                    </div>
+                    <button className="btn-ghost !px-2 !py-2" onClick={() => { setGuid(null); setIsolated(null); }}>Close</button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button className="btn-secondary !py-2" onClick={() => setIsolated(isolated === guid ? null : guid)}>{isolated === guid ? 'End isolation' : 'Isolate'}</button>
+                    <button className="btn-secondary !py-2" onClick={() => { setHiddenElements((h) => [...h, guid]); setGuid(null); }}>Hide</button>
+                  </div>
+                  {near === 'none' && <p className="text-ink-500">No registered camera near this element, so there is no site view for it.</p>}
+                  {near && near !== 'none' && (
+                    <p>
+                      <button className="text-blueprint underline" onClick={() => { setLinked(true); setParam('location', near.id); }}>
+                        Nearest camera: {stations.find((s) => s.id === near.id)?.label}
+                      </button>
+                      <span className="text-ink-500"> · {near.distanceM.toFixed(1)} m away. Walls are not considered, so check it really shows the element.</span>
+                    </p>
+                  )}
+                  {(issues.data ?? []).filter((i) => i.elementGuid === guid).map((i) => (
+                    <button key={i.id} className="block text-blueprint underline text-left" onClick={() => chooseIssue(i.id)}>Issue: {i.title}</button>
+                  ))}
+                </div>
+              )}
+              {issue && (
+                <div className="panel p-4 space-y-2" data-testid="issue-panel">
+                  <div className="text-sm font-semibold break-words">{issue.title}</div>
+                  <div className="text-ink-500">{[issue.issueNumber, issue.status.replace(/_/g, ' '), issue.priority].filter(Boolean).join(' · ')}</div>
+                  <p className="text-ink-500">{issue.elementGuid ? 'Linked to a model element.' : 'No model element linked.'} {issue.locationId ? 'Linked to a location.' : 'No location linked.'}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {issue.captureIds.map((id, i) => <button key={id} className="btn-secondary !py-2" onClick={() => setParam('capture', id)}>Evidence {i + 1}</button>)}
+                    <Link className="btn-ghost !py-2" to={`/projects/${projectId}/issues?issueId=${issue.id}`}>Open issue</Link>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

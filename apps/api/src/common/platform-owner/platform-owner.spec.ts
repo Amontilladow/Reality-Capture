@@ -1,3 +1,8 @@
+import { BimController } from '../../modules/bim/bim.controller';
+import { CapturesController } from '../../modules/captures/captures.controller';
+import { DrawingsController } from '../../modules/drawings/drawings.controller';
+import { RealityController } from '../../modules/reality/reality.controller';
+import { RealityCapture, REALITY_CAPTURE_KEY } from './platform-owner.guard';
 /* eslint-disable @typescript-eslint/no-explicit-any -- test doubles stand in for DatabaseService/StorageService/ExecutionContext */
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PlatformOwnerService } from './platform-owner.service';
@@ -83,5 +88,32 @@ describe('PlatformOwnerGuard', () => {
       await expect(guard(false).canActivate(ctx(() => 1, Tool, { ...OWNER, companyRole: role }).c)).rejects.toBeInstanceOf(NotFoundException);
     }
     await expect(guard(false).canActivate(ctx(() => 1, Hidden, { ...OWNER, companyRole: 'bim_lead' }).c)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('Reality Capture switch', () => {
+  class Area {}
+  RealityCapture()(Area);
+  const can = (owner: boolean, pub: boolean) => new PlatformOwnerGuard({ isPlatformOwner: async () => owner, realityCapturePublic: pub } as any)
+    .canActivate({ getHandler: () => () => null, getClass: () => Area, switchToHttp: () => ({ getRequest: () => ({ user: { companyRole: 'bim_manager' } }) }) } as any);
+
+  it('is owner-only by default: a BIM role does not open it, and others get 404', async () => {
+    expect(svc({}).s.realityCapturePublic).toBe(false);
+    await expect(can(true, false)).resolves.toBe(true);
+    await expect(can(false, false)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('opens to everyone only when REALITY_CAPTURE_PUBLIC=true', async () => {
+    expect(svc({ REALITY_CAPTURE_PUBLIC: 'TRUE' }).s.realityCapturePublic).toBe(true);
+    await expect(can(false, true)).resolves.toBe(true);
+  });
+
+  it('guards every Reality Capture endpoint', () => {
+    const guarded = (target: object) => Reflect.getMetadata(REALITY_CAPTURE_KEY, target) === true
+      && (Reflect.getMetadata('__guards__', target) ?? []).includes(PlatformOwnerGuard);
+    expect(guarded(RealityController)).toBe(true);
+    expect(guarded(BimController.prototype.setModelContext)).toBe(true);
+    expect(guarded(DrawingsController.prototype.setCameraMap)).toBe(true);
+    expect(guarded(CapturesController.prototype.locations)).toBe(true);
   });
 });

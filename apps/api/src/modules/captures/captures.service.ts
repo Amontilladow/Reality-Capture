@@ -127,7 +127,7 @@ export class CapturesService {
         captured_at, original_key, original_size_bytes, original_mime_type,
         original_width_px, original_height_px,
         gps_lat, gps_lng, gps_accuracy_m, compass_heading_deg,
-        status
+        origin, status
       ) VALUES (
         ${companyId}, ${projectId}, ${dto.locationId ?? null}, ${userId},
         ${dto.captureType}, ${dto.phase ?? null}, ${dto.title ?? null},
@@ -136,7 +136,7 @@ export class CapturesService {
         ${dto.originalMimeType}, ${dto.originalWidthPx ?? null}, ${dto.originalHeightPx ?? null},
         ${dto.gpsLat ?? null}, ${dto.gpsLng ?? null},
         ${dto.gpsAccuracyM ?? null}, ${dto.compassHeadingDeg ?? null},
-        'processing'
+        ${dto.origin ?? 'site'}, 'processing'
       )
       RETURNING *
     `);
@@ -192,6 +192,8 @@ export class CapturesService {
     status?: string;
     dateFrom?: string;
     dateTo?: string;
+    origin?: string;
+    unassigned?: string | boolean;
   }) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
@@ -212,7 +214,9 @@ export class CapturesService {
         c.*,
         u.first_name || ' ' || u.last_name AS captured_by_name,
         loc.name AS location_name,
+        lvl.id AS level_id,
         lvl.name AS level_name,
+        bld.id AS building_id,
         bld.name AS building_name,
         COALESCE(json_agg(
           json_build_object(
@@ -224,23 +228,26 @@ export class CapturesService {
       FROM captures c
       LEFT JOIN users u ON u.id = c.captured_by
       LEFT JOIN locations loc ON loc.id = c.location_id
-      LEFT JOIN levels lvl ON lvl.id = loc.level_id
+      LEFT JOIN drawings drw ON drw.id = loc.drawing_id
+      LEFT JOIN levels lvl ON lvl.id = COALESCE(loc.level_id, drw.level_id)
       LEFT JOIN buildings bld ON bld.id = lvl.building_id
       LEFT JOIN capture_renditions cr ON cr.capture_id = c.id
       WHERE c.project_id = ${projectId}
         AND c.company_id = ${companyId}
         AND (${query.locationId ?? null}::uuid IS NULL OR c.location_id = ${query.locationId ?? null})
-        AND (${query.levelId ?? null}::uuid IS NULL OR loc.level_id = ${query.levelId ?? null})
+        AND (${query.levelId ?? null}::uuid IS NULL OR lvl.id = ${query.levelId ?? null})
         AND (${query.buildingId ?? null}::uuid IS NULL OR lvl.building_id = ${query.buildingId ?? null})
         AND (${query.phase ?? null}::text IS NULL OR c.phase = ${query.phase ?? null})
         AND (${query.captureType ?? null}::text IS NULL OR c.capture_type = ${query.captureType ?? null})
         AND (${query.status ?? null}::text IS NULL OR c.status = ${query.status ?? null})
+        AND (${query.origin ?? null}::text IS NULL OR c.origin = ${query.origin ?? null})
+        AND (NOT ${String(query.unassigned ?? '') === 'true'} OR c.location_id IS NULL)
         AND (${query.dateFrom ?? null}::timestamptz IS NULL OR c.captured_at >= ${query.dateFrom ?? null}::timestamptz)
         AND (${query.dateTo ?? null}::timestamptz IS NULL OR c.captured_at <= ${query.dateTo ?? null}::timestamptz)
         AND (${query.search ?? null}::text IS NULL OR
           to_tsvector('english', coalesce(c.title,'') || ' ' || coalesce(c.description,''))
           @@ plainto_tsquery('english', ${query.search ?? null}))
-      GROUP BY c.id, u.first_name, u.last_name, loc.name, lvl.name, bld.name
+      GROUP BY c.id, u.first_name, u.last_name, loc.name, lvl.id, lvl.name, bld.id, bld.name
       ORDER BY c.captured_at ${orderDirection}
       LIMIT ${perPage} OFFSET ${offset}
     `;
@@ -270,6 +277,25 @@ export class CapturesService {
     return this.db.paginate(data, page, perPage);
   }
 
+  // ── Places a capture can be assigned to ──────────────────────────────────
+  async listLocations(companyId: string, projectId: string) {
+    return this.db.withTenant(companyId, sql => sql`
+      SELECT loc.id, loc.name, bld.id AS building_id, bld.name AS building_name,
+             lvl.id AS level_id, lvl.name AS level_name,
+             drw.id AS drawing_id, drw.title AS drawing_title, loc.page_number,
+             loc.pos_x_norm::float8 AS pos_x_norm, loc.pos_y_norm::float8 AS pos_y_norm, loc.element_id,
+             (SELECT COUNT(*)::int FROM captures c WHERE c.location_id = loc.id AND c.origin = 'site') AS capture_count
+      FROM locations loc
+      LEFT JOIN drawings drw ON drw.id = loc.drawing_id
+      LEFT JOIN levels lvl ON lvl.id = COALESCE(loc.level_id, drw.level_id)
+      LEFT JOIN buildings bld ON bld.id = lvl.building_id
+      WHERE loc.company_id = ${companyId} AND loc.archived_at IS NULL
+        AND (bld.project_id = ${projectId} OR drw.project_id = ${projectId})
+      ORDER BY bld.name NULLS LAST, lvl.level_order NULLS LAST, loc.name
+      LIMIT 2000
+    `);
+  }
+
   // ── Get single capture with full detail ───────────────────────────────────
   async findOne(companyId: string, projectId: string, captureId: string) {
     const [capture] = await this.db.withTenant(companyId, sql => sql`
@@ -292,7 +318,8 @@ export class CapturesService {
       FROM captures c
       LEFT JOIN users u ON u.id = c.captured_by
       LEFT JOIN locations loc ON loc.id = c.location_id
-      LEFT JOIN levels lvl ON lvl.id = loc.level_id
+      LEFT JOIN drawings drw ON drw.id = loc.drawing_id
+      LEFT JOIN levels lvl ON lvl.id = COALESCE(loc.level_id, drw.level_id)
       LEFT JOIN buildings bld ON bld.id = lvl.building_id
       LEFT JOIN capture_renditions cr ON cr.capture_id = c.id
       LEFT JOIN hotspots h ON h.source_capture_id = c.id
@@ -340,6 +367,7 @@ export class CapturesService {
         tags        = COALESCE(${dto.tags ?? null}::text[], tags),
         location_id = COALESCE(${dto.locationId ?? null}, location_id),
         captured_at = COALESCE(${dto.capturedAt ?? null}::timestamptz, captured_at),
+        origin      = COALESCE(${dto.origin ?? null}, origin),
         updated_at  = NOW()
       WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
@@ -534,7 +562,9 @@ export class CapturesService {
                'targetCaptureId', h.target_capture_id, 'iconName', h.icon_name
              )) FILTER (WHERE h.id IS NOT NULL), '[]'::json) AS hotspots
       FROM captures c
-      LEFT JOIN capture_points cp ON cp.capture_id = c.id
+      -- Only the legacy walkthrough point: per-model headings (model_id set) belong to BIM + Reality and would
+      -- otherwise return one row per model.
+      LEFT JOIN capture_points cp ON cp.capture_id = c.id AND cp.model_id IS NULL
       LEFT JOIN capture_renditions cr_thumb ON cr_thumb.capture_id = c.id AND cr_thumb.rendition_type = 'thumbnail_sm'
       LEFT JOIN capture_renditions cr_prev  ON cr_prev.capture_id  = c.id AND cr_prev.rendition_type  = 'preview'
       LEFT JOIN hotspots h ON h.source_capture_id = c.id
@@ -542,6 +572,7 @@ export class CapturesService {
         AND c.project_id = ${projectId}
         AND c.company_id = ${companyId}
         AND c.status = 'ready'
+        AND c.origin = 'site'
       GROUP BY c.id, cp.scene_x, cp.scene_y, cp.scene_z, cp.plan_x, cp.plan_y, cp.yaw_deg,
                cr_thumb.storage_key, cr_prev.storage_key
       ORDER BY c.captured_at DESC

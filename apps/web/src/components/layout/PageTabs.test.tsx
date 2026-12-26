@@ -18,7 +18,7 @@ describe('page tabs', () => {
   it('groups the pages that used to be separate menu rows', () => {
     // Issues and Floor plans are one page (Moe, 19 Dec 2026).
     expect(issueTabs('p').map((t) => t.label)).toEqual(['Issues', 'Floor plans']);
-    expect(captureTabs('p').map((t) => t.label)).toEqual(['Models', 'Captures', 'Timeline']);
+    expect(captureTabs('p').map((t) => t.label)).toEqual(['BIM + Reality', 'BIM Models', 'Captures', 'Timeline']);
     expect(rfiTabs('p').map((t) => t.to)).toEqual(['/projects/p/rfis/main', '/projects/p/rfis/subcontractor']);
   });
 

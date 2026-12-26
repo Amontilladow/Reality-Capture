@@ -23,6 +23,12 @@ export interface ReportInputs {
   fragmentsSizeBytes?: number;
 }
 
+const OUTCOME = {
+  SUCCESS: 'all elements were imported.',
+  PARTIAL: 'the model was imported, but some elements are missing.',
+  FAILED: 'nothing usable was imported.',
+};
+
 @Injectable()
 export class IfcReportService {
   build(input: ReportInputs): { report: IfcImportReport; text: string } {
@@ -89,8 +95,8 @@ Relationships extracted:  ${input.relationshipsExtracted}
 
 Fragments generated: ${input.fragmentsGenerated ? `YES (${fmtMemory(input.fragmentsSizeBytes ?? 0)})` : 'NO'}
 
-${input.warnings.length > 0 ? `Warnings:\n${input.warnings.map((w) => `  - ${w}`).join('\n')}\n\n` : ''}${input.errors.length > 0 ? `Errors:\n${input.errors.map((e) => `  - ${e}`).join('\n')}\n\n` : ''}Status:
-${input.status}
+${input.warnings.length > 0 ? `Warnings (these did not stop the import):\n${input.warnings.map((w) => `  - ${w}`).join('\n')}\n\n` : ''}${input.errors.length > 0 ? `Errors (the import failed):\n${input.errors.map((e) => `  - ${e}`).join('\n')}\n\n` : ''}Status:
+${input.status}: ${OUTCOME[input.status]}
 `;
 
     return { report, text };

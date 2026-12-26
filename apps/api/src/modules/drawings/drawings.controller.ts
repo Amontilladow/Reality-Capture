@@ -1,6 +1,7 @@
-import { Controller, Get, Post, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { DrawingsService } from './drawings.service';
+import { SetCameraMapDto } from './dto/set-camera-map.dto';
 import { CreateDrawingDto } from './dto/create-drawing.dto';
 import { GetDrawingUploadUrlDto } from './dto/get-upload-url.dto';
 import { LinkCaptureToDrawingDto } from './dto/link-capture.dto';
@@ -11,6 +12,7 @@ import { RequireCategoryAction } from '../../common/decorators/require-category-
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { ok } from '../../common/http/ok-response';
+import { PlatformOwnerGuard, RealityCapture } from '../../common/platform-owner/platform-owner.guard';
 
 @ApiTags('drawings')
 @ApiBearerAuth()
@@ -63,6 +65,15 @@ export class DrawingsController {
   async deleteDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
     await this.svc.delete(u.companyId, pid, id);
     return ok({ message: 'Drawing deleted.' });
+  }
+
+  @Patch(':id/camera-map')
+  @RealityCapture()
+  @UseGuards(PlatformOwnerGuard)
+  @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
+  @ApiOperation({ summary: 'Add a floor plan to, or remove it from, the Reality Capture camera map' })
+  async setCameraMap(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: SetCameraMapDto) {
+    return ok(await this.svc.setCameraMap(u.companyId, pid, id, dto.cameraMap));
   }
 
   @Post('bulk-delete')

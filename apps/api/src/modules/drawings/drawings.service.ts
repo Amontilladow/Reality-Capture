@@ -77,14 +77,14 @@ export class DrawingsService {
       INSERT INTO drawings (
         company_id, project_id, level_id, location_id, title, drawing_number, revision,
         drawing_type, storage_key, width_px, height_px,
-        scale_ratio, scale_px_per_m, is_current, uploaded_by
+        scale_ratio, scale_px_per_m, is_current, uploaded_by, camera_map
       ) VALUES (
         ${companyId}, ${projectId}, ${dto.levelId ?? null}, ${dto.locationId ?? null}, ${dto.title},
         ${dto.drawingNumber ?? null}, ${dto.revision ?? null},
         ${dto.drawingType ?? null}, ${dto.storageKey},
         ${dto.widthPx ?? null}, ${dto.heightPx ?? null},
         ${dto.scaleRatio ?? null}, ${dto.scalePxPerM ?? null},
-        true, ${userId}
+        true, ${userId}, ${dto.cameraMap ?? false}
       ) RETURNING *`);
     return drawing;
   }
@@ -287,6 +287,10 @@ export class DrawingsService {
       RETURNING *
     `);
 
+    if (purpose === 'camera_location') {
+      await this.db.withTenant(companyId, sql => sql`UPDATE drawings SET camera_map = true WHERE id = ${drawingId} AND company_id = ${companyId}`);
+    }
+
     // A 'camera_location' pin is a pure BuildLens/Captures marker; no
     // Issue, no 14-day deadline, no entry in the Issues list/KPIs. Every
     // other pin keeps the original behavior: an auto-created matching
@@ -326,6 +330,17 @@ export class DrawingsService {
       linkedRecord,
       purpose,
     };
+  }
+
+  // Add an existing floor plan to Reality Capture's camera map (or take it off). The file is not copied.
+  async setCameraMap(companyId: string, projectId: string, drawingId: string, cameraMap: boolean) {
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE drawings SET camera_map = ${cameraMap}
+      WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
+      RETURNING *
+    `);
+    if (!row) throw new NotFoundException('Drawing not found.');
+    return row;
   }
 
   // Pins for a drawing: one marker per place, not per photo. A place with

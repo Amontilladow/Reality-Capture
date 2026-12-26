@@ -27,12 +27,12 @@ import { listCaptures } from './captures.api';
  */
 export async function listAllProjectCaptures(projectId: string, captureType?: string): Promise<Capture[]> {
   const perPage = 100;
-  const first = await listCaptures(projectId, { captureType, perPage, page: 1 });
+  const first = await listCaptures(projectId, { captureType, perPage, page: 1, origin: 'site' });
   const all = [...first.data];
   const totalPages = first.meta?.totalPages ?? 1;
 
   for (let page = 2; page <= totalPages; page++) {
-    const next = await listCaptures(projectId, { captureType, perPage, page });
+    const next = await listCaptures(projectId, { captureType, perPage, page, origin: 'site' });
     all.push(...next.data);
   }
 

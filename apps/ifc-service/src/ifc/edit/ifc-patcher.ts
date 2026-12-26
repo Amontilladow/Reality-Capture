@@ -31,6 +31,10 @@ import {
   parseEntity, serializeEntity, entityRefs, ref, NULL, list, str, real, int, enumv, typed,
   nodeString, nodeNumber, decodeStepString, newIfcGuid, IFC_GUID_PATTERN,
 } from './step-text';
+import { Logger } from '@nestjs/common';
+import { IFC_EDIT_NOT_APPLIED } from '@engineeringos/types';
+
+const logger = new Logger('IfcPatcher');
 
 const SPATIAL_OR_PROJECT = new Set([
   'IFCPROJECT', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY', 'IFCSPACE',
@@ -102,7 +106,8 @@ class IfcPatcher {
         outcomes.push({ index, op: edit.op, guid: edit.guid, applied: true, message });
       } catch (err) {
         this.restore(snapshot);
-        const message = err instanceof SkipError ? err.message : `Could not apply: ${err instanceof Error ? err.message : String(err)}`;
+        if (!(err instanceof SkipError)) logger.warn(`Edit ${index} (${edit.op}, ${edit.guid}) failed: ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+        const message = err instanceof SkipError ? err.message : IFC_EDIT_NOT_APPLIED;
         outcomes.push({ index, op: edit.op, guid: edit.guid, applied: false, message });
       }
     });

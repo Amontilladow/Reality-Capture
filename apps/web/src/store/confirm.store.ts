@@ -19,6 +19,10 @@ export interface ConfirmRequest {
   tone?: 'danger' | 'default';
   /** An alert: one button, no cancel. */
   alert?: boolean;
+  /** Start on Cancel, so Enter cannot approve. Destructive actions already do. */
+  focusCancel?: boolean;
+  /** Aborting cancels the dialog, for when what was being confirmed no longer exists. */
+  signal?: AbortSignal;
   /** Ask for a line of text (a reason, a justification, a reference). */
   input?: { label: string; required?: boolean; placeholder?: string; multiline?: boolean };
 }
@@ -48,7 +52,11 @@ export const useConfirmStore = create<ConfirmState>((set, get) => ({
 
 export function confirmDialog(request: ConfirmRequest | string): Promise<boolean> {
   const r = typeof request === 'string' ? { message: request } : request;
-  return new Promise((resolve) => useConfirmStore.getState().push({ ...r, id: nextId++, resolve }));
+  return new Promise((resolve) => {
+    const id = nextId++;
+    useConfirmStore.getState().push({ ...r, id, resolve });
+    r.signal?.addEventListener('abort', () => useConfirmStore.getState().settle(id, false), { once: true });
+  });
 }
 
 // The app's own text prompt (in place of window.prompt): resolves to the trimmed text, or null when cancelled.

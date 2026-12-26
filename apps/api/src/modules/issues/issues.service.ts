@@ -31,6 +31,7 @@ import { errorMessage } from '../../common/exceptions/error-message';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
+import { markIssueEvidence } from '../captures/evidence-origin';
 
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
@@ -743,12 +744,16 @@ export class IssuesService {
     await this.assertIssueInProject(companyId, projectId, issueId);
     // The evidence capture must belong to this project too.
     await this.assertLinkedResourcesInProject(companyId, projectId, { captureId });
-    const [link] = await this.db.withTenant(companyId, sql => sql`
+    const [link] = await this.db.withTenant(companyId, async (sql) => {
+      const rows = await sql`
       INSERT INTO issue_captures (issue_id, capture_id, company_id, is_primary, caption, added_by)
       VALUES (${issueId}, ${captureId}, ${companyId}, ${isPrimary}, ${caption ?? null}, ${userId})
       ON CONFLICT (issue_id, capture_id) DO UPDATE SET caption = ${caption ?? null}
       RETURNING *
-    `);
+    `;
+      await markIssueEvidence(sql, companyId, captureId, userId);
+      return rows;
+    });
     await this.addActivity(companyId, projectId, issueId, userId, {
       activityType: 'capture_added',
       captureId,

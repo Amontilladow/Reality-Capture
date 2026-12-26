@@ -223,6 +223,22 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     live: (env) => isTrue(env('ENGINEERING_TOOLS_PUBLIC')),
   },
   {
+    id: 'reality-capture-for-everyone',
+    name: 'Reality Capture for every project user',
+    summary: 'Opens BIM + Reality, the camera map, plan registration and the capture library to everyone on a project.',
+    area: 'Platform',
+    status: 'off',
+    since: '2026-12-26',
+    why: 'Released to you only while you test it on real project data. Everyone else keeps the earlier Site capture screens.',
+    needs: ['server_setting'],
+    steps: [
+      'Test with one real drawing and IFC model first.',
+      'Set REALITY_CAPTURE_PUBLIC to true on the API service in Render.',
+    ],
+    cost: null,
+    live: (env) => isTrue(env('REALITY_CAPTURE_PUBLIC')),
+  },
+  {
     id: 'cad-workstation-step',
     name: 'CAD workstation step',
     summary: "Sends prepared GIS drawings to the company's AutoCAD workstations for DWG conversion and the official ADM QC.",
