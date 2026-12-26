@@ -20,7 +20,8 @@ import type { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dt
 import {
   RFI_DISCIPLINE_CODES,
   RFI_TERMINAL_STATUSES, RFI_OPEN_STATUSES, RFI_ANSWERED_STATUSES, RFI_DONE_STATUSES, RFI_CLARIFICATION_SOURCE_STATUSES, RFI_RESPOND_SOURCE_STATUSES, RFI_REVIEW_SOURCE_STATUSES,
-  type PaginationQuery, type RfiImpactLevel, type RfiSummary, type Rfi,
+  type PaginationMeta, type PaginationQuery, type ProjectOrganizationSlot, type RfiAttachmentKind, type RfiDocumentType, type RfiImpactLevel,
+  type RfiSummary, type Rfi,
 } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
@@ -47,6 +48,30 @@ interface ExternalActorAttribution {
   organizationSlot: string;
 }
 
+// Row shapes of the queries below (postgres.js camelCases the columns; timestamps arrive as Date).
+/** A findAll() row: the RFI plus its notice letter's state and the window count paginate() reads. */
+export type RfiListRow = Rfi & { noticeLetterStatus: 'draft' | 'shared' | null; noticeLetterSharedAt: Date | null; fullCount: number };
+/** rfi_attachments (migrations 027 and 028). */
+export interface RfiAttachmentRow {
+  id: string; rfiId: string; companyId: string; storageKey: string; filename: string; sizeBytes: number;
+  uploadedBy: string; uploadedAt: Date; kind: RfiAttachmentKind; documentType: RfiDocumentType; documentTypeOther: string | null;
+  revision: string | null; description: string | null; commentId: string | null;
+}
+/** rfi_comments (migration 028). */
+export interface RfiCommentRow {
+  id: string; rfiId: string; companyId: string; userId: string; organizationSlot: ProjectOrganizationSlot | null; body: string; createdAt: Date;
+}
+/** rfi_notice_letters (migration 035). */
+export interface RfiNoticeLetterRow {
+  id: string; companyId: string; projectId: string; rfiId: string; recipientUserId: string; recipientTitle: string; body: string;
+  status: 'draft' | 'shared'; sharedAt: Date | null; sharedBy: string | null; createdBy: string; createdAt: Date; updatedAt: Date;
+}
+/** getDrawingUpdatesNotApplied() rows. */
+export interface RfiDrawingUpdatePendingRow {
+  id: string; rfiNumber: string | null; subject: string; drawingImpactLevel: RfiImpactLevel; createdAt: Date; drawingUpdateOwnerName: string | null;
+}
+type CountRow = { n: number };
+
 @Injectable()
 export class RfisService {
   private readonly logger = new Logger(RfisService.name);
@@ -67,17 +92,17 @@ export class RfisService {
   // same project each get their own independent 0001, 0002, ...
   private async generateRfiNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
-      const [proj] = await sql`SELECT code, org_code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
-      const projectCode = (proj?.code as string ?? 'PRJ').toUpperCase();
-      const orgCode = (proj?.orgCode as string ?? 'GEN').toUpperCase();
+      const [proj] = await sql<{ code: string | null; orgCode: string | null }[]>`SELECT code, org_code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+      const projectCode = (proj?.code ?? 'PRJ').toUpperCase();
+      const orgCode = (proj?.orgCode ?? 'GEN').toUpperCase();
       const disciplineCode = RFI_DISCIPLINE_CODES[discipline as keyof typeof RFI_DISCIPLINE_CODES] ?? 'OTH';
-      const [cnt] = await sql`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND discipline = ${discipline}`;
+      const [cnt] = await sql<CountRow[]>`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND discipline = ${discipline}`;
       const seq = String(Number(cnt.n) + 1).padStart(4, '0');
       return `${projectCode}-${orgCode}-RFI-${disciplineCode}-${seq}`;
     });
   }
 
-  async create(companyId: string, projectId: string, userId: string, dto: CreateRfiDto) {
+  async create(companyId: string, projectId: string, userId: string, dto: CreateRfiDto): Promise<Rfi> {
     const rfiNumber = await this.generateRfiNumber(companyId, projectId, dto.discipline);
 
     // A subcontractor project member can only ever raise a 'subcontractor'
@@ -87,7 +112,7 @@ export class RfisService {
     // only; it doesn't rewrite this request's body. Everyone else gets
     // whatever they asked for, defaulting to 'main_contractor' (the
     // pre-existing, sole value every RFI had before this column existed).
-    const [requesterMembership] = await this.db.withTenant(companyId, sql => sql`
+    const [requesterMembership] = await this.db.withTenant(companyId, sql => sql<{ role: string }[]>`
       SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId}
     `);
     const raisedByOrganizationSlot = requesterMembership?.role === 'subcontractor'
@@ -165,13 +190,13 @@ export class RfisService {
     status?: string; priority?: string; discipline?: string;
     costImpactLevel?: string; timeImpactLevel?: string; assignedTo?: string;
     dateFrom?: string; dateTo?: string; view?: 'main' | 'subcontractor'; origin?: string;
-  }, viewerId?: string) {
+  }, viewerId?: string): Promise<PaginationMeta & { data: RfiListRow[] }> {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;
     const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
-    const rows = await this.db.withTenant(companyId, sql => sql`
+    const rows = await this.db.withTenant(companyId, sql => sql<RfiListRow[]>`
       SELECT r.*,
         u_c.first_name || ' ' || u_c.last_name AS created_by_name,
         u_a.first_name || ' ' || u_a.last_name AS assigned_to_name,
@@ -242,7 +267,7 @@ export class RfisService {
     return rfi;
   }
 
-  async update(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpdateRfiDto) {
+  async update(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpdateRfiDto): Promise<Rfi> {
     const existing = await this.findOne(companyId, projectId, rfiId);
     const isAnswering = dto.status === 'answered' && existing.status !== 'answered';
 
@@ -285,7 +310,7 @@ export class RfisService {
     return updated;
   }
 
-  async delete(companyId: string, projectId: string, rfiId: string) {
+  async delete(companyId: string, projectId: string, rfiId: string): Promise<{ message: string }> {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM rfis WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
@@ -294,7 +319,7 @@ export class RfisService {
     return { message: 'RFI deleted.' };
   }
 
-  async bulkDelete(companyId: string, projectId: string, rfiIds: string[]) {
+  async bulkDelete(companyId: string, projectId: string, rfiIds: string[]): Promise<{ deleted: number; failed: number }> {
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM rfis WHERE id = ANY(${rfiIds}::uuid[]) AND project_id = ${projectId} AND company_id = ${companyId}
     `);
@@ -333,8 +358,11 @@ export class RfisService {
   // not folding these into it) and is reused as-is for the new "rfis" key's
   // summary field in ReportsService.getKpis() (see §0 in the ticket: RFIs
   // join the Reports module here for the first time).
-  async getKpiBreakdown(companyId: string, projectId: string) {
-    const rows = await this.db.withTenant(companyId, sql => sql`
+  async getKpiBreakdown(companyId: string, projectId: string): Promise<{
+    byDrawingImpact: Record<string, number>;
+    drawingUpdateStatus: { totalRequiringDrawingUpdate: number; applied: number; notApplied: number };
+  }> {
+    const rows = await this.db.withTenant(companyId, sql => sql<{ drawingImpactLevel: RfiImpactLevel; count: number; appliedCount: number }[]>`
       SELECT drawing_impact_level, COUNT(*) AS count,
         COUNT(*) FILTER (WHERE drawing_update_applied) AS applied_count
       FROM rfis
@@ -346,7 +374,7 @@ export class RfisService {
     let totalRequiringDrawingUpdate = 0;
     let applied = 0;
     for (const row of rows) {
-      const level = row.drawingImpactLevel as string;
+      const level: string = row.drawingImpactLevel;
       const count = Number(row.count);
       byDrawingImpact[level] = (byDrawingImpact[level] ?? 0) + count;
       if (level !== 'no') {
@@ -373,8 +401,8 @@ export class RfisService {
   // timestamp column (not asked for in the schema), so this is the same
   // judgment call as nextStampSequence()'s format choice: documented here,
   // not a hidden assumption.
-  async getDrawingUpdatesNotApplied(companyId: string, projectId: string, limit = 50) {
-    return this.db.withTenant(companyId, sql => sql`
+  async getDrawingUpdatesNotApplied(companyId: string, projectId: string, limit = 50): Promise<RfiDrawingUpdatePendingRow[]> {
+    return this.db.withTenant(companyId, sql => sql<RfiDrawingUpdatePendingRow[]>`
       SELECT
         r.id, r.rfi_number, r.subject, r.drawing_impact_level, r.created_at,
         COALESCE(u_owner.first_name || ' ' || u_owner.last_name, u_assignee.first_name || ' ' || u_assignee.last_name) AS drawing_update_owner_name
@@ -405,7 +433,7 @@ export class RfisService {
   // manage_rfis (e.g. a drafter maintaining drawing registers) is exactly
   // who should be able to flip this, and RfisController.update() already
   // establishes that same permission as this app's "edit RFI fields" gate.
-  async markDrawingApplied(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async markDrawingApplied(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing impact to mark as applied.');
@@ -432,7 +460,7 @@ export class RfisService {
 
   // Reverse of markDrawingApplied() above, for correcting a mistaken mark;
   // same permission gate, same 'no'-impact guard.
-  async markDrawingNotApplied(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async markDrawingNotApplied(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing impact to mark as not applied.');
@@ -460,7 +488,7 @@ export class RfisService {
   // A separate milestone from applied/not-applied above: whether the
   // updated drawing/model was actually distributed to the site team, not
   // just updated. Same guard, same permission gate, same reasoning.
-  async markDrawingSentToSite(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async markDrawingSentToSite(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing/model update to send to the site team.');
@@ -485,7 +513,7 @@ export class RfisService {
   }
 
   // Reverse of markDrawingSentToSite() above, for correcting a mistaken mark.
-  async markDrawingNotSentToSite(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async markDrawingNotSentToSite(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing/model update to mark as not sent.');
@@ -520,7 +548,7 @@ export class RfisService {
   // Target resolves to drawing_update_owner_id if set, else the RFI's
   // general assigned_to, else a clear rejection telling the caller to set
   // an owner first; never a silent no-op, per the ticket.
-  async remindDrawingUpdate(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async remindDrawingUpdate(companyId: string, projectId: string, rfiId: string, userId: string): Promise<{ message: string }> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     if (rfi.drawingImpactLevel === 'no') {
       throw new BadRequestException('This RFI has no drawing impact -- there is nothing to remind about.');
@@ -554,7 +582,7 @@ export class RfisService {
   // Same presigned-PUT pattern, allow-list, and size cap as issues.service.ts's
   // attachment methods; RFIs have no activity/comment thread to hang these
   // off, so they're their own flat table (rfi_attachments) instead.
-  async getAttachmentUploadUrl(companyId: string, projectId: string, dto: RfiAttachmentUploadUrlDto) {
+  async getAttachmentUploadUrl(companyId: string, projectId: string, dto: RfiAttachmentUploadUrlDto): Promise<{ uploadUrl: string; storageKey: string }> {
     return presignAttachmentUpload(this.storage, {
       companyId, projectId, folder: 'rfi-attachments', filename: dto.filename, sizeBytes: dto.sizeBytes,
       allowedExtensions: ATTACHMENT_ALLOWED_EXTENSIONS, maxBytes: ATTACHMENT_MAX_SIZE,
@@ -566,7 +594,7 @@ export class RfisService {
   // are all optional; omitting them keeps the DB defaults ('query'/'other')
   // from migration 028, so older callers that don't know about kinds yet
   // still work unchanged.
-  async addAttachment(companyId: string, projectId: string, rfiId: string, userId: string, dto: AddRfiAttachmentDto) {
+  async addAttachment(companyId: string, projectId: string, rfiId: string, userId: string, dto: AddRfiAttachmentDto): Promise<RfiAttachmentRow> {
     // The route's permission check covers :projectId only; findOne() confirms the RFI belongs to it.
     await this.findOne(companyId, projectId, rfiId);
 
@@ -578,7 +606,7 @@ export class RfisService {
     assertStorageKeyOwnedBy(dto.storageKey, companyId, projectId, ['rfi-attachments']);
     const actualSizeBytes = await verifyUploadedSize(this.storage, dto.storageKey, ATTACHMENT_MAX_SIZE, { noun: 'file', before: 'adding the attachment', limitFor: 'an attachment' });
 
-    const [attachment] = await this.db.withTenant(companyId, sql => sql`
+    const [attachment] = await this.db.withTenant(companyId, sql => sql<RfiAttachmentRow[]>`
       INSERT INTO rfi_attachments (
         rfi_id, company_id, storage_key, filename, size_bytes, uploaded_by,
         kind, document_type, document_type_other, revision, description, comment_id
@@ -592,10 +620,10 @@ export class RfisService {
     return attachment;
   }
 
-  async getAttachments(companyId: string, projectId: string, rfiId: string) {
+  async getAttachments(companyId: string, projectId: string, rfiId: string): Promise<(RfiAttachmentRow & { uploadedByName: string | null; attachmentReadUrl: string | undefined })[]> {
     // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
-    const rows = await this.db.withTenant(companyId, sql => sql`
+    const rows = await this.db.withTenant(companyId, sql => sql<(RfiAttachmentRow & { uploadedByName: string | null })[]>`
       SELECT ra.*, u.first_name || ' ' || u.last_name AS uploaded_by_name
       FROM rfi_attachments ra
       LEFT JOIN users u ON u.id = ra.uploaded_by
@@ -605,11 +633,11 @@ export class RfisService {
     // Resolve storage keys to live presigned read URLs at read time;
     // never persist a URL that can expire, same convention as everywhere
     // else in this codebase.
-    const urls = await this.storage.resolveUrls(rows.map(r => r.storageKey as string));
-    return rows.map(r => ({ ...r, attachmentReadUrl: urls.get(r.storageKey as string) }));
+    const urls = await this.storage.resolveUrls(rows.map(r => r.storageKey));
+    return rows.map(r => ({ ...r, attachmentReadUrl: urls.get(r.storageKey) }));
   }
 
-  async deleteAttachment(companyId: string, projectId: string, rfiId: string, attachmentId: string) {
+  async deleteAttachment(companyId: string, projectId: string, rfiId: string, attachmentId: string): Promise<{ message: string }> {
     // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
     const result = await this.db.withTenant(companyId, sql => sql`
@@ -642,8 +670,8 @@ export class RfisService {
   private async nextStampSequence(companyId: string, projectId: string, column: 'query_stamp' | 'answer_stamp'): Promise<number> {
     const [row] = await this.db.withTenant(companyId, sql => (
       column === 'query_stamp'
-        ? sql`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND query_stamp IS NOT NULL`
-        : sql`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND answer_stamp IS NOT NULL`
+        ? sql<CountRow[]>`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND query_stamp IS NOT NULL`
+        : sql<CountRow[]>`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND answer_stamp IS NOT NULL`
     ));
     return Number(row.n) + 1;
   }
@@ -681,7 +709,7 @@ export class RfisService {
   // an explicit "save as draft" creation path. Implemented per the state
   // machine as specified regardless, so it's correct the moment that
   // exists.
-  async submit(companyId: string, projectId: string, rfiId: string, userId: string, userRole: CompanyRole) {
+  async submit(companyId: string, projectId: string, rfiId: string, userId: string, userRole: CompanyRole): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const isCreator = rfi.createdBy === userId;
     if (!isCreator) {
@@ -733,7 +761,7 @@ export class RfisService {
   // (submitted|open|under_review) -> awaiting_clarification. Route-gated
   // with @RequireProjectPermission('manage_rfis'): reviewer-only, no
   // creator bypass, so no additional check here.
-  async requestClarification(companyId: string, projectId: string, rfiId: string, userId: string, dto: RequestClarificationDto) {
+  async requestClarification(companyId: string, projectId: string, rfiId: string, userId: string, dto: RequestClarificationDto): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
     if (!RFI_CLARIFICATION_SOURCE_STATUSES.has(oldStatus)) {
@@ -775,7 +803,7 @@ export class RfisService {
   // for the internal front door; RfiExternalAccessService calls this same
   // method for the external 'respond'-action front door, passing
   // externalActor so the audit row attributes correctly.
-  async respond(companyId: string, projectId: string, rfiId: string, userId: string, dto: RespondToRfiDto, externalActor?: ExternalActorAttribution) {
+  async respond(companyId: string, projectId: string, rfiId: string, userId: string, dto: RespondToRfiDto, externalActor?: ExternalActorAttribution): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
     if (!RFI_RESPOND_SOURCE_STATUSES.has(oldStatus)) {
@@ -838,7 +866,7 @@ export class RfisService {
   // the external front door (RfiExternalAccessService) calls this same
   // method under a 'review'-action token instead of duplicating the state
   // machine.
-  async submitForReview(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async submitForReview(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
     if (!RFI_REVIEW_SOURCE_STATUSES.has(oldStatus)) {
@@ -887,7 +915,7 @@ export class RfisService {
   // Route-gated with @RequireProjectPermission('manage_rfis') internally;
   // the external 'review'-action front door calls this same method,
   // passing externalActor so the audit row attributes correctly.
-  async decideReview(companyId: string, projectId: string, rfiId: string, userId: string, dto: DecideReviewDto, externalActor?: ExternalActorAttribution) {
+  async decideReview(companyId: string, projectId: string, rfiId: string, userId: string, dto: DecideReviewDto, externalActor?: ExternalActorAttribution): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
     if (oldStatus !== 'under_review') {
@@ -975,7 +1003,7 @@ export class RfisService {
   // summary line (RfiDetailPage) only ever renders while status === 'closed',
   // so stale attribution from before a reopen is never shown while the RFI
   // is actually open again.
-  async close(companyId: string, projectId: string, rfiId: string, userId: string, organizationSlot?: string, externalActor?: ExternalActorAttribution) {
+  async close(companyId: string, projectId: string, rfiId: string, userId: string, organizationSlot?: string, externalActor?: ExternalActorAttribution): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
     if (RFI_TERMINAL_STATUSES.has(oldStatus)) {
@@ -1022,7 +1050,7 @@ export class RfisService {
   // off the most recent 'rfi.closed' audit_log row; the ticket explicitly
   // allowed either; this is the simpler, deterministic option. Route-gated
   // with @RequireProjectPermission('manage_rfis').
-  async reopen(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async reopen(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
     if (oldStatus !== 'closed') {
@@ -1064,10 +1092,10 @@ export class RfisService {
   // link (RfiExternalAccessService), which also builds `dto.organizationSlot`
   // from that link's own row rather than trusting any value an external
   // caller could otherwise claim; see that service's commentExternal().
-  async addComment(companyId: string, projectId: string, rfiId: string, userId: string, dto: AddRfiCommentDto, externalActor?: ExternalActorAttribution) {
+  async addComment(companyId: string, projectId: string, rfiId: string, userId: string, dto: AddRfiCommentDto, externalActor?: ExternalActorAttribution): Promise<RfiCommentRow> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
 
-    const [comment] = await this.db.withTenant(companyId, sql => sql`
+    const [comment] = await this.db.withTenant(companyId, sql => sql<RfiCommentRow[]>`
       INSERT INTO rfi_comments (rfi_id, company_id, user_id, organization_slot, body)
       VALUES (${rfiId}, ${companyId}, ${userId}, ${dto.organizationSlot ?? null}, ${dto.body})
       RETURNING *
@@ -1102,10 +1130,10 @@ export class RfisService {
     return comment;
   }
 
-  async getComments(companyId: string, projectId: string, rfiId: string) {
+  async getComments(companyId: string, projectId: string, rfiId: string): Promise<(RfiCommentRow & { userName: string | null })[]> {
     // The RFI must belong to this project.
     await this.findOne(companyId, projectId, rfiId);
-    return this.db.withTenant(companyId, sql => sql`
+    return this.db.withTenant(companyId, sql => sql<(RfiCommentRow & { userName: string | null })[]>`
       SELECT c.*, u.first_name || ' ' || u.last_name AS user_name
       FROM rfi_comments c
       LEFT JOIN users u ON u.id = c.user_id
@@ -1118,8 +1146,8 @@ export class RfisService {
   // "No letter yet" is a normal, expected state the frontend needs to
   // distinguish from an actual error; returns null rather than a 404,
   // unlike findOne()'s own not-found handling.
-  async getNoticeLetter(companyId: string, projectId: string, rfiId: string) {
-    const [letter] = await this.db.withTenant(companyId, sql => sql`
+  async getNoticeLetter(companyId: string, projectId: string, rfiId: string): Promise<RfiNoticeLetterRow | null> {
+    const [letter] = await this.db.withTenant(companyId, sql => sql<RfiNoticeLetterRow[]>`
       SELECT * FROM rfi_notice_letters
       WHERE rfi_id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
@@ -1134,7 +1162,7 @@ export class RfisService {
   // recipient_user_id/recipient_title/body/updated_at; status/shared_at/
   // shared_by are left alone so editing an already-shared letter's text
   // doesn't silently erase its sharing record.
-  async upsertNoticeLetter(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpsertRfiNoticeLetterDto) {
+  async upsertNoticeLetter(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpsertRfiNoticeLetterDto): Promise<RfiNoticeLetterRow> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const costImpactLevel = rfi.costImpactLevel ?? 'no';
     const timeImpactLevel = rfi.timeImpactLevel ?? 'no';
@@ -1142,7 +1170,7 @@ export class RfisService {
       throw new BadRequestException('Only RFIs with a cost or time impact can have a notice letter.');
     }
 
-    const [letter] = await this.db.withTenant(companyId, sql => sql`
+    const [letter] = await this.db.withTenant(companyId, sql => sql<RfiNoticeLetterRow[]>`
       INSERT INTO rfi_notice_letters (
         company_id, project_id, rfi_id, recipient_user_id, recipient_title, body, created_by
       ) VALUES (
@@ -1164,7 +1192,7 @@ export class RfisService {
   // Re-sharing an already-shared letter is allowed (re-sends the message,
   // refreshes shared_at/shared_by) rather than blocked; simpler than
   // idempotency logic the spec doesn't ask for.
-  async shareNoticeLetter(companyId: string, projectId: string, rfiId: string, userId: string) {
+  async shareNoticeLetter(companyId: string, projectId: string, rfiId: string, userId: string): Promise<RfiNoticeLetterRow> {
     const letter = await this.getNoticeLetter(companyId, projectId, rfiId);
     if (!letter) throw new NotFoundException(`No notice letter exists yet for RFI ${rfiId}.`);
 
@@ -1173,12 +1201,13 @@ export class RfisService {
 
     await this.messaging.create(companyId, userId, {
       subject,
-      body: letter.body as string,
-      recipientUserIds: [letter.recipientUserId as string],
+      body: letter.body,
+      recipientUserIds: [letter.recipientUserId],
       projectId,
     });
 
-    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
+    // RETURNING * here is the letter row, not the RFI.
+    const [updated] = await this.db.withTenant(companyId, sql => sql<RfiNoticeLetterRow[]>`
       UPDATE rfi_notice_letters
       SET status = 'shared', shared_at = NOW(), shared_by = ${userId}
       WHERE id = ${letter.id}

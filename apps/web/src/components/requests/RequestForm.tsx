@@ -8,8 +8,7 @@ import { showToast } from '../../store/toast.store';
 import { SignatureCard } from './SignatureUpload';
 import { RequestBrandHeader } from './RequestBrandHeader';
 import { useAuthStore } from '../../store/auth.store';
-import { createRequest, editRequest, getEmployeeProfile, getSignature, type RequestMeta, type RequestType } from '../../lib/api/requests.api';
-import type { Loose } from '../../lib/api/requests.api';
+import { createRequest, editRequest, getEmployeeProfile, getSignature, type RequestData, type RequestMeta, type RequestType } from '../../lib/api/requests.api';
 import { projectKeys, requestKeys } from '../../lib/query-keys';
 
 export const inclusiveDays = (from: string, to: string): number | null => {
@@ -21,10 +20,10 @@ export const inclusiveDays = (from: string, to: string): number | null => {
 // New request, or (with `existing`) editing one nobody has approved yet.
 export function RequestForm({ type, meta, onClose, onCreated, existing }: {
   type: RequestType; meta: RequestMeta; onClose: () => void; onCreated: (id: string) => void;
-  existing?: { id: string; data: Loose; projectId: string | null };
+  existing?: { id: string; data: RequestData; projectId: string | null };
 }) {
   const user = useAuthStore((s) => s.user);
-  const [data, setData] = useState<Loose>(() => existing?.data ?? initial(type));
+  const [data, setData] = useState<RequestData>(() => existing?.data ?? initial(type));
   const [projectId, setProjectId] = useState(existing?.projectId ?? '');
   const [error, setError] = useState('');
   const projects = useQuery({ queryKey: projectKeys.picker(), queryFn: () => listProjects({ perPage: 100 }) });
@@ -68,7 +67,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
         {type.kind === 'leave' && (
           <>
             <label className="block"><span className="field-label">Type of leave</span>
-              <Listbox aria-label="Type of leave" className="field-input" value={data.leaveType} onChange={(e) => set('leaveType', e.target.value)}>
+              <Listbox aria-label="Type of leave" className="field-input" value={data.leaveType ?? ''} onChange={(e) => set('leaveType', e.target.value)}>
                 {meta.leaveTypes.map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}
               </Listbox>
             </label>
@@ -90,13 +89,14 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
 
         {type.kind === 'it' && <ItFields data={data} set={set} meta={meta} />}
 
+        {/* A generic type's values are keyed by the admin's field keys, so they read as unknown: text, select and date hold strings, number holds a number or ''. */}
         {type.kind === 'generic' && type.fields.map((f) => (
           <label key={f.key} className="block">
             <span className="field-label">{f.label}{f.required ? ' *' : ''}</span>
-            {f.type === 'textarea' ? <textarea className="field-input" rows={3} value={data[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
-              : f.type === 'select' ? <Listbox aria-label={f.label} className="field-input" value={data[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">Choose…</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</Listbox>
+            {f.type === 'textarea' ? <textarea className="field-input" rows={3} value={(data[f.key] as string | null | undefined) ?? ''} onChange={(e) => set(f.key, e.target.value)} />
+              : f.type === 'select' ? <Listbox aria-label={f.label} className="field-input" value={(data[f.key] as string | null | undefined) ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">Choose…</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</Listbox>
               : f.type === 'checkbox' ? <input type="checkbox" checked={!!data[f.key]} onChange={(e) => set(f.key, e.target.checked)} />
-              : <input className="field-input" type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'} value={data[f.key] ?? ''} onChange={(e) => set(f.key, f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)} />}
+              : <input className="field-input" type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'} value={(data[f.key] as string | number | null | undefined) ?? ''} onChange={(e) => set(f.key, f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)} />}
           </label>
         ))}
 
@@ -110,7 +110,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
   );
 }
 
-function ItFields({ data, set, meta }: { data: Loose; set: (k: string, v: unknown) => void; meta: RequestMeta }) {
+function ItFields({ data, set, meta }: { data: RequestData; set: (k: string, v: unknown) => void; meta: RequestMeta }) {
   const items: string[] = data.items ?? [];
   const toggle = (k: string) => set('items', items.includes(k) ? items.filter((i) => i !== k) : [...items, k]);
   const group = (g: 'software' | 'hardware') => Object.entries(meta.itItems).filter(([, v]) => v.group === g);
@@ -154,7 +154,7 @@ function ItFields({ data, set, meta }: { data: Loose; set: (k: string, v: unknow
   );
 }
 
-function initial(type: RequestType): Loose {
+function initial(type: RequestType): RequestData {
   if (type.kind === 'leave') return { leaveType: 'annual', from: '', to: '', replacementRequired: false };
   if (type.kind === 'it') return { items: [], reason: '', team: '' };
   return {};

@@ -7,7 +7,7 @@ import {
   type EdarDashboard, type EdarDrawingReview, type EdarEvent, type EdarEvidence, type EdarProjectSettings, type EdarReleaseRecord,
   type M4ReleaseStatus, type SiteDrawingWorkflowStatus,
 } from '@engineeringos/types';
-import { DatabaseService } from '../../../database/database.service';
+import { asJson, DatabaseService } from '../../../database/database.service';
 import { assertProjectInCompany } from '../../../database/assert-project-in-company';
 import { ProjectAccessService } from '../../../common/authorization/project-access.service';
 import { NotificationsService } from '../../notifications/notifications.service';
@@ -213,13 +213,13 @@ export class EdarService {
     await sql`
       INSERT INTO drawing_review_events (company_id, project_id, drawing_id, revision_id, cycle_id, comment_id, applicability_id, actor_id, action, from_status, to_status, detail)
       VALUES (${companyId}, ${projectId}, ${e.drawingId ?? null}, ${e.revisionId ?? null}, ${e.cycleId ?? null}, ${e.commentId ?? null},
-        ${e.applicabilityId ?? null}, ${e.actorId ?? null}, ${e.action}, ${e.from ?? null}, ${e.to ?? null}, ${e.detail ? sql.json(e.detail as never) : null})`;
+        ${e.applicabilityId ?? null}, ${e.actorId ?? null}, ${e.action}, ${e.from ?? null}, ${e.to ?? null}, ${e.detail ? sql.json(asJson(e.detail)) : null})`;
   }
 
   private async audit(sql: Sql, u: User, projectId: string, action: string, resourceType: string, resourceId: string, metadata: Record<string, unknown>): Promise<void> {
     await sql`
       INSERT INTO audit_log (company_id, project_id, user_id, action, resource_type, resource_id, metadata, source)
-      VALUES (${u.companyId}, ${projectId}, ${u.id}, ${action}, ${resourceType}, ${resourceId}, ${sql.json(metadata as never)}, 'api')`;
+      VALUES (${u.companyId}, ${projectId}, ${u.id}, ${action}, ${resourceType}, ${resourceId}, ${sql.json(asJson(metadata))}, 'api')`;
   }
 
   private async setCycleStatus(sql: Sql, c: CycleRow, status: M4ReleaseStatus, actorId: string | null, action: string, extra: Record<string, unknown> = {}): Promise<void> {
@@ -633,7 +633,7 @@ export class EdarService {
           consultant_status, reviewer_id, reviewer_name, authorized_by, authorized_role, release_mode, verification_summary, note)
         VALUES (${u.companyId}, ${projectId}, ${drawingId}, ${d.revisionId!}, ${c.id}, ${ref}, ${d.drawingNumber}, ${d.revisionNumber!},
           ${d.workflowStatus!}, ${c.responsibleReviewerId ?? u.id}, ${me?.name ?? 'M4 Engineering'}, ${u.id}, ${u.companyRole}, ${acts.length ? 'after_actions' : 'direct'},
-          ${sql.json(acts.map((a) => ({ commentRef: a.commentRef, status: a.status, verifiedBy: a.verifiedByName, justification: a.justification })) as never)},
+          ${sql.json(asJson(acts.map((a) => ({ commentRef: a.commentRef, status: a.status, verifiedBy: a.verifiedByName, justification: a.justification }))))},
           ${note?.trim() || null})`;
       await this.markDisposition(sql, c, u.id);
       await sql`UPDATE drawing_review_cycles SET status = 'RELEASED', closed_at = now(), closed_reason = 'released', updated_at = now() WHERE id = ${c.id}`;

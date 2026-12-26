@@ -27,7 +27,7 @@ import type { CreateUserTaskDto, UpdateUserTaskDto, SaveItemDto, UpdatePreferenc
 //     for one project at a time, the one the caller is looking at.
 
 
-const MANAGEMENT_ROLES = new Set([
+const MANAGEMENT_ROLES: ReadonlySet<CompanyRole> = new Set<CompanyRole>([
   'super_admin', 'company_admin', 'chairman', 'general_manager', 'operations_manager', 'mep_general_manager',
   'civil_operations_manager', 'mep_operations_manager', 'it_manager', 'client_project_director', 'client_project_manager', 'technical_director',
   'engineering_manager', 'project_manager', 'project_director', 'commercial_manager', 'client_representative',
@@ -148,7 +148,7 @@ export class WorkspaceService {
       clockFormat: p.clockFormat === '12h' || p.clockFormat === '24h' ? p.clockFormat : 'auto',
       perspective: p.dashboardPerspective === 'management' || p.dashboardPerspective === 'engineer' ? p.dashboardPerspective : 'auto',
     };
-    return { ...prefs, defaultPerspective: MANAGEMENT_ROLES.has(companyRole ?? '') ? 'management' : 'engineer' };
+    return { ...prefs, defaultPerspective: companyRole && MANAGEMENT_ROLES.has(companyRole) ? 'management' : 'engineer' };
   }
 
   async updatePreferences(companyId: string, userId: string, dto: UpdatePreferencesDto, companyRole?: CompanyRole) {
@@ -221,11 +221,11 @@ export class WorkspaceService {
    * can open (the Super Admin: all of the company's; a Technical Manager: the ones they are on or were granted).
    * The role is checked here, not only in the web app.
    */
-  async listProjectTasks(companyId: string, userId: string, callerRole: string | undefined, q: { projectId?: string; status?: string }) {
+  async listProjectTasks(companyId: string, userId: string, callerRole: CompanyRole | undefined, q: { projectId?: string; status?: string }) {
     if (!canSeeAllProjectTasks(callerRole)) {
       throw new ForbiddenException({ code: 'TASK_OVERSIGHT_NOT_ALLOWED', message: 'Only the Technical Manager and the Super Admin can see every task on a project.' });
     }
-    const allProjects = this.projectAccess ? this.projectAccess.hasAllProjectsAccess(callerRole as CompanyRole) : callerRole === 'super_admin';
+    const allProjects = this.projectAccess ? this.projectAccess.hasAllProjectsAccess(callerRole as CompanyRole) : callerRole === 'super_admin'; // defined: canSeeAllProjectTasks() is false without a role
     return this.db.withTenant(companyId, (sql) => sql`
       SELECT ${this.taskColumns(sql, userId)}
       FROM user_tasks t ${this.taskJoins(sql)}
@@ -242,7 +242,7 @@ export class WorkspaceService {
   }
 
   /** Who may be given a task by the caller: not another company, not an inactive user, and (when the task is on a project) only someone who can work on that project. */
-  private async assertCanDelegateTo(sql: TransactionSql, companyId: string, callerId: string, callerRole: string | undefined, assigneeId: string, projectId: string | null | undefined) {
+  private async assertCanDelegateTo(sql: TransactionSql, companyId: string, callerId: string, callerRole: CompanyRole | undefined, assigneeId: string, projectId: string | null | undefined) {
     if (assigneeId === callerId) return;
     if (!canDelegateTasks(callerRole)) throw new ForbiddenException({ code: 'TASK_DELEGATION_NOT_ALLOWED', message: 'Your position can receive tasks but cannot assign them to other people.' });
     const [u] = await sql`SELECT 1 FROM users WHERE id = ${assigneeId} AND company_id = ${companyId} AND is_active = true`;
@@ -270,7 +270,7 @@ export class WorkspaceService {
     }
   }
 
-  async createTask(companyId: string, userId: string, dto: CreateUserTaskDto, callerRole?: string) {
+  async createTask(companyId: string, userId: string, dto: CreateUserTaskDto, callerRole?: CompanyRole) {
     const assigneeId = dto.assigneeId && dto.assigneeId !== userId ? dto.assigneeId : userId;
     const result = await this.db.withTenant(companyId, async (sql) => {
       if (dto.projectId) await this.assertProjectInCompany(sql, companyId, dto.projectId);
@@ -293,7 +293,7 @@ export class WorkspaceService {
     return result;
   }
 
-  async updateTask(companyId: string, userId: string, id: string, dto: UpdateUserTaskDto, callerRole?: string) {
+  async updateTask(companyId: string, userId: string, id: string, dto: UpdateUserTaskDto, callerRole?: CompanyRole) {
     // Resolved before the transaction opens (it reads preferences on its own connection); only needed when ticking done.
     const tz = dto.status === 'done' ? await this.resolveTimeZone(companyId, userId) : 'UTC';
     let reassignedTo: string | null = null;
@@ -398,7 +398,7 @@ export class WorkspaceService {
   }
 
   /** A task the caller may read: their own, one they assigned, or (Technical Manager / Super Admin) any task on a project they can open. */
-  private async getReadableTask(sql: TransactionSql, companyId: string, userId: string, callerRole: string | undefined, id: string): Promise<WorkspaceTaskRow> {
+  private async getReadableTask(sql: TransactionSql, companyId: string, userId: string, callerRole: CompanyRole | undefined, id: string): Promise<WorkspaceTaskRow> {
     const [row] = await sql<WorkspaceTaskRow[]>`
       SELECT ${this.taskColumns(sql, userId)}
       FROM user_tasks t ${this.taskJoins(sql)}
@@ -414,7 +414,7 @@ export class WorkspaceService {
   // ── Answers and status updates (migration 135) ───────────────────────────
 
   /** The task's history: every answer and status change, oldest first. */
-  async listTaskUpdates(companyId: string, userId: string, callerRole: string | undefined, id: string): Promise<{ task: WorkspaceTaskRow; updates: TaskUpdate[] }> {
+  async listTaskUpdates(companyId: string, userId: string, callerRole: CompanyRole | undefined, id: string): Promise<{ task: WorkspaceTaskRow; updates: TaskUpdate[] }> {
     return this.db.withTenant(companyId, async (sql) => {
       const task = await this.getReadableTask(sql, companyId, userId, callerRole, id);
       const updates = await sql<TaskUpdate[]>`
