@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { QaService } from './qa.service';
+import { QaInspectionsService } from './qa-inspections.service';
 import type { DatabaseService } from '../../database/database.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
 
@@ -10,7 +10,7 @@ function makeService(responder: (text: string) => unknown[] | undefined) {
     data: rows, total: rows.length, page, perPage, totalPages: Math.ceil(rows.length / perPage) || 1,
   }));
   const db = { query, withTenant, paginate };
-  const svc = new QaService(db as unknown as DatabaseService, RiskEntitySync.disabled);
+  const svc = new QaInspectionsService(db as unknown as DatabaseService, RiskEntitySync.disabled);
   return { svc, query };
 }
 
@@ -18,7 +18,7 @@ const companyId = 'company-1';
 const projectId = 'project-1';
 const inspectionId = 'inspection-1';
 
-describe('QaService.update -- owner\'s org-category RBAC sprint item-scoping', () => {
+describe('QaInspectionsService.update -- owner\'s org-category RBAC sprint item-scoping', () => {
   function existingRow(overrides: Record<string, unknown> = {}) {
     return { id: inspectionId, companyId, projectId, status: 'scheduled', assignedTo: 'user-assigned', ...overrides };
   }

@@ -19,7 +19,7 @@ import { AiConnectionsModule } from '../ai-connections/ai-connections.module';
 import { QaqcModule } from '../qaqc/qaqc.module';
 import { SubmittalsModule } from '../submittals/submittals.module';
 import { TransmittalsModule } from '../transmittals/transmittals.module';
-import { QaModule } from '../qa/qa.module';
+import { QaInspectionsModule } from '../qa-inspections/qa-inspections.module';
 
 // The AI Gateway (spec section 2/28): everything the rebuild brief asks for;
 // (domain guard, project-scoped tools, usage tracking, rate limiting,
@@ -31,7 +31,7 @@ import { QaModule } from '../qa/qa.module';
   imports: [
     RfisModule, IssuesModule, SnaggingModule, RiskModule,
     ProgressReportsModule, DocumentsModule, ProjectsModule, DrawingsModule, SiteDrawingsModule, AiClientModule,
-    ProvidersModule, AiConnectionsModule, QaqcModule, SubmittalsModule, TransmittalsModule, QaModule,
+    ProvidersModule, AiConnectionsModule, QaqcModule, SubmittalsModule, TransmittalsModule, QaInspectionsModule,
     AiUsageModule,
   ],
   controllers: [AiController],

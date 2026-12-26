@@ -1,4 +1,4 @@
-Deploy EngineeringOS to Render. Read engineering-review/NEXT_CHAT_PROMPT.txt first, then engineering-review/RC_VERIFICATION_REPORT_v0.1.md for the technical deployment guide (environment variables, migration commands, health checks). This file tells you the HOSTING decisions that are already made — don't re-derive them, don't second-guess them, don't suggest a different platform or a pricier tier.
+Deploy EngineeringOS to Render. Read engineering-review/archive/NEXT_CHAT_PROMPT.txt first, then engineering-review/archive/RC_VERIFICATION_REPORT_v0.1.md for the technical deployment guide (environment variables, migration commands, health checks). This file tells you the HOSTING decisions that are already made — don't re-derive them, don't second-guess them, don't suggest a different platform or a pricier tier.
 
 LOCKED-IN HOSTING PLAN — do not deviate from this without asking me first:
 

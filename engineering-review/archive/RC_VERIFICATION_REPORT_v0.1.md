@@ -3,7 +3,7 @@
 > **Historical record**, scoped to the v0.1 workflow (login through BIM
 > element property inspection) only. It predates Issues, Drawings, RFIs,
 > Submittals, Transmittals, QA, Snagging, Reports, Chat, Workforce, and
-> the AI assistant. See [`CURRENT_STATUS.md`](CURRENT_STATUS.md) for
+> the AI assistant. See [`CURRENT_STATUS.md`](../CURRENT_STATUS.md) for
 > current, source-verified status across the whole product, including a
 > fresh set of `pnpm typecheck`/`test`/`build`/`lint` results.
 

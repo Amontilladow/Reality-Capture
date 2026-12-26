@@ -4,9 +4,11 @@
 2026-09-28 (with a 2026-09-30 addendum) by inspecting the source tree and
 running the commands in §8. It is newer than the other files in
 `engineering-review/`, so where they conflict it wins, but the code has
-moved on since: these API modules were added or grew after it and are not
-described here: ai-connections, api-keys, audit, contact, email, email-integration, engineering-library, gis-prep, health, mail, meetings, private-vault, progress-reports, public-api, qaqc, qr-links, requests, risk, share, site-drawings, subscription, telemetry, users, webhooks, whatsapp and workspace. For any of those, and for anything that may have
-changed since that date, the source tree and CI are the reference.
+moved on since. The API now has 57 modules, one per folder in `apps/api/src/modules`
+(the README's module table lists each with what it owns and its route prefix). 36 of them were added
+or grew after this snapshot and are not in the §1 table below: ai, ai-connections, api-keys, audit, cad-agents, contact, convert, email, email-sending, engineering-library, future-updates, gis-prep, health, mail-centre, mail-intake, meetings, platform-companies, private-vault, progress-reports, project-contractors, public-api, qaqc, qr-links, reality, requests, risk, share, site-drawings, storage, subscription, telemetry, users, webhooks, website, whatsapp and workspace. For any of those, and for anything that may have
+changed since that date, the source tree and CI are the reference. Superseded
+session hand-overs and v0.1-era status files are kept in `engineering-review/archive/`.
 
 - **Review scope / commit context:** working tree of `Amontilladow/Reality-Capture`
   on branch `claude/awesome-ride-6e1dzu`, as of the verification date below.
@@ -43,7 +45,7 @@ listing `apps/api/src/modules/*.controller.ts` and cross-referencing
 | Issues | `modules/issues` | IssuesPage (grouped by building/level, PDF/XLS export, reminders) | Implemented |
 | Snagging | `modules/snagging` | SnaggingPage (grouped by building/level) | Implemented |
 | RFIs | `modules/rfis` | RFIs pages, external access, PDF/notice letters | Implemented |
-| Submittals / Transmittals / QA | `modules/submittals`, `modules/transmittals`, `modules/qa` | respective pages | Implemented |
+| Submittals / Transmittals / QA inspections | `modules/submittals`, `modules/transmittals`, `modules/qa-inspections` (was `modules/qa`) | respective pages | Implemented |
 | Documents | `modules/documents` | DocumentsPage | Implemented |
 | Reports | `modules/reports` | ReportsPage | Implemented |
 | Notifications / Messages / Chat | `modules/notifications`, `modules/messaging`, `modules/chat` | notification bell, chat widget | Implemented |

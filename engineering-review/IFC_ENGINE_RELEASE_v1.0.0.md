@@ -546,7 +546,7 @@ before removal.
 Full happy-path pipeline (twice, no regression), all 5 resilience
 scenarios (malformed/empty/duplicate/interrupted-resume/idempotent
 reprocessing), all passing against real Postgres, Redis, and a local
-S3-compatible server. Full detail in `MASTER_BACKLOG.md`.
+S3-compatible server. Full detail in `archive/MASTER_BACKLOG.md`.
 
 ### Breaking changes
 None. This is new functionality; no existing endpoints or schemas were

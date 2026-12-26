@@ -27,7 +27,7 @@ export const ORG_MODULES = [
   'issues_snags',
   'bim',
   // "QAQC Checklists / Inspections"; confirmed with the owner to cover
-  // both apps/api/src/modules/qa (qa_inspections, literally "inspections")
+  // both apps/api/src/modules/qa-inspections (qa_inspections, literally "inspections")
   // and apps/api/src/modules/qaqc (NCR/SOR/WIR/MIR records), since both are
   // QAQC-domain record types distinct from the issues_snags module above.
   'qaqc_checklists',

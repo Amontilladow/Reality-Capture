@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { QaService } from './qa.service';
-import { QaController } from './qa.controller';
+import { QaInspectionsService } from './qa-inspections.service';
+import { QaInspectionsController } from './qa-inspections.controller';
 import { RiskModule } from '../risk/risk.module';
 
 // Scope: simple pass/fail QA inspections (qa_inspections) at
@@ -10,8 +10,8 @@ import { RiskModule } from '../risk/risk.module';
 // open product decision, so both stay registered.
 @Module({
   imports: [RiskModule],
-  controllers: [QaController],
-  providers: [QaService],
-  exports: [QaService],
+  controllers: [QaInspectionsController],
+  providers: [QaInspectionsService],
+  exports: [QaInspectionsService],
 })
-export class QaModule {}
+export class QaInspectionsModule {}

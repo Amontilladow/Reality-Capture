@@ -165,7 +165,7 @@ guards (`JwtAuthGuard` → `RolesGuard`, order matters). Response envelope
 convention throughout: `{ data: ..., error: ... }`. BIM endpoints
 documented in full in `IFC_ENGINE_RELEASE_v1.0.0.md`'s "Public Interfaces"
 section; frontend-added endpoints (`viewer-data`, `hierarchy`,
-`elements/by-guid/:guid`) documented in `MASTER_BACKLOG.md`'s "BIM Viewer
+`elements/by-guid/:guid`) documented in `archive/MASTER_BACKLOG.md`'s "BIM Viewer
 (frontend)" section.
 
 ## Frontend structure

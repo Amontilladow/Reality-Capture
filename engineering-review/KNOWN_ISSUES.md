@@ -216,7 +216,7 @@ overlaps with those.)
   serves as the landing/dashboard-equivalent page. The fuller KPI
   dashboard from the original spec (Active Projects/Processing Queue/
   Import History/Open Issues/Activity Feed) has not been built. Not a
-  defect, just not started yet (see `REMAINING_WORK.md`).
+  defect, just not started yet (see `archive/REMAINING_WORK.md`).
 - **[Audit, verified precisely] Three backend feature areas have zero
   working frontend, not just Issues and Timeline.** Confirmed by
   checking `apps/web/src/lib/` for a matching API client file:
@@ -259,7 +259,7 @@ overlaps with those.)
   (architecture was designed to make this feasible later without a
   rewrite, but isn't implemented).
 - Dark/light mode, accessibility pass, mobile layouts, keyboard
-  shortcuts; see `REMAINING_WORK.md` item 7.
+  shortcuts; see `archive/REMAINING_WORK.md` item 7.
 - Code-splitting the BIM viewer route to reduce initial bundle size.
 - **[Audit]** Add CI pipeline with automated tests, linting, and
   dependency vulnerability scanning.
