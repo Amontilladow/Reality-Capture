@@ -21,7 +21,7 @@ import { SubmittalsModule } from '../submittals/submittals.module';
 import { TransmittalsModule } from '../transmittals/transmittals.module';
 import { QaInspectionsModule } from '../qa-inspections/qa-inspections.module';
 
-// The AI Gateway (spec section 2/28): everything the rebuild brief asks for;
+// The AI Gateway: everything the assistant needs
 // (domain guard, project-scoped tools, usage tracking, rate limiting,
 // provider abstraction) lives here, importing the EXISTING feature
 // modules' services rather than re-implementing any of their query/

@@ -59,7 +59,7 @@ export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   // Plans/Issues/Snagging only (SiteRoleRestrictionGuard), everywhere else
   // read-only.
   project_engineer: 'Project Engineer',
-  // Org-category sprint additions; see ORG_CATEGORIES/getOrgCategory in
+  // Organizational-chart titles; see ORG_CATEGORIES/getOrgCategory in
   // @engineeringos/types for what each maps to.
   chairman: 'Chairman',
   general_manager: 'General Manager',
@@ -355,11 +355,9 @@ export function isIssueManager(role: CompanyRole | undefined): boolean {
 }
 
 // ── Deadlines are days, not instants ────────────────────────────────────
-// The form picks a date. It used to be sent as midnight UTC of that day,
-// so an issue due "today" was already overdue minutes after it was raised
-// (user test 19 Dec 2026: an automatic "past its deadline" warning three
-// minutes after creation). A deadline now means the END of the chosen day
-// in the person's own time zone, and an older deadline stored as exactly
+// The form picks a date, and a deadline means the END of that day in the
+// person's own time zone (midnight UTC would make an issue due "today"
+// overdue minutes after it is raised). An older deadline stored as exactly
 // midnight UTC is read as the end of that day too.
 export function deadlineFromDateInput(date: string): string {
   // "YYYY-MM-DD" + a local time is parsed as local time by every browser.

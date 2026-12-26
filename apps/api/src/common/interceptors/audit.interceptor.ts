@@ -16,12 +16,9 @@ const ROUTE_MAP: [RegExp, string, string][] = [
   [/\/captures\/[^/]+$/,       'capture.updated',       'capture'],
   [/\/projects\/[^/]+\/issues$/,    'issue.created',    'issue'],
   [/\/issues\/[^/]+$/,         'issue.updated',         'issue'],
-  // RFI lifecycle was previously uncovered entirely; every RFI
-  // create/respond/close fell through to deriveAction()'s generic
-  // last-segment fallback, giving unreadable labels (the same gap this
-  // file's RBAC-phase comment already called out for a different set of
-  // routes). More specific patterns (respond/close) must stay above the
-  // general :id update pattern below them, since this is a first-match scan.
+  // RFI lifecycle: explicit labels instead of deriveAction()'s generic
+  // last-segment fallback. More specific patterns (respond/close) must stay
+  // above the general :id update pattern below them (first-match scan).
   [/\/rfis\/[^/]+\/respond$/,  'rfi.responded',         'rfi'],
   [/\/rfis\/[^/]+\/close$/,    'rfi.closed',            'rfi'],
   [/\/projects\/[^/]+\/rfis$/, 'rfi.created',           'rfi'],
@@ -61,11 +58,9 @@ const ROUTE_MAP: [RegExp, string, string][] = [
   [/\/workforce\/screenshots$/,           'workforce.screenshot_captured',        'workforce_screenshot'],
   [/\/workforce\/scheduling\/shifts$/,    'workforce.shift_assigned',             'workforce_shift_assignment'],
   [/\/workforce\/scheduling\/absences\/[^/]+\/decide$/, 'workforce.absence_decided', 'workforce_absence'],
-  // RBAC Phase 6: "who has access to what" is exactly the kind of mutation
-  // this audit trail exists for, but every one of these fell through to the
-  // generic URL-derived fallback below (deriveAction()'s last-segment
-  // heuristic), giving unreadable labels like "verify.created" or
-  // "members.created" with no indication these are access-control changes.
+  // Access-control changes ("who has access to what") get explicit labels;
+  // deriveAction()'s last-segment fallback would give "verify.created" or
+  // "members.created" with no sign they change access.
   // Each pair below is two separate regexes (collection POST vs item-level
   // DELETE), not one pattern relying on the method==='DELETE' auto-rewrite
   // below; the two URL shapes differ by a trailing /:id segment, so they
@@ -107,11 +102,11 @@ const ROUTE_MAP: [RegExp, string, string][] = [
   // than written as separate PUT/DELETE tuples.
   [/\/site-drawings\/sharepoint-integration\/projects\/[^/]+$/,    'sharepoint_integration.project_site_updated', 'doc_integration'],
   [/\/site-drawings\/sharepoint-integration$/,                     'sharepoint_integration.connection_updated',   'doc_integration'],
-  // Drawing Intelligence & Control (M4 brief): bulk ingestion + review
+  // Drawing Intelligence & Control: bulk ingestion + review
   // queue corrections. Specific patterns before the general import-
   // batches collection route, same "specific before general" convention
   // this file already follows throughout.
-  // Site Drawing Hub integrity hardening (Phase 1/2): the two decisions a
+  // Site Drawing Hub integrity: the two decisions a
   // human makes on a pending, not-yet-promoted revision. Each needs its
   // own explicit label (not deriveAction()'s generic last-segment
   // fallback, which would give both the same unhelpful
