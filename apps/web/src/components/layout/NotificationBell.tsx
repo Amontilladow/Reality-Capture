@@ -10,7 +10,7 @@ import { subscribeToNotificationSocket, getNotificationSocketSnapshot } from '..
 import { BellIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
-import { notificationRoute } from '@engineeringos/types';
+import { isProjectlessResource, notificationRoute } from '@engineeringos/types';
 import { groupNotifications, groupTitle, itemUnread, sectionsByDay } from '../../lib/notification-groups';
 import { playNotificationChime } from '../../lib/notification-sound';
 import { timeAgo } from '../../lib/format';
@@ -114,7 +114,7 @@ export function NotificationBell({ buttonClassName = '' }: { buttonClassName?: s
     if (!n.resourceType || !n.resourceId) return;
 
     // A personal task needs no project: open My tasks directly.
-    if (n.resourceType === 'user_task' || n.resourceType === 'request') {
+    if (isProjectlessResource(n.resourceType)) {
       const route = notificationRoute(n.resourceType, n.projectId ?? '', n.resourceId);
       if (route) navigate(route);
       return;
