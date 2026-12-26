@@ -16,6 +16,7 @@ import { assertStorageKeyOwnedBy } from '../../storage/storage-ownership';
 import { SIGNED_URL_TTL_SECONDS } from '../../storage/signed-url-ttl';
 import { SiteDrawingsService } from '../site-drawings.service';
 import { errorMessage } from '../../../common/exceptions/error-message';
+import { isAtLeast } from '../../workforce/workforce-role.util';
 
 // ════════════════════════════════════════════════════════════════════════════
 // Engineering Drawing Assurance & Release: the review workflow inside the existing Projects Documents Hub.
@@ -63,6 +64,10 @@ export interface EdarAssignInput {
 
 type Sql = TransactionSql;
 type User = Actor;
+
+// Engineering reviewers (EDAR_REVIEWER_COMPANY_ROLES, which includes super_admin) plus company administrators and
+// above by role weight: who may change the review settings and read the release reconciliation.
+const canManageEdar = (u: User): boolean => canReviewEdarByRole(u.companyRole as CompanyRole) || isAtLeast(u.companyRole as CompanyRole, 'company_admin');
 
 const MAX_DRAWINGS_PER_SUBMISSION = 200;
 
@@ -131,7 +136,7 @@ export class EdarService {
 
   async updateSettings(u: User, projectId: string, patch: Partial<Omit<EdarProjectSettings, 'projectId'>>): Promise<EdarProjectSettings> {
     await this.assertAccess(u, projectId);
-    if (!canReviewEdarByRole(u.companyRole as CompanyRole) && u.companyRole !== 'company_admin') {
+    if (!canManageEdar(u)) {
       throw new ForbiddenException('Only an engineering reviewer or a company administrator can change the engineering review settings.');
     }
     return this.db.withTenant(u.companyId, async (sql) => {
@@ -793,7 +798,7 @@ export class EdarService {
 
   // Migration validation / reconciliation: every current Site Drawing of the company's projects, by release status.
   async reconciliation(u: User): Promise<{ projects: { projectId: string; projectName: string; currentSiteDrawings: number; byStatus: Record<string, number>; withoutStatus: number; activeReleases: number; releasesWithoutRecord: number }[] }> {
-    if (u.companyRole !== 'super_admin' && u.companyRole !== 'company_admin' && !canReviewEdarByRole(u.companyRole as CompanyRole)) {
+    if (!canManageEdar(u)) {
       throw new ForbiddenException('Only administrators and engineering reviewers can read the release reconciliation.');
     }
     const rows = await this.db.withTenant(u.companyId, (sql) => sql<{ projectId: string; projectName: string; status: string | null; n: number; activeReleases: number; orphan: number }[]>`

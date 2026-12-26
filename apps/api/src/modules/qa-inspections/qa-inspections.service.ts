@@ -8,7 +8,7 @@ import { getOrgCategory, type PaginationQuery, type CompanyRole } from '@enginee
 const OUTCOMES = new Set(['passed', 'passed_with_exceptions', 'failed']);
 
 @Injectable()
-export class QaService {
+export class QaInspectionsService {
 
   constructor(
     private readonly db: DatabaseService,

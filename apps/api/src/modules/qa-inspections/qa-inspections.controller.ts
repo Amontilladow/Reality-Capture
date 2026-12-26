@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { QaService } from './qa.service';
+import { QaInspectionsService } from './qa-inspections.service';
 import { CreateQaInspectionDto } from './dto/create-qa-inspection.dto';
 import { UpdateQaInspectionDto } from './dto/update-qa-inspection.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
@@ -15,8 +15,8 @@ import { ListQuery } from '../../common/decorators/list-query.decorator';
 @ApiTags('qa')
 @ApiBearerAuth()
 @Controller('projects/:projectId/qa-inspections')
-export class QaController {
-  constructor(private readonly svc: QaService) {}
+export class QaInspectionsController {
+  constructor(private readonly svc: QaInspectionsService) {}
 
   // Previously ungated: the owner's org-category matrix ("QAQC
   // Checklists/Inspections") scopes creation to QAQC Team (and Engineering

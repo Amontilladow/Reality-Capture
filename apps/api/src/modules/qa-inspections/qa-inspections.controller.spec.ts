@@ -1,6 +1,6 @@
 import type { AuthenticatedUser } from '@engineeringos/types';
-import { QaController } from './qa.controller';
-import type { QaService } from './qa.service';
+import { QaInspectionsController } from './qa-inspections.controller';
+import type { QaInspectionsService } from './qa-inspections.service';
 import { CATEGORY_ACTION_KEY } from '../../common/decorators/require-category-action.decorator';
 import { PROJECT_PERMISSION_KEY } from '../../common/decorators/require-project-permission.decorator';
 
@@ -8,17 +8,17 @@ const stub = () => new Proxy({} as Record<string, jest.Mock>, {
   get: (t, k: string) => (t[k] ??= jest.fn(async (...args: unknown[]) => ({ from: k, args }))),
 });
 
-describe('QaController', () => {
+describe('QaInspectionsController', () => {
   const u = { id: 'u1', companyId: 'c1', companyRole: 'qa_qc_manager' } as AuthenticatedUser;
   let svc: Record<string, jest.Mock>;
-  let ctrl: QaController;
+  let ctrl: QaInspectionsController;
   beforeEach(() => {
     svc = stub();
-    ctrl = new QaController(svc as unknown as QaService);
+    ctrl = new QaInspectionsController(svc as unknown as QaInspectionsService);
   });
 
   const dto = { any: 'body' } as never;
-  const cases: Array<[keyof QaController, unknown[], string, unknown[]]> = [
+  const cases: Array<[keyof QaInspectionsController, unknown[], string, unknown[]]> = [
     ['create', [u, 'p1', dto], 'create', ['c1', 'p1', 'u1', dto]],
     ['getSummary', [u, 'p1'], 'getSummary', ['c1', 'p1']],
     ['findOne', [u, 'p1', 'q1'], 'findOne', ['c1', 'p1', 'q1']],
@@ -41,7 +41,7 @@ describe('QaController', () => {
   });
 
   it('carries the QAQC checklist category gates and record-management delete permission', () => {
-    const p = QaController.prototype;
+    const p = QaInspectionsController.prototype;
     expect(Reflect.getMetadata(CATEGORY_ACTION_KEY, p.create)).toEqual({ module: 'qaqc_checklists', action: 'create', fallbackPermissions: [] });
     expect(Reflect.getMetadata(CATEGORY_ACTION_KEY, p.update)).toEqual({ module: 'qaqc_checklists', action: 'edit', fallbackPermissions: ['manage_project_records'] });
     expect(Reflect.getMetadata(PROJECT_PERMISSION_KEY, p.delete)).toEqual(['manage_project_records']);

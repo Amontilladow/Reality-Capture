@@ -1,10 +1,7 @@
 import { Injectable, CanActivate, ExecutionContext, BadRequestException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { UUID_PATTERN } from '../authorization/project-access.service';
-
-// Same pattern ProjectAccessGuard uses (plus the singular "/project/" audit route).
-const PROJECT_ROUTE = /\/projects?\/:(projectId|id)(?:\/|$)/;
+import { UUID_PATTERN, projectRouteParam } from '../authorization/project-access.service';
 
 // Security remediation: one central place that rejects a malformed project id with
 // HTTP 400 before any handler or database call. Without it a non-UUID id reached Postgres and
@@ -20,10 +17,11 @@ export class ProjectIdFormatGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest();
-    const match = PROJECT_ROUTE.exec(request.route?.path ?? '');
-    if (!match) return true;
+    // Same project-route rule ProjectAccessGuard uses (PROJECT_ROUTE, incl. the singular audit route).
+    const param = projectRouteParam(request.route?.path);
+    if (!param) return true;
 
-    const projectId: unknown = request.params?.[match[1]];
+    const projectId: unknown = request.params?.[param];
     if (typeof projectId !== 'string' || !UUID_PATTERN.test(projectId)) {
       throw new BadRequestException({ code: 'INVALID_PROJECT_ID', message: 'The project id in the URL is not a valid UUID.' });
     }

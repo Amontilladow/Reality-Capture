@@ -4,7 +4,7 @@
 > early-Sprint-2 snapshot of the codebase. Many modules this document
 > lists as upcoming (Issue Management, Drawings, RFIs, QA, AI, Workforce)
 > are now implemented. See
-> [`CURRENT_STATUS.md`](CURRENT_STATUS.md) for the current, source-verified
+> [`CURRENT_STATUS.md`](../CURRENT_STATUS.md) for the current, source-verified
 > state. Kept below for its historical record of decisions and sequencing.
 
 Last updated: end of the session that produced the v0.1 RC Verification
@@ -18,7 +18,7 @@ The platform now supports a complete, verified workflow: register/login →
 create company/project → upload an IFC model → real background processing
 (parse/extract/generate) → view the model in 3D with spatial hierarchy,
 search, and full property inspection. See
-`engineering-review/RC_VERIFICATION_REPORT_v0.1.md` for the full
+`engineering-review/archive/RC_VERIFICATION_REPORT_v0.1.md` for the full
 PASS/FAIL matrix.
 
 **Development resumed and is now operating under a Sprint-based roadmap**
@@ -59,7 +59,7 @@ verified.
 - **BIM Viewer (frontend): core flow complete and verified.** Upload
   modal, models list with live status/progress, 3D Fragments viewer
   (`@thatopen/components`), spatial tree, property panel, element search.
-  All are wired into navigation. See `engineering-review/MASTER_BACKLOG.md`
+  All are wired into navigation. See `engineering-review/archive/MASTER_BACKLOG.md`
   "BIM Viewer (frontend)" section for full detail.
 
 ## Modules in progress

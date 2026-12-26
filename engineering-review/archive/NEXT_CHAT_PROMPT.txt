@@ -1,14 +1,14 @@
 Continue EngineeringOS development from the previous session. The following handover represents the current project state — read it before doing anything else.
 
 Read these files first, in this order, before taking any action:
-1. engineering-review/PROJECT_STATUS.md
+1. engineering-review/archive/PROJECT_STATUS.md
 2. engineering-review/ARCHITECTURE_STATE.md
 3. engineering-review/COMPLETED_WORK.md
-4. engineering-review/REMAINING_WORK.md
+4. engineering-review/archive/REMAINING_WORK.md
 5. engineering-review/TECHNICAL_DECISIONS.md
 6. engineering-review/KNOWN_ISSUES.md
-7. engineering-review/MASTER_BACKLOG.md
-8. engineering-review/RC_VERIFICATION_REPORT_v0.1.md
+7. engineering-review/archive/MASTER_BACKLOG.md
+8. engineering-review/archive/RC_VERIFICATION_REPORT_v0.1.md
 9. engineering-review/IFC_ENGINE_RELEASE_v1.0.0.md
 
 Current status: EngineeringOS v0.1 is a verified Release Candidate. The complete workflow (login → dashboard → projects → open project → upload IFC → queue processing → processing complete → models list → open viewer → navigate model → search element → select element → properties display) has been verified end-to-end against real Postgres, Redis, and S3-compatible storage. Zero critical, major, or minor bugs are currently open. Full detail in RC_VERIFICATION_REPORT_v0.1.md.

@@ -32,6 +32,22 @@ export type ProjectAccessMode = 'off' | 'log' | 'enforce';
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Matches the project segment of every authenticated project-scoped route path (request.route.path):
+//   /api/v1/projects/:projectId/...   (every module controller)
+//   /api/v1/projects/:id/...          (ProjectsController's own routes)
+//   /api/v1/audit/project/:projectId  (singular audit route)
+export const PROJECT_ROUTE = /\/projects?\/:(projectId|id)(?:\/|$)/;
+
+/**
+ * Name of the URL param that holds the project id on a project-scoped route, or undefined when the
+ * route is not project-scoped. One rule for every guard that needs the project id from the URL, so
+ * ProjectsController's `projects/:id` routes are treated the same as `projects/:projectId` ones.
+ */
+export function projectRouteParam(routePath: string | undefined): 'projectId' | 'id' | undefined {
+  const match = PROJECT_ROUTE.exec(routePath ?? '');
+  return match ? (match[1] as 'projectId' | 'id') : undefined;
+}
+
 @Injectable()
 export class ProjectAccessService {
   private readonly logger = new Logger(ProjectAccessService.name);

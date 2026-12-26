@@ -34,14 +34,69 @@ Monorepo (pnpm workspaces):
 | `apps/adm-gis-prep` | Python tool (CLI + local web UI) that prepares CAD drawings for ADM SDD / DRM BDMS GIS submission and produces a provisional, non-official QC report. Also runs inside `engineeringos-ai-service` behind the **GIS Preparation** project module (`apps/api/src/modules/gis-prep`) | Implemented (DXF-first MVP) |
 | `tools/bim-debug` | Forensic tooling for BIM geometry-pipeline regressions | Implemented; its regression test needs a real IFC fixture not committed to the repo (self-skips otherwise) |
 
-Product modules implemented in `apps/api`/`apps/web` today (each with real
-controllers/services/pages, not stubs): projects and building/level/location
-hierarchy, reality capture (photo/video/360°), BuildLens location
-timelines, IFC processing + BIM viewing, drawings and drawing pins, issues,
-snagging, RFIs, submittals, transmittals, QA, documents, reports,
-notifications/messages/chat, workforce/time tracking, and an AI assistant.
-Full detail, including what's only partially wired up, is in
-`engineering-review/CURRENT_STATUS.md`.
+API modules (57, one per folder in `apps/api/src/modules`; each has real
+controllers/services, not stubs). Near-namesakes are noted as siblings.
+Full verification history is in `engineering-review/CURRENT_STATUS.md`.
+
+| Module (`apps/api/src/modules/`) | What it owns | Route prefix (under `/api/v1`) |
+|---|---|---|
+| `ai` | AI assistant gateway: project-scoped tools, domain guard, usage limits | `projects/:projectId/assistant` |
+| `ai-connections` | A user's own AI provider credential (Settings > AI) | `ai-connections` |
+| `ai-platform` | Shared AI infrastructure (LLM providers, usage log, `apps/ai-service` client); no routes, see its README | — |
+| `api-keys` | Company Public API keys and their project scopes | `api-keys` |
+| `audit` | Project audit log for the all-projects management roles | `audit` |
+| `auth` | Sign-in, tokens, password reset, sessions | `auth` |
+| `bim` | IFC model upload, processing jobs and BIM viewer data | `projects/:projectId/bim` |
+| `buildings` | Building / level / location hierarchy of a project | `projects/:projectId` (`buildings/...`) |
+| `cad-agents` | Automated AutoCAD agent: workstations, enrollment, CAD QC jobs | `cad-agents`, `cad-agent/v1`, `projects/:projectId/gis-prep/jobs/:gisJobId/cad-jobs` |
+| `captures` | Reality captures (photo, video, 360°) and mobile sync | `projects/:projectId/captures` |
+| `chat` | Real-time chat rooms, company and project | `chat`, `projects/:projectId/chat` |
+| `contact` | Public "Contact us" form, emailed, nothing stored | `contact` |
+| `convert` | Toolbox file tools on the AI service: Magical converter and Peditor (`pdf-forge`) | `tools/convert`, `tools/pdf` |
+| `documents` | Project documents and public document share links | `projects/:projectId/documents`, `public/documents/:token` |
+| `drawings` | Viewer floor plans that captures, issues and pins sit on (sibling of site-drawings) | `projects/:projectId/drawings` |
+| `email` | System SMTP mail (password reset, invitations); no routes | — |
+| `email-sending` | Send-only mail from a user's Gmail / Outlook, and project email history | `email-integration/gmail`, `email-integration/outlook`, `projects/:projectId/emails` |
+| `engineering-library` | Engineering Library documents (team read, Platform Owner write) | `library` |
+| `future-updates` | Platform Owner's future updates list | `platform/future-updates` |
+| `gis-prep` | ADM / DRM GIS drawing preparation jobs | `projects/:projectId/gis-prep` |
+| `health` | Liveness and readiness probes | `health` |
+| `issues` | Issues: raise, assign, close, forward, bulk actions | `projects/:projectId/issues` |
+| `mail-centre` | Mail Centre: reading a user's connected mailboxes | `mail` |
+| `mail-intake` | OpenInbox intake: files mail to project addresses into RFIs, documents and snags (flag off by default) | `mail-intake` |
+| `meetings` | Video meetings (LiveKit), guest join links and LiveKit webhook | `meetings`, `public/meetings`, `webhooks/livekit` |
+| `messaging` | Direct messages | `messages` |
+| `notifications` | In-app and push notifications, preferences, devices | `notifications` |
+| `platform-companies` | Platform Owner: tenant companies (create, suspend, reinvite) | `platform/companies` |
+| `private-vault` | Platform Owner's private file vault | `vault` |
+| `progress-reports` | Project progress reports and public report links | `projects/:projectId/progress-reports`, `public/progress-reports/:token` |
+| `project-contractors` | Documents Hub contractor registry per project | `projects/:projectId/contractors` |
+| `projects` | Projects, members, invitations, organisations, permission grants | `projects` (`projects/:id/...`) |
+| `public-api` | Public REST API and MCP endpoint, X-API-Key auth | `public-api`, `mcp` |
+| `qa-inspections` | Simple pass/fail QA inspections (`qa_inspections`; sibling of qaqc) | `projects/:projectId/qa-inspections` |
+| `qaqc` | Formal QA/QC records: WIR, MIR, NCR, SOR and sign-off | `projects/:projectId/qaqc` |
+| `qr-links` | QR / share links to files, signed-in and anyone-with-the-link | `qr-links`, `public/qr` |
+| `reality` | BIM + reality alignment: plan and panorama registration, issue links in the model | `projects/:projectId/reality` |
+| `reports` | Project KPIs, briefings, PDF reports and company summary | `projects/:projectId/reports`, `reports` |
+| `requests` | Company requests (leave, IT, custom types) and their approval chains | `requests` |
+| `rfis` | RFIs, external reviewer access and public RFI links | `projects/:projectId/rfis`, `public/rfis/external/:token` |
+| `risk` | Project risk register and AI risk narratives | `projects/:projectId/risk` |
+| `share` | Live peer sharing relay and stored shares | `share` |
+| `site-drawings` | Revisioned drawing register: revisions, workflow status, EDAR engineering review, packages, SharePoint, bulk import (sibling of drawings) | `projects/:projectId/site-drawings`, `projects/:projectId/engineering-review`, `site-drawings/sharepoint-integration`, ... |
+| `snagging` | Snag items | `projects/:projectId/snag-items` |
+| `storage` | Object storage service, signed URLs, upload checks; no routes | — |
+| `submittals` | Submittals | `projects/:projectId/submittals` |
+| `subscription` | Plans, checkout and Stripe webhook | `subscription` |
+| `telemetry` | Web vitals reports (tokens stripped) | `telemetry` |
+| `tenancy` | Company registration, settings and signup code | `company` |
+| `timeline` | BuildLens location timelines and phase overview | `projects/:projectId/timeline` |
+| `transmittals` | Transmittals | `projects/:projectId/transmittals` |
+| `users` | Company users, roles, admin password reset | `users` |
+| `webhooks` | Outgoing Public API webhooks: endpoints, secrets, deliveries | `webhooks` |
+| `website` | Public status page and demo request form, plus their Platform Owner screens | `status`, `demo-requests`, `platform/website` |
+| `whatsapp` | WhatsApp messaging integration and its webhook | `webhooks/whatsapp` |
+| `workforce` | Workforce intelligence: agent, devices, activity, screenshots, scheduling, calendars | `workforce/...`, `workforce-agent/v1`, `me/calendar-connections` |
+| `workspace` | The caller's own workspace (tasks, reminders, saved items) and project command centre | `me`, `projects/:projectId/command-center` |
 
 Deployment target is Render (`render.yaml`): a managed Postgres 16
 instance, a Redis instance, the API as a Docker web service (with a
@@ -146,7 +201,7 @@ repository today.
 ## Known limitations
 
 See `engineering-review/CURRENT_STATUS.md` (verified snapshot, 2026-09-28) and
-`engineering-review/NEXT_STEPS.md` (prioritized follow-ups) for the full,
+`engineering-review/NEXT_STEPS.md` (prioritized follow-ups; superseded session files are in `engineering-review/archive/`) for the full,
 current list. Headline items:
 - Presigned upload URLs don't enforce their declared size limits at the
   storage layer. The gap affects every upload path and is not fixed yet.
