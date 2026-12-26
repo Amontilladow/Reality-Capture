@@ -1,0 +1,249 @@
+# STAGING ONLY: Reality Capture (PR #429). This is NOT the production Blueprint and refers to no production resource.
+# Own database, queue, storage bucket and secrets. Auto-deploy is off on every service.
+# Delete the Blueprint and its resources when validation is finished.
+databases:
+  - name: m4os-rc-staging-db
+    databaseName: m4os_rc_staging
+    plan: basic-256mb
+    diskSizeGB: 1
+    region: oregon
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+services:
+  - type: keyvalue
+    name: m4os-rc-staging-redis
+    plan: starter
+    region: oregon
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: m4os-rc-staging-api
+    runtime: docker
+    dockerfilePath: infrastructure/staging/rc/api.Dockerfile
+    dockerContext: .
+    plan: starter
+    region: oregon
+    autoDeploy: false
+    healthCheckPath: /api/v1/health
+    preDeployCommand: sh -c "node apps/api/dist/database/run-migrations.js && node apps/api/staging-bootstrap.js"
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: m4os-rc-staging-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: m4os-rc-staging-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: m4os-rc-staging-db, property: database }
+      - key: DB_USER
+        value: app_user
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_MODE
+        value: require
+      - key: REDIS_HOST
+        fromService: { type: keyvalue, name: m4os-rc-staging-redis, property: host }
+      - key: REDIS_PORT
+        fromService: { type: keyvalue, name: m4os-rc-staging-redis, property: port }
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        value: m4os-rc-staging
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: PROJECT_ACCESS_MODE
+        value: enforce
+      - key: ENGINEERING_TOOLS_PUBLIC
+        value: "false"
+      - key: API_URL
+        value: https://m4os-rc-staging-api.onrender.com
+      - key: FRONTEND_URL
+        value: https://m4os-rc-staging-web.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://m4os-rc-staging-web.onrender.com
+      - key: DB_MIGRATOR_USER
+        fromDatabase: { name: m4os-rc-staging-db, property: user }
+      - key: DB_MIGRATOR_PASSWORD
+        fromDatabase: { name: m4os-rc-staging-db, property: password }
+      - key: DB_PASSWORD
+        generateValue: true
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CREDENTIAL_ENCRYPTION_KEY
+        generateValue: true
+      - key: INTERNAL_SERVICE_SECRET
+        generateValue: true
+      - key: STAGING_INVITE_TOKEN
+        generateValue: true
+      - key: STAGING_ADMIN_EMAIL
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: worker
+    name: m4os-rc-staging-ifc
+    runtime: docker
+    dockerfilePath: apps/ifc-service/Dockerfile
+    dockerContext: .
+    plan: starter
+    region: oregon
+    autoDeploy: false
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: m4os-rc-staging-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: m4os-rc-staging-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: m4os-rc-staging-db, property: database }
+      - key: DB_USER
+        value: app_user
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_MODE
+        value: require
+      - key: REDIS_HOST
+        fromService: { type: keyvalue, name: m4os-rc-staging-redis, property: host }
+      - key: REDIS_PORT
+        fromService: { type: keyvalue, name: m4os-rc-staging-redis, property: port }
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        value: m4os-rc-staging
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3100
+      - key: DB_PASSWORD
+        fromService: { type: web, name: m4os-rc-staging-api, envVarKey: DB_PASSWORD }
+      - key: S3_ENDPOINT
+        fromService: { type: web, name: m4os-rc-staging-api, envVarKey: S3_ENDPOINT }
+      - key: S3_ACCESS_KEY_ID
+        fromService: { type: web, name: m4os-rc-staging-api, envVarKey: S3_ACCESS_KEY_ID }
+      - key: S3_SECRET_ACCESS_KEY
+        fromService: { type: web, name: m4os-rc-staging-api, envVarKey: S3_SECRET_ACCESS_KEY }
+
+  - type: web
+    name: m4os-rc-staging-web
+    runtime: static
+    autoDeploy: false
+    buildCommand: npm install -g pnpm@11 && pnpm install --frozen-lockfile --filter web... && pnpm --filter @engineeringos/types build && pnpm --filter web build
+    staticPublishPath: apps/web/dist
+    envVars:
+      - key: VITE_API_BASE
+        value: https://m4os-rc-staging-api.onrender.com/api/v1
+      - key: NODE_VERSION
+        value: "22"
+      - key: PNPM_VERSION
+        value: "11.15.1"
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+    routes:
+      - type: rewrite
+        source: /product
+        destination: /product/index.html
+      - type: rewrite
+        source: /product/reality-capture
+        destination: /product/reality-capture/index.html
+      - type: rewrite
+        source: /product/drawing-management
+        destination: /product/drawing-management/index.html
+      - type: rewrite
+        source: /product/bim-coordination
+        destination: /product/bim-coordination/index.html
+      - type: rewrite
+        source: /product/construction-project-management
+        destination: /product/construction-project-management/index.html
+      - type: rewrite
+        source: /resources
+        destination: /resources/index.html
+      - type: rewrite
+        source: /resources/what-is-an-engineering-operations-platform
+        destination: /resources/what-is-an-engineering-operations-platform/index.html
+      - type: rewrite
+        source: /login
+        destination: /app-shell.html
+      - type: rewrite
+        source: /forgot-password
+        destination: /app-shell.html
+      - type: rewrite
+        source: /reset-password
+        destination: /app-shell.html
+      - type: rewrite
+        source: /accept-invitation
+        destination: /app-shell.html
+      - type: rewrite
+        source: /signup
+        destination: /app-shell.html
+      - type: rewrite
+        source: /join-project
+        destination: /app-shell.html
+      - type: rewrite
+        source: /register-company
+        destination: /app-shell.html
+      - type: rewrite
+        source: /pending-approval
+        destination: /app-shell.html
+      - type: rewrite
+        source: /notifications
+        destination: /app-shell.html
+      - type: rewrite
+        source: /workforce
+        destination: /app-shell.html
+      - type: rewrite
+        source: /rfi
+        destination: /app-shell.html
+      - type: rewrite
+        source: /rfi/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /share
+        destination: /app-shell.html
+      - type: rewrite
+        source: /q
+        destination: /app-shell.html
+      - type: rewrite
+        source: /q/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /m
+        destination: /app-shell.html
+      - type: rewrite
+        source: /m/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /progress-report
+        destination: /app-shell.html
+      - type: rewrite
+        source: /progress-report/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /documents
+        destination: /app-shell.html
+      - type: rewrite
+        source: /documents/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /projects
+        destination: /app-shell.html
+      - type: rewrite
+        source: /projects/*
+        destination: /app-shell.html
+      - type: rewrite
+        source: /mail
+        destination: /app-shell.html
+      - type: rewrite
+        source: /mail/*
+        destination: /app-shell.html
