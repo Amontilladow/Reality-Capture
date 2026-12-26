@@ -83,3 +83,9 @@ describe('SectionSevenViewOnlyGuard', () => {
     ).toBe(true);
   });
 });
+
+describe('SectionSevenViewOnlyGuard with an address written differently', () => {
+  it.each(['/api/v1/Projects/p1/captures', '/api/v1/projects/p1/Captures/', '/API/v1/projects/p1/risk/recalculate'])('still blocks a write to %s', (path) => {
+    expect(() => makeGuard(false).canActivate(makeContext({ user: chairman, method: 'POST', path }))).toThrow(ForbiddenException);
+  });
+});

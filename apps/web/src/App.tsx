@@ -63,6 +63,7 @@ const WorkforcePage = lazy(() => import('./pages/WorkforcePage'));
 const DeveloperSettingsPage = lazy(() => import('./pages/settings/DeveloperSettingsPage'));
 const AiSettingsPage = lazy(() => import('./pages/settings/AiSettingsPage'));
 const SharePointIntegrationPage = lazy(() => import('./pages/settings/SharePointIntegrationPage'));
+const MailIntakePage = lazy(() => import('./pages/settings/MailIntakePage'));
 const EmailSettingsPage = lazy(() => import('./pages/settings/EmailSettingsPage'));
 const MailPage = lazy(() => import('./pages/MailPage'));
 const BuildLensPage = lazy(() => import('./pages/captures/BuildLensPage'));
@@ -72,6 +73,7 @@ const EngineeringLibraryPage = lazy(() => import('./pages/documents/EngineeringL
 const PrivateVaultPage = lazy(() => import('./pages/documents/PrivateVaultPage'));
 const JoinProjectPage = lazy(() => import('./pages/projects/JoinProjectPage'));
 const PlatformCompaniesPage = lazy(() => import('./pages/platform/PlatformCompaniesPage'));
+const FutureUpdatesPage = lazy(() => import('./pages/platform/FutureUpdatesPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 // These four pull in the heaviest dependencies in the app (Three.js +
@@ -228,12 +230,14 @@ export default function App() {
             <Route path="/projects/workforce" element={<RequireSuperAdmin><WorkforcePage /></RequireSuperAdmin>} />
             <Route path="/projects/developer" element={<RequireSuperAdmin><DeveloperSettingsPage /></RequireSuperAdmin>} />
             <Route path="/projects/sharepoint-integration" element={<RequireSuperAdmin><SharePointIntegrationPage /></RequireSuperAdmin>} />
+            <Route path="/projects/email-intake" element={<RequireSuperAdmin><MailIntakePage /></RequireSuperAdmin>} />
             <Route path="/projects/ai-settings" element={<AiSettingsPage />} />
             <Route path="/projects/email-settings" element={<EmailSettingsPage />} />
             <Route path="/mail" element={<MailPage />} />
             <Route path="/projects/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/vault" element={<PrivateVaultPage />} />
             <Route path="/projects/companies" element={<PlatformCompaniesPage />} />
+            <Route path="/projects/future-updates" element={<FutureUpdatesPage />} />
             <Route path="/join-project" element={<JoinProjectPage />} />
             <Route path="/projects/:projectId/library" element={<EngineeringLibraryPage />} />
             <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />
