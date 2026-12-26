@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ServiceUnavailableException, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { DatabaseService } from '../../database/database.service';
@@ -6,7 +6,7 @@ import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
 import type { PaginationQuery, IfcParseJobData, IfcEditJobData, IfcEditOperation } from '@engineeringos/types';
-import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME } from '@engineeringos/types';
+import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME, IFC_PROCESSING_STOPPED_MESSAGE } from '@engineeringos/types';
 import { validateEditSet } from './bim-edits.validation';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -21,6 +21,22 @@ import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure 
 const BIM_MODEL_ALLOWED_EXTENSIONS = new Set(['ifc']);
 const BIM_MODEL_MAX_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB
 
+// A model is only judged after this long without an update, which covers the
+// gap between saving a row and queueing its job.
+const UNFINISHED_GRACE_MS = 2 * 60 * 1000;
+// The worker stops a job after 20 minutes, so an hour without any update while
+// 'processing' means nothing is working on it.
+const PROCESSING_SILENCE_MS = 60 * 60 * 1000;
+const QUEUE_LOOKUP_TIMEOUT_MS = 2000;
+
+interface UnfinishedModel {
+  id?: unknown;
+  status?: unknown;
+  jobId?: unknown;
+  updatedAt?: unknown;
+  processingError?: unknown;
+}
+
 @Injectable()
 export class BimService {
   private readonly logger = new Logger(BimService.name);
@@ -34,7 +50,7 @@ export class BimService {
 
   // ── BIM Models ────────────────────────────────────────────────────────────
   async getModels(companyId: string, projectId: string) {
-    return this.db.withTenant(companyId, sql => sql`
+    const models = await this.db.withTenant(companyId, sql => sql`
       SELECT m.*, u.first_name || ' ' || u.last_name AS uploaded_by_name,
         COUNT(e.id) AS element_count
       FROM bim_models m
@@ -44,6 +60,47 @@ export class BimService {
       GROUP BY m.id, u.first_name, u.last_name
       ORDER BY m.created_at DESC
     `);
+    await Promise.all(models.map(model => this.failIfAbandoned(companyId, model)));
+    return models;
+  }
+
+  // The queue's answer for a job, or 'unknown' when Redis does not answer: a
+  // queue outage must neither fail models nor hang the page.
+  private async jobState(jobId: string): Promise<string> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        this.ifcQueue.getJob(jobId).then(async job => (job ? await job.getState() : 'missing')),
+        new Promise<string>(resolve => { timer = setTimeout(() => resolve('unknown'), QUEUE_LOOKUP_TIMEOUT_MS); }),
+      ]);
+    } catch (error) {
+      this.logger.warn(`Could not read IFC job ${jobId}: ${error instanceof Error ? error.message : String(error)}`);
+      return 'unknown';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Marks a model 'failed' when no job will ever finish it (worker killed,
+  // queue data lost, job never queued), so it cannot sit in 'processing' for
+  // good. Updates the passed row to match.
+  private async failIfAbandoned(companyId: string, model: UnfinishedModel): Promise<void> {
+    if (model.status !== 'pending' && model.status !== 'processing') return;
+    const silentMs = Date.now() - new Date(model.updatedAt as string).getTime();
+    if (!(silentMs > UNFINISHED_GRACE_MS)) return;
+    const jobId = (model.jobId as string | null) ?? null;
+    const state = jobId ? await this.jobState(jobId) : 'missing';
+    const abandoned = ['missing', 'failed', 'completed'].includes(state)
+      || (model.status === 'processing' && silentMs > PROCESSING_SILENCE_MS);
+    if (!abandoned) return;
+    const result = await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET status = 'failed', processing_error = ${IFC_PROCESSING_STOPPED_MESSAGE}, updated_at = NOW()
+      WHERE id = ${model.id as string} AND company_id = ${companyId}
+        AND status = ${model.status as string} AND job_id IS NOT DISTINCT FROM ${jobId}
+    `);
+    if (result.count === 0) return;
+    model.status = 'failed';
+    model.processingError = IFC_PROCESSING_STOPPED_MESSAGE;
   }
 
   async getModelUploadUrl(companyId: string, projectId: string, filename: string) {
@@ -272,6 +329,7 @@ export class BimService {
   // available even if apps/ifc-service is temporarily down.
   async getModelStatus(companyId: string, projectId: string, modelId: string) {
     const model = await this.getModel(companyId, projectId, modelId);
+    await this.failIfAbandoned(companyId, model);
     return {
       id: model.id,
       status: model.status,
@@ -287,6 +345,24 @@ export class BimService {
   // re-uploading the file; the storage key doesn't change.
   async reprocessModel(companyId: string, projectId: string, modelId: string) {
     const model = await this.getModel(companyId, projectId, modelId);
+    await this.failIfAbandoned(companyId, model);
+
+    // Never queue a second job beside a live one. A 'failed' model can still
+    // have one: Bull waits between its automatic attempts.
+    const jobId = (model.jobId as string | null) ?? null;
+    const state = jobId ? await this.jobState(jobId) : 'missing';
+    if (state === 'unknown') throw new ServiceUnavailableException('The processing queue is not responding. Try again in a minute.');
+    const silentMs = Date.now() - new Date(model.updatedAt as string).getTime();
+    if (['waiting', 'delayed', 'paused'].includes(state) || (state === 'active' && !(silentMs > PROCESSING_SILENCE_MS))) {
+      return this.getModelStatus(companyId, projectId, modelId);
+    }
+    // Claim the retry, so that two clicks at once queue one job.
+    const claim = await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET job_id = NULL, status = 'pending', processing_error = NULL, updated_at = NOW()
+      WHERE id = ${modelId} AND company_id = ${companyId}
+        AND job_id IS NOT DISTINCT FROM ${jobId} AND NOT (status = 'pending' AND job_id IS NULL AND updated_at > NOW() - INTERVAL '2 minutes')
+    `);
+    if (claim.count === 0) return this.getModelStatus(companyId, projectId, modelId);
     // An edited version whose edits never got written has no IFC file of
     // its own yet: retry writing it from its parent's file.
     if (!model.storageKey && model.parentModelId && Array.isArray(model.editSet)) {
