@@ -57,6 +57,7 @@ function setup(opts: {
     finalize: jest.fn().mockResolvedValue(undefined),
     saveReport: jest.fn().mockResolvedValue(undefined),
     markFailed: jest.fn().mockResolvedValue(undefined),
+    markFailedIfUnfinished: jest.fn().mockResolvedValue(undefined),
   };
 
   const api = { tag: 'api' };
@@ -243,5 +244,28 @@ describe('IfcProcessingProcessor.handle', () => {
     const t = setup({ openFails: true });
     t.repo.saveReport.mockRejectedValue(new Error('db down'));
     await expect(t.processor.handle(t.job)).rejects.toThrow('bad IFC header');
+  });
+});
+
+describe('IfcProcessingProcessor.onJobFailed', () => {
+  const run = async (state: string, message: string) => {
+    const { processor, repo } = setup();
+    const job = { id: 'm1:1', data: { companyId: 'c1', modelId: 'm1' }, getState: async () => state };
+    await (processor as unknown as { onJobFailed(j: unknown, e: Error): Promise<void> }).onJobFailed(job, new Error(message));
+    return repo.markFailedIfUnfinished;
+  };
+
+  it('records a job Bull gave up on after the worker died', async () => {
+    const mark = await run('failed', 'job stalled more than allowable limit');
+    expect(mark).toHaveBeenCalledWith('c1', 'm1', 'm1:1', expect.stringContaining('ran out of memory'));
+  });
+
+  it('keeps the real reason for any other final failure', async () => {
+    const mark = await run('failed', 'Promise timed out');
+    expect(mark).toHaveBeenCalledWith('c1', 'm1', 'm1:1', 'Promise timed out');
+  });
+
+  it('waits while Bull still has attempts left', async () => {
+    expect(await run('delayed', 'boom')).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,11 @@
-import { Processor, Process } from '@nestjs/bull';
+import { Processor, Process, OnQueueFailed } from '@nestjs/bull';
 import type { Job } from 'bull';
 import { Logger } from '@nestjs/common';
 import {
   IFC_PROCESSING_QUEUE,
   IFC_PARSE_JOB_NAME,
   IFC_PROCESSING_STAGES,
+  IFC_PROCESSING_STOPPED_MESSAGE,
 } from '@engineeringos/types';
 import type { IfcParseJobData, IfcProcessingStage } from '@engineeringos/types';
 import { StorageService } from '../storage/storage.service';
@@ -34,6 +35,22 @@ export class IfcProcessingProcessor {
     private readonly repo: IfcRepositoryService,
     private readonly report: IfcReportService,
   ) {}
+
+  // The catch in handle() never runs when the worker process dies (out of
+  // memory, restart): Bull later fails the stalled job itself and only raises
+  // this event. It covers every job on this queue, edit jobs included.
+  @OnQueueFailed()
+  async onJobFailed(job: Job<IfcParseJobData> | null, error: Error): Promise<void> {
+    if (!job) return;
+    try {
+      // Between attempts the job is 'delayed'; only the last failure counts.
+      if ((await job.getState()) !== 'failed') return;
+      const message = error.message.includes('stalled') ? IFC_PROCESSING_STOPPED_MESSAGE : error.message;
+      await this.repo.markFailedIfUnfinished(job.data.companyId, job.data.modelId, String(job.id), message);
+    } catch (markError) {
+      this.logger.error(`Model ${job.data.modelId} — could not record job failure: ${errorMessage(markError)}`);
+    }
+  }
 
   @Process(IFC_PARSE_JOB_NAME)
   async handle(job: Job<IfcParseJobData>): Promise<void> {
