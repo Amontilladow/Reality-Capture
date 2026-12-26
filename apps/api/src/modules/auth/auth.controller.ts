@@ -68,7 +68,9 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  // Higher than the other auth routes: the web app renews on every full page load, the caller must
+  // already hold an unguessable refresh token, and the bucket is per IP (shared by a whole office).
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Exchange a refresh token for new tokens' })
