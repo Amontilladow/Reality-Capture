@@ -29,14 +29,17 @@ const bad = [at(0.1, 0.9, 0, 0), at(0.9, 0.9, 16, 0), at(0.1, 0.3, 0.6, -12)];
 
 let change: (p: DraftPoint[]) => void;
 let close: () => void;
+let loadStoreys: (floors: { id: string; name: string; y: number }[]) => void;
 function Harness({ initial }: { initial: DraftPoint[] }) {
   const [points, setPoints] = useState(initial);
   const [open, setOpen] = useState(true);
+  const [floors, setFloors] = useState<{ id: string; name: string; y: number }[]>([]);
+  loadStoreys = setFloors;
   change = setPoints;
   close = () => setOpen(false);
   return (
     <>
-      {open && <RegistrationPanel projectId="p" modelId="m" registrations={[]} points={points} floors={[]} footprintM={20}
+      {open && <RegistrationPanel projectId="p" modelId="m" registrations={[]} points={points} floors={floors} footprintM={20}
         onPointsChange={setPoints} snap onSnapChange={() => {}} onClose={() => {}} />}
       <ConfirmHost />
     </>
@@ -103,6 +106,14 @@ describe('saving a registration that has not passed its checks', () => {
     act(() => change(bad));
     await ask(user, screen.getByRole('button', { name: 'Save registration' }));
     act(() => close());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(saveRegistration).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending question when late storey data moves the floor level', async () => {
+    const { user, save } = await open(bad.map((p) => ({ ...p, model: { ...p.model!, baseY: -3 } })));
+    await ask(user, save);
+    act(() => loadStoreys([{ id: '1', name: 'Ground Floor', y: -3.2 }]));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(saveRegistration).not.toHaveBeenCalled();
   });
