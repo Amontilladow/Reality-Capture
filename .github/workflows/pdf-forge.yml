@@ -1,0 +1,48 @@
+name: Peditor (Paperbat build)
+
+# Builds the Paperbat stage of apps/ai-service/Dockerfile exactly as Render does and runs every Peditor tool
+# through routers/pdf_tools.py against the real program, inside the service's base image, so a Paperbat build that
+# fails (the Dockerfile itself tolerates that and turns Peditor off) shows up here, not after a deploy.
+on:
+  pull_request:
+    paths:
+      - apps/ai-service/Dockerfile
+      - apps/ai-service/app/routers/pdf_tools.py
+      - apps/ai-service/tests/test_pdf_tools_router.py
+      - .github/workflows/pdf-forge.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/ai-service/Dockerfile
+      - apps/ai-service/app/routers/pdf_tools.py
+
+concurrency:
+  group: pdf-forge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paperbat:
+    name: Build Paperbat and run every Peditor tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the Paperbat stage
+        run: docker build -f apps/ai-service/Dockerfile --target paperbatbuild -t m4os-paperbat .
+
+      - name: Copy the program out
+        run: |
+          id=$(docker create m4os-paperbat)
+          docker cp "$id:/out/." "$RUNNER_TEMP/out"
+          docker rm "$id"
+          test -x "$RUNNER_TEMP/out/paperbat/paperbat" || { echo "Paperbat was not built: see the build step's WARNING"; exit 1; }
+          test -f "$RUNNER_TEMP/out/paperbat/LICENSE"
+
+      - name: Run every tool in the service's base image
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/out/paperbat:/opt/paperbat:ro" -v "$PWD/apps/ai-service:/svc:ro" python:3.12-slim \
+            bash -c "pip install --quiet --no-cache-dir fastapi==0.162.0 python-multipart==0.0.32 pydantic==2.13.5 pydantic-settings==2.10.1 httpx==0.27.0 pytest==8.2.0 \
+              && cp -r /svc /tmp/svc && cd /tmp/svc \
+              && PDF_FORGE_REAL_CLI=/opt/paperbat/paperbat python -m pytest -q -p no:cacheprovider tests/test_pdf_tools_router.py"
