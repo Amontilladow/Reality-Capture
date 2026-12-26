@@ -122,11 +122,11 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
     <figure className="relative rounded-lg border border-ink-100/10 bg-base-950/70 my-4">
       <figcaption className="flex items-center justify-between gap-2 px-4 h-10 border-b border-ink-100/10 text-xs font-semibold text-ink-500">
         <span>{label}</span>
-        <button type="button" onClick={copy} className="h-8 px-3 -mr-2 rounded-md text-ink-300 hover:text-ink-100 hover:bg-base-700 transition-colors" aria-label={`Copy ${label}`}>
+        <button type="button" onClick={copy} className="h-8 px-4 -mr-2 rounded-md text-ink-300 hover:text-ink-100 hover:bg-base-700 transition-colors" aria-label={`Copy ${label}`}>
           {copied ? 'Copied' : 'Copy'}
         </button>
       </figcaption>
-      <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed text-ink-100"><code>{code}</code></pre>
+      <pre className="overflow-x-auto p-4 text-sm leading-relaxed text-ink-100"><code>{code}</code></pre>
     </figure>
   );
 }
@@ -142,7 +142,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-const C = ({ children }: { children: ReactNode }) => <code className="px-1.5 py-0.5 rounded bg-base-700 text-ink-100 text-[0.9em] break-words">{children}</code>;
+const C = ({ children }: { children: ReactNode }) => <code className="px-2 py-0 rounded bg-base-700 text-ink-100 break-words">{children}</code>;
 const A = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} className="underline decoration-blueprint/60 underline-offset-4 hover:text-ink-100 break-all">{children}</a>;
 
 function Table({ head, rows, caption }: { head: string[]; rows: ReactNode[][]; caption: string }) {
@@ -151,10 +151,10 @@ function Table({ head, rows, caption }: { head: string[]; rows: ReactNode[][]; c
       <table className="w-full text-sm text-left">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-base-900 text-ink-500 text-xs uppercase tracking-wider">
-          <tr>{head.map((h) => <th key={h} scope="col" className="px-4 py-3 font-bold whitespace-nowrap">{h}</th>)}</tr>
+          <tr>{head.map((h) => <th key={h} scope="col" className="px-4 py-4 font-bold whitespace-nowrap">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-ink-100/10">
-          {rows.map((r, i) => <tr key={i}>{r.map((cell, j) => <td key={j} className="px-4 py-3 align-top text-ink-300">{cell}</td>)}</tr>)}
+          {rows.map((r, i) => <tr key={i}>{r.map((cell, j) => <td key={j} className="px-4 py-4 align-top text-ink-300">{cell}</td>)}</tr>)}
         </tbody>
       </table>
     </div>
@@ -181,13 +181,13 @@ export default function DevelopersPage() {
           webhook the moment an issue changes, or connect an AI agent through MCP. The Public API is read-only.
         </p>
         <dl className="mt-8 grid gap-4 sm:grid-cols-3 text-sm">
-          <div className="rounded-lg border border-ink-100/10 p-4"><dt className="text-ink-500 text-xs uppercase tracking-wider font-bold">Base URL</dt><dd className="mt-1 text-ink-100 break-all font-mono text-[13px]">{PUBLIC_API_BASE}</dd></div>
-          <div className="rounded-lg border border-ink-100/10 p-4"><dt className="text-ink-500 text-xs uppercase tracking-wider font-bold">Auth</dt><dd className="mt-1 text-ink-100">Company API key in <span className="font-mono text-[13px]">X-API-Key</span></dd></div>
-          <div className="rounded-lg border border-ink-100/10 p-4"><dt className="text-ink-500 text-xs uppercase tracking-wider font-bold">Format</dt><dd className="mt-1 text-ink-100">JSON over HTTPS, OpenAPI 3.1</dd></div>
+          <div className="rounded-lg border border-ink-100/10 p-4"><dt className="text-ink-500 text-xs uppercase tracking-wider font-bold">Base URL</dt><dd className="mt-2 text-ink-100 break-all font-mono text-sm">{PUBLIC_API_BASE}</dd></div>
+          <div className="rounded-lg border border-ink-100/10 p-4"><dt className="text-ink-500 text-xs uppercase tracking-wider font-bold">Auth</dt><dd className="mt-2 text-ink-100">Company API key in <span className="font-mono text-sm">X-API-Key</span></dd></div>
+          <div className="rounded-lg border border-ink-100/10 p-4"><dt className="text-ink-500 text-xs uppercase tracking-wider font-bold">Format</dt><dd className="mt-2 text-ink-100">JSON over HTTPS, OpenAPI 3.1</dd></div>
         </dl>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] items-start">
         <nav aria-label="On this page" className="lg:sticky lg:top-6">
           {/* A scrolling row of chips on phones, a list beside the text on wide screens. */}
           <ul className="flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0 -mx-4 px-4 lg:mx-0 lg:px-0 [scrollbar-width:none]">
@@ -201,9 +201,9 @@ export default function DevelopersPage() {
           </ul>
         </nav>
 
-        <article className="panel p-5 sm:p-10 space-y-10 min-w-0">
+        <article className="panel p-6 sm:p-10 space-y-10 min-w-0">
           <Section id="quick-start" title="Quick start">
-            <ol className="list-decimal pl-5 space-y-2">
+            <ol className="list-decimal pl-6 space-y-2">
               <li>A super admin of your company opens <strong className="text-ink-100">Company settings &gt; Public API keys</strong> in M4OS, creates a key and chooses the projects it may read. The key is shown once: copy it into your secret store.</li>
               <li>Send it in the <C>X-API-Key</C> header of every request.</li>
               <li>Read the first page of projects, then the issues, captures or progress of any project the key may read.</li>
@@ -223,7 +223,7 @@ export default function DevelopersPage() {
             <Table
               caption="Public API endpoints"
               head={['Method and path', 'Returns', 'Query parameters']}
-              rows={ENDPOINTS.map((e) => [<span key="p" className="font-mono text-[13px] text-ink-100 whitespace-nowrap">{e.method} {e.path}</span>, e.returns, e.params])}
+              rows={ENDPOINTS.map((e) => [<span key="p" className="font-mono text-sm text-ink-100 whitespace-nowrap">{e.method} {e.path}</span>, e.returns, e.params])}
             />
             <p>The full schema of every response is in the <A href={OPENAPI_PATH}>OpenAPI file</A>.</p>
           </Section>
@@ -236,7 +236,7 @@ export default function DevelopersPage() {
           <Section id="errors" title="Errors">
             <p>An error answers with an HTTP status and a stable <C>code</C> you can test in your code, a message for people, and a <C>requestId</C> to quote if you contact support.</p>
             <CodeBlock label="An error response" code={ERROR_ENVELOPE} />
-            <Table caption="Error codes" head={['Status', 'Code', 'Meaning']} rows={ERRORS.map((e) => [e.status, <span key="c" className="font-mono text-[13px] text-ink-100">{e.code}</span>, e.meaning])} />
+            <Table caption="Error codes" head={['Status', 'Code', 'Meaning']} rows={ERRORS.map((e) => [e.status, <span key="c" className="font-mono text-sm text-ink-100">{e.code}</span>, e.meaning])} />
           </Section>
 
           <Section id="rate-limits" title="Rate limits">
@@ -245,7 +245,7 @@ export default function DevelopersPage() {
 
           <Section id="webhooks" title="Webhooks">
             <p>Instead of polling, M4OS can call your server when something happens. A super admin adds an endpoint (an HTTPS URL) and picks its events in <strong className="text-ink-100">Company settings &gt; Webhooks</strong>. The signing secret is shown once; it can be rotated there at any time.</p>
-            <Table caption="Webhook events" head={['Event', 'Sent when', 'data']} rows={WEBHOOK_EVENTS.map((e) => [<span key="n" className="font-mono text-[13px] text-ink-100 whitespace-nowrap">{e.name}</span>, e.when, <span key="d" className="font-mono text-[13px]">{e.data}</span>])} />
+            <Table caption="Webhook events" head={['Event', 'Sent when', 'data']} rows={WEBHOOK_EVENTS.map((e) => [<span key="n" className="font-mono text-sm text-ink-100 whitespace-nowrap">{e.name}</span>, e.when, <span key="d" className="font-mono text-sm">{e.data}</span>])} />
             <p>Each delivery is a <C>POST</C> with a JSON body <C>{'{ "event", "data" }'}</C> and three headers: the event name, a delivery id (the same on every retry, so you can ignore repeats) and an HMAC-SHA256 signature of the raw body made with your secret.</p>
             <CodeBlock label="A delivery" code={WEBHOOK_BODY} />
             <p>Check the signature before you trust a delivery:</p>
@@ -261,7 +261,7 @@ export default function DevelopersPage() {
           </Section>
 
           <Section id="files" title="OpenAPI and discovery">
-            <ul className="list-disc pl-5 space-y-2">
+            <ul className="list-disc pl-6 space-y-2">
               <li>OpenAPI 3.1 description: <A href={OPENAPI_PATH}>{OPENAPI_PATH}</A></li>
               <li>API catalog (RFC 9727): <A href={API_CATALOG_PATH}>{API_CATALOG_PATH}</A></li>
               <li>AI catalog: <A href={AI_CATALOG_PATH}>{AI_CATALOG_PATH}</A></li>

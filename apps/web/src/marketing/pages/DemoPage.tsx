@@ -11,7 +11,7 @@ const PAGE = MARKETING_PAGES.find((p) => p.path === '/demo')!;
 // (name, work email, company required; the rest optional), what the demo covers and what happens next beside it.
 // The request is stored in M4OS and the M4OS team is told in the app. No email is sent from the form.
 
-export const INTERESTS: { value: string; label: string }[] = [
+const INTERESTS: { value: string; label: string }[] = [
   { value: 'site_drawings', label: 'Site drawings' },
   { value: 'documents', label: 'Documents and submittals' },
   { value: 'issues_rfis', label: 'Issues, snags and RFIs' },
@@ -42,14 +42,14 @@ function Field({ label, name, required, hint, className = '', ...rest }: { label
     <div className={className}>
       <label htmlFor={id} className="field-label">{label} {required ? <span className="text-danger">*</span> : <span className="text-ink-500 font-normal">(optional)</span>}</label>
       <input id={id} name={name} required={required} className="field-input" aria-describedby={hint ? `${id}-hint` : undefined} {...rest} />
-      {hint && <p id={`${id}-hint`} className="mt-1 text-xs text-ink-500">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="mt-2 text-xs text-ink-500">{hint}</p>}
     </div>
   );
 }
 
 function Check() {
   return (
-    <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-ok mt-0.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+    <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-ok mt-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
   );
 }
 
@@ -125,14 +125,14 @@ export function DemoForm() {
         </select>
       </div>
       <Field label="Phone or WhatsApp" name="phone" type="tel" pattern="[+()\d][\d\s().+\-]{5,24}" placeholder="+971 50 123 4567" autoComplete="tel" inputMode="tel" />
-      <Field label="Best time for a call" name="preferredTime" maxLength={200} placeholder="e.g. Sunday to Thursday mornings, Dubai time" />
+      <Field label="Best time for a call" name="preferredTime" maxLength={200} placeholder="e.g. Sunday mornings, Dubai time" />
       <fieldset className="sm:col-span-2">
         <legend className="field-label">What would you like to see? <span className="text-ink-500 font-normal">(optional)</span></legend>
-        <div className="mt-1 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
           {INTERESTS.map((i) => {
             const on = interests.includes(i.value);
             return (
-              <label key={i.value} className={`flex items-center gap-3 min-h-11 px-3 rounded-lg border cursor-pointer text-sm transition-colors ${on ? 'border-blueprint/60 bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
+              <label key={i.value} className={`flex items-center gap-4 min-h-11 px-4 rounded-lg border cursor-pointer text-sm transition-colors ${on ? 'border-blueprint/60 bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
                 <input type="checkbox" checked={on} onChange={() => toggle(i.value)} className="h-4 w-4 accent-signal" />
                 {i.label}
               </label>
@@ -170,34 +170,36 @@ export default function DemoPage() {
           <li aria-current="page">Book a demo</li>
         </ol>
       </nav>
+      {/* On a phone the form comes straight after the heading (as on the demo pages of the large construction
+          platforms); on a wide screen the details sit beside it. */}
       <div className="grid gap-6 lg:grid-cols-5 items-start">
-        <section aria-labelledby="demo-h" className="lg:col-span-2 space-y-6 lg:sticky lg:top-6">
-          <div>
-            <p className="eyebrow">Book a demo</p>
-            <h1 id="demo-h" className="mt-2 text-4xl sm:text-5xl font-extrabold tracking-tight">See M4OS on a project like yours</h1>
-            <p className="mt-4 text-base sm:text-lg text-ink-300 leading-relaxed">A live walkthrough with the M4OS team, built around how your site and office teams work today.</p>
-          </div>
-          <div className="panel p-5 sm:p-6">
+        <div className="lg:col-span-2 lg:row-start-1">
+          <p className="eyebrow">Book a demo</p>
+          <h1 id="demo-h" className="mt-2 text-4xl sm:text-5xl font-extrabold tracking-tight">See M4OS on a project like yours</h1>
+          <p className="mt-4 text-base sm:text-lg text-ink-300 leading-relaxed">A live walkthrough with the M4OS team, built around how your site and office teams work today.</p>
+        </div>
+        <section aria-labelledby="demo-h" className="lg:col-span-3 lg:col-start-3 lg:row-start-1 lg:row-span-2 panel p-4 sm:p-8">
+          <DemoForm />
+        </section>
+        <div className="lg:col-span-2 lg:row-start-2 space-y-6">
+          <div className="panel p-4 sm:p-6">
             <h2 className="text-lg font-bold text-ink-100 mb-4">What the demo covers</h2>
-            <ul className="space-y-3 text-sm text-ink-300">
-              {COVERS.map((c) => <li key={c} className="flex gap-3"><Check />{c}</li>)}
+            <ul className="space-y-4 text-sm text-ink-300">
+              {COVERS.map((c) => <li key={c} className="flex gap-4"><Check />{c}</li>)}
             </ul>
           </div>
-          <div className="panel p-5 sm:p-6">
+          <div className="panel p-4 sm:p-6">
             <h2 className="text-lg font-bold text-ink-100 mb-4">What happens next</h2>
-            <ol className="space-y-3 text-sm text-ink-300">
+            <ol className="space-y-4 text-sm text-ink-300">
               {NEXT.map((n, i) => (
-                <li key={n} className="flex gap-3">
+                <li key={n} className="flex gap-4">
                   <span aria-hidden="true" className="grid place-items-center w-6 h-6 shrink-0 rounded-full border border-blueprint/50 text-blueprint text-xs font-bold">{i + 1}</span>
                   {n}
                 </li>
               ))}
             </ol>
           </div>
-        </section>
-        <section aria-label="Demo request form" className="lg:col-span-3 panel p-5 sm:p-8">
-          <DemoForm />
-        </section>
+        </div>
       </div>
     </MarketingLayout>
   );

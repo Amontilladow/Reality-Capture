@@ -82,7 +82,7 @@ function Banner({ data, error, loading, now }: { data: StatusSummary | null; err
         <StateIcon state="major_outage" />
         <div>
           <p className="text-lg font-bold text-ink-100">We can’t reach the M4OS service right now</p>
-          <p className="text-sm text-ink-300 mt-1">This page could not load the live status. The platform may be unavailable, or your connection may be down. We try again every minute.</p>
+          <p className="text-sm text-ink-300 mt-2">This page could not load the live status. The platform may be unavailable, or your connection may be down. We try again every minute.</p>
         </div>
       </div>
     );
@@ -94,7 +94,7 @@ function Banner({ data, error, loading, now }: { data: StatusSummary | null; err
       <StateIcon state={data.overall} />
       <div className="min-w-0">
         <p className={`text-xl sm:text-2xl font-extrabold tracking-tight ${data.overall === 'operational' ? 'text-ink-100' : s.text}`}>{s.banner}</p>
-        <p className="text-sm text-ink-500 mt-1">Updated {minutesAgo(data.generatedAt, now)} · refreshes every minute</p>
+        <p className="text-sm text-ink-500 mt-2">Updated {minutesAgo(data.generatedAt, now)} · refreshes every minute</p>
       </div>
     </div>
   );
@@ -102,9 +102,9 @@ function Banner({ data, error, loading, now }: { data: StatusSummary | null; err
 
 function IncidentCard({ incident, open }: { incident: Incident; open: boolean }) {
   return (
-    <article className={`panel p-5 sm:p-6 space-y-4 ${open ? 'border-warn/40' : ''}`} aria-label={incident.title}>
+    <article className={`panel p-6 sm:p-6 space-y-4 ${open ? 'border-warn/40' : ''}`} aria-label={incident.title}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`inline-flex items-center h-7 px-3 rounded-full border text-xs font-bold uppercase tracking-wider ${IMPACT_TONE[incident.impact]}`}>
+        <span className={`inline-flex items-center h-7 px-4 rounded-full border text-xs font-bold uppercase tracking-wider ${IMPACT_TONE[incident.impact]}`}>
           {IMPACT_LABEL[incident.impact]}
         </span>
         <span className="text-xs font-semibold text-ink-300">{STATUS_LABEL[incident.status]}</span>
@@ -115,7 +115,7 @@ function IncidentCard({ incident, open }: { incident: Incident; open: boolean })
           <li key={u.id} className="relative">
             <span aria-hidden="true" className="absolute -left-[1.3rem] top-1.5 w-2 h-2 rounded-full bg-ink-500" />
             <p className="text-sm text-ink-100"><span className="font-bold">{STATUS_LABEL[u.status]}</span> · {u.message}</p>
-            <p className="text-xs text-ink-500 mt-1 tabular-nums">{fmtDateTime(u.createdAt)}</p>
+            <p className="text-xs text-ink-500 mt-2 tabular-nums">{fmtDateTime(u.createdAt)}</p>
           </li>
         ))}
       </ol>
@@ -128,7 +128,7 @@ function UptimeBars({ component }: { component: StatusComponent }) {
   return (
     <div>
       {/* 90 days from a small tablet up, the last 30 on a phone so each day stays visible. */}
-      <div className="flex gap-[2px] h-9 items-stretch" aria-hidden="true">
+      <div className="flex gap-px h-9 items-stretch" aria-hidden="true">
         {days.map((d, i) => (
           <span
             key={d.date}
@@ -150,8 +150,8 @@ function ComponentRow({ c }: { c: StatusComponent }) {
   const s = STATE[c.state];
   const badDays = c.days.filter((d) => d.level !== 'ok' && d.level !== 'none').length;
   return (
-    <li className="py-5 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 mb-3">
+    <li className="py-6 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
         <div className="min-w-0">
           <h3 className="text-base font-bold text-ink-100">{c.name}</h3>
           <p className="text-sm text-ink-500">{c.description}</p>
@@ -252,7 +252,7 @@ export default function StatusPage() {
         </section>
       )}
 
-      <section aria-labelledby="components-h" className="panel p-5 sm:p-8">
+      <section aria-labelledby="components-h" className="panel p-6 sm:p-8">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <h2 id="components-h" className="text-2xl font-bold tracking-tight">Components</h2>
           <Legend />
@@ -262,7 +262,7 @@ export default function StatusPage() {
         ) : (
           <ul className="space-y-6" aria-hidden="true">
             {[0, 1, 2, 3].map((i) => (
-              <li key={i} className="space-y-3">
+              <li key={i} className="space-y-4">
                 <div className="h-4 w-48 rounded bg-ink-500/20" />
                 <div className="h-9 rounded bg-ink-500/15 motion-safe:animate-pulse" />
               </li>
@@ -276,7 +276,7 @@ export default function StatusPage() {
         {data ? <PastIncidents incidents={data.pastIncidents} /> : <p className="panel p-6 text-sm text-ink-500">Loading…</p>}
       </section>
 
-      <section aria-labelledby="about-h" className="panel p-5 sm:p-8 grid gap-6 lg:grid-cols-3 text-sm text-ink-300 leading-relaxed">
+      <section aria-labelledby="about-h" className="panel p-6 sm:p-8 grid gap-6 lg:grid-cols-3 text-sm text-ink-300 leading-relaxed">
         <div>
           <h2 id="about-h" className="text-lg font-bold text-ink-100 mb-2">How this page works</h2>
           <p>
@@ -287,7 +287,7 @@ export default function StatusPage() {
         <div>
           <h2 className="text-lg font-bold text-ink-100 mb-2">For developers</h2>
           <p>
-            The same data is available as JSON at <code className="text-ink-100 break-all">{STATUS_API_URL.startsWith('http') ? STATUS_API_URL : 'https://api.m4os.com/api/v1/status'}</code>.
+            The same data is available as JSON at <code className="text-ink-100 [overflow-wrap:anywhere]">{STATUS_API_URL.startsWith('http') ? STATUS_API_URL : 'https://api.m4os.com/api/v1/status'}</code>.
             See the <Link to="/developers" className="underline hover:text-ink-100">developer docs</Link> for the Public API and webhooks.
           </p>
         </div>

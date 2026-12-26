@@ -18,7 +18,7 @@ describe('selectMigrations (release control for the pre-deploy runner)', () => {
   it('a held file stays held even when it is the only pending one, and an applied file above the ceiling is only skipped', () => {
     expect(selectMigrations(['109_y.sql'], none, 107)).toEqual({ run: [], skipped: [], held: ['109_y.sql'] });
     expect(selectMigrations(['109_y.sql'], new Set(['109_y.sql']), 107)).toEqual({ run: [], skipped: ['109_y.sql'], held: [] });
-    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 128]);
+    expect([...HELD_MIGRATION_NUMBERS].sort()).toEqual([127, 128, 139]);
   });
   it('an unnumbered or malformed name is never approved implicitly; non-sql files are ignored', () => {
     expect(migrationNumber('notes.sql')).toBe(Number.POSITIVE_INFINITY);
@@ -244,10 +244,11 @@ describe('migration 139 (OpenInbox mail intake) release control', () => {
   const file = '139_openinbox_mail_intake.sql';
   const staged = join(__dirname, 'pending-migrations', file);
   const sql = () => readFileSync(staged, 'utf8').replace(/^\s*--.*$/gm, '');
-  it('is HELD: staged in pending-migrations (never read by the runner), not in migrations, and above the ceiling', () => {
+  it('is HELD: staged in pending-migrations (never read by the runner), not in migrations, and held by number', () => {
     expect(existsSync(staged)).toBe(true);
     expect(existsSync(join(__dirname, 'migrations', file))).toBe(false);
-    expect(APPROVED_MIGRATION_CEILING).toBeLessThan(139);
+    // The ceiling is above 139 since the website upgrade (140), so 139 is held by number as well.
+    expect(APPROVED_MIGRATION_CEILING < 139 || HELD_MIGRATION_NUMBERS.has(139)).toBe(true);
     expect(selectMigrations([file], new Set<string>()).held).toEqual([file]);
   });
   it('is additive: new RLS tables, one CHECK re-created with one more value, no row changed', () => {
@@ -259,5 +260,16 @@ describe('migration 139 (OpenInbox mail intake) release control', () => {
     }
     expect(s.match(/ALTER\s+TABLE\s+mail_accounts\s+\w+/gi)).toEqual(['ALTER TABLE mail_accounts DROP', 'ALTER TABLE mail_accounts ADD']);
     expect(s).toMatch(/provider IN \('microsoft', 'imap', 'openinbox'\)/);
+  });
+});
+
+describe('migration 140 (website status page and demo requests) release control', () => {
+  const dir = join(__dirname, 'migrations');
+  const file = '140_website_status_and_demo_requests.sql';
+  it('is released by this change: runs, while 127, 128 and 139 stay held', () => {
+    expect(existsSync(join(dir, file))).toBe(true);
+    const p = selectMigrations(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', '139_openinbox_mail_intake.sql', file], new Set<string>());
+    expect(p.run).toEqual([file]);
+    expect(p.held).toEqual(['127_mobile_push_devices.sql', '128_site_drawing_packages.sql', '139_openinbox_mail_intake.sql']);
   });
 });

@@ -29,7 +29,7 @@ const SECTIONS = [
   { href: '/#contact', label: 'Contact' },
 ];
 
-const NAV_LINK = 'px-4 h-10 inline-flex items-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold text-ink-300 hover:text-ink-100 transition-colors';
+const NAV_LINK = 'px-2 xl:px-4 h-10 inline-flex items-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold text-ink-300 hover:text-ink-100 transition-colors';
 const MENU_LINK = 'px-4 h-11 inline-flex items-center rounded-lg text-sm font-semibold text-ink-300 hover:bg-base-700 hover:text-ink-100 transition-colors';
 
 function Chevron() {
@@ -42,7 +42,7 @@ function Chevron() {
 
 function DesktopNav() {
   return (
-    <nav aria-label="Main" className="hidden lg:flex items-center gap-2">
+    <nav aria-label="Main" className="hidden lg:flex items-center gap-0 xl:gap-2">
       <div className="group relative">
         <Link to={PLATFORM.href} className={NAV_LINK}>{PLATFORM.label}<Chevron /></Link>
         {/* Hover bridge (pt-2) so the panel stays open while the pointer crosses the gap. */}
@@ -92,7 +92,7 @@ function MarketingHeader() {
         <DesktopNav />
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline-flex"><ThemeToggle /></span>
-          <Link to="/demo" className="hidden md:inline-flex btn-secondary !h-10 !px-5">Book a demo</Link>
+          <Link to="/demo" className="hidden md:inline-flex lg:hidden xl:inline-flex btn-secondary !h-10 !px-6">Book a demo</Link>
           <Link to="/login" {...signInIntent} className="btn-primary !h-10 !px-6">
             Sign in
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

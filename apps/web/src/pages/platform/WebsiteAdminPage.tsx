@@ -74,7 +74,7 @@ function DemoCard({ d, highlighted }: { d: DemoRequest; highlighted: boolean }) 
   });
   const details = [d.jobTitle, d.companySize ? `${d.companySize} people` : null, d.country].filter(Boolean).join(' · ');
   return (
-    <article id={`demo-${d.id}`} aria-label={`${d.name}, ${d.company}`} className={`panel px-4 sm:px-6 py-4 space-y-3 scroll-mt-24 ${highlighted ? 'ring-2 ring-blueprint' : ''}`}>
+    <article id={`demo-${d.id}`} aria-label={`${d.name}, ${d.company}`} className={`panel px-4 sm:px-6 py-4 space-y-4 scroll-mt-24 ${highlighted ? 'ring-2 ring-blueprint' : ''}`}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[12rem]">
           <h3 className="text-base font-semibold text-ink-100 font-display">{d.name} <span className="text-ink-500 font-normal">· {d.company}</span></h3>
@@ -82,7 +82,7 @@ function DemoCard({ d, highlighted }: { d: DemoRequest; highlighted: boolean }) 
         </div>
         <StatusBadge tone={DEMO_STATUS[d.status].tone} label={DEMO_STATUS[d.status].label} dot />
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <a href={`mailto:${d.email}?subject=${encodeURIComponent('Your M4OS demo')}`} className="text-blueprint underline-offset-4 hover:underline break-all">{d.email}</a>
         {d.phone && <a href={`tel:${d.phone.replace(/[^\d+]/g, '')}`} className="text-blueprint underline-offset-4 hover:underline">{d.phone}</a>}
         {d.phone && <a href={`https://wa.me/${waDigits(d.phone)}`} target="_blank" rel="noreferrer" className="text-blueprint underline-offset-4 hover:underline">WhatsApp</a>}
@@ -95,7 +95,7 @@ function DemoCard({ d, highlighted }: { d: DemoRequest; highlighted: boolean }) 
       {d.preferredTime && <p className="text-sm text-ink-300"><span className="font-semibold text-ink-100">Best time: </span>{d.preferredTime}</p>}
       {d.message && <p className="text-sm text-ink-300 whitespace-pre-wrap">{d.message}</p>}
       <p className="text-xs text-ink-500 tabular-nums">Sent {when(d.createdAt)}</p>
-      <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end border-t border-ink-100/10 pt-3">
+      <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end border-t border-ink-100/10 pt-4">
         <div>
           <label htmlFor={`status-${d.id}`} className="field-label">Status</label>
           <select id={`status-${d.id}`} className="field-input" value={d.status} disabled={save.isPending}
@@ -165,7 +165,7 @@ function NewIncidentForm({ onDone }: { onDone: () => void }) {
     });
   }
   return (
-    <form onSubmit={submit} className="panel px-4 sm:px-6 py-5 grid gap-4 sm:grid-cols-2" aria-label="Report an incident">
+    <form onSubmit={submit} className="panel px-4 sm:px-6 py-6 grid gap-4 sm:grid-cols-2" aria-label="Report an incident">
       <div className="sm:col-span-2">
         <label htmlFor="inc-title" className="field-label">Title <span className="text-danger">*</span></label>
         <input id="inc-title" name="title" required minLength={3} maxLength={200} className="field-input" placeholder="e.g. Slow drawing uploads" />
@@ -184,11 +184,11 @@ function NewIncidentForm({ onDone }: { onDone: () => void }) {
       </div>
       <fieldset className="sm:col-span-2">
         <legend className="field-label">Affected parts <span className="text-danger">*</span></legend>
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-2 mt-1">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-2 mt-2">
           {COMPONENTS.map((c) => {
             const on = components.includes(c.key);
             return (
-              <label key={c.key} className={`flex items-center gap-3 min-h-11 px-3 rounded-lg border text-sm cursor-pointer ${on ? 'border-blueprint/60 bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300'}`}>
+              <label key={c.key} className={`flex items-center gap-4 min-h-11 px-4 rounded-lg border text-sm cursor-pointer ${on ? 'border-blueprint/60 bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300'}`}>
                 <input type="checkbox" className="h-4 w-4 accent-signal" checked={on}
                   onChange={() => setComponents((cur) => (on ? cur.filter((x) => x !== c.key) : [...cur, c.key]))} />
                 {c.name}
@@ -240,7 +240,7 @@ function IncidentCard({ i }: { i: Incident }) {
     if (await confirmDialog({ title: 'Delete this incident?', message: `“${i.title}” and its updates will be removed from the status page. Use this only for a notice posted by mistake; resolve real incidents instead.`, confirmLabel: 'Delete', tone: 'danger' })) remove.mutate();
   }
   return (
-    <article className="panel px-4 sm:px-6 py-4 space-y-3" aria-label={i.title}>
+    <article className="panel px-4 sm:px-6 py-4 space-y-4" aria-label={i.title}>
       <div className="flex flex-wrap items-start gap-2">
         <h3 className="flex-1 min-w-[12rem] text-base font-semibold text-ink-100 font-display">{i.title}</h3>
         <StatusBadge tone={IMPACT_TONE[i.impact]} label={IMPACTS.find((x) => x.value === i.impact)!.label.split(':')[0]} />
@@ -254,7 +254,7 @@ function IncidentCard({ i }: { i: Incident }) {
           <li key={u.id} className="text-sm text-ink-300"><span className="font-semibold text-ink-100">{STATUS_LABEL[u.status]}</span> · {u.message} <span className="text-xs text-ink-500 tabular-nums">({when(u.createdAt)})</span></li>
         ))}
       </ol>
-      <form className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:items-end border-t border-ink-100/10 pt-3"
+      <form className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:items-end border-t border-ink-100/10 pt-4"
         onSubmit={(e) => { e.preventDefault(); if (message.trim().length >= 3) update.mutate(); }}>
         <div>
           <label htmlFor={`st-${i.id}`} className="field-label">New status</label>
@@ -284,7 +284,7 @@ function StatusTab() {
   return (
     <div className="space-y-6">
       <section aria-labelledby="live-h" className="panel px-4 sm:px-6 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 id="live-h" className="text-base font-semibold text-ink-100 font-display">Live checks</h2>
           <a href="/status" target="_blank" rel="noreferrer" className="text-sm text-blueprint underline-offset-4 hover:underline">Open the public status page</a>
         </div>
