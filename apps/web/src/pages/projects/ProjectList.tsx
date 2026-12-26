@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { ProjectDoorCard } from '../../components/projects/ProjectDoorCard';
 import { CreateProjectModal } from '../../components/projects/CreateProjectModal';
+import { InstallAppButton } from '../../components/projects/InstallAppButton';
 import { SubscriptionBanner } from '../../components/billing/SubscriptionBanner';
 import { CompanyExecutiveBriefing } from '../../components/overview/CompanyExecutiveBriefing';
 import { StatTile } from '../../components/ui/StatTile';
@@ -82,7 +83,12 @@ export default function ProjectList() {
 
           {projects.length > 0 && (
             <section aria-labelledby="your-projects" className="mb-8">
-              <h2 id="your-projects" className="eyebrow mb-4">Your projects · tap one to enter</h2>
+              {/* Install M4OS app sits on the doors' own heading row (Moe, 26 Dec 2026), so everyone sees it
+                  right beside the projects; it hides itself once M4OS is installed. */}
+              <div className="mb-4 flex items-center justify-between gap-4">
+                <h2 id="your-projects" className="eyebrow min-w-0">Your projects · tap one to enter</h2>
+                <InstallAppButton />
+              </div>
               <div className="enter-stagger grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {projects.map((p) => (
                   <ProjectDoorCard key={p.id} project={p} canSetPhoto={canCreateProject} />
