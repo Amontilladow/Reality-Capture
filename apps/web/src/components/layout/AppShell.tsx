@@ -69,6 +69,8 @@ interface NavGroup {
 const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: 'Share files', icon: IconShare };
 // Magical converter (Filee): for everyone, like Share files (Moe, 21 Dec 2026).
 const CONVERTER_NAV_ITEM: NavItem = { to: 'converter', href: '/projects/converter', label: 'Magical converter', icon: IconConvert };
+// PDF Forge (Paperbat): for everyone, like the converter (Moe, 26 Dec 2026).
+const PDF_FORGE_NAV_ITEM: NavItem = { to: 'pdf-forge', href: '/projects/pdf-forge', label: 'PDF Forge', icon: IconPdfForge };
 
 // One sidebar, grouped by job, the same inside a project and outside one
 // (user test 19 Dec 2026: items listed twice, and Mail, Messages and
@@ -111,7 +113,7 @@ const NAV_GROUPS: NavGroup[] = [
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
-  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [CONVERTER_NAV_ITEM, SHARE_NAV_ITEM] },
+  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PDF_FORGE_NAV_ITEM, CONVERTER_NAV_ITEM, SHARE_NAV_ITEM] },
 ];
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
@@ -176,6 +178,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
       { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
+      PDF_FORGE_NAV_ITEM,
       CONVERTER_NAV_ITEM,
       SHARE_NAV_ITEM,
     ],
@@ -853,6 +856,15 @@ function IconConvert({ className }: { className?: string }) {
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 8h12l-3-3M20 16H8l3 3" />
       <path d="M19 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6zM5 17.5l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z" />
+    </svg>
+  );
+}
+function IconPdfForge({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3h8l4 4v6" />
+      <path d="M14 3v4h4M6 3v18h6" />
+      <path d="M14 21l6-6M17 15l3 3M9 9h4M9 13h3" />
     </svg>
   );
 }
