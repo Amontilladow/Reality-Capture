@@ -1,6 +1,6 @@
 # M4OS BI: Phase 4 production-readiness plan
 
-Date: 26 December 2026. Status: planning document only. Nothing in this plan has been built, scheduled or deployed, and production was not accessed to write it. Every item marked "to verify" rests on vendor behaviour that must be confirmed in a staging spike before it is relied on.
+Date: 26 December 2026. Revision 2 (Phase 4.0 amendments, same day; the changes are collected in section 11 and also applied in place where a statement had become wrong). Status: planning document only. Nothing in this plan has been built, scheduled or deployed, and production was not accessed to write it. Every item marked "to verify" rests on vendor behaviour that must be confirmed in a staging spike before it is relied on.
 
 Sizing assumption: M4OS has about 100 internal users; the BI audience is expected to be a subset (engineering managers, directors, BIM leads), so the plan targets about 20 concurrent BI users at peak and 100 named accounts at most. Nothing here needs Redis, Celery, a second Superset instance or a cluster.
 
@@ -24,8 +24,9 @@ Sizing assumption: M4OS has about 100 internal users; the BI audience is expecte
 | B5 | Production company mapping, dedicated production BI identity and private network path do not exist | High | C |
 | B6 | No production-size data or timing evidence; queries run on the live primary | Medium | D, F |
 | B7 | No monitoring or alerting on BI; no restore drill | Medium | C |
-| B8 | Freshness depends on a 5-minute cache and manual refresh; no explicit "last successful refresh" for the user | Medium | E |
-| B9 | Superset concurrency is limited to 4 simultaneous queries (no connection pooling in Superset's data connections) | Low at 20 users | D |
+| B8 | Freshness is mislabelled: the dashboards show a query time, and no genuine extraction or refresh process exists, so "last refresh" cannot truthfully be reported; three different timestamps must be shown separately (section 11.1) | Medium | E |
+| B9 | Superset runs 1 worker x 4 threads: at most 4 simultaneous chart queries; capacity above 8 users is untested; raising workers without raising the reader's connection limit causes refused connections (measured, section 11.3) | Medium | D |
+| B10 | Entra role mapping fails open in Superset's default configuration unless the registration role is set to an empty role (code reading, section 11.5) | High | A |
 
 ## 3. Proposed technical solutions
 
@@ -33,7 +34,7 @@ Sizing assumption: M4OS has about 100 internal users; the BI audience is expecte
 
 1. **SSO.** Superset uses Flask-AppBuilder, which supports OAuth/OIDC providers and LDAP (to verify against 6.1.0 in a staging spike). M4 already runs Microsoft 365, so the recommended provider is **Microsoft Entra ID via OAuth/OIDC**. Alternatives: Google Workspace OAuth if staff use Google accounts; Keycloak only if M4 wants to host its own (not justified).
 2. **MFA.** Superset has no MFA of its own. MFA is inherited from the identity provider: enforce it for the Superset application in Entra (Conditional Access, or security defaults if the tenant has no paid policies). Local passwords are then disabled for everyone except one break-glass administrator whose password is stored in the password vault and used only if SSO fails.
-3. **Per-user accounts.** Retire `m4os_bi_viewer`. Accounts are created on first SSO login (`AUTH_USER_REGISTRATION`) with role assignment from IdP group membership (`AUTH_ROLES_MAPPING`, `AUTH_ROLES_SYNC_AT_LOGIN`, to verify). A user in no mapped group receives no role and sees nothing.
+3. **Per-user accounts.** Retire `m4os_bi_viewer`. Accounts are created on first SSO login (`AUTH_USER_REGISTRATION`) with role assignment from the identity provider (`AUTH_ROLES_MAPPING`, `AUTH_ROLES_SYNC_AT_LOGIN`). **Correction:** the original sentence "a user in no mapped group receives no role and sees nothing" was an assumption and is wrong for the library code in Superset 6.1.0 (Flask-AppBuilder 5.3.1): with registration on, the registration role (default `Public`) is always added, and a user whose mapping yields no roles is still logged in. The required settings and the test matrix are in 11.5.
 4. **Roles.**
    1. `BI_Admin`: two people at most (you and one deputy). Can edit datasets and dashboards, never uses SQL Lab on production.
    2. `BI_EngineeringManager`: read-only on the four dashboards, may use dashboard filters and export of the visible chart as an image or CSV only if you approve (decision D6); no dataset, chart or dashboard editing.
@@ -47,7 +48,7 @@ Sizing assumption: M4OS has about 100 internal users; the BI audience is expecte
 
 1. **Why an ordinary session can set it.** A custom GUC ("app.*") needs no privilege to set (migration 057 says so explicitly, chosen because Render's managed Postgres did not grant the owner CREATEROLE at the time). The permissive RLS policy `system_bypass` makes rows visible whenever `current_setting('app.system_bypass')` is `'true'`. The runtime database role is the same for every request, so any code path that can run an arbitrary statement under that role (SQL injection, a compromised dependency, a mistaken raw query) can switch off tenant isolation for that transaction. `withSystemBypass()` (about 16 production and test call sites found by search) is therefore a convention, not an enforced boundary. The private vault flag `app.platform_owner` (migration 108) has the same property.
 2. **Effect on isolation elsewhere in M4OS.** Every FORCED-RLS tenant table has the bypass policy, so the whole platform's isolation depends on application code never running attacker-influenced SQL. The BI role is not affected today, because `bi_reader` can only SELECT five views, but any future BI or reporting role that can run free SQL would inherit the weakness.
-3. **Remediation, recommended sequence** (all changes need your approval and a release plan; none is made in this phase):
+3. **Remediation, recommended sequence** (all changes need your approval and a release plan; none is made in this phase). **Superseded in part by the security review in 11.4, which recommends going straight to the separate role (Step 3) and treating the token (Step 2) as optional.**
    1. **Step 1, inventory (no behaviour change).** List every `withSystemBypass` and `withPlatformOwner` caller; classify as legitimate (login, invitation acceptance, webhooks, cron, onboarding) or replaceable by `withTenant`.
    2. **Step 2, interim hardening.** Replace the literal `'true'` test with a secret comparison: the policy calls a `SECURITY DEFINER` function that compares `current_setting('app.system_bypass')` with a random token held in a table only the owner can read, and the backend sets the token from an environment secret. A SQL-injection attacker who cannot read the secret cannot set a valid value. Cheap, additive, reversible, but still one shared secret.
    3. **Step 3, the proper fix: a separate database role.** Create a role `app_system` (LOGIN, not BYPASSRLS, since managed Postgres will not grant that) and add a policy `TO app_system USING (true)` on each bypass-enabled table. `withSystemBypass()` then uses a second, small connection pool logged in as `app_system` with its own credential. The ordinary runtime role has no bypass path at all, so injected SQL cannot escalate. Same design for the platform owner. To verify: that roles can be created on the production database (Phase 2 created `bi_owner` and `bi_reader` on staging, which suggests yes).
@@ -80,12 +81,12 @@ Recommended targets for about 100 internal users:
 
 | Measure | Target | Basis |
 |---|---|---|
-| Concurrent BI users | 20 design point, 30 tolerated | 100 staff, managers only, mostly reading cached pages |
+| Concurrent BI users | 20 as a design target only; **demonstrated capacity today is 8** (no errors); 12, 20 and 30 are untested and are not claimed | 100 staff, managers only, mostly reading cached pages |
 | Chart response, cached | under 300 ms | measured 80 ms |
 | Chart response, uncached | p95 under 3 s at 8 users | measured 3.7 s: needs the optimisation below |
 | Dashboard full load | under 5 s cached, under 10 s cold | 10 to 15 charts per dashboard |
 | Cache duration | 15 minutes for tiles and charts, labelled with the query time; manual refresh button stays | data changes by the hour, not by the second |
-| Reader connections | limit 10; expected peak 4 to 8 | 2 gunicorn workers x 4 threads |
+| Reader connections | limit equal to total threads plus 2 (see 11.3); today 1 x 4 threads against a limit of 5 | measured refusals when threads exceed the limit |
 | Superset memory | alert at 1.5 GB of 2 GB; current Standard plan is enough | 426 MB peak |
 
 Order of work, cheapest first (infrastructure last):
@@ -93,21 +94,13 @@ Order of work, cheapest first (infrastructure last):
 2. **Query shape.** Collapse the 4 to 5 near-identical tile queries on a dashboard into fewer chart calls, drop unused columns, and check each view with `EXPLAIN (ANALYZE)` for sequential scans on `company_id`, `project_id`, `status`, `deadline` and `due_date`; add indexes only where a plan proves it (decision D8, as indexes are production migrations).
 3. **Cache before servers.** 15-minute cache, dashboard cache warm-up after each deploy (the existing load script does it), asynchronous loading is not needed.
 4. **Pre-aggregation.** If a view is slow at production volume, add one materialised view per heavy dashboard refreshed by the existing Nest scheduler (no new worker), which also provides the explicit "last successful refresh" time.
-5. **Then capacity.** Go to 2 gunicorn workers on the same Standard plan (memory allows it). A larger plan or a second instance, and Redis for a shared cache, only if measured p95 misses the target after steps 1 to 4. Not recommended now.
+5. **Then capacity, only if the load tests in 11.3 fail.** Two gunicorn workers on the same Standard plan (memory permits; reader limit must rise with it). A larger plan or a second instance, and Redis for a shared cache, only if measured p95 misses the target after steps 1 to 4. Not recommended now.
 
-### E. Data freshness and morning brief (implementation design, not built)
+### E. Data freshness and morning brief (implementation design, not built; revised in 11.1)
 
-Reviewed `MORNING_BRIEF_DESIGN.md`; it stands, with these decisions added.
-1. **Schedule.** `@Cron('30 6 * * *', { timeZone: 'Asia/Dubai' })` in a new `engineering-brief` module, using the scheduler already registered in `app.module.ts`. It only enqueues; the Bull processor builds and sends.
-2. **Recipient and channel.** One address, supplied by `ENGINEERING_BRIEF_RECIPIENT`; the code rejects a list or a missing value. Email only, through the existing `EmailService` (SMTP). No WhatsApp code path.
-3. **Off by default.** `ENGINEERING_BRIEF_ENABLED` defaults to false. When false the cron registers nothing and logs one line at startup. Enabling is a separate release and a separate approval.
-4. **Freshness.** A small table `bi_refresh_log(company_id, dataset, started_at, finished_at, status, row_count)` is written by every refresh run (the materialised-view refresh, or a lightweight check query when no materialised view exists). The brief prints "Last successful refresh: <Dubai time> (n hours ago)" taken from the newest `status = 'ok'` row.
-5. **Stale-data warning.** If the last successful refresh is older than 26 hours, or no row exists, the subject starts with "[STALE DATA]" and the first line of the body is a red-flag sentence stating the age. If the KPI queries themselves fail, the brief still sends a short failure notice instead of numbers, never old numbers presented as new.
-6. **Failure handling.** Bull attempts 3 with exponential backoff (same options as `notification-email`); on final failure write an audit row and send one plain-text notice to the same recipient ("brief failed, see logs"); never retry silently forever; no partial brief is sent.
-7. **Duplicate prevention.** Job id `brief:<company>:<Dubai date>` (Bull ignores a second job with the same id) plus a unique constraint on `(company_id, brief_date)` in `engineering_brief_sends`; the processor inserts the row before sending and skips if it exists, so a restart or a double deploy sends at most one email per day. A deliberate manual re-send needs a flag.
-8. **Content and privacy.** As in the design document: counts and top five oldest approved-not-released drawings by number and project, no assignee names, no filenames, no error text. Consultant approval and M4 release are separate lines.
-9. **Tests.** Unit tests for the stale rules and the date boundary at 06:30 Dubai; an integration test with the Bull queue and a fake mail transport; a test that setting the switch to false produces no job.
-10. **Dependencies.** Production SMTP is configured; a company id for the brief comes from environment configuration; the KPI SQL is shared with the BI views so that email and dashboard cannot disagree.
+1. The earlier text of this section used "last successful refresh" for a query time. That was wrong and is withdrawn: there is no extraction, replication or materialised-view process, so no refresh exists to report. The truthful definitions, the dashboard panel and exactly what the brief may say are in **11.1**.
+2. Unchanged from the first issue: schedule `@Cron('30 6 * * *', { timeZone: 'Asia/Dubai' })` using the existing scheduler; Bull queue and processor in a new `engineering-brief` module; one recipient from `ENGINEERING_BRIEF_RECIPIENT` (a list is rejected); email only through `EmailService`; no WhatsApp path; `ENGINEERING_BRIEF_ENABLED` false by default; Bull 3 attempts with backoff; one email per day through job id `brief:<company>:<Dubai date>` plus a unique `(company_id, brief_date)` row written before sending; content limited to counts and the five oldest approved-not-released drawings by number and project, no assignee names, filenames or error text; consultant approval and M4 release on separate lines.
+3. Failure: if the KPI queries fail after retries, one short plain notice is sent ("brief failed, no figures") and never stale numbers.
 
 ### F. Production validation without risking production
 
@@ -163,7 +156,7 @@ Estimated additions for production (to be priced before approval): a production 
 1. **Security.** Zero cross-company rows in the full matrix; every attempt to set bypass or tenant flags through the BI path returns nothing; SSO login works, MFA enforced, a disabled user cannot log in; no credential in the repository, images, logs or screenshots (secret scan in CI); viewer cannot create, edit, export (unless D6 approved) or run SQL.
 2. **Correctness.** All 22 tiles equal independent SQL on a production snapshot within the same five minutes; the four newly validated supporting measures also agree; documented definitions unchanged.
 3. **Performance.** On production-sized data: cached chart p95 under 300 ms; uncached chart p95 under 3 s at 8 simultaneous users; full dashboard under 5 s cached and 10 s cold; zero statement timeouts in a 20-user test; reader connections never above 8; Superset memory under 1.5 GB; primary database CPU increase under 10 percentage points during the test.
-4. **Freshness.** Every dashboard shows its query time; the brief (when enabled) shows last successful refresh and flags data over 26 hours old.
+4. **Freshness.** Every dashboard shows the three timestamps of 11.1 under their correct names; no label says "refresh" unless a refresh process exists; the brief (when enabled) reports only what 11.1 permits.
 5. **Operations.** Rotation runbook executed once on staging; restore drill completed and timed; alerts fire on a deliberately induced failure.
 
 ## 8. Rollback strategy
@@ -177,7 +170,7 @@ Estimated additions for production (to be priced before approval): a production 
 
 ## 9. Recommended implementation phases
 
-1. **Phase 4.0 (about 1 week, no production access).** Approve this plan; push the Phase 3 branch if permitted; re-run staging checks including the four new independent measures; SSO and MFA spike on the staging Superset with the Entra tenant.
+1. **Phase 4.0 (about 1 week, no production access).** (Revised order in 11.7.) Approve this plan; push the Phase 3 branch if permitted; re-run staging checks including the four new independent measures; SSO and MFA spike on the staging Superset with the Entra tenant.
 2. **Phase 4.1 (about 1 to 2 weeks).** Bypass inventory and interim token hardening (S2) as a separate platform PR; multi-company view design with the mapping table on staging, with two synthetic companies and the full leakage matrix.
 3. **Phase 4.2 (about 1 week).** Production-sized rehearsal on a restored copy or replica: volume, EXPLAIN tuning, performance targets, KPI reconciliation.
 4. **Phase 4.3 (about 1 week).** Production provisioning of the BI pair and per-company reader for the pilot company, private network, secrets, monitoring, rotation, restore drill; pilot group of three users.
@@ -192,8 +185,170 @@ Total elapsed time is an estimate for planning, not a commitment.
 4. **D4** Production SQL delivery: a numbered migration above 137 (recommended, with a down script), or a separately executed script as in staging.
 5. **D5** Production validation method: read replica if available and affordable, otherwise a restored copy (recommended), and who is authorised to run the first read-only counts.
 6. **D6** Whether engineering managers may export chart data (default: no).
-7. **D7** Cache duration 15 minutes (recommended) and the 26-hour stale threshold for the brief.
+7. **D7** Cache duration 15 minutes (recommended); the brief's "no recorded change" notice threshold (3 calendar days excluding Friday and Saturday is proposed, to be tuned).
 8. **D8** Permission to add database indexes if tuning proves them necessary (each is a production migration).
 9. **D9** Whether to push `staging/bi-pilot-phase3` (needed to re-run the staging job) and whether to open a PR for review (not merge).
 10. **D10** Fate of the staging resources: suspend `m4os-staging-ops` now (recommended once reviewed), keep staging Superset running during Phase 4.0 to 4.2, suspend after production go-live.
 11. **D11** Whether to place the production BI pair in the same region as the production database (recommended) and approval of its estimated cost before provisioning.
+
+## 11. Phase 4.0 amendments (26 December 2026)
+
+Everything below was added in response to the Phase 4.0 instruction. Evidence marked "measured" was produced on a throwaway local PostgreSQL 16 and the local Superset 6.1.0 install, not on Render staging, and not on production; marked "code reading" means read from the installed Superset 6.1.0 and Flask-AppBuilder 5.3.1 source; marked "to verify" is not yet established.
+
+### 11.1 Freshness: three timestamps, correctly named
+
+**Definitions.**
+1. **Source-data freshness** (what M4OS last recorded). The newest change time of the underlying records, taken from the records themselves: `latest_drawing_change`, `latest_rfi_change`, `latest_issue_change`, `latest_import_batch`, already exposed by `bi.data_freshness` as the maximum of each table's update time. It is a last-recorded-change time, not a synchronisation time, because there is nothing to synchronise: the views read the live tables. Limits: (a) it is only as good as the discipline of the update-time column (to verify that every write path maintains it); (b) a hard delete leaves no trace; (c) a quiet day and a broken application look the same. Projects have no change column exposed; they are reported without a freshness time.
+2. **Last successful BI query** (when the reporting database answered). The completion time of the most recent query of the freshness panel that returned without error. This shows that the reporting path (Superset, network, reader login, views) worked at that moment. It says nothing about the data being current.
+3. **Cache generation time** (when the displayed numbers were computed). Each Superset chart shows when its cached result was produced (the "Cached" indicator carries the time). A cached tile can therefore be older than item 2 by up to the cache lifetime.
+
+**Rule.** A successful query on live views is not a data refresh. The words "refresh" and "refreshed" are not used on any dashboard or in the brief unless a genuine refresh process exists (for instance a materialised view refresh, which would then be a fourth timestamp, named "reporting data refreshed").
+
+**Dashboard design.** Each dashboard's footer panel is renamed "Freshness" and shows: the four source change times (labelled "Latest recorded change in M4OS"); "Last successful BI query" from a panel whose cache is switched off, so it reflects a live query each time the page is opened (to verify that a zero cache timeout on a single chart behaves as intended in 6.1.0); and a note directing the reader to the "Cached" label on each chart for generation time. The existing note text is corrected accordingly. When the freshness panel's query fails, the panel shows its error, which is itself the signal that the BI path is down.
+
+**What the morning brief can truthfully report.** The brief queries the database directly, not through Superset, so it has no cache. It reports:
+1. "Report generated: <Dubai time>" (the time its queries completed).
+2. "Latest recorded change in M4OS: drawings <time>, RFIs <time>, issues <time>, import batch <time>", each with its age.
+3. A neutral notice "No recorded changes since <time> (<n> days)" when the newest change is older than the D7 threshold. The brief does not claim that the data is stale or that a synchronisation failed, because source freshness cannot distinguish an idle site from a failing pipeline.
+4. If the brief's own queries fail: only the failure notice (no figures).
+5. If `updated_at` coverage cannot be confirmed for a table, the line for that table reads "freshness not available". The table `bi_refresh_log` and the 26-hour stale rule from revision 1 are withdrawn.
+
+### 11.2 Multi-company connection isolation: test plan and measured behaviour
+
+**Design under test.** One reader login per company (`bi_reader_<slug>`), one mapping table, views that return rows only where the company id equals `bi.session_company()`, a function that looks the company up from `session_user`; the connection option `app.current_company_id` remains set and is required to agree with the mapping; one Superset Database object per company.
+
+**Actual connection behaviour (code reading and measured).**
+1. **Superset does not pool data connections.** `Database.get_sqla_engine` sets `poolclass = NullPool` by default (`superset/models/core.py`, line 495) and no call site in the package passes `nullpool=False` (searched). Every query therefore opens a new PostgreSQL connection with the stored credentials and connect options, and closes it afterwards. The `SQLALCHEMY_ENGINE_OPTIONS` pool settings (3 plus 2 overflow) in our configuration apply only to Superset's own metadata database. Consequence: there is no connection reuse between requests, hence no session state, including any SET, carries from one request to the next.
+2. **Measured, NullPool (as Superset behaves).** Two reader logins, 200 sequential requests alternating at random between them: 0 wrong contexts; 99 and 101 distinct backend processes, no process shared between the two companies. 400 requests on 4 concurrent threads: 0 wrong contexts, no shared backend process. In every request `session_user` and `current_user` equalled the intended login, the mapped company matched, and the connection option matched.
+3. **Measured, pooled connections (not how Superset behaves, but the hazard to exclude).** A SQLAlchemy QueuePool reuses the same backend: 200 alternating requests used 1 backend per company, with 0 wrong contexts because each company has its own engine. But a session-level setting committed through one request **persisted into the next request on the same pooled connection** (after the test set `app.current_company_id` to the other company, the next checkout still showed the other company's value, while `session_user` and the mapped company stayed correct). This is why the design anchors company selection on `session_user` through the mapping, not on the settable parameter, and why any future pooling needs reset-on-return.
+4. **Measured, statements a reader can issue.** `SET ROLE` to another reader and `SET SESSION AUTHORIZATION` were refused ("permission denied"). `set_config` of `app.system_bypass`, `app.platform_owner` and `app.current_company_id` was **allowed** (it is allowed for any role, which is the platform weakness of B.1); with the mapping design these did not change which rows the views returned, which is the property being relied on. Writes were refused (read-only transaction) and the mapping table was unreadable by the readers.
+5. **Measured, connection limits.** With a per-role limit of 5, 12 concurrent threads against NullPool had 49 of 400 requests refused with "too many connections for role"; these are errors, not queueing. One company exhausting its limit did not affect the other company's login. A failed connection (wrong password) left the next request working.
+
+**Staging validation to run before any production step** (extension of `isolation_tests.py` and the Phase 3 database matrix; staging only):
+1. Create two synthetic companies with distinct data, two reader logins, two Superset Database objects with their datasets and per-company viewer roles.
+2. Alternate requests between the two Superset databases through the REST API, 500 sequential and 500 concurrent (4, then 8 threads), asserting after every request that the returned rows and the freshness panel belong to the intended company.
+3. During the run, sample `pg_stat_activity` for each reader login: expected distinct backends per company, no backend ever serving both, count never above the limit.
+4. Kill a database connection mid-request (terminate backend) and stop the database briefly; confirm the next requests reconnect with the right context and that no partial result is shown as complete.
+5. Issue from each reader: `SET`/`set_config` on the three parameters, `SET ROLE`, `SET SESSION AUTHORIZATION`, `RESET ROLE`, `DISCARD ALL`; then re-run the data checks on the next request.
+6. Repeat 2 and 5 with a QueuePool variant of a test harness only, to prove the reset behaviour if pooling is ever introduced; Superset itself is not to be configured to pool.
+7. Run the checks as the Superset admin and as a per-company viewer, and confirm the viewer cannot choose the database or issue SQL.
+8. Acceptance: zero wrong-context responses; `session_user` as expected in every sample; zero cross-company backends; refusal of all role changes; every parameter change inert.
+The probe used for the measurements above is `infrastructure/staging/superset/connection_isolation_probe.py` (scratch values only).
+
+### 11.3 Actual concurrency configuration and load-test plan
+
+**Inspected configuration (Superset service as deployed).**
+1. Web workers: 1 (`gunicorn --workers 1 --threads 4 --timeout 60`, from `entrypoint.sh`), so the `gthread` model: 4 request threads in one process.
+2. Maximum concurrent chart queries: 4. Each chart request holds one thread for the duration of its query. Because the same threads serve page loads, static assets and metadata API calls, the effective figure for charts is at most 4 and often fewer during a page load.
+3. Data connection pool: none (NullPool, 11.2). Peak `bi_reader` connections therefore equal busy threads, up to 4, against a role limit of 5. Overflow: not applicable. If workers are raised to 2 (8 threads) the limit of 5 would refuse connections (measured, 11.2 item 5), so any thread increase must raise the role limit first.
+4. Metadata database pool: 3 plus 2 overflow, `pool_pre_ping` on, enough for 4 threads; the maximum connections of the Basic 256 MB plan is to verify.
+5. Queueing behaviour: requests beyond the 4 busy threads wait in the server's listen backlog until a thread is free; a request still waiting at the 60 s gunicorn timeout is killed. There is no application queue and no per-user fairness. The load test saw this as latency growth without errors at 8 users (average chart time 485 ms at 1 user, 1,114 ms at 4, 2,549 ms at 8).
+6. Throughput observed: about 3.5 charts per second at saturation (132 chart requests in 36.9 s at 4 users, 42.8 s at 8).
+7. Dashboard refresh behaviour: no automatic refresh is configured, so load comes from page opens and manual refresh; one dashboard open fires one chart request per tile and chart (10 to 15), and a browser sends several at once. A manual refresh with "force" bypasses the cache and runs every chart again; a user can therefore multiply load, and one user pressing refresh repeatedly can occupy all four threads. Mitigations to test: limit refresh to `BI_Admin` or lengthen the cache, and rate limiting is already on for the login only.
+8. **Model, not a claim.** At about 3.5 charts per second, 20 users each opening a 12-chart dashboard cold in the same minute would need about 70 seconds of full capacity, so the last user could wait roughly a minute; with warm cache (about 80 ms per chart) the same burst needs a few seconds. These are predictions to be tested. **Capacity above 8 users is not claimed.**
+
+**Staging load-test plan (8, 12, 20, 30 concurrent users; no new infrastructure).**
+1. Extend `load_test.py` to simulate users, not just threads: each virtual user opens one of the four dashboards (all of its chart calls fired with a browser-like parallelism of 6), waits 20 to 60 s of think time, and repeats for 5 minutes. Run each level cold (cache cleared, force on) and warm (cache on), and a mixed run with 10 percent of users pressing refresh.
+2. Levels: 8, 12, 20, 30 users, one run each, plus a repeat of the existing 1, 4, 8 baseline for comparability.
+3. Measure per run: dashboard completion time (p50, p95, max), chart p95, queue delay (time from request send to first byte minus the single-user service time, plus gunicorn thread occupancy), `bi_reader` connections (sampled every 0.5 s from the database, excluding the sampler), CPU and memory of the Superset service and of the staging database from Render metrics, error counts including statement timeouts and refused connections, and cache hit ratio.
+4. Pass levels (to be agreed, D7): no errors; dashboard cold p95 under 10 s; warm p95 under 5 s; memory under 1.5 GB; reader connections never above the limit.
+5. Decision rule: if a level fails, first apply query and cache measures (fewer chart calls per dashboard, longer cache, refresh restricted), re-test, and only then consider a second worker with the reader limit raised in step. No capacity claim above the highest passing level, and no infrastructure change to satisfy a target.
+6. Cost and risk: the tests run on the existing staging service, add a few minutes of query load on a 256 MB database with synthetic data (a larger synthetic data set is advisable for the 20 and 30 runs, to be agreed), and need no new resource.
+
+### 11.4 Bypass remediation: focused security review
+
+**Interim token approach** (a secret value that the policy compares with the flag).
+1. **Where the token lives.** In the backend's environment secret and, for the policy to compare against, in the database (a table or a function body readable only by the owner). So it exists in two places, and the application process memory of every component that uses the shared database service.
+2. **Who can read it.** Any code running in the API process can read the environment value, including every module and dependency, not only the few that need system access. In the database, only the owner and a security-definer function if written correctly (to verify `search_path` and privilege hygiene in a test).
+3. **SQL injection or arbitrary-query paths.** An attacker who can run arbitrary statements in an *ordinary* transaction cannot read the token from the database if the table is owner-only. But an attacker with arbitrary SQL *inside a transaction that the application has already made a system-bypass transaction* can read it back with `current_setting('app.system_bypass')`, because the application sets it there. So the token protects only against injection outside the bypass call sites, and the legitimate call sites are the ones with the largest exposure (login, invitation, webhooks).
+4. **Logs, errors, traces, diagnostics.** The token travels as a bind parameter of `set_config`. It would be exposed by: PostgreSQL statement logging with parameters (`log_statement`, `log_min_duration_statement` with parameter logging, or `auto_explain`), `pg_stat_activity` query text if the driver ever uses the simple protocol, driver or ORM debug logging, error messages and stack traces that echo parameters, APM or tracing tools that capture query parameters, and database dumps of function bodies. Whether any is enabled in production is to verify. A leak in any of these is a permanent credential leak that an attacker can use without any further vulnerability.
+5. **Replay and reuse.** A transaction-local setting (`set_config(..., true)`) is discarded at transaction end, which is good. But any session that knows the token can set it, at session level (`false`), and on a pooled connection that setting then persists into later requests handled by the same connection (the same persistence measured in 11.2 item 3). The token is a static shared secret with no expiry, no per-use binding and no audit of who used it, so a leaked value works until rotated, and rotation needs a coordinated change of the policy and the application.
+6. **Does transaction-local scope safely contain its lifetime?** Only when the application sets it with `true` and nothing else sets it. It does not stop an attacker from setting it session-wide once the value is known, and it does nothing against the existing flag value `'true'`, which anyone can set today. So it narrows the risk to token disclosure; it does not remove the freely settable variable.
+
+**Separate `app_system` role approach.**
+1. **Where the credential lives.** A second database password held only by the component that creates the system pool. The ordinary runtime pool has no way to become `app_system`: `SET ROLE` needs membership, and none is granted (the measured refusal in 11.2 item 4 is the same mechanism).
+2. **Injection effect.** SQL injected in an ordinary request runs as the ordinary role. The bypass policy is attached to `app_system` only, so no setting an attacker controls opens other tenants. This removes the freely settable variable altogether, which is the stated end condition.
+3. **Logs and diagnostics.** The credential is a connection secret, as the runtime password already is, handled by the existing secret practices and rotated with the same runbook; it never appears as a bind parameter or in SQL text.
+4. **Replay.** There is nothing to replay inside the database; stealing the credential is a separate theft (environment or deployment secret), and the pool can be limited by network rules and connection limits, and audited through its distinct login name in logs.
+5. **Residual risks.** Code that uses the system pool still has full cross-tenant read access and can be abused if it takes attacker-controlled SQL, so each call site must remain parameterised and minimal; a compromise of the API host takes both secrets. Role creation permission on the production database is to verify (Phase 2 created roles on staging).
+6. **A third, narrower option** worth evaluating for the few call sites: replace each legitimate bypass operation with a security-definer function that does exactly one job (for example "accept invitation" or "look up company by registration token") and grant execute on it to the ordinary role. This removes generic bypass entirely, but costs a function per operation and a larger code change.
+
+**Comparison.**
+| Question | Token in the policy | Separate role |
+|---|---|---|
+| Freely settable bypass variable removed | No (still exists; only a guess or leak opens it) | Yes |
+| Injection in a normal request | Protected unless token leaked | Protected |
+| Injection inside a bypass call site | Token readable, escalates | Escalates for that transaction only (role already is system) |
+| Disclosure via logs, errors, traces | Credential leak, silent | Connection-secret handling already in place |
+| Replay after leak | Yes, until rotated and re-deployed | Needs credential theft |
+| Pooled connection contamination | Possible if set at session level | Not applicable |
+| Effort and risk | Small, reversible | Moderate: second pool, policies, tests |
+| Meets "no ability to bypass via a settable variable" | No | Yes |
+
+**Recommendation (safest practical route).** Go directly to the separate `app_system` role, preceded by the call-site inventory and by converting any call site that can use `withTenant` or a narrow security-definer function. Do not ship the token interim as a security control: it keeps the settable variable and adds a secret that can leak invisibly. If role creation proves impossible on production (to verify), the token is the fallback, with statement-parameter logging confirmed off, rotation documented and the inventory completed first. Ship the old `system_bypass` policy removal only after one release cycle of both mechanisms, with a CI test that no policy accepts a session variable. The same treatment is needed for `app.platform_owner` (migration 108). Nothing is implemented in this phase.
+
+### 11.5 Entra SSO fail-closed: findings and staging test matrix
+
+**Findings from reading Flask-AppBuilder 5.3.1 (the version bundled with Superset 6.1.0), code reading only:**
+1. `AUTH_USER_REGISTRATION = False` (our current staging value) means an OAuth user with no existing Superset account is rejected. If it is switched on to allow first-login account creation, the registration role (`AUTH_USER_REGISTRATION_ROLE`, default `Public`) is added to every new user in addition to mapped roles. **An unmapped but authenticated Entra user would therefore be logged in with the Public role, or with whatever role the registration setting names.**
+2. A user whose mapping yields no roles is still logged in (the code only fails on missing username, inactive user, or registration refused); the result is a user with no roles, not a refused login. Fail-closed therefore needs either a registration role that carries no permission, or a small custom security-manager override that returns no user when the computed roles are empty.
+3. Roles are re-calculated at login only when `AUTH_ROLES_SYNC_AT_LOGIN` is true (the default is false, so a user's roles stay as first assigned). Revocation then takes effect at the user's next login, not during an existing session: the role objects are read from the Superset database on each request, so an already signed-in user keeps access until the session ends or an administrator changes the account.
+4. For the Azure provider the library takes `role_keys` from the `roles` claim of the ID token (App Roles), which avoids the group-overage problem of group IDs. Entra groups would require a custom provider call; recommend App Roles. To verify against a real Entra tenant.
+5. `PUBLIC_ROLE_LIKE` is `None` in our configuration (no anonymous access). Superset's `Public` role still exists and is what the default registration role names.
+
+**Required configuration to be tested (not applied):** `AUTH_TYPE` OAuth with Entra; `AUTH_USER_REGISTRATION = True` only together with `AUTH_USER_REGISTRATION_ROLE = "BI_NoAccess"` (an empty role created by `roles.py`); `AUTH_ROLES_MAPPING` from the three Entra App Role values to `BI_Admin`, `BI_EngineeringManager`, `BI_Viewer`; `AUTH_ROLES_SYNC_AT_LOGIN = True`; `PERMANENT_SESSION_LIFETIME` 8 h or shorter; an override so that a user whose roles contain only `BI_NoAccess` is refused at login with a clear message (fail closed on purpose, instead of relying on an empty role); local database login retained for a single break-glass administrator.
+
+**Staging test matrix** (a staging Entra app registration and test users; run only after approval of a spike):
+| # | Case | Expected result |
+|---|---|---|
+| 1 | Authorised BI administrator | Login; `BI_Admin` only; can edit datasets and dashboards; no SQL Lab |
+| 2 | Authorised engineering manager | Login; `BI_EngineeringManager` only; read-only |
+| 3 | Authorised read-only viewer | Login; `BI_Viewer` only; no export, no edit |
+| 4 | Authenticated Entra user with no authorised M4 role | Login refused (or lands on a page with no data and no menu); no dashboard, dataset, chart, API result or Public-role permission; verified with the REST API, not just the interface |
+| 5 | User removed from an authorised role | At next login roles recalculated to none, login refused; existing session ends at the lifetime or by admin deactivation (documented gap) |
+| 6 | Disabled Entra account | No new login at the identity provider; existing Superset session lasts until expiry unless deactivated by an administrator (documented gap, to measure) |
+| 7 | Expired session | Redirect to login; API calls with the old cookie refused |
+| 8 | Existing session after access revocation | Measure how long access continues; set lifetime and the admin deactivation runbook to the measured value |
+| 9 | Break-glass administrator | Local login works with a long password in the vault; usage logged; disabled in normal operation by procedure, SSO unavailable test passes |
+| 10 | Role mapping with two roles on one user | Combined permissions equal the union; no escalation beyond intended |
+| 11 | Mapping value changes at the provider | Next login reflects it (tests `AUTH_ROLES_SYNC_AT_LOGIN`) |
+| 12 | Default roles | After every case, list the user's roles and permissions: no `Public`, `Gamma`, `Alpha`, `sql_lab` or other default role present |
+The documented behaviour of `AUTH_ROLES_MAPPING` and `AUTH_ROLES_SYNC_AT_LOGIN` is treated as unproven until cases 4, 5, 8 and 11 have passed on 6.1.0.
+
+### 11.6 Acceptance criteria changes
+
+1. Add: three timestamps displayed and named as in 11.1; no word "refresh" without a refresh process; the brief reports only items 1 to 5 of 11.1.
+2. Add: multi-company probe acceptance of 11.2 on staging before any production company is provisioned.
+3. Replace the performance acceptance line by the per-level pass criteria of 11.3 and state the capacity claim as the highest passing level only.
+4. Add: Entra matrix of 11.5 all passed, including a REST API check that an unmapped user receives nothing.
+5. Add: no policy on any table accepts a freely settable session variable (after Step 3 and one release cycle), checked by an automated catalog test.
+
+### 11.7 Revised implementation order
+
+1. **4.0a (no production access, no resources).** Approve this revision; decide D12 to D15 below.
+2. **4.0b.** Staging spike for Entra on the existing staging Superset (needs an app registration; changes Render configuration, so needs your explicit approval at that point).
+3. **4.0c.** Staging multi-company build and the 11.2 validation; staging load tests of 11.3 (the extended script is written and run only with approval; the branch must be pushed for the service to receive it).
+4. **4.1.** Bypass call-site inventory and the separate-role design on staging first (not the token).
+5. **4.2.** Production-size rehearsal on a replica or restored copy, once 4.0c passes.
+6. **4.3.** Production BI provisioning for the pilot company with per-company reader, private network, secrets, monitoring and restore drill.
+7. **4.4.** Wider rollout; brief enablement as its own approval; separate-role release as a platform release (it should not wait for BI).
+The earlier timings are unchanged and remain estimates; the Entra spike and the load tests add about one week.
+
+### 11.8 Unverified items (explicit list)
+
+1. Entra App Role claim and the exact role-mapping behaviour in a real tenant.
+2. Per-chart cache timeout of zero in Superset 6.1.0, and the cached-time indicator text.
+3. That update-time columns are maintained on every write path of the four tables (also the deletion blind spot).
+4. Role creation rights, statement-parameter logging settings and `log_connections` on the production database.
+5. Render read-replica availability and price; Cloudflare Access pricing for 100 users; cron minimum billing; maximum connections of the Basic 256 MB metadata database.
+6. All figures in sections 3.D and 11.3 above the measured 8-user level.
+7. All cost figures, which remain estimates from published plan prices and are unchanged from revision 1.
+
+### 11.9 Remaining decisions (short list)
+
+D1 to D11 of section 10 stand. New or amended:
+1. **D12** Freshness wording: approve the three timestamp names and the withdrawal of "last successful refresh" and the 26-hour rule.
+2. **D13** Bypass route: approve going directly to the separate `app_system` role (recommended), with the token only as a fallback.
+3. **D14** Authorise a staging Entra spike (needs a staging app registration and a Render configuration change) and a staging multi-company and load-test run (needs the branch pushed).
+4. **D15** Approve the fail-closed login override (refuse users with no mapped role) rather than relying on an empty role alone.
+5. **D7** (amended): cache duration and the brief's "no recorded change" threshold.
