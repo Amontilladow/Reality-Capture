@@ -1,11 +1,11 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { LogoMark } from './components/ui/LogoMark';
 import { useSessionBootstrap } from './lib/hooks/use-session-bootstrap';
 import { useAppFonts } from './lib/hooks/use-app-fonts';
 import { useWebVitalsGate } from './lib/hooks/use-web-vitals-gate';
 import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
+import { RouteLoading } from './components/RouteLoading';
 import { RequireSuperAdmin } from './components/RequireSuperAdmin';
 import { useAuthStore } from './store/auth.store';
 
@@ -122,14 +122,6 @@ const MeetingDetailPage = lazy(() => import('./pages/meetings/MeetingDetailPage'
 const GuestMeetingPage = lazy(() => import('./pages/external/GuestMeetingPage'));
 const RemoteDesktopPage = lazy(() => import('./pages/RemoteDesktopPage'));
 
-function RouteLoading() {
-  return (
-    <div className="flex flex-col items-center justify-center gap-4 h-screen">
-      <LogoMark className="w-9 h-9 motion-safe:animate-pulse" />
-      <span className="text-sm text-ink-500">Loading…</span>
-    </div>
-  );
-}
 
 // "/" used to redirect straight to /projects unconditionally, which meant
 // an unauthenticated visitor landed on nothing before being bounced again
