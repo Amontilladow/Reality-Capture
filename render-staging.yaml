@@ -73,8 +73,8 @@ services:
         value: e1a62761-2aef-4866-a556-68c2982c7452
       - key: BI_OTHER_TENANT_ID      # synthetic second company, used only by the isolation tests
         value: c4908044-3a7b-4f7c-ae78-9dad90f95214
-      - key: BI_SQLLAB_ENABLED       # true only while administrator tests run; set back to false afterwards
-        value: "true"
+      - key: BI_SQLLAB_ENABLED       # false = SQL Lab not exposed (hardened state). Set to "true" only for a supervised administrator test
+        value: "false"
       - key: CACHE_SECONDS
         value: "300"
       - key: PYTHONUNBUFFERED

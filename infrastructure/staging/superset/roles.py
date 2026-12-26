@@ -1,4 +1,4 @@
-"""Creates the BI_Viewer role (Gamma-based; no SQL Lab, no uploads) with access to the five bi datasets only, and a viewer user."""
+"""Creates the empty BI_NoAccess role and the BI_Viewer role (Gamma-based; no SQL Lab, no uploads) with access to the five bi datasets only, and a viewer user."""
 import os, re
 from superset.app import create_app
 app = create_app()
@@ -6,6 +6,12 @@ with app.app_context():
     from superset import db
     from superset.connectors.sqla.models import SqlaTable
     sm = app.appbuilder.sm
+    # BI_NoAccess carries NO permission. It is the registration role for Entra sign-in (fail-closed design): a person whose
+    # token holds no authorised app role is refused, and anyone who loses their app role is reduced to this role.
+    no_access = sm.find_role("BI_NoAccess") or sm.add_role("BI_NoAccess")
+    if no_access.permissions:
+        no_access.permissions = []
+        db.session.merge(no_access); db.session.commit()
     gamma = sm.find_role("Gamma")
     role = sm.find_role("BI_Viewer") or sm.add_role("BI_Viewer")
     banned = re.compile(r"sql|upload|csv|excel|columnar|database|dataset|import|export|query|savedquery", re.I)
