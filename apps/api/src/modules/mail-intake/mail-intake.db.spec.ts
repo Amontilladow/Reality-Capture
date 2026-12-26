@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { int8AsNumber } from '../../database/database.module';
 import { MailIntakeRepository, sha256 } from './mail-intake.repository';
 
-// Real-database tests for the held migration 138 and the SQL of MailIntakeRepository. Opt-in against a
+// Real-database tests for the held migration 139 and the SQL of MailIntakeRepository. Opt-in against a
 // DISPOSABLE database with the base schema applied (CI's db-integration job):
 //   DRAWING_DB_TEST_URL=postgres://postgres:scratch@localhost/req_scratch
 // The repository runs through a NON-SUPERUSER, NON-BYPASSRLS role (mi_probe) created here, so row-level security
@@ -14,7 +14,7 @@ import { MailIntakeRepository, sha256 } from './mail-intake.repository';
 const URL_ = process.env.DRAWING_DB_TEST_URL;
 const d = URL_ ? describe : describe.skip;
 
-d('mail intake (migration 138, real database, RLS enforced)', () => {
+d('mail intake (migration 139, real database, RLS enforced)', () => {
   let admin: postgres.Sql; let app: postgres.Sql; let repo: MailIntakeRepository;
   const A = randomUUID(); const B = randomUUID();
   const pA = randomUUID(); const pB = randomUUID();
@@ -23,7 +23,7 @@ d('mail intake (migration 138, real database, RLS enforced)', () => {
 
   beforeAll(async () => {
     admin = postgres(URL_!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
-    await admin.unsafe(readFileSync(join(__dirname, '../../database/pending-migrations/138_openinbox_mail_intake.sql'), 'utf8'));
+    await admin.unsafe(readFileSync(join(__dirname, '../../database/pending-migrations/139_openinbox_mail_intake.sql'), 'utf8'));
     await admin.unsafe(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mi_probe') THEN CREATE ROLE mi_probe LOGIN PASSWORD 'probe' NOSUPERUSER NOBYPASSRLS; END IF; END $$`);
     await admin.unsafe('GRANT SELECT, INSERT, UPDATE, DELETE ON mail_intake_connections, mail_intake_addresses, mail_intake_items TO mi_probe; GRANT SELECT ON companies, users, projects, project_members, rfis, snag_items TO mi_probe');
     const probe = new URL(URL_!); probe.username = 'mi_probe'; probe.password = 'probe';

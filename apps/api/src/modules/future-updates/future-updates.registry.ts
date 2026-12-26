@@ -60,13 +60,13 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     steps: [
       'Confirm m4os.com does not already receive mail anywhere else, because OpenInbox takes over its mail routing.',
       'Deploy OpenInbox to the Cloudflare account that holds m4os.com, with one test address.',
-      'Release migration 138 in a reviewed change (move it into migrations and raise the migration ceiling).',
+      'Release migration 139 in a reviewed change (move it into migrations and raise the migration ceiling).',
       'Set OPENINBOX_ENABLED to true on the API service in Render.',
       'Connect the OpenInbox instance on the Email intake page and map the first address to a project.',
     ],
     cost: "Cloudflare's free plan covers a pilot. Attachments over 950 KB need Cloudflare R2, which needs a payment card on the Cloudflare account.",
-    migrations: [138],
-    live: (env) => isTrue(env('OPENINBOX_ENABLED')) && migrationReleased(138),
+    migrations: [139],
+    live: (env) => isTrue(env('OPENINBOX_ENABLED')) && migrationReleased(139),
   },
   {
     id: 'superset-bi',

@@ -110,7 +110,7 @@ ALTER TABLE mail_accounts ADD CONSTRAINT mail_accounts_provider_check CHECK (pro
 --   ALTER TABLE mail_accounts DROP CONSTRAINT IF EXISTS mail_accounts_provider_check;
 --   ALTER TABLE mail_accounts ADD CONSTRAINT mail_accounts_provider_check CHECK (provider IN ('microsoft', 'imap'));
 
-INSERT INTO _migrations (filename) VALUES ('138_openinbox_mail_intake.sql')
+INSERT INTO _migrations (filename) VALUES ('139_openinbox_mail_intake.sql')
 ON CONFLICT (filename) DO NOTHING;
 
 COMMIT;
