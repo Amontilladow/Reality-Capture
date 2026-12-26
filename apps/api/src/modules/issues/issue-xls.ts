@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { xlsRowBuilders } from '../../common/export/xls-rows';
+import { addPixelImage, xlsRowBuilders } from '../../common/export/xls-rows';
 import { INK_ARGB as INK, MUTED_ARGB as MUTED, BORDER_ARGB as BORDER, SECTION_FILL_ARGB as SECTION_FILL, BLUEPRINT_ARGB as BLUEPRINT, XLS_FONT as FONT } from '../../common/pdf/brand';
 
 // Same palette and shared row builders as rfi-xls.ts, in a simpler
@@ -27,31 +27,6 @@ function fieldRow(sheet: ExcelJS.Worksheet, label: string, value: string) {
   row.getCell(2).border = gridBorder;
   row.getCell(3).border = gridBorder;
   return row;
-}
-
-// Same native-EMU-offset approach as rfi-xls.ts's addPixelImage(); see
-// that file's own long comment for why the fractional {col, row} shorthand
-// is avoided. Ported here since it runs server-side with a real Buffer,
-// not an ArrayBuffer from a base64 round trip.
-function addPixelImage(
-  sheet: ExcelJS.Worksheet,
-  workbook: ExcelJS.Workbook,
-  buffer: Buffer,
-  extension: 'png' | 'jpeg',
-  col: number,
-  row: number,
-  sizePx: number,
-  padPx = 3,
-) {
-  const EMU_PER_PX = 9525;
-  // exceljs's own .d.ts pulls in a slightly different Buffer generic than
-  // this project's @types/node resolves to (a pnpm multiple-copies-of-
-  // @types/node friction, not a real type mismatch): cast at the
-  // boundary rather than fighting the version skew.
-  const imageId = workbook.addImage({ buffer: buffer as unknown as ExcelJS.Buffer, extension });
-  const tl = { nativeCol: col, nativeColOff: padPx * EMU_PER_PX, nativeRow: row, nativeRowOff: padPx * EMU_PER_PX };
-  const br = { nativeCol: col, nativeColOff: (padPx + sizePx) * EMU_PER_PX, nativeRow: row, nativeRowOff: (padPx + sizePx) * EMU_PER_PX };
-  sheet.addImage(imageId, { tl, br, editAs: 'oneCell' } as unknown as { tl: ExcelJS.Anchor; br: ExcelJS.Anchor });
 }
 
 export interface IssueXlsAttachmentItem {

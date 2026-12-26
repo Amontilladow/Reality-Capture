@@ -1,6 +1,5 @@
-import type { RiskLevel, RiskMatrixLevel } from '@engineeringos/types';
-import type { RiskRow } from './risk-catalog';
-import type { RiskService } from './risk.service';
+import type { RiskChain, RiskLevel, RiskMatrixLevel } from '@engineeringos/types';
+import type { RiskEvidenceWithNode, RiskExecutiveSummary, RiskRow } from './risk-catalog';
 
 // ── Pure context-building functions (exported for direct unit testing) ─────
 
@@ -136,12 +135,9 @@ export function computeFinalMatrix(
   return { finalScore: input.aiScore, finalLevel: input.aiLevel };
 }
 
-type ExecutiveSummary = Awaited<ReturnType<RiskService['getExecutiveSummary']>>;
 type RiskCluster = { location: string; connectedRiskCount: number; averageScore: number };
-type EvidenceWithNode = Awaited<ReturnType<RiskService['getEvidenceWithNodes']>>[number];
-type RiskChainResult = Awaited<ReturnType<RiskService['getRiskChain']>>;
 
-export function buildRiskBriefingContext(summary: ExecutiveSummary, topRisks: RiskRow[], clusters: RiskCluster[]): string {
+export function buildRiskBriefingContext(summary: RiskExecutiveSummary, topRisks: RiskRow[], clusters: RiskCluster[]): string {
   const lines: string[] = [];
   lines.push(`Overall risk score: ${summary.overallScore}/100 (${summary.overallLevel})`);
   if (summary.overallScoreTrendPct !== null) {
@@ -163,7 +159,7 @@ export function buildRiskBriefingContext(summary: ExecutiveSummary, topRisks: Ri
   return lines.join('\n');
 }
 
-export function buildRiskExplanationContext(risk: RiskRow, evidence: EvidenceWithNode[], chain: RiskChainResult): string {
+export function buildRiskExplanationContext(risk: RiskRow, evidence: RiskEvidenceWithNode[], chain: RiskChain): string {
   const lines: string[] = [];
   lines.push(`Risk: ${risk.title}`);
   lines.push(`Category: ${risk.category}${risk.discipline ? ` | Discipline: ${risk.discipline}` : ''}${risk.locationLabel ? ` | Location: ${risk.locationLabel}` : ''}`);

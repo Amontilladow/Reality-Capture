@@ -25,8 +25,7 @@ export interface RequestJsonOptions {
   timeoutMs: number;
 }
 
-/** Sends `body` as JSON (or `form` url-encoded) and parses a JSON reply; throws HttpRequestError on a non-2xx status. */
-export async function requestJson<T>(url: string, { method = 'POST', body, form, headers, timeoutMs }: RequestJsonOptions): Promise<T> {
+async function send(url: string, { method = 'POST', body, form, headers, timeoutMs }: RequestJsonOptions): Promise<string> {
   const contentType = form ? 'application/x-www-form-urlencoded' : body === undefined ? undefined : 'application/json';
   const res = await fetch(url, {
     method,
@@ -35,6 +34,20 @@ export async function requestJson<T>(url: string, { method = 'POST', body, form,
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new HttpRequestError(res.status, url, await res.text().catch(() => ''));
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return res.text();
+}
+
+/**
+ * Sends `body` as JSON (or `form` url-encoded) and parses the JSON reply; throws HttpRequestError on a non-2xx
+ * status, and an Error when a 2xx reply has no body (call requestNoContent for those endpoints).
+ */
+export async function requestJson<T>(url: string, options: RequestJsonOptions): Promise<T> {
+  const text = await send(url, options);
+  if (!text) throw new Error(`Expected a JSON reply from ${new URL(url).pathname}, got an empty body.`);
+  return JSON.parse(text) as T;
+}
+
+/** Same request and error rules as requestJson, for endpoints that answer with no body (202/204) or whose reply is not needed. */
+export async function requestNoContent(url: string, options: RequestJsonOptions): Promise<void> {
+  await send(url, options);
 }

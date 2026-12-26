@@ -8,6 +8,7 @@ import { CalDavClient, CalDavError, type CalDavConfig } from './caldav-client';
 import { SsrfBlockedError, validateUrlShape } from '../../../common/net/ssrf-guard';
 import { signOAuthState, verifyOAuthState, type OAuthReturnTo } from './oauth-state.util';
 import { CALENDAR_PROVIDERS, type CalendarProvider } from '@engineeringos/types';
+import { isValidTimeZone, localNow, zonedMidnightUtc } from '../../workspace/priority-rules';
 
 // One row per (user, provider) in workforce_calendar_integrations, tokens
 // encrypted. Workforce reads today's Google events; the personal calendar
@@ -72,7 +73,7 @@ export class CalendarIntegrationService {
   /** Which providers this deployment has OAuth credentials for. */
   configuredProviders(): Record<CalendarProvider, boolean> {
     return {
-      google_calendar: this.googleClient.isConfigured?.() ?? false,
+      google_calendar: this.googleClient.isConfigured(),
       outlook_calendar: this.outlookClient?.isConfigured() ?? false,
       caldav: this.caldavEnabled(),
     };
@@ -271,7 +272,8 @@ export class CalendarIntegrationService {
     };
   }
 
-  async getTodayEvents(companyId: string, userId: string): Promise<CalendarEventSummary[]> {
+  /** Today's events, where "today" is the calendar day in the caller's IANA time zone (UTC if missing or unknown). */
+  async getTodayEvents(companyId: string, userId: string, timeZone?: string): Promise<CalendarEventSummary[]> {
     const integration = await this.getIntegrationRow(companyId, userId);
     if (!integration) {
       throw new NotFoundException({ code: 'CALENDAR_NOT_CONNECTED', message: 'Google Calendar is not connected for this user.' });
@@ -279,9 +281,11 @@ export class CalendarIntegrationService {
 
     const accessToken = await this.ensureFreshAccessToken(companyId, integration);
 
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString();
+    const tz = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+    const { today } = localNow(tz);
+    const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const startOfDay = zonedMidnightUtc(today, tz).toISOString();
+    const endOfDay = zonedMidnightUtc(tomorrow, tz).toISOString();
     const events = await this.googleClient.listEvents(accessToken, startOfDay, endOfDay);
 
     await this.db.withTenant(companyId, sql => sql`

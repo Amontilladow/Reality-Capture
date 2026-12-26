@@ -53,8 +53,9 @@ export function buildMobilePushPayload(n: PushNotificationInput, preview: PushPr
 @Injectable()
 export class MobilePushService {
   private readonly logger = new Logger(MobilePushService.name);
-  private readonly fcm: FcmSender | null;
-  private readonly apns: ApnsSender | null;
+  // Not readonly: withSenders() swaps them in tests.
+  private fcm: Pick<FcmSender, 'send'> | null;
+  private apns: Pick<ApnsSender, 'send'> | null;
   // Overridable in tests.
   retryDelayMs = 500;
 
@@ -67,7 +68,8 @@ export class MobilePushService {
 
   /** Test seam. */
   withSenders(fcm: Pick<FcmSender, 'send'> | null, apns: Pick<ApnsSender, 'send'> | null): this {
-    (this as unknown as { fcm: unknown }).fcm = fcm; (this as unknown as { apns: unknown }).apns = apns;
+    this.fcm = fcm;
+    this.apns = apns;
     return this;
   }
 

@@ -1,4 +1,4 @@
-import type { CalendarProvider } from './calendar-integration.service';
+import type { CalendarProvider } from '@engineeringos/types';
 import { signOAuthStatePayload, verifyOAuthStatePayload } from '../../../common/crypto/signed-oauth-state';
 
 // Signed OAuth state for the calendar connections (see

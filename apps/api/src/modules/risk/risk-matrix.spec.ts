@@ -1,4 +1,5 @@
-import { computeFinalMatrix, RiskService } from './risk.service';
+import { RiskService } from './risk.service';
+import { computeFinalMatrix } from './risk-calculations';
 import { scoreToMatrixLevel, DEFAULT_RISK_MATRIX_THRESHOLDS } from '@engineeringos/types';
 
 describe('scoreToMatrixLevel — the brief\'s own 5x5 Probability x Impact table (section 4)', () => {

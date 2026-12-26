@@ -12,25 +12,7 @@ import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/p
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
 import { projectKeys, captureKeys } from '../../lib/query-keys';
-
-interface LocationSummary {
-  locationId: string;
-  label: string;
-  count: number;
-  mostRecent: string;
-}
-
-type SortMode = 'recent' | 'alpha';
-
-function sortLocations(rows: LocationSummary[], mode: SortMode): LocationSummary[] {
-  const sorted = [...rows];
-  if (mode === 'alpha') {
-    sorted.sort((a, b) => a.label.localeCompare(b.label));
-  } else {
-    sorted.sort((a, b) => new Date(b.mostRecent).getTime() - new Date(a.mostRecent).getTime());
-  }
-  return sorted;
-}
+import { Chevron, LocationRow, sortLocations, type LocationSummary, type SortMode } from './BuildLensPage';
 
 export default function BuildLensPageClassic() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -342,74 +324,5 @@ export default function BuildLensPageClassic() {
         )}
       </div>
     </>
-  );
-}
-
-function LocationRow({
-  loc, onClick, wide, selecting, checked, onToggleSelect,
-}: {
-  loc: LocationSummary; onClick: () => void; wide?: boolean;
-  selecting?: boolean; checked?: boolean; onToggleSelect?: (locationId: string) => void;
-}) {
-  return (
-    <button
-      onClick={() => (selecting ? onToggleSelect?.(loc.locationId) : onClick())}
-      className={`w-full flex items-center gap-4 text-left transition-colors hover:bg-base-700 rounded ${
-        wide ? 'px-4 py-4' : 'px-2 py-2'
-      }`}
-    >
-      {selecting ? (
-        // A real <input type="checkbox"> would nest an interactive element
-        // inside this already-interactive <button> (invalid HTML); a
-        // decorative span styled the same way, same convention already
-        // used on every other mobile/list select-mode in this app.
-        <span
-          aria-hidden="true"
-          className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 ${
-            checked ? 'bg-blueprint border-blueprint' : 'bg-base-900 border-base-500'
-          }`}
-        >
-          {checked && (
-            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="3">
-              <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-        </span>
-      ) : (
-        <TimelineIcon className="w-4 h-4 text-blueprint shrink-0" />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="text-sm truncate">{loc.label}</div>
-        <div className="text-xs text-ink-500 mt-0">
-          {loc.count} capture{loc.count === 1 ? '' : 's'} · most recent{' '}
-          {new Date(loc.mostRecent).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-        </div>
-      </div>
-      {!selecting && <ChevronIcon className="w-4 h-4 text-ink-500 shrink-0" />}
-    </button>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={`w-3.5 h-3.5 shrink-0 text-ink-500 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function TimelineIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M3 12h4l2-6 4 12 2-6h6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="7" cy="12" r="1.3" fill="currentColor" stroke="none" />
-      <circle cx="17" cy="12" r="1.3" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-function ChevronIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }

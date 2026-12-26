@@ -1,4 +1,4 @@
-import { computeProjectRiskIndex } from './risk.service';
+import { computeProjectRiskIndex } from './risk-calculations';
 
 describe('computeProjectRiskIndex — a severity-weighted average, not a flat one (Phase 22)', () => {
   it('is 0 when there are no open risks — never a fabricated non-zero baseline', () => {

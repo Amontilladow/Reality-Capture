@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
-import { DatabaseService } from '../../database/database.service';
+import { DatabaseService, asJson } from '../../database/database.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { WebPushService, type PushNotificationInput } from './web-push.service';
@@ -247,8 +247,7 @@ export class NotificationsService {
     await this.db.withTenant(companyId, (sql) => {
       // sql.json(), not JSON.stringify() -- see webhooks.service.ts's
       // emitEvent() for the exact double-encoding failure mode this avoids.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const json = sql.json(merged as any);
+      const json = sql.json(asJson(merged));
       return sql`
         UPDATE users SET preferences = jsonb_set(COALESCE(preferences, '{}'::jsonb), '{notifications}', ${json})
         WHERE id = ${userId} AND company_id = ${companyId}

@@ -1,6 +1,14 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import type { Sql, Row, TransactionSql } from 'postgres';
 
+/**
+ * Hands a typed value to sql.json(). postgres.js types the JSON parameter with an index signature that a
+ * plain interface can't structurally satisfy, so a typed object needs a cast; this is the one place it is made.
+ */
+export function asJson(value: unknown): Parameters<Sql['json']>[0] {
+  return value as Parameters<Sql['json']>[0];
+}
+
 @Injectable()
 export class DatabaseService {
   private readonly logger = new Logger(DatabaseService.name);

@@ -311,7 +311,7 @@ export class SiteDrawingImportProcessor {
         // A file arrives without a consultant decision: it enters review. Never an invented approval.
         workflowStatus: 'UNDER_REVIEW', issueDate, fileSizeBytes, contentHash, storageKey,
         sourceProvider: batch.sourceSystem, uploadedBy: batch.uploadedBy ?? null, importBatchId: batch.id,
-        extractionStatus: baseExtractionStatus, extractedFieldsRaw: toJsonSafe(fields), reviewNote: notes.length ? notes.join(' ') : null,
+        extractionStatus: baseExtractionStatus, extractedFieldsRaw: fields, reviewNote: notes.length ? notes.join(' ') : null,
         extracted: fields,
       });
       return res;
@@ -365,13 +365,4 @@ export class SiteDrawingImportProcessor {
   private describeFileOutcome(batchId: string, companyId: string, projectId: string, filename: string, outcome: ReconcileOutcome, durationMs: number): string {
     return `Import batch ${batchId} (company ${companyId}, project ${projectId}): "${filename}" -> ${outcome} (${durationMs}ms)`;
   }
-}
-
-// sql.json()'s JSONValue type needs an index signature a plain interface
-// can't structurally satisfy; same boundary TenancyService.
-// updateSettings() already documents. Also handles null directly (no
-// extraction at all), since sql.json(null) is itself a valid jsonb NULL.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toJsonSafe(fields: ExtractedDrawingFields | null): any {
-  return fields;
 }

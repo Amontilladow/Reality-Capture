@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { requestJson } from '../../../common/http/request-json';
+import { requestJson, requestNoContent } from '../../../common/http/request-json';
 import { errorMessage } from '../../../common/exceptions/error-message';
 
 export interface IngestCapturePayload {
@@ -269,7 +269,7 @@ export class AiClientService {
   }
 
   deleteResource(collection: string, resourceId: string, companyId: string, projectId?: string): void {
-    requestJson(`${this.baseUrl}/ingest/resource`, {
+    requestNoContent(`${this.baseUrl}/ingest/resource`, {
       method: 'DELETE',
       body: { collection, resource_id: resourceId, company_id: companyId, project_id: projectId ?? null },
       headers: this.authHeaders,
@@ -278,7 +278,7 @@ export class AiClientService {
   }
 
   private post(path: string, body: Record<string, unknown>): void {
-    this.call(path, body, 5000).catch(err => this.logDown(path, err));
+    requestNoContent(`${this.baseUrl}${path}`, { body, headers: this.authHeaders, timeoutMs: 5000 }).catch(err => this.logDown(path, err));
   }
 
   private call<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {

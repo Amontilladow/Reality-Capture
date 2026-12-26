@@ -7,6 +7,7 @@ import {
   type RfiDiscipline,
   type RiskDiscipline,
   type RiskNodeType,
+  type RiskRelationshipType,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { RiskGraphService } from './risk-graph.service';
@@ -114,6 +115,25 @@ export class RelationshipExtractionService {
     return node.id;
   }
 
+  /**
+   * Upserts an EXPLICIT (confidence 1) edge from `fromNodeId` to the graph node of (targetType, targetId),
+   * or from that node to `fromNodeId` when `reverse`. No-op when the id is unset or its node is not in the graph yet.
+   */
+  private async linkExplicit(
+    companyId: string, projectId: string, fromNodeId: string,
+    targetType: RiskNodeType, targetId: string | null, relationshipType: RiskRelationshipType, reverse = false,
+  ): Promise<void> {
+    if (!targetId) return;
+    const target = await this.graph.getNodeByEntity(companyId, targetType, targetId);
+    if (!target) return;
+    await this.graph.upsertEdge(companyId, {
+      projectId,
+      fromNodeId: reverse ? target.id : fromNodeId,
+      toNodeId: reverse ? fromNodeId : target.id,
+      relationshipType, source: 'EXPLICIT', confidence: 1,
+    });
+  }
+
   // ── Location hierarchy (Building -> Level -> Location) ─────────────────────
 
   async extractLocationHierarchy(companyId: string, projectId: string): Promise<void> {
@@ -165,24 +185,8 @@ export class RelationshipExtractionService {
           relationshipType: 'BELONGS_TO', source: 'EXPLICIT', confidence: 1,
         });
       }
-      if (loc.drawingId) {
-        const drawingNode = await this.graph.getNodeByEntity(companyId, 'drawing', loc.drawingId);
-        if (drawingNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: drawingNode.id, toNodeId: node.id,
-            relationshipType: 'CONTAINS', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
-      if (loc.elementId) {
-        const elementNode = await this.graph.getNodeByEntity(companyId, 'bim_element', loc.elementId);
-        if (elementNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: elementNode.id,
-            relationshipType: 'REFERENCES', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
+      await this.linkExplicit(companyId, projectId, node.id, 'drawing', loc.drawingId, 'CONTAINS', true);
+      await this.linkExplicit(companyId, projectId, node.id, 'bim_element', loc.elementId, 'REFERENCES');
     }
   }
 
@@ -203,15 +207,7 @@ export class RelationshipExtractionService {
         label: el.ifcName || el.ifcType || el.ifcGuid,
         status: el.constructionStatus,
       });
-      if (el.levelId) {
-        const levelNode = await this.graph.getNodeByEntity(companyId, 'level', el.levelId);
-        if (levelNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: levelNode.id,
-            relationshipType: 'LOCATED_AT', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
+      await this.linkExplicit(companyId, projectId, node.id, 'level', el.levelId, 'LOCATED_AT');
       const modelNode = await this.graph.upsertNode(companyId, {
         projectId, nodeType: 'bim_model', entityId: el.modelId, entityTable: 'bim_models', label: 'BIM Model',
       });
@@ -239,24 +235,8 @@ export class RelationshipExtractionService {
         label: d.drawingNumber ? `${d.drawingNumber} — ${d.title ?? ''}`.trim() : (d.title || 'Drawing'),
         status: d.isCurrent ? 'current' : 'superseded',
       });
-      if (d.levelId) {
-        const levelNode = await this.graph.getNodeByEntity(companyId, 'level', d.levelId);
-        if (levelNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: levelNode.id,
-            relationshipType: 'LOCATED_AT', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
-      if (d.locationId) {
-        const locNode = await this.graph.getNodeByEntity(companyId, 'location', d.locationId);
-        if (locNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: locNode.id,
-            relationshipType: 'REFERENCES', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
+      await this.linkExplicit(companyId, projectId, node.id, 'level', d.levelId, 'LOCATED_AT');
+      await this.linkExplicit(companyId, projectId, node.id, 'location', d.locationId, 'REFERENCES');
     }
   }
 
@@ -355,39 +335,11 @@ export class RelationshipExtractionService {
         discipline: ISSUE_DISCIPLINE_TO_RISK_DISCIPLINE[issue.discipline],
         status: issue.status, priority: issue.priority, dueDate: issue.deadline,
       });
-
-      const linkLocation = async (targetType: 'building' | 'level' | 'location', targetId: string | null) => {
-        if (!targetId) return;
-        const targetNode = await this.graph.getNodeByEntity(companyId, targetType, targetId);
-        if (targetNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: targetNode.id,
-            relationshipType: 'LOCATED_AT', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      };
-      await linkLocation('building', issue.buildingId);
-      await linkLocation('level', issue.levelId);
-      await linkLocation('location', issue.locationId);
-
-      if (issue.elementId) {
-        const elNode = await this.graph.getNodeByEntity(companyId, 'bim_element', issue.elementId);
-        if (elNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: elNode.id,
-            relationshipType: 'AFFECTS', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
-      if (issue.drawingId) {
-        const drNode = await this.graph.getNodeByEntity(companyId, 'drawing', issue.drawingId);
-        if (drNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: drNode.id,
-            relationshipType: 'REFERENCES', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
+      await this.linkExplicit(companyId, projectId, node.id, 'building', issue.buildingId, 'LOCATED_AT');
+      await this.linkExplicit(companyId, projectId, node.id, 'level', issue.levelId, 'LOCATED_AT');
+      await this.linkExplicit(companyId, projectId, node.id, 'location', issue.locationId, 'LOCATED_AT');
+      await this.linkExplicit(companyId, projectId, node.id, 'bim_element', issue.elementId, 'AFFECTS');
+      await this.linkExplicit(companyId, projectId, node.id, 'drawing', issue.drawingId, 'REFERENCES');
       if (issue.captureId) {
         const [capture] = await this.db.withTenant(companyId, sql => sql<{ id: string; title: string | null; captureType: string }[]>`
           SELECT id, title, capture_type FROM captures WHERE id = ${issue.captureId}`);
@@ -429,20 +381,9 @@ export class RelationshipExtractionService {
         label: `${snag.snagNumber} — ${snag.title}`,
         status: snag.status, priority: snag.priority, dueDate: snag.dueDate,
       });
-
-      const linkLocation = async (targetType: 'building' | 'level' | 'location', targetId: string | null) => {
-        if (!targetId) return;
-        const targetNode = await this.graph.getNodeByEntity(companyId, targetType, targetId);
-        if (targetNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: targetNode.id,
-            relationshipType: 'LOCATED_AT', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      };
-      await linkLocation('building', snag.buildingId);
-      await linkLocation('level', snag.levelId);
-      await linkLocation('location', snag.locationId);
+      await this.linkExplicit(companyId, projectId, node.id, 'building', snag.buildingId, 'LOCATED_AT');
+      await this.linkExplicit(companyId, projectId, node.id, 'level', snag.levelId, 'LOCATED_AT');
+      await this.linkExplicit(companyId, projectId, node.id, 'location', snag.locationId, 'LOCATED_AT');
 
       const assignedNodeId = await this.ensureUserNode(companyId, projectId, snag.assignedTo);
       if (assignedNodeId) {
@@ -518,15 +459,7 @@ export class RelationshipExtractionService {
           relationshipType: 'OWNED_BY', source: 'EXPLICIT', confidence: 1,
         });
       }
-      if (r.locationId) {
-        const locNode = await this.graph.getNodeByEntity(companyId, 'location', r.locationId);
-        if (locNode) {
-          await this.graph.upsertEdge(companyId, {
-            projectId, fromNodeId: node.id, toNodeId: locNode.id,
-            relationshipType: 'LOCATED_AT', source: 'EXPLICIT', confidence: 1,
-          });
-        }
-      }
+      await this.linkExplicit(companyId, projectId, node.id, 'location', r.locationId, 'LOCATED_AT');
     }
   }
 

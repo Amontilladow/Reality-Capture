@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal } from '../ui/Modal';
-import { ensureAppWorker, promptInstall, useInstallMode, type InstallMode } from '../../lib/pwa-install';
+import { checkInstalled, ensureAppWorker, promptInstall, useInstallMode, type InstallMode } from '../../lib/pwa-install';
 
 // "Install M4OS app", beside the project doors on the Projects home (Moe, 26 Dec 2026), so every signed-in person
 // sees it. Where the browser has its own install window (Chrome, Edge, Android) a tap opens it; on Safari and Firefox
@@ -45,9 +45,17 @@ const STEPS: Record<Exclude<InstallMode, 'prompt' | 'none'>, { title: string; st
   'android-manual': {
     title: 'Install M4OS on this phone',
     steps: [
-      <>Tap the browser menu <b>⋮</b>.</>,
-      <>Tap <b>Install</b> (or <b>Add to Home screen</b>).</>,
-      <>Confirm. M4OS now opens from its own icon.</>,
+      <>Tap the browser menu <b>⋮</b> (top right in Chrome and Edge, bottom bar <b>≡</b> in Samsung Internet).</>,
+      <>Tap <b>Install app</b> or <b>Add to Home screen</b> (Samsung Internet: <b>Add page to</b> › <b>Home screen</b>).</>,
+      <>Tap <b>Install</b>. M4OS now opens from its own icon, full screen.</>,
+    ],
+  },
+  'desktop-manual': {
+    title: 'Install M4OS on this computer',
+    steps: [
+      <>Click the <b>install icon</b> at the right end of the address bar, if you see one.</>,
+      <>Or open the browser menu <b>⋮</b> / <b>…</b>: in Chrome <b>Cast, save and share</b> › <b>Install page as app</b>; in Edge <b>Apps</b> › <b>Install this site as an app</b>.</>,
+      <>Click <b>Install</b>. M4OS opens in its own window and gets a Start menu and taskbar icon.</>,
     ],
   },
 };
@@ -56,7 +64,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
   const mode = useInstallMode();
   const [helpOpen, setHelpOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { ensureAppWorker(); }, []);
+  useEffect(() => { ensureAppWorker(); void checkInstalled(); }, []);
   if (mode === 'none') return null;
 
   async function onClick() {

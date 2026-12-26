@@ -63,7 +63,8 @@ export function IssueDetail({
   const [comment, setComment] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
-  const [forwardOpen, setForwardOpen] = useState(false);
+  // At most one of the forward and reminder panels is open.
+  const [panel, setPanel] = useState<'forward' | 'reminder' | null>(null);
   const [forwardTo, setForwardTo] = useState('');
   const [forwardComment, setForwardComment] = useState('');
   const [actionText, setActionText] = useState('');
@@ -75,7 +76,6 @@ export function IssueDetail({
   const [attachComment, setAttachComment] = useState('');
   const [downloading, setDownloading] = useState<'pdf' | 'xls' | null>(null);
   const [downloadError, setDownloadError] = useState('');
-  const [reminderOpen, setReminderOpen] = useState(false);
   const [reminderWhen, setReminderWhen] = useState('');
   const [reminderMessage, setReminderMessage] = useState('');
   const navigate = useNavigate();
@@ -162,7 +162,7 @@ export function IssueDetail({
   const forwardMutation = useMutation({
     mutationFn: () => forwardIssue(projectId, issueId, { toUserId: forwardTo, comment: forwardComment || undefined }),
     onSuccess: () => {
-      setForwardOpen(false);
+      setPanel((p) => (p === 'forward' ? null : p));
       setForwardTo('');
       setForwardComment('');
       invalidateAll();
@@ -180,7 +180,7 @@ export function IssueDetail({
   const scheduleReminderMutation = useMutation({
     mutationFn: () => scheduleIssueReminder(projectId, issueId, { scheduledFor: new Date(reminderWhen).toISOString(), message: reminderMessage.trim() }),
     onSuccess: () => {
-      setReminderOpen(false);
+      setPanel((p) => (p === 'reminder' ? null : p));
       setReminderWhen('');
       setReminderMessage('');
       queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) });
@@ -280,7 +280,7 @@ export function IssueDetail({
                   ? `Verified and resolved by ${creatorName}.`
                   : 'This issue is closed.' }
               : !issue.assignedTo && !finished
-                ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setForwardOpen(true) }
+                ? { tone: 'amber', eyebrow: 'No owner yet', text: 'Nobody is assigned. Forward it to someone so the work has an owner.', action: canForward ? 'Forward' : undefined, run: () => setPanel('forward') }
                 : { tone: 'slate', eyebrow: 'In progress', text: `With ${issue.assignedToName ?? 'the assignee'}. No action required from you.` };
   const bannerClass = {
     teal: 'bg-blueprint/10 border-blueprint/50', amber: 'bg-warn/10 border-warn/50', red: 'bg-danger/10 border-danger/50',
@@ -326,7 +326,7 @@ export function IssueDetail({
     <section className="panel p-6 space-y-4" aria-label="Assignment and accountability">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Who is responsible</h2>
-        {canForward && <button onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
+        {canForward && <button onClick={() => setPanel('forward')} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
       </div>
       <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
         <div className="text-eyebrow text-ink-500">Current responsible person</div>
@@ -362,8 +362,8 @@ export function IssueDetail({
       items: [
         { label: 'Edit', anim: aEdit, onSelect: () => onEdit(issue) },
         { label: 'Email', anim: aMail, onSelect: () => setComposeEmailOpen(true) },
-        ...(canForward ? [{ label: 'Forward to…', anim: aSend, onSelect: () => { setReminderOpen(false); setForwardOpen(true); } }] : []),
-        { label: 'Schedule reminder…', anim: aBell, onSelect: () => { setForwardOpen(false); setReminderOpen(true); } },
+        ...(canForward ? [{ label: 'Forward to…', anim: aSend, onSelect: () => setPanel('forward') }] : []),
+        { label: 'Schedule reminder…', anim: aBell, onSelect: () => setPanel('reminder') },
         { label: 'Ask AI about this', anim: aZap, onSelect: () => navigate(`/projects/${projectId}/assistant?resourceType=issue&resourceId=${issue.id}`) },
       ],
     },
@@ -402,7 +402,7 @@ export function IssueDetail({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {canForward && (
-              <AnimatedButton animation={aSend} onClick={() => { setReminderOpen(false); setForwardOpen(true); }} className="btn-primary">Forward / Reassign</AnimatedButton>
+              <AnimatedButton animation={aSend} onClick={() => setPanel('forward')} className="btn-primary">Forward / Reassign</AnimatedButton>
             )}
             {canSubmit && (
               <AnimatedButton animation={aCheckCircle} onClick={() => document.getElementById('corrective-card')?.scrollIntoView({ behavior: 'smooth' })} className="btn-secondary">Submit corrective action</AnimatedButton>
@@ -455,12 +455,12 @@ export function IssueDetail({
       )}
 
       {/* Forward / reminder forms open here, from the menus. */}
-      {canForward && forwardOpen && (
+      {canForward && panel === 'forward' && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
           <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-card sm:rounded-card shadow-2xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-ink-100/10 flex items-center justify-between">
               <h2 id="forward-title" className="text-base font-bold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
-              <button onClick={() => setForwardOpen(false)} className="btn-ghost" aria-label="Close">Close</button>
+              <button onClick={() => setPanel(null)} className="btn-ghost" aria-label="Close">Close</button>
             </div>
             <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
               <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-xs space-y-2">
@@ -493,7 +493,7 @@ export function IssueDetail({
               {forwardMutation.isError && <p className="field-error">{apiErrorMessage(forwardMutation.error)}</p>}
             </div>
             <div className="px-6 py-4 border-t border-ink-100/10 flex justify-end gap-2">
-              <button onClick={() => setForwardOpen(false)} className="btn-secondary">Cancel</button>
+              <button onClick={() => setPanel(null)} className="btn-secondary">Cancel</button>
               <AnimatedButton animation={aSend} onClick={() => forwardMutation.mutate()} disabled={!forwardTo || forwardMutation.isPending} className="btn-primary">
                 {forwardMutation.isPending ? 'Forwarding…' : 'Confirm forward'}
               </AnimatedButton>
@@ -502,9 +502,9 @@ export function IssueDetail({
         </div>
       )}
 
-      {reminderOpen && (
+      {panel === 'reminder' && (
         <section className="panel p-6 space-y-4">
-          <div className="flex items-center justify-between"><h2 className="text-base font-bold">Schedule a reminder</h2><button onClick={() => setReminderOpen(false)} className="btn-ghost">Cancel</button></div>
+          <div className="flex items-center justify-between"><h2 className="text-base font-bold">Schedule a reminder</h2><button onClick={() => setPanel(null)} className="btn-ghost">Cancel</button></div>
           {!issue.assignedTo ? (
             <p className="text-sm text-ink-500">This issue has no assignee yet. Assign it to someone before scheduling a reminder.</p>
           ) : (

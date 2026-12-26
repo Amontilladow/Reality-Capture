@@ -4,7 +4,7 @@ import { Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import JSZip from 'jszip';
 import type { GisPrepCounts, GisPrepJobStatus, GisPrepOutputFile } from '@engineeringos/types';
-import { DatabaseService } from '../../database/database.service';
+import { DatabaseService, asJson } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { storedSettings, type GisPrepQueueJob } from './gis-prep.service';
 import { errorMessage } from '../../common/exceptions/error-message';
@@ -105,13 +105,8 @@ export class GisPrepProcessor {
 
       const source = (report.source ?? {}) as { sha256_before?: string; sha256?: string };
       await this.db.withTenant(companyId, (sql) => {
-        // sql.json()'s JSONValue type needs an index signature a plain
-        // interface can't structurally satisfy (same boundary as
-        // SharePointIntegrationService).
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const countsJson = sql.json(countsFromReport(report!) as any);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const outputsJson = sql.json(outputs as any);
+        const countsJson = sql.json(asJson(countsFromReport(report!)));
+        const outputsJson = sql.json(asJson(outputs));
         return sql`
           UPDATE gis_prep_jobs SET
             status = ${statusFromLabel(toolStatus)}, status_label = ${toolStatus}, tool_job_id = ${toolJobId},

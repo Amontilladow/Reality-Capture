@@ -30,7 +30,10 @@ export class RequestsService {
 
   // ── Catalogue ────────────────────────────────────────────────────────────
 
+  /** Seeds the default request types for a company that has none yet; once it has any, this is one SELECT and no write. */
   private async ensureDefaults(sql: TransactionSql, companyId: string) {
+    const [existing] = await sql`SELECT EXISTS (SELECT 1 FROM request_types WHERE company_id = ${companyId}) AS seeded`;
+    if (existing?.seeded) return;
     for (const t of DEFAULT_TYPES) {
       await sql`
         INSERT INTO request_types (company_id, slug, name, kind, form_code, brand, chain, sort_order)

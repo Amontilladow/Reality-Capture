@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { RiskService, RISK_WORTHY_NODE_TYPES } from './risk.service';
+import { RiskService } from './risk.service';
+import { RISK_WORTHY_NODE_TYPES } from './risk-catalog';
 import { errorMessage } from '../../common/exceptions/error-message';
 
 export type RiskNodeType = typeof RISK_WORTHY_NODE_TYPES[number];
