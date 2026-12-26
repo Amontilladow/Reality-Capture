@@ -240,14 +240,14 @@ describe('migration 137 (Engineering Drawing Assurance & Release) release contro
   });
 });
 
-describe('migration 138 (OpenInbox mail intake) release control', () => {
-  const file = '138_openinbox_mail_intake.sql';
+describe('migration 139 (OpenInbox mail intake) release control', () => {
+  const file = '139_openinbox_mail_intake.sql';
   const staged = join(__dirname, 'pending-migrations', file);
   const sql = () => readFileSync(staged, 'utf8').replace(/^\s*--.*$/gm, '');
   it('is HELD: staged in pending-migrations (never read by the runner), not in migrations, and above the ceiling', () => {
     expect(existsSync(staged)).toBe(true);
     expect(existsSync(join(__dirname, 'migrations', file))).toBe(false);
-    expect(APPROVED_MIGRATION_CEILING).toBeLessThan(138);
+    expect(APPROVED_MIGRATION_CEILING).toBeLessThan(139);
     expect(selectMigrations([file], new Set<string>()).held).toEqual([file]);
   });
   it('is additive: new RLS tables, one CHECK re-created with one more value, no row changed', () => {

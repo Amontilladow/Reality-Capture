@@ -60,8 +60,8 @@ describe('Future updates (Platform Owner only)', () => {
     expect(byId(view, 'browser-push').onNow).toBe(true);
     // A placeholder key is not a connected payment account.
     expect(byId(view, 'online-payments').onNow).toBe(false);
-    // The switch alone is not enough while migration 138 is held.
-    expect(byId(view, 'openinbox-intake').onNow).toBe(APPROVED_MIGRATION_CEILING >= 138 && !HELD_MIGRATION_NUMBERS.has(138));
+    // The switch alone is not enough while migration 139 is held.
+    expect(byId(view, 'openinbox-intake').onNow).toBe(APPROVED_MIGRATION_CEILING >= 139 && !HELD_MIGRATION_NUMBERS.has(139));
   });
 
   it('never returns a setting value, only booleans', () => {
