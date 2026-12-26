@@ -8,7 +8,6 @@ const { STAGING_ADMIN_EMAIL: email, STAGING_INVITE_TOKEN: token, DB_NAME } = pro
 
 async function main() {
   if (!/^m4os_rc_staging/.test(DB_NAME || '')) throw new Error('Refusing to run: this is not the staging database.');
-  if (!email || !token) return console.log('Staging bootstrap: no address or token set, nothing to do.');
   const sql = postgres({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT) || 5432,
@@ -21,6 +20,15 @@ async function main() {
   try {
     await sql.begin(async (tx) => {
       await tx`SELECT set_config('app.system_bypass', 'true', true)`;
+      // Signup-code registration is off on staging: no company can hold a code, even after "regenerate".
+      await tx`
+        CREATE OR REPLACE FUNCTION staging_block_signup_code() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN NEW.signup_code := NULL; RETURN NEW; END $$
+      `;
+      await tx`CREATE OR REPLACE TRIGGER staging_block_signup_code BEFORE INSERT OR UPDATE ON companies
+        FOR EACH ROW EXECUTE FUNCTION staging_block_signup_code()`;
+      await tx`UPDATE companies SET signup_code = NULL WHERE signup_code IS NOT NULL`;
+      if (!email || !token) return console.log('Staging bootstrap: no address or token set, registration stays closed.');
       const [{ n }] = await tx`SELECT count(*)::int AS n FROM companies`;
       if (n > 0) return console.log('Staging bootstrap: a company exists, registration stays closed.');
       await tx`

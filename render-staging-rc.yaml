@@ -1,12 +1,13 @@
 # STAGING ONLY: Reality Capture (PR #429). This is NOT the production Blueprint and refers to no production resource.
 # Own database, queue, storage bucket and secrets. Auto-deploy is off on every service.
+# Frankfurt region. S3_ENDPOINT must be the EU jurisdiction endpoint: https://<account>.eu.r2.cloudflarestorage.com
 # Delete the Blueprint and its resources when validation is finished.
 databases:
   - name: m4os-rc-staging-db
     databaseName: m4os_rc_staging
     plan: basic-256mb
     diskSizeGB: 1
-    region: oregon
+    region: frankfurt
     postgresMajorVersion: "16"
     ipAllowList: []
 
@@ -14,7 +15,7 @@ services:
   - type: keyvalue
     name: m4os-rc-staging-redis
     plan: starter
-    region: oregon
+    region: frankfurt
     maxmemoryPolicy: noeviction
     ipAllowList: []
 
@@ -24,7 +25,7 @@ services:
     dockerfilePath: infrastructure/staging/rc/api.Dockerfile
     dockerContext: .
     plan: starter
-    region: oregon
+    region: frankfurt
     autoDeploy: false
     healthCheckPath: /api/v1/health
     preDeployCommand: sh -c "node apps/api/dist/database/run-migrations.js && node apps/api/staging-bootstrap.js"
@@ -94,7 +95,7 @@ services:
     dockerfilePath: apps/ifc-service/Dockerfile
     dockerContext: .
     plan: starter
-    region: oregon
+    region: frankfurt
     autoDeploy: false
     envVars:
       - key: DB_HOST
@@ -134,11 +135,15 @@ services:
     name: m4os-rc-staging-web
     runtime: static
     autoDeploy: false
-    buildCommand: npm install -g pnpm@11 && pnpm install --frozen-lockfile --filter web... && pnpm --filter @engineeringos/types build && pnpm --filter web build
+    buildCommand: npm install -g pnpm@11 && pnpm install --frozen-lockfile --filter web... && pnpm --filter @engineeringos/types build && pnpm --filter web build && node infrastructure/staging/rc/scrub-web.js
     staticPublishPath: apps/web/dist
     envVars:
       - key: VITE_API_BASE
         value: https://m4os-rc-staging-api.onrender.com/api/v1
+      - key: STAGING_API_ORIGIN
+        value: https://m4os-rc-staging-api.onrender.com
+      - key: STAGING_WEB_ORIGIN
+        value: https://m4os-rc-staging-web.onrender.com
       - key: NODE_VERSION
         value: "22"
       - key: PNPM_VERSION
