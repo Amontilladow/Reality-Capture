@@ -1,6 +1,8 @@
 import postgres from 'postgres';
 import { randomUUID, createHash } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
+import { SiteDrawingOfflinePackagesService } from './site-drawing-offline-packages.service';
 import { SiteDrawingImportProcessor } from './import/site-drawing-import.processor';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { resolveIncomingRevision } from './drawing-identity';
@@ -37,6 +39,8 @@ d('Drawing identity and revision management (real database)', () => {
     deleteIfExists: jest.fn(async (k: string) => { objects.delete(k); }), generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
   const service = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
+  const offline = new SiteDrawingOfflinePackagesService(db);
   const processor = new SiteDrawingImportProcessor(db, storage, {} as never, { notifyProjectMembers: async () => undefined } as never);
   const sync = new SiteDrawingSyncService(db, { resolve: () => undefined } as never, { notifyProjectMembers: async () => undefined } as never);
 
@@ -307,7 +311,7 @@ d('Drawing identity and revision management (real database)', () => {
       expect(history.find((h) => h.revisionNumber === '00')!.storageKey).toBeUndefined();
     });
     it('view: serves a separate watermarked copy; the original object is never signed and stays byte-identical', async () => {
-      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'view');
+      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'view');
       expect(out).toMatchObject({ isSuperseded: true, watermarked: true });
       expect(out.url).toContain('/derived/');
       expect(out.url).not.toContain(originalKey00);
@@ -320,13 +324,13 @@ d('Drawing identity and revision management (real database)', () => {
       expect(textOf(await PDFDocument.load(objects.get(originalKey00)!), 0)).not.toContain('SUPERSEDED');
     });
     it('download of a superseded revision is rejected server-side (direct API call, any client)', async () => {
-      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'download')).rejects.toMatchObject({ status: 403 });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'download')).rejects.toMatchObject({ status: 403 });
     });
     it('offline download of a superseded revision is rejected', async () => {
-      await expect(service.startOfflinePackage(companyId, userId, p, rev00)).rejects.toMatchObject({ status: 403 });
+      await expect(offline.startOfflinePackage(companyId, userId, p, rev00)).rejects.toMatchObject({ status: 403 });
     });
     it('the current revision still VIEWS as its original, un-watermarked file', async () => {
-      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view');
+      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view');
       expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
       expect(out.url).not.toContain('/derived/');
     });
@@ -334,7 +338,7 @@ d('Drawing identity and revision management (real database)', () => {
       const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
       const before = await mkPdf('REV 01 CONTENT');
       objects.set(cur.storageKey, before); // the ingest fixture stored no real bytes for this one
-      const out = await service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
       expect(out).toMatchObject({ isSuperseded: false, edarStamp: 'pending' });
       expect(out.url).toContain('/derived/');
       expect(out.url).toContain('edar-');
@@ -349,21 +353,21 @@ d('Drawing identity and revision management (real database)', () => {
       const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
       objects.set(cur.storageKey, await mkPdf('REV 01 CONTENT'));
       // Under review: refused for the Construction Team, still viewable, still downloadable by a Technical Manager.
-      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'construction_manager')).rejects.toMatchObject({ status: 403 });
-      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view', 'construction_manager')).resolves.toMatchObject({ isSuperseded: false });
-      await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'technical_manager')).resolves.toMatchObject({ isSuperseded: false });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'construction_manager')).rejects.toMatchObject({ status: 403 });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view', 'construction_manager')).resolves.toMatchObject({ isSuperseded: false });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'technical_manager')).resolves.toMatchObject({ isSuperseded: false });
       // Code A alone no longer makes it downloadable (EDAR, Moe 24 Dec 2026): only an M4 Engineering release does
       // (covered end to end in edar/edar.db.spec.ts).
       await sql`UPDATE site_drawing_revisions SET workflow_status = 'APPROVED' WHERE id = ${rev01}`;
       try {
-        await expect(service.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'project_engineer')).rejects.toMatchObject({ status: 403 });
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'project_engineer')).rejects.toMatchObject({ status: 403 });
       } finally {
         await sql`UPDATE site_drawing_revisions SET workflow_status = 'UNDER_REVIEW' WHERE id = ${rev01}`;
       }
     });
     it('access to a superseded revision from another project is a 404 (no cross-project leak)', async () => {
       const other = await newProject();
-      await expect(service.getAuthorizedDownloadUrl(companyId, other, userId, rev00, 'view')).rejects.toMatchObject({ status: 404 });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, other, userId, rev00, 'view')).rejects.toMatchObject({ status: 404 });
     });
   });
 });

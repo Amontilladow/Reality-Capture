@@ -5,6 +5,8 @@ import { PDFDocument } from 'pdf-lib';
 import { inflateSync } from 'zlib';
 import type { Actor } from '@engineeringos/types';
 import { SiteDrawingsService } from '../site-drawings.service';
+import { SiteDrawingDownloadsService } from '../site-drawing-downloads.service';
+import { SiteDrawingOfflinePackagesService } from '../site-drawing-offline-packages.service';
 import { QrLinksService } from '../../qr-links/qr-links.service';
 import { EdarService } from './edar.service';
 import { EdarSlaService } from './edar-sla.service';
@@ -61,9 +63,11 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
   const notifications = { create: async (_c: string, n: { userId: string; type: string; title: string; resourceId?: string | null }) => { sent.push(n); } } as never;
   const access = { hasAllProjectsAccess: () => true, canAccessProject: async () => true } as never;
   const drawings = new SiteDrawingsService(db, storage, {} as never, notifications, {} as never);
+  const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
+  const offline = new SiteDrawingOfflinePackagesService(db);
   const edar = new EdarService(db, access, notifications, storage, drawings);
   const sla = new EdarSlaService(db, edar);
-  const qr = new QrLinksService(db, access, storage, drawings);
+  const qr = new QrLinksService(db, access, storage, drawings, downloads);
 
   let pdf: Buffer;
   const realFetch = global.fetch;
@@ -117,7 +121,7 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
   const cycleOf = async (revisionId: string) => (await sql`SELECT * FROM drawing_review_cycles WHERE revision_id = ${revisionId} ORDER BY created_at DESC LIMIT 1`)[0];
   const actionsOf = async (drawingId: string) => sql`SELECT * FROM drawing_comment_applicability WHERE drawing_id = ${drawingId} ORDER BY created_at`;
   const download = (who: Actor, revisionId: string, purpose: 'view' | 'download' = 'download') =>
-    drawings.getAuthorizedDownloadUrl(companyId, projectId, who.id, revisionId, purpose, who.companyRole);
+    downloads.getAuthorizedDownloadUrl(companyId, projectId, who.id, revisionId, purpose, who.companyRole);
 
   describe('1-2. Upload, consultant A/B, submission and the SLA', () => {
     it('a new drawing enters Pending Engineering Review automatically; consultant status stays separate', async () => {
@@ -344,8 +348,8 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
     });
 
     it('bulk ZIP, offline packages and share links apply the same gate', async () => {
-      await expect(drawings.bulkDownloadCurrent(companyId, projectId, ids.site, [id], 'project_engineer')).rejects.toThrow(/Nothing could be downloaded/);
-      await expect(drawings.startOfflinePackage(companyId, ids.site, projectId, revisionId, 'project_engineer')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(downloads.bulkDownloadCurrent(companyId, projectId, ids.site, [id], 'project_engineer')).rejects.toThrow(/Nothing could be downloaded/);
+      await expect(offline.startOfflinePackage(companyId, ids.site, projectId, revisionId, 'project_engineer')).rejects.toBeInstanceOf(ForbiddenException);
       await expect(qr.create(SITE, { entityType: 'site_drawing', entityId: id, projectId, accessMode: 'members' } as never)).rejects.toBeInstanceOf(ForbiddenException);
       // A link made by a manager (or before EDAR) still serves only the AMBER copy while unreleased.
       const link = await qr.create(ADMIN, { entityType: 'site_drawing', entityId: id, projectId, accessMode: 'public', expiresInDays: 7 } as never);
@@ -359,7 +363,7 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
       const raw = pdfText(f2.bytes!);
       expect(raw).toContain(hex('REVIEWED & RELEASED'));
       expect(raw).not.toContain(hex('NOT RELEASED FOR CONSTRUCTION'));
-      const zip = await drawings.bulkDownloadCurrent(companyId, projectId, ids.site, [id], 'project_engineer');
+      const zip = await downloads.bulkDownloadCurrent(companyId, projectId, ids.site, [id], 'project_engineer');
       expect(zip.included).toBe(1);
     });
   });
@@ -473,7 +477,7 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
       const cyc = await sql`SELECT origin, sla_due_at FROM drawing_review_cycles WHERE revision_id = ${legacyA}`;
       expect(cyc).toEqual([{ origin: 'backfill', slaDueAt: null }]); // no SLA clock: never chased
       // Legacy Code A ("approved for construction") is NOT downloadable by the Construction Team.
-      await expect(drawings.getAuthorizedDownloadUrl(companyId, otherProjectId, ids.site, legacyAfc, 'download', 'project_engineer')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, otherProjectId, ids.site, legacyAfc, 'download', 'project_engineer')).rejects.toBeInstanceOf(ForbiddenException);
       // Existing drawings take comments without any re-upload.
       const dw = (await sql`SELECT drawing_id FROM site_drawing_revisions WHERE id = ${legacyB}`)[0].drawingId;
       expect((await edar.registerComments(DC, otherProjectId, [{ scope: 'drawing', drawingId: dw, text: 'Existing comment from the consultant stamp.' }])).commentRefs).toHaveLength(1);

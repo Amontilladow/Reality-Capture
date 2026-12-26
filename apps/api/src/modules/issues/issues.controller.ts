@@ -4,6 +4,8 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { IssuesService } from './issues.service';
+import { IssueRemindersService } from './issue-reminders.service';
+import { IssueDashboardService } from './issue-dashboard.service';
 import { IssueExportService } from './issue-export.service';
 import { CreateIssueDto } from './dto/create-issue.dto';
 import { UpdateIssueDto } from './dto/update-issue.dto';
@@ -32,7 +34,12 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 @ApiBearerAuth()
 @Controller('projects/:projectId/issues')
 export class IssuesController {
-  constructor(private readonly svc: IssuesService, private readonly exports: IssueExportService) {}
+  constructor(
+    private readonly svc: IssuesService,
+    private readonly exports: IssueExportService,
+    private readonly reminders: IssueRemindersService,
+    private readonly dashboard: IssueDashboardService,
+  ) {}
 
   // Previously ungated: the owner's org-category matrix scopes issue
   // creation to Construction Team/Engineering Team/QAQC Team/Subcontractor
@@ -69,7 +76,7 @@ export class IssuesController {
   @Get('summary')
   @ApiOperation({ summary: 'Get issue count summary by status and priority' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.svc.getSummary(u.companyId, pid));
+    return ok(await this.dashboard.getSummary(u.companyId, pid));
   }
 
   // Declared before ':id' (like 'summary') so the router doesn't read it as an id.
@@ -77,7 +84,7 @@ export class IssuesController {
   @Roles('engineering_manager')
   @ApiOperation({ summary: 'Manager dashboard: status and priority counts and per-person figures over every issue in the project' })
   async getDashboard(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.svc.getDashboard(u.companyId, pid));
+    return ok(await this.dashboard.getDashboard(u.companyId, pid));
   }
 
   // ── Bulk close (ticket 2b) ──────────────────────────────────────────────
@@ -122,7 +129,7 @@ export class IssuesController {
   @Get('reminders')
   @ApiOperation({ summary: 'List sent reminders, most recent first' })
   async listReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @ListQuery() query: PaginationQuery) {
-    const result = await this.svc.listReminders(u.companyId, pid, query);
+    const result = await this.reminders.listReminders(u.companyId, pid, query);
     return paginatedResponse(result);
   }
 
@@ -130,21 +137,21 @@ export class IssuesController {
   @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: 'Send a reminder to every open issue in the project' })
   async broadcastReminder(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BroadcastReminderDto) {
-    return ok(await this.svc.broadcastReminder(u.companyId, pid, u.id, dto));
+    return ok(await this.reminders.broadcastReminder(u.companyId, pid, u.id, dto));
   }
 
   @Post('reminders/user')
   @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: "Send a reminder for one user's open issues" })
   async userReminder(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: UserReminderDto) {
-    return ok(await this.svc.userReminder(u.companyId, pid, u.id, dto));
+    return ok(await this.reminders.userReminder(u.companyId, pid, u.id, dto));
   }
 
   @Post('warn-user')
   @Roles('company_admin', 'engineering_manager')
   @ApiOperation({ summary: "Log a manual warning against one user's overdue issues" })
   async warnUser(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: WarnUserDto) {
-    return ok(await this.svc.warnUser(u.companyId, pid, u.id, dto));
+    return ok(await this.reminders.warnUser(u.companyId, pid, u.id, dto));
   }
 
   @Get(':id')
@@ -288,13 +295,13 @@ export class IssuesController {
     @Param('id') id: string,
     @Body() dto: ScheduleIssueReminderDto,
   ) {
-    return ok(await this.svc.scheduleReminder(u.companyId, pid, id, u.id, dto));
+    return ok(await this.reminders.scheduleReminder(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/scheduled-reminders')
   @ApiOperation({ summary: 'List this issue\'s pending (not yet fired) scheduled reminders' })
   async listPendingReminders(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return ok(await this.svc.listPendingReminders(u.companyId, pid, id));
+    return ok(await this.reminders.listPendingReminders(u.companyId, pid, id));
   }
 
   @Delete(':id/scheduled-reminders/:reminderId')
@@ -306,7 +313,7 @@ export class IssuesController {
     @Param('id') id: string,
     @Param('reminderId') reminderId: string,
   ) {
-    return ok(await this.svc.cancelScheduledReminder(u.companyId, pid, id, reminderId));
+    return ok(await this.reminders.cancelScheduledReminder(u.companyId, pid, id, reminderId));
   }
 
   // ── Admin force-status (ticket 2b) ───────────────────────────────────────

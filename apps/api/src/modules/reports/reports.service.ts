@@ -5,7 +5,7 @@ import { ProjectAccessService } from '../../common/authorization/project-access.
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
-import { IssuesService } from '../issues/issues.service';
+import { IssueDashboardService } from '../issues/issue-dashboard.service';
 import { SnaggingService } from '../snagging/snagging.service';
 import { RfisService } from '../rfis/rfis.service';
 import { QaqcService } from '../qaqc/qaqc.service';
@@ -23,7 +23,7 @@ export class ReportsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
-    private readonly issues: IssuesService,
+    private readonly issueDashboard: IssueDashboardService,
     private readonly snagging: SnaggingService,
     private readonly rfis: RfisService,
     private readonly qaqc: QaqcService,
@@ -59,9 +59,9 @@ export class ReportsService {
       qaqcSummary, qaqcBreakdown, qaqcOpen,
     ] = await Promise.all([
       this.getProject(companyId, projectId),
-      this.issues.getSummary(companyId, projectId),
-      this.issues.getKpiBreakdown(companyId, projectId),
-      this.issues.getOpenList(companyId, projectId),
+      this.issueDashboard.getSummary(companyId, projectId),
+      this.issueDashboard.getKpiBreakdown(companyId, projectId),
+      this.issueDashboard.getOpenList(companyId, projectId),
       this.snagging.getSummary(companyId, projectId),
       this.snagging.getKpiBreakdown(companyId, projectId),
       this.snagging.getOpenList(companyId, projectId),
@@ -132,7 +132,7 @@ export class ReportsService {
     const rows = await Promise.all(projects.map(async (project) => {
       const [risk, issuesSummary, snaggingSummary, rfisSummary, qaqcSummary, models] = await Promise.all([
         this.risk.getExecutiveSummary(companyId, project.id),
-        this.issues.getSummary(companyId, project.id),
+        this.issueDashboard.getSummary(companyId, project.id),
         this.snagging.getSummary(companyId, project.id),
         this.rfis.getSummary(companyId, project.id),
         this.qaqc.getSummary(companyId, project.id),

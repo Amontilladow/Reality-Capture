@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { resolveIncomingRevision } from './drawing-identity';
 
 // Directive 8: the Site Drawing Hub must show ONE row per logical drawing
@@ -68,7 +69,7 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
   // Reproduces production as recorded in migration 087's header: the 7 rows exist as
   // SEPARATE site_drawings records (legacy, created before cross-source identity).
   // Seeded inside a transaction that is always rolled back, with the guard disabled.
-  const withLegacyDuplicates = async (fn: (svc: SiteDrawingsService, pid: string) => Promise<void>) => {
+  const withLegacyDuplicates = async (fn: (svc: SiteDrawingsService, pid: string, downloads: SiteDrawingDownloadsService) => Promise<void>) => {
     class Rollback extends Error {}
     const pid = randomUUID();
     try {
@@ -86,10 +87,9 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
         };
         for (let i = 0; i < 4; i++) await seed(NUMBERS[i], TITLES[i], '00', 'aconex', 3);
         for (let i = 0; i < 3; i++) await seed(NUMBERS[i], TITLES[i], '01', 'bim360', 1);
-        const svc = new SiteDrawingsService(
-          { withTenant: async <T>(c: string, f: (s: postgres.TransactionSql) => Promise<T>) => (tx as postgres.TransactionSql).savepoint(async (sp) => { await sp`SELECT set_config('app.current_company_id', ${c}, true)`; return f(sp as unknown as postgres.TransactionSql); }) } as never,
-          storage, {} as never, { create: async () => undefined } as never, {} as never);
-        await fn(svc, pid);
+        const db = { withTenant: async <T>(c: string, f: (s: postgres.TransactionSql) => Promise<T>) => (tx as postgres.TransactionSql).savepoint(async (sp) => { await sp`SELECT set_config('app.current_company_id', ${c}, true)`; return f(sp as unknown as postgres.TransactionSql); }) } as never;
+        const svc = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+        await fn(svc, pid, new SiteDrawingDownloadsService(db, storage, {} as never));
         throw new Rollback();
       });
     } catch (e) { if (!(e instanceof Rollback)) throw e; }
@@ -156,14 +156,14 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
   });
 
   it('LEGACY data: the stale Rev 00 is view-only (download refused) while Rev 01 is the valid current file', async () => {
-    await withLegacyDuplicates(async (svc, pid) => {
+    await withLegacyDuplicates(async (svc, pid, downloads) => {
       const list = await svc.listDrawings(companyId, pid, {});
       const rep = list.data.find((x) => x.drawingNumber === NUMBERS[0])!;
       const hist = await svc.listRevisions(companyId, pid, rep.id);
       const rev00 = hist.find((r) => r.revisionNumber === '00')!;
       const rev01 = hist.find((r) => r.revisionNumber === '01')!;
-      await expect(svc.getAuthorizedDownloadUrl(companyId, pid, userId, rev00.id, 'download')).rejects.toThrow(/superseded/);
-      const ok = await svc.getAuthorizedDownloadUrl(companyId, pid, userId, rev01.id, 'view');
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, pid, userId, rev00.id, 'download')).rejects.toThrow(/superseded/);
+      const ok = await downloads.getAuthorizedDownloadUrl(companyId, pid, userId, rev01.id, 'view');
       expect(ok.isSuperseded).toBe(false);
       expect(ok.watermarked).toBe(false);
     });

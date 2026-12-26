@@ -1,7 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { canDownloadDrawingPdfByRole } from '@engineeringos/types';
-import { SiteDrawingsService } from '../site-drawings.service';
+import { SiteDrawingDownloadsService } from '../site-drawing-downloads.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -24,7 +24,7 @@ type PackageListQuery = PaginationQuery & {
 @ApiBearerAuth()
 @Controller('projects/:projectId/site-drawing-packages')
 export class SiteDrawingPackagesController {
-  constructor(private readonly svc: SiteDrawingPackagesService, private readonly drawingsSvc: SiteDrawingsService) {}
+  constructor(private readonly svc: SiteDrawingPackagesService, private readonly downloads: SiteDrawingDownloadsService) {}
 
   private filters(q: PackageListQuery): PackageViewFilters {
     return {
@@ -95,7 +95,7 @@ export class SiteDrawingPackagesController {
       throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
     }
     const { ids, packageName } = await this.svc.packageForMergedDownload(u.companyId, pid, key);
-    const { buffer, filename, excluded } = await this.drawingsSvc.mergedPdfCurrent(u.companyId, pid, u.id, ids, packageName, u.companyRole);
+    const { buffer, filename, excluded } = await this.downloads.mergedPdfCurrent(u.companyId, pid, u.id, ids, packageName, u.companyRole);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,

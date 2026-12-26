@@ -31,7 +31,8 @@ function make(link?: Record<string, unknown>, opts: { drawing?: unknown; revisio
       bytes: await buildEdarStampedCopy(opts.revisionFile as Buffer, edarStamp(null, rev.revisionNumber)),
     })),
   };
-  return { svc: new QrLinksService(db, access, storage, drawings), db, access, storage, drawings, calls };
+  // The same double stands in for SiteDrawingsService (getDrawing) and SiteDrawingDownloadsService (buildEdarCopy, getAuthorizedDownloadUrl).
+  return { svc: new QrLinksService(db, access, storage, drawings, drawings), db, access, storage, drawings, calls };
 }
 
 const base = (over: Record<string, unknown> = {}) => ({
