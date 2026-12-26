@@ -72,6 +72,14 @@ describe('Future updates (Platform Owner only)', () => {
     expect(json).not.toContain('"live"');
   });
 
+  // Owner's ask, 26 Dec 2026: OpenInbox and Superset first, plus every hidden service like WhatsApp.
+  it('lists OpenInbox and Superset first, and the hidden services such as WhatsApp', () => {
+    expect(FUTURE_UPDATES.slice(0, 2).map((f) => f.id)).toEqual(['openinbox-intake', 'superset-bi']);
+    for (const id of ['whatsapp-alerts', 'video-meetings', 'browser-push', 'phone-push', 'mail-page', 'smtp-email', 'tracing']) {
+      expect(FUTURE_UPDATES.some((f) => f.id === id)).toBe(true);
+    }
+  });
+
   it('a check that throws reads as off instead of failing the page', () => {
     const view = futureUpdatesView(env({}), [{ ...FUTURE_UPDATES[0], live: () => { throw new Error('x'); } }]);
     expect(view[0].onNow).toBe(false);
