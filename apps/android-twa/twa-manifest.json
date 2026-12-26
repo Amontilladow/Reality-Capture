@@ -1,0 +1,60 @@
+{
+  "packageId": "com.m4contracting.m4os",
+  "host": "m4os.com",
+  "name": "M4OS",
+  "launcherName": "M4OS",
+  "display": "standalone",
+  "themeColor": "#0A0A0B",
+  "themeColorDark": "#000000",
+  "navigationColor": "#0A0A0B",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#0A0A0B",
+  "enableNotifications": true,
+  "startUrl": "/projects",
+  "iconUrl": "https://m4os.com/logo-mark.png",
+  "maskableIconUrl": "https://m4os.com/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./m4os-release.keystore",
+    "alias": "m4os"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Projects",
+      "shortName": "Projects",
+      "url": "https://m4os.com/projects",
+      "chosenIconUrl": "https://m4os.com/icon-192.png"
+    },
+    {
+      "name": "Notifications",
+      "shortName": "Notification",
+      "url": "https://m4os.com/notifications",
+      "chosenIconUrl": "https://m4os.com/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-core",
+  "webManifestUrl": "https://m4os.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://m4os.com/",
+  "minSdkVersion": 24,
+  "orientation": "any",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

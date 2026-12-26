@@ -778,6 +778,16 @@ services:
       - path: /manifest.webmanifest
         name: Cache-Control
         value: no-cache
+      # The M4OS Android app (apps/android-twa), downloaded from the Install
+      # app button on Android phones. Checked with the server on every
+      # download so a new version is never served from an old copy, and sent
+      # as an Android package so phones offer to install it.
+      - path: /downloads/*
+        name: Cache-Control
+        value: no-cache
+      - path: /downloads/*.apk
+        name: Content-Type
+        value: application/vnd.android.package-archive
       - path: /*
         name: Content-Security-Policy
         value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"

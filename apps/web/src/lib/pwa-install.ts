@@ -56,8 +56,24 @@ export function ensureAppWorker(): void {
   navigator.serviceWorker.register('/sw.js').catch(() => { /* not fatal: current browsers install without it */ });
 }
 
+/** The M4OS Android app (apps/android-twa): a Trusted Web Activity that opens m4os.com full screen. Staff download it
+ *  from the Install app button on Android phones (Moe, 26 Dec 2026: "Build the APK"); no Google Play account. Keep
+ *  version in step with versionName in apps/android-twa/app/build.gradle. Set to null to stop offering the download. */
+export const ANDROID_APP: { packageId: string; url: string; version: string; sizeMb: number } | null = {
+  packageId: 'com.m4contracting.m4os',
+  url: '/downloads/m4os.apk',
+  version: '1.0.0',
+  sizeMb: 1,
+};
+
+export function isAndroidDevice(): boolean {
+  return typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent);
+}
+
 export function isRunningAsApp(): boolean {
   if (typeof window === 'undefined') return false;
+  // Inside the Android app, Chrome reports the app as the page's referrer on the first load.
+  if (typeof document !== 'undefined' && document.referrer.startsWith('android-app://')) return true;
   const mq = (q: string) => window.matchMedia?.(q).matches === true;
   return mq('(display-mode: standalone)') || mq('(display-mode: window-controls-overlay)') || mq('(display-mode: minimal-ui)')
     || mq('(display-mode: fullscreen)')
@@ -102,7 +118,8 @@ export async function checkInstalled(): Promise<void> {
   if (typeof nav.getInstalledRelatedApps !== 'function') return;
   try {
     const apps = await nav.getInstalledRelatedApps();
-    if (apps.some((a) => a.platform === 'webapp')) { installed = true; emit(); }
+    // 'webapp': installed from the browser; 'play': the Android app (manifest related_applications lists both).
+    if (apps.some((a) => a.platform === 'webapp' || a.platform === 'play')) { installed = true; emit(); }
   } catch { /* not supported here: keep showing the button */ }
 }
 
@@ -113,6 +130,11 @@ function subscribe(listener: () => void) {
 
 export function useInstallMode(): InstallMode {
   return useSyncExternalStore(subscribe, currentInstallMode, () => 'none');
+}
+
+/** True when the browser's own install window can be opened right now. */
+export function canPromptInstall(): boolean {
+  return deferred !== null;
 }
 
 /** Opens the browser's own install window. Resolves to true when the person chose Install. */

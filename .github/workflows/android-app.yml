@@ -1,0 +1,128 @@
+name: Android app (M4OS APK)
+
+# The M4OS Android app is a Trusted Web Activity (apps/android-twa): a small wrapper that opens https://m4os.com full
+# screen, with no browser bar once https://m4os.com/.well-known/assetlinks.json names the app's signing key. Staff
+# download it from the Install app button on Android (apps/web/public/downloads/m4os.apk), no Google Play account.
+#
+# 1. build: compiles the wrapper as Render never does, so a broken Gradle file shows up here.
+#    With the repository secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD set, it also signs the build and
+#    keeps the signed APK as this run's artifact, for the next version (see apps/android-twa/README.md).
+# 2. hosted-apk: checks the APK that m4os.com serves: right package and version, signed by the key that
+#    assetlinks.json names (otherwise the app shows a browser bar), then installs and opens it on an Android emulator.
+on:
+  pull_request:
+    paths:
+      - apps/android-twa/**
+      - apps/web/public/downloads/**
+      - apps/web/public/.well-known/**
+      - .github/workflows/android-app.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/android-twa/**
+      - apps/web/public/downloads/**
+      - apps/web/public/.well-known/**
+  workflow_dispatch:
+
+concurrency:
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the Android wrapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the release APK (unsigned)
+        working-directory: apps/android-twa
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Sign it, when the signing key is stored as repository secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          unsigned=apps/android-twa/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$unsigned"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "No signing secrets in this repository: the build compiled, nothing to sign."
+            exit 0
+          fi
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/m4os.keystore"
+          "$bt/zipalign" -f -p 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/m4os.keystore" --ks-key-alias m4os \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+            --out "$RUNNER_TEMP/m4os.apk" "$RUNNER_TEMP/aligned.apk"
+          rm -f "$RUNNER_TEMP/m4os.keystore"
+          "$bt/apksigner" verify --print-certs "$RUNNER_TEMP/m4os.apk" | grep SHA-256
+          mkdir -p signed && mv "$RUNNER_TEMP/m4os.apk" signed/m4os.apk
+
+      - name: Keep the signed APK
+        if: hashFiles('signed/m4os.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4os-apk-signed
+          path: signed/m4os.apk
+          retention-days: 30
+
+  hosted-apk:
+    name: Check and install the APK that m4os.com serves
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package, version and signing key match assetlinks.json
+        id: check
+        run: |
+          apk=apps/web/public/downloads/m4os.apk
+          links=apps/web/public/.well-known/assetlinks.json
+          if [ ! -f "$apk" ]; then echo "No hosted APK yet: nothing to check."; echo "present=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+          test -f "$links"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --min-sdk-version 24 "$apk"
+          cert=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          echo "APK signed by $cert"
+          jq -e --arg c "$cert" '.[] | select(.target.package_name == "com.m4contracting.m4os") | .target.sha256_cert_fingerprints | index($c)' "$links" > /dev/null \
+            || { echo "assetlinks.json does not list the APK's signing key $cert: the app would show a browser bar"; exit 1; }
+          badging=$("$bt/aapt2" dump badging "$apk" | head -1)
+          echo "$badging"
+          code=$(sed -n 's/^ *versionCode \([0-9]*\).*/\1/p' apps/android-twa/app/build.gradle)
+          echo "$badging" | grep -q "name='com.m4contracting.m4os' versionCode='$code'" \
+            || { echo "The hosted APK is not version $code of com.m4contracting.m4os (apps/android-twa/app/build.gradle)"; exit 1; }
+
+      - name: Let the emulator use KVM
+        if: steps.check.outputs.present == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and open it on an Android 14 emulator
+        if: steps.check.outputs.present == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r apps/web/public/downloads/m4os.apk
+            adb shell pm list packages | grep -q 'package:com.m4contracting.m4os'
+            adb shell am start -W -n com.m4contracting.m4os/.LauncherActivity
+            sleep 10
+            adb shell dumpsys package com.m4contracting.m4os | grep -E 'versionName|versionCode'
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -3
