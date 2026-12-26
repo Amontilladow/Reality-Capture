@@ -12,7 +12,7 @@ Date: 26 December 2026. Scope: preparation and local tests. No Entra application
 6. Username is the Entra `oid`; email from `email`, `upn` or `preferred_username`. Local password sign-in is closed in this mode; the Entra access token is not kept in the session cookie.
 7. Rate limit: GET limit `BI_LOGIN_RATE` (default 30 per minute) on the auth routes, because the library limits only POST. `RATELIMIT_ENABLED` is forced on in this mode.
 8. Session lifetime in this mode: `BI_SESSION_SECONDS`, default 7200 (2 hours). This bounds how long a removed user keeps access without a new sign-in. **Decision for Moe.**
-9. Pinned libraries added to the image: `Authlib==1.10.0`, `joserfc==1.8.0`. Superset 6.1.0 itself requires `PyJWT>=2.4,<3`, `cryptography>=42.0.4,<47`, `flask-appbuilder>=5.0.2,<6`.
+9. Pinned library added to the image: `Authlib==1.6.9` (the Superset 6.1.0 image runs Python 3.10, which rules out Authlib 1.10; 1.6.9 needs only `cryptography`, which the image already has). Superset 6.1.0 itself requires `PyJWT>=2.4,<3`, `cryptography>=42.0.4,<47`, `flask-appbuilder>=5.0.2,<6`.
 
 ## 2. Findings in the library defaults (Flask-AppBuilder 5.0.2 and 5.3.1)
 
@@ -46,6 +46,6 @@ Date: 26 December 2026. Scope: preparation and local tests. No Entra application
 
 ## 6. What remains uncertain
 
-1. The library versions inside the deployed image could not be verified (no container runtime locally). Only version constraints were checked. Authlib 1.10 needs `cryptography>=45.0.1`; the image version is unknown.
+1. The library versions inside the deployed image could not be verified (no container runtime locally). Only version constraints were checked. Authlib 1.6.9 adds no minimum `cryptography` version beyond what the image already has. Entra integration tests were re-run locally with Authlib 1.6.9 (54 of 54).
 2. Real Microsoft token shape and claims are simulated, not observed.
 3. Whether the shared proxy address affects the rate-limit bucket.
