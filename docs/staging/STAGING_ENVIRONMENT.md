@@ -55,3 +55,11 @@ The other company exists only to prove that nothing of it can be read through th
 ## 6. RLS policies in staging (unchanged, as migrated)
 
 Every source table has row-level security enabled and forced. Two permissive policies: `tenant_isolation` (company_id equals the session setting `app.current_company_id`, with a guard returning false for an empty setting on every table except `site_drawing_import_batches`) and `system_bypass` (any session that sets `app.system_bypass` to `true` sees everything). The second is why the BI views also pin the company id.
+
+## Staging job modes (Phase 4)
+
+`m4os-staging-ops` runs `run-staging.js` by hand only (schedule 29 February). `M4OS_STAGING_MODE` selects what it does after the migration step; the default is `isolation`.
+
+1. `isolation` (default): proves the target holds only synthetic companies, applies `sql-p4` P01, P03 and the reader registrations (P02 in Node), runs the isolation checks, closes the synthetic second login, prints the independent KPI values. The Phase 3 `sql/*.sql` files are skipped so `030_phase3_views.sql` cannot overwrite the isolated views.
+2. `legacy`: the Phase 3 flow. Refused while isolation is installed.
+3. `rollback`: removes the Phase 4 objects (P90 in Node), then restores the Phase 3 views through the legacy flow. Set `M4OS_STAGING_MODE=rollback` on the job for that one run only, then remove the variable.
