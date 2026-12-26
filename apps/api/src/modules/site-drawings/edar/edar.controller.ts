@@ -30,7 +30,7 @@ export class EdarController {
   @Put('settings')
   @ApiOperation({ summary: 'Change the project engineering review settings (reviewers and company admins)' })
   async putSettings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: EdarSettingsDto) {
-    return ok(await this.edar.updateSettings(u, pid, dto as never));
+    return ok(await this.edar.updateSettings(u, pid, dto));
   }
 
   @Get('dashboard')

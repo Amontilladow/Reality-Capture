@@ -1,15 +1,13 @@
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { IT_ITEMS, TEAMS } from './request-rules';
 import { LOGO_M4_JPG_BASE64, LOGO_MFOUR_JPG_BASE64 } from './request-logos';
+import type { RequestData, RequestFulfilData, RequestHrData } from '@engineeringos/types';
 
 /** What the printed form needs. Built by RequestsService from the request, its steps and the stored signature images. */
-// Form payloads are shaped by the request type's field catalogue, so their keys are dynamic.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Loose = Record<string, any>;
 export interface PdfStep { id: string; roleKey: string; label: string; status: string; actedAt: string | Date | null; comment: string | null; actedByName: string; signature: Buffer | null }
 export interface PdfRequest {
   number: number; status: string; typeName: string; typeKind: 'leave' | 'it' | 'generic'; formCode: string | null; brand: 'm4' | 'mfour';
-  data: Loose; hrData: Loose; fulfilData: Loose; fields: { key: string; label: string; type: string }[];
+  data: RequestData; hrData: RequestHrData; fulfilData: RequestFulfilData; fields: { key: string; label: string; type: string }[];
   requesterName: string; requesterSignature: Buffer | null; submittedAt: string | Date | null; projectName: string | null; steps: PdfStep[];
 }
 

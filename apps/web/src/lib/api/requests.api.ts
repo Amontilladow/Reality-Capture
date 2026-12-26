@@ -1,15 +1,17 @@
 import { apiDownload, apiFetchBlob, apiGet, apiPost, apiPatch, apiPut, apiDelete } from './client';
+import type {
+  EmployeeProfile, InboxRequestListItem, MyRequestListItem, RequestDetail, RequestFieldDef, RequestChainEntry, RequestHrData, RequestKind,
+  RequestListItem, RequestProjectDirector, RequestRoleHolders, RequestStatus, RequestType,
+} from '@engineeringos/types';
 
-// Form payloads are shaped by the request type's field catalogue, so their keys are dynamic.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Loose = Record<string, any>;
-
-// Company requests: leave, IT service and any future type the administrator adds.
-export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'closed' | 'cancelled';
-export type RequestKind = 'leave' | 'it' | 'generic';
-export interface FieldDef { key: string; label: string; type: 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox'; required?: boolean; options?: string[] }
-export interface ChainEntry { role: string; label: string; action: 'approve' | 'hr_review' | 'fulfil'; optional?: boolean }
-export interface RequestType { id: string; slug: string; name: string; kind: RequestKind; formCode: string | null; brand: 'm4' | 'mfour'; fields: FieldDef[]; chain: ChainEntry[]; isActive: boolean }
+// Company requests: leave, IT service and any future type the administrator adds. The shapes live in
+// @engineeringos/types (request.types.ts), shared with the API; the names below are this client's own.
+export type {
+  EmployeeProfile, RequestData, RequestDetail, RequestEmployeeSnapshot, RequestFulfilData, RequestHrData, RequestKind, RequestRoleHolders as RoleHolders,
+  RequestStatus, RequestStepRecord as RequestStep, RequestType,
+} from '@engineeringos/types';
+export type FieldDef = RequestFieldDef;
+export type ChainEntry = RequestChainEntry;
 export interface RequestMeta {
   types: RequestType[];
   leaveTypes: string[];
@@ -20,43 +22,29 @@ export interface RequestMeta {
   /** Responsible teams for IT requests (the discipline, not the site). */
   teams: Record<string, string>;
 }
-export interface RequestSummary {
-  id: string; number: number; status: RequestStatus; projectId: string | null; submittedAt: string; closedAt: string | null;
-  data: Loose; typeSlug: string; typeName: string; typeKind: RequestKind;
-  waitingFor?: string | null; requesterFirstName?: string; requesterLastName?: string; stepId?: string; stepLabel?: string; stepAction?: string;
-}
-export interface RequestStep {
-  id: string; seq: number; roleKey: string; label: string; action: 'approve' | 'hr_review' | 'fulfil'; userId: string | null;
-  status: 'waiting' | 'active' | 'done' | 'rejected' | 'skipped'; actedAt: string | null; comment: string | null;
-  actedByFirstName?: string | null; actedByLastName?: string | null;
-}
-export interface RequestDetail extends Omit<RequestSummary, 'waitingFor'> {
-  requesterId: string; requesterFirstName: string; requesterLastName: string; projectName: string | null; formCode: string | null; brand: 'm4' | 'mfour';
-  hrData: Loose; fulfilData: Loose; fields: FieldDef[];
-  steps: RequestStep[]; events: { action: string; detail: Loose; createdAt: string; firstName: string | null; lastName: string | null }[];
-  canAct: { stepId: string; action: string } | null; canEditHr: boolean; canEdit: boolean;
-}
-export interface EmployeeProfile { userId: string; employeeNo: string | null; designation: string | null; department: string | null; trade: string | null; joinDate: string | null; mobile: string | null }
-export interface RoleHolders { roles: Record<string, string>; holders: { roleKey: string; email: string; userId: string | null }[] }
+/** A row of either list: "My requests" adds closedAt and waitingFor, the approvals inbox adds the step waiting for the caller. */
+export type RequestSummary = RequestListItem
+  & Partial<Pick<MyRequestListItem, 'closedAt' | 'waitingFor'>>
+  & Partial<Pick<InboxRequestListItem, 'stepId' | 'stepLabel' | 'stepAction'>>;
 
 export const getRequestMeta = () => apiGet<RequestMeta>('/requests/meta');
-export const listMyRequests = (team?: string) => apiGet<RequestSummary[]>(`/requests/mine${team ? `?team=${team}` : ''}`);
-export const getRequestInbox = (team?: string) => apiGet<RequestSummary[]>(`/requests/inbox${team ? `?team=${team}` : ''}`);
+export const listMyRequests = (team?: string) => apiGet<MyRequestListItem[]>(`/requests/mine${team ? `?team=${team}` : ''}`);
+export const getRequestInbox = (team?: string) => apiGet<InboxRequestListItem[]>(`/requests/inbox${team ? `?team=${team}` : ''}`);
 export const getRequest = (id: string) => apiGet<RequestDetail>(`/requests/${id}`);
 export const createRequest = (body: { typeSlug: string; projectId?: string | null; data: Record<string, unknown> }) => apiPost<RequestDetail>('/requests', body);
 export const editRequest = (id: string, data: Record<string, unknown>) => apiPatch<RequestDetail>(`/requests/${id}`, { data });
 export const cancelRequest = (id: string) => apiPost<RequestDetail>(`/requests/${id}/cancel`);
 export const decideRequest = (id: string, stepId: string, decision: 'approve' | 'reject', body: { comment?: string; fulfilNotes?: string }) =>
   apiPost<RequestDetail>(`/requests/${id}/steps/${stepId}/${decision}`, body);
-export const saveHrData = (id: string, hr: Record<string, unknown>) => apiPatch<RequestDetail>(`/requests/${id}/hr`, { hr });
+export const saveHrData = (id: string, hr: RequestHrData) => apiPatch<RequestDetail>(`/requests/${id}/hr`, { hr });
 
 export const getSignature = () => apiGet<{ dataUrl: string } | null>('/requests/signature');
 export const saveSignature = (dataUrl: string) => apiPut<{ dataUrl: string } | null>('/requests/signature', { dataUrl });
 export const removeSignature = () => apiDelete<{ removed: boolean }>('/requests/signature');
 
-export const getRoleHolders = () => apiGet<RoleHolders>('/requests/admin/roles');
+export const getRoleHolders = () => apiGet<RequestRoleHolders>('/requests/admin/roles');
 export const setRoleHolders = (roleKey: string, emails: string[]) => apiPut<{ roleKey: string; emails: string[] }>(`/requests/admin/roles/${roleKey}`, { emails });
-export const getProjectDirectors = (projectId: string) => apiGet<{ userId: string }[]>(`/requests/admin/projects/${projectId}/directors`);
+export const getProjectDirectors = (projectId: string) => apiGet<RequestProjectDirector[]>(`/requests/admin/projects/${projectId}/directors`);
 export const setProjectDirectors = (projectId: string, userIds: string[]) => apiPut<{ userIds: string[] }>(`/requests/admin/projects/${projectId}/directors`, { userIds });
 export const getEmployeeProfile = (userId: string) => apiGet<EmployeeProfile | null>(`/requests/profiles/${userId}`);
 export const saveEmployeeProfile = (userId: string, body: Partial<Omit<EmployeeProfile, 'userId'>>) => apiPut<EmployeeProfile>(`/requests/profiles/${userId}`, body);

@@ -1,7 +1,8 @@
 // Pure rules for company requests (leave, IT service, future types). No database here, so they are unit-tested.
+import type { ItRequestData, LeaveRequestData, RequestChainAction, RequestChainEntry, RequestFieldDef, RequestLeaveType } from '@engineeringos/types';
 
-export type ChainAction = 'approve' | 'hr_review' | 'fulfil';
-export interface ChainEntry { role: string; label: string; action: ChainAction; optional?: boolean }
+export type ChainAction = RequestChainAction;
+export type ChainEntry = RequestChainEntry;
 
 /** Company-wide roles an admin assigns by email, plus the two resolved from the request itself. */
 export const COMPANY_ROLES: Record<string, string> = {
@@ -30,7 +31,7 @@ export const IT_CHAIN: ChainEntry[] = [
   { role: 'it_manager', label: 'IT Department', action: 'fulfil' },
 ];
 
-export const LEAVE_TYPES = ['annual', 'sick', 'unpaid', 'emergency', 'other'] as const;
+export const LEAVE_TYPES = ['annual', 'sick', 'unpaid', 'emergency', 'other'] as const satisfies readonly RequestLeaveType[];
 
 export const IT_ITEMS: Record<string, { group: 'software' | 'hardware'; label: string; legacy?: boolean; extra?: boolean }> = {
   email_id: { group: 'software', label: 'Request for Email ID' },
@@ -103,9 +104,9 @@ const str = (v: unknown, max: number): string | null => (typeof v === 'string' &
 export class RequestValidationError extends Error {}
 const fail = (m: string): never => { throw new RequestValidationError(m); };
 
-export function validateLeaveData(raw: Record<string, unknown>): Record<string, unknown> {
-  const leaveType = raw.leaveType;
-  if (!LEAVE_TYPES.includes(leaveType as (typeof LEAVE_TYPES)[number])) fail('Choose a type of leave.');
+export function validateLeaveData(raw: Record<string, unknown>): LeaveRequestData {
+  const leaveType = raw.leaveType as RequestLeaveType; // checked against LEAVE_TYPES on the next line
+  if (!LEAVE_TYPES.includes(leaveType)) fail('Choose a type of leave.');
   if (!isIsoDate(raw.from) || !isIsoDate(raw.to)) fail('Enter valid leave dates.');
   const from = raw.from as string;
   const to = raw.to as string;
@@ -127,7 +128,7 @@ export function validateLeaveData(raw: Record<string, unknown>): Record<string, 
 /** Which discipline the request belongs to (not the site). Used for routing and for filtering lists. */
 export const TEAMS: Record<string, string> = { civil: 'Civil Team', mep: 'MEP Team' };
 
-export function validateItData(raw: Record<string, unknown>): Record<string, unknown> {
+export function validateItData(raw: Record<string, unknown>): ItRequestData {
   const items = Array.isArray(raw.items) ? [...new Set(raw.items.filter((i): i is string => typeof i === 'string'))] : [];
   if (items.length === 0) fail('Tick at least one item.');
   for (const i of items) if (!IT_ITEMS[i]) fail(`Unknown item: ${i.slice(0, 40)}`);
@@ -147,7 +148,7 @@ export function validateItData(raw: Record<string, unknown>): Record<string, unk
   };
 }
 
-export interface FieldDef { key: string; label: string; type: 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox'; required?: boolean; options?: string[] }
+export type FieldDef = RequestFieldDef;
 export const FIELD_TYPES = ['text', 'textarea', 'date', 'number', 'select', 'checkbox'];
 
 /** Future request types: validated against the field list the admin defined, unknown keys dropped. */

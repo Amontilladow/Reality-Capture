@@ -34,7 +34,7 @@ const meta = {
     ups: { group: 'hardware', label: 'UPS', extra: true },
   },
 } as unknown as RequestMeta;
-const itType = { id: 't', slug: 'it-service', name: 'IT Service Request', kind: 'it', formCode: null, brand: 'mfour', fields: [], chain: [], isActive: true } as RequestType;
+const itType = { id: 't', slug: 'it-service', name: 'IT Service Request', kind: 'it', formCode: null, brand: 'mfour', fields: [], chain: [], isActive: true, sortOrder: 0 } as RequestType;
 
 const open = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

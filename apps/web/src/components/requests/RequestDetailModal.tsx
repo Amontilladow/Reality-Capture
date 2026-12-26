@@ -7,9 +7,8 @@ import { showToast } from '../../store/toast.store';
 import { confirmDialog } from '../../store/confirm.store';
 import { useAuthStore } from '../../store/auth.store';
 import {
-  cancelRequest, decideRequest, downloadRequestPdf, getSignature, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail,
+  cancelRequest, decideRequest, downloadRequestPdf, getSignature, getRequest, getRequestMeta, requestRef, saveHrData, STATUS_LABEL, STATUS_TONE, type RequestDetail, type RequestEmployeeSnapshot, type RequestHrData,
 } from '../../lib/api/requests.api';
-import type { Loose } from '../../lib/api/requests.api';
 import { RequestForm } from './RequestForm';
 import { RequestBrandHeader } from './RequestBrandHeader';
 import { SignatureCard } from './SignatureUpload';
@@ -125,7 +124,7 @@ function Row({ label, value }: { label: string; value: unknown }) {
 }
 
 function Details({ r, items, teams }: { r: RequestDetail; items: Record<string, { group: string; label: string }>; teams: Record<string, string> }) {
-  const d = r.data; const e = d.employee ?? {};
+  const d = r.data; const e: Partial<RequestEmployeeSnapshot> = d.employee ?? {};
   return (
     <dl className="space-y-2">
       <Row label="Employee" value={e.name} /><Row label="Employee no." value={e.employeeNo} /><Row label="Designation" value={e.designation ?? e.trade} />
@@ -147,7 +146,7 @@ function Details({ r, items, teams }: { r: RequestDetail; items: Record<string, 
 }
 
 function HrSection({ r, onSaved, onError }: { r: RequestDetail; onSaved: (r: RequestDetail) => void; onError: (e: unknown) => void }) {
-  const [hr, setHr] = useState<Loose>(r.hrData ?? {});
+  const [hr, setHr] = useState<RequestHrData>(r.hrData ?? {});
   useEffect(() => setHr(r.hrData ?? {}), [r.hrData]);
   const save = useMutation({ mutationFn: () => saveHrData(r.id, hr), onSuccess: (x) => { onSaved(x); showToast('HR details saved', 'success'); }, onError });
   const has = Object.values(r.hrData ?? {}).some((v) => v !== null && v !== '');

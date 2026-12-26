@@ -63,8 +63,14 @@ export class ProviderFactory implements OnModuleInit {
   // this.provider (RealityCapture's own, shared instance).
   buildFromCredentials(provider: ByoAiProvider, model: string, apiKey: string | undefined, baseUrl?: string): AIProvider {
     switch (provider) {
-      case 'gemini': return new GeminiProvider(apiKey!, model);
-      case 'anthropic': return new AnthropicProvider(apiKey!, model);
+      // Gemini and Anthropic need a key (ConnectAiProviderDto requires one for every provider but Ollama). Without
+      // this check an undefined key reached the SDK, and the Anthropic SDK then reads ANTHROPIC_API_KEY from the environment.
+      case 'gemini':
+        if (apiKey === undefined) throw new Error('A BYO Gemini connection has no API key.');
+        return new GeminiProvider(apiKey, model);
+      case 'anthropic':
+        if (apiKey === undefined) throw new Error('A BYO Anthropic connection has no API key.');
+        return new AnthropicProvider(apiKey, model);
       case 'openai': return new OpenAICompatibleProvider(apiKey, model, 'openai');
       case 'custom_openai_compatible': return new OpenAICompatibleProvider(apiKey, model, 'custom_openai_compatible', baseUrl);
       case 'ollama': return new OpenAICompatibleProvider(apiKey, model, 'ollama', baseUrl || 'http://localhost:11434/v1');

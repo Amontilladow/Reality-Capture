@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'crypto';
-import { DatabaseService } from '../../database/database.service';
+import { asJson, DatabaseService } from '../../database/database.service';
 import { CredentialEncryptionService } from '../../common/crypto/credential-encryption.service';
 import type { MailIntakeAddress, MailIntakeFile, MailIntakeItem, MailIntakeItemStatus, MailIntakeTarget } from './mail-intake.types';
 
@@ -130,7 +130,7 @@ export class MailIntakeRepository {
       UPDATE mail_intake_items SET
         status = ${f.status}, address_id = ${f.addressId ?? null}, project_id = ${f.projectId ?? null}, target = ${f.target ?? null},
         resource_type = ${f.resourceType ?? null}, resource_id = ${f.resourceId ?? null}, parent_item_id = ${f.parentItemId ?? null},
-        files = ${sql.json((f.files ?? []) as never)}, body_text = ${f.bodyText ?? null}, error_code = ${f.errorCode ?? null}, updated_at = NOW()
+        files = ${sql.json(asJson(f.files ?? []))}, body_text = ${f.bodyText ?? null}, error_code = ${f.errorCode ?? null}, updated_at = NOW()
       WHERE id = ${id} AND company_id = ${companyId}`);
   }
 
@@ -181,6 +181,6 @@ export class MailIntakeRepository {
 
   async updateItemFiles(companyId: string, id: string, files: MailIntakeFile[], status: MailIntakeItemStatus): Promise<void> {
     await this.db.withTenant(companyId, (sql) => sql`
-      UPDATE mail_intake_items SET files = ${sql.json(files as never)}, status = ${status}, updated_at = NOW() WHERE id = ${id} AND company_id = ${companyId}`);
+      UPDATE mail_intake_items SET files = ${sql.json(asJson(files))}, status = ${status}, updated_at = NOW() WHERE id = ${id} AND company_id = ${companyId}`);
   }
 }

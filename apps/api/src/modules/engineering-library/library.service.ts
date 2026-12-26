@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import type { AuthenticatedUser, PaginationMeta } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -15,6 +15,22 @@ import type {
 } from './dto/library.dto';
 
 type LibraryUser = Pick<AuthenticatedUser, 'id' | 'email' | 'companyId' | 'companyRole' | 'firstName' | 'lastName'>;
+
+// Row shapes of the queries below (migration 108; postgres.js camelCases the columns, timestamps arrive as Date).
+export interface LibraryCategoryRow { id: string; slug: string; name: string; sortOrder: number; isSystem: boolean }
+/** library_documents, as SELECT * returns it. */
+export interface LibraryDocumentRow {
+  id: string; companyId: string; categoryId: string | null; title: string; description: string | null; tags: string[];
+  originalFilename: string; mimeType: string; sizeBytes: number; storageKey: string; currentVersion: number; uploadedBy: string | null;
+  createdAt: Date; updatedAt: Date; deletedAt: Date | null; deletedBy: string | null; searchVector: string;
+}
+/** A list() row: the document without its storage key, plus the category and uploader names. */
+export type LibraryListRow = Pick<LibraryDocumentRow,
+  'id' | 'title' | 'description' | 'tags' | 'categoryId' | 'originalFilename' | 'mimeType' | 'sizeBytes' | 'currentVersion' | 'createdAt' | 'updatedAt' | 'deletedAt'>
+  & { categoryName: string | null; uploadedByName: string | null; fullCount: number };
+export interface LibraryVersionRow { versionNo: number; originalFilename: string; mimeType: string; sizeBytes: number; createdAt: Date }
+export interface LibraryHistoryRow { action: string; userName: string | null; changes: unknown; metadata: unknown; occurredAt: Date }
+type StorageKeyRow = { storageKey: string };
 
 @Injectable()
 export class LibraryService {
@@ -38,7 +54,7 @@ export class LibraryService {
   async assertTeamMember(u: LibraryUser): Promise<void> {
     if (this.access.hasAllProjectsAccess(u.companyRole)) return;
     const ok = await this.db.withTenant(u.companyId, async (sql) => {
-      const [row] = await sql`
+      const [row] = await sql<{ member: boolean }[]>`
         SELECT EXISTS (
           SELECT 1 FROM project_members WHERE user_id = ${u.id} AND role <> 'subcontractor'
         ) AS member`;
@@ -54,10 +70,10 @@ export class LibraryService {
    * Lists the company's categories. Writes only for a company with no categories yet: it seeds the default
    * set first, in one statement (no production data is written by migration). Every later call only reads.
    */
-  async listCategories(u: LibraryUser) {
+  async listCategories(u: LibraryUser): Promise<(LibraryCategoryRow & { documentCount: number })[]> {
     await this.assertTeamMember(u);
     return this.db.withTenant(u.companyId, async (sql) => {
-      const [existing] = await sql`SELECT EXISTS (SELECT 1 FROM library_categories WHERE company_id = ${u.companyId}) AS seeded`;
+      const [existing] = await sql<{ seeded: boolean }[]>`SELECT EXISTS (SELECT 1 FROM library_categories WHERE company_id = ${u.companyId}) AS seeded`;
       if (!existing?.seeded) {
         await sql`
           INSERT INTO library_categories (company_id, slug, name, sort_order, is_system)
@@ -66,26 +82,26 @@ export class LibraryService {
             WITH ORDINALITY AS d(slug, name, ord)
           ON CONFLICT (company_id, slug) DO NOTHING`;
       }
-      return sql`
+      return sql<(LibraryCategoryRow & { documentCount: number })[]>`
         SELECT c.id, c.slug, c.name, c.sort_order, c.is_system,
                (SELECT COUNT(*) FROM library_documents d WHERE d.category_id = c.id AND d.deleted_at IS NULL)::int AS document_count
         FROM library_categories c WHERE c.company_id = ${u.companyId} ORDER BY c.sort_order, c.name`;
     });
   }
 
-  async createCategory(u: LibraryUser, dto: CreateLibraryCategoryDto) {
+  async createCategory(u: LibraryUser, dto: CreateLibraryCategoryDto): Promise<LibraryCategoryRow> {
     const slug = dto.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
     if (!slug) throw new BadRequestException('Category name must contain letters or digits.');
     const [row] = await this.db.withTenant(u.companyId, async (sql) => {
-      const [max] = await sql`SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM library_categories WHERE company_id = ${u.companyId}`;
-      return sql`
+      const [max] = await sql<{ next: number }[]>`SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM library_categories WHERE company_id = ${u.companyId}`;
+      return sql<LibraryCategoryRow[]>`
         INSERT INTO library_categories (company_id, slug, name, sort_order, is_system, created_by)
         VALUES (${u.companyId}, ${slug}, ${dto.name.trim()}, ${Number(max.next)}, false, ${u.id})
         ON CONFLICT (company_id, slug) DO NOTHING
         RETURNING id, slug, name, sort_order, is_system`;
     });
     if (!row) throw new BadRequestException('A category with this name already exists.');
-    await this.audit(u, 'library.category_created', 'library_category', row.id as string, dto.name.trim());
+    await this.audit(u, 'library.category_created', 'library_category', row.id, dto.name.trim());
     return row;
   }
 
@@ -100,7 +116,7 @@ export class LibraryService {
     return ext;
   }
 
-  async getUploadUrl(u: LibraryUser, dto: LibraryUploadUrlDto) {
+  async getUploadUrl(u: LibraryUser, dto: LibraryUploadUrlDto): Promise<{ uploadUrl: string; storageKey: string; contentType: string; maxSizeBytes: number }> {
     await this.assertTeamMember(u);
     const ext = this.assertUploadable(dto.filename);
     if (dto.declaredSizeBytes && dto.declaredSizeBytes > this.maxFileBytes) {
@@ -136,17 +152,17 @@ export class LibraryService {
     return { key, size };
   }
 
-  async register(u: LibraryUser, dto: RegisterLibraryDocumentDto) {
+  async register(u: LibraryUser, dto: RegisterLibraryDocumentDto): Promise<Pick<LibraryDocumentRow, 'id' | 'title' | 'originalFilename' | 'mimeType' | 'sizeBytes' | 'currentVersion' | 'createdAt'>> {
     await this.assertTeamMember(u);
     const { key, size } = await this.promote(u, dto.storageKey, dto.originalFilename);
     const mime = safeMime(dto.contentType);
     try {
       const doc = await this.db.withTenant(u.companyId, async (sql) => {
         if (dto.categoryId) {
-          const [c] = await sql`SELECT 1 AS ok FROM library_categories WHERE id = ${dto.categoryId} AND company_id = ${u.companyId}`;
+          const [c] = await sql<{ ok: number }[]>`SELECT 1 AS ok FROM library_categories WHERE id = ${dto.categoryId} AND company_id = ${u.companyId}`;
           if (!c) throw new BadRequestException('Unknown category.');
         }
-        const [d] = await sql`
+        const [d] = await sql<Pick<LibraryDocumentRow, 'id' | 'title' | 'originalFilename' | 'mimeType' | 'sizeBytes' | 'currentVersion' | 'createdAt'>[]>`
           INSERT INTO library_documents (company_id, category_id, title, description, tags, original_filename, mime_type, size_bytes, storage_key, uploaded_by)
           VALUES (${u.companyId}, ${dto.categoryId ?? null}, ${dto.title.trim()}, ${dto.description ?? null}, ${normaliseTags(dto.tags)},
                   ${dto.originalFilename}, ${mime}, ${size}, ${key}, ${u.id})
@@ -156,7 +172,7 @@ export class LibraryService {
           VALUES (${u.companyId}, ${d.id}, 1, ${key}, ${dto.originalFilename}, ${mime}, ${size}, ${u.id})`;
         return d;
       });
-      await this.audit(u, 'library.uploaded', 'library_document', doc.id as string, dto.title.trim(), { sizeBytes: size, filename: dto.originalFilename });
+      await this.audit(u, 'library.uploaded', 'library_document', doc.id, dto.title.trim(), { sizeBytes: size, filename: dto.originalFilename });
       return doc;
     } catch (err) {
       await this.storage.deleteIfExists(key); // our own just-created copy, referenced by no row
@@ -165,7 +181,7 @@ export class LibraryService {
   }
 
   // Owner-only (controller guard): adds a new version; earlier versions and their objects are never touched.
-  async addVersion(u: LibraryUser, documentId: string, dto: AddLibraryVersionDto) {
+  async addVersion(u: LibraryUser, documentId: string, dto: AddLibraryVersionDto): Promise<{ documentId: string; version: number }> {
     const existing = await this.requireDocument(u, documentId, true);
     const { key, size } = await this.promote(u, dto.storageKey, dto.originalFilename);
     const mime = safeMime(dto.contentType);
@@ -180,7 +196,7 @@ export class LibraryService {
                  size_bytes = ${size}, current_version = ${next}, updated_at = now()
           WHERE id = ${documentId} AND company_id = ${u.companyId}`;
       });
-      await this.audit(u, 'library.version_added', 'library_document', documentId, existing.title as string, { version: next, sizeBytes: size });
+      await this.audit(u, 'library.version_added', 'library_document', documentId, existing.title, { version: next, sizeBytes: size });
       return { documentId, version: next };
     } catch (err) {
       await this.storage.deleteIfExists(key);
@@ -189,12 +205,12 @@ export class LibraryService {
   }
 
   // ── Read ──────────────────────────────────────────────────────────────────
-  async list(u: LibraryUser, q: ListLibraryQueryDto, isOwner: boolean) {
+  async list(u: LibraryUser, q: ListLibraryQueryDto, isOwner: boolean): Promise<PaginationMeta & { data: LibraryListRow[] }> {
     await this.assertTeamMember(u);
     const page = q.page ?? 1;
     const perPage = Math.min(q.perPage ?? 25, 100);
     const includeDeleted = isOwner && q.includeDeleted === 'true';
-    const rows = await this.db.withTenant(u.companyId, (sql) => sql`
+    const rows = await this.db.withTenant(u.companyId, (sql) => sql<LibraryListRow[]>`
       SELECT d.id, d.title, d.description, d.tags, d.category_id, c.name AS category_name, d.original_filename, d.mime_type,
              d.size_bytes, d.current_version, d.created_at, d.updated_at, d.deleted_at,
              (usr.first_name || ' ' || usr.last_name) AS uploaded_by_name,
@@ -213,52 +229,52 @@ export class LibraryService {
     return this.db.paginate(rows, page, perPage);
   }
 
-  private async requireDocument(u: LibraryUser, id: string, includeDeleted = false) {
-    const [doc] = await this.db.withTenant(u.companyId, (sql) => sql`
+  private async requireDocument(u: LibraryUser, id: string, includeDeleted = false): Promise<LibraryDocumentRow> {
+    const [doc] = await this.db.withTenant(u.companyId, (sql) => sql<LibraryDocumentRow[]>`
       SELECT * FROM library_documents
       WHERE id = ${id} AND company_id = ${u.companyId} AND (${includeDeleted} OR deleted_at IS NULL)`);
     if (!doc) throw new NotFoundException('Document not found.');
     return doc;
   }
 
-  async get(u: LibraryUser, id: string) {
+  async get(u: LibraryUser, id: string): Promise<Omit<LibraryDocumentRow, 'storageKey'> & { versions: LibraryVersionRow[] }> {
     await this.assertTeamMember(u);
     const doc = await this.requireDocument(u, id);
-    const versions = await this.db.withTenant(u.companyId, (sql) => sql`
+    const versions = await this.db.withTenant(u.companyId, (sql) => sql<LibraryVersionRow[]>`
       SELECT version_no, original_filename, mime_type, size_bytes, created_at FROM library_document_versions
       WHERE document_id = ${id} AND company_id = ${u.companyId} ORDER BY version_no DESC`);
-    const { storageKey: _omit, ...safe } = doc as Record<string, unknown>;
+    const { storageKey: _omit, ...safe } = doc;
     return { ...safe, versions };
   }
 
-  async downloadUrl(u: LibraryUser, id: string, version?: number) {
+  async downloadUrl(u: LibraryUser, id: string, version?: number): Promise<{ url: string; expiresInSeconds: number; filename: string }> {
     await this.assertTeamMember(u);
     const doc = await this.requireDocument(u, id);
-    let key = doc.storageKey as string;
-    let filename = doc.originalFilename as string;
+    let key = doc.storageKey;
+    let filename = doc.originalFilename;
     if (version && version !== Number(doc.currentVersion)) {
-      const [v] = await this.db.withTenant(u.companyId, (sql) => sql`
+      const [v] = await this.db.withTenant(u.companyId, (sql) => sql<{ storageKey: string; originalFilename: string }[]>`
         SELECT storage_key, original_filename FROM library_document_versions
         WHERE document_id = ${id} AND company_id = ${u.companyId} AND version_no = ${version}`);
       if (!v) throw new NotFoundException('Version not found.');
-      key = v.storageKey as string; filename = v.originalFilename as string;
+      key = v.storageKey; filename = v.originalFilename;
     }
     const url = await this.storage.getDownloadUrl(key, filename, LIBRARY_DOWNLOAD_URL_TTL_SECONDS);
-    await this.audit(u, 'library.downloaded', 'library_document', id, doc.title as string, { version: version ?? Number(doc.currentVersion) });
+    await this.audit(u, 'library.downloaded', 'library_document', id, doc.title, { version: version ?? Number(doc.currentVersion) });
     return { url, expiresInSeconds: LIBRARY_DOWNLOAD_URL_TTL_SECONDS, filename };
   }
 
   // ── Metadata (never file content) ─────────────────────────────────────────
-  async updateMetadata(u: LibraryUser, id: string, dto: UpdateLibraryDocumentDto) {
+  async updateMetadata(u: LibraryUser, id: string, dto: UpdateLibraryDocumentDto): Promise<Pick<LibraryDocumentRow, 'id' | 'title' | 'description' | 'tags' | 'categoryId' | 'updatedAt'>> {
     await this.assertTeamMember(u);
     const before = await this.requireDocument(u, id);
     const [row] = await this.db.withTenant(u.companyId, async (sql) => {
       if (dto.categoryId) {
-        const [c] = await sql`SELECT 1 AS ok FROM library_categories WHERE id = ${dto.categoryId} AND company_id = ${u.companyId}`;
+        const [c] = await sql<{ ok: number }[]>`SELECT 1 AS ok FROM library_categories WHERE id = ${dto.categoryId} AND company_id = ${u.companyId}`;
         if (!c) throw new BadRequestException('Unknown category.');
       }
       // Only these four columns can change. storage_key, size, filename, uploader, version are not assignable.
-      return sql`
+      return sql<Pick<LibraryDocumentRow, 'id' | 'title' | 'description' | 'tags' | 'categoryId' | 'updatedAt'>[]>`
         UPDATE library_documents SET
           title = COALESCE(${dto.title?.trim() ?? null}, title),
           description = COALESCE(${dto.description ?? null}, description),
@@ -269,57 +285,57 @@ export class LibraryService {
         RETURNING id, title, description, tags, category_id, updated_at`;
     });
     await this.audit(u, dto.title && dto.title.trim() !== before.title ? 'library.renamed' : 'library.metadata_updated',
-      'library_document', id, (dto.title ?? before.title) as string,
+      'library_document', id, dto.title ?? before.title,
       { changes: { title: dto.title ? { from: before.title, to: dto.title.trim() } : undefined, categoryId: dto.categoryId, tags: dto.tags } });
     return row;
   }
 
   // ── Owner-only destructive actions (controller guard enforces the owner) ──
-  async softDelete(u: LibraryUser, id: string) {
+  async softDelete(u: LibraryUser, id: string): Promise<{ id: string; deleted: boolean }> {
     const doc = await this.requireDocument(u, id);
     await this.db.withTenant(u.companyId, (sql) => sql`
       UPDATE library_documents SET deleted_at = now(), deleted_by = ${u.id}, updated_at = now()
       WHERE id = ${id} AND company_id = ${u.companyId}`);
-    await this.audit(u, 'library.deleted', 'library_document', id, doc.title as string);
+    await this.audit(u, 'library.deleted', 'library_document', id, doc.title);
     return { id, deleted: true };
   }
 
-  async restore(u: LibraryUser, id: string) {
+  async restore(u: LibraryUser, id: string): Promise<{ id: string; restored: boolean }> {
     const doc = await this.requireDocument(u, id, true);
     await this.db.withTenant(u.companyId, (sql) => sql`
       UPDATE library_documents SET deleted_at = NULL, deleted_by = NULL, updated_at = now()
       WHERE id = ${id} AND company_id = ${u.companyId}`);
-    await this.audit(u, 'library.restored', 'library_document', id, doc.title as string);
+    await this.audit(u, 'library.restored', 'library_document', id, doc.title);
     return { id, restored: true };
   }
 
   /** Permanent erase: only a document already in the deleted state, removes every version's object, then the rows. */
-  async erase(u: LibraryUser, id: string) {
+  async erase(u: LibraryUser, id: string): Promise<{ id: string; erased: boolean }> {
     const doc = await this.requireDocument(u, id, true);
     if (!doc.deletedAt) throw new BadRequestException('Delete the document first; only deleted documents can be permanently erased.');
-    const versions = await this.db.withTenant(u.companyId, (sql) => sql`
+    const versions = await this.db.withTenant(u.companyId, (sql) => sql<StorageKeyRow[]>`
       SELECT storage_key FROM library_document_versions WHERE document_id = ${id} AND company_id = ${u.companyId}`);
-    const keys = new Set<string>([doc.storageKey as string, ...versions.map((v) => v.storageKey as string)]);
+    const keys = new Set<string>([doc.storageKey, ...versions.map((v) => v.storageKey)]);
     for (const k of keys) await this.storage.delete(k);
     await this.db.withTenant(u.companyId, (sql) => sql`DELETE FROM library_documents WHERE id = ${id} AND company_id = ${u.companyId}`);
-    await this.audit(u, 'library.erased', 'library_document', id, doc.title as string, { objectsRemoved: keys.size });
+    await this.audit(u, 'library.erased', 'library_document', id, doc.title, { objectsRemoved: keys.size });
     return { id, erased: true };
   }
 
   // ── Usage and audit ───────────────────────────────────────────────────────
-  async usage(u: LibraryUser) {
+  async usage(u: LibraryUser): Promise<{ documents: number; deletedDocuments: number; bytesUsed: number; maxFileBytes: number }> {
     await this.assertTeamMember(u);
-    const [row] = await this.db.withTenant(u.companyId, (sql) => sql`
+    const [row] = await this.db.withTenant(u.companyId, (sql) => sql<{ documents: number; bytesUsed: number; deletedDocuments: number }[]>`
       SELECT (SELECT COUNT(*) FROM library_documents WHERE company_id = ${u.companyId} AND deleted_at IS NULL)::int AS documents,
              (SELECT COALESCE(SUM(size_bytes), 0) FROM library_document_versions WHERE company_id = ${u.companyId})::bigint AS bytes_used,
              (SELECT COUNT(*) FROM library_documents WHERE company_id = ${u.companyId} AND deleted_at IS NOT NULL)::int AS deleted_documents`);
     return { documents: Number(row.documents), deletedDocuments: Number(row.deletedDocuments), bytesUsed: Number(row.bytesUsed), maxFileBytes: this.maxFileBytes };
   }
 
-  async history(u: LibraryUser, id: string) {
+  async history(u: LibraryUser, id: string): Promise<LibraryHistoryRow[]> {
     await this.assertTeamMember(u);
     await this.requireDocument(u, id, true);
-    return this.db.withTenant(u.companyId, (sql) => sql`
+    return this.db.withTenant(u.companyId, (sql) => sql<LibraryHistoryRow[]>`
       SELECT action, user_name, changes, metadata, occurred_at FROM audit_log
       WHERE company_id = ${u.companyId} AND resource_type = 'library_document' AND resource_id = ${id}
       ORDER BY occurred_at DESC LIMIT 200`);
