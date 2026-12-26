@@ -22,7 +22,7 @@ plugins {
 
 def twaManifest = [
     applicationId: 'com.m4contracting.m4os',
-    hostName: 'm4os.com', // The domain being opened in the TWA.
+    hostName: 'www.m4os.com', // The domain being opened in the TWA. m4os.com forwards every visit to www.m4os.com, so the app must open www directly or Android shows a browser bar.
     launchUrl: '/projects', // The start path for the TWA. Must be relative to the domain.
     name: 'M4OS', // The application name.
     launcherName: 'M4OS', // The name shown on the Android Launcher.
@@ -39,7 +39,7 @@ def twaManifest = [
     // - short_name: Shorter string used if |name| is too long.
     // - url: Absolute path of the URL to launch the app with (e.g '/create').
     // - icon: Name of the resource in the drawable folder to use as an icon.
-    shortcuts: [[name:'Projects', short_name:'Projects', url:'https://m4os.com/projects', icon:'shortcut_0'],[name:'Notifications', short_name:'Notification', url:'https://m4os.com/notifications', icon:'shortcut_1']],
+    shortcuts: [[name:'Projects', short_name:'Projects', url:'https://www.m4os.com/projects', icon:'shortcut_0'],[name:'Notifications', short_name:'Notification', url:'https://www.m4os.com/notifications', icon:'shortcut_1']],
     // The duration of fade out animation in milliseconds to be played when removing splash screen.
     splashScreenFadeOutDuration: 300,
     generatorApp: 'bubblewrap-core', // Application that generated the Android Project
@@ -57,8 +57,8 @@ android {
         applicationId "com.m4contracting.m4os"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 2
+        versionName "1.0.1"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
@@ -76,12 +76,12 @@ android {
             // The URL the Web Manifest for the Progressive Web App that the TWA points to. This
             // is used by Chrome OS and Meta Quest to open the Web version of the PWA instead of
             // the TWA, as it will probably give a better user experience for non-mobile devices.
-            resValue "string", "webManifestUrl", 'https://m4os.com/manifest.webmanifest'
+            resValue "string", "webManifestUrl", 'https://www.m4os.com/manifest.webmanifest'
         
 
         
             // This is used by Meta Quest.
-            resValue "string", "fullScopeUrl", 'https://m4os.com/'
+            resValue "string", "fullScopeUrl", 'https://www.m4os.com/'
         
 
         
