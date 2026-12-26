@@ -352,3 +352,15 @@ D1 to D11 of section 10 stand. New or amended:
 3. **D14** Authorise a staging Entra spike (needs a staging app registration and a Render configuration change) and a staging multi-company and load-test run (needs the branch pushed).
 4. **D15** Approve the fail-closed login override (refuse users with no mapped role) rather than relying on an empty role alone.
 5. **D7** (amended): cache duration and the brief's "no recorded change" threshold.
+
+## 12. Revision 3 corrections (Phase 4.0a, 26 December 2026)
+
+Full supporting detail and code references are in `BI_PHASE4_0A_REPORT.md`, sections 5 and 6. Summary of changes to earlier text:
+1. **Bypass call sites:** 64 production invocations in 30 files (51 system, 13 platform owner), not "about 16". Class split D 27, P 19, PO 13, R 2, N 3. The two flags are remediated separately.
+2. **Flask-AppBuilder version:** the deployed image's version is unconfirmed (reported as 5.0.2 for the 6.1.0 image; local rehearsal used 5.3.1); the OAuth fail-open logic is identical in both.
+3. **Unmapped Entra user:** measured locally to receive a session with the empty `Public` role and no useful access while `PUBLIC_ROLE_LIKE` is unset; the fail-closed override remains a required design objective.
+4. **Break-glass:** one `AUTH_TYPE` at a time; the local-login statement in 11.5 is replaced by CLI recovery plus an environment switch.
+5. **Role creation:** unverified on production; the staging success is not evidence for it.
+6. **Views:** the mapped-company predicate is the real boundary (row-level security can be opened by the bypass flag) and every joined table needs its own company predicate.
+7. **Freshness:** the import-batch time is a creation time.
+8. **Configuration drift** and unpushed commits are recorded as outstanding Phase 3 items.
