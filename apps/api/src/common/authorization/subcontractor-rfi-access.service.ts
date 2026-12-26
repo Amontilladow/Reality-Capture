@@ -17,7 +17,7 @@ export class SubcontractorRfiAccessService {
     return isProjectSubcontractor(this.db, user.companyId, projectId, user.id);
   }
 
-  // Phase 4 cross-project executive view (GET /reports/company-summary):
+  // Cross-project executive view (GET /reports/company-summary):
   // that route has no :projectId segment at all, so the per-project check
   // above can never key off one; SubcontractorRfiAccessGuard calls this
   // instead for that one route. A subcontractor is still a plain `users`
@@ -62,13 +62,9 @@ export class SubcontractorRfiAccessService {
     return rfi.raisedByOrganizationSlot === 'subcontractor' && rfi.createdBy === user.id;
   }
 
-  // Owner's org-category RBAC sprint: Issues/Snags grants Subcontractor
-  // "C,V; own company's issues only" (no raised_by_organization_slot
-  // concept exists on `issues` the way it does on `rfis`: ownership here
-  // is simply "did this exact user create it"). Table name is a fixed,
-  // internal-only literal (never derived from request input), so string-
-  // interpolating it into the query is safe; same pattern this file
-  // already uses for a trusted, hardcoded table name.
+  // Issues/Snags grants Subcontractor create and view on its own issues only.
+  // `issues` has no raised_by_organization_slot like `rfis`, so ownership is
+  // simply "did this exact user create it".
   async ownsIssue(user: { companyId: string; id: string }, issueId: string): Promise<boolean> {
     const [issue] = await this.db.withTenant(user.companyId, (sql) => sql`
       SELECT created_by FROM issues WHERE id = ${issueId} AND company_id = ${user.companyId}
@@ -76,10 +72,9 @@ export class SubcontractorRfiAccessService {
     return issue?.createdBy === user.id;
   }
 
-  // Owner's org-category RBAC sprint: Document Approvals grants
-  // Subcontractor "C,V (own submittals only") same shape as ownsIssue()
-  // above. Deliberately scoped to submittals only, not transmittals; the
-  // owner's own grant text names "submittals" specifically.
+  // Document Approvals grants Subcontractor create and view on its own
+  // submittals only (same shape as ownsIssue() above). Transmittals are not
+  // covered: the grant names submittals specifically.
   async ownsSubmittal(user: { companyId: string; id: string }, submittalId: string): Promise<boolean> {
     const [submittal] = await this.db.withTenant(user.companyId, (sql) => sql`
       SELECT created_by FROM submittals WHERE id = ${submittalId} AND company_id = ${user.companyId}

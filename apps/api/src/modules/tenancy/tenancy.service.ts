@@ -101,7 +101,7 @@ export class TenancyService {
       const [slugTaken] = await sql`SELECT 1 AS taken FROM companies WHERE slug = ${dto.slug.toLowerCase()} LIMIT 1`;
       if (slugTaken) throw new ConflictException(`The slug "${dto.slug}" is already taken.`);
 
-      // 1. Plan: owner's decision (30 Nov 2026): until payment validation is
+      // 1. Plan: until payment validation is
       //    connected, a newly registered company gets full access with no
       //    trial and no end date: the Enterprise plan (every feature, no
       //    project/user/storage cap), status 'active'. When payments land,
@@ -159,20 +159,10 @@ export class TenancyService {
     });
   }
 
-  // Bug fix: this previously bound ${JSON.stringify(settings)}::jsonb;
-  // postgres.js has no way to tell "this JS string is already-serialized
-  // JSON text to parse" apart from "this is a plain string that needs
-  // escaping into a JSON string value," so it conservatively treated the
-  // pre-stringified text as the latter, producing a JSON *string scalar*
-  // holding the escaped JSON text rather than the parsed object. Postgres's
-  // jsonb `||` then saw an object on the left and a scalar on the right;
-  // a type mismatch it resolves by wrapping both into a 2-element array;
-  // so every call to this method silently corrupted companies.settings
-  // into an ever-growing array instead of merging. sql.json(settings) is
-  // postgres.js's documented helper for binding a JS value as a real jsonb
-  // parameter (no cast needed, no re-stringification ambiguity), which
-  // merges correctly. Confirmed against a live reproduction before and
-  // after this fix.
+  // Bind with sql.json(), never ${JSON.stringify(settings)}::jsonb: postgres.js
+  // sends pre-stringified text as a JSON *string scalar*, and jsonb `||` of an
+  // object and a scalar builds an array, so settings would grow into an array
+  // instead of merging.
   async updateSettings(companyId: string, settings: Record<string, unknown>) {
     const [updated] = await this.db.withTenant(companyId, (sql) => {
       const settingsJson = sql.json(settings);

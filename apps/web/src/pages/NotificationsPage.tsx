@@ -34,8 +34,7 @@ const PRIORITY_BADGE: Record<Notification['priority'], string> = {
 };
 
 
-// Master spec section 4 channel 1: "notification history", "search and
-// filtering" -- the bell dropdown only ever shows the last 10; this is the
+// Notification history with search and filtering: the bell dropdown only ever shows the last 10; this is the
 // full, paginated record every notification the current user has ever
 // received, filterable by category and free text.
 export default function NotificationsPage() {
@@ -99,7 +98,7 @@ export default function NotificationsPage() {
     },
   });
 
-  // Phase 4: per-user channel preferences.
+  // Per-user channel preferences.
   const preferencesQuery = useQuery({
     queryKey: ['notification-preferences'],
     queryFn: getNotificationPreferences,
@@ -120,7 +119,7 @@ export default function NotificationsPage() {
     updatePreferencesMutation.mutate({ mutedCategories: next });
   }
 
-  // Phase 4 admin console: delivery logs, company_admin only.
+  // Admin console: delivery logs, company_admin only.
   const [emailLogPage, setEmailLogPage] = useState(1);
   const [whatsappLogPage, setWhatsappLogPage] = useState(1);
   const emailDeliveriesQuery = useQuery({

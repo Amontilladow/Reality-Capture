@@ -67,7 +67,7 @@ type User = Actor;
 
 // Engineering reviewers (EDAR_REVIEWER_COMPANY_ROLES, which includes super_admin) plus company administrators and
 // above by role weight: who may change the review settings and read the release reconciliation.
-const canManageEdar = (u: User): boolean => canReviewEdarByRole(u.companyRole as CompanyRole) || isAtLeast(u.companyRole as CompanyRole, 'company_admin');
+const canManageEdar = (u: User): boolean => canReviewEdarByRole(u.companyRole) || isAtLeast(u.companyRole, 'company_admin');
 
 const MAX_DRAWINGS_PER_SUBMISSION = 200;
 
@@ -101,14 +101,14 @@ export class EdarService {
   // ── Permissions ───────────────────────────────────────────────────────────
   private async assertAccess(u: User, projectId: string): Promise<void> {
     await assertProjectInCompany(this.db, u.companyId, projectId);
-    if (!(await this.access.canAccessProject({ companyId: u.companyId, id: u.id, companyRole: u.companyRole as CompanyRole }, projectId))) {
+    if (!(await this.access.canAccessProject({ companyId: u.companyId, id: u.id, companyRole: u.companyRole }, projectId))) {
       throw new ForbiddenException('You do not have access to this project.');
     }
   }
 
   private async assertReviewer(u: User, projectId: string): Promise<void> {
     await this.assertAccess(u, projectId);
-    if (!canReviewEdarByRole(u.companyRole as CompanyRole)) {
+    if (!canReviewEdarByRole(u.companyRole)) {
       throw new ForbiddenException({ code: 'EDAR_NOT_REVIEWER', message: 'Only a responsible engineering reviewer (Technical Manager, Technical Coordinator, Architect, Electrical or Mechanical Engineer) can do this.' });
     }
   }
@@ -482,7 +482,7 @@ export class EdarService {
     await this.assertAccess(u, projectId);
     const notify = await this.db.withTenant(u.companyId, async (sql) => {
       const a = await this.loadAction(sql, projectId, applicabilityId, true);
-      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole as CompanyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can respond to this action.');
+      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can respond to this action.');
       if (a.status !== 'ASSIGNED') throw new BadRequestException('Only an assigned action can take a response.');
       const text = responseText?.trim();
       if (submitForVerification) {
@@ -558,8 +558,8 @@ export class EdarService {
     await this.assertAccess(u, projectId);
     await this.db.withTenant(u.companyId, async (sql) => {
       const a = await this.loadAction(sql, projectId, applicabilityId, true);
-      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole as CompanyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can record the external approval.');
-      if (status === 'NOT_REQUIRED' && !canReviewEdarByRole(u.companyRole as CompanyRole)) throw new ForbiddenException('Only a reviewer can decide that no external approval is needed.');
+      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can record the external approval.');
+      if (status === 'NOT_REQUIRED' && !canReviewEdarByRole(u.companyRole)) throw new ForbiddenException('Only a reviewer can decide that no external approval is needed.');
       if (status === 'OBTAINED' && !ref?.trim()) throw new BadRequestException('Give the reference of the consultant/designer approval (transmittal, letter or RFI).');
       await sql`UPDATE drawing_comment_applicability SET requires_external_approval = ${status !== 'NOT_REQUIRED'}, external_approval_status = ${status},
         external_approval_ref = ${ref?.trim() || null}, updated_at = now() WHERE id = ${applicabilityId}`;
@@ -573,7 +573,7 @@ export class EdarService {
     await this.assertAccess(u, projectId);
     await this.db.withTenant(u.companyId, async (sql) => {
       const a = await this.loadAction(sql, projectId, applicabilityId, false);
-      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole as CompanyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can attach evidence.');
+      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can attach evidence.');
     });
     const ext = (filename.split('.').pop() ?? '').toLowerCase();
     const types: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', dwg: 'application/acad', dxf: 'application/dxf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
@@ -591,7 +591,7 @@ export class EdarService {
     if (size === null) throw new BadRequestException('The file was not uploaded.');
     await this.db.withTenant(u.companyId, async (sql) => {
       const a = await this.loadAction(sql, projectId, applicabilityId, true);
-      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole as CompanyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can attach evidence.');
+      if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can attach evidence.');
       if (isEdarActionClosed(a.status)) throw new BadRequestException('This action is closed.');
       await sql`
         INSERT INTO drawing_review_evidence (company_id, project_id, applicability_id, kind, storage_key, original_filename, file_size_bytes, uploaded_by)
@@ -603,7 +603,7 @@ export class EdarService {
 
   async getEvidenceUrl(u: User, projectId: string, evidenceId: string): Promise<{ url: string; expiresInSeconds: number }> {
     await this.assertAccess(u, projectId);
-    if (!canViewUnreleasedOriginalByRole(u.companyRole as CompanyRole)) {
+    if (!canViewUnreleasedOriginalByRole(u.companyRole)) {
       throw new ForbiddenException('Engineering evidence is available to the Engineering team only.');
     }
     const [e] = await this.db.withTenant(u.companyId, (sql) => sql<{ storageKey: string }[]>`SELECT storage_key FROM drawing_review_evidence WHERE id = ${evidenceId} AND project_id = ${projectId}`);
@@ -750,7 +750,7 @@ export class EdarService {
         drawingId, documentCategory: dr.documentCategory as EdarDrawingReview['documentCategory'], currentRevisionId: dr.currentRevisionId,
         m4ReleaseStatus: dr.m4ReleaseStatus, cycle, comments, releases, events,
         activeRelease: releases.find((r) => r.revisionId === dr.currentRevisionId && !r.invalidatedAt) ?? null,
-        canReview: canReviewEdarByRole(u.companyRole as CompanyRole), canSubmit: true, settings,
+        canReview: canReviewEdarByRole(u.companyRole), canSubmit: true, settings,
       };
     });
   }

@@ -9,8 +9,7 @@ import { authenticateSocket } from '../auth/socket-session';
 import { isAllowedSocketOrigin } from '../../config/allowed-origins';
 import { errorMessage } from '../../common/exceptions/error-message';
 
-// Master spec section 4/8: "real-time notifications... without requiring a
-// page refresh". Mirrors ChatGateway's own connection/auth pattern exactly
+// Real-time notifications without a page refresh. Mirrors ChatGateway's own connection/auth pattern exactly
 // (same handshake check, modules/auth/socket-session.ts) -- see
 // its own header comment for the single-instance/no-Redis-adapter caveat,
 // which applies here too.

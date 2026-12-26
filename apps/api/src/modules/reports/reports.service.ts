@@ -41,15 +41,11 @@ export class ReportsService {
     return project as { name?: string; code?: string } | undefined;
   }
 
-  // Combines Issues + Snagging's existing getSummary() with the two new
-  // sibling methods (getKpiBreakdown/getOpenList) each service gained for
-  // this feature; everything fetched in parallel, folded into one JSON
-  // payload for GET /reports/kpis. RFIs join this payload for the first
-  // time here (previously Reports covered only Issues + Snagging);
-  // rfis.summary reuses RfisService.getSummary() completely unchanged
-  // (same total/open/answered/overdue shape RfisPage's own stat tiles
-  // already depend on), while the new drawing-impact rollup lives in the
-  // sibling getKpiBreakdown()/getDrawingUpdatesNotApplied() methods.
+  // Combines each module's getSummary() with its getKpiBreakdown/getOpenList
+  // siblings, all fetched in parallel and folded into one JSON payload for
+  // GET /reports/kpis. rfis.summary reuses RfisService.getSummary() (the same
+  // total/open/answered/overdue shape RfisPage's stat tiles use); the
+  // drawing-impact rollup comes from getKpiBreakdown()/getDrawingUpdatesNotApplied().
   async getKpis(companyId: string, projectId: string) {
     const [
       project,
@@ -95,8 +91,8 @@ export class ReportsService {
         drawingUpdateStatus: rfisBreakdown.drawingUpdateStatus,
         notAppliedList: rfisNotApplied,
       },
-      // QAQC NCR/SOR: brief §6. summary/byRecordType split NCR vs SOR
-      // counts separately (not merged), per the brief's explicit ask.
+      // QAQC NCR/SOR: summary/byRecordType keep NCR and SOR counts
+      // separate (not merged).
       qaqc: {
         summary: qaqcSummary,
         byRecordType: qaqcBreakdown.byRecordType,
@@ -107,7 +103,7 @@ export class ReportsService {
     };
   }
 
-  // ── Company-wide executive summary (Phase 4 cross-project view) ────────
+  // ── Company-wide executive summary (cross-project view) ────────────────
   //
   // Reuses the exact same per-project getSummary()/getExecutiveSummary()
   // methods the single-project Reports/Risk pages already call; nothing
@@ -166,7 +162,7 @@ export class ReportsService {
     return { projects: rows };
   }
 
-  // ── AI reasoning layer (Phase 4 extension of Risk's existing one) ───────
+  // ── AI reasoning layer (extends Risk's) ─────────────────────────────────
   //
   // Same reasoning as RiskService.generateAiBriefing()'s own comment: the AI
   // never computes a figure and never sees raw project data; it only

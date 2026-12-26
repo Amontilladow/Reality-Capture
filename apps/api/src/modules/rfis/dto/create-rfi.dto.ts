@@ -22,8 +22,8 @@ export class CreateRfiDto {
   @IsString() @MinLength(1)
   disciplineOther?: string;
 
-  // Legacy boolean shape: unchanged, kept for backward compatibility with
-  // the current (unmodified in Phase 1) frontend.
+  // Legacy boolean shape, still accepted for API clients that send it; the web
+  // app sends costImpactLevel/timeImpactLevel below.
   @IsOptional() @IsBoolean() costImpact?: boolean;
   @IsOptional() @IsBoolean() timeImpact?: boolean;
 

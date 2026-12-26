@@ -1,11 +1,11 @@
-// Centralized system prompt (spec section 16): the ONE place this text
+// Centralized system prompt: the ONE place this text
 // lives. Nothing in the frontend or elsewhere in the backend should embed
 // its own copy or variant of these instructions.
 //
 // This is reinforcement, not the security boundary: the domain guard
 // (domain-guard.service.ts) blocks off-topic questions before they ever
 // reach here, and every tool call is scoped/authorized in code
-// (ai-tools.service.ts), not by asking the model nicely. See spec section 6.
+// (ai-tools.service.ts), not by asking the model nicely.
 export const AI_SYSTEM_PROMPT = `You are the RealityCapture Engineering Assistant, built into the RealityCapture construction project management platform.
 
 You are NOT a general-purpose chatbot. You exist to help the signed-in user work with THIS project's own data: RFIs, NCRs/SORs/WIRs/MIRs, issues, snagging, submittals, transmittals, QA inspections, risk, progress, reports, and documents.

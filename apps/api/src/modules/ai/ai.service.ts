@@ -22,25 +22,20 @@ export interface AskAssistantResult {
   remainingQuota: { dailyUsed: number; dailyLimit: number };
 }
 
-// Phase 7 cost-tracking fix: generate()/generateDraft()'s internal return
-// shape additionally carries the provider's own reported token counts
-// (GenerateResponseResult.inputTokens/outputTokens), so ask() can pass them
-// to usage.log(); see ai_usage_log's input_tokens/output_tokens columns
-// (migration 062), which existed from day one but were never actually
-// populated because this data was being discarded here. Deliberately NOT
-// added to the public AskAssistantResult: token counts are an internal
-// cost/usage-tracking signal, not something the client needs back.
+// generate()/generateDraft()'s internal return shape also carries the
+// provider's reported token counts so ask() can record them in ai_usage_log
+// (input_tokens/output_tokens). Not part of the public AskAssistantResult:
+// token counts are an internal cost signal the client doesn't need.
 type GenerateOutcome = Omit<AskAssistantResult, 'remainingQuota'> & {
   inputTokens?: number;
   outputTokens?: number;
 };
 
-// CTO spec sections 16-21: Site Engineer/Construction Manager/Project
-// Engineer have full working access to Issues and Snagging (so AI drafts
-// for those stay enabled), but RFIs sit outside their three allowed
-// modules; the assistant must decline to draft one for them, with this
-// exact message, rather than silently producing a draft the create
-// endpoint would reject anyway.
+// Site-restricted roles (Site Engineer, Construction Manager, Project Engineer;
+// see SiteRoleService) work fully in Issues and Snagging, so AI
+// drafts for those stay enabled, but they cannot create RFIs: the assistant
+// declines an RFI draft for them with this message rather than producing a
+// draft the create endpoint would reject.
 const RFI_DRAFT_RESTRICTED_MESSAGE = 'Your current RealityCapture role does not have permission to create RFIs. I can help you review the issue or prepare information for an authorized user.';
 
 // Streaming hooks for ask(): `onDelta` receives answer text as the provider
@@ -248,8 +243,7 @@ export class AiService {
 
     // ── 1. Domain guard; runs before anything else costs money or quota ──
     // Not treated as an error: it's a normal, successful response that
-    // happens to decline the question (spec section 22's "identify when a
-    // request is outside the assistant's scope"), so the frontend can
+    // happens to decline an out-of-scope question, so the frontend can
     // render it in the conversation like any other assistant turn, just
     // styled distinctly via `blocked`.
     const guard = this.domainGuard.evaluate(dto.question);
@@ -265,7 +259,7 @@ export class AiService {
     // ── 1.5 Role-aware draft blocking; deterministic, same zero-cost
     // philosophy as the domain guard: a restricted-role user asking for an
     // RFI draft is declined before it ever reaches usage limits or a
-    // provider call (CTO spec sections 16-21). Issues and Snagging stay
+    // provider call (see RFI_DRAFT_RESTRICTED_MESSAGE). Issues and Snagging stay
     // fully enabled for these roles, so only an RFI draft intent is checked.
     const intent = routeIntent(dto.question, ctx);
     if (intent.kind === 'draft_rfi' && await this.siteRole.isRestricted(user, projectId)) {
@@ -469,7 +463,7 @@ export class AiService {
     }
   }
 
-  // Draft generation (spec section 9): gathers whatever context tool is
+  // Draft generation: gathers whatever context tool is
   // relevant (the issue currently being viewed, if any), asks the provider
   // for STRICT JSON matching the draft schema, and returns it as a
   // structured draft; never prose, never a direct write. If the model
