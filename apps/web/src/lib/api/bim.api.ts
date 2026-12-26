@@ -66,7 +66,7 @@ export function deleteBimModel(projectId: string, modelId: string) {
 }
 
 export function bulkDeleteBimModels(projectId: string, modelIds: string[]) {
-  return apiPost<{ deleted: number; failed: number }>(`/projects/${projectId}/bim/models/bulk-delete`, { ids: modelIds });
+  return apiPost<{ deleted: number; failed: number; failures?: { id: string; reason: string }[] }>(`/projects/${projectId}/bim/models/bulk-delete`, { ids: modelIds });
 }
 
 export function getModelUploadUrl(projectId: string, filename: string) {

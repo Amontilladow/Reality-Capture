@@ -160,6 +160,22 @@ describe('CapturesPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument());
   });
 
+  it('says which plans a bulk delete left behind, and why', async () => {
+    vi.mocked(confirmDialog).mockResolvedValue(true);
+    vi.mocked(drawingsApi.bulkDeleteDrawings).mockResolvedValue({
+      deleted: 1, failed: 1,
+      failures: [{ id: 'd2', reason: "This floor plan can't be deleted because 1 QA/QC record is pinned on it." }],
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('button', { name: 'Roof plan' });
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('button', { name: 'Ground floor plan' }));
+    await user.click(screen.getByRole('button', { name: 'Roof plan' }));
+    await user.click(screen.getByRole('button', { name: /Delete selected/ }));
+    expect(await screen.findByText("1 couldn't be deleted. Roof plan: This floor plan can't be deleted because 1 QA/QC record is pinned on it.")).toBeInTheDocument();
+  });
+
   it('opens the upload modal', async () => {
     const user = userEvent.setup();
     renderPage();
