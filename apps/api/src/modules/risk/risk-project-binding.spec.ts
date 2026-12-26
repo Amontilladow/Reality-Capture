@@ -1,13 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
 import { RiskService } from './risk.service';
+import { RiskAnalyticsService } from './risk-analytics.service';
 import { AiToolsService, type AssistantContext } from '../ai/ai-tools.service';
 import type { RiskGraphService } from './risk-graph.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { RelationshipExtractionService } from './relationship-extraction.service';
 import type { SignalsService } from './signals.service';
 import type { ScoringService } from './scoring.service';
-import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
-import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 
 // Project-binding regression tests (F-02 follow-up): an id from another project of the SAME
 // company must not be readable through this project's route or through the AI assistant.
@@ -24,10 +23,11 @@ function makeRisk(opts: { riskProjectId?: string; nodeProjectId?: string; rows?:
   const sqlTag = jest.fn().mockResolvedValue(opts.rows ?? []);
   const db = { withTenant: jest.fn((_c: string, fn: (s: unknown) => unknown) => fn(sqlTag)) };
   const svc = new RiskService(db as unknown as DatabaseService, graph as unknown as RiskGraphService,
-    {} as RelationshipExtractionService, {} as SignalsService, {} as ScoringService, {} as AiClientService, {} as AiUsageService);
+    {} as RelationshipExtractionService, {} as SignalsService, {} as ScoringService);
   // getRiskByRootNode reads through db; stub at the instance for a precise unit test
   jest.spyOn(svc, 'getRiskByRootNode').mockResolvedValue({ id: 'risk-1', projectId: opts.riskProjectId ?? P_B, level: 'HIGH' } as never);
-  return { svc, graph, sqlTag };
+  const analytics = new RiskAnalyticsService(db as unknown as DatabaseService, graph as unknown as RiskGraphService, {} as ScoringService, svc);
+  return { svc, analytics, graph, sqlTag };
 }
 
 describe('RiskService project binding', () => {
@@ -56,8 +56,8 @@ describe('RiskService project binding', () => {
   });
 
   it("getNodeDetail 404s for another project's graph node", async () => {
-    const { svc } = makeRisk({ nodeProjectId: P_B });
-    await expect(svc.getNodeDetail(COMPANY, 'node-1', P_A)).rejects.toBeInstanceOf(NotFoundException);
+    const { analytics } = makeRisk({ nodeProjectId: P_B });
+    await expect(analytics.getNodeDetail(COMPANY, 'node-1', P_A)).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
@@ -65,7 +65,7 @@ describe('AI assistant tool: getRiskForCurrentResource', () => {
   function makeTools(riskResult: unknown) {
     const risk = { getRiskByEntity: jest.fn().mockResolvedValue(riskResult) };
     const tools = new AiToolsService({} as never, {} as never, {} as never, risk as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     return { tools, risk };
   }
   const ctx: AssistantContext = { companyId: COMPANY, projectId: P_A, userId: 'u1', currentResourceType: 'issue', currentResourceId: 'issue-from-B' };

@@ -3,7 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import type { AttentionItem } from '@engineeringos/types';
 import { classifyAttention, ATTENTION_ORDER, localNow, dayDiff, type AttentionClass } from './priority-rules';
-import { WorkspaceService } from './workspace.service';
+import { WorkspacePreferencesService } from './workspace-preferences.service';
 
 // One server-side aggregation for the project Command Center: the KPI
 // snapshot and the attention center. Served under /projects/:projectId so
@@ -29,11 +29,11 @@ export type { AttentionItem } from '@engineeringos/types';
 export class CommandCenterService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly workspace: WorkspaceService,
+    private readonly preferences: WorkspacePreferencesService,
   ) {}
 
   async summary(companyId: string, userId: string, projectId: string, browserTz?: string, now = new Date()) {
-    const tz = await this.workspace.resolveTimeZone(companyId, userId, browserTz);
+    const tz = await this.preferences.resolveTimeZone(companyId, userId, browserTz);
     const { today } = localNow(tz, now);
     return this.db.withTenant(companyId, async (sql) => {
       const [project] = await sql`

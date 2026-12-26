@@ -2,9 +2,9 @@ import { ReportsService } from './reports.service';
 import { AI_QUOTA_REACHED } from '../ai-platform/usage/ai-usage.service';
 import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
-import type { RiskService } from '../risk/risk.service';
+import type { RiskAnalyticsService } from '../risk/risk-analytics.service';
 
-// Same quota requirement as RiskService's AI calls (see risk-ai-quota.spec.ts).
+// Same quota requirement as RiskReportsService's AI calls (see risk-ai-quota.spec.ts).
 describe('ReportsService AI quota', () => {
   const user = { id: 'user-1', companyRole: 'project_engineer' as const };
   const summary = (total: number) => ({ summary: { total, critical: 0, overdue: 0 } });
@@ -15,7 +15,7 @@ describe('ReportsService AI quota', () => {
     const risk = { getExecutiveSummary: jest.fn().mockResolvedValue(null) };
     const svc = new ReportsService(
       null as never, null as never, null as never, null as never, null as never, null as never,
-      risk as unknown as RiskService,
+      risk as unknown as RiskAnalyticsService,
       aiClient as unknown as AiClientService,
       null as never,
       aiUsage as unknown as AiUsageService,

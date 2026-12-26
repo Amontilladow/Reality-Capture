@@ -13,6 +13,11 @@ import type { GraphNodeRow } from './risk-graph.service';
 // Engine).
 export const RISK_WORTHY_NODE_TYPES = ['rfi', 'issue', 'snag_item', 'drawing', 'qa_inspection', 'submittal', 'ncr'] as const;
 
+/** Open means not yet RESOLVED or CLOSED: the set every Reports-tab count and the matrix views read. */
+export function isOpenRiskStatus(status: RiskStatus): boolean {
+  return status !== 'RESOLVED' && status !== 'CLOSED';
+}
+
 export const CATEGORY_BY_NODE_TYPE: Record<string, string> = {
   rfi: 'Design / RFI',
   issue: 'Coordination / Issue',
@@ -88,7 +93,7 @@ export interface RiskRow {
   createdAt: string; updatedAt: string;
 }
 
-/** RiskService.getExecutiveSummary()'s result, also the AI briefing's grounding (risk-calculations.ts). */
+/** RiskAnalyticsService.getExecutiveSummary()'s result, also the AI briefing's grounding (risk-calculations.ts). */
 export interface RiskExecutiveSummary {
   overallScore: number; overallLevel: RiskLevel; overallScoreTrendPct: number | null;
   criticalCount: number; highCount: number; increasingCount: number; overdueCount: number;

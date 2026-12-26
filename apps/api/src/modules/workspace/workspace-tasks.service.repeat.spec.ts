@@ -1,4 +1,5 @@
-import { WorkspaceService } from './workspace.service';
+import { WorkspaceTasksService } from './workspace-tasks.service';
+import { WorkspacePreferencesService } from './workspace-preferences.service';
 
 // Ticking a repeating task done must create exactly one follow-up, only on the change to done.
 function setup(before: Record<string, unknown>, after: Record<string, unknown>) {
@@ -15,13 +16,14 @@ function setup(before: Record<string, unknown>, after: Record<string, unknown>) 
   };
   sql.json = (v: unknown) => v;
   const db = { withTenant: (_c: string, fn: (s: unknown) => unknown) => fn(sql) };
-  const svc = new WorkspaceService(db as never);
-  jest.spyOn(svc, 'resolveTimeZone').mockResolvedValue('Asia/Dubai');
+  const preferences = new WorkspacePreferencesService(db as never);
+  jest.spyOn(preferences, 'resolveTimeZone').mockResolvedValue('Asia/Dubai');
+  const svc = new WorkspaceTasksService(db as never, preferences);
   return { svc, inserts };
 }
 const task = (o: Record<string, unknown>) => ({ id: 't1', kind: 'task', title: 'Weekly report', dueDate: '2099-01-02', dueTime: null, priority: 'medium', status: 'todo', repeatRule: 'weekly', steps: [{ text: 'a', done: true }], ...o });
 
-describe('WorkspaceService.updateTask repeat', () => {
+describe('WorkspaceTasksService.updateTask repeat', () => {
   it('creates the next occurrence when a repeating task is ticked done', async () => {
     const { svc, inserts } = setup(task({}), task({ status: 'done' }));
     await svc.updateTask('c1', 'u1', 't1', { status: 'done' });

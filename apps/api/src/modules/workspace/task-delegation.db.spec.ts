@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
-import { WorkspaceService } from './workspace.service';
+import { WorkspaceTasksService } from './workspace-tasks.service';
+import { WorkspacePreferencesService } from './workspace-preferences.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { canDelegateTasks } from '@engineeringos/types';
 
@@ -18,7 +19,7 @@ describe('canDelegateTasks', () => {
 
 d('Task delegation (real database)', () => {
   let sql: postgres.Sql;
-  let svc: WorkspaceService;
+  let svc: WorkspaceTasksService;
   const company = randomUUID(); const other = randomUUID();
   const ids = { lead: randomUUID(), draftsman: randomUUID(), coord: randomUUID(), outsider: randomUUID(), foreign: randomUUID(), inactive: randomUUID(), tm: randomUUID(), tmOff: randomUUID(), sa: randomUUID() };
   let project: string;
@@ -51,7 +52,7 @@ d('Task delegation (real database)', () => {
     await sql`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${project}, ${ids.tm}, ${company}, 'viewer')`;
     const access = new ProjectAccessService(db, { get: () => undefined } as never);
     const notifications = { create: async (_c: string, input: Record<string, unknown>) => { notified.push(input); } };
-    svc = new WorkspaceService(db, undefined, access, notifications as never);
+    svc = new WorkspaceTasksService(db, new WorkspacePreferencesService(db), access, notifications as never);
   });
   afterAll(async () => {
     try {

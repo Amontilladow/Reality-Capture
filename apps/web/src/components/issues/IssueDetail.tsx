@@ -1,16 +1,13 @@
 import { confirmDialog } from '../../store/confirm.store';
-import { isFinalIssueStatus, type IssueStatus } from '@engineeringos/types';
+import { isFinalIssueStatus } from '@engineeringos/types';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getIssue, closeIssue, deleteIssue, getActivities, addComment, addEvidenceCapture,
-  forwardIssue, submitCorrectiveAction, verifyIssue, uploadIssueAttachment, downloadIssuePdf, downloadIssueXls,
-  scheduleIssueReminder, listPendingIssueReminders, cancelIssueReminder, getIssueEvidence,
+  getIssue, closeIssue, deleteIssue, getActivities, listPendingIssueReminders, getIssueEvidence,
   type IssueDetailItem,
 } from '../../lib/api/issues.api';
 import { listCaptures } from '../../lib/api/captures.api';
-import { CaptureGrid } from '../captures/CaptureGrid';
 import { EmailComposerModal } from '../email/EmailComposerModal';
 import { EmailHistoryList } from '../email/EmailHistoryList';
 import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
@@ -18,13 +15,13 @@ import { getAssignableMembers } from '../../lib/api/projects.api';
 import {
   STATUS_LABELS, PRIORITY_LABELS,
   ISSUE_TYPE_LABELS, ISSUE_STATUS_FLOW, ISSUE_DISCIPLINE_LABELS, ISSUE_CATEGORY_LABELS,
-  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime, activityActor,
+  getDeadlineTimer, TIMER_BADGE_CLASS, formatDeadline, formatDateTime,
 } from '../../lib/constants/issue-constants';
 import { ISSUE_STATUS_TONE, ISSUE_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Collapsible } from '../ui/Collapsible';
-import { AnimatedButton, WithAnimatedIcon } from '../ui/AnimatedIcon';
+import { AnimatedButton } from '../ui/AnimatedIcon';
 import aEdit from 'react-useanimations/lib/edit';
 import aMail from 'react-useanimations/lib/mail';
 import aSend from 'react-useanimations/lib/send';
@@ -32,20 +29,21 @@ import aBell from 'react-useanimations/lib/notification4';
 import aZap from 'react-useanimations/lib/zap';
 import aDownload from 'react-useanimations/lib/download';
 import aNext from 'react-useanimations/lib/arrowRightCircle';
-import aReopen from 'react-useanimations/lib/rotateCcw';
 import aCheckCircle from 'react-useanimations/lib/checkCircle';
 import aTrash from 'react-useanimations/lib/trash2';
-import aCamera from 'react-useanimations/lib/camera';
-import aClock from 'react-useanimations/lib/clock';
-import aPaperclip from 'react-useanimations/lib/paperclip';
 import { SaveButton } from '../workspace/SaveButton';
 import { Menu, type MenuSection } from '../ui/Menu';
-import { TakePhotoButton } from '../ui/TakePhotoButton';
-import { formatBytes } from '../../lib/format';
 import { invalidateIssue, invalidateProjectIssues, issueKeys } from '../../lib/issue-queries';
-import { ChevronLeftIcon, DotsIcon, PaperclipIcon } from '../ui/icons';
-import { FileAttachmentLink } from '../file-viewer/FileAttachmentLink';
+import { ChevronLeftIcon, DotsIcon } from '../ui/icons';
 import { projectKeys, captureKeys } from '../../lib/query-keys';
+import { memberLabel } from './issue-detail-shared';
+import { useIssueDownloads } from './useIssueDownloads';
+import { IssueForwardDialog } from './IssueForwardDialog';
+import { IssueReminderPanel, IssueScheduledReminders } from './IssueReminderPanels';
+import { IssueCorrectiveActionCard, IssueCorrectiveRecord, IssueVerificationCard } from './IssueVerificationPanels';
+import { IssueAssignmentCard } from './IssueAssignmentCard';
+import { IssueEvidenceSection } from './IssueEvidenceSection';
+import { IssueActivityPanel } from './IssueActivityPanel';
 
 export function IssueDetail({
   projectId,
@@ -60,24 +58,10 @@ export function IssueDetail({
 }) {
   const queryClient = useQueryClient();
 
-  const [comment, setComment] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
   // At most one of the forward and reminder panels is open.
   const [panel, setPanel] = useState<'forward' | 'reminder' | null>(null);
-  const [forwardTo, setForwardTo] = useState('');
-  const [forwardComment, setForwardComment] = useState('');
-  const [actionText, setActionText] = useState('');
-  const [actionNote, setActionNote] = useState('');
-  const [verifyComment, setVerifyComment] = useState('');
-  const [rejecting, setRejecting] = useState(false);
-  const [memberFilter, setMemberFilter] = useState('');
   const [closureOpen, setClosureOpen] = useState(false);
-  const [attachComment, setAttachComment] = useState('');
-  const [downloading, setDownloading] = useState<'pdf' | 'xls' | null>(null);
-  const [downloadError, setDownloadError] = useState('');
-  const [reminderWhen, setReminderWhen] = useState('');
-  const [reminderMessage, setReminderMessage] = useState('');
   const navigate = useNavigate();
 
   const issueQuery = useQuery({
@@ -123,17 +107,6 @@ export function IssueDetail({
     invalidateIssue(queryClient, projectId, issueId);
   }
 
-  // Statuses are automatic; these two are the only status-moving actions a person takes.
-  const submitMutation = useMutation({
-    mutationFn: () => submitCorrectiveAction(projectId, issueId, { action: actionText.trim(), comment: actionNote.trim() || undefined }),
-    onSuccess: () => { setActionText(''); setActionNote(''); invalidateAll(); },
-  });
-
-  const verifyMutation = useMutation({
-    mutationFn: (decision: 'resolve' | 'reopen') => verifyIssue(projectId, issueId, { decision, comment: verifyComment.trim() || undefined }),
-    onSuccess: () => { setVerifyComment(''); setRejecting(false); invalidateAll(); },
-  });
-
   // F5: closing an issue now requires (a) at least one evidence capture
   // attached and (b) a permitted-approver role (company admin or
   // engineering manager): "the creator can always close their own work"
@@ -141,14 +114,6 @@ export function IssueDetail({
   const closeMutation = useMutation({
     mutationFn: () => closeIssue(projectId, issueId),
     onSuccess: invalidateAll,
-  });
-
-  const commentMutation = useMutation({
-    mutationFn: () => addComment(projectId, issueId, comment.trim()),
-    onSuccess: () => {
-      setComment('');
-      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
-    },
   });
 
   const deleteMutation = useMutation({
@@ -159,40 +124,9 @@ export function IssueDetail({
     },
   });
 
-  const forwardMutation = useMutation({
-    mutationFn: () => forwardIssue(projectId, issueId, { toUserId: forwardTo, comment: forwardComment || undefined }),
-    onSuccess: () => {
-      setPanel((p) => (p === 'forward' ? null : p));
-      setForwardTo('');
-      setForwardComment('');
-      invalidateAll();
-    },
-  });
-
-  const attachMutation = useMutation({
-    mutationFn: (file: File) => uploadIssueAttachment(projectId, issueId, file, attachComment || undefined),
-    onSuccess: () => {
-      setAttachComment('');
-      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
-    },
-  });
-
-  const scheduleReminderMutation = useMutation({
-    mutationFn: () => scheduleIssueReminder(projectId, issueId, { scheduledFor: new Date(reminderWhen).toISOString(), message: reminderMessage.trim() }),
-    onSuccess: () => {
-      setPanel((p) => (p === 'reminder' ? null : p));
-      setReminderWhen('');
-      setReminderMessage('');
-      queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) });
-    },
-  });
-
-  const cancelReminderMutation = useMutation({
-    mutationFn: (reminderId: string) => cancelIssueReminder(projectId, issueId, reminderId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.scheduledReminders(projectId, issueId) }),
-  });
-
   const issue = issueQuery.data;
+
+  const { downloading, downloadError, handleDownloadPdf, handleDownloadXls } = useIssueDownloads(projectId, issueId, issue);
 
   if (issueQuery.isLoading) return <div className="p-4 sm:p-6 text-sm text-ink-500">Loading…</div>;
   // A link to an issue that was deleted, or that this person can no longer
@@ -226,38 +160,10 @@ export function IssueDetail({
   const canVerify = Boolean(va?.canVerify);
   const members = membersQuery.data ?? [];
 
-  async function handleDownloadPdf() {
-    if (!issue) return;
-    setDownloadError('');
-    setDownloading('pdf');
-    try {
-      await downloadIssuePdf(projectId, issueId, `${issue.issueNumber ?? issue.id}.pdf`);
-    } catch (err) {
-      setDownloadError(apiErrorMessage(err));
-    } finally {
-      setDownloading(null);
-    }
-  }
-
-  async function handleDownloadXls() {
-    if (!issue) return;
-    setDownloadError('');
-    setDownloading('xls');
-    try {
-      await downloadIssueXls(projectId, issueId, `${issue.issueNumber ?? issue.id}.xlsx`);
-    } catch (err) {
-      setDownloadError(apiErrorMessage(err));
-    } finally {
-      setDownloading(null);
-    }
-  }
-
   // The one obvious next step, worded for who is looking. Shown as a full-width banner under the header.
   const where = [issue.buildingName, issue.levelName, issue.locationName].filter(Boolean).join(' · ');
   const finished = isFinalIssueStatus(issue.status);
   const creatorName = issue.createdByName ?? 'the creator';
-  const memberLabel = (m: { firstName?: string | null; lastName?: string | null; email?: string }) =>
-    [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email || 'Someone';
   const nameById = (id?: string) => {
     if (!id) return '—';
     const m = members.find((x) => x.userId === id);
@@ -318,42 +224,15 @@ export function IssueDetail({
   const latestVerified = byNewest.find((a) => a.activityType === 'verified_resolved');
 
   // C. Assignment and accountability. Forward is a visible button here and in the header.
-  const assignmentHistory = (activitiesQuery.data ?? []).filter((a) => ['assigned', 'forward', 'first_opened'].includes(a.activityType));
-  // Only the earliest opening is "the first time"; a later one follows a reopen.
-  const firstOpenedId = [...assignmentHistory].filter((a) => a.activityType === 'first_opened')
-    .sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)))[0]?.id;
   const assignmentCard = (
-    <section className="panel p-6 space-y-4" aria-label="Assignment and accountability">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-eyebrow font-bold uppercase tracking-[0.16em] text-ink-500">Who is responsible</h2>
-        {canForward && <button onClick={() => setPanel('forward')} className="btn-secondary !min-h-[44px]">Forward / Reassign</button>}
-      </div>
-      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
-        <div className="text-eyebrow text-ink-500">Current responsible person</div>
-        <div className="text-sm font-semibold text-ink-100">{issue.assignedToName ?? 'Not assigned'}</div>
-      </div>
-      <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
-        <div className="text-eyebrow text-ink-500">Creator (sole verifier, cannot be transferred)</div>
-        <div className="text-sm font-semibold text-ink-100">{creatorName}</div>
-      </div>
-      {assignmentHistory.length > 0 && (
-        <div>
-          <div className="text-eyebrow text-ink-500 mb-2">Assignment history</div>
-          <ul className="space-y-2 text-xs text-ink-300">
-            {assignmentHistory.map((a) => (
-              <li key={a.id}>
-                <span className="text-ink-500">{formatDateTime(a.createdAt)}</span>{' '}
-                {a.activityType === 'forward'
-                  ? <>{a.performedByName ?? 'Someone'} forwarded it from {nameById(a.fromValue)} to <b className="text-ink-100">{nameById(a.toValue)}</b>{a.content ? `: ${a.content}` : ''}</>
-                  : a.activityType === 'assigned'
-                    ? <>{a.performedByName ?? 'Someone'} assigned it to <b className="text-ink-100">{nameById(a.toValue)}</b></>
-                    : <>{a.performedByName ?? 'The assignee'} {a.id === firstOpenedId ? 'opened it for the first time' : 'opened it again after it was reopened'}</>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+    <IssueAssignmentCard
+      issue={issue}
+      activities={activitiesQuery.data}
+      creatorName={creatorName}
+      canForward={canForward}
+      onForward={() => setPanel('forward')}
+      nameById={nameById}
+    />
   );
 
   const moreSections: MenuSection[] = [
@@ -455,153 +334,54 @@ export function IssueDetail({
       )}
 
       {/* Forward / reminder forms open here, from the menus. */}
-      {canForward && panel === 'forward' && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="forward-title">
-          <div className="w-full max-w-lg bg-base-800 border border-ink-100/15 rounded-t-card sm:rounded-card shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="px-6 py-4 border-b border-ink-100/10 flex items-center justify-between">
-              <h2 id="forward-title" className="text-base font-bold text-ink-100">Forward / Reassign {issue.issueNumber ?? ''}</h2>
-              <button onClick={() => setPanel(null)} className="btn-ghost" aria-label="Close">Close</button>
-            </div>
-            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
-              <dl className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-xs space-y-2">
-                <div className="flex justify-between gap-4"><dt className="text-ink-500">Current assignee</dt><dd className="text-ink-100 font-semibold">{issue.assignedToName ?? 'Not assigned'}</dd></div>
-                <div className="flex justify-between gap-4"><dt className="text-ink-500">Creator (unchanged)</dt><dd className="text-ink-100">{creatorName}</dd></div>
-                <div className="flex justify-between gap-4"><dt className="text-ink-500">Status (kept)</dt><dd className="text-ink-100">{STATUS_LABELS[issue.status]}</dd></div>
-              </dl>
-              <div>
-                <label htmlFor="fwd-filter" className="block text-xs font-semibold text-ink-300 mb-2">New assignee</label>
-                <input id="fwd-filter" className="field-input" placeholder="Filter by name or email…" value={memberFilter} onChange={(e) => setMemberFilter(e.target.value)} />
-              </div>
-              <ul className="space-y-2 max-h-52 overflow-y-auto" role="radiogroup" aria-label="New assignee">
-                {members
-                  .filter((m) => m.userId !== issue.assignedTo)
-                  .filter((m) => `${memberLabel(m)} ${m.email ?? ''}`.toLowerCase().includes(memberFilter.trim().toLowerCase()))
-                  .map((m) => (
-                    <li key={m.userId}>
-                      <button type="button" role="radio" aria-checked={forwardTo === m.userId} onClick={() => setForwardTo(m.userId)}
-                        className={`w-full min-h-[44px] px-4 rounded-xl border text-left text-sm flex items-center justify-between ${forwardTo === m.userId ? 'border-blueprint bg-blueprint/10 text-ink-100' : 'border-ink-100/10 text-ink-300 hover:border-ink-100/25'}`}>
-                        <span className="truncate">{memberLabel(m)}</span>
-                        <span className={`h-4 w-4 rounded-full border-2 shrink-0 ${forwardTo === m.userId ? 'border-blueprint bg-blueprint' : 'border-ink-500'}`} />
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-              <div>
-                <label htmlFor="fwd-note" className="block text-xs font-semibold text-ink-300 mb-2">Why are you forwarding it? (kept in the history)</label>
-                <textarea id="fwd-note" rows={2} className="field-input" placeholder="Optional note…" value={forwardComment} onChange={(e) => setForwardComment(e.target.value)} />
-              </div>
-              {forwardMutation.isError && <p className="field-error">{apiErrorMessage(forwardMutation.error)}</p>}
-            </div>
-            <div className="px-6 py-4 border-t border-ink-100/10 flex justify-end gap-2">
-              <button onClick={() => setPanel(null)} className="btn-secondary">Cancel</button>
-              <AnimatedButton animation={aSend} onClick={() => forwardMutation.mutate()} disabled={!forwardTo || forwardMutation.isPending} className="btn-primary">
-                {forwardMutation.isPending ? 'Forwarding…' : 'Confirm forward'}
-              </AnimatedButton>
-            </div>
-          </div>
-        </div>
-      )}
+      <IssueForwardDialog
+        open={canForward && panel === 'forward'}
+        projectId={projectId}
+        issueId={issueId}
+        issue={issue}
+        members={members}
+        creatorName={creatorName}
+        onClose={() => setPanel(null)}
+        onForwarded={() => { setPanel((p) => (p === 'forward' ? null : p)); invalidateAll(); }}
+      />
 
-      {panel === 'reminder' && (
-        <section className="panel p-6 space-y-4">
-          <div className="flex items-center justify-between"><h2 className="text-base font-bold">Schedule a reminder</h2><button onClick={() => setPanel(null)} className="btn-ghost">Cancel</button></div>
-          {!issue.assignedTo ? (
-            <p className="text-sm text-ink-500">This issue has no assignee yet. Assign it to someone before scheduling a reminder.</p>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input type="datetime-local" className="field-input" aria-label="Remind at" value={reminderWhen} onChange={(e) => setReminderWhen(e.target.value)} />
-                <input className="field-input" placeholder={`Message for ${issue.assignedToName ?? 'the assignee'}…`} value={reminderMessage} onChange={(e) => setReminderMessage(e.target.value)} />
-              </div>
-              <AnimatedButton
-                animation={aClock}
-                onClick={() => scheduleReminderMutation.mutate()}
-                disabled={!reminderWhen || !reminderMessage.trim() || scheduleReminderMutation.isPending}
-                className="btn-primary"
-              >
-                {scheduleReminderMutation.isPending ? 'Scheduling…' : 'Schedule reminder'}
-              </AnimatedButton>
-              {scheduleReminderMutation.isError && <p className="field-error">{apiErrorMessage(scheduleReminderMutation.error)}</p>}
-            </>
-          )}
-        </section>
-      )}
+      <IssueReminderPanel
+        open={panel === 'reminder'}
+        projectId={projectId}
+        issueId={issueId}
+        issue={issue}
+        onClose={() => setPanel(null)}
+        onScheduled={() => setPanel((p) => (p === 'reminder' ? null : p))}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6 min-w-0">
       {/* D. Corrective action and closure. Only the person it is assigned to (or an authorised engineer) sees the form. */}
-      {canSubmit && (
-        <section id="corrective-card" className="panel p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink-100">Corrective action</h2>
-          {issue.status === 'reopened' && latestRejection && (
-            <div className="rounded-xl border border-danger/50 bg-danger/10 p-4">
-              <div className="flex items-center justify-between gap-2 text-eyebrow font-semibold uppercase tracking-wider text-danger">
-                <span>Rejected by {latestRejection.performedByName ?? creatorName}</span>
-                <span className="font-normal normal-case text-ink-300">{formatDateTime(latestRejection.createdAt)}</span>
-              </div>
-              <p className="mt-2 text-sm font-medium text-ink-100 whitespace-pre-line">{latestRejection.content}</p>
-            </div>
-          )}
-          <p className="text-sm text-ink-300">Describe what was done to fix this. Attach completion photos under Evidence below, then submit. {issue.createdByName ?? 'The creator'} will verify it.</p>
-          <textarea className="field-input min-h-[96px]" aria-label="Corrective action taken" placeholder="What was done to fix this issue?" value={actionText} onChange={(e) => setActionText(e.target.value)} />
-          <input className="field-input" aria-label="Additional comment" placeholder="Optional comment…" value={actionNote} onChange={(e) => setActionNote(e.target.value)} />
-          <AnimatedButton animation={aCheckCircle} onClick={() => submitMutation.mutate()} disabled={actionText.trim().length < 5 || submitMutation.isPending} className="btn-primary w-full sm:w-auto">
-            {submitMutation.isPending ? 'Submitting…' : 'Submit for verification'}
-          </AnimatedButton>
-          {submitMutation.isError && <p className="field-error">{apiErrorMessage(submitMutation.error)}</p>}
-        </section>
-      )}
+      <IssueCorrectiveActionCard
+        visible={canSubmit}
+        projectId={projectId}
+        issueId={issueId}
+        issue={issue}
+        latestRejection={latestRejection}
+        creatorName={creatorName}
+        onSubmitted={invalidateAll}
+      />
 
       {/* Read-only record of the closure loop, for everyone who has nothing to do. */}
       {!canSubmit && !canVerify && latestCorrective && (
-        <section className="panel p-6 space-y-4" aria-label="Corrective action record">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="text-base font-bold text-ink-100">Corrective action record</h2>
-            <span className="text-xs text-ink-500">{issue.status === 'resolved' ? 'Verified' : issue.status === 'pending_verification' ? 'Awaiting verification' : 'Latest submission'}</span>
-          </div>
-          <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
-            <div className="text-xs text-ink-500">{latestCorrective.performedByName ?? 'The assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
-            <p className="mt-2 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
-          </div>
-          {issue.status === 'resolved' && latestVerified && (
-            <p className="text-sm text-ok">Verified and resolved by {latestVerified.performedByName ?? creatorName} on {formatDateTime(latestVerified.createdAt)}.</p>
-          )}
-        </section>
+        <IssueCorrectiveRecord issue={issue} latestCorrective={latestCorrective} latestVerified={latestVerified} creatorName={creatorName} />
       )}
 
       {/* Verification: strictly the person who opened the issue. */}
-      {canVerify && (
-        <section id="verification-card" className="panel p-6 space-y-4 border-ok/30">
-          <h2 className="text-base font-bold text-ink-100">Verify the corrective action</h2>
-          {latestCorrective && (
-            <div className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4">
-              <div className="text-eyebrow font-semibold uppercase tracking-wider text-teal">Submitted by {latestCorrective.performedByName ?? issue.assignedToName ?? 'the assignee'} · {formatDateTime(latestCorrective.createdAt)}</div>
-              <p className="mt-2 text-sm text-ink-100 whitespace-pre-line">{latestCorrective.content}</p>
-              <p className="mt-2 text-xs text-ink-500">Completion photos and documents are in Evidence below ({evidenceQuery.data?.length ?? 0}).</p>
-            </div>
-          )}
-          <p className="text-sm text-ink-300">You opened this issue, so you decide. Accept the work to mark it RESOLVED, or reopen it and say what is still wrong.</p>
-          {rejecting && (
-            <textarea className="field-input min-h-[80px]" aria-label="Reason for reopening" placeholder="Why is the corrective action not accepted? (required)" value={verifyComment} onChange={(e) => setVerifyComment(e.target.value)} />
-          )}
-          <div className="flex flex-col sm:flex-row gap-2">
-            {!rejecting && (
-              <AnimatedButton animation={aCheckCircle} onClick={() => verifyMutation.mutate('resolve')} disabled={verifyMutation.isPending} className="btn-primary w-full sm:w-auto">
-                {verifyMutation.isPending ? 'Saving…' : 'RESOLVED'}
-              </AnimatedButton>
-            )}
-            {rejecting ? (
-              <>
-                <AnimatedButton animation={aReopen} onClick={() => verifyMutation.mutate('reopen')} disabled={verifyComment.trim().length < 5 || verifyMutation.isPending} className="btn-danger w-full sm:w-auto">Reopen with this reason</AnimatedButton>
-                <button onClick={() => { setRejecting(false); setVerifyComment(''); }} className="btn-ghost">Cancel</button>
-              </>
-            ) : (
-              <AnimatedButton animation={aReopen} onClick={() => setRejecting(true)} className="btn-secondary w-full sm:w-auto">Reopen</AnimatedButton>
-            )}
-          </div>
-          {verifyMutation.isError && <p className="field-error">{apiErrorMessage(verifyMutation.error)}</p>}
-        </section>
-      )}
+      <IssueVerificationCard
+        visible={canVerify}
+        projectId={projectId}
+        issueId={issueId}
+        issue={issue}
+        latestCorrective={latestCorrective}
+        evidenceCount={evidenceQuery.data?.length ?? 0}
+        onVerified={invalidateAll}
+      />
 
           {va?.canClose && !finished && (
             <section className="panel p-4 space-y-4">
@@ -629,123 +409,17 @@ export function IssueDetail({
       {/* Evidence: F5: at least one evidence capture is required before
               this issue can be closed (enforced server-side; hasEvidence
               above just mirrors it for the Close action's state). */}
-          <section className="panel p-6 space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-base font-bold text-ink-100">
-                Evidence <span className="ml-2 text-xs font-normal text-ink-500">{evidenceQuery.data?.length ?? 0}</span>
-              </h2>
-              {pickerOpen ? (
-                <button onClick={() => setPickerOpen(false)} className="btn-secondary">Cancel</button>
-              ) : (
-                <AnimatedButton animation={aCamera} onClick={() => setPickerOpen(true)} className="btn-secondary">Attach a capture</AnimatedButton>
-              )}
-            </div>
-            {!evidenceQuery.isLoading && (evidenceQuery.data?.length ?? 0) === 0 && (
-              <p className="text-xs text-ink-500">No evidence attached yet. Required before this issue can be closed.</p>
-            )}
-            {(evidenceQuery.data?.length ?? 0) > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {evidenceQuery.data!.map((e) => (
-                  <div key={e.id} className="space-y-2">
-                    {e.thumbnailUrl
-                      ? <img src={e.thumbnailUrl} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover rounded-xl border border-ink-100/10" />
-                      : <div className="w-full aspect-[4/3] rounded-xl bg-base-700 border border-ink-100/10" />}
-                    <div className="text-xs text-ink-500 truncate">{e.title ?? e.addedByName}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {pickerOpen && <EvidencePicker projectId={projectId} issueId={issueId} onDone={() => setPickerOpen(false)} />}
-
-            {/* Photos from the pin this issue was raised from; distinct from
-                the evidence above (issue_captures, manually attached). */}
-            {issue.locationId && (pinCapturesQuery.data?.data.length ?? 0) > 0 && (
-              <div className="pt-4 border-t border-ink-100/10">
-                <div className="field-label">Photos from the pin ({pinCapturesQuery.data!.data.length})</div>
-                <CaptureGrid projectId={projectId} captures={pinCapturesQuery.data!.data} />
-              </div>
-            )}
-            {/* View-state screenshot, captured automatically when the issue was raised from the viewer. */}
-            {issue.screenshotUrl && (
-              <div className="pt-4 border-t border-ink-100/10">
-                <div className="field-label">3D view at time of report</div>
-                <img src={issue.screenshotUrl} alt="BIM viewer screenshot captured when this issue was raised" loading="lazy" className="w-full max-w-md rounded-xl border border-ink-100/10" />
-              </div>
-            )}
-          </section>
+          <IssueEvidenceSection
+            projectId={projectId}
+            issueId={issueId}
+            issue={issue}
+            evidence={evidenceQuery.data}
+            evidenceLoading={evidenceQuery.isLoading}
+            pinCaptures={pinCapturesQuery.data?.data}
+          />
 
           <Collapsible title="Activity & comments" count={activitiesQuery.data?.length ?? 0}>
-            <div className="space-y-2 mb-4">
-              {(activitiesQuery.data ?? []).map((a) => (
-                <div key={a.id} className="rounded-xl bg-ink-100/[0.03] border border-ink-100/10 p-4 text-sm">
-                  <div className="flex items-center gap-2 text-xs text-ink-500 mb-2">
-                    <span className="font-medium text-ink-300">{activityActor(a.activityType, a.performedByName)}</span>
-                    <span>{activityLabel(a.activityType, a.fromValue, a.toValue)}</span>
-                    <span className="ml-auto">{formatDateTime(a.createdAt)}</span>
-                  </div>
-                  {a.content && <p className="text-ink-100">{a.content}</p>}
-                  {a.attachmentName && (
-                    a.attachmentReadUrl ? (
-                      <FileAttachmentLink url={a.attachmentReadUrl} name={a.attachmentName} className="mt-2 flex items-center gap-2 text-xs text-blueprint hover:text-blueprint-hover bg-base-700/40 rounded px-2 py-2 w-fit">
-                        <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
-                        <span className="underline">{a.attachmentName}</span>
-                        {a.attachmentSizeBytes != null && (
-                          // Number() is a guard only: the API now parses Postgres int8 as numbers (apps/api database.module.ts, int8AsNumber).
-                          <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>
-                        )}
-                      </FileAttachmentLink>
-                    ) : (
-                      // Defensive fallback: attachmentReadUrl absent: render name+size as plain,
-                      // non-clickable text instead of a dead link.
-                      <div className="mt-2 flex items-center gap-2 text-xs text-ink-300 bg-base-700/40 rounded px-2 py-2 w-fit">
-                        <PaperclipIcon className="w-3.5 h-3.5" strokeWidth={1.8} />
-                        <span>{a.attachmentName}</span>
-                        {a.attachmentSizeBytes != null && <span className="text-ink-500">({formatBytes(Number(a.attachmentSizeBytes))})</span>}
-                      </div>
-                    )
-                  )}
-                </div>
-              ))}
-              {activitiesQuery.data?.length === 0 && <p className="text-sm text-ink-500">No activity yet.</p>}
-            </div>
-            <div className="flex gap-2 mb-2">
-              <input
-                className="field-input"
-                placeholder="Add a comment…"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && comment.trim()) commentMutation.mutate(); }}
-              />
-              <AnimatedButton animation={aSend} onClick={() => commentMutation.mutate()} disabled={!comment.trim() || commentMutation.isPending} className="btn-primary">Send</AnimatedButton>
-            </div>
-            {commentMutation.isError && <p className="field-error">{apiErrorMessage(commentMutation.error)}</p>}
-            <div className="flex items-center gap-2">
-              <input className="field-input flex-1" placeholder="Attachment note (optional)…" value={attachComment} onChange={(e) => setAttachComment(e.target.value)} />
-              <WithAnimatedIcon animation={aPaperclip} interaction="hover-replay">
-                {(ev, icon) => (
-              <label {...ev} className="btn-secondary cursor-pointer shrink-0">
-                {icon}
-                {attachMutation.isPending ? 'Uploading…' : 'Attach file'}
-                <input
-                  type="file"
-                  className="hidden"
-                  disabled={attachMutation.isPending}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) attachMutation.mutate(file);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-                )}
-              </WithAnimatedIcon>
-              <TakePhotoButton
-                className="btn-secondary shrink-0"
-                disabled={attachMutation.isPending}
-                onPhoto={(file) => attachMutation.mutate(file)}
-              />
-            </div>
-            {attachMutation.isError && <p className="field-error">{apiErrorMessage(attachMutation.error)}</p>}
+            <IssueActivityPanel projectId={projectId} issueId={issueId} activities={activitiesQuery.data} />
           </Collapsible>
 
           {/* Email history: Phase 3G */}
@@ -799,20 +473,7 @@ export function IssueDetail({
             {assignmentCard}
           </div>
 
-          {(pendingRemindersQuery.data?.length ?? 0) > 0 && (
-            <section className="panel p-6 space-y-2">
-              <h2 className="text-base font-bold text-ink-100">Scheduled reminders</h2>
-              {pendingRemindersQuery.data!.map((r) => (
-                <div key={r.id} className="flex items-start gap-2 text-xs">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-ink-500">{formatDateTime(r.scheduledFor)}</div>
-                    <div className="text-ink-100">{r.message}</div>
-                  </div>
-                  <button onClick={() => cancelReminderMutation.mutate(r.id)} disabled={cancelReminderMutation.isPending} className="btn-ghost !px-2 shrink-0">Cancel</button>
-                </div>
-              ))}
-            </section>
-          )}
+          <IssueScheduledReminders projectId={projectId} issueId={issueId} reminders={pendingRemindersQuery.data} />
 
           <InlineRiskAssessment projectId={projectId} nodeType="issue" entityId={issueId} />
         </aside>
@@ -862,65 +523,6 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
   );
 }
 
-// A panel whose body opens on demand: secondary information (activity,
-// email history) stays one line until someone asks for it.
-function activityLabel(type: string, from?: string, to?: string): string {
-  // Status codes read as words (user test 19 Dec 2026: "under_review" was shown raw).
-  const word = (code?: string) => (code && STATUS_LABELS[code as IssueStatus]) || code?.replace(/_/g, ' ') || '?';
-  if (type === 'status_change') return `changed status: ${word(from)} → ${word(to)}`;
-  if (type === 'status_force') return `force-changed status: ${word(from)} → ${word(to)}`;
-  if (type === 'capture_added') return 'attached a photo';
-  if (type === 'assigned') return 'assigned the issue';
-  if (type === 'closed') return 'closed the issue';
-  if (type === 'forward') return 'forwarded the issue';
-  if (type === 'reopened') return 'reopened the issue';
-  if (type === 'first_opened') return 'opened the issue';
-  if (type === 'corrective_action') return 'submitted the corrective action';
-  if (type === 'verified_resolved') return 'verified the work and marked it RESOLVED';
-  if (type === 'verification_rejected') return 'rejected the corrective action and reopened the issue';
-  if (type === 'auto_warning') return 'sent an automatic deadline warning';
-  if (type === 'manual_warning') return 'sent a manual warning';
-  if (type === 'reminder') return 'sent a reminder';
-  return 'commented';
-}
-
-
-function EvidencePicker({ projectId, issueId, onDone }: { projectId: string; issueId: string; onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const capturesQuery = useQuery({
-    queryKey: captureKeys.picker(projectId),
-    queryFn: () => listCaptures(projectId, { perPage: 30 }),
-  });
-
-  const attachMutation = useMutation({
-    mutationFn: (captureId: string) => addEvidenceCapture(projectId, issueId, captureId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: issueKeys.activities(projectId, issueId) });
-      queryClient.invalidateQueries({ queryKey: issueKeys.evidence(projectId, issueId) });
-      onDone();
-    },
-  });
-
-  return (
-    <div className="panel p-4 mb-4 max-h-56 overflow-y-auto">
-      {capturesQuery.isLoading && <p className="text-xs text-ink-500">Loading captures…</p>}
-      {capturesQuery.data?.data.length === 0 && <p className="text-xs text-ink-500">No captures uploaded on this project yet.</p>}
-      <div className="space-y-2">
-        {(capturesQuery.data?.data ?? []).map((c) => (
-          <button
-            key={c.id}
-            onClick={() => attachMutation.mutate(c.id)}
-            disabled={attachMutation.isPending}
-            className="w-full text-left text-xs px-2 py-2 rounded hover:bg-base-700 flex items-center justify-between"
-          >
-            <span className="truncate">{c.title || c.captureType}</span>
-            <span className="text-ink-500 shrink-0 ml-2">{new Date(c.capturedAt).toLocaleDateString()}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function Icon({ d, className = 'w-5 h-5' }: { d: string; className?: string }) {
   return (

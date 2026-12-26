@@ -1,18 +1,13 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
-import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
-import type { RiskLevel, RiskStatus, RiskDiscipline, RiskNodeType, RiskMatrixLevel, RiskDriver, RiskMatrixSettings, RiskChain } from '@engineeringos/types';
+import type { RiskLevel, RiskStatus, RiskDiscipline, RiskMatrixLevel, RiskDriver, RiskMatrixSettings, RiskChain } from '@engineeringos/types';
 import { RISK_DRIVERS, RISK_MATRIX_LEVELS, DEFAULT_RISK_MATRIX_THRESHOLDS, scoreToMatrixLevel } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { RiskGraphService, type GraphNodeRow } from './risk-graph.service';
 import { RelationshipExtractionService } from './relationship-extraction.service';
 import { SignalsService } from './signals.service';
 import { ScoringService } from './scoring.service';
-import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
-import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
-import { renderRiskPdf, type RiskPdfTopRisk } from './risk-pdf.template';
-import { errorMessage } from '../../common/exceptions/error-message';
-import { CATEGORY_BY_NODE_TYPE, TITLE_PREFIX_BY_NODE_TYPE, RECOMMENDED_ACTION_BY_SIGNAL, RISK_WORTHY_NODE_TYPES, type RiskEvidenceWithNode, type RiskExecutiveSummary, type RiskRow } from './risk-catalog';
-import { computeProjectRiskIndex, computeRiskIndexTrend, classifyRiskMovement, computeFinalMatrix, buildRiskBriefingContext, buildRiskExplanationContext } from './risk-calculations';
+import { CATEGORY_BY_NODE_TYPE, TITLE_PREFIX_BY_NODE_TYPE, RECOMMENDED_ACTION_BY_SIGNAL, RISK_WORTHY_NODE_TYPES, isOpenRiskStatus, type RiskEvidenceWithNode, type RiskRow } from './risk-catalog';
+import { computeFinalMatrix } from './risk-calculations';
 
 const AUTOMATED_CONTROLLED_STATUSES: RiskStatus[] = ['DETECTED', 'ACTIVE', 'RESOLVED'];
 
@@ -34,8 +29,6 @@ export class RiskService {
     private readonly extraction: RelationshipExtractionService,
     private readonly signals: SignalsService,
     private readonly scoring: ScoringService,
-    private readonly aiClient: AiClientService,
-    private readonly aiUsage: AiUsageService,
   ) {}
 
   /** Full pipeline for one project: rebuild the graph, prune stale nodes, redetect signals, recalculate every risk-worthy node. */
@@ -644,7 +637,7 @@ export class RiskService {
   async getMatrixDiscrepancies(companyId: string, projectId: string) {
     const risks = await this.listRisks(companyId, projectId);
     return risks
-      .filter(r => this.isOpenStatus(r.status))
+      .filter(r => isOpenRiskStatus(r.status))
       .map(r => ({ risk: r, discrepancy: RiskService.detectMatrixDiscrepancy(r) }))
       .filter((x): x is { risk: RiskRow; discrepancy: NonNullable<ReturnType<typeof RiskService.detectMatrixDiscrepancy>> } =>
         x.discrepancy !== null && x.discrepancy.hasDiscrepancy && !x.discrepancy.reviewed);
@@ -662,7 +655,7 @@ export class RiskService {
    */
   async getRiskHeatmap(companyId: string, projectId: string) {
     const risks = await this.listRisks(companyId, projectId);
-    const open = risks.filter(r => this.isOpenStatus(r.status));
+    const open = risks.filter(r => isOpenRiskStatus(r.status));
     const matrixSettings = await this.getRiskMatrixSettings(companyId);
     const thresholds = matrixSettings.thresholds ?? DEFAULT_RISK_MATRIX_THRESHOLDS;
 
@@ -774,151 +767,7 @@ export class RiskService {
     return row;
   }
 
-  // ── Reports tab aggregations (brief sections 19-27, 32-33) ──────────────
-
-  private isOpenStatus(status: RiskStatus): boolean {
-    return status !== 'RESOLVED' && status !== 'CLOSED';
-  }
-
-  /** Executive Risk Summary (section 20) + AI-briefing-grounding data (section 21). */
-  async getExecutiveSummary(companyId: string, projectId: string): Promise<RiskExecutiveSummary> {
-    const risks = await this.listRisks(companyId, projectId);
-    const openRisks = risks.filter(r => this.isOpenStatus(r.status));
-
-    const overallScore = computeProjectRiskIndex(openRisks);
-    const overallLevel = this.scoring.levelForScore(overallScore);
-
-    const sevenDaysAgo = new Date(Date.now() - 7 * 86400000);
-    let overallScoreTrendPct: number | null = null;
-    if (openRisks.length > 0) {
-      const priorScores = await this.db.withTenant(companyId, sql => sql<{ riskId: string; score: number }[]>`
-        SELECT DISTINCT ON (risk_id) risk_id, score FROM risk_snapshots
-        WHERE risk_id = ANY(${openRisks.map(r => r.id)}) AND snapshot_at <= ${sevenDaysAgo.toISOString()}
-        ORDER BY risk_id, snapshot_at DESC`);
-      if (priorScores.length >= Math.ceil(openRisks.length * 0.5)) {
-        const priorAvg = priorScores.reduce((sum, r) => sum + r.score, 0) / priorScores.length;
-        overallScoreTrendPct = priorAvg > 0 ? Math.round(((overallScore - priorAvg) / priorAvg) * 100) : null;
-      }
-    }
-
-    // Open, unreviewed Human-vs-AI discrepancies (Phase 18/21): ties the
-    // Risk Matrix system into the headline Executive Summary for the first
-    // time. Computed inline over the already-fetched openRisks rather than
-    // a second getMatrixDiscrepancies() round trip.
-    const openDiscrepancyCount = openRisks.filter(r => {
-      const d = RiskService.detectMatrixDiscrepancy(r);
-      return d !== null && d.hasDiscrepancy && !d.reviewed;
-    }).length;
-
-    return {
-      overallScore, overallLevel, overallScoreTrendPct,
-      criticalCount: openRisks.filter(r => r.level === 'CRITICAL').length,
-      highCount: openRisks.filter(r => r.level === 'HIGH').length,
-      increasingCount: openRisks.filter(r => r.trend === 'INCREASING').length,
-      overdueCount: openRisks.filter(r => r.dueDate && new Date(r.dueDate).getTime() < Date.now()).length,
-      openDiscrepancyCount,
-      totalOpenRisks: openRisks.length,
-    };
-  }
-
-  async getTopRisks(companyId: string, projectId: string, limit = 10): Promise<RiskRow[]> {
-    const risks = await this.listRisks(companyId, projectId);
-    return risks.filter(r => this.isOpenStatus(r.status)).slice(0, limit);
-  }
-
-  /** Emerging risks (section 23): not yet critical, but trending up. */
-  async getEmergingRisks(companyId: string, projectId: string, limit = 10): Promise<RiskRow[]> {
-    const risks = await this.listRisks(companyId, projectId);
-    return risks
-      .filter(r => this.isOpenStatus(r.status) && r.trend === 'INCREASING' && r.level !== 'CRITICAL')
-      .slice(0, limit);
-  }
-
-  async getRiskByDiscipline(companyId: string, projectId: string) {
-    const rows = await this.db.withTenant(companyId, sql => sql<{ discipline: string | null; c: string; avgScore: string }[]>`
-      SELECT discipline, COUNT(*) AS c, AVG(score) AS avg_score FROM risks
-      WHERE project_id = ${projectId} AND status NOT IN ('RESOLVED','CLOSED')
-      GROUP BY discipline`);
-    return rows.map(r => ({ discipline: r.discipline ?? 'UNSPECIFIED', count: Number(r.c), averageScore: Math.round(Number(r.avgScore)) }));
-  }
-
-  async getRiskByLocation(companyId: string, projectId: string) {
-    const rows = await this.db.withTenant(companyId, sql => sql<{ locationLabel: string | null; c: string; avgScore: string }[]>`
-      SELECT location_label, COUNT(*) AS c, AVG(score) AS avg_score FROM risks
-      WHERE project_id = ${projectId} AND status NOT IN ('RESOLVED','CLOSED') AND location_label IS NOT NULL
-      GROUP BY location_label ORDER BY c DESC`);
-    return rows.map(r => ({ location: r.locationLabel, count: Number(r.c), averageScore: Math.round(Number(r.avgScore)) }));
-  }
-
-  /** Real historical trend from risk_snapshots only; never fabricated (section 25). */
-  /**
-   * The Project Risk Index per day (computeRiskIndexTrend): the same
-   * severity-weighted index the executive summary shows, so the trend ends
-   * on today's live value. Before 24 Dec 2026 this was a plain average of
-   * every snapshot that day, a different measure that also kept showing the
-   * last snapshot after risks were resolved (the Risk page read 0 while its
-   * trend ended on 4). Each risk's latest snapshot from before the window is
-   * read too, so a risk scored before the window still counts inside it.
-   */
-  async getProjectRiskTrend(companyId: string, projectId: string, days: 7 | 14 | 30 | 90) {
-    const now = new Date();
-    const since = new Date(now.getTime() - days * 86400000);
-    const [risks, snapshots] = await Promise.all([
-      this.listRisks(companyId, projectId),
-      this.db.withTenant(companyId, sql => sql<{ riskId: string; score: number; level: RiskLevel; snapshotAt: Date }[]>`
-        (SELECT DISTINCT ON (risk_id) risk_id, score, level, snapshot_at FROM risk_snapshots
-          WHERE project_id = ${projectId} AND snapshot_at < ${since.toISOString()}
-          ORDER BY risk_id, snapshot_at DESC)
-        UNION ALL
-        (SELECT risk_id, score, level, snapshot_at FROM risk_snapshots
-          WHERE project_id = ${projectId} AND snapshot_at >= ${since.toISOString()})`),
-    ]);
-    return computeRiskIndexTrend(snapshots, risks, since, now);
-  }
-
-  /**
-   * Risk movement during a period (brief Phase 3): emerged/worsened/
-   * improved/unresolved, each a plain bucket over data that already
-   * exists; never a new scoring concept. "Emerged" and "resolved/closed"
-   * come straight from firstDetectedAt/resolvedAt/closedAt; "worsened" and
-   * "improved" compare each open risk's CURRENT score against its real
-   * risk_snapshots score as of the window start (the exact same snapshot
-   * lookup and the exact same ±5 "material change" threshold
-   * recalculateForNode() already uses live), not the live `trend` field;
-   * that field reflects the change since this risk's last recalculation
-   * (event-driven, could be hours or months ago), which isn't the same
-   * question as "what changed during this reporting window". A risk with
-   * no snapshot at or before the window start is left out of worsened/
-   * improved/unresolved entirely (never guessed) unless it's new enough to
-   * already be counted as emerged.
-   */
-  async getRiskMovement(companyId: string, projectId: string, days: 7 | 14 | 30 = 7) {
-    const since = new Date(Date.now() - days * 86400000);
-    const risks = await this.listRisks(companyId, projectId);
-
-    // Only risks old enough to have existed before the window are
-    // candidates for a prior-snapshot comparison; anything newer is
-    // already classified as "emerged" inside classifyRiskMovement().
-    const candidates = risks.filter(r => this.isOpenStatus(r.status) && new Date(r.firstDetectedAt) < since);
-    const priorScores = candidates.length > 0
-      ? await this.db.withTenant(companyId, sql => sql<{ riskId: string; score: number }[]>`
-          SELECT DISTINCT ON (risk_id) risk_id, score FROM risk_snapshots
-          WHERE risk_id = ANY(${candidates.map(r => r.id)}) AND snapshot_at <= ${since.toISOString()}
-          ORDER BY risk_id, snapshot_at DESC`)
-      : [];
-    const priorScoreById = new Map(priorScores.map(p => [p.riskId, p.score]));
-
-    return { windowDays: days, ...classifyRiskMovement(risks, since, priorScoreById) };
-  }
-
-  /** Cluster detection (section 33): locations with concentrated open risk. */
-  async getRiskClusters(companyId: string, projectId: string, minCount = 3) {
-    const rows = await this.db.withTenant(companyId, sql => sql<{ locationLabel: string; c: string; avgScore: string }[]>`
-      SELECT location_label, COUNT(*) AS c, AVG(score) AS avg_score FROM risks
-      WHERE project_id = ${projectId} AND status NOT IN ('RESOLVED','CLOSED') AND location_label IS NOT NULL
-      GROUP BY location_label HAVING COUNT(*) >= ${minCount} ORDER BY c DESC`);
-    return rows.map(r => ({ location: r.locationLabel, connectedRiskCount: Number(r.c), averageScore: Math.round(Number(r.avgScore)) }));
-  }
+  // ── Per-risk detail reads: chain, evidence, snapshot history ────────────
 
   async getRiskChain(companyId: string, riskId: string): Promise<RiskChain> {
     const risk = await this.getRisk(companyId, riskId);
@@ -946,218 +795,5 @@ export class RiskService {
   async getRiskHistory(companyId: string, riskId: string) {
     return this.db.withTenant(companyId, sql => sql`
       SELECT * FROM risk_snapshots WHERE risk_id = ${riskId} ORDER BY snapshot_at ASC`);
-  }
-
-  // ── Graph visualization support (brief sections 11, 28-29) ──────────────
-
-  /**
-   * The whole-project (or filtered) graph for the Risk Graph visualization.
-   * Bounded by whatever real data exists for the project; there is no
-   * separate depth/node cap here the way getNeighborhood has one, since
-   * this reads the already-persisted, already-bounded per-project node set
-   * rather than doing a live traversal. Each node is annotated with its
-   * associated risk's score/level/status when one exists, so the frontend
-   * can filter/color by risk level without a second round trip.
-   */
-  async getProjectGraph(companyId: string, projectId: string, filters: { nodeTypes?: RiskNodeType[]; discipline?: string } = {}) {
-    const nodes = await this.graph.getNodesByProject(companyId, projectId, filters.nodeTypes);
-    const filteredNodes = filters.discipline ? nodes.filter(n => n.discipline === filters.discipline) : nodes;
-    const nodeIds = filteredNodes.map(n => n.id);
-    const edges = await this.graph.getEdgesAmongNodes(companyId, projectId, nodeIds);
-    return { nodes: await this.annotateNodesWithRisk(companyId, projectId, filteredNodes), edges };
-  }
-
-  /** Same shape as getProjectGraph, but scoped to one risk's bounded neighborhood instead of the whole project (section 11's "expand/focus" view). */
-  async getGraphNeighborhood(companyId: string, projectId: string, rootNodeId: string, maxDepth?: number) {
-    const { nodes, edges } = await this.graph.getNeighborhood(companyId, rootNodeId, { maxDepth });
-    return { nodes: await this.annotateNodesWithRisk(companyId, projectId, nodes), edges };
-  }
-
-  private async annotateNodesWithRisk(companyId: string, projectId: string, nodes: GraphNodeRow[]) {
-    const nodeIds = nodes.map(n => n.id);
-    const riskRows = nodeIds.length > 0
-      ? await this.db.withTenant(companyId, sql => sql<{ rootNodeId: string; score: number; level: RiskLevel; status: RiskStatus }[]>`
-          SELECT root_node_id, score, level, status FROM risks WHERE project_id = ${projectId} AND root_node_id = ANY(${nodeIds})`)
-      : [];
-    const riskByNode = new Map(riskRows.map(r => [r.rootNodeId, r]));
-    return nodes.map(n => ({ ...n, risk: riskByNode.get(n.id) ?? null }));
-  }
-
-  /** Node click detail (section 29): the node itself, its associated risk if any, and its direct neighbors with relationship context. */
-  async getNodeDetail(companyId: string, nodeId: string, projectId?: string) {
-    const node = await this.graph.getNode(companyId, nodeId);
-    if (!node || (projectId !== undefined && node.projectId !== projectId)) throw new NotFoundException('Node not found.');
-
-    const [outgoing, incoming, risk] = await Promise.all([
-      this.graph.getOutgoingEdges(companyId, nodeId),
-      this.graph.getIncomingEdges(companyId, nodeId),
-      this.getRiskByRootNode(companyId, nodeId),
-    ]);
-
-    const related = await Promise.all([
-      ...outgoing.map(async (e) => ({ node: await this.graph.getNode(companyId, e.toNodeId), relationshipType: e.relationshipType, direction: 'outgoing' as const, source: e.source, confidence: e.confidence })),
-      ...incoming.map(async (e) => ({ node: await this.graph.getNode(companyId, e.fromNodeId), relationshipType: e.relationshipType, direction: 'incoming' as const, source: e.source, confidence: e.confidence })),
-    ]);
-
-    return { node, risk, related: related.filter(r => r.node !== null) };
-  }
-
-  /** Empty-state / data-availability honesty (brief section 44). */
-  async getDataAvailability(companyId: string, projectId: string) {
-    // Every RISK_WORTHY_NODE_TYPES source table, not a subset: a project
-    // can still carry real, undeleted Drawings or Submittals (both
-    // risk-worthy, neither counted here before) that legitimately drive
-    // Executive Summary's open-risk total while this breakdown reported
-    // nothing for them at all -- reported as "shows risks while there is
-    // nothing," when the actual gap was that two whole categories were
-    // invisible here, not that the risk count itself was wrong.
-    const [[rfiCount], [issueCount], [snagCount], [qaCount], [bimCount], [qaqcCount], [drawingCount], [submittalCount]] = await Promise.all([
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM rfis WHERE project_id = ${projectId}`),
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM issues WHERE project_id = ${projectId}`),
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM snag_items WHERE project_id = ${projectId}`),
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM qa_inspections WHERE project_id = ${projectId}`),
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM bim_elements WHERE project_id = ${projectId}`),
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM qaqc_records WHERE project_id = ${projectId} AND record_type = 'ncr'`),
-      // The OLDER 'drawings' table (Floor Plans/BuildLens Captures pin
-      // tool), which is what the risk engine's 'drawing' node type
-      // actually extracts from -- NOT the newer site_drawings register
-      // (relationship-extraction.service.ts's extractDrawings()).
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM drawings WHERE project_id = ${projectId}`),
-      this.db.withTenant(companyId, sql => sql<{ c: string }[]>`SELECT COUNT(*) AS c FROM submittals WHERE project_id = ${projectId}`),
-    ]);
-    return {
-      rfisAvailable: Number(rfiCount.c),
-      issuesAvailable: Number(issueCount.c),
-      snagItemsAvailable: Number(snagCount.c),
-      qaInspectionsAvailable: Number(qaCount.c),
-      qaqcRecordsAvailable: Number(qaqcCount.c),
-      drawingsAvailable: Number(drawingCount.c),
-      submittalsAvailable: Number(submittalCount.c),
-      bimElementRelationships: Number(bimCount.c) > 0 ? 'Available' : 'Not available',
-      programmeData: 'Not connected — no programme/schedule module exists in this system yet.',
-      procurementData: 'Not connected — no procurement/material module exists in this system yet.',
-    };
-  }
-
-  // ── Management report export (brief section 15) ─────────────────────────
-  //
-  // aiBriefing is the exact narrative text the caller already generated (and
-  // the user already read) via generateAiBriefing() above; this method
-  // never calls the AI itself, so the PDF can never show a different
-  // narrative than what's on screen, and never blocks/slows PDF generation
-  // on an LLM round trip. Omitted entirely, not replaced with a
-  // placeholder, when the caller never generated one.
-  async generatePdf(companyId: string, projectId: string, aiBriefing?: string): Promise<{ buffer: Buffer; filename: string }> {
-    const [project, summary, topRisks, allRisks, byDiscipline, clusters, availability] = await Promise.all([
-      this.db.withTenant(companyId, sql => sql<{ name: string; code: string | null }[]>`
-        SELECT name, code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`).then(rows => rows[0]),
-      this.getExecutiveSummary(companyId, projectId),
-      this.getTopRisks(companyId, projectId, 10),
-      this.listRisks(companyId, projectId),
-      this.getRiskByDiscipline(companyId, projectId),
-      this.getRiskClusters(companyId, projectId),
-      this.getDataAvailability(companyId, projectId),
-    ]);
-
-    const toRow = (r: RiskRow): RiskPdfTopRisk => ({
-      title: r.title, category: r.category, discipline: r.discipline ?? undefined,
-      score: r.score, level: r.level, status: r.status, trend: r.trend,
-    });
-
-    const register = allRisks.filter(r => this.isOpenStatus(r.status)).map(toRow);
-
-    const dataAvailabilityNotes = [
-      `RFIs available: ${availability.rfisAvailable}`,
-      `Issues available: ${availability.issuesAvailable}`,
-      `Snag items available: ${availability.snagItemsAvailable}`,
-      `QA inspections available: ${availability.qaInspectionsAvailable}`,
-      `NCRs available: ${availability.qaqcRecordsAvailable}`,
-      `Drawings available: ${availability.drawingsAvailable}`,
-      `Submittals available: ${availability.submittalsAvailable}`,
-      `BIM element relationships: ${availability.bimElementRelationships}`,
-      `Programme data: ${availability.programmeData}`,
-      `Procurement data: ${availability.procurementData}`,
-    ];
-
-    const buffer = await renderRiskPdf({
-      projectName: project?.name ?? '—',
-      projectCode: project?.code ?? undefined,
-      generatedAt: new Date().toLocaleString('en-GB'),
-      overallScore: summary.overallScore,
-      overallLevel: summary.overallLevel,
-      overallScoreTrendPct: summary.overallScoreTrendPct,
-      criticalCount: summary.criticalCount,
-      highCount: summary.highCount,
-      increasingCount: summary.increasingCount,
-      overdueCount: summary.overdueCount,
-      totalOpenRisks: summary.totalOpenRisks,
-      byDiscipline: byDiscipline.map(g => ({ label: g.discipline, count: g.count })),
-      clusters: clusters.map(c => ({ location: c.location, connectedRiskCount: c.connectedRiskCount, averageScore: c.averageScore })),
-      topRisks: topRisks.map(toRow),
-      register,
-      aiBriefing: aiBriefing?.trim() ? aiBriefing.trim() : undefined,
-      dataAvailabilityNotes,
-    });
-
-    const date = new Date().toISOString().slice(0, 10);
-    const filename = `${project?.code ?? 'project'}-risk-report-${date}.pdf`;
-
-    return { buffer, filename };
-  }
-
-  // ── AI reasoning layer (brief sections 13, 21, 39) ──────────────────────
-  //
-  // The AI never computes a score, never decides a recommended action, and
-  // never sees raw project data directly; it only receives a plain-text
-  // context string built here from already-computed, real values (the same
-  // risk/evidence/chain data the deterministic UI already shows) and turns
-  // it into readable prose. If the AI service is unreachable or the LLM
-  // call fails, this degrades to an explicit "unavailable" result rather
-  // than a 500 or a fabricated narrative; the deterministic explanation/
-  // recommendedAction on the Risk itself remain the ground truth either way.
-
-  async generateAiBriefing(companyId: string, projectId: string, user: AiQuotaSubject): Promise<{ narrative: string } | { unavailable: true; reason: string }> {
-    const [summary, topRisks, clusters] = await Promise.all([
-      this.getExecutiveSummary(companyId, projectId),
-      this.getTopRisks(companyId, projectId, 5),
-      this.getRiskClusters(companyId, projectId),
-    ]);
-    if (summary.totalOpenRisks === 0) {
-      return { unavailable: true, reason: 'No open risks to summarize yet.' };
-    }
-    const context = buildRiskBriefingContext(summary, topRisks, clusters);
-    // Each call is a paid LLM request on RealityCapture's shared provider,
-    // so it draws on the same per-role quota as the assistant.
-    if (!(await this.aiUsage.checkAndReserve(user.id, user.companyRole)).allowed) {
-      return { unavailable: true, reason: AI_QUOTA_REACHED };
-    }
-    try {
-      const { narrative } = await this.aiClient.generateRiskBriefing(companyId, projectId, context);
-      return { narrative };
-    } catch (err) {
-      this.logger.warn(`AI briefing generation failed: ${errorMessage(err)}`);
-      await this.aiUsage.release(user.id);
-      return { unavailable: true, reason: aiBriefingUnavailableReason(err) };
-    }
-  }
-
-  async generateAiExplanation(companyId: string, projectId: string, riskId: string, user: AiQuotaSubject): Promise<{ narrative: string } | { unavailable: true; reason: string }> {
-    const [risk, evidence, chain] = await Promise.all([
-      this.getRisk(companyId, riskId),
-      this.getEvidenceWithNodes(companyId, riskId),
-      this.getRiskChain(companyId, riskId),
-    ]);
-    const context = buildRiskExplanationContext(risk, evidence, chain);
-    if (!(await this.aiUsage.checkAndReserve(user.id, user.companyRole)).allowed) {
-      return { unavailable: true, reason: AI_QUOTA_REACHED };
-    }
-    try {
-      const { narrative } = await this.aiClient.explainRisk(companyId, projectId, context);
-      return { narrative };
-    } catch (err) {
-      this.logger.warn(`AI risk explanation failed: ${errorMessage(err)}`);
-      await this.aiUsage.release(user.id);
-      return { unavailable: true, reason: aiBriefingUnavailableReason(err, 'AI explanation') };
-    }
   }
 }

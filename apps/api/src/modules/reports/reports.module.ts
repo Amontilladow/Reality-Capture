@@ -16,7 +16,7 @@ import { BimModule } from '../bim/bim.module';
   // IssuesModule/SnaggingModule/RfisModule/QaqcModule/RiskModule/BimModule
   // imported (not re-implemented) so ReportsService can call the
   // getKpiBreakdown()/getOpenList()-equivalent sibling methods and
-  // RiskService's own getExecutiveSummary() directly on the existing
+  // RiskAnalyticsService's own getExecutiveSummary() directly on the existing
   // services; every module already exports what's needed. RiskModule ->
   // ReportsModule is a one-way edge (RiskModule itself only imports
   // DatabaseModule/AiClientModule), so no circular-dependency risk.
