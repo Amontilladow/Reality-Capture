@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { IssuesService } from './issues.service';
+import { IssueRemindersService } from './issue-reminders.service';
+import { IssueDashboardService } from './issue-dashboard.service';
 import { IssueExportService } from './issue-export.service';
 import { IssueWarningService } from './issue-warning.service';
 import { IssueScheduledRemindersService } from './issue-scheduled-reminders.service';
@@ -20,7 +22,8 @@ import { WebhooksModule } from '../webhooks/webhooks.module';
   // instantiates them (and their @Cron handlers) at boot. Relies on
   // ScheduleModule.forRoot() being registered globally in app.module.ts,
   // same place Bull/Throttler's forRoot() calls live.
-  providers: [IssuesService, IssueExportService, IssueWarningService, IssueScheduledRemindersService],
-  exports: [IssuesService],
+  providers: [IssuesService, IssueRemindersService, IssueDashboardService, IssueExportService, IssueWarningService, IssueScheduledRemindersService],
+  // IssueDashboardService: the Reports page and the AI assistant read the same counts.
+  exports: [IssuesService, IssueDashboardService],
 })
 export class IssuesModule {}

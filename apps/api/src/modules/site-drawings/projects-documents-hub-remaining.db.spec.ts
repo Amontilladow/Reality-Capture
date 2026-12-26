@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { Actor } from '@engineeringos/types';
 import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { SiteDrawingImportProcessor } from './import/site-drawing-import.processor';
 import { ProjectContractorsService } from '../project-contractors/project-contractors.service';
@@ -44,7 +45,7 @@ d('Projects Documents Hub: package import per category, contractor move, attenti
   const processor = new SiteDrawingImportProcessor(db, storage, {} as never, drawings);
   const contractors = new ProjectContractorsService(db);
   const access = { hasAllProjectsAccess: () => true, canAccessProject: async () => true } as never;
-  const qr = new QrLinksService(db, access, storage, drawings);
+  const qr = new QrLinksService(db, access, storage, drawings, new SiteDrawingDownloadsService(db, storage, {} as never));
   const commandCenter = new CommandCenterService(db, { resolveTimeZone: async () => 'Asia/Dubai' } as never);
   const manager: Actor = { id: userId, companyId, companyRole: 'company_admin' as Actor['companyRole'] };
   let mainA: string; let mainB: string; let sub: string;

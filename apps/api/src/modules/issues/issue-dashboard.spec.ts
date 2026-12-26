@@ -1,17 +1,10 @@
-import { IssuesService } from './issues.service';
+import { IssueDashboardService } from './issue-dashboard.service';
 import type { DatabaseService } from '../../database/database.service';
-import type { NotificationsService } from '../notifications/notifications.service';
-import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
-import type { StorageService } from '../storage/storage.service';
-import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
-import { RiskEntitySync } from '../risk/risk-side-effects';
-import { webhooksStub } from '../../test-utils/webhooks-stub';
-import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 // The manager dashboard used to count people and statuses in the browser from
 // one page of the issue list, which held only the latest 100 issues. It is now
 // counted over every issue in the project by one API call.
-describe('IssuesService.getDashboard', () => {
+describe('IssueDashboardService.getDashboard', () => {
   function build(responses: unknown[][]) {
     const calls: string[] = [];
     const query = jest.fn((strings: TemplateStringsArray) => {
@@ -20,16 +13,7 @@ describe('IssuesService.getDashboard', () => {
     });
     const withTenant = jest.fn((_c: string, fn: (s: unknown) => unknown) => fn(query));
     const db = { query, withTenant } as unknown as DatabaseService;
-    const svc = new IssuesService(
-      db,
-      {} as unknown as AiClientService,
-      {} as unknown as NotificationsService,
-      {} as unknown as StorageService,
-      RiskEntitySync.disabled,
-      webhooksStub(),
-      new ProjectAuthorizationService(db),
-      projectAccessFromMembers(db),
-    );
+    const svc = new IssueDashboardService(db);
     return { svc, calls };
   }
 

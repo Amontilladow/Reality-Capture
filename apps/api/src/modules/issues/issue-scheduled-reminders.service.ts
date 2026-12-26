@@ -6,7 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 // Fires issue_reminders rows (migration 048) whose scheduled_for has
 // passed and that haven't been sent yet; the counterpart to
-// IssuesService.scheduleReminder(). Same 5-minute cadence as
+// IssueRemindersService.scheduleReminder(). Same 5-minute cadence as
 // IssueWarningService's auto-warning cron.
 //
 // The due-reminder scan spans every company, so it runs under

@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import type { Actor, DocumentCategory } from '@engineeringos/types';
 import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { ProjectContractorsService } from '../project-contractors/project-contractors.service';
 import { QrLinksService } from '../qr-links/qr-links.service';
 
@@ -51,9 +52,10 @@ d('Projects Documents Hub: share links, QR codes and stamps for every category (
     deleteIfExists: async () => undefined, generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
   const drawings = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
   const contractors = new ProjectContractorsService(db);
   const access = { hasAllProjectsAccess: () => true, canAccessProject: async () => true } as never;
-  const qr = new QrLinksService(db, access, storage, drawings);
+  const qr = new QrLinksService(db, access, storage, drawings, downloads);
   const manager: Actor = { id: userId, companyId, companyRole: 'company_admin' as Actor['companyRole'] };
   let main: string; let sub: string;
 
@@ -139,12 +141,12 @@ d('Projects Documents Hub: share links, QR codes and stamps for every category (
     const revs = await sql<{ id: string; revisionNumber: string }[]>`SELECT id, revision_number FROM site_drawing_revisions WHERE drawing_id = ${doc.id}`;
     const revA = revs.find((r) => r.revisionNumber === 'A')!;
     await drawings.setWorkflowStatus(companyId, projectId, doc.id, current.currentRevision!.id, 'APPROVED', userId);
-    const download = await drawings.getAuthorizedDownloadUrl(companyId, projectId, userId, current.currentRevision!.id, 'download');
+    const download = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, current.currentRevision!.id, 'download');
     expect(download.url).toContain(isDrawing ? '-pending.pdf' : '-code-a-approved-');
     const downloaded = await pageTexts(objects.get(download.url.replace('https://signed.test/', ''))!);
     expect(downloaded.includes('NOT RELEASED FOR CONSTRUCTION')).toBe(isDrawing);
 
-    const superseded = await drawings.getAuthorizedDownloadUrl(companyId, projectId, userId, revA.id, 'view');
+    const superseded = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, revA.id, 'view');
     expect(superseded.watermarked).toBe(true);
     const watermark = await pageTexts(objects.get(superseded.url.replace('https://signed.test/', ''))!);
     expect(watermark).toContain(isDrawing ? 'NOT FOR CONSTRUCTION' : 'NOT FOR USE');
