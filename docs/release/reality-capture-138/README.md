@@ -58,7 +58,8 @@ Git Bash on Windows.
 
 ## 3. Deployment sequence
 
-**Deploy the API first and the website second.** Render deploys each service separately.
+**Deploy in this order: API, then IFC service, then website.** Render deploys each service separately. The IFC
+service needs no new column, so it may briefly run the old code against the new API and schema.
 
 - Old website on the new API works. It sends no capture `origin`, so the API recognises form and record page
   photos when they are linked. This also covers browser tabs left open across the release.
@@ -66,17 +67,19 @@ Git Bash on Windows.
   uploads, and BIM + Reality does not load. The same happens if the migration fails but the website deploys.
 
 1. CI green; export downloaded; rehearsal passed; time and live commit written down; "before" snapshot saved.
-2. Render > `engineeringos-web` > Settings: set **Auto-Deploy to Off**. Check that it shows Off before the next
-   step, and leave it Off until step 5 has passed. (`render.yaml` sets no auto-deploy value; if you sync the
-   Blueprint in between, check it again.)
+2. Render > `engineeringos-web` > Settings **and** `engineeringos-ifc-service` > Settings: set **Auto-Deploy to
+   Off** on both. Check that both show Off before the next step, and leave them Off until their manual deploys.
+   (`render.yaml` sets no auto-deploy value; if you sync the Blueprint in between, check them again.)
 3. Merge the pull request (quiet hour, nothing else queued on `main`).
 4. `engineeringos-api` pre-deploy log shows `RUN   138_reality_capture.sql`, `OK    138_reality_capture.sql` and
    `1 migration(s) applied successfully.` No other file shows `RUN`. **If it fails, stop:** the old API and old
    website keep serving and the database is unchanged.
 5. Wait until the API deploy is Live and `/api/v1/health/ready` returns `"status":"ok"`.
-6. `engineeringos-web` > Manual Deploy > Deploy latest commit. Wait until Live.
-7. Set Auto-Deploy back to **On**. Check `engineeringos-ifc-service` and `engineeringos-ai-service` are Live.
-8. The GitHub "Post-deploy health check" may fail because the website deployed late: re-run it.
+6. `engineeringos-ifc-service` > Manual Deploy > Deploy latest commit. Wait until Live; its log shows no start-up
+   error.
+7. `engineeringos-web` > Manual Deploy > Deploy latest commit. Wait until Live.
+8. Set Auto-Deploy back to **On** on both. Check `engineeringos-ai-service` is Live.
+9. The GitHub "Post-deploy health check" may fail because the website deployed late: re-run it.
 
 Expected impact: no planned downtime; the previous API serves until the new one is healthy. The migration
 locks `captures`, `drawings`, `bim_models`, `locations`, `issue_captures`, `qaqc_captures` and `capture_points`,
@@ -90,7 +93,7 @@ queries already running on tables it has locked wait until it gives up.
 
 - **How it looks:** the pre-deploy step fails and the log shows `Migration failed:` with
   `canceling statement due to lock timeout` (code `55P03`). The deploy stops, the old API keeps serving and the
-  database is unchanged. The website is not touched because its Auto-Deploy is Off.
+  database is unchanged. The website and IFC service are not touched because their Auto-Deploy is Off.
 - **Find the blocker** (read-only), in the API shell:
 
       cd /app/apps/api && node -e 'const p=require("postgres");const s=(p.default||p)({host:process.env.DB_HOST,port:+process.env.DB_PORT||5432,database:process.env.DB_NAME,username:process.env.DB_MIGRATOR_USER||process.env.DB_USER,password:process.env.DB_MIGRATOR_PASSWORD||process.env.DB_PASSWORD,ssl:require("./dist/database/pg-ssl.js").buildPgSsl({ssl:process.env.DB_SSL,mode:process.env.DB_SSL_MODE,caCert:process.env.DB_CA_CERT})});s`SELECT pid,usename,state,now()-xact_start AS open_for FROM pg_stat_activity WHERE datname=current_database() AND xact_start < now()-interval \x275 seconds\x27 ORDER BY xact_start`.then(r=>console.log(r)).finally(()=>s.end())'
@@ -138,11 +141,12 @@ to `'site'` reverses it. Categories C, D, E and G are left as they are.
 Rollback is not automatic. A failed migration needs none. The levels below are for problems found after a
 successful release.
 
-**Level 1: previous code, keep the new schema (preferred).** In Render, redeploy the commit written down in
-step 1 on `engineeringos-web` first and then `engineeringos-api` (the reverse of release), and the two other
-services if they misbehave. Turn auto-deploy off until `main` is reverted. Then revert the merge on GitHub. The schema change is additive
-and the old migration runner ignores it. Tested locally: the previous API reads data and uploads captures
-against the new schema. Under the old code, evidence photos appear in the capture list again.
+**Level 1: previous code, keep the new schema (preferred).** In Render, set Auto-Deploy Off on the website and
+IFC service, then redeploy the commit written down in step 1 in this order: `engineeringos-web`,
+`engineeringos-ifc-service`, `engineeringos-api` (the reverse of release). Keep the schema. Then revert the merge
+on GitHub. The schema change is additive and the old migration runner ignores it. Tested locally: the previous
+API reads data and uploads captures against the new schema. Under the old code, evidence photos appear in the
+capture list again, and raw import messages stored by older versions are shown again.
 
 **Level 2: also remove the schema (only with the owner's approval).** Only after level 1. This discards any
 floor-plan registrations, model building/level settings, camera-map choices and capture origins made since

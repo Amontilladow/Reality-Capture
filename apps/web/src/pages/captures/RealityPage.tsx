@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 import { BimViewer, type BimMarker, type BimViewerHandle, type PickedPoint } from '../../components/bim-viewer/BimViewer';
 import { ThreeJsViewer } from '../../components/viewer/ThreeJsViewer';
+import { residuals, unresolved } from '../../lib/registrationAids';
 import { RegistrationPanel, type DraftPoint } from '../../components/reality/RegistrationPanel';
 import type { FloorLevel } from '../../lib/floorDatum';
 import { SelectField } from '../../components/ui/Field';
@@ -44,7 +45,7 @@ export default function RealityPage() {
 
   const project = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId), enabled: Boolean(projectId) });
   const models = useQuery({ queryKey: ['bim-models', projectId], queryFn: () => listBimModels(projectId), enabled: Boolean(projectId) });
-  const ready = useMemo(() => (models.data ?? []).filter((m) => m.status === 'ready'), [models.data]);
+  const ready = useMemo(() => (models.data ?? []).filter((m) => m.status === 'ready' && m.viewable !== false), [models.data]);
   const modelId = ready.find((m) => m.id === params.get('model'))?.id ?? ready[0]?.id ?? '';
 
   const viewerData = useQuery({ queryKey: ['bim-viewer-data', projectId, modelId], queryFn: () => getModelViewerData(projectId, modelId), enabled: Boolean(modelId), staleTime: 30 * 60_000 });
@@ -140,6 +141,7 @@ export default function RealityPage() {
   const [draft, setDraft] = useState<DraftPoint[]>([]);
   const [range, setRange] = useState<{ min: number; max: number } | null>(null);
   const [floors, setFloors] = useState<FloorLevel[]>([]);
+  const [footprint, setFootprint] = useState<number | null>(null);
   const [snap, setSnap] = useState(true);
 
   const groupsPresent = useMemo(() => GROUPS.filter((g) => (elements.data ?? []).some((e) => e.ifcType && disciplineOf(e.ifcType) === g)), [elements.data]);
@@ -149,7 +151,7 @@ export default function RealityPage() {
     void bim.current?.setHiddenGuids([...hidden, ...hiddenElements]);
   }, [modelReady, elements.data, hiddenGroups, hiddenElements, isolated]);
   useEffect(() => { if (modelReady) bim.current?.setSectionHeight(section); }, [modelReady, section]);
-  useEffect(() => { setGuid(null); setHiddenElements([]); setIsolated(null); setSection(null); setMeasure([]); setDraft([]); setRange(null); setFloors([]); }, [modelId]);
+  useEffect(() => { setGuid(null); setHiddenElements([]); setIsolated(null); setSection(null); setMeasure([]); setDraft([]); setRange(null); setFloors([]); setFootprint(null); }, [modelId]);
 
   const element = useQuery({ queryKey: ['bim-element', projectId, modelId, guid], queryFn: () => getElementByGuid(projectId, modelId, guid!), enabled: Boolean(guid && modelId), retry: false });
   const [near, setNear] = useState<{ guid: string; id: string; distanceM: number } | 'none' | null>(null);
@@ -167,7 +169,10 @@ export default function RealityPage() {
 
   const onPick = (point: PickedPoint) => {
     if (registering) {
-      setDraft((d) => (d.length && !d[d.length - 1].model ? [...d.slice(0, -1), { ...d[d.length - 1], model: point }] : d));
+      setDraft((d) => {
+        const at = d.findIndex(unresolved);
+        return at < 0 ? d : d.map((p, i) => (i === at ? { ...p, model: point } : p));
+      });
     } else if (measuring) {
       setMeasure((m) => (m.length >= 2 ? [point] : [...m, point]));
     }
@@ -262,7 +267,9 @@ export default function RealityPage() {
             <p role="status" data-testid="sync-state" className={`${sync.tone} font-medium`}>{sync.text}</p>
             {registration && (
               <span className="text-ink-500">
-                Plan fit error {registration.points.length > 2 ? `±${registration.rmsErrorM.toFixed(2)} m` : 'unchecked (2 points)'}
+                {registration.points.length > 2
+                  ? `Largest point error ${Math.max(...residuals(registration, registration.points)).toFixed(2)} m (fit only, not checked on site)`
+                  : 'Registration unchecked (2 points)'}
               </span>
             )}
             <span className="ml-auto flex flex-wrap gap-2">
@@ -301,6 +308,7 @@ export default function RealityPage() {
                     onModelReady={() => {
                       setModelReady(true);
                       setRange(bim.current?.getHeightRange() ?? null);
+                      setFootprint(bim.current?.getFootprint?.() ?? null);
                       void bim.current?.getStoreyFloors?.().then(setFloors).catch(() => setFloors([]));
                     }}
                     showEdges
@@ -315,7 +323,7 @@ export default function RealityPage() {
 
             <section aria-label={registering ? 'Floor plan registration' : 'Site reality'} className="panel overflow-hidden flex flex-col h-[52vh] lg:h-[calc(100dvh-21rem)] lg:min-h-[28rem]">
               {registering ? (
-                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} snap={snap} onSnapChange={setSnap} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
+                <RegistrationPanel projectId={projectId} modelId={modelId} registrations={registrations} points={draft} floors={floors} footprintM={footprint} snap={snap} onSnapChange={setSnap} onPointsChange={setDraft} onClose={() => setRegistering(false)} />
               ) : !capture || !captureUrl ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-ink-500">
                   {stationCaptures.isLoading && stationId ? 'Loading captures…' : stationCaptures.isError ? (

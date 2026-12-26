@@ -30,7 +30,7 @@ function ConfirmDialog({ id, request, onSettle }: { id: number; request: Paramet
   const bodyId = useId();
   const d = describe(request);
   const danger = d.tone === 'danger';
-  useDialog(true, () => onSettle(id, false), panelRef, danger && !request.alert ? cancelRef : okRef);
+  useDialog(true, () => onSettle(id, false), panelRef, (danger || request.focusCancel) && !request.alert ? cancelRef : okRef);
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6">

@@ -11,6 +11,7 @@ export * from './capture.types';
 export * from './registration';
 export * from './bim.types';
 export * from './ifc-processing.types';
+export * from './ifc-messages';
 export * from './issue.types';
 export * from './rfi.types';
 export * from './submittal.types';

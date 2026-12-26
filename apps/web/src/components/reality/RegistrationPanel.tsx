@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fitPlanToModel, type RegistrationPoint } from '@engineeringos/types';
 import { DrawingViewer } from '../drawing/DrawingViewer';
@@ -9,7 +9,7 @@ import { confirmDialog } from '../../store/confirm.store';
 import { Input, SelectField } from '../ui/Field';
 import type { Vec3 } from '../../lib/reality';
 import { floorForBases, median, type FloorLevel } from '../../lib/floorDatum';
-import { registrationWarnings, residuals } from '../../lib/registrationAids';
+import { assessRegistration, residuals, unresolved } from '../../lib/registrationAids';
 
 export interface DraftPoint { planX: number; planY: number; model?: Vec3 & { baseY?: number; snapped?: boolean | 'crowded' } }
 
@@ -17,12 +17,14 @@ export interface DraftPoint { planX: number; planY: number; model?: Vec3 & { bas
  * Registers one floor-plan page to the model: click a point on the plan, then the same point on the model
  * floor, at least twice. The points live in the page so the model panel can feed them.
  */
-export function RegistrationPanel({ projectId, modelId, registrations, points, floors, onPointsChange, snap, onSnapChange, onClose }: {
+export function RegistrationPanel({ projectId, modelId, registrations, points, floors, footprintM, onPointsChange, snap, onSnapChange, onClose }: {
   projectId: string;
   modelId: string;
   registrations: PlanRegistration[];
   points: DraftPoint[];
   floors: FloorLevel[];
+  /** Diagonal of the building's footprint, to judge how well the points are spread. */
+  footprintM?: number | null;
   onPointsChange: (points: DraftPoint[]) => void;
   snap: boolean;
   onSnapChange: (snap: boolean) => void;
@@ -41,7 +43,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
   const drawing = useQuery({ queryKey: ['drawing', projectId, drawingId], queryFn: () => getDrawing(projectId, drawingId), enabled: Boolean(drawingId) });
   const existing = registrations.find((r) => r.drawingId === drawingId && r.pageNumber === page);
 
-  const complete = points.filter((p): p is RegistrationPoint => Boolean(p.model));
+  const complete = points.filter((p): p is RegistrationPoint => !unresolved(p));
   const preview = useMemo(() => {
     if (complete.length < 2 || !aspect) return null;
     try { return { fit: fitPlanToModel(complete, aspect), error: null }; } catch (e) { return { fit: null, error: (e as Error).message }; }
@@ -50,9 +52,11 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
   const bases = points.flatMap((p) => (p.model?.baseY !== undefined ? [p.model.baseY] : []));
   const floor = floors.find((f) => f.id === floorId) ?? floorForBases(floors, bases);
   const floorY = floor?.y ?? (bases.length ? median(bases) : undefined);
-  const warnings = preview?.fit ? registrationWarnings(preview.fit, complete) : [];
-  const off = preview?.fit ? residuals(preview.fit, complete) : [];
-  const awaitingModel = points.length > 0 && !points[points.length - 1].model;
+  const quality = preview?.fit ? assessRegistration(preview.fit, complete, footprintM ?? undefined) : null;
+  const pending = points.findIndex(unresolved);
+  const awaitingModel = pending >= 0;
+  const crowded = points[pending]?.model?.snapped === 'crowded';
+  const savedMax = existing ? Math.max(...residuals(existing, existing.points)) : 0;
 
   const done = () => { queryClient.invalidateQueries({ queryKey: ['reality-alignment', projectId] }); onPointsChange([]); };
   const save = useMutation({
@@ -61,6 +65,24 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
     }),
     onSuccess: () => { done(); onClose(); },
   });
+  // A pending "Save anyway?" belongs to exactly these inputs; any change, or closing the panel, cancels it.
+  const asking = useRef<AbortController | null>(null);
+  useEffect(() => () => { asking.current?.abort(); asking.current = null; }, [points, drawingId, page, modelId, height, floorId, footprintM]);
+  async function requestSave() {
+    if (!quality?.warnings.length) { save.mutate(); return; }
+    if (asking.current) return;
+    const question = new AbortController();
+    asking.current = question;
+    const ok = await confirmDialog({
+      title: 'Save a registration that has not passed its checks?',
+      message: quality.warnings.join(' '),
+      confirmLabel: 'Save anyway',
+      focusCancel: true,
+      signal: question.signal,
+    });
+    if (asking.current === question) asking.current = null;
+    if (ok && !question.signal.aborted) save.mutate();
+  }
   const remove = useMutation({ mutationFn: () => deleteRegistration(projectId, existing!.id), onSuccess: done });
 
   const pins = points.map((p, i) => ({
@@ -93,12 +115,13 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
       {drawings.isSuccess && drawings.data.length === 0 && <p className="text-xs text-warn">This project has no floor plans yet. Upload one under Captures, Camera map.</p>}
       {existing && (
         <p className="text-xs text-ink-300">
-          This page is already registered (fit error {existing.rmsErrorM.toFixed(2)} m). New points replace it.{' '}
+          This page is already registered (largest point error {savedMax.toFixed(2)} m, RMS {existing.rmsErrorM.toFixed(2)} m; not checked independently). New points replace it.{' '}
           <button className="text-danger underline" onClick={async () => { if (await confirmDialog('Remove this registration? Camera positions from this plan will no longer link to the model.')) remove.mutate(); }}>Remove</button>
         </p>
       )}
       <p role="status" className="text-xs text-blueprint">
-        {!drawingId ? '' : awaitingModel ? `Point ${points.length}: now click the same place on the model.` : `Click point ${points.length + 1} on the plan.`}
+        {!drawingId ? '' : crowded ? `Point ${pending + 1} is not resolved: zoom the model and click that corner again, or switch snapping off to place it by hand.`
+          : awaitingModel ? `Point ${pending + 1}: now click the same place on the model.` : `Click point ${points.length + 1} on the plan.`}
       </p>
       {drawing.data?.downloadUrl && (
         <>
@@ -135,36 +158,38 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
       )}
       {points.length > 0 && (
         <ul className="text-xs space-y-2">
-          {points.map((p, i) => (
-            <li key={i} className="flex items-center gap-2">
-              <span className="tabular-nums">{i + 1}.</span>
-              <span className="text-ink-500">
-                {p.model ? `model ${p.model.x.toFixed(2)}, ${p.model.z.toFixed(2)} m` : 'waiting for the model point'}
-                {p.model?.snapped === true && ' · on a model corner'}
-                {p.model?.snapped === false && ' · free point, not on a corner'}
-                {p.model?.snapped === 'crowded' && ' · corners too close to tell apart: zoom the model and pick again'}
-                {off[i] !== undefined && complete.length > 2 && ` · ${off[i].toFixed(2)} m out`}
-              </span>
-              <button className="text-danger ml-auto" onClick={() => onPointsChange(points.filter((_, j) => j !== i))}>Remove</button>
-            </li>
-          ))}
+          {points.map((p, i) => {
+            const at = unresolved(p) ? -1 : complete.indexOf(p as RegistrationPoint);
+            const residual = quality && at >= 0 ? quality.residuals[at] : null;
+            return (
+              <li key={i} className="flex items-center gap-2">
+                <span className="tabular-nums">{i + 1}.</span>
+                <span className="text-ink-500">
+                  {p.model ? `model ${p.model.x.toFixed(2)}, ${p.model.z.toFixed(2)} m` : 'waiting for the model point'}
+                  {p.model?.snapped === true && ' · on a model corner'}
+                  {p.model?.snapped === false && ' · free point, not on a corner'}
+                  {p.model?.snapped === 'crowded' && <span className="text-warn"> · corners too close to tell apart</span>}
+                  {residual !== null && ` · ${residual.toFixed(2)} m out`}
+                </span>
+                <button className="text-danger ml-auto" onClick={() => onPointsChange(points.filter((_, j) => j !== i))}>Remove</button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {preview?.error && <p className="field-error">{preview.error}</p>}
-      {preview?.fit && (
-        <p className="text-xs text-ink-300">
-          {complete.length === 2
-            ? 'Two points fit exactly, so the accuracy cannot be checked. Add a third point to verify.'
-            : `Fit error ${preview.fit.rmsErrorM.toFixed(2)} m across ${complete.length} points.`}
-        </p>
+      {quality && preview?.fit && (
+        <div className="space-y-2 text-xs">
+          <p className={quality.warnings.length ? 'text-warn' : 'text-ink-100'}>
+            <span className="text-sm font-semibold">Largest point error {quality.maxM.toFixed(2)} m</span>
+            {` · RMS ${preview.fit.rmsErrorM.toFixed(2)} m · ${complete.length} points`}
+          </p>
+          <p className="text-ink-500">This measures how well the points agree with each other, not where the building really is. A shift or scale error common to all points does not show here: check a place you did not use.</p>
+        </div>
       )}
-      {warnings.map((w) => <p key={w} role="alert" className="text-xs text-warn">{w}</p>)}
+      {quality?.warnings.map((w) => <p key={w} role="alert" className="text-xs text-warn">{w}</p>)}
       {(save.isError || remove.isError) && <p className="field-error">{apiErrorMessage(save.error ?? remove.error)}</p>}
-      <button className="btn-primary" disabled={!preview?.fit || save.isPending}
-        onClick={async () => {
-          if (warnings.length && !(await confirmDialog(`${warnings.join(' ')} Save this registration anyway?`))) return;
-          save.mutate();
-        }}>
+      <button className="btn-primary" disabled={!preview?.fit || points.some((p) => p.model?.snapped === 'crowded') || save.isPending} onClick={() => void requestSave()}>
         {save.isPending ? 'Saving…' : 'Save registration'}
       </button>
     </div>

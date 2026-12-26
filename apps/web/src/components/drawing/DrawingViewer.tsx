@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useLayoutEffect, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Pin } from '../../lib/api/drawings.api';
@@ -44,6 +44,10 @@ export function DrawingViewer({
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What is wanted on screen, and what is actually drawn there. Clicks count only when the two match.
+  const wanted = `${fileUrl.split('?')[0]}|${isPdf}|${page}|${zoom}`;
+  const drawn = useRef<string | null>(null);
+  const documentKey = useRef('');
 
   // fileUrl is a presigned URL: its signature and expiry change on every
   // query refetch even when the underlying file hasn't. Re-running this
@@ -79,6 +83,7 @@ export function DrawingViewer({
         return;
       }
       loaded = doc;
+      documentKey.current = stableUrlKey;
       setPdfDoc(doc);
       onNumPages?.(doc.numPages);
     }).catch(() => {
@@ -90,6 +95,9 @@ export function DrawingViewer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stableUrlKey, isPdf]);
+
+  // Runs before the browser can deliver another click, so nothing is measured against the previous drawing.
+  useLayoutEffect(() => { drawn.current = null; }, [wanted, pdfDoc]);
 
   useEffect(() => {
     let cancelled = false;
@@ -187,6 +195,7 @@ export function DrawingViewer({
             throw new Error('RENDER_TIMEOUT');
           }
           setSize({ width: viewport.width, height: viewport.height });
+          if (documentKey.current === stableUrlKey) drawn.current = wanted;
           onPageSizeRef.current?.(viewport.width, viewport.height);
         } else {
           const img = new Image();
@@ -203,6 +212,7 @@ export function DrawingViewer({
             const ctx = canvas.getContext('2d');
             ctx?.drawImage(img, 0, 0, w, h);
             setSize({ width: w, height: h });
+            drawn.current = wanted;
             onPageSizeRef.current?.(w, h);
           };
           img.onerror = () => setError('Could not load drawing image.');
@@ -247,10 +257,12 @@ export function DrawingViewer({
   }, [stableUrlKey, isPdf, page, pdfDoc, zoom]);
 
   function handleClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (!placingMode || !onPlacePin || !size) return;
-    const rect = e.currentTarget.getBoundingClientRect();
+    if (!placingMode || !onPlacePin || !size || drawn.current !== wanted) return;
+    // The canvas is what the user sees; the wrapper can lag behind it by a frame.
+    const rect = canvasRef.current!.getBoundingClientRect();
     const xNorm = (e.clientX - rect.left) / rect.width;
     const yNorm = (e.clientY - rect.top) / rect.height;
+    if (!(xNorm >= 0 && xNorm <= 1 && yNorm >= 0 && yNorm <= 1)) return;
     onPlacePin(xNorm, yNorm);
   }
 

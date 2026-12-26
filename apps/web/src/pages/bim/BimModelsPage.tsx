@@ -18,7 +18,6 @@ import { getHierarchy } from '../../lib/api/projects.api';
 import { setModelContext } from '../../lib/api/reality.api';
 import { projectKeys } from '../../lib/query-keys';
 import { REALITY_EYEBROW } from '../../lib/reality';
-import { readableWarning } from '../../lib/importWarnings';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',
@@ -33,6 +32,13 @@ const STATUS_COLOR: Record<BimModel['status'], string> = {
   ready: 'bg-ok/10 text-ok',
   failed: 'bg-danger/10 text-danger',
 };
+
+// Imported, but with no 3D view to open.
+const isBlocked = (m: { status: string; viewable?: boolean }) => m.status === 'ready' && m.viewable === false;
+const blockingWarning = (warnings?: string[] | null) => warnings?.find((w) => w.includes('cannot be opened in the viewer'));
+// The warning already shown openly is not repeated in the list.
+const otherWarnings = (m: { status: string; viewable?: boolean; warnings?: string[] | null }) =>
+  (m.warnings ?? []).filter((w) => !(isBlocked(m) && w === blockingWarning(m.warnings)));
 
 export default function BimModelsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -163,8 +169,8 @@ export default function BimModelsPage() {
                 <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium break-all">{model.name}</span>
-                  <span className={`rounded px-2 py-0 text-xs ${STATUS_COLOR[model.status]}`}>
-                    {STATUS_LABEL[model.status]}
+                  <span className={`rounded px-2 py-0 text-xs ${isBlocked(model) ? 'bg-danger/15 text-danger' : STATUS_COLOR[model.status]}`}>
+                    {isBlocked(model) ? 'Not viewable' : STATUS_LABEL[model.status]}
                   </span>
                   {(model.version ?? 1) > 1 && (
                     <span className="rounded bg-base-800 px-2 py-0 text-xs text-ink-300">
@@ -207,15 +213,21 @@ export default function BimModelsPage() {
                 {model.status === 'ready' && (
                   <p className="mt-2 text-xs text-ink-500">{model.elementCount} elements</p>
                 )}
-                {model.status === 'ready' && Boolean(model.warnings?.length) && (
+                {isBlocked(model) && (
+                  <p role="alert" className="mt-2 break-words text-xs text-danger">
+                    <span className="font-semibold">No 3D view. </span>
+                    {blockingWarning(model.warnings) ?? 'This model cannot be opened in the viewer. Delete it and upload it again.'}
+                  </p>
+                )}
+                {model.status === 'ready' && otherWarnings(model).length > 0 && (
                   <details className="mt-2 text-xs">
                     <summary className="cursor-pointer text-warn">
                       {model.elementsSkipped
                         ? `Partially imported: ${model.elementsSkipped} element${model.elementsSkipped === 1 ? '' : 's'} missing`
-                        : `Imported with ${model.warnings!.length} warning${model.warnings!.length === 1 ? '' : 's'}`}
+                        : `Imported with ${otherWarnings(model).length} warning${otherWarnings(model).length === 1 ? '' : 's'}`}
                     </summary>
                     <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-ink-300">
-                      {model.warnings!.map((w, i) => <li key={i} className="break-words">{readableWarning(w)}</li>)}
+                      {otherWarnings(model).map((w, i) => <li key={i} className="break-words">{w}</li>)}
                     </ul>
                   </details>
                 )}
@@ -236,12 +248,15 @@ export default function BimModelsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {model.status === 'ready' && (
+                {isBlocked(model) && (
+                  <button className="btn-secondary" disabled title="No 3D view was built for this model">Open viewer</button>
+                )}
+                {model.status === 'ready' && !isBlocked(model) && (
                   <Link to={`/projects/${projectId}/reality?model=${model.id}`} className="btn-secondary">
                     Compare with site
                   </Link>
                 )}
-                {model.status === 'ready' && (
+                {model.status === 'ready' && !isBlocked(model) && (
                   <Link to={`/projects/${projectId}/bim/${model.id}`} className="btn-secondary">
                     Open viewer
                   </Link>

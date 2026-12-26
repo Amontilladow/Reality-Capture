@@ -5,7 +5,8 @@ import * as OBC from '@thatopen/components';
 // (OBC.FragmentsManager.getWorker() downloads this same file from unpkg.com).
 import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
 import { median, storeyElements, type FloorLevel } from '../../lib/floorDatum';
-import { ModelEdges, edgesOf, floorGrid } from '../../lib/modelEdges';
+import { ModelEdges, floorGrid } from '../../lib/modelEdges';
+import { snapCandidates } from '../../lib/snapCandidates';
 import { snapToCorner } from '../../lib/registrationAids';
 
 function viewerErrorMessage(err: unknown): string {
@@ -55,6 +56,8 @@ export interface BimViewerHandle {
   getElementCenter: (guid: string) => Promise<CameraVector | null>;
   // Cuts away everything above this model height; null removes the cut.
   setSectionHeight: (y: number | null) => void;
+  // Diagonal of the building's footprint in metres; null until loaded.
+  getFootprint: () => number | null;
   // Lowest and highest model height, for the section slider; null until loaded.
   getHeightRange: () => { min: number; max: number } | null;
   // Floor height of each storey, from the undersides of its walls; empty if the model has no storeys.
@@ -216,6 +219,12 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
     getHeightRange: () => {
       const box = fragmentsRef.current?.list.get(modelIdRef.current)?.box;
       return box && !box.isEmpty() ? { min: box.min.y, max: box.max.y } : null;
+    },
+    getFootprint: () => {
+      const box = fragmentsRef.current?.list.get(modelIdRef.current)?.box;
+      if (!box || box.isEmpty()) return null;
+      const size = box.getSize(new THREE.Vector3());
+      return Math.hypot(size.x, size.z);
     },
     getStoreyFloors: async () => {
       const model = fragmentsRef.current?.list.get(modelIdRef.current);
@@ -389,8 +398,10 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       return null;
     }
 
+    let latestClick = 0;
     async function handlePointerClick(event: PointerEvent) {
       if (disposed) return;
+      const click = ++latestClick;
       const result = await raycastWithTolerance(event.clientX, event.clientY);
 
       await clearHighlight();
@@ -405,21 +416,27 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         const box = await hitModel?.getMergedBox?.([result.localId]);
         if (box && !box.isEmpty()) picked.baseY = box.min.y;
         if (live.current.snapCorners && hitModel) {
-          // The element's own geometry, so this works with or without outlines.
-          const [meshes] = await hitModel.getItemsGeometry([result.localId]);
-          const rect = world.renderer!.three.domElement.getBoundingClientRect();
-          const corner = snapToCorner(
-            edgesOf((meshes ?? []) as Parameters<typeof edgesOf>[0]),
-            picked,
-            { x: event.clientX - rect.left, y: event.clientY - rect.top },
-            (point) => {
+          try {
+            const rect = world.renderer!.three.domElement.getBoundingClientRect();
+            const cursor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+            const toScreen = (point: THREE.Vector3) => {
               const s = point.clone().project(world.camera.three);
               return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height };
-            },
-          );
-          if (corner && corner !== 'crowded') Object.assign(picked, corner);
-          picked.snapped = corner === 'crowded' ? 'crowded' : Boolean(corner);
+            };
+            const vertices = await snapCandidates(
+              hitModel, hiddenRef.current[result.fragments.modelId] ?? new Set<number>(),
+              world.renderer!.three.clippingPlanes ?? [], picked.y, cursor, toScreen,
+            );
+            const corner = vertices ? snapToCorner(vertices, picked, cursor, toScreen) : 'crowded';
+            if (corner && corner !== 'crowded') Object.assign(picked, corner);
+            picked.snapped = corner === 'crowded' ? 'crowded' : Boolean(corner);
+          } catch (err) {
+            console.warn('Corner snapping unavailable', err);
+            picked.snapped = false;
+          }
         }
+        // A later click must not be overtaken by an earlier, slower one.
+        if (disposed || click !== latestClick) return;
         live.current.onPick(picked);
       }
 
