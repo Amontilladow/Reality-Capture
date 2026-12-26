@@ -218,7 +218,7 @@ export default function App() {
             <Route path="/projects/contact" element={<ContactSupportPage />} />
             <Route path="/projects/share" element={<SharePage embedded />} />
             <Route path="/projects/converter" element={<ConverterPage />} />
-            <Route path="/projects/pdf-forge" element={<PdfForgePage />} />
+            <Route path="/projects/peditor" element={<PdfForgePage />} />
             {/* My workspace: personal, so reachable with or without a project
                 in view; inside one, the calendar adds that project's deadlines. */}
             <Route path="/projects/my-tasks" element={<MyTasksPage />} />

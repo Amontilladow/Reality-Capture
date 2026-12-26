@@ -1,4 +1,4 @@
-"""routers/pdf_tools.py (PDF Forge) against a fake Paperbat that records its
+"""routers/pdf_tools.py (Peditor) against a fake Paperbat that records its
 arguments, plus, when PDF_FORGE_REAL_CLI points at a built Paperbat (the
 pdf-forge workflow does), every tool against the real program. The router is
 mounted standalone, as in test_convert_router.py.
@@ -123,7 +123,7 @@ def test_runs_with_a_clean_environment(client, monkeypatch):
     ("number", {}, "Choose page numbers"),
     ("sign", {"x": 2}, "Add one signature picture"),
     ("fill_forms", {"fields": {}}, "Fill in at least one"),
-    ("nope", {}, "Unknown PDF Forge tool"),
+    ("nope", {}, "Unknown Peditor tool"),
 ])
 def test_refuses_bad_settings_with_a_clear_message(client, op, options, message):
     res = run(client, op, options)

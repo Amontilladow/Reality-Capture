@@ -24,7 +24,7 @@ const mockFetch = (response: Response) => jest.spyOn(global, 'fetch').mockResolv
 afterEach(() => jest.restoreAllMocks());
 
 describe('PdfForgeService', () => {
-  it('issues upload keys under the user\'s own PDF Forge folder, for the file types it reads', async () => {
+  it('issues upload keys under the user\'s own Peditor folder, for the file types it reads', async () => {
     const { svc, storage } = makeService();
     const res = await svc.getUploadUrl(companyId, userId, 'Shop drawing.PDF', 2048);
     expect(res.storageKey).toMatch(/^company-1\/tool-pdf\/user-1\/[0-9a-f-]+\.pdf$/);
@@ -86,7 +86,7 @@ describe('PdfForgeService', () => {
     expect((err as HttpException).message).toBe('The password is not right for this PDF.');
   });
 
-  it('reports an unreachable service plainly, and an old service without PDF Forge as not installed', async () => {
+  it('reports an unreachable service plainly, and an old service without Peditor as not installed', async () => {
     const { svc } = makeService();
     jest.spyOn(global, 'fetch').mockRejectedValueOnce(new TypeError('fetch failed'));
     await expect(svc.getStatus()).rejects.toBeInstanceOf(ServiceUnavailableException);

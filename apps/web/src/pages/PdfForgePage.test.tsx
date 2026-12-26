@@ -32,7 +32,7 @@ import * as api from '../lib/api/pdf-forge.api';
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/projects/pdf-forge']}><PdfForgePage /></MemoryRouter>
+      <MemoryRouter initialEntries={['/projects/peditor']}><PdfForgePage /></MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -44,7 +44,7 @@ function openPdf(name = 'YBV-SD-001 مخطط.pdf', size = 1000) {
   return file;
 }
 
-describe('PDF Forge', () => {
+describe('Peditor', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('opens a PDF, shows its pages and the tools, and refuses other files or a file over the limit', async () => {

@@ -13,7 +13,7 @@ import {
   toSignaturePng, type PdfForgeOperation,
 } from '../lib/api/pdf-forge.api';
 
-// PDF Forge (Toolbox): open a PDF, then rotate, remove, reorder or add pages, join PDFs, sign, stamp, number,
+// Peditor (Toolbox): open a PDF, then rotate, remove, reorder or add pages, join PDFs, sign, stamp, number,
 // fill forms, shrink, crop, password-protect, compare revisions and export, all in one place. The pages are drawn
 // in the browser (pdf.js); every edit runs on the M4OS server with Paperbat (MIT, github.com/TargetZero1/paperbat)
 // and comes straight back, so edits chain and Undo steps back through them. Paperbat's licence notice is kept in
@@ -112,7 +112,7 @@ export default function PdfForgePage() {
     if (!file) return;
     setError(''); setNotice(''); setInsight(null);
     if (!/\.pdf$/i.test(file.name)) { setError('Open a PDF file. To start from photos, use Make a PDF from photos.'); return; }
-    if (file.size > PDF_FORGE_MAX_UPLOAD_BYTES) { setError(`${file.name} is ${formatBytes(file.size)}, over the ${PDF_FORGE_MAX_UPLOAD_MB} MB limit for PDF Forge.`); return; }
+    if (file.size > PDF_FORGE_MAX_UPLOAD_BYTES) { setError(`${file.name} is ${formatBytes(file.size)}, over the ${PDF_FORGE_MAX_UPLOAD_MB} MB limit for Peditor.`); return; }
     setDoc({ blob: file, name: file.name });
     setHistory([]); setSelected(new Set()); setTool(null);
   }
@@ -195,7 +195,7 @@ export default function PdfForgePage() {
     <div className="flex flex-col">
       <PageHeader
         eyebrow="Toolbox"
-        title="PDF Forge"
+        title="Peditor"
         subtitle="Edit, sign, stamp, number, shrink, protect and compare PDFs: shop drawings, submittals, letters and forms."
         actions={doc ? (
           <div className="flex flex-wrap gap-2">
@@ -207,8 +207,8 @@ export default function PdfForgePage() {
       />
       <div className="p-4 sm:p-6 flex flex-col items-center">
         <div className="w-full max-w-5xl flex flex-col gap-4">
-          {status.isError && <Alert tone="danger" title="PDF Forge could not be reached">{apiErrorMessage(status.error)}</Alert>}
-          {unavailable && <Alert tone="warning" title="PDF Forge is not installed yet">It is being set up on the server. Please try again after the next update.</Alert>}
+          {status.isError && <Alert tone="danger" title="Peditor could not be reached">{apiErrorMessage(status.error)}</Alert>}
+          {unavailable && <Alert tone="warning" title="Peditor is not installed yet">It is being set up on the server. Please try again after the next update.</Alert>}
           {error && <Alert tone="danger" title="Not done" onDismiss={() => setError('')}>{error}</Alert>}
           {notice && !error && <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>}
           {busy && (

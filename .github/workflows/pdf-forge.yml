@@ -1,8 +1,8 @@
-name: PDF Forge (Paperbat build)
+name: Peditor (Paperbat build)
 
-# Builds the Paperbat stage of apps/ai-service/Dockerfile exactly as Render does and runs every PDF Forge tool
+# Builds the Paperbat stage of apps/ai-service/Dockerfile exactly as Render does and runs every Peditor tool
 # through routers/pdf_tools.py against the real program, inside the service's base image, so a Paperbat build that
-# fails (the Dockerfile itself tolerates that and turns PDF Forge off) shows up here, not after a deploy.
+# fails (the Dockerfile itself tolerates that and turns Peditor off) shows up here, not after a deploy.
 on:
   pull_request:
     paths:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   paperbat:
-    name: Build Paperbat and run every PDF Forge tool
+    name: Build Paperbat and run every Peditor tool
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

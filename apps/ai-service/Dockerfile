@@ -40,10 +40,10 @@ RUN mkdir -p /out \
     || { echo "WARNING: Filee could not be built; the Magical converter stays off"; rm -rf /out/filee; }
 
 # ---- Stage 1c: Paperbat's command-line PDF program (MIT, https://github.com/TargetZero1/paperbat) for the Toolbox's
-# PDF Forge (app/routers/pdf_tools.py), built from the v1.1.5 release commit. Pure Rust (no C PDF libraries, no
+# Peditor (app/routers/pdf_tools.py), built from the v1.1.5 release commit. Pure Rust (no C PDF libraries, no
 # network access), so the final image needs nothing else. Thin LTO keeps the build to a few minutes; the program is
 # the same. Its LICENSE goes next to it, as the MIT licence asks. A failed build leaves /out empty, the image still
-# builds and PDF Forge reports itself as not installed. Tested in .github/workflows/pdf-forge.yml.
+# builds and Peditor reports itself as not installed. Tested in .github/workflows/pdf-forge.yml.
 FROM rust:1.100-slim-trixie AS paperbatbuild
 ARG PAPERBAT_COMMIT=f9dc84555bd5e42023c58d9ef81aa074711f2bbf
 ENV CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_NET_RETRY=5
@@ -58,7 +58,7 @@ RUN mkdir -p /out \
          && mkdir -p /out/paperbat \
          && cp /src/target/release/paperbat /src/LICENSE /out/paperbat/ \
          && /out/paperbat/paperbat --version ) \
-    || { echo "WARNING: Paperbat could not be built; PDF Forge stays off"; rm -rf /out/paperbat; }
+    || { echo "WARNING: Paperbat could not be built; Peditor stays off"; rm -rf /out/paperbat; }
 
 # ---- Stage 2: the service
 FROM python:3.12-slim
@@ -120,7 +120,7 @@ RUN /opt/m4adm/bin/pip install --no-cache-dir --no-deps /opt/m4adm-src
 ENV M4ADM_RULES_DIR=/opt/m4adm-src/rules
 # Magical converter: /opt/filee/filee-cli (app/config.py convert_cli). Optional on purpose, like dwg2dxf.
 COPY --from=fileebuild /out/ /opt/
-# PDF Forge: /opt/paperbat/paperbat (app/config.py pdf_tools_cli). Optional on purpose, like the converter.
+# Peditor: /opt/paperbat/paperbat (app/config.py pdf_tools_cli). Optional on purpose, like the converter.
 COPY --from=paperbatbuild /out/ /opt/
 COPY apps/ai-service/ .
 EXPOSE 8001

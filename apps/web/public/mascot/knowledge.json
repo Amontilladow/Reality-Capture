@@ -493,12 +493,13 @@
       ]
     },
     {
-      "id": "pdf-forge",
-      "name": "PDF Forge",
-      "path": "/projects/pdf-forge",
+      "id": "peditor",
+      "name": "Peditor",
+      "path": "/projects/peditor",
       "group": "Toolbox",
       "purpose": "Edit PDFs on the M4OS server: rotate, delete, extract, reorder or add pages, join PDFs, sign by drawing or uploading your signature, place a company stamp, add a status watermark such as APPROVED FOR CONSTRUCTION, add page numbers and reference numbers, fill PDF forms, compress, crop margins, password-protect, remove hidden data, compare two revisions and export to Word or pictures, up to 25 MB. Files are deleted after each step.",
       "keywords": [
+        "peditor",
         "pdf forge",
         "pdf editor",
         "edit pdf",

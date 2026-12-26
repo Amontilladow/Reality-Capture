@@ -1,4 +1,4 @@
-"""PDF Forge (Toolbox): edits, signs, stamps, shrinks, secures, checks and exports
+"""Peditor (Toolbox): edits, signs, stamps, shrinks, secures, checks and exports
 PDFs with Paperbat's command-line program (MIT, https://github.com/TargetZero1/paperbat,
 built into /opt/paperbat by the Dockerfile).
 
@@ -45,8 +45,8 @@ router = APIRouter()
 CHUNK = 1024 * 1024
 RSS_POLL_S = 0.1
 MAX_EXTRA_FILES = 20
-UNAVAILABLE = "PDF Forge is not installed on this server yet. Please try again after the next update."
-TOO_BIG = "This PDF needs more memory than PDF Forge is allowed on this server. Try a smaller file."
+UNAVAILABLE = "Peditor is not installed on this server yet. Please try again after the next update."
+TOO_BIG = "This PDF needs more memory than Peditor is allowed on this server. Try a smaller file."
 TOO_SLOW = "This took too long on this server. Try a smaller file."
 PAGES = re.compile(r"^\s*\d{1,5}(\s*-\s*\d{1,5})?(\s*,\s*\d{1,5}(\s*-\s*\d{1,5})?){0,199}\s*$")
 FIELD_NAME = re.compile(r"^[^\x00-\x1f=]{1,200}$")
@@ -244,7 +244,7 @@ def _fill_forms(o, src, extra, out):
     args = ["fill-forms", str(src), f"--output={out / 'out.pdf'}"]
     for name, value in fields.items():
         if not isinstance(name, str) or not FIELD_NAME.match(name):
-            raise _Bad("A form field has a name PDF Forge cannot fill.")
+            raise _Bad("A form field has a name Peditor cannot fill.")
         if not isinstance(value, str) or len(value) > 2000 or "\x00" in value:
             raise _Bad(f"The value for {name[:40]} is too long.")
         args.append(f"--field={name}={value}")
@@ -362,7 +362,7 @@ async def _run(args: list[str], cwd: Path, timeout_s: float) -> tuple[int, str, 
         finally:
             watcher.cancel()
     if exceeded:
-        logger.warning("PDF Forge stopped at %.0f MB RSS (limit %s MB)", exceeded[0], settings.pdf_tools_memory_limit_mb)
+        logger.warning("Peditor stopped at %.0f MB RSS (limit %s MB)", exceeded[0], settings.pdf_tools_memory_limit_mb)
         raise HTTPException(422, TOO_BIG)
     return proc.returncode or 0, stdout.decode("utf-8", "replace"), stderr.decode("utf-8", "replace")
 
@@ -395,7 +395,7 @@ async def _save(upload: UploadFile, dest: Path, budget: list[int]) -> None:
         while chunk := await upload.read(CHUNK):
             budget[0] -= len(chunk)
             if budget[0] < 0:
-                raise HTTPException(413, f"These files are larger than {settings.pdf_tools_max_upload_mb} MB together, the limit for PDF Forge.")
+                raise HTTPException(413, f"These files are larger than {settings.pdf_tools_max_upload_mb} MB together, the limit for Peditor.")
             out.write(chunk)
 
 
@@ -419,7 +419,7 @@ async def run(
         raise HTTPException(503, UNAVAILABLE)
     builder = OPERATIONS.get(op)
     if builder is None:
-        raise HTTPException(422, "Unknown PDF Forge tool.")
+        raise HTTPException(422, "Unknown Peditor tool.")
     try:
         opts = json.loads(options) if options else {}
     except ValueError:
@@ -460,13 +460,13 @@ async def run(
         code, stdout, stderr = await _run(args, tmp, settings.pdf_tools_timeout_s)
         if code != 0:
             message = _error_message(stdout, stderr)
-            logger.info("PDF Forge %s failed (exit %s): %s", op, code, message or (stderr or stdout)[-300:])
-            raise HTTPException(422, message or "PDF Forge could not do this with this file.")
+            logger.info("Peditor %s failed (exit %s): %s", op, code, message or (stderr or stdout)[-300:])
+            raise HTTPException(422, message or "Peditor could not do this with this file.")
 
         if kind == "json":
             data = _first_json(stdout)
             if data is None:
-                raise HTTPException(422, "PDF Forge could not read this file.")
+                raise HTTPException(422, "Peditor could not read this file.")
             if isinstance(data, dict):
                 # The server's own temporary path and file name mean nothing to the user.
                 data = {k: v for k, v in data.items() if k not in ("file_path", "file_name")}
@@ -483,7 +483,7 @@ async def run(
 
         outputs = sorted(p for p in out_dir.rglob("*") if p.is_file())
         if not outputs:
-            raise HTTPException(422, "PDF Forge did not produce a file. Try another file.")
+            raise HTTPException(422, "Peditor did not produce a file. Try another file.")
         if kind == "zip" and len(outputs) > 1:
             name = f"{stem}-{SUFFIX.get(op, op)}.zip"
             buf = io.BytesIO()

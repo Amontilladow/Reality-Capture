@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     convert_gc_heap_mb: int = 192
     convert_timeout_s: int = 180
 
-    # PDF Forge (routers/pdf_tools.py): Paperbat's command-line program (MIT,
+    # Peditor (routers/pdf_tools.py): Paperbat's command-line program (MIT,
     # github.com/TargetZero1/paperbat), built into /opt/paperbat by the Dockerfile.
     # Shares the converter's one-at-a-time slot and has the same kind of real-memory
     # (RSS) cap and time limit. Must match apps/api's PDF_FORGE_MAX_UPLOAD_MB

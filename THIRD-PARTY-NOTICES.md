@@ -35,7 +35,7 @@ SOFTWARE.
 
 ## Paperbat
 
-The Toolbox's PDF Forge runs Paperbat's command-line PDF program on the M4OS AI service
+The Toolbox's Peditor runs Paperbat's command-line PDF program on the M4OS AI service
 (`apps/ai-service`, built from https://github.com/TargetZero1/paperbat at the v1.1.5 release commit
 f9dc84555bd5e42023c58d9ef81aa074711f2bbf). The built image keeps Paperbat's own `LICENSE` next to the
 program, in `/opt/paperbat`. The Rust libraries it is built from are all under permissive licences

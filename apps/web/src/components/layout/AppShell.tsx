@@ -69,8 +69,8 @@ interface NavGroup {
 const SHARE_NAV_ITEM: NavItem = { to: 'share', href: '/projects/share', label: 'Share files', icon: IconShare };
 // Magical converter (Filee): for everyone, like Share files (Moe, 21 Dec 2026).
 const CONVERTER_NAV_ITEM: NavItem = { to: 'converter', href: '/projects/converter', label: 'Magical converter', icon: IconConvert };
-// PDF Forge (Paperbat): for everyone, like the converter (Moe, 26 Dec 2026).
-const PDF_FORGE_NAV_ITEM: NavItem = { to: 'pdf-forge', href: '/projects/pdf-forge', label: 'PDF Forge', icon: IconPdfForge };
+// Peditor (Paperbat): for everyone, like the converter (Moe, 26 Dec 2026).
+const PEDITOR_NAV_ITEM: NavItem = { to: 'peditor', href: '/projects/peditor', label: 'Peditor', icon: IconPeditor };
 
 // One sidebar, grouped by job, the same inside a project and outside one
 // (user test 19 Dec 2026: items listed twice, and Mail, Messages and
@@ -113,7 +113,7 @@ const NAV_GROUPS: NavGroup[] = [
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },
   MY_WORKSPACE_GROUP,
-  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PDF_FORGE_NAV_ITEM, CONVERTER_NAV_ITEM, SHARE_NAV_ITEM] },
+  { id: 'engineering-tools', heading: 'Toolbox', icon: IconGlobe, anim: aTool, items: [PEDITOR_NAV_ITEM, CONVERTER_NAV_ITEM, SHARE_NAV_ITEM] },
 ];
 
 // Personal, account-level settings, pinned to the bottom of the sidebar so
@@ -178,7 +178,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
       { to: 'scan', label: 'Scan & Share', icon: IconScan },
       { to: 'script', label: 'Script reader', icon: IconScript },
       { to: 'remote-desktop', label: 'Remote desktop (needs an install)', icon: IconRemote },
-      PDF_FORGE_NAV_ITEM,
+      PEDITOR_NAV_ITEM,
       CONVERTER_NAV_ITEM,
       SHARE_NAV_ITEM,
     ],
@@ -859,7 +859,7 @@ function IconConvert({ className }: { className?: string }) {
     </svg>
   );
 }
-function IconPdfForge({ className }: { className?: string }) {
+function IconPeditor({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M6 3h8l4 4v6" />

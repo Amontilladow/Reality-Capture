@@ -10,14 +10,14 @@ import { errorMessage } from '../../common/exceptions/error-message';
 import { StorageService } from '../storage/storage.service';
 import { extensionOf } from './convert.service';
 
-// PDF Forge (Toolbox). Each edit runs in engineeringos-ai-service (routers/pdf_tools.py, Paperbat's command-line
+// Peditor (Toolbox). Each edit runs in engineeringos-ai-service (routers/pdf_tools.py, Paperbat's command-line
 // PDF program); this service hands it the files the user uploaded to storage and returns the result straight to the
 // browser, which keeps the working copy. Nothing is kept: every uploaded file is deleted after every attempt, and
 // the result is never stored.
 const SERVICE_TIMEOUT_MS = 170_000;      // the program's own limit is 150 s
 const STATUS_CACHE_MS = 10 * 60_000;
 const ALLOWED = new Set(['pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp']);
-const UNREACHABLE = 'PDF Forge could not be reached. Please try again in a minute.';
+const UNREACHABLE = 'Peditor could not be reached. Please try again in a minute.';
 
 export interface PdfForgeResult {
   body: Buffer;
@@ -48,7 +48,7 @@ export class PdfForgeService {
 
   async getUploadUrl(companyId: string, userId: string, filename: string, declaredSizeBytes?: number) {
     const ext = extensionOf(filename);
-    if (!ext || !ALLOWED.has(ext)) throw new BadRequestException('PDF Forge takes PDF, Word (.docx), PNG, JPG and WebP files.');
+    if (!ext || !ALLOWED.has(ext)) throw new BadRequestException('Peditor takes PDF, Word (.docx), PNG, JPG and WebP files.');
     if (declaredSizeBytes !== undefined && declaredSizeBytes > PDF_FORGE_MAX_UPLOAD_BYTES) {
       throw new BadRequestException(tooBig(declaredSizeBytes));
     }
@@ -62,11 +62,11 @@ export class PdfForgeService {
     userId: string,
     input: { op: PdfForgeOperation; options?: Record<string, unknown>; inputs: { storageKey: string; filename: string }[] },
   ): Promise<PdfForgeResult> {
-    // Only keys issued to this user for PDF Forge: nobody can point it at another file in storage.
+    // Only keys issued to this user for Peditor: nobody can point it at another file in storage.
     const prefix = pdfForgeKeyPrefix(companyId, userId);
     for (const { storageKey } of input.inputs) {
       if (!storageKey.startsWith(prefix) || storageKey.includes('..')) {
-        throw new BadRequestException('storageKey was not issued to you for PDF Forge.');
+        throw new BadRequestException('storageKey was not issued to you for Peditor.');
       }
     }
     const options = JSON.stringify(input.options ?? {});
@@ -97,7 +97,7 @@ export class PdfForgeService {
     } finally {
       for (const { storageKey } of input.inputs) {
         await this.storage.deleteIfExists(storageKey).catch((err: unknown) =>
-          this.logger.warn(`Could not delete PDF Forge upload ${storageKey}: ${errorMessage(err)}`));
+          this.logger.warn(`Could not delete Peditor upload ${storageKey}: ${errorMessage(err)}`));
       }
     }
   }
@@ -112,16 +112,16 @@ export class PdfForgeService {
       });
     } catch (err) {
       const cause = err instanceof Error ? ((err.cause as Error | undefined)?.message ?? err.message) : String(err);
-      this.logger.warn(`PDF Forge unreachable at ${this.baseUrl}${path}: ${cause}`);
+      this.logger.warn(`Peditor unreachable at ${this.baseUrl}${path}: ${cause}`);
       throw new ServiceUnavailableException(UNREACHABLE);
     }
     if (res.ok) return res;
     const detail = await res.text().catch(() => '');
     const message = readableDetail(detail);
     if (res.status === 413) throw new HttpException(message || tooBig(), HttpStatus.PAYLOAD_TOO_LARGE);
-    if (res.status === 422) throw new HttpException(message || 'PDF Forge could not do this with this file.', HttpStatus.UNPROCESSABLE_ENTITY);
+    if (res.status === 422) throw new HttpException(message || 'Peditor could not do this with this file.', HttpStatus.UNPROCESSABLE_ENTITY);
     if (res.status === 404 && path === '/status') return new Response(JSON.stringify({ available: false, operations: [] }));
-    this.logger.warn(`PDF Forge returned ${res.status} for ${path}: ${detail.slice(0, 300)}`);
+    this.logger.warn(`Peditor returned ${res.status} for ${path}: ${detail.slice(0, 300)}`);
     throw new ServiceUnavailableException(res.status === 503 && message ? message : UNREACHABLE);
   }
 }
@@ -132,7 +132,7 @@ export function pdfForgeKeyPrefix(companyId: string, userId: string): string {
 
 function tooBig(bytes?: number): string {
   const size = bytes === undefined ? 'These files are' : `These files are ${(bytes / 1024 / 1024).toFixed(1)} MB,`;
-  return `${size} over the ${PDF_FORGE_MAX_UPLOAD_MB} MB limit for PDF Forge.`;
+  return `${size} over the ${PDF_FORGE_MAX_UPLOAD_MB} MB limit for Peditor.`;
 }
 
 function decodeHeader(value: string | null): string {

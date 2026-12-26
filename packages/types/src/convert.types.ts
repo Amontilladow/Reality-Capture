@@ -28,7 +28,7 @@ export interface ConvertTargets {
   targets: ConvertFormat[];
 }
 
-// PDF Forge (Toolbox): Paperbat's offline PDF program running inside
+// Peditor (Toolbox): Paperbat's offline PDF program running inside
 // engineeringos-ai-service (apps/ai-service/app/routers/pdf_tools.py). The
 // limit is for every file of one run together (a PDF plus, say, the PDFs joined
 // to it); apps/ai-service's pdf_tools_max_upload_mb is the same number, kept in
@@ -37,7 +37,7 @@ export const PDF_FORGE_MAX_UPLOAD_MB = 25;
 export const PDF_FORGE_MAX_UPLOAD_BYTES = PDF_FORGE_MAX_UPLOAD_MB * 1024 * 1024;
 export const PDF_FORGE_MAX_EXTRA_FILES = 20;
 
-/** Every PDF Forge tool, as routers/pdf_tools.py names it. */
+/** Every Peditor tool, as routers/pdf_tools.py names it. */
 export const PDF_FORGE_OPERATIONS = [
   'rotate', 'keep_pages', 'insert_blank', 'insert_file', 'merge', 'sign', 'insert_image', 'watermark', 'number',
   'crop', 'compress', 'protect', 'unlock', 'sanitize', 'fill_forms', 'from_images', 'export_docx', 'export_md',

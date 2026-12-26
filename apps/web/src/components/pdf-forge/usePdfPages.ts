@@ -22,7 +22,7 @@ const THUMB_CSS_WIDTH = 150;
 /**
  * Reads a PDF in the browser with pdf.js: its page count and shapes at once, then a small picture of each page,
  * one after another, so the first pages show while a long document is still being drawn. A password-protected PDF
- * reports 'locked' (PDF Forge can remove the password on the server).
+ * reports 'locked' (Peditor can remove the password on the server).
  */
 export function usePdfPages(file: Blob | null): PdfPagesState {
   const [state, setState] = useState<PdfPagesState>({ status: 'idle' });

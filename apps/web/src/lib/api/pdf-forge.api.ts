@@ -8,7 +8,7 @@ import { DEFAULT_CONTENT_TYPE, putToStorage, type PresignedTarget } from './stor
 export type { PdfForgeOperation, PdfForgeStatus };
 export { PDF_FORGE_MAX_UPLOAD_BYTES, PDF_FORGE_MAX_UPLOAD_MB };
 
-// PDF Forge (Toolbox). Each file goes to storage with a presigned URL like every other upload, the API hands the
+// Peditor (Toolbox). Each file goes to storage with a presigned URL like every other upload, the API hands the
 // files to Paperbat on the AI service, and the result comes straight back in the response: nothing is kept on the
 // server. The browser keeps the working copy between edits.
 const base = '/tools/pdf';
@@ -21,7 +21,7 @@ export type PdfForgeResult =
   | { kind: 'json'; data: { op: string; result: unknown; diffPng?: string | null } };
 
 /**
- * Runs one PDF Forge tool. files[0] is the PDF being worked on (or the first picture for pictures to PDF); the rest
+ * Runs one Peditor tool. files[0] is the PDF being worked on (or the first picture for pictures to PDF); the rest
  * are what the tool adds. Every file is uploaded first, all of them together within the size limit.
  */
 export async function runPdfForge(
@@ -32,7 +32,7 @@ export async function runPdfForge(
 ): Promise<PdfForgeResult> {
   const total = files.reduce((sum, f) => sum + f.size, 0);
   if (total > PDF_FORGE_MAX_UPLOAD_BYTES) {
-    throw new Error(`These files are ${(total / 1024 / 1024).toFixed(1)} MB together, over the ${PDF_FORGE_MAX_UPLOAD_MB} MB limit for PDF Forge.`);
+    throw new Error(`These files are ${(total / 1024 / 1024).toFixed(1)} MB together, over the ${PDF_FORGE_MAX_UPLOAD_MB} MB limit for Peditor.`);
   }
   onStage('uploading', 0);
   const inputs: { storageKey: string; filename: string }[] = [];
@@ -75,7 +75,7 @@ async function blobErrorMessage(err: unknown): Promise<string> {
     } catch { /* not JSON */ }
   }
   if (axios.isAxiosError(err) && err.code === 'ECONNABORTED') return 'This took too long. Try a smaller file.';
-  return err instanceof Error && err.message ? err.message : 'PDF Forge could not do this with this file.';
+  return err instanceof Error && err.message ? err.message : 'Peditor could not do this with this file.';
 }
 
 /** Saves a file through the browser. */
