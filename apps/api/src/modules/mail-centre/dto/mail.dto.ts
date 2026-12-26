@@ -15,6 +15,16 @@ export class AddImapAccountDto {
   @IsInt() @IsIn([465, 587]) smtpPort: number;
 }
 
+export class AddOpenInboxAccountDto {
+  // The OpenInbox instance address, e.g. https://mail.m4os.com.
+  @IsString() @MinLength(8) @MaxLength(255) baseUrl: string;
+  // An Inbox API key (oik_...). Never logged, never returned.
+  @IsString() @MinLength(8) @MaxLength(512) @Matches(/^\S+$/, { message: 'The API key cannot contain spaces.' }) apiKey: string;
+  // Optional: the address to send from; defaults to the key's own user.
+  @IsOptional() @IsEmail() @MaxLength(320) email?: string;
+  @IsOptional() @IsString() @MaxLength(120) label?: string;
+}
+
 export class ListMessagesQueryDto {
   @IsString() @MinLength(1) @MaxLength(512) folderId: string;
   @IsOptional() @IsString() @MaxLength(200) search?: string;

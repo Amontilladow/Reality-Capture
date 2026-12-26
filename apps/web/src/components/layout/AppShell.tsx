@@ -22,6 +22,7 @@ import { logout as apiLogout } from '../../lib/api/auth.api';
 import { disablePush } from '../../lib/push';
 import { getMembers } from '../../lib/api/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
+import { getMailIntakeStatus } from '../../lib/api/mail-intake.api';
 import { canUseToolboxByRole } from '@engineeringos/types';
 import { applyOwnerNav, withoutSuperAdminOnlyItems, isNavItemActive } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
@@ -129,6 +130,8 @@ const ADMIN_SETTINGS_ITEMS: NavItem[] = [
   { to: 'developer', label: 'Company settings', icon: IconKey, end: false },
   { to: 'sharepoint-integration', label: 'SharePoint integration', icon: IconDrawingStack, end: false },
 ];
+// OpenInbox email intake: super admin only, and listed only while the API reports it enabled (404 otherwise).
+const EMAIL_INTAKE_ITEM: NavItem = { to: 'email-intake', label: 'Email intake', icon: IconMail, end: false };
 
 // Ordered by how a project team works: drawings, the quality records, site
 // capture, reporting, then files, team, personal and tools. Every item is
@@ -181,7 +184,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
 ];
 
 // Drawn only for the Platform Owner (see nav-visibility.ts); the API answers 404 to anyone else.
-const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', label: 'Companies', icon: IconVault }] };
+const OWNER_GROUP: NavGroup = { id: 'platform-owner', heading: 'Platform owner', icon: IconVault, items: [{ to: 'vault', label: 'Private vault', icon: IconVault }, { to: 'companies', label: 'Companies', icon: IconVault }, { to: 'future-updates', href: '/projects/future-updates', label: 'Future updates', icon: IconFlag }] };
 
 // A 'subcontractor' project member (SubcontractorRfiAccessGuard) has
 // backend access to this project's RFI module only; every other link
@@ -245,12 +248,14 @@ export function AppShell() {
   const inProject = Boolean(params.projectId);
   // Company settings and SharePoint integration are super-admin only (as are Workforce and, separately, the vault).
   const isSuperAdmin = user?.companyRole === 'super_admin';
+  const intakeStatus = useQuery({ queryKey: ['mail-intake-status'], queryFn: getMailIntakeStatus, enabled: isSuperAdmin, retry: false, staleTime: 5 * 60_000 });
+  const adminItems = intakeStatus.data?.enabled ? [...ADMIN_SETTINGS_ITEMS, EMAIL_INTAKE_ITEM] : ADMIN_SETTINGS_ITEMS;
   const settingsGroup: NavGroup = {
     id: 'settings',
     heading: 'Settings',
     icon: IconCog,
     anim: aSettings,
-    items: isSuperAdmin ? [...SETTINGS_ITEMS, ...ADMIN_SETTINGS_ITEMS] : SETTINGS_ITEMS,
+    items: isSuperAdmin ? [...SETTINGS_ITEMS, ...adminItems] : SETTINGS_ITEMS,
   };
 
   // Same query useProjectContext already makes (shares its cache entry,

@@ -30,7 +30,35 @@ function toMessage(message: unknown): unknown {
  * shape every endpoint returns, also used by the streaming endpoints that write
  * their own response. A server error never shows its raw text.
  */
-export function toErrorResponse(exception: unknown, requestId?: string): { status: number; body: { data: null; error: Record<string, unknown> } } {
+// A database integrity refusal is the user's record being in use, not a
+// server fault: before this, deleting something other records still pointed
+// at (or that would leave a record breaking a rule) answered 500 with
+// "An unexpected error occurred.", so nobody could tell why it failed.
+// 23503 foreign_key_violation, 23514 check_violation -> 409 in plain words.
+// The raw Postgres text is never shown; only the table, made readable.
+export function dbConflict(exception: unknown): HttpException | null {
+  if (!exception || typeof exception !== 'object') return null;
+  const e = exception as { name?: string; code?: unknown; table_name?: unknown; detail?: unknown };
+  if (e.name !== 'PostgresError') return null;
+  const fromDetail = typeof e.detail === 'string' ? /referenced from table "([^"]+)"/.exec(e.detail)?.[1] : undefined;
+  const table = (fromDetail ?? (typeof e.table_name === 'string' ? e.table_name : '')).replace(/_/g, ' ').trim();
+  if (e.code === '23503') {
+    const message = fromDetail
+      ? `This can't be deleted because other records still use it${table ? ` (${table})` : ''}. Remove or move those first.`
+      : `This refers to a record that no longer exists${table ? ` (${table})` : ''}. Refresh the page and try again.`;
+    return new HttpException({ code: 'IN_USE', message }, HttpStatus.CONFLICT);
+  }
+  if (e.code === '23514') {
+    return new HttpException({
+      code: 'CONFLICT',
+      message: `This change was refused because it would leave ${table ? `a ${table.replace(/s$/, '')} record` : 'a record'} incomplete. Nothing was changed.`,
+    }, HttpStatus.CONFLICT);
+  }
+  return null;
+}
+
+export function toErrorResponse(rawException: unknown, requestId?: string): { status: number; body: { data: null; error: Record<string, unknown> } } {
+  const exception = dbConflict(rawException) ?? rawException;
   const status = exception instanceof HttpException
     ? exception.getStatus()
     : HttpStatus.INTERNAL_SERVER_ERROR;
@@ -69,7 +97,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const { status, body } = toErrorResponse(exception, reqId);
 
-    // Don't log 4xx as errors: they're expected client mistakes
+    // Don't log 4xx as errors: they're expected client mistakes. A database
+    // refusal turned into a 409 above is still logged, so it can be traced.
+    if (status === 409 && !(exception instanceof HttpException)) {
+      this.logger.warn(`[${req.method}] ${req.url} -> 409 ${exception instanceof Error ? exception.message : String(exception)}`);
+    }
     if (status >= 500) {
       this.logger.error(`[${req.method}] ${req.url} -> ${status}`, exception instanceof Error ? exception.stack : String(exception));
     }

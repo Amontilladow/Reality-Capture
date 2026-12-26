@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { CredentialEncryptionService, type EncryptedCredential } from '../../common/crypto/credential-encryption.service';
-import type { ImapAccountConfig, MailAccountPublic, MailProviderKind } from './mail.types';
+import type { MailAccountConfig, MailAccountPublic, MailProviderKind } from './mail.types';
 
 interface Row {
   id: string; userId: string; provider: MailProviderKind; email: string; label: string | null;
-  config: ImapAccountConfig | null; tokenExpiresAt: string | null;
+  config: MailAccountConfig | null; tokenExpiresAt: string | null;
   lastErrorCode: string | null; lastUsedAt: string | null; createdAt: string;
   secretCiphertext: string; secretIv: string; secretAuthTag: string;
   refreshCiphertext: string | null; refreshIv: string | null; refreshAuthTag: string | null;
@@ -13,11 +13,11 @@ interface Row {
 
 export interface OwnedAccount {
   id: string; provider: MailProviderKind; email: string; label: string | null;
-  config: ImapAccountConfig | null; secret: string; refreshToken: string | null; tokenExpiresAt: string | null;
+  config: MailAccountConfig | null; secret: string; refreshToken: string | null; tokenExpiresAt: string | null;
 }
 
 export interface NewAccount {
-  provider: MailProviderKind; email: string; label?: string | null; config?: ImapAccountConfig | null;
+  provider: MailProviderKind; email: string; label?: string | null; config?: MailAccountConfig | null;
   secret: string; refreshToken?: string | null; tokenExpiresAt?: string | null; scopes?: string | null;
 }
 
@@ -29,10 +29,10 @@ export interface NewAccount {
  * Rows written before 11 Dec 2026 stored the IMAP settings as a JSON *string* inside the jsonb column
  * (the value was stringified and then serialised again), so postgres.js hands back a string. Accept both.
  */
-export function normalizeConfig(v: unknown): ImapAccountConfig | null {
+export function normalizeConfig(v: unknown): MailAccountConfig | null {
   if (v == null) return null;
-  if (typeof v === 'string') { try { return JSON.parse(v) as ImapAccountConfig; } catch { return null; } }
-  return v as ImapAccountConfig;
+  if (typeof v === 'string') { try { return JSON.parse(v) as MailAccountConfig; } catch { return null; } }
+  return v as MailAccountConfig;
 }
 
 @Injectable()

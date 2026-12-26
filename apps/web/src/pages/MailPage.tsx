@@ -134,7 +134,7 @@ export default function MailPage() {
             <div className="flex-1 overflow-y-auto">
               {needsReconnect && (
                 <div className="p-4"><Alert tone="warning">This account needs to be reconnected.{' '}
-                  {account?.provider === 'microsoft' ? <button type="button" className="underline" onClick={() => reconnect.mutate()}>Reconnect</button> : 'Disconnect it and add it again with a fresh app password.'}</Alert></div>
+                  {account?.provider === 'microsoft' ? <button type="button" className="underline" onClick={() => reconnect.mutate()}>Reconnect</button> : account?.provider === 'openinbox' ? 'Disconnect it and add it again with a new OpenInbox API key.' : 'Disconnect it and add it again with a fresh app password.'}</Alert></div>
               )}
               {list.error && !needsReconnect ? <div className="p-4"><Alert tone="danger">{apiErrorMessage(list.error)}</Alert></div> : null}
               {list.isLoading && <div className="p-4 text-sm text-ink-500">Loading messages…</div>}

@@ -239,3 +239,25 @@ describe('migration 137 (Engineering Drawing Assurance & Release) release contro
     expect(s).toMatch(/FORCE ROW LEVEL SECURITY/);
   });
 });
+
+describe('migration 138 (OpenInbox mail intake) release control', () => {
+  const file = '138_openinbox_mail_intake.sql';
+  const staged = join(__dirname, 'pending-migrations', file);
+  const sql = () => readFileSync(staged, 'utf8').replace(/^\s*--.*$/gm, '');
+  it('is HELD: staged in pending-migrations (never read by the runner), not in migrations, and above the ceiling', () => {
+    expect(existsSync(staged)).toBe(true);
+    expect(existsSync(join(__dirname, 'migrations', file))).toBe(false);
+    expect(APPROVED_MIGRATION_CEILING).toBeLessThan(138);
+    expect(selectMigrations([file], new Set<string>()).held).toEqual([file]);
+  });
+  it('is additive: new RLS tables, one CHECK re-created with one more value, no row changed', () => {
+    const s = sql();
+    expect(s).not.toMatch(/\bTRUNCATE\b|\bDELETE\s+FROM\b|\bUPDATE\s+\w+\s+SET\b|\bDROP\s+(TABLE|COLUMN)\b/i);
+    for (const t of ['mail_intake_connections', 'mail_intake_addresses', 'mail_intake_items']) {
+      expect(s).toMatch(new RegExp(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`));
+      expect(s).toMatch(new RegExp(`CREATE POLICY tenant_isolation ON ${t}`));
+    }
+    expect(s.match(/ALTER\s+TABLE\s+mail_accounts\s+\w+/gi)).toEqual(['ALTER TABLE mail_accounts DROP', 'ALTER TABLE mail_accounts ADD']);
+    expect(s).toMatch(/provider IN \('microsoft', 'imap', 'openinbox'\)/);
+  });
+});

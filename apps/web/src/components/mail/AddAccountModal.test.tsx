@@ -3,11 +3,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/render';
 import { AddAccountModal } from './AddAccountModal';
-import { addImapAccount, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
+import { addImapAccount, addOpenInboxAccount, getMailStatus, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
 
 vi.mock('../../lib/api/mail.api', async (orig) => ({
   ...(await orig<typeof import('../../lib/api/mail.api')>()),
-  addImapAccount: vi.fn(), getMicrosoftAuthorizeUrl: vi.fn(),
+  addImapAccount: vi.fn(), getMicrosoftAuthorizeUrl: vi.fn(), addOpenInboxAccount: vi.fn(), getMailStatus: vi.fn(async () => ({ enabled: true })),
 }));
 
 const original = window.location;
@@ -75,5 +75,27 @@ describe('AddAccountModal', () => {
     }));
     expect(await screen.findByText('Login failed')).toBeInTheDocument();
     expect(onAdded).not.toHaveBeenCalled();
+  });
+});
+
+describe('AddAccountModal: OpenInbox', () => {
+  it('is not offered while the API has OpenInbox off', async () => {
+    vi.mocked(getMailStatus).mockResolvedValue({ enabled: true, openInbox: false });
+    renderModal();
+    await waitFor(() => expect(getMailStatus).toHaveBeenCalled());
+    expect(screen.queryByRole('tab', { name: 'OpenInbox' })).not.toBeInTheDocument();
+  });
+
+  it('connects an OpenInbox mailbox with its address and API key', async () => {
+    vi.mocked(getMailStatus).mockResolvedValue({ enabled: true, openInbox: true });
+    vi.mocked(addOpenInboxAccount).mockResolvedValue({ id: 'o1' });
+    const user = userEvent.setup();
+    const { onAdded } = renderModal();
+    await user.click(await screen.findByRole('tab', { name: 'OpenInbox' }));
+    await user.type(screen.getByLabelText('OpenInbox address'), ' https://mail.m4os.com ');
+    await user.type(screen.getByLabelText('API key'), 'oik_abc');
+    await user.click(screen.getByRole('button', { name: 'Connect account' }));
+    await waitFor(() => expect(addOpenInboxAccount).toHaveBeenCalledWith({ baseUrl: 'https://mail.m4os.com', apiKey: 'oik_abc', email: undefined }));
+    await waitFor(() => expect(onAdded).toHaveBeenCalled());
   });
 });

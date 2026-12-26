@@ -240,3 +240,20 @@ export async function apiGetWithMeta<T>(
   const res = await http.get<ApiResponse<T>>(url, config);
   return { data: res.data.data, meta: res.data.meta };
 }
+
+/**
+ * One readable line for a bulk delete that removed some items but not all, or null when
+ * everything went. Bulk deletes answer 200 with a failures list, so without this the page
+ * cleared the selection and the items that stayed behind gave no reason at all.
+ */
+export function bulkDeleteNote(
+  result: { deleted?: number; failed?: number; failures?: { id: string; reason: string }[] } | undefined,
+  nameOf: (id: string) => string | undefined,
+): string | null {
+  const failures = result?.failures ?? [];
+  const failed = result?.failed ?? failures.length;
+  if (!failed) return null;
+  const reasons = failures.slice(0, 3).map((f) => `${nameOf(f.id) ?? 'One item'}: ${f.reason}`);
+  const more = failures.length > 3 ? ` (+${failures.length - 3} more)` : '';
+  return `${failed} couldn't be deleted. ${reasons.join(' ')}${more}`.trim();
+}

@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -11,6 +11,7 @@ import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import type { DrawingVersionRow } from './drawing-version-row';
+import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure } from './release-pins';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -154,51 +155,19 @@ export class DrawingsService {
   }
 
   // capture_drawing_links.drawing_id -> drawings(id) ON DELETE CASCADE
-  // (migration 001) removes every capture-pin link on this drawing;
-  // locations.drawing_id -> drawings(id) ON DELETE SET NULL (migration 005)
-  // leaves any pin placed on it intact but unplaced, rather than destroying
-  // the issue/snag/QAQC record it may still carry. Only the drawing's own
-  // S3 objects (storage_key/thumbnail_key) need separate cleanup.
+  // (migration 001) removes every capture-pin link on this drawing.
+  // locations.drawing_id -> drawings(id) is ON DELETE SET NULL (migration
+  // 005), but a pin must keep a place, so releasePinsLosingTheirPlace() first
+  // moves each pin to the drawing's level, or removes a pin with nowhere left
+  // to be (its issues/snags survive unplaced), or refuses with a clear 409 if
+  // a QA/QC record is pinned there. Only the drawing's own S3 objects
+  // (storage_key/thumbnail_key) need separate cleanup.
   async delete(companyId: string, projectId: string, drawingId: string): Promise<void> {
     const result = await this.db.withTenant(companyId, async (sql) => {
-      const [drawing] = await sql<{ storageKey: string; thumbnailKey: string | null; levelId: string | null }[]>`
-        SELECT storage_key, thumbnail_key, level_id FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
+      const [drawing] = await sql<{ storageKey: string; thumbnailKey: string | null }[]>`
+        SELECT storage_key, thumbnail_key FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
-      if (!drawing) return { drawing, deleteResult: { count: 0 } };
-      // A pin whose only place is this plan cannot outlive it (locations_has_a_place_check); deleting the plan
-      // used to fail with a 500 for that reason. Empty pins go with the plan. A pin that holds records moves to
-      // the plan's floor, and if the plan has no floor the delete is refused so nothing is silently lost.
-      // Lock those pins before looking: a record being attached to one right now holds a lock on it, so this waits
-      // for it and the check below then sees it, instead of deleting the pin and cascading the new link away.
-      await sql`
-        SELECT id FROM locations
-        WHERE drawing_id = ${drawingId} AND company_id = ${companyId} AND level_id IS NULL AND element_id IS NULL
-        FOR UPDATE
-      `;
-      const held = await sql<{ id: string; inUse: boolean }[]>`
-        SELECT l.id, (
-          EXISTS (SELECT 1 FROM captures x WHERE x.location_id = l.id)
-          OR EXISTS (SELECT 1 FROM issues x WHERE x.location_id = l.id)
-          OR EXISTS (SELECT 1 FROM snag_items x WHERE x.location_id = l.id)
-          OR EXISTS (SELECT 1 FROM qaqc_records x WHERE x.location_id = l.id)
-          OR EXISTS (SELECT 1 FROM timeline_entries x WHERE x.location_id = l.id)
-          OR EXISTS (SELECT 1 FROM document_links x WHERE x.location_id = l.id)
-        ) AS in_use
-        FROM locations l
-        WHERE l.drawing_id = ${drawingId} AND l.company_id = ${companyId}
-          AND l.level_id IS NULL AND l.element_id IS NULL
-      `;
-      const inUse = held.filter((p) => p.inUse).map((p) => p.id);
-      if (inUse.length > 0) {
-        if (!drawing.levelId) {
-          throw new ConflictException(
-            `This floor plan cannot be deleted: ${inUse.length} pin(s) on it hold photos, issues, documents or other records, and the plan is not linked to a floor they could move to. Remove or reassign those records first.`,
-          );
-        }
-        await sql`UPDATE locations SET level_id = ${drawing.levelId} WHERE id IN ${sql(inUse)} AND company_id = ${companyId}`;
-      }
-      const empty = held.filter((p) => !p.inUse).map((p) => p.id);
-      if (empty.length > 0) await sql`DELETE FROM locations WHERE id IN ${sql(empty)} AND company_id = ${companyId}`;
+      if (drawing) await releasePinsLosingTheirPlace(sql, companyId, { kind: 'drawing', drawingId }, 'floor plan');
       const deleteResult = await sql`
         DELETE FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
@@ -211,18 +180,18 @@ export class DrawingsService {
     await this.riskSync.remove(companyId, 'drawing', drawingId);
   }
 
-  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number }> {
+  async bulkDelete(companyId: string, projectId: string, drawingIds: string[]): Promise<{ deleted: number; failed: number; failures: BulkDeleteFailure[] }> {
     let deleted = 0;
-    let failed = 0;
+    const failures: BulkDeleteFailure[] = [];
     for (const id of drawingIds) {
       try {
         await this.delete(companyId, projectId, id);
         deleted++;
-      } catch {
-        failed++;
+      } catch (err) {
+        failures.push(bulkDeleteFailure(id, err, this.logger));
       }
     }
-    return { deleted, failed };
+    return { deleted, failed: failures.length, failures };
   }
 
   // Deletes a pin (a `locations` row created as a drawing marker) scoped to

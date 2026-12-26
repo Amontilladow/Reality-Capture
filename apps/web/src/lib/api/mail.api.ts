@@ -3,7 +3,7 @@ import type { ApiResponse } from '@engineeringos/types';
 
 import type { MailFolderRole } from '@engineeringos/types';
 export type { MailFolderRole };
-export interface MailAccount { id: string; provider: 'microsoft' | 'imap'; email: string; label: string | null; status: 'connected' | 'authorization_required' | 'error'; lastUsedAt: string | null; createdAt: string }
+export interface MailAccount { id: string; provider: 'microsoft' | 'imap' | 'openinbox'; email: string; label: string | null; status: 'connected' | 'authorization_required' | 'error'; lastUsedAt: string | null; createdAt: string }
 export interface MailFolder { id: string; name: string; role: MailFolderRole; unread: number; total: number }
 export interface MailAddress { name?: string; address: string }
 export interface MailMessageSummary { id: string; folderId: string; from: MailAddress | null; subject: string; preview: string; receivedAt: string; isRead: boolean; isStarred: boolean; hasAttachments: boolean }
@@ -12,17 +12,19 @@ export interface MailMessageDetail extends MailMessageSummary { to: MailAddress[
 export interface MailMessagePage { messages: MailMessageSummary[]; nextCursor: string | null }
 export type ReplyMode = 'reply' | 'replyAll' | 'forward';
 export interface ComposePayload { to: string[]; cc: string[]; bcc: string[]; subject: string; bodyText: string; inReplyTo?: { messageId: string; mode: ReplyMode } }
+export interface OpenInboxAccountInput { baseUrl: string; apiKey: string; email?: string; label?: string }
 export interface ImapAccountInput { email: string; label?: string; password: string; username?: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number }
 
 const acct = (id: string) => `/mail/accounts/${encodeURIComponent(id)}`;
 
-// 404 while the API has the feature switched off.
-export async function getMailStatus(): Promise<{ enabled: boolean }> {
-  return apiGet<{ enabled: boolean }>('/mail/status');
+// 404 while the API has the feature switched off. openInbox: whether the OpenInbox account type is offered.
+export async function getMailStatus(): Promise<{ enabled: boolean; openInbox?: boolean }> {
+  return apiGet<{ enabled: boolean; openInbox?: boolean }>('/mail/status');
 }
 export const listMailAccounts = () => apiGet<MailAccount[]>('/mail/accounts');
 export const getMicrosoftAuthorizeUrl = () => apiGet<{ url: string }>('/mail/microsoft/authorize-url');
 export const addImapAccount = (b: ImapAccountInput) => apiPost<{ id: string }>('/mail/accounts/imap', b);
+export const addOpenInboxAccount = (b: OpenInboxAccountInput) => apiPost<{ id: string }>('/mail/accounts/openinbox', b);
 export const removeMailAccount = (id: string) => apiDelete<{ disconnected: true }>(acct(id));
 export const listMailFolders = (id: string) => apiGet<MailFolder[]>(`${acct(id)}/folders`);
 

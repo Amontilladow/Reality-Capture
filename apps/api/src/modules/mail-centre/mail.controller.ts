@@ -18,7 +18,10 @@ import { MailMicrosoftClient } from './mail-microsoft.client';
 import { MailService } from './mail.service';
 import { signMailState, verifyMailState } from './mail-oauth-state.util';
 import { ImapMailProvider } from './providers/imap-mail.provider';
-import { AddImapAccountDto, ComposeDto, ListMessagesQueryDto, UpdateMessageDto } from './dto/mail.dto';
+import { AddImapAccountDto, AddOpenInboxAccountDto, ComposeDto, ListMessagesQueryDto, UpdateMessageDto } from './dto/mail.dto';
+import { OpenInboxClient, normaliseOpenInboxBaseUrl } from '../mail-intake/openinbox/openinbox.client';
+import { SsrfBlockedError } from '../../common/net/ssrf-guard';
+import { HttpRequestError } from '../../common/http/request-json';
 import type { ComposeInput } from './mail.types';
 import { ok } from '../../common/http/ok-response';
 
@@ -61,7 +64,8 @@ export class MailController {
   // Cheap probe for the web app's navigation: 404 (from MailEnabledGuard) while the feature flag is off.
   @Get('status')
   status() {
-    return ok({ enabled: true });
+    // openInbox: whether the OpenInbox account type is offered (OPENINBOX_ENABLED, off by default).
+    return ok({ enabled: true, openInbox: this.config.get<boolean>('openinbox.enabled') === true });
   }
 
   @Get('accounts')
@@ -118,6 +122,37 @@ export class MailController {
       throw this.signInError('SMTP', e);
     }
     const id = await this.accounts.create(companyId, userId, { provider: 'imap', email: dto.email, label: dto.label ?? null, config: cfg, secret: password });
+    return ok({ id });
+  }
+
+  // OpenInbox (self-hosted mail): the instance address and an Inbox API key with read (and send, to reply).
+  // 404 while OPENINBOX_ENABLED is off. The key is checked against the instance before it is stored encrypted.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('accounts/openinbox')
+  async addOpenInbox(@CurrentUser() user: AuthenticatedUser, @Body() dto: AddOpenInboxAccountDto) {
+    const { companyId, userId } = this.owner(user);
+    if (!this.config.get<boolean>('openinbox.enabled')) throw new NotFoundException();
+    let baseUrl: string;
+    try { baseUrl = normaliseOpenInboxBaseUrl(dto.baseUrl); } catch (e) {
+      throw new BadRequestException(e instanceof SsrfBlockedError ? e.message : 'The OpenInbox address is not valid.');
+    }
+    const client = new OpenInboxClient(baseUrl, dto.apiKey.trim());
+    let email: string;
+    try {
+      const me = await client.me();
+      if (!me.key?.scopes?.includes('read')) throw new BadRequestException('This API key needs the read permission.');
+      const boxes = await client.mailboxes();
+      email = (dto.email?.trim() || me.user?.email || boxes[0]?.address || '').toLowerCase();
+      if (!email) throw new BadRequestException('This API key has no mailbox.');
+    } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      const status = e instanceof HttpRequestError ? e.status : undefined;
+      this.logger.warn(`OpenInbox account check failed: ${status ? `HTTP ${status}` : (e as { code?: string }).code ?? (e as Error).name}`);
+      if (status === 401) throw new BadRequestException('OpenInbox did not accept this API key.');
+      if (e instanceof SsrfBlockedError) throw new BadRequestException(`The OpenInbox address is not allowed: ${e.message}.`);
+      throw new BadRequestException('Could not reach OpenInbox at that address.');
+    }
+    const id = await this.accounts.create(companyId, userId, { provider: 'openinbox', email, label: dto.label ?? null, config: { baseUrl }, secret: dto.apiKey.trim() });
     return ok({ id });
   }
 

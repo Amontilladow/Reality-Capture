@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Alert } from '../ui/Alert';
 import { apiErrorMessage } from '../../lib/api/client';
-import { IMAP_PRESETS, addImapAccount, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
+import { IMAP_PRESETS, addImapAccount, addOpenInboxAccount, getMailStatus, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
 
-type Kind = 'microsoft' | 'gmail' | 'outlook' | 'custom';
+type Kind = 'microsoft' | 'gmail' | 'outlook' | 'custom' | 'openinbox';
 
 export function AddAccountModal({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
   const [kind, setKind] = useState<Kind>('microsoft');
@@ -13,16 +13,23 @@ export function AddAccountModal({ open, onClose, onAdded }: { open: boolean; onC
   const [imapHost, setImapHost] = useState(''); const [imapPort, setImapPort] = useState(993);
   const [smtpHost, setSmtpHost] = useState(''); const [smtpPort, setSmtpPort] = useState(465);
 
+  const [oiUrl, setOiUrl] = useState(''); const [oiKey, setOiKey] = useState('');
+  // OpenInbox is offered only while the API has it switched on (OPENINBOX_ENABLED).
+  const status = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
   const pick = (k: Kind) => {
     setKind(k);
-    if (k !== 'microsoft') { const p = IMAP_PRESETS[k]; setImapHost(p.imapHost); setImapPort(p.imapPort); setSmtpHost(p.smtpHost); setSmtpPort(p.smtpPort); }
+    if (k !== 'microsoft' && k !== 'openinbox') { const p = IMAP_PRESETS[k]; setImapHost(p.imapHost); setImapPort(p.imapPort); setSmtpHost(p.smtpHost); setSmtpPort(p.smtpPort); }
   };
   const ms = useMutation({ mutationFn: getMicrosoftAuthorizeUrl, onSuccess: (r) => { window.location.assign(r.url); } });
   const imap = useMutation({
     mutationFn: () => addImapAccount({ email: email.trim(), password, imapHost, imapPort, smtpHost, smtpPort }),
     onSuccess: () => { setPassword(''); onAdded(); },
   });
-  const tabs: Array<[Kind, string]> = [['microsoft', 'Microsoft 365'], ['gmail', 'Gmail'], ['outlook', 'Outlook.com'], ['custom', 'Other']];
+  const oi = useMutation({
+    mutationFn: () => addOpenInboxAccount({ baseUrl: oiUrl.trim(), apiKey: oiKey.trim(), email: email.trim() || undefined }),
+    onSuccess: () => { setOiKey(''); onAdded(); },
+  });
+  const tabs: Array<[Kind, string]> = [['microsoft', 'Microsoft 365'], ['gmail', 'Gmail'], ['outlook', 'Outlook.com'], ['custom', 'Other'], ...(status.data?.openInbox ? [['openinbox', 'OpenInbox'] as [Kind, string]] : [])];
 
   return (
     <Modal open={open} onClose={onClose} title="Add email account">
@@ -38,9 +45,19 @@ export function AddAccountModal({ open, onClose, onAdded }: { open: boolean; onC
             {ms.error ? <Alert tone="danger">{apiErrorMessage(ms.error)}</Alert> : null}
             <button type="button" className="btn-primary" onClick={() => ms.mutate()} disabled={ms.isPending}>{ms.isPending ? 'Opening Microsoft…' : 'Continue with Microsoft'}</button>
           </div>
+        ) : kind === 'openinbox' ? (
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); oi.mutate(); }}>
+            <p className="text-sm text-ink-300">Your company&rsquo;s own mail server. In OpenInbox, open Settings, API keys, and create a key with read, send and modify for your mailboxes.</p>
+            {oi.error ? <Alert tone="danger">{apiErrorMessage(oi.error)}</Alert> : null}
+            <div><label className="field-label" htmlFor="am-oi-url">OpenInbox address</label><input id="am-oi-url" required className="field-input" placeholder="https://mail.m4os.com" value={oiUrl} onChange={(e) => setOiUrl(e.target.value)} inputMode="url" autoComplete="off" /></div>
+            <div><label className="field-label" htmlFor="am-oi-key">API key</label><input id="am-oi-key" type="password" required className="field-input" placeholder="oik_…" value={oiKey} onChange={(e) => setOiKey(e.target.value)} autoComplete="new-password" /></div>
+            <div><label className="field-label" htmlFor="am-oi-email">Send from (optional)</label><input id="am-oi-email" type="email" className="field-input" placeholder="you@m4os.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></div>
+            <p className="text-xs text-ink-500">The key is checked with OpenInbox, then encrypted on the server and never shown again. Only you can see this mailbox.</p>
+            <button type="submit" className="btn-primary" disabled={oi.isPending}>{oi.isPending ? 'Checking…' : 'Connect account'}</button>
+          </form>
         ) : (
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); imap.mutate(); }}>
-            <p className="text-sm text-ink-300">{IMAP_PRESETS[kind].note}</p>
+            <p className="text-sm text-ink-300">{IMAP_PRESETS[kind as 'gmail' | 'outlook' | 'custom'].note}</p>
             {imap.error ? <Alert tone="danger">{apiErrorMessage(imap.error)}</Alert> : null}
             <div><label className="field-label" htmlFor="am-email">Email address</label><input id="am-email" type="email" required className="field-input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></div>
             <div><label className="field-label" htmlFor="am-pass">App password</label><input id="am-pass" type="password" required className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></div>

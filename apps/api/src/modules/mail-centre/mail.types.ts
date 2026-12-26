@@ -1,4 +1,4 @@
-export type MailProviderKind = 'microsoft' | 'imap';
+export type MailProviderKind = 'microsoft' | 'imap' | 'openinbox';
 
 import type { MailFolderRole } from '@engineeringos/types';
 export type { MailFolderRole };
@@ -86,6 +86,11 @@ export interface ImapAccountConfig {
   smtpPort: number;
   username: string;
 }
+
+/** OpenInbox account: the instance address. The Inbox API key is the account's encrypted secret. */
+export interface OpenInboxAccountConfig { baseUrl: string }
+
+export type MailAccountConfig = ImapAccountConfig | OpenInboxAccountConfig;
 
 export interface MailAccountPublic {
   id: string;

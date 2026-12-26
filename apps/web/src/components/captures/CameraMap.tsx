@@ -12,7 +12,7 @@ import {
 } from '../../lib/api/drawings.api';
 import { getHierarchy, updateLocation } from '../../lib/api/projects.api';
 import { Input, SelectField } from '../ui/Field';
-import { apiErrorMessage } from '../../lib/api/client';
+import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { DrawingGroupList } from '../drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { projectKeys } from '../../lib/query-keys';
@@ -101,9 +101,12 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
     });
   }
 
+  const [bulkNote, setBulkNote] = useState<string | null>(null);
   const bulkDeleteDrawingsMutation = useMutation({
     mutationFn: () => bulkDeleteDrawings(projectId, [...selectedIds]),
-    onSuccess: () => {
+    onMutate: () => setBulkNote(null),
+    onSuccess: (result) => {
+      setBulkNote(bulkDeleteNote(result, (id) => drawingsQuery.data?.find((d) => d.id === id)?.title));
       queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
       if (selectedIds.has(activeDrawingId ?? '')) setSelectedDrawingId(null);
       setSelectedIds(new Set());
@@ -219,6 +222,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
           )}
           {deleteDrawingMutation.isError && <p className="field-error">{apiErrorMessage(deleteDrawingMutation.error)}</p>}
           {bulkDeleteDrawingsMutation.isError && <p className="field-error">{apiErrorMessage(bulkDeleteDrawingsMutation.error)}</p>}
+          {bulkNote && <p className="field-error">{bulkNote}</p>}
           {drawingsQuery.isSuccess && (mapDrawings ?? []).length === 0 && (
             <div className="tick-frame panel p-6 text-center text-sm text-ink-500">
               No floor plans on the camera map yet.
@@ -229,7 +233,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
             <div className="flex items-center gap-2 tick-frame panel px-4 py-2">
               <span className="text-sm font-medium">{selectedIds.size} selected</span>
               <AnimatedButton animation={aTrash} interaction="hover"
-                onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} floor plan(s)? Empty camera pins go with them; pins with photos or issues are kept. This cannot be undone.`)) bulkDeleteDrawingsMutation.mutate(); }}
+                onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} floor plan(s)? Camera pins move to the plan\u2019s floor; on a plan with no floor they are removed, and their photos and issues are kept. This cannot be undone.`)) bulkDeleteDrawingsMutation.mutate(); }}
                 disabled={bulkDeleteDrawingsMutation.isPending}
                 className="btn-danger !px-4 !py-2 text-sm ml-auto"
               >

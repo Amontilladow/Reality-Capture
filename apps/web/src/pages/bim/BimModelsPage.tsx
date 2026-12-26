@@ -11,7 +11,7 @@ import {
   listBimModels, reprocessModel, deleteBimModel, bulkDeleteBimModels, getIfcDownloadUrl, type BimModel,
 } from '../../lib/api/bim.api';
 import { stageLabel } from '../../components/bim-viewer/model-edits';
-import { apiErrorMessage } from '../../lib/api/client';
+import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
 import { Listbox } from '../../components/ui/Listbox';
 import { getHierarchy } from '../../lib/api/projects.api';
@@ -91,9 +91,12 @@ export default function BimModelsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] }),
   });
 
+  const [bulkNote, setBulkNote] = useState<string | null>(null);
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteBimModels(projectId!, [...selectedIds]),
-    onSuccess: () => {
+    onMutate: () => setBulkNote(null),
+    onSuccess: (result) => {
+      setBulkNote(bulkDeleteNote(result, (id) => modelsQuery.data?.find((m) => m.id === id)?.name));
       queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] });
       setSelectedIds(new Set());
     },
@@ -150,6 +153,7 @@ export default function BimModelsPage() {
               </>
             )}
             {bulkDeleteMutation.isError && <span className="text-xs text-danger">{apiErrorMessage(bulkDeleteMutation.error)}</span>}
+            {bulkNote && <span className="text-xs text-danger">{bulkNote}</span>}
           </div>
         )}
 
