@@ -89,7 +89,7 @@ d('Floor plan deletion keeps linked records (real database)', () => {
     const emptyPin = await pin(drawingId);
     const links = [await linkDocument(first), await linkDocument(first), await linkDocument(second)];
 
-    await expect(remove(drawingId)).rejects.toThrow(/2 pin\(s\)/);
+    await expect(remove(drawingId)).rejects.toThrow(/3 document links/);
 
     expect(await exists('drawings', drawingId)).toBe(true);
     expect(await exists('locations', emptyPin)).toBe(true);
@@ -162,7 +162,8 @@ d('Floor plan deletion keeps linked records (real database)', () => {
     ['timeline entry', (l) => sql`INSERT INTO timeline_entries (company_id, project_id, location_id, entry_date, title, created_by, phase)
                                   SELECT ${companyId}, ${projectId}, ${l}, NOW(), 'Entry', ${userId}, (enum_range(NULL::project_phase_enum))[1]`],
   ];
-  it.each(holders)('still refuses a plan whose pin holds a %s', async (_name, attach) => {
+  // QA/QC records and document links refuse the delete; the rest survive without the pin (#428).
+  it.each(holders.filter(([name]) => name === 'QA/QC record'))('refuses a plan whose pin holds a %s', async (_name, attach) => {
     const drawingId = await plan();
     const locationId = await pin(drawingId);
     await attach(locationId);
@@ -170,5 +171,19 @@ d('Floor plan deletion keeps linked records (real database)', () => {
     await expect(remove(drawingId)).rejects.toThrow(ConflictException);
     expect(await exists('drawings', drawingId)).toBe(true);
     expect(await exists('locations', locationId)).toBe(true);
+  });
+
+  it.each(holders.filter(([name]) => name !== 'QA/QC record'))('keeps the %s when the plan and its pin are deleted', async (name, attach) => {
+    const table = { capture: 'captures', issue: 'issues', snag: 'snag_items', 'timeline entry': 'timeline_entries' }[name]!;
+    const count = async () => (await sql`SELECT count(*)::int AS n FROM ${sql(table)} WHERE company_id = ${companyId}`)[0].n as number;
+    const drawingId = await plan();
+    const locationId = await pin(drawingId);
+    await attach(locationId);
+    const before = await count();
+
+    await remove(drawingId);
+
+    expect(await exists('locations', locationId)).toBe(false);
+    expect(await count()).toBe(before);
   });
 });

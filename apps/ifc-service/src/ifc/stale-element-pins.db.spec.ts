@@ -36,6 +36,8 @@ d('reprocessing a model that dropped an element carrying a pin (real database)',
   afterAll(async () => {
     try {
       await sql`DELETE FROM qaqc_records WHERE company_id = ${companyId}`;
+      await sql`DELETE FROM document_links WHERE company_id = ${companyId}`;
+      await sql`DELETE FROM documents WHERE company_id = ${companyId}`;
       await sql`DELETE FROM locations WHERE company_id = ${companyId}`;
       await sql`DELETE FROM bim_models WHERE company_id = ${companyId}`;
       await sql`DELETE FROM projects WHERE company_id = ${companyId}`;
@@ -67,5 +69,18 @@ d('reprocessing a model that dropped an element carrying a pin (real database)',
 
     expect(await sql`SELECT 1 FROM bim_elements WHERE id = ${gone}`).toHaveLength(1);
     expect(await sql`SELECT 1 FROM locations WHERE id = ${pin}`).toHaveLength(1);
+  });
+
+  it('keeps a dropped element whose pin holds a document link, instead of cascading the link away', async () => {
+    const gone = await mkElement('GONE000000000000000003');
+    const pin = await mkPin(gone);
+    const [doc] = await sql`INSERT INTO documents (company_id, project_id, doc_type, title, uploaded_by)
+      SELECT ${companyId}, ${projectId}, (enum_range(NULL::doc_type_enum))[1], 'Doc', ${userId} RETURNING id`;
+    await sql`INSERT INTO document_links (company_id, document_id, location_id, linked_by) VALUES (${companyId}, ${doc.id}, ${pin}, ${userId})`;
+
+    await inTx(tx => repo.removeStaleResults(tx, companyId, modelId, [], ['KEPT000000000000000001']));
+
+    expect(await sql`SELECT 1 FROM document_links WHERE location_id = ${pin}`).toHaveLength(1);
+    expect(await sql`SELECT 1 FROM bim_elements WHERE id = ${gone}`).toHaveLength(1);
   });
 });
