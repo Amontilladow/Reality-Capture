@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Patch, Delete, Body, Param, Query,
-  HttpCode, HttpStatus, BadRequestException,
+  HttpCode, HttpStatus, BadRequestException, UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CapturesService } from './captures.service';
@@ -16,6 +16,7 @@ import { RequireProjectPermission } from '../../common/decorators/require-projec
 import { ListQuery } from '../../common/decorators/list-query.decorator';
 import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { PlatformOwnerGuard, RealityCapture } from '../../common/platform-owner/platform-owner.guard';
 
 @ApiTags('captures')
 @ApiBearerAuth()
@@ -60,6 +61,8 @@ export class CapturesController {
 
   // Declared before ':id' so "locations" is never read as a capture id.
   @Get('locations')
+  @RealityCapture()
+  @UseGuards(PlatformOwnerGuard)
   @ApiOperation({ summary: 'Rooms and camera pins that captures can be assigned to' })
   async locations(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
     return ok(await this.svc.listLocations(u.companyId, pid));

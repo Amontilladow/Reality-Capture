@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { BimService } from './bim.service';
 import { GetModelUploadUrlDto } from './dto/get-model-upload-url.dto';
@@ -17,6 +17,7 @@ import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
+import { PlatformOwnerGuard, RealityCapture } from '../../common/platform-owner/platform-owner.guard';
 
 @ApiTags('bim')
 @ApiBearerAuth()
@@ -46,6 +47,8 @@ export class BimController {
   }
 
   @Patch('models/:modelId/context')
+  @RealityCapture()
+  @UseGuards(PlatformOwnerGuard)
   @RequireCategoryAction('bim', 'edit', 'manage_project_records')
   @ApiOperation({ summary: 'Set the building and floor a model belongs to' })
   async setModelContext(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string, @Body() dto: SetModelContextDto) {

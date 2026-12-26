@@ -17,7 +17,7 @@ import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
-import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
+import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
 import { projectKeys } from '../../lib/query-keys';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
@@ -201,7 +201,7 @@ export default function CapturesPageClassic() {
   return (
     <>
       <PageHeader
-        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
+        tabs={<PageTabs label="Site capture" tabs={classicCaptureTabs(projectId ?? '')} />}
         eyebrow={projectQuery.data?.name ?? 'Project'}
         title="Captures"
         actions={

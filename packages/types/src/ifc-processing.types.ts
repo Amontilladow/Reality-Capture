@@ -180,3 +180,9 @@ export interface IfcEditReport {
   entitiesRemoved: number;
   durationMs: number;
 }
+
+// Shown when a job ended without the processor recording why (worker killed,
+// queue lost). Used by both apps/api and apps/ifc-service.
+export const IFC_PROCESSING_STOPPED_MESSAGE =
+  'Processing stopped before it finished, most likely because the server ran out of memory on this model. ' +
+  'Your file is safe. You can retry; if it fails again, split the model (for example by discipline or level) and upload the parts.';

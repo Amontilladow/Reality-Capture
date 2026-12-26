@@ -18,6 +18,10 @@ export const PlatformOwnerOnly = (denial: 'forbidden' | 'hidden' = 'forbidden') 
  */
 export const EngineeringTool = () => SetMetadata(ENGINEERING_TOOLS_KEY, true);
 
+/** Reality Capture (BIM + Reality, camera map, alignment): owner-only unless REALITY_CAPTURE_PUBLIC=true. */
+export const REALITY_CAPTURE_KEY = 'realityCapture';
+export const RealityCapture = () => SetMetadata(REALITY_CAPTURE_KEY, true);
+
 /**
  * Used with @UseGuards(PlatformOwnerGuard) next to the decorators above.
  */
@@ -32,7 +36,10 @@ export class PlatformOwnerGuard implements CanActivate {
     const ownerOnly = Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, handler) ?? Reflect.getMetadata(PLATFORM_OWNER_ONLY_KEY, cls);
     const tool = Reflect.getMetadata(ENGINEERING_TOOLS_KEY, handler) ?? Reflect.getMetadata(ENGINEERING_TOOLS_KEY, cls);
 
-    if (!ownerOnly && !tool) return true;
+    const reality = Reflect.getMetadata(REALITY_CAPTURE_KEY, handler) ?? Reflect.getMetadata(REALITY_CAPTURE_KEY, cls);
+
+    if (!ownerOnly && !tool && !reality) return true;
+    if (!ownerOnly && reality && this.owner.realityCapturePublic) return true;
     if (!ownerOnly && tool && this.owner.engineeringToolsPublic) return true;
     // The technical and BIM team (by company role) may use the Toolbox tools; owner-only areas stay owner-only.
     if (!ownerOnly && tool && canUseToolboxByRole(req.user?.companyRole)) return true;

@@ -24,7 +24,7 @@ import { getMembers } from '../../lib/api/projects.api';
 import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
 import { getMailIntakeStatus } from '../../lib/api/mail-intake.api';
 import { canUseToolboxByRole } from '@engineeringos/types';
-import { applyOwnerNav, withoutSuperAdminOnlyItems, isNavItemActive } from './nav-visibility';
+import { applyOwnerNav, applyRealityNav, withoutSuperAdminOnlyItems, isNavItemActive } from './nav-visibility';
 import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
 import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../../lib/settle-within';
 import { NotificationBell } from './NotificationBell';
@@ -272,7 +272,7 @@ export function AppShell() {
   // Mail Centre: the link appears only while the API reports the feature as enabled (it answers 404 otherwise).
   const effectiveProjectNavGroups = isSubcontractor
     ? SUBCONTRACTOR_NAV_GROUPS
-    : withoutSuperAdminOnlyItems(applyOwnerNav(PROJECT_NAV_GROUPS, ownerStatus.data, OWNER_GROUP, canUseToolboxByRole(user?.companyRole)), isSuperAdmin);
+    : withoutSuperAdminOnlyItems(applyOwnerNav(applyRealityNav(PROJECT_NAV_GROUPS, ownerStatus.data?.realityCapture === true), ownerStatus.data, OWNER_GROUP, canUseToolboxByRole(user?.companyRole)), isSuperAdmin);
   const companyNavGroups = withoutSuperAdminOnlyItems(applyOwnerNav(NAV_GROUPS, ownerStatus.data, OWNER_GROUP, canUseToolboxByRole(user?.companyRole)), isSuperAdmin);
 
   return (

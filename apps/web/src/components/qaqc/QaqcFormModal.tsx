@@ -12,6 +12,7 @@ import type { ProjectMember } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 
 // Field set deliberately mirrors RfiFormModal's "subject/question(->description)/
 // priority/discipline+disciplineOther/assignedTo/dueDate" shape; see
@@ -36,6 +37,7 @@ export function QaqcFormModal({
   recordType: QaqcRecordType;
   members: ProjectMember[];
 }) {
+  const { enabled: reality } = useRealityCapture();
   const queryClient = useQueryClient();
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -215,7 +217,7 @@ export function QaqcFormModal({
             />
           </div>
           {photos.length === 0 && (
-            <p className="text-xs text-ink-500 mt-2">Optional: quick evidence photos. They stay with this record and are not added to Reality Capture.</p>
+            <p className="text-xs text-ink-500 mt-2">{reality ? 'Optional: quick evidence photos. They stay with this record and are not added to Reality Capture.' : 'Optional: quick evidence photos. They’ll also appear in the project’s Captures tab.'}</p>
           )}
           {photos.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-2">

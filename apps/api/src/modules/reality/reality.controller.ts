@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -7,10 +7,13 @@ import { RequireFeature } from '../../common/decorators/require-feature.decorato
 import { ok } from '../../common/http/ok-response';
 import { RealityService } from './reality.service';
 import { SavePoseDto, SaveRegistrationDto } from './dto/reality.dto';
+import { PlatformOwnerGuard, RealityCapture } from '../../common/platform-owner/platform-owner.guard';
 
 @ApiTags('reality')
 @ApiBearerAuth()
 @RequireFeature('bim')
+@RealityCapture()
+@UseGuards(PlatformOwnerGuard)
 @Controller('projects/:projectId/reality')
 export class RealityController {
   constructor(private readonly svc: RealityService) {}

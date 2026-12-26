@@ -60,6 +60,11 @@ export class PlatformOwnerService {
     }
   }
 
+  /** True when the Reality Capture module is opened to every project user. Default: owner only. */
+  get realityCapturePublic(): boolean {
+    return (this.config.get<string>('REALITY_CAPTURE_PUBLIC') ?? '').trim().toLowerCase() === 'true';
+  }
+
   /** True when engineering tools (GIS prep) are opened to ordinary project users again. Default: owner only. */
   get engineeringToolsPublic(): boolean {
     return (this.config.get<string>('ENGINEERING_TOOLS_PUBLIC') ?? '').trim().toLowerCase() === 'true';

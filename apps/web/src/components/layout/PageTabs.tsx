@@ -45,6 +45,12 @@ export const issueTabs = (pid: string): PageTab[] => [
   { to: `/projects/${pid}/issues`, label: 'Issues' },
   { to: `/projects/${pid}/drawings`, label: 'Floor plans' },
 ];
+// Tabs of the earlier Site capture pages, for users without Reality Capture.
+export const classicCaptureTabs = (pid: string): PageTab[] => [
+  { to: `/projects/${pid}/bim`, label: 'Models' },
+  { to: `/projects/${pid}/captures`, label: 'Captures' },
+  { to: `/projects/${pid}/buildlens`, label: 'Timeline' },
+];
 export const captureTabs = (pid: string): PageTab[] => [
   { to: `/projects/${pid}/reality`, label: 'BIM + Reality' },
   { to: `/projects/${pid}/bim`, label: 'BIM Models' },

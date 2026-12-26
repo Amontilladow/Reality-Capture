@@ -19,6 +19,7 @@ import { useToastStore } from '../../store/toast.store';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { invalidateIssue, invalidateProjectIssues } from '../../lib/issue-queries';
+import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 
 export function IssueFormModal({
   open,
@@ -53,6 +54,7 @@ export function IssueFormModal({
     screenshotStorageKey?: string | null;
   };
 }) {
+  const { enabled: reality } = useRealityCapture();
   const isEdit = Boolean(issue);
   const queryClient = useQueryClient();
 
@@ -325,7 +327,7 @@ export function IssueFormModal({
               />
             </div>
             {photos.length === 0 && (
-              <p className="text-xs text-ink-500 mt-2">Optional: attach photos as evidence. They stay with this issue; open one in Reality Capture to add it to the library.</p>
+              <p className="text-xs text-ink-500 mt-2">{reality ? 'Optional: attach photos as evidence. They stay with this issue; open one in Reality Capture to add it to the library.' : 'Optional: attach photos as evidence. They’ll also appear in the project’s Captures tab.'}</p>
             )}
             {photos.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">

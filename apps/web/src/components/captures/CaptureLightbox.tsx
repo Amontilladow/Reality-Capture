@@ -10,6 +10,7 @@ import { cameraLocationLabel, unassignedReason } from '../../lib/camera-location
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { EditIcon, TrashIcon } from '../ui/icons';
+import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 
 export function CaptureLightbox({
   projectId,
@@ -60,10 +61,11 @@ export function CaptureLightbox({
     },
   });
 
+  const { enabled: reality } = useRealityCapture();
   const locationsQuery = useQuery({
     queryKey: ['camera-locations', projectId],
     queryFn: () => listCameraLocations(projectId),
-    enabled: Boolean(capture),
+    enabled: Boolean(capture) && reality,
   });
   // The capture passed in is a snapshot, so remember what was just saved.
   const [saved, setSaved] = useState<{ id: string; locationId?: string; inLibrary?: boolean } | null>(null);
@@ -142,24 +144,26 @@ export function CaptureLightbox({
           )}
         </div>
 
-        <div className="px-4 pt-4 border-t border-base-600 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
-          <label className="flex items-center gap-2 min-w-0">
-            <span>Camera location</span>
-            <Listbox aria-label="Camera location" className="field-input !py-2 !text-xs w-auto max-w-[16rem]"
-              value={(saved?.id === capture.id && saved.locationId) || capture.locationId || ''}
-              onChange={(e) => { if (e.target.value) placeMutation.mutate({ locationId: e.target.value }); }}>
-              <option value="">Not assigned</option>
-              {(locationsQuery.data ?? []).map((l) => <option key={l.id} value={l.id}>{cameraLocationLabel(l)}</option>)}
-            </Listbox>
-          </label>
-          {!capture.locationId && !(saved?.id === capture.id && saved.locationId) && <span>{unassignedReason(capture)}</span>}
-          {capture.origin && capture.origin !== 'site' && !(saved?.id === capture.id && saved.inLibrary) && (
-            <button onClick={() => placeMutation.mutate({ origin: 'site' })} disabled={placeMutation.isPending} className="btn-secondary !py-2">Add to Reality Capture</button>
-          )}
-          {placeMutation.isError && <span className="text-danger">{apiErrorMessage(placeMutation.error)}</span>}
-        </div>
+        {reality && (
+          <div className="px-4 pt-4 border-t border-base-600 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
+            <label className="flex items-center gap-2 min-w-0">
+              <span>Camera location</span>
+              <Listbox aria-label="Camera location" className="field-input !py-2 !text-xs w-auto max-w-[16rem]"
+                value={(saved?.id === capture.id && saved.locationId) || capture.locationId || ''}
+                onChange={(e) => { if (e.target.value) placeMutation.mutate({ locationId: e.target.value }); }}>
+                <option value="">Not assigned</option>
+                {(locationsQuery.data ?? []).map((l) => <option key={l.id} value={l.id}>{cameraLocationLabel(l)}</option>)}
+              </Listbox>
+            </label>
+            {!capture.locationId && !(saved?.id === capture.id && saved.locationId) && <span>{unassignedReason(capture)}</span>}
+            {capture.origin && capture.origin !== 'site' && !(saved?.id === capture.id && saved.inLibrary) && (
+              <button onClick={() => placeMutation.mutate({ origin: 'site' })} disabled={placeMutation.isPending} className="btn-secondary !py-2">Add to Reality Capture</button>
+            )}
+            {placeMutation.isError && <span className="text-danger">{apiErrorMessage(placeMutation.error)}</span>}
+          </div>
+        )}
 
-        <div className="px-4 py-4 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap">
+        <div className={`px-4 py-4 flex items-center gap-4 text-xs text-ink-500 shrink-0 flex-wrap ${reality ? '' : 'border-t border-base-600'}`}>
           <span>{new Date(capture.capturedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
 
           {editingPhase ? (
