@@ -98,10 +98,12 @@ jobs:
           echo "APK signed by $cert"
           jq -e --arg c "$cert" '.[] | select(.target.package_name == "com.m4contracting.m4os") | .target.sha256_cert_fingerprints | index($c)' "$links" > /dev/null \
             || { echo "assetlinks.json does not list the APK's signing key $cert: the app would show a browser bar"; exit 1; }
-          badging=$("$bt/aapt2" dump badging "$apk" | head -1)
-          echo "$badging"
+          # Whole output first: piping into head or grep -q would end aapt2 early, which fails under pipefail.
+          badging=$("$bt/aapt2" dump badging "$apk")
+          package_line=${badging%%$'\n'*}
+          echo "$package_line"
           code=$(sed -n 's/^ *versionCode \([0-9]*\).*/\1/p' apps/android-twa/app/build.gradle)
-          echo "$badging" | grep -q "name='com.m4contracting.m4os' versionCode='$code'" \
+          [[ "$package_line" == *"name='com.m4contracting.m4os' versionCode='$code'"* ]] \
             || { echo "The hosted APK is not version $code of com.m4contracting.m4os (apps/android-twa/app/build.gradle)"; exit 1; }
 
       - name: Let the emulator use KVM
@@ -121,8 +123,8 @@ jobs:
           disable-animations: true
           script: |
             adb install -r apps/web/public/downloads/m4os.apk
-            adb shell pm list packages | grep -q 'package:com.m4contracting.m4os'
+            adb shell pm list packages com.m4contracting.m4os | grep 'package:com.m4contracting.m4os'
             adb shell am start -W -n com.m4contracting.m4os/.LauncherActivity
             sleep 10
             adb shell dumpsys package com.m4contracting.m4os | grep -E 'versionName|versionCode'
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -3
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
