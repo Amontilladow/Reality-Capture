@@ -12,16 +12,12 @@ import type { AddActivityDto } from './dto/add-activity.dto';
 import type { ForwardIssueDto } from './dto/forward-issue.dto';
 import type { ForceStatusDto } from './dto/force-status.dto';
 import type { BulkCloseIssuesDto } from './dto/bulk-close-issues.dto';
-import type { BroadcastReminderDto } from './dto/broadcast-reminder.dto';
-import type { UserReminderDto } from './dto/user-reminder.dto';
-import type { WarnUserDto } from './dto/warn-user.dto';
-import type { ScheduleIssueReminderDto } from './dto/schedule-issue-reminder.dto';
 import type { IssueAttachmentUploadUrlDto } from './dto/issue-attachment-upload-url.dto';
 import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, isFinalIssueStatus,
-  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem, type IssueSummary, type IssueDashboard, type IssueDashboardPerson,
+  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem,
   type Issue, type IssueDetailItem,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -783,126 +779,6 @@ export class IssuesService {
     return row;
   }
 
-  // ── Dashboard summary ─────────────────────────────────────────────────────
-  async getSummary(companyId: string, projectId: string): Promise<IssueSummary> {
-    const [summary] = await this.db.withTenant(companyId, sql => sql<IssueSummary[]>`
-      SELECT
-        COUNT(*)                                                               AS total,
-        COUNT(*) FILTER (WHERE status = 'open')                               AS open,
-        -- Everything not yet resolved, closed or void: the Issues list's "Open" view.
-        COUNT(*) FILTER (WHERE status NOT IN ('resolved','closed','void'))    AS active,
-        COUNT(*) FILTER (WHERE status IN ('assigned','in_progress','under_review','pending_verification','waiting_for_information','reopened')) AS in_progress,
-        COUNT(*) FILTER (WHERE status = 'resolved')                           AS resolved,
-        COUNT(*) FILTER (WHERE status = 'closed')                             AS closed,
-        COUNT(*) FILTER (WHERE priority = 'critical' AND status NOT IN ('resolved','closed','void')) AS critical,
-        -- A date-only (midnight UTC) deadline is due at the end of that day.
-        COUNT(*) FILTER (WHERE (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW() AND status NOT IN ('resolved','closed','void')) AS overdue,
-        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')       AS created_this_week,
-        COUNT(*) FILTER (WHERE closed_at  >= NOW() - INTERVAL '7 days')       AS closed_this_week
-      FROM issues
-      WHERE project_id = ${projectId} AND company_id = ${companyId}
-    `);
-    return summary;
-  }
-
-  // ── Reports KPI breakdown ────────────────────────────────────────────────
-  // Sibling to getSummary() above; deliberately not folded into it, since
-  // other pages already depend on getSummary()'s exact current shape. One
-  // GROUP BY query, folded in JS into three Record<string, number> maps
-  // (status/priority/discipline), for the Reports feature's KPI dashboard
-  // and PDF export (reports.service.ts).
-  async getKpiBreakdown(companyId: string, projectId: string) {
-    const rows = await this.db.withTenant(companyId, sql => sql`
-      SELECT status, priority, discipline, COUNT(*) AS count
-      FROM issues
-      WHERE project_id = ${projectId} AND company_id = ${companyId}
-      GROUP BY status, priority, discipline
-    `);
-
-    const byStatus: Record<string, number> = {};
-    const byPriority: Record<string, number> = {};
-    const byDiscipline: Record<string, number> = {};
-    for (const row of rows) {
-      const count = Number(row.count);
-      const status = row.status as string;
-      const priority = row.priority as string;
-      const discipline = (row.discipline as string | null) ?? 'other';
-      byStatus[status] = (byStatus[status] ?? 0) + count;
-      byPriority[priority] = (byPriority[priority] ?? 0) + count;
-      byDiscipline[discipline] = (byDiscipline[discipline] ?? 0) + count;
-    }
-    return { byStatus, byPriority, byDiscipline };
-  }
-
-  // Manager dashboard: status and priority counts plus each person's figures,
-  // over every issue in the project. Computed here rather than in the browser
-  // from one page of the list, which only ever held the latest 100 issues.
-  async getDashboard(companyId: string, projectId: string): Promise<IssueDashboard> {
-    const { byStatus, byPriority } = await this.getKpiBreakdown(companyId, projectId);
-    const rows = await this.db.withTenant(companyId, sql => sql<{
-      userId: string; name: string | null; raised: string; open: string; inProgress: string;
-      resolved: string; closed: string; overdue: string; avgCloseDays: string | null;
-    }[]>`
-      WITH people AS (
-        SELECT created_by AS user_id FROM issues
-          WHERE project_id = ${projectId} AND company_id = ${companyId} AND created_by IS NOT NULL
-        UNION
-        SELECT assigned_to FROM issues
-          WHERE project_id = ${projectId} AND company_id = ${companyId} AND assigned_to IS NOT NULL
-      )
-      SELECT
-        p.user_id,
-        NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name,
-        (SELECT COUNT(*) FROM issues i WHERE i.project_id = ${projectId} AND i.company_id = ${companyId} AND i.created_by = p.user_id) AS raised,
-        COUNT(a.id) FILTER (WHERE a.status = 'open') AS open,
-        COUNT(a.id) FILTER (WHERE a.status IN ('in_progress', 'assigned')) AS in_progress,
-        COUNT(a.id) FILTER (WHERE a.status = 'resolved') AS resolved,
-        COUNT(a.id) FILTER (WHERE a.status = 'closed') AS closed,
-        -- A date-only (midnight UTC) deadline is due at the end of that day, as in getSummary().
-        COUNT(a.id) FILTER (WHERE a.status NOT IN ('resolved','closed','void')
-          AND (CASE WHEN a.deadline = date_trunc('day', a.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
-                    THEN a.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE a.deadline END) < NOW()) AS overdue,
-        AVG(EXTRACT(EPOCH FROM (a.closed_at - a.created_at)) / 86400.0)
-          FILTER (WHERE a.status = 'closed' AND a.closed_at IS NOT NULL) AS avg_close_days
-      FROM people p
-      LEFT JOIN users u ON u.id = p.user_id
-      LEFT JOIN issues a ON a.assigned_to = p.user_id AND a.project_id = ${projectId} AND a.company_id = ${companyId}
-      GROUP BY p.user_id, u.first_name, u.last_name
-    `);
-    const people: IssueDashboardPerson[] = rows.map((r) => ({
-      userId: r.userId,
-      name: r.name ?? 'Unknown',
-      raised: Number(r.raised),
-      open: Number(r.open),
-      inProgress: Number(r.inProgress),
-      resolved: Number(r.resolved),
-      closed: Number(r.closed),
-      overdue: Number(r.overdue),
-      avgCloseDays: r.avgCloseDays === null ? null : Number(r.avgCloseDays),
-    }));
-    people.sort((a, b) => b.raised + b.open + b.inProgress - (a.raised + a.open + a.inProgress));
-    return { byStatus, byPriority, people };
-  }
-
-  // Mirrors findAll()'s join pattern (assigned_to_name via u_assignee);
-  // used by the Reports KPI dashboard/PDF for its "currently open" table,
-  // not a general-purpose list endpoint, hence the flat limit + no pagination.
-  async getOpenList(companyId: string, projectId: string, limit = 50) {
-    return this.db.withTenant(companyId, sql => sql`
-      SELECT
-        i.id, i.issue_number, i.title, i.status, i.priority, i.discipline, i.deadline,
-        u_assignee.first_name || ' ' || u_assignee.last_name AS assigned_to_name
-      FROM issues i
-      LEFT JOIN users u_assignee ON u_assignee.id = i.assigned_to
-      WHERE i.project_id = ${projectId} AND i.company_id = ${companyId}
-        AND i.status NOT IN ('resolved', 'closed', 'void')
-      ORDER BY
-        CASE i.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
-        i.created_at DESC
-      LIMIT ${limit}
-    `);
-  }
-
   // ══════════════════════════════════════════════════════════════════════
   // Ticket 2b: workflow actions
   // ══════════════════════════════════════════════════════════════════════
@@ -1248,116 +1124,6 @@ export class IssuesService {
     return result;
   }
 
-  // ── Reminders ───────────────────────────────────────────────────────────
-  // Broadcasts to every open (non-closed/void) issue in the project. One
-  // issue_reminders row per affected issue (so the log shows exactly what
-  // was sent and to whom; sent_to is that issue's current assignee,
-  // which may be null for unassigned issues), plus a 'reminder' activity
-  // on each.
-  async broadcastReminder(companyId: string, projectId: string, userId: string, dto: BroadcastReminderDto) {
-    return this.db.withTenant(companyId, async (sql) => {
-      const openIssues = await sql`
-        SELECT id, assigned_to FROM issues
-        WHERE project_id = ${projectId} AND company_id = ${companyId}
-          AND status NOT IN ('resolved', 'closed', 'void')
-      `;
-
-      for (const issue of openIssues) {
-        await sql`
-          INSERT INTO issue_reminders (company_id, project_id, issue_id, sent_by, sent_to, message, sent_at)
-          VALUES (${companyId}, ${projectId}, ${issue.id}, ${userId}, ${issue.assignedTo ?? null}, ${dto.message}, NOW())
-        `;
-        await sql`
-          INSERT INTO issue_activities (issue_id, company_id, activity_type, content, performed_by)
-          VALUES (${issue.id}, ${companyId}, 'reminder', ${dto.message}, ${userId})
-        `;
-      }
-
-      return { remindersSent: openIssues.length };
-    });
-  }
-
-  // Same pattern as broadcastReminder(), scoped to one user's open issues.
-  async userReminder(companyId: string, projectId: string, userId: string, dto: UserReminderDto) {
-    return this.db.withTenant(companyId, async (sql) => {
-      const userIssues = await sql`
-        SELECT id FROM issues
-        WHERE project_id = ${projectId} AND company_id = ${companyId}
-          AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('resolved', 'closed', 'void')
-      `;
-
-      for (const issue of userIssues) {
-        await sql`
-          INSERT INTO issue_reminders (company_id, project_id, issue_id, sent_by, sent_to, message, sent_at)
-          VALUES (${companyId}, ${projectId}, ${issue.id}, ${userId}, ${dto.userId}::uuid, ${dto.message}, NOW())
-        `;
-        await sql`
-          INSERT INTO issue_activities (issue_id, company_id, activity_type, content, performed_by)
-          VALUES (${issue.id}, ${companyId}, 'reminder', ${dto.message}, ${userId})
-        `;
-      }
-
-      return { remindersSent: userIssues.length };
-    });
-  }
-
-  // One-click "Warn" from the dashboard's per-user KPI row; unlike the
-  // scheduled IssueWarningService (which has no real actor and falls back to
-  // attributing to the issue's own creator), this always has a real manager
-  // triggering it, so performed_by is that manager's own id, not a workaround.
-  // Scoped to overdue issues specifically, not all open ones; matches what
-  // the KPI row's "overdue" count is actually about.
-  async warnUser(companyId: string, projectId: string, performedBy: string, dto: WarnUserDto) {
-    return this.db.withTenant(companyId, async (sql) => {
-      const overdueIssues = await sql`
-        SELECT id, deadline FROM issues
-        WHERE project_id = ${projectId} AND company_id = ${companyId}
-          AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('resolved', 'closed', 'void')
-          AND deadline IS NOT NULL
-          AND (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW()
-      `;
-
-      for (const issue of overdueIssues) {
-        const overdueDays = Math.max(0, Math.floor((Date.now() - new Date(issue.deadline).getTime()) / (1000 * 60 * 60 * 24)));
-        const message = overdueDays >= 1
-          ? `Manual warning: issue is overdue by ${overdueDays} day(s).`
-          : `Manual warning: issue is past its deadline.`;
-        await sql`
-          INSERT INTO issue_activities (issue_id, company_id, activity_type, content, performed_by)
-          VALUES (${issue.id}, ${companyId}, 'manual_warning', ${message}, ${performedBy})
-        `;
-      }
-
-      return { warned: overdueIssues.length };
-    });
-  }
-
-  async listReminders(companyId: string, projectId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
-
-    const rows = await this.db.withTenant(companyId, sql => sql`
-      SELECT
-        r.*,
-        u_sender.first_name || ' ' || u_sender.last_name    AS sent_by_name,
-        u_recipient.first_name || ' ' || u_recipient.last_name AS sent_to_name,
-        i.issue_number, i.title AS issue_title,
-        COUNT(*) OVER() AS full_count
-      FROM issue_reminders r
-      LEFT JOIN users u_sender    ON u_sender.id    = r.sent_by
-      LEFT JOIN users u_recipient ON u_recipient.id = r.sent_to
-      LEFT JOIN issues i          ON i.id           = r.issue_id
-      WHERE r.project_id = ${projectId} AND r.company_id = ${companyId}
-      ORDER BY r.created_at DESC
-      LIMIT ${perPage} OFFSET ${offset}
-    `);
-
-    return this.db.paginate(rows, page, perPage);
-  }
-
   // ── Attachments ─────────────────────────────────────────────────────────
   // Step 1 of the presigned-PUT pattern (see documents.service.ts /
   // captures.service.ts for the reference shape): validate extension +
@@ -1403,59 +1169,6 @@ export class IssuesService {
       await sql`UPDATE issues SET updated_at = NOW() WHERE id = ${issueId} AND company_id = ${companyId}`;
       return activity;
     });
-  }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // Scheduled reminders: a specific future date/time for one issue,
-  // targeting its current assignee. Distinct from broadcastReminder()/
-  // userReminder() above (admin-only, immediate, all-of-a-user's-issues);
-  // open to anyone who can view the issue (no @RequireProjectPermission or
-  // @Roles gate), same baseline as forward()/addActivity() already have.
-  // ══════════════════════════════════════════════════════════════════════
-
-  async scheduleReminder(companyId: string, projectId: string, issueId: string, userId: string, dto: ScheduleIssueReminderDto) {
-    const issue = await this.findOne(companyId, projectId, issueId);
-    if (isFinalIssueStatus(issue.status)) {
-      throw new BadRequestException({ code: 'ISSUE_FINISHED', message: 'This issue is finished, so there is nothing to remind anyone about.' });
-    }
-    if (!issue.assignedTo) {
-      throw new BadRequestException('This issue has no assignee yet -- assign it to someone before scheduling a reminder.');
-    }
-    const scheduledFor = new Date(dto.scheduledFor);
-    if (Number.isNaN(scheduledFor.getTime()) || scheduledFor.getTime() <= Date.now()) {
-      throw new BadRequestException('scheduledFor must be a valid date/time in the future.');
-    }
-
-    const [reminder] = await this.db.withTenant(companyId, sql => sql`
-      INSERT INTO issue_reminders (company_id, project_id, issue_id, sent_by, sent_to, message, scheduled_for)
-      VALUES (${companyId}, ${projectId}, ${issueId}, ${userId}, ${issue.assignedTo ?? null}::uuid, ${dto.message}, ${scheduledFor.toISOString()})
-      RETURNING *
-    `);
-    return reminder;
-  }
-
-  // Pending == scheduled but not yet fired (sent_at IS NULL): fired ones
-  // already show up in the issue's own Activity feed as a 'reminder' entry,
-  // so there's no need to surface them here too.
-  async listPendingReminders(companyId: string, projectId: string, issueId: string) {
-    return this.db.withTenant(companyId, sql => sql`
-      SELECT r.id, r.message, r.scheduled_for, r.sent_to, u.first_name || ' ' || u.last_name AS sent_to_name
-      FROM issue_reminders r
-      LEFT JOIN users u ON u.id = r.sent_to
-      WHERE r.issue_id = ${issueId} AND r.project_id = ${projectId} AND r.company_id = ${companyId}
-        AND r.scheduled_for IS NOT NULL AND r.sent_at IS NULL
-      ORDER BY r.scheduled_for ASC
-    `);
-  }
-
-  async cancelScheduledReminder(companyId: string, projectId: string, issueId: string, reminderId: string) {
-    const result = await this.db.withTenant(companyId, sql => sql`
-      DELETE FROM issue_reminders
-      WHERE id = ${reminderId} AND issue_id = ${issueId} AND project_id = ${projectId} AND company_id = ${companyId}
-        AND sent_at IS NULL
-    `);
-    if (result.count === 0) throw new NotFoundException('No pending scheduled reminder found with that id.');
-    return { message: 'Scheduled reminder cancelled.' };
   }
 
 }

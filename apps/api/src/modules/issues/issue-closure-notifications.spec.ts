@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { IssuesService } from './issues.service';
+import { IssueRemindersService } from './issue-reminders.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
@@ -43,8 +44,9 @@ describe('Issue closure closes its pending notifications and stays closed', () =
       new ProjectAuthorizationService({ query, withTenant } as unknown as DatabaseService),
       projectAccessFromMembers({ query, withTenant } as unknown as DatabaseService),
     );
+    const reminders = new IssueRemindersService({ query, withTenant } as unknown as DatabaseService, svc);
     const cancelledReminders = () => calls.filter(c => c.text.includes('DELETE FROM issue_reminders') && c.text.includes('sent_at IS NULL'));
-    return { svc, calls, notifications, cancelledReminders };
+    return { svc, reminders, calls, notifications, cancelledReminders };
   }
   const ybv = { id: 'issue-ybv', createdBy: 'creator', assignedTo: 'assignee', issueNumber: 'YBV-STR-0001', title: 'Sleeve for conduits', priority: 'critical' };
 
@@ -120,8 +122,8 @@ describe('Issue closure closes its pending notifications and stays closed', () =
       });
 
       it(`scheduling a reminder on a ${status} issue is refused`, async () => {
-        const { svc } = build({ ...ybv, status });
-        await expect(svc.scheduleReminder('c', 'p', 'issue-ybv', 'creator', { message: 'chase', scheduledFor: new Date(Date.now() + 3600_000).toISOString() }))
+        const { reminders } = build({ ...ybv, status });
+        await expect(reminders.scheduleReminder('c', 'p', 'issue-ybv', 'creator', { message: 'chase', scheduledFor: new Date(Date.now() + 3600_000).toISOString() }))
           .rejects.toMatchObject({ response: { code: 'ISSUE_FINISHED' } });
       });
     }
@@ -138,10 +140,10 @@ describe('Issue closure closes its pending notifications and stays closed', () =
   });
 
   it('manual reminders and warnings skip resolved issues as well as closed and void ones', async () => {
-    const { svc, calls } = build({ ...ybv, status: 'resolved' });
-    await svc.broadcastReminder('c', 'p', 'manager', { message: 'Please close out your items' });
-    await svc.userReminder('c', 'p', 'manager', { userId: 'assignee', message: 'Please close out your items' });
-    await svc.warnUser('c', 'p', 'manager', { userId: 'assignee' });
+    const { reminders, calls } = build({ ...ybv, status: 'resolved' });
+    await reminders.broadcastReminder('c', 'p', 'manager', { message: 'Please close out your items' });
+    await reminders.userReminder('c', 'p', 'manager', { userId: 'assignee', message: 'Please close out your items' });
+    await reminders.warnUser('c', 'p', 'manager', { userId: 'assignee' });
     const scans = calls.filter(c => c.text.includes('FROM issues') && c.text.includes('status NOT IN'));
     expect(scans).toHaveLength(3);
     for (const scan of scans) expect(scan.text).toContain("status NOT IN ('resolved', 'closed', 'void')");

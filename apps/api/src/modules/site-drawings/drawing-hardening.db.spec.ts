@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { resolveIncomingRevision, ConflictQueueUnavailableError } from './drawing-identity';
 import { DuplicateDrawingNumberException } from './drawing-number';
@@ -30,7 +30,7 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 115 
     getReadUrl: async (k: string) => { signed.push(k); return `https://signed.test/${k}`; },
     deleteIfExists: async () => undefined, generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const service = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
   const importService = new SiteDrawingImportService(db, storage, {} as never);
 
   const count = async () => (await sql`SELECT count(*)::int AS n FROM site_drawings WHERE project_id = ${projectId}`)[0].n as number;
@@ -127,13 +127,13 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 115 
       await dbImpl.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, incoming('SUP-1', '01', { contentHash: 's1' }) as never));
       signed.length = 0; failDownload = true;
       try {
-        await expect(service.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view')).rejects.toBeInstanceOf(ServiceUnavailableException);
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view')).rejects.toBeInstanceOf(ServiceUnavailableException);
       } finally { failDownload = false; }
       expect(signed).not.toContain(key0);
       expect(signed).toHaveLength(0);
       // a corrupt original also fails closed rather than falling back to it
       objects.set(key0, Buffer.from('not a pdf'));
-      await expect(service.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view')).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(signed).not.toContain(key0);
     });
   });

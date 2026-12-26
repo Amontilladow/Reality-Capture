@@ -1,6 +1,6 @@
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream, degrees } from 'pdf-lib';
 import { buildStatusStampedCopy, displayToUserMatrix, stampForRevision } from './drawing-status-stamp';
-import { revisionUploadDate } from '../site-drawings/site-drawings.service';
+import { revisionUploadDate } from '../site-drawings/site-drawing-rows';
 
 const blank = async (w: number, h: number, rotate = 0) => {
   const doc = await PDFDocument.create();

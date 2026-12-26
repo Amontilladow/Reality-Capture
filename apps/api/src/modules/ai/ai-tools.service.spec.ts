@@ -46,6 +46,7 @@ function makeTools() {
     transmittals as unknown as TransmittalsService,
     qa as unknown as QaService,
     siteDrawings as never,
+    {} as never,
   );
 
   return { tools, rfis, issues, qaqc, submittals, transmittals, qa, drawings, siteDrawings };

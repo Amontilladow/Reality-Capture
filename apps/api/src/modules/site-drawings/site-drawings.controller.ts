@@ -11,6 +11,8 @@ import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
 import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { SiteDrawingsService, type SiteDrawingFilters } from './site-drawings.service';
+import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
+import { SiteDrawingOfflinePackagesService } from './site-drawing-offline-packages.service';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
 import { ExtractSiteDrawingFieldsDto } from './dto/extract-fields.dto';
@@ -46,6 +48,8 @@ export class SiteDrawingsController {
     private readonly projectAuth: ProjectAuthorizationService,
     private readonly orgPerm: OrgCategoryPermissionService,
     private readonly imports: SiteDrawingImportService,
+    private readonly downloads: SiteDrawingDownloadsService,
+    private readonly offline: SiteDrawingOfflinePackagesService,
   ) {}
 
   // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
@@ -216,7 +220,7 @@ export class SiteDrawingsController {
   @Get('offline-packages')
   @ApiOperation({ summary: "The current user's offline drawing packages for this project" })
   async listOfflinePackages(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.svc.listOfflinePackages(u.companyId, u.id, pid));
+    return ok(await this.offline.listOfflinePackages(u.companyId, u.id, pid));
   }
 
   @Get('check-drawing-number')
@@ -300,7 +304,7 @@ export class SiteDrawingsController {
     if (!canDownloadDrawingPdfByRole(u.companyRole)) {
       throw new ForbiddenException({ code: 'INSUFFICIENT_CATEGORY_PERMISSION', message: 'Your role cannot download drawing PDFs.' });
     }
-    const { buffer, filename } = await this.svc.bulkDownloadCurrent(u.companyId, pid, u.id, dto.ids, u.companyRole);
+    const { buffer, filename } = await this.downloads.bulkDownloadCurrent(u.companyId, pid, u.id, dto.ids, u.companyRole);
     res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` });
     return new StreamableFile(buffer);
   }
@@ -359,13 +363,13 @@ export class SiteDrawingsController {
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('revisionId') revisionId: string,
     @Query('purpose') purpose?: 'view' | 'download',
   ) {
-    return ok(await this.svc.getAuthorizedDownloadUrl(u.companyId, pid, u.id, revisionId, purpose === 'download' ? 'download' : 'view', u.companyRole));
+    return ok(await this.downloads.getAuthorizedDownloadUrl(u.companyId, pid, u.id, revisionId, purpose === 'download' ? 'download' : 'view', u.companyRole));
   }
 
   @Post('offline-packages')
   @ApiOperation({ summary: 'Start tracking an explicit offline download — opt-in, per user' })
   async startOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: StartOfflinePackageDto) {
-    return ok(await this.svc.startOfflinePackage(u.companyId, u.id, pid, dto.revisionId, u.companyRole));
+    return ok(await this.offline.startOfflinePackage(u.companyId, u.id, pid, dto.revisionId, u.companyRole));
   }
 
   @Patch('offline-packages/:packageId/complete')
@@ -373,19 +377,19 @@ export class SiteDrawingsController {
   async completeOfflinePackage(
     @CurrentUser() u: AuthenticatedUser, @Param('packageId') packageId: string, @Body() dto: CompleteOfflinePackageDto,
   ) {
-    return ok(await this.svc.completeOfflinePackage(u.companyId, u.id, packageId, dto));
+    return ok(await this.offline.completeOfflinePackage(u.companyId, u.id, packageId, dto));
   }
 
   @Post('offline-packages/:packageId/revalidate')
   @ApiOperation({ summary: 'Revalidate an offline package against the current register on reconnect' })
   async revalidateOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('packageId') packageId: string) {
-    return ok(await this.svc.revalidateOfflinePackage(u.companyId, u.id, packageId));
+    return ok(await this.offline.revalidateOfflinePackage(u.companyId, u.id, packageId));
   }
 
   @Patch('offline-packages/:packageId/remove')
   @ApiOperation({ summary: 'Remove an offline package record (the client deletes the local IndexedDB bytes)' })
   async removeOfflinePackage(@CurrentUser() u: AuthenticatedUser, @Param('packageId') packageId: string) {
-    await this.svc.removeOfflinePackage(u.companyId, u.id, packageId);
+    await this.offline.removeOfflinePackage(u.companyId, u.id, packageId);
     return ok({ removed: true });
   }
 }

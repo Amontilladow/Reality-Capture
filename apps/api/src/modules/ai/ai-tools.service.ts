@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RfisService } from '../rfis/rfis.service';
 import { IssuesService } from '../issues/issues.service';
+import { IssueDashboardService } from '../issues/issue-dashboard.service';
 import { SnaggingService } from '../snagging/snagging.service';
 import { RiskService } from '../risk/risk.service';
 import { ProgressReportsService } from '../progress-reports/progress-reports.service';
@@ -69,6 +70,7 @@ export class AiToolsService {
     private readonly transmittals: TransmittalsService,
     private readonly qa: QaService,
     private readonly siteDrawings: SiteDrawingsService,
+    private readonly issueDashboard: IssueDashboardService,
   ) {}
 
   async getProjectSummary(ctx: AssistantContext): Promise<ToolResult> {
@@ -378,7 +380,7 @@ export class AiToolsService {
   async getOverdueItems(ctx: AssistantContext): Promise<ToolResult> {
     const [rfiSummary, issueSummary, snagSummary] = await Promise.all([
       this.rfis.getSummary(ctx.companyId, ctx.projectId),
-      this.issues.getSummary(ctx.companyId, ctx.projectId),
+      this.issueDashboard.getSummary(ctx.companyId, ctx.projectId),
       this.snagging.getSummary(ctx.companyId, ctx.projectId),
     ]);
     return {

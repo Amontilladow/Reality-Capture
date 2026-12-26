@@ -3,7 +3,9 @@ import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDown
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
-import { SiteDrawingsService, revisionUploadDate } from '../site-drawings/site-drawings.service';
+import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
+import { SiteDrawingDownloadsService } from '../site-drawings/site-drawing-downloads.service';
+import { revisionUploadDate } from '../site-drawings/site-drawing-rows';
 import { buildStatusStampedCopy, stampForRevision } from './drawing-status-stamp';
 import { generateToken, hashToken, isTokenShape } from './qr-link-token';
 import type { CreateQrLinkDto, QrAccessMode, QrEntityType } from './dto/qr-links.dto';
@@ -69,6 +71,7 @@ export class QrLinksService {
     private readonly access: ProjectAccessService,
     private readonly storage: StorageService,
     private readonly drawings: SiteDrawingsService,
+    private readonly downloads: SiteDrawingDownloadsService,
   ) {}
 
   // ── Creating and managing (signed-in) ─────────────────────────────────────
@@ -240,7 +243,7 @@ export class QrLinksService {
         throw new BadRequestException('Links and QR codes are available for PDF documents only. Download this file from the Projects Documents Hub instead.');
       }
       try {
-        const copy = await this.drawings.buildEdarCopy(link.companyId, link.projectId as string, { ...(rev as object), drawingId: drawing.id, documentCategory: drawing.documentCategory } as never);
+        const copy = await this.downloads.buildEdarCopy(link.companyId, link.projectId as string, { ...(rev as object), drawingId: drawing.id, documentCategory: drawing.documentCategory } as never);
         const bytes = copy.bytes ?? await this.storage.download(copy.key);
         return { kind: 'bytes', fileName: this.drawingFileName(drawing.drawingNumber, rev.revisionNumber), contentType: 'application/pdf', bytes };
       } catch (err) {
@@ -267,7 +270,7 @@ export class QrLinksService {
         original = await this.storage.download(rev.storageKey);
       } else {
         if (!link.createdBy) throw new Error('no owner to authorise the source fetch');
-        const source = await this.drawings.getAuthorizedDownloadUrl(link.companyId, link.projectId as string, link.createdBy, rev.id, 'download');
+        const source = await this.downloads.getAuthorizedDownloadUrl(link.companyId, link.projectId as string, link.createdBy, rev.id, 'download');
         const res = await fetch(source.url, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
         if (!res.ok) throw new Error(`source responded ${res.status}`);
         original = Buffer.from(await res.arrayBuffer());

@@ -18,7 +18,9 @@ describe('IssuesController', () => {
   beforeEach(() => {
     svc = stub();
     exp = stub();
-    ctrl = new IssuesController(svc as unknown as IssuesService, exp as unknown as IssueExportService);
+    // One stub stands in for IssuesService, IssueRemindersService and IssueDashboardService, so every case below
+    // still asserts on svc.
+    ctrl = new IssuesController(svc as unknown as IssuesService, exp as unknown as IssueExportService, svc as never, svc as never);
   });
 
   const dto = { x: 1 } as never;
