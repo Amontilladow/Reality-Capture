@@ -200,7 +200,6 @@ export default function PdfForgePage() {
         actions={doc ? (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={undo} disabled={busy || history.length === 0} className="min-h-11">Undo</Button>
-            <Button variant="ghost" onClick={close} disabled={busy} className="min-h-11">Close</Button>
             <Button onClick={download} disabled={busy} className="min-h-11">Download PDF</Button>
           </div>
         ) : undefined}
@@ -249,7 +248,7 @@ export default function PdfForgePage() {
             </div>
           ) : (
             <>
-              <div className="panel p-4 sm:p-4 flex items-center gap-4">
+              <div className="panel p-4 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-4">
                 <div className="w-11 h-11 shrink-0 rounded-lg bg-signal/10 border border-signal/30 flex items-center justify-center text-xs font-bold text-signal">PDF</div>
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold text-ink-100 truncate" dir="auto">{doc.name}</div>
@@ -258,6 +257,7 @@ export default function PdfForgePage() {
                     {history.length > 0 && ` · ${history.length} edit${history.length === 1 ? '' : 's'}, not saved until you download`}
                   </div>
                 </div>
+                <RemoveFile busy={busy} edits={history.length} onRemove={close} />
               </div>
 
               {pages.status === 'locked' && <UnlockPanel busy={busy} onUnlock={(password) => void edit('unlock', { password }, [], 'Password removed. You can edit this PDF now.')} />}
@@ -358,10 +358,40 @@ export default function PdfForgePage() {
               )}
             </>
           )}
-          <p className="text-xs text-ink-500 text-center">Your files are deleted from the server as soon as each step is done. The working copy stays in this browser tab until you download it.</p>
+          <p className="text-xs text-ink-500 text-center">Your files are deleted from the server as soon as each step is done. The working copy stays in this browser tab until you download it or remove it.</p>
         </div>
       </div>
     </div>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+    </svg>
+  );
+}
+
+/** Takes the open PDF off the page. With edits not yet downloaded, it asks once first, since they would be lost. */
+function RemoveFile({ busy, edits, onRemove }: { busy: boolean; edits: number; onRemove: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <div className="w-full sm:w-auto flex items-center justify-between sm:flex-col sm:items-end gap-2 shrink-0">
+        <span className="text-xs text-ink-300 text-right">Your {edits} edit{edits === 1 ? '' : 's'} will be lost.</span>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => setAsking(false)} className="min-h-10">Keep</Button>
+          <Button variant="danger" onClick={onRemove} className="min-h-10">Remove</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Button variant="ghost" disabled={busy} onClick={() => (edits > 0 ? setAsking(true) : onRemove())} className="shrink-0 min-h-11 gap-2" aria-label="Remove file">
+      <TrashIcon />
+      <span className="hidden sm:inline">Remove file</span>
+    </Button>
   );
 }
 
@@ -418,7 +448,15 @@ function FilePick({ label, accept, multiple, files, onFiles }: { label: string; 
       </label>
       {files.length > 0 && (
         <ul className="text-sm text-ink-300 flex flex-col gap-2">
-          {files.map((f, i) => <li key={`${f.name}-${i}`} className="truncate" dir="auto">{f.name} · {formatBytes(f.size)}</li>)}
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate" dir="auto">{f.name} · {formatBytes(f.size)}</span>
+              <button type="button" onClick={() => onFiles(files.filter((_, k) => k !== i))} aria-label={`Remove ${f.name}`}
+                className="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-ink-500 hover:text-danger hover:bg-danger/10">
+                <TrashIcon />
+              </button>
+            </li>
+          ))}
         </ul>
       )}
     </div>

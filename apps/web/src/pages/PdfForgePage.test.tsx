@@ -103,6 +103,30 @@ describe('Peditor', () => {
     expect(screen.getByText('2 unembedded font(s): Arial')).toBeTruthy();
   });
 
+  it('removes the open file, asking first when edits would be lost, and removes a file added to a tool', async () => {
+    renderPage();
+    await screen.findByText(/Drop a PDF here/);
+    openPdf();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove file' }));
+    expect(await screen.findByText(/Drop a PDF here/)).toBeTruthy();
+    openPdf();
+    fireEvent.click(await screen.findByRole('button', { name: /^Rotate/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Rotate' }).at(-1)!);
+    expect(await screen.findByText('Pages rotated.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove file' }));
+    expect(screen.getByText('Your 1 edit will be lost.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    fireEvent.click(screen.getByRole('button', { name: /Join PDFs/ }));
+    const add = document.querySelector('input[type=file][multiple]') as HTMLInputElement;
+    fireEvent.change(add, { target: { files: [new File(['%PDF'], 'rev-b.pdf'), new File(['%PDF'], 'rev-c.pdf')] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove rev-b.pdf' }));
+    expect(screen.queryByText(/rev-b\.pdf/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join 1 PDF' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText(/Drop a PDF here/)).toBeTruthy();
+  });
+
   it('writes page lists Paperbat reads, with runs as ranges', () => {
     expect(api.pageSpec([1, 2, 3, 5, 8, 9])).toBe('1-3,5,8-9');
     expect(api.pageSpec([3, 1, 2])).toBe('3,1-2');
