@@ -12,10 +12,9 @@ import { ProjectAccessService } from '../../common/authorization/project-access.
 import type { CompanyRole, EmailProvider, PaginationQuery } from '@engineeringos/types';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 
-// A single, project-scoped reference-number lookup; one entry per table
-// the brief names as an email workflow target (Section 7: RFIs, issues,
-// snagging, submittals). Adding a fifth related-record type later means
-// adding one entry here, not a new branch of custom logic.
+// A single, project-scoped reference-number lookup; one entry per email
+// workflow target (RFIs, issues, snagging, submittals). Adding another
+// related-record type means adding one entry here, not a new branch of logic.
 const REFERENCE_NUMBER_TABLES: { type: string; table: string; column: string }[] = [
   { type: 'rfi', table: 'rfis', column: 'rfi_number' },
   { type: 'issue', table: 'issues', column: 'issue_number' },
@@ -138,11 +137,10 @@ export class EmailComposerService {
   }
 
   // The email history / audit-trail view. Gated by the exact
-  // same project-membership check as send(): Section 10's "only
-  // authorized project members" applies to reading the communication
-  // history just as much as sending it. Never returns a message body;
-  // there isn't one stored (see migration 066's own header comment); only
-  // the metadata the brief's Section 8 actually asks for.
+  // same project-membership check as send(): only authorized project
+  // members may read the communication history, just as for sending it.
+  // Never returns a message body; none is stored (see migration 066's
+  // header comment), only the delivery metadata.
   async listMessages(
     companyId: string, userId: string, companyRole: CompanyRole, projectId: string,
     query: PaginationQuery & { relatedRecordType?: string; relatedRecordId?: string },
@@ -195,8 +193,7 @@ export class EmailComposerService {
   }
 
   // Fetches and re-validates each already-uploaded attachment against the
-  // same size/extension allow-list RFI attachments use (ticket 2b's own
-  // constants): the client-declared contentType/filename on the DTO is
+  // same size/extension allow-list RFI attachments use: the client-declared contentType/filename on the DTO is
   // never trusted for the size check, only the real object as stored.
   //
   // Security-critical: unlike RfisService.addAttachment() (which only ever
@@ -234,14 +231,14 @@ export class EmailComposerService {
     }));
   }
 
-  // "Auto-match by reference number" (the brief's own chosen design): an
+  // Auto-match by reference number: an
   // explicit relatedRecordType/Id always wins over guessing, and is
   // verified to actually belong to this project before being trusted;
   // a client-supplied ID is not proof by itself. Only when neither is
   // given does this scan the subject for a reference-number-shaped token
   // and look it up across every workflow table; more than one hit (or
-  // zero) is left unmatched rather than guessed, per the brief's own
-  // "do not silently associate the wrong record" caution.
+  // zero) is left unmatched rather than guessed, so an email is never
+  // silently attached to the wrong record.
   private async resolveRelatedRecord(companyId: string, projectId: string, dto: SendEmailDto): Promise<{ type: string; id: string } | null> {
     const relatedRecordId = dto.relatedRecordId;
     if (dto.relatedRecordType && relatedRecordId) {

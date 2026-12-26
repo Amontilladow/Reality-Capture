@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { CONVERT_MAX_UPLOAD_BYTES, CONVERT_MAX_UPLOAD_MB, type ConvertFormat, type ConvertFormatList, type ConvertTargets } from '@engineeringos/types';
+import { blobErrorMessage, saveBlob } from './blob';
 import { apiGet, apiPost, http } from './client';
 import { DEFAULT_CONTENT_TYPE, putToStorage, type PresignedTarget } from './storage-upload';
 
@@ -61,31 +61,11 @@ export async function convertFile(
     }
     return { blob: res.data as Blob, filename, files: Number(res.headers['x-convert-files'] ?? 1) || 1 };
   } catch (err) {
-    throw new Error(await blobErrorMessage(err));
+    throw new Error(await blobErrorMessage(err, 'The conversion took too long. Try a smaller file.', 'The file could not be converted.'));
   }
-}
-
-// With responseType 'blob', an error body (the API's JSON envelope) also arrives as a Blob.
-async function blobErrorMessage(err: unknown): Promise<string> {
-  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
-    try {
-      const parsed = JSON.parse(await err.response.data.text()) as { error?: { message?: string }; message?: string };
-      const message = parsed.error?.message ?? parsed.message;
-      if (message) return message;
-    } catch { /* not JSON */ }
-  }
-  if (axios.isAxiosError(err) && err.code === 'ECONNABORTED') return 'The conversion took too long. Try a smaller file.';
-  return err instanceof Error && err.message ? err.message : 'The file could not be converted.';
 }
 
 /** Saves a converted file through the browser. */
 export function saveConverted(file: ConvertedFile): void {
-  const url = URL.createObjectURL(file.blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  saveBlob(file.blob, file.filename, 30_000);
 }

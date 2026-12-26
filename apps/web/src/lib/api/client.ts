@@ -1,6 +1,7 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
 import type { ApiResponse, ApiError } from '@engineeringos/types';
 import { useAuthStore } from '../../store/auth.store';
+import { saveBlob } from './blob';
 
 // In dev, requests go through the Vite dev proxy at /api -> http://localhost:3000/api/v1.
 // In production (frontend and backend on separate hosts), VITE_API_BASE must point
@@ -182,17 +183,6 @@ export async function apiDelete<T>(url: string, config?: AxiosRequestConfig): Pr
   return res.data.data;
 }
 
-function saveBlob(blob: Blob, filename: string): void {
-  const blobUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = blobUrl;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(blobUrl);
-}
-
 // Downloads a binary response (e.g. a generated PDF) and saves it via the
 // browser, the same way a normal <a href download> would. Goes through the
 // same authenticated `http` instance as every other call here, since these
@@ -227,9 +217,11 @@ export async function apiFetchBlob(url: string): Promise<ArrayBuffer> {
 
 // Same as apiDownload(), but POSTs a body first; for exports whose input
 // (e.g. a bulk selection of issue ids) doesn't belong in a query string.
-export async function apiDownloadPost(url: string, body: unknown, filename: string): Promise<void> {
+// Resolves to the response headers, like apiDownload().
+export async function apiDownloadPost(url: string, body: unknown, filename: string): Promise<Record<string, unknown>> {
   const res = await http.post(url, body, { responseType: 'blob' });
   saveBlob(res.data as Blob, filename);
+  return res.headers as Record<string, unknown>;
 }
 
 // Meta (pagination) alongside data, for list endpoints.

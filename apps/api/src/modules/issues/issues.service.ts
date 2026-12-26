@@ -84,10 +84,8 @@ export class IssuesService {
 
   // ── Generate issue number ─────────────────────────────────────────────────
   // Sequential per (project, discipline): {projectCode}-{disciplineCode}-{0001}.
-  // Previously keyed off issue type ({projectCode}-{typeCode}-{0001}); this
-  // ticket (2a) moves numbering to discipline to match the reference
-  // issue-tracker's scheme. Existing rows' issue_number values are left
-  // untouched; this only affects newly created issues.
+  // Older rows may carry type-based numbers ({projectCode}-{typeCode}-{0001});
+  // they are never renumbered.
   private async generateIssueNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
     return this.db.withTenant(companyId, async (sql) => {
       const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
@@ -103,13 +101,9 @@ export class IssuesService {
     });
   }
 
-  // F4: assignment was previously accepted for any UUID with no check that
-  // the user is even on this project; holding manage_issues lets a caller
-  // reassign to someone with no visibility into the project at all, which
-  // defeats "assign to a subcontractor" as a meaningful access boundary.
-  // project_members is the single source of truth for project membership
-  // (project_lead is a role value within it, not a separate table/column;
-  // see projects.service.ts's own createProject()).
+  // An issue may only be assigned to someone who can see the project; otherwise
+  // holding manage_issues would let a caller hand work to a person with no access,
+  // and "assign to a subcontractor" would stop being an access boundary.
   private async assertAssigneeIsProjectMember(companyId: string, projectId: string, assigneeId: string): Promise<void> {
     // Eligible = anyone the project-access policy admits to this project (all-projects roles, project
     // members, explicit grants), active only; see ProjectAccessService.listAssignableUsers().
@@ -215,8 +209,8 @@ export class IssuesService {
   }
 
   // ── List ──────────────────────────────────────────────────────────────────
-  // Subcontractor isolation (owner's org-category RBAC sprint): a
-  // subcontractor member only ever sees the issues they raised.
+  // Subcontractor isolation: a subcontractor member only ever sees the issues
+  // they raised.
   async findAll(companyId: string, projectId: string, query: PaginationQuery & {
     status?: string; priority?: string; issueType?: string;
     assignedTo?: string; locationId?: string; elementId?: string;
@@ -307,11 +301,9 @@ export class IssuesService {
       WHERE i.id = ${issueId} AND i.project_id = ${projectId} AND i.company_id = ${companyId}
     `);
     if (!issue) throw new NotFoundException(`Issue ${issueId} not found.`);
-    // Unlike RFIs (which has an explicit "Main Contractor's RFIs, read-only"
-    // window for subcontractors), the owner's Issues/Snags matrix row grants
-    // Subcontractor nothing beyond "own company's issues only"; so a
-    // subcontractor viewer is isolated from EVERY issue they didn't create
-    // themselves, not just other subcontractors'.
+    // Unlike RFIs (which give subcontractors a read-only view of the Main
+    // Contractor's RFIs), the Issues/Snags matrix row grants Subcontractor only
+    // its own issues, so a subcontractor viewer sees no issue they didn't create.
     if (issue.createdBy !== viewerId && await isProjectSubcontractor(this.db, companyId, projectId, viewerId)) {
       throw new NotFoundException(`Issue ${issueId} not found.`);
     }
@@ -394,9 +386,9 @@ export class IssuesService {
   }
 
   // ── Update ────────────────────────────────────────────────────────────────
-  // Can no longer transition status to 'closed'; UpdateIssueDto rejects
-  // that value entirely; closing only happens through close() below, which
-  // enforces the creator-only rule this generic endpoint has no way to.
+  // Cannot set status to 'closed' (UpdateIssueDto rejects that value): closing
+  // only happens through close() below, which enforces the approver and
+  // evidence rules.
   async update(companyId: string, projectId: string, issueId: string, userId: string, dto: UpdateIssueDto) {
     const existing = await this.findOne(companyId, projectId, issueId);
 
@@ -493,16 +485,10 @@ export class IssuesService {
   // Deliberately its own endpoint, not reachable via update()'s DTO (which
   // rejects 'closed' outright; see UpdateIssueDto).
   //
-  // F5: Evidence-Based Issue Close-Out. Closing is no longer "the creator
-  // can always close their own issue": the brief specifically wants
-  // evidence plus "an approver sign-off from a permitted role," so the
-  // old creator-or-admin bypass (matching delete()'s own escape hatch) is
-  // gone; only a permitted role (same weight-based threshold RolesGuard
-  // applies for @Roles('company_admin','engineering_manager') elsewhere;
-  // see isPermittedApprover() below) may close, and only once at least one
-  // capture is attached as evidence. Still deliberately NOT gated by
-  // @RequireProjectPermission at the controller; the role check happens
-  // here, same place as before.
+  // Evidence-based close-out: only a permitted approver (isPermittedApprover()
+  // below) may close, and only once at least one capture is attached as
+  // evidence. The creator has no bypass. Not gated by @RequireProjectPermission
+  // at the controller; the role check happens here.
   async close(companyId: string, projectId: string, issueId: string, userId: string, userRole: CompanyRole) {
     const existing = await this.findOne(companyId, projectId, issueId);
     if (existing.status === 'closed') return existing;
@@ -549,12 +535,9 @@ export class IssuesService {
   // ── Delete ────────────────────────────────────────────────────────────────
   async delete(companyId: string, projectId: string, issueId: string, userId: string, userRole: CompanyRole) {
     const issue = await this.findOne(companyId, projectId, issueId);
-    // Only creator or admin can delete. Weight-based, not a hardcoded role
-    // array: see the identical reasoning on isPermittedApprover below (F5)
-    // — a literal ['company_admin','engineering_manager'] list silently
-    // excluded super_admin and technical_director despite both outranking
-    // engineering_manager everywhere else in this app.
-    const weight = COMPANY_ROLE_WEIGHT[userRole as CompanyRole] ?? 0;
+    // Only the creator or engineering_manager and above may delete. Weight-based,
+    // not a role list, so super_admin and technical_director pass too.
+    const weight = COMPANY_ROLE_WEIGHT[userRole] ?? 0;
     if (issue.createdBy !== userId && weight < COMPANY_ROLE_WEIGHT.engineering_manager) {
       throw new ForbiddenException('Only the issue creator or an administrator can delete an issue.');
     }
@@ -601,7 +584,7 @@ export class IssuesService {
     `);
 
     // attachment_url stores the raw storage key, not a usable link (see
-    // addAttachment() below and the ticket 2b report): resolve it to a
+    // addAttachment() below): resolve it to a
     // presigned read URL under a *different* field (attachmentReadUrl),
     // same raw-key/resolved-url split as findOne()'s
     // screenshotStorageKey -> screenshotUrl, rather than overwriting
@@ -660,40 +643,21 @@ export class IssuesService {
     return activity;
   }
 
-  // F5: the same "permitted role" threshold @Roles('company_admin',
-  // 'engineering_manager') resolves to via RolesGuard's weight comparison
-  // (roles.guard.ts): close()/bulkClose() can't use that decorator
-  // (close() is deliberately ungated at the controller so a plain
-  // @Roles() check isn't available there), so this reimplements the same
-  // weight-based logic rather than a hardcoded two-role array, which would
-  // otherwise silently exclude super_admin/technical_director despite
-  // both outranking engineering_manager everywhere else in this app.
-  //
-  // Also an OR with ProjectAuthorizationService's own check (manage_issues
-  // grant, or the project's own project_lead): previously this method
-  // only ever considered company role, so a project's own project_lead
-  // with no company-wide engineering_manager+ title could not close an
-  // issue on their own project, a real gap relative to how every other
-  // project-permission-gated route in this app already treats project_lead.
-  // Owner's org-category RBAC sprint: QAQC Team holds Approve/Close (A/X) on
-  // the Issues/Snags matrix row; added here as one more OR branch,
-  // alongside the two pre-existing ones (weight threshold, manage_issues
-  // grant), never replacing either. engineering_manager is already covered
-  // by the weight check above it (weight 70 == the threshold itself) and
-  // also by OrgCategoryPermissionService's own unconditional bypass for
-  // that category, so checking categoryCan() for it here would be
-  // redundant, not wrong; included anyway for a single, complete,
-  // self-contained permission check that doesn't depend on reading the
-  // weight branch above it to understand who's covered.
+  // Who may close an issue (close(), bulkClose(), forceStatus()). Any of:
+  // 1. engineering_manager or above by role weight (the same threshold RolesGuard
+  //    applies; close() is ungated at the controller, so it is checked here);
+  // 2. an operational close role (ISSUE_OPERATIONAL_CLOSE_ROLES);
+  // 3. an org category whose Issues/Snags matrix row grants close (e.g. QAQC Team);
+  // 4. a manage_issues grant on the project, which includes its project_lead.
   private async isPermittedApprover(companyId: string, userRole: CompanyRole, projectId: string, userId: string): Promise<boolean> {
-    const weight = COMPANY_ROLE_WEIGHT[userRole as CompanyRole] ?? 0;
+    const weight = COMPANY_ROLE_WEIGHT[userRole] ?? 0;
     if (weight >= COMPANY_ROLE_WEIGHT.engineering_manager) return true;
     if (ISSUE_OPERATIONAL_CLOSE_ROLES.includes(userRole)) return true;
-    if (categoryCan(getOrgCategory(userRole as CompanyRole), 'issues_snags', 'close')) return true;
+    if (categoryCan(getOrgCategory(userRole), 'issues_snags', 'close')) return true;
     return this.projectAuth.hasProjectPermission({ companyId, id: userId, companyRole: userRole }, projectId, 'manage_issues');
   }
 
-  // F5: the capture that justifies closing this issue, for the closure's
+  // The capture that justifies closing this issue, for the closure's
   // own audit-trail row (issue_activities.capture_id): the primary
   // evidence photo if one was marked, else the most recently attached one.
   // Returns null when no evidence exists at all, which callers treat as
@@ -708,7 +672,7 @@ export class IssuesService {
     return (row?.captureId as string | undefined) ?? null;
   }
 
-  // F5: the evidence photos attached to this issue, for the close-out UI to
+  // The evidence photos attached to this issue, for the close-out UI to
   // display and to gate its own "Close" button client-side (the backend
   // enforces the real requirement in close()/forceStatus()/bulkClose();
   // this is purely for the UI to show the right thing, not a second source
@@ -780,7 +744,7 @@ export class IssuesService {
   }
 
   // ══════════════════════════════════════════════════════════════════════
-  // Ticket 2b: workflow actions
+  // Workflow actions
   // ══════════════════════════════════════════════════════════════════════
 
   // ── Forward ─────────────────────────────────────────────────────────────
@@ -1015,10 +979,8 @@ export class IssuesService {
     }
     const isClosing = dto.status === 'closed' && existing.status !== 'closed';
 
-    // F5: the force-status path is already @Roles-gated to the same
-    // permitted-approver set close() requires, but it had no evidence
-    // check at all; "closing an issue requires... evidence" applies
-    // here too, there's no force-path exception for it in the brief.
+    // The force-status path is @Roles-gated to the same approvers close()
+    // requires, and closing through it needs evidence just the same.
     let evidenceCaptureId: string | null = null;
     if (isClosing) {
       evidenceCaptureId = await this.getEvidenceCaptureId(companyId, issueId);
@@ -1069,9 +1031,8 @@ export class IssuesService {
   // withTenant()'s transaction so the status updates and their activity
   // log entries succeed or fail together.
   //
-  // F5: same permitted-role-and-evidence rule as the single-issue close();
-  // the old creator-only bypass is gone, and an issue with no evidence
-  // attached is treated the same as one the caller isn't allowed to touch:
+  // Same permitted-role-and-evidence rule as the single-issue close(); an
+  // issue with no evidence attached is treated like one the caller isn't allowed to touch:
   // silently skipped (reported back via `skipped`) rather than failing the
   // whole batch, same "don't let one bad item block the rest" shape this
   // method already had.

@@ -783,7 +783,7 @@ export class SiteDrawingsService {
     };
   }
 
-  // ── Organization mapping (master spec section 4) ────────────────────────
+  // ── Organization mapping ────────────────────────────────────────────────
 
   async listOrgMappings(companyId: string, projectId: string): Promise<SiteDrawingOrgMapping[]> {
     await assertProjectInCompany(this.db, companyId, projectId);
@@ -813,7 +813,7 @@ export class SiteDrawingsService {
     `);
   }
 
-  // ── Landing dashboard stats (master spec section 10) ────────────────────
+  // ── Landing dashboard stats ─────────────────────────────────────────────
   // One pass over the register's status columns, server-side -- the Hub
   // page needs this on first load alongside the filtered list, not a
   // second full client-side scan of whatever page happens to be loaded.

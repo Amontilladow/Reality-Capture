@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { categoryCan, getOrgCategory, SITE_RESTRICTED_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { categoryCan, getOrgCategory, SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { useAuthStore } from '../../store/auth.store';
 import type { Animation } from 'react-useanimations';
 import { WithAnimatedIcon } from '../ui/AnimatedIcon';
@@ -22,7 +22,7 @@ export function QuickActions({ projectId, projectRole, onNewTask, onNewReminder 
   onNewTask: () => void;
   onNewReminder: () => void;
 }) {
-  const role = useAuthStore((s) => s.user?.companyRole) as CompanyRole | undefined;
+  const role = useAuthStore((s) => s.user?.companyRole);
   const cat = role ? getOrgCategory(role) : 'view_only';
   const superUser = projectRole === 'project_lead' || role === 'super_admin';
   const companyRestricted = Boolean(role && (SITE_RESTRICTED_COMPANY_ROLES as readonly string[]).includes(role));

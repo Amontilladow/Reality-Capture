@@ -20,7 +20,7 @@ import { errorMessage } from '../../../common/exceptions/error-message';
 // connection (modules/ai-connections), never cached, since different users
 // can have different providers/credentials simultaneously.
 //
-// Switching RealityCapture's own provider later (spec section 20/31) means
+// Switching RealityCapture's own provider later means
 // either: (a) set AI_PROVIDER + the new key and redeploy; zero code
 // changes for gemini/anthropic/openai, since adapters already exist; or
 // (b) for a new vendor, write one new class implementing

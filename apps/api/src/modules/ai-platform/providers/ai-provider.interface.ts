@@ -1,4 +1,4 @@
-// The one seam the whole AI rebuild is built around (spec section 3/20):
+// The one seam every AI provider goes through:
 // nothing outside modules/ai-platform/providers/* may import a vendor SDK directly.
 // Swapping providers means writing a new class that implements this
 // interface and pointing ProviderFactory at it; the Gateway, domain

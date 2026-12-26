@@ -14,7 +14,7 @@ import { getCapture, listCameraLocations, listCaptures } from '../../lib/api/cap
 import { getAlignment, getIssueLinks, savePose } from '../../lib/api/reality.api';
 import { getProject } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
-import { SECTION_7_VIEW_ONLY_COMPANY_ROLES, type CompanyRole } from '@engineeringos/types';
+import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
 import { projectKeys, bimModelKeys, captureKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
@@ -32,7 +32,7 @@ export default function RealityPage() {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   // Chairman, GM and Operations Manager view alignment but cannot change it (the API refuses them too).
-  const companyRole = useAuthStore((s) => s.user?.companyRole) as CompanyRole | undefined;
+  const companyRole = useAuthStore((s) => s.user?.companyRole);
   const canAlign = !companyRole || !SECTION_7_VIEW_ONLY_COMPANY_ROLES.includes(companyRole);
   const setParam = useCallback((key: string, value: string | null) => {
     setParams((prev) => {

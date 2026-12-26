@@ -38,7 +38,7 @@ export interface AssistantContext {
   userId: string;
   // What the user is currently looking at in the app, if anything; lets
   // "why is this high risk?" resolve without the user re-explaining what
-  // "this" is (spec section 18).
+  // "this" is.
   currentResourceType?: 'issue' | 'rfi' | 'snag_item';
   currentResourceId?: string;
 }
@@ -248,7 +248,7 @@ export class AiToolsService {
     };
   }
 
-  // Floor Plans (spec sections 16-21): a per-level listing, trimmed to what
+  // Floor Plans: a per-level listing, trimmed to what
   // the assistant needs to answer "which drawings cover level 3?" etc;
   // never the full capture-pin payload the real floor-plan viewer needs.
   async getFloorPlanDetails(ctx: AssistantContext, levelId?: string): Promise<ToolResult> {
@@ -336,7 +336,7 @@ export class AiToolsService {
     return { tool: 'getRiskSummary', category: 'risk', data: summary };
   }
 
-  // Context-aware (spec section 18): when the user is currently viewing a
+  // Context-aware: when the user is currently viewing a
   // specific issue/RFI/snag and asks "why is this high risk?", resolve the
   // risk row for that exact entity rather than making them name it again.
   async getRiskForCurrentResource(ctx: AssistantContext): Promise<ToolResult | null> {
@@ -422,7 +422,7 @@ export class AiToolsService {
     }
   }
 
-  // ── Draft tools (spec section 9) ────────────────────────────────────────
+  // ── Draft tools ─────────────────────────────────────────────────────────
   // These never touch the database. They return a structured, pre-filled
   // draft the frontend renders in the existing RfiFormModal/IssueFormModal
   // (Edit/Submit): only the user's own explicit Submit click calls the

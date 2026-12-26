@@ -13,39 +13,23 @@ export const COMPANY_ROLES = [
   'consultant',
   'client_representative',
   'project_engineer',
-  // ── Org-category sprint additions (see ORG_CATEGORIES/getOrgCategory below) ──
-  // Exact title matches from the owner's organizational chart, category
-  // "Management" (1.1-1.3; 1.4 is engineering_manager above, already existed).
-  // Nobody holds these until explicitly assigned via the existing company-role
-  // admin UI (ManageMembersModal): purely additive, same non-breaking
-  // ALTER TYPE ADD VALUE pattern already used for project_engineer (063) and
-  // subcontractor (070).
+  // ── Organizational-chart titles (see ORG_CATEGORIES/getOrgCategory below) ──
+  // Category "Management" (engineering_manager above is its own category).
+  // Nobody holds these until assigned in the company-role admin UI.
   'chairman',
   'general_manager',
   'operations_manager',
-  // Category "Document Control" (5.1-5.2) had NO company-wide title at all
-  // before this; 'document_controller' only existed as a per-project
-  // ProjectRole (project_members.role), a different axis entirely (see
-  // ProjectRole below). These are the company-wide equivalents.
+  // Category "Document Control": the company-wide equivalents of the per-project
+  // ProjectRole 'document_controller' (project_members.role, a separate axis).
   'project_document_controller',
   'document_control_assistant',
-  // Interim, deliberately generic stand-ins for the 8 individual-contributor
-  // titles the org chart lists under Engineering Team (Architect, Structural/
-  // Mechanical/Electrical Engineer, Draftsman, BIM Coordinator, BIM Modeler,
-  // Materials Engineer) and QAQC Team (QAQC Engineer, QAQC Inspector) that
-  // have no company-wide role today beyond the *_manager titles. This sprint
-  // is scoped to category-level enforcement only (see ORG_CATEGORIES): full
-  // per-title granularity for these 8 is an explicit future extension point
-  // (see ORG_TITLES), not built here. Until then, anyone hired into one of
-  // those 8 titles is assigned one of these two so they're at least correctly
-  // categorized.
+  // Generic Engineering Team and QAQC Team members, retired in favour of the
+  // real job titles below; kept so existing users and rows stay valid.
   'engineering_team_member',
   'qaqc_team_member',
-  // ── Real job titles (owner's decision, Dec 2026): every person signs up
-  // with their actual job, grouped by discipline (see COMPANY_ROLE_PICKER_
-  // GROUPS below). They replace the generic engineering_team_member /
-  // qaqc_team_member, now retired. Permissions still come from each
-  // title's org category, unchanged (COMPANY_ROLE_TO_ORG_CATEGORY).
+  // ── Real job titles: every person signs up with their actual job, grouped by
+  // discipline (see COMPANY_ROLE_PICKER_GROUPS below). Permissions come from
+  // each title's org category (COMPANY_ROLE_TO_ORG_CATEGORY).
   'project_director',
   'architect',
   'architectural_draftsman',
@@ -671,12 +655,11 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
   fm_document_controller: 10,
 };
 
-// ── Organizational categories (owner's RBAC sprint) ─────────────────────────
+// ── Organizational categories ───────────────────────────────────────────────
 //
-// A second, coarser classification layered on top of CompanyRole: "which of
-// the owner's 6 organizational categories does this company-wide title
-// belong to" (ORG_TITLES below documents the full 24-title chart those
-// categories come from). Checked by OrgCategoryPermissionService
+// A second, coarser classification layered on top of CompanyRole: "which
+// organizational category does this company-wide title belong to" (ORG_TITLES
+// below lists the organizational chart behind them). Checked by OrgCategoryPermissionService
 // (apps/api/src/common/authorization/org-category-permission.service.ts)
 // against a declarative module x category permission matrix; see
 // CATEGORY_PERMISSION_MATRIX in org-permission.types.ts.
@@ -688,18 +671,13 @@ export const COMPANY_ROLE_WEIGHT: Record<CompanyRole, number> = {
 // plain per-category lookup table with no special-cased boolean bolted on.
 //
 // 'view_only' covers company-wide titles the org chart doesn't place in any
-// of the 6 real categories at all (today: client_representative, which is
-// also the signup default; see SELF_REQUESTABLE_COMPANY_ROLES): view
-// access everywhere in the matrix, never create/edit/approve/close.
+// other category (e.g. client_representative, also the signup default; see
+// SELF_REQUESTABLE_COMPANY_ROLES): view access everywhere in the matrix,
+// never create/edit/approve/close.
 //
-// Subcontractor/"External" (org chart category 6) is deliberately NOT a
-// member of this enum: unlike the other 5 categories, it's inherently
-// project-scoped, not company-wide (see ProjectRole's own 'subcontractor'
-// value and its header comment): a user could in principle hold any
-// CompanyRole/OrgCategory and separately be a 'subcontractor' project member
-// on one specific project they were invited to. It stays on that existing,
-// separate axis; OrgCategoryPermissionService checks ProjectRole directly
-// for it rather than folding it in here.
+// 'subcontractor' here is the category of subcontractor staff titles. Being a
+// 'subcontractor' project member (ProjectRole) is a separate, project-scoped
+// axis that OrgCategoryPermissionService checks directly.
 export const ORG_CATEGORIES = [
   'management',
   'engineering_manager',
@@ -723,18 +701,14 @@ export type OrgCategory = typeof ORG_CATEGORIES[number];
 // listed explicitly (no fallthrough default) so adding a future CompanyRole
 // value without updating this map is a compile error, not a silent gap.
 //
-// Reconciliation notes for values with no exact title match in the owner's
-// org chart (flagged explicitly rather than guessed silently, per the
-// owner's own sprint instructions; see this sprint's session report for
-// the full writeup):
+// Values with no exact title match in the org chart:
 //  - commercial_manager, consultant, company_admin: no corresponding title
-//    anywhere in the chart -> mapped to 'management' (owner's decision:
-//    "map conservatively").
+//    anywhere in the chart -> mapped conservatively to 'management'.
 //  - technical_director: no exact title match either, but "Technical
 //    Manager" (org chart 3.1) is a close real-world synonym and sits under
 //    Engineering Team -> mapped there rather than folded into 'management'.
 //  - client_representative: no match anywhere, and is the signup default
-//    for every new self-registered user -> 'view_only' (owner's decision).
+//    for every new self-registered user -> 'view_only'.
 export const COMPANY_ROLE_TO_ORG_CATEGORY: Record<CompanyRole, OrgCategory> = {
   super_admin: 'management', // moot in practice: super_admin bypasses the category matrix entirely, see OrgCategoryPermissionService
   company_admin: 'management',
@@ -985,14 +959,11 @@ export function getOrgCategory(companyRole: CompanyRole): OrgCategory {
   return COMPANY_ROLE_TO_ORG_CATEGORY[companyRole] ?? 'view_only';
 }
 
-// Company roles that get the narrower "view only" restriction on Risk
-// Register/Reports/Snagging-reads/BuildLens/BuildLens Captures/AI Assistant
-// (owner's matrix section 7): deliberately NARROWER than
-// COMPANY_ROLE_TO_ORG_CATEGORY['management'], which also includes
-// company_admin/technical_director/commercial_manager/consultant: the
-// owner's section 7 rule names only Chairman/General Manager/Operations
-// Manager, not the whole Management category, so those other roles keep
-// their existing (unrestricted) access to this module set unchanged.
+// Senior-management titles that are view-only on Risk Register, Reports,
+// Snagging reads, BuildLens, BuildLens Captures and the AI Assistant
+// (SectionSevenViewOnlyGuard). Deliberately narrower than the 'management'
+// category: company_admin, commercial_manager and consultant keep full access
+// to these modules.
 export const SECTION_7_VIEW_ONLY_COMPANY_ROLES: readonly CompanyRole[] = [
   'chairman',
   'general_manager',
@@ -1002,12 +973,8 @@ export const SECTION_7_VIEW_ONLY_COMPANY_ROLES: readonly CompanyRole[] = [
   'mep_operations_manager',
 ];
 
-// Reference list of the owner's full 24-title organizational chart, grouped
-// by the 6 categories it defines. NOT an enforced type; this sprint
-// enforces permissions at the ORG_CATEGORIES level only (see that type's own
-// comment). Titles already backed by their own CompanyRole value are noted;
-// the rest are documented here as a future extension point for per-title
-// permission granularity, deliberately not built this sprint.
+// Reference list of the organizational chart's titles, grouped by category.
+// Not enforced: permissions apply at the ORG_CATEGORIES level only.
 export const ORG_TITLES: Record<OrgCategory | 'external', readonly string[]> = {
   subcontractor: [],
   consultant_reviewer: [],
@@ -1157,7 +1124,7 @@ export interface AuthenticatedUser {
   firstName: string;
   lastName: string;
   pendingApproval: boolean;
-  // Phase 4F onboarding: optional and absent from the JWT payload itself
+  // Onboarding flag: optional and absent from the JWT payload itself
   // (not worth the token bloat/staleness): only ever set from a fresh DB
   // read (login/accept-invitation/self-signup), never derived from the
   // token on its own.

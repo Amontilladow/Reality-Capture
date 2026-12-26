@@ -122,7 +122,7 @@ export function bulkDeleteRfis(projectId: string, rfiIds: string[]) {
   return apiPost<{ deleted: number; failed: number }>(`/projects/${projectId}/rfis/bulk-delete`, { ids: rfiIds });
 }
 
-// ── Workflow (Phase 3; wiring up the Phase 1 backend endpoints) ─────────
+// ── Workflow ──────────────────────────────────────────────────────────────
 export function submitRfi(projectId: string, rfiId: string) {
   return apiPost<RfiListItem>(`/projects/${projectId}/rfis/${rfiId}/submit`);
 }
@@ -176,7 +176,7 @@ export function reopenRfi(projectId: string, rfiId: string) {
   return apiPost<RfiListItem>(`/projects/${projectId}/rfis/${rfiId}/reopen`);
 }
 
-// ── Comments (Phase 2 backend, wired up here) ──────────────────────────────
+// ── Comments ──────────────────────────────────────────────────────────────
 export interface RfiComment {
   id: string;
   rfiId: string;
@@ -252,8 +252,7 @@ export function deleteRfiAttachment(projectId: string, rfiId: string, attachment
 
 // Full client-side flow: request the presigned URL, PUT the file straight
 // to storage, then register it as an rfi_attachments row. `extra` carries
-// the Phase 2 kind/documentType/etc. fields; optional so this still works
-// exactly as before for any caller that doesn't pass them.
+// the optional kind/documentType/etc. fields.
 export async function uploadRfiAttachment(
   projectId: string,
   rfiId: string,
