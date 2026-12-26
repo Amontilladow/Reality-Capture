@@ -18,7 +18,8 @@ export type InstallMode =
   | 'prompt'          // the browser's own install window is ready
   | 'ios'             // iPhone or iPad: Share > Add to Home Screen
   | 'mac-safari'      // Safari on a Mac: File > Add to Dock
-  | 'android-manual'  // Android browser without the event (Firefox and others): menu > Install / Add to Home screen
+  | 'android-manual'  // Android browser that hasn't offered its install window (yet): menu > Install / Add to Home screen
+  | 'desktop-manual'  // Chrome or Edge on a PC that hasn't offered its install window (yet): install icon or menu
   | 'none';           // already the app, already installed, or this browser can't install web apps
 
 let deferred: BeforeInstallPromptEvent | null = null;
@@ -81,10 +82,28 @@ export function currentInstallMode(): InstallMode {
   const ua = navigator.userAgent;
   if (isIosDevice(ua)) return 'ios';
   if (isMacSafari(ua)) return 'mac-safari';
-  // Chrome, Edge and Samsung Internet on Android fire the event when M4OS can be installed, so no event there means
-  // it already is. Firefox for Android never fires it but can still install from its menu.
-  if (/Android/.test(ua) && /Firefox\//.test(ua)) return 'android-manual';
+  // Chrome holds its install offer back until the person has tapped the page and stayed about 30 seconds, and some
+  // Android browsers (Samsung Internet, Firefox, Edge) never send it. So the button never waits for the offer: until
+  // it arrives, a tap shows the browser's own menu steps, and once it arrives a tap opens the real install window.
+  // (Moe, 26 Dec 2026: "Cannot see install button on phone".) Only a confirmed install hides it (checkInstalled).
+  if (/Android/.test(ua)) return 'android-manual';
+  if (/Chrome|Chromium|Edg\//.test(ua) && !/OPR|Firefox/.test(ua) && !/Mobile/.test(ua)) return 'desktop-manual';
   return 'none';
+}
+
+/** Chrome and Edge can say whether this very site is already installed on the device (manifest
+ *  related_applications lists M4OS itself). The browser sends no install offer for an installed app, so without this
+ *  an already-installed phone would keep showing the button. Runs once, in the background. */
+let checked = false;
+export async function checkInstalled(): Promise<void> {
+  if (checked || typeof navigator === 'undefined') return;
+  checked = true;
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<Array<{ platform: string }>> };
+  if (typeof nav.getInstalledRelatedApps !== 'function') return;
+  try {
+    const apps = await nav.getInstalledRelatedApps();
+    if (apps.some((a) => a.platform === 'webapp')) { installed = true; emit(); }
+  } catch { /* not supported here: keep showing the button */ }
 }
 
 function subscribe(listener: () => void) {
@@ -113,5 +132,6 @@ export async function promptInstall(): Promise<boolean> {
 export function __resetInstallStateForTests(): void {
   deferred = null;
   installed = false;
+  checked = false;
   emit();
 }
