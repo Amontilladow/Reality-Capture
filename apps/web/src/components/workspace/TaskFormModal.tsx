@@ -52,7 +52,7 @@ export function TaskFormModal({ open, onClose, task, defaults }: {
   const gaveIt = Boolean(task && !task.mine && task.assignedById === me?.id);
   const canAssign = canDelegateTasks(me?.companyRole) && !received && form.kind === 'task';
   const members = useQuery({
-    queryKey: ['projects', form.projectId, 'assignable-members'],
+    queryKey: projectKeys.assignableMembers(form.projectId ?? undefined),
     queryFn: () => getAssignableMembers(form.projectId as string),
     enabled: open && canAssign && Boolean(form.projectId),
   });
