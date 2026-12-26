@@ -259,6 +259,7 @@ export class RiskController {
     @Param('riskId') riskId: string,
     @Body() dto: SetHumanAssessmentDto,
   ) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.setHumanAssessment(u.companyId, pid, riskId, u.id, dto));
   }
 
@@ -271,6 +272,7 @@ export class RiskController {
     @Param('riskId') riskId: string,
     @Body() dto: SetMatrixOverrideDto,
   ) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.setMatrixOverride(u.companyId, pid, riskId, u.id, dto));
   }
 
@@ -278,6 +280,7 @@ export class RiskController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Clear a Risk Matrix override, reverting to the default priority (human assessment, else AI score)' })
   async clearMatrixOverride(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.clearMatrixOverride(u.companyId, pid, riskId, u.id));
   }
 
@@ -294,6 +297,7 @@ export class RiskController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'AI-generated explanation of this risk, grounded in its own factors/evidence/chain -- never a different recommendation than the deterministic one' })
   async getAiExplanation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.reports.generateAiExplanation(u.companyId, pid, riskId, u));
   }
 
@@ -316,6 +320,7 @@ export class RiskController {
   @Patch(':riskId/status')
   @RequireProjectPermission('manage_project_records')
   async setStatus(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: SetRiskStatusDto) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.setStatus(u.companyId, pid, riskId, u.id, dto.status, dto.reason));
   }
 
