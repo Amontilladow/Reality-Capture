@@ -205,7 +205,7 @@ export class BimService {
   // entire lifecycle, not just while active, so a second add() with the
   // same id after the first job COMPLETED silently no-ops and returns the
   // stale completed job instead of actually re-running (confirmed via a
-  // reprocess resilience test; see MASTER_BACKLOG.md). Idempotency for
+  // reprocess resilience test; see engineering-review/archive/MASTER_BACKLOG.md). Idempotency for
   // resume/retry is enforced at the application level instead, via
   // bim_models.stage_completion (see ifc-repository.service.ts).
   private async enqueueParseJob(companyId: string, projectId: string, modelId: string, storageKey: string) {

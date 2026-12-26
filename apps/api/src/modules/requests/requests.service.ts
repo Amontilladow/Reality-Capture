@@ -10,6 +10,7 @@ import {
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
 } from './request-rules';
 import { errorMessage } from '../../common/exceptions/error-message';
+import { isAtLeast } from '../workforce/workforce-role.util';
 import type { Actor, AuthenticatedUser } from '@engineeringos/types';
 import type { CreateRequestDto, ProfileDto } from './dto/requests.dto';
 
@@ -18,7 +19,8 @@ type RequestActor = Actor & Partial<Pick<AuthenticatedUser, 'firstName' | 'lastN
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const MAX_SIGNATURE_BYTES = 70 * 1024; // keeps the JSON body under the server's default 100 KB request limit
-const isAdmin = (u: RequestActor) => u.companyRole === 'super_admin' || u.companyRole === 'company_admin';
+// Company administrators and above, by the same COMPANY_ROLE_WEIGHT rule RolesGuard uses (super_admin, company_admin).
+const isAdmin = (u: RequestActor) => isAtLeast(u.companyRole, 'company_admin');
 
 // Company requests: leave, IT service and any future type. Every query runs under the caller's company
 // (withTenant + RLS). Who may act is decided here from the request's own steps, never from the client.

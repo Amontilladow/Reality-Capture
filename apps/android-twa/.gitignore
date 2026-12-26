@@ -1,0 +1,9 @@
+# Build output and signing material never go in the repo.
+.gradle/
+build/
+app/build/
+local.properties
+*.keystore
+*.jks
+*.p12
+signing.properties

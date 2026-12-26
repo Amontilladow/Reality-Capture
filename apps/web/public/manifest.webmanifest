@@ -69,6 +69,10 @@
     {
       "platform": "webapp",
       "url": "/manifest.webmanifest"
+    },
+    {
+      "platform": "play",
+      "id": "com.m4contracting.m4os"
     }
   ],
   "prefer_related_applications": false

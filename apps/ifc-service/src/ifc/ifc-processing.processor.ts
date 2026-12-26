@@ -20,7 +20,7 @@ import { ifcUserMessage, noViewWarning, skippedElementWarning, NO_FINGERPRINT_WA
 
 // Elements are extracted and written in fixed-size batches so memory use
 // stays bounded by batch size, not total element count; see
-// IFC_ARCHITECTURE_PROPOSAL.md and MASTER_BACKLOG.md for why this is the
+// IFC_ARCHITECTURE_PROPOSAL.md and engineering-review/archive/MASTER_BACKLOG.md for why this is the
 // realistic scalability lever available on top of web-ifc's synchronous,
 // whole-file-open API.
 const ELEMENT_BATCH_SIZE = 200;

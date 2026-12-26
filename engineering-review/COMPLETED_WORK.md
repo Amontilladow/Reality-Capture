@@ -205,7 +205,7 @@ Specific, not summarized. Organized by feature.
 
 ## Release Candidate Verification (this phase's final activity)
 
-Full RC report: `engineering-review/RC_VERIFICATION_REPORT_v0.1.md`.
+Full RC report: `engineering-review/archive/RC_VERIFICATION_REPORT_v0.1.md`.
 Verified the complete workflow (13 steps, login through properties
 display) end to end with real data. Zero critical/major/minor bugs open.
 Deployment guide and release checklist included in that document.

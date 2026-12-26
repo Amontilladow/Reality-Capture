@@ -11,7 +11,7 @@ import type { AiClientService } from '../ai-platform/ai-service-client/ai-client
 import type { QaqcService } from '../qaqc/qaqc.service';
 import type { SubmittalsService } from '../submittals/submittals.service';
 import type { TransmittalsService } from '../transmittals/transmittals.service';
-import type { QaService } from '../qa/qa.service';
+import type { QaInspectionsService } from '../qa-inspections/qa-inspections.service';
 
 const ctx: AssistantContext = { companyId: 'company-1', projectId: 'project-1', userId: 'user-1' };
 
@@ -44,7 +44,7 @@ function makeTools() {
     qaqc as unknown as QaqcService,
     submittals as unknown as SubmittalsService,
     transmittals as unknown as TransmittalsService,
-    qa as unknown as QaService,
+    qa as unknown as QaInspectionsService,
     siteDrawings as never,
     {} as never,
   );

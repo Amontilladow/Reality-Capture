@@ -3,8 +3,11 @@ import { Reflector } from '@nestjs/core';
 import { SiteRoleRestrictionGuard } from './site-role-restriction.guard';
 import type { SiteRoleService } from '../authorization/site-role.service';
 
-function makeContext(opts: { user?: unknown; method: string; path: string; params?: Record<string, string> }) {
-  const request = { user: opts.user, method: opts.method, path: opts.path, params: opts.params ?? {} };
+function makeContext(opts: { user?: unknown; method: string; path: string; params?: Record<string, string>; routePath?: string }) {
+  const request = {
+    user: opts.user, method: opts.method, path: opts.path, params: opts.params ?? {},
+    ...(opts.routePath ? { route: { path: opts.routePath } } : {}),
+  };
   return {
     switchToHttp: () => ({ getRequest: () => request }),
     getHandler: () => ({}),
@@ -127,5 +130,55 @@ describe('SiteRoleRestrictionGuard', () => {
     const ctx = (path: string) => makeContext({ user: restrictedUser, method: 'POST', path, params: { projectId: 'p1' } });
     await expect(guard.canActivate(ctx('/api/v1/projects/p1/site-drawings/bulk-download'))).resolves.toBe(true);
     await expect(guard.canActivate(ctx('/api/v1/projects/p1/site-drawings/bulk-workflow-status'))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  // Security fix: ProjectsController's own routes are shaped projects/:id, not projects/:projectId. The guard
+  // used to read only params.projectId, so a project-level site_engineer was never looked up (isRestricted got
+  // undefined) and could PATCH the project or manage its members. It now resolves the id like ProjectAccessGuard.
+  describe('project-level site_engineer on projects/:id routes', () => {
+    const projectId = '11111111-1111-4111-8111-111111111111';
+
+    it('looks the project up from params.id and blocks the write', async () => {
+      const { guard, siteRole } = makeGuard(false, true);
+      for (const [method, routePath, path] of [
+        ['PATCH', '/api/v1/projects/:id', `/api/v1/projects/${projectId}`],
+        ['POST', '/api/v1/projects/:id/members', `/api/v1/projects/${projectId}/members`],
+        ['DELETE', '/api/v1/projects/:id/members/:userId', `/api/v1/projects/${projectId}/members/u9`],
+      ]) {
+        await expect(
+          guard.canActivate(makeContext({ user: siteEngineerUser, method, path, routePath, params: { id: projectId, userId: 'u9' } })),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      }
+      expect(siteRole.isRestricted).toHaveBeenCalledWith(siteEngineerUser, projectId);
+      expect(siteRole.isRestricted).not.toHaveBeenCalledWith(siteEngineerUser, undefined);
+    });
+
+    it('still lets the same user through on projects/:id when they are not site_engineer on that project', async () => {
+      const { guard, siteRole } = makeGuard(false, false);
+      await expect(
+        guard.canActivate(makeContext({
+          user: siteEngineerUser, method: 'PATCH', path: `/api/v1/projects/${projectId}`,
+          routePath: '/api/v1/projects/:id', params: { id: projectId },
+        })),
+      ).resolves.toBe(true);
+      expect(siteRole.isRestricted).toHaveBeenCalledWith(siteEngineerUser, projectId);
+    });
+
+    it('does not treat a non-project :id (e.g. rfis/:id) as a project id', async () => {
+      const { guard, siteRole } = makeGuard(false, false);
+      await guard.canActivate(makeContext({
+        user: siteEngineerUser, method: 'PATCH', path: '/api/v1/rfis/r1', routePath: '/api/v1/rfis/:id', params: { id: 'r1' },
+      }));
+      expect(siteRole.isRestricted).toHaveBeenCalledWith(siteEngineerUser, undefined);
+    });
+
+    it('reads params.projectId on projects/:projectId routes', async () => {
+      const { guard, siteRole } = makeGuard(false, false);
+      await guard.canActivate(makeContext({
+        user: siteEngineerUser, method: 'POST', path: `/api/v1/projects/${projectId}/rfis`,
+        routePath: '/api/v1/projects/:projectId/rfis', params: { projectId },
+      }));
+      expect(siteRole.isRestricted).toHaveBeenCalledWith(siteEngineerUser, projectId);
+    });
   });
 });

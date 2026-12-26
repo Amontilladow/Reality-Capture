@@ -2,6 +2,7 @@ import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@
 import { Reflector } from '@nestjs/core';
 import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { SiteRoleService } from '../authorization/site-role.service';
+import { projectRouteParam } from '../authorization/project-access.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { apiPath } from '../../config/api-prefix';
 
@@ -85,7 +86,12 @@ export class SiteRoleRestrictionGuard implements CanActivate {
     if (!WRITE_METHODS.has(request.method)) return true; // reads are never restricted here
     if (PERSONAL_PATH_PATTERN.test(request.path ?? request.url)) return true;
 
-    const restricted = await this.siteRole.isRestricted(user, request.params?.projectId);
+    // Resolve the project the same way ProjectAccessGuard does, so ProjectsController's own
+    // projects/:id routes (PATCH :id, :id/members, ...) carry the project-level site_engineer
+    // restriction too. Falls back to params.projectId for any other route that names one.
+    const param = projectRouteParam(request.route?.path);
+    const projectId: string | undefined = param ? request.params?.[param] : request.params?.projectId;
+    const restricted = await this.siteRole.isRestricted(user, projectId);
     if (!restricted) return true;
 
     const path = request.path ?? request.url;

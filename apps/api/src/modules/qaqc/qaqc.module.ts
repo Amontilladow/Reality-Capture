@@ -7,7 +7,7 @@ import { RiskModule } from '../risk/risk.module';
 
 // Scope: formal QA/QC workflow at /projects/:projectId/qaqc: work inspection
 // requests (WIRs), NCRs and their sign-off gates. Simple pass/fail inspection
-// outcomes are the sibling qa module (qa_inspections).
+// outcomes are the sibling qa-inspections module (qa_inspections).
 @Module({
   imports: [NotificationsModule, StorageModule, RiskModule],
   controllers: [QaqcController],
