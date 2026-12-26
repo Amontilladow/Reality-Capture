@@ -26,7 +26,7 @@ describe('FutureUpdatesPage (Platform Owner only)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.listFutureUpdates.mockResolvedValue([
-      item({ id: 'oi', name: 'OpenInbox mail intake', status: 'held', since: '2026-12-26', needs: ['migration', 'server_setting'], migrations: [138], steps: ['Deploy it.', 'Release migration 138.'] }),
+      item({ id: 'oi', name: 'OpenInbox mail intake', status: 'held', since: '2026-12-26', needs: ['migration', 'server_setting'], migrations: [139], steps: ['Deploy it.', 'Release migration 139.'] }),
       item({ id: 'wa', name: 'WhatsApp alerts', since: '2026-12-25', needs: ['outside_setup', 'cost'], cost: 'Meta charges per conversation.' }),
       item({ id: 'tg', name: 'Telegram bot', status: 'not_built', area: 'Mail and alerts', onNow: null, checkedBy: 'none' }),
       item({ id: 'cad', name: 'CAD workstation step', area: 'Toolbox', onNow: true }),
@@ -37,9 +37,9 @@ describe('FutureUpdatesPage (Platform Owner only)', () => {
     renderIt();
     const oi = await screen.findByRole('article', { name: 'OpenInbox mail intake' });
     expect(within(oi).getByText('Held')).toBeInTheDocument();
-    expect(within(oi).getByText('Migration 138')).toBeInTheDocument();
+    expect(within(oi).getByText('Migration 139')).toBeInTheDocument();
     expect(within(oi).getByText(/How to turn it on \(2 steps\)/)).toBeInTheDocument();
-    expect(within(oi).getByText('Release migration 138.')).toBeInTheDocument();
+    expect(within(oi).getByText('Release migration 139.')).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'WhatsApp alerts' })).getByText('Meta charges per conversation.')).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Telegram bot' })).getByText('Not built yet')).toBeInTheDocument();
     expect(screen.getByText('Waiting to switch on').parentElement?.parentElement).toHaveTextContent('3');
