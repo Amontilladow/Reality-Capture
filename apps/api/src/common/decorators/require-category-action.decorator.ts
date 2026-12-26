@@ -11,6 +11,14 @@ export interface CategoryActionSpec {
   // admin-granted exception that worked before this sprint. Pass the same
   // permission(s) the route's old @RequireProjectPermission(...) named, if
   // any, so this decorator is a drop-in replacement, not a narrowing.
+  //
+  // It IS a widening, though: swapping @RequireProjectPermission(P) for
+  // @RequireCategoryAction(m, a, P) also lets through engineering_manager
+  // (always), every role whose category holds action a on module m, and
+  // the project's subcontractor members (left to SubcontractorRfiAccessGuard).
+  // So converting a route changes who may use it, and needs the owner's
+  // say-so per route; see docs/ROLE_PERMISSION_MATRIX.md section 6 for the
+  // routes still on the old decorator and why.
   fallbackPermissions?: ProjectPermission[];
 }
 

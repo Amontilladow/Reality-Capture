@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AuthenticatedUser } from '@engineeringos/types';
+import { EDAR_REVIEWER_COMPANY_ROLES, type AuthenticatedUser, type CompanyRole } from '@engineeringos/types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequireCategoryAction } from '../../../common/decorators/require-category-action.decorator';
+import { RequireExactRoles } from '../../../common/decorators/require-exact-roles.decorator';
 import { ok } from '../../../common/http/ok-response';
 import { EdarService } from './edar.service';
 import {
@@ -11,10 +12,22 @@ import {
   EdarReasonDto, EdarRegisterCommentsDto, EdarRespondDto, EdarReviewerDto, EdarSettingsDto, EdarSubmitDto, EdarVerifyDto,
 } from './edar.dto';
 
+// Who may change the engineering review settings: the engineering reviewers plus company administrators and above by
+// role weight (EdarService's canManageEdar). Today only company_admin and super_admin weigh company_admin's 90 or more,
+// and super_admin is already a reviewer, so the explicit list below is that same set (edar.controller.spec.ts checks it
+// against every company role).
+export const EDAR_SETTINGS_ROLES: readonly CompanyRole[] = [...EDAR_REVIEWER_COMPANY_ROLES, 'company_admin'];
+
 // Engineering Drawing Assurance & Release, inside the Projects Documents Hub (Site Drawings). Own path, so none of these
 // routes can collide with SiteDrawingsController's GET ':id'. Submissions and comment registration use the Drawings
 // category's existing 'create' action (the Document Controller's upload right); every review, assignment, verification
-// and release decision is checked in the service against the engineering reviewer roles, never against 'create'.
+// and release decision needs an engineering reviewer role, never 'create'.
+//
+// Gates: where the rule depends on the caller's role alone (reviewer decisions, settings), it is on the route with
+// @RequireExactRoles so the route table shows it, and EdarService checks the same rule again (assertReviewer,
+// canManageEdar) as defence in depth. Where it depends on the record (the action's assigned engineer may respond, record
+// the external approval and attach evidence; a verifier may not be the person who rectified), the check stays in the
+// service only, because no route decorator can see the record.
 @ApiTags('engineering-review')
 @ApiBearerAuth()
 @Controller('projects/:projectId/engineering-review')
@@ -28,6 +41,7 @@ export class EdarController {
   }
 
   @Put('settings')
+  @RequireExactRoles(...EDAR_SETTINGS_ROLES)
   @ApiOperation({ summary: 'Change the project engineering review settings (reviewers and company admins)' })
   async putSettings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: EdarSettingsDto) {
     return ok(await this.edar.updateSettings(u, pid, dto));
@@ -72,45 +86,53 @@ export class EdarController {
   }
 
   @Post('drawings/:drawingId/start')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async start(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string) {
     return ok(await this.edar.startReview(u, pid, id));
   }
 
   @Patch('drawings/:drawingId/reviewer')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   @ApiOperation({ summary: 'Reassign the responsible reviewer (the SLA clock is not reset)' })
   async reviewer(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarReviewerDto) {
     return ok(await this.edar.setReviewer(u, pid, id, dto.reviewerId));
   }
 
   @Post('drawings/:drawingId/release')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   @ApiOperation({ summary: 'Issue the M4 Engineering Release (all mandatory actions closed and verified)' })
   async release(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarNoteDto) {
     return ok(await this.edar.release(u, pid, id, dto.note));
   }
 
   @Post('bulk')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   @ApiOperation({ summary: 'Start review, release, hold or resume many drawings at once; each drawing is checked on its own' })
   async bulk(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: EdarBulkDto) {
     return ok(await this.edar.bulk(u, pid, dto.drawingIds, dto.action, dto.reason, dto.note));
   }
 
   @Post('drawings/:drawingId/hold')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async hold(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarReasonDto) {
     return ok(await this.edar.hold(u, pid, id, dto.reason, dto.clarification));
   }
 
   @Post('drawings/:drawingId/resume')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async resume(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarNoteDto) {
     return ok(await this.edar.resume(u, pid, id, dto.note));
   }
 
   @Post('drawings/:drawingId/reopen')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   @ApiOperation({ summary: 'Withdraw a release and take the revision back into review (the release record is kept, invalidated)' })
   async reopen(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('drawingId') id: string, @Body() dto: EdarReasonDto) {
     return ok(await this.edar.reopen(u, pid, id, dto.reason));
   }
 
   @Post('actions/assign')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async assign(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: EdarAssignDto) {
     return ok(await this.edar.assign(u, pid, dto));
   }
@@ -121,11 +143,13 @@ export class EdarController {
   }
 
   @Post('actions/:actionId/verify')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async verify(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('actionId') id: string, @Body() dto: EdarVerifyDto) {
     return ok(await this.edar.verify(u, pid, id, dto.decision, dto.note));
   }
 
   @Post('actions/:actionId/close-no-change')
+  @RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)
   async closeNoChange(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('actionId') id: string, @Body() dto: EdarJustificationDto) {
     return ok(await this.edar.closeNoChange(u, pid, id, dto.justification));
   }

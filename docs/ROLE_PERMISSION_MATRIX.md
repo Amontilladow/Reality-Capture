@@ -150,3 +150,44 @@ Confirmed mechanically for `users.controller.ts:33` (invite silently admits `tec
 
 ## 5. Not yet verified (time-budget limited, explicitly flagged rather than assumed clean)
 Full line-by-line review beyond decorator-level grep for: `documents.controller.ts`, `drawings.controller.ts`, `captures.controller.ts`, `submittals.controller.ts`, `transmittals.controller.ts`, `qa.controller.ts` bodies (pattern consistently matches ungated-create + `manage_project_records`-gated update/delete at the decorator level); the complete `AiUsageService` per-role quota table; `rfi-external-access` token expiry/single-use semantics; and the full `apps/web/src` frontend beyond `ManageMembersModal.tsx`/`AppShell.tsx` (which were checked and matched their server-side rules).
+
+## 6. Gate styles and where the decorator migration stops (December 2026)
+
+Written after a consistency pass whose rule was: who may do what must not change for any role. A route was moved to a different gate style only where the allowed set before and after is provably identical; everywhere else the difference is recorded here as a decision for the owner. Pinned by `apps/api/src/common/guards/__tests__/record-gate-styles.spec.ts` and `apps/api/src/modules/site-drawings/edar/edar.controller.spec.ts`.
+
+### 6.1 What each gate admits
+
+- `@RequireProjectPermission(P)`: super_admin, the project's `project_lead`, or a `project_permission_grants` row for P. Grants can only be given to `company_admin` (`ProjectsService.grantPermission`), so in practice: super_admin, the project lead, or a company_admin holding P on that project. (`raise_rfis` is also held by the project's subcontractor members.)
+- `@RequireCategoryAction(m, a, P...)`: everything above, **plus** engineering_manager (always), every company role whose org category holds action `a` on module `m` in `CATEGORY_PERMISSION_MATRIX`, and the project's subcontractor members (narrowed afterwards by `SubcontractorRfiAccessGuard`). So swapping the old decorator for the new one always widens access; it is never a pure refactor.
+- `@RequireExactRoles(...)`: exactly the listed company roles. `@Roles(...)`: any role weighing at least the lightest listed role.
+
+### 6.2 End state of `@RequireProjectPermission` -> `@RequireCategoryAction`
+
+1. `@RequireCategoryAction` is for create / view / edit / approve / close on the six category modules (`rfis`, `drawings`, `issues_snags`, `bim`, `qaqc_checklists`, `document_approvals`).
+2. `@RequireProjectPermission` stays for record deletes (the category matrix has no `delete` action), team management, RFI external access, and modules outside the matrix (projects, risk, documents, buildings, progress reports, captures, GIS prep).
+3. Edit-type routes on a category module that are still on the old decorator, each held because conversion would admit more people:
+
+| Route | Today | `@RequireCategoryAction('rfis','edit', same fallback)` would also admit |
+|---|---|---|
+| `PUT /projects/:projectId/rfis/:id/letter` | manage_project_records | engineering_manager, Construction Team, subcontractor-category company roles, subcontractor project members |
+| `POST /projects/:projectId/rfis/:id/letter/share` | manage_project_records | same |
+| `POST .../rfis/:id/attachments/upload-url`, `POST .../rfis/:id/attachments`, `DELETE .../rfis/:id/attachments/:attachmentId` | manage_project_records or raise_rfis | engineering_manager, Construction Team, subcontractor-category company roles |
+| `POST .../rfis/:id/remind-drawing-update` | manage_rfis | engineering_manager plus the category's holders of whichever action is chosen |
+
+Owner decision needed: should an engineering_manager or a Construction Team member who can already edit an RFI (`PATCH :id`) also be able to edit and share its notice letter and manage its attachments? If yes, convert those routes; if no, the current split is intended.
+
+### 6.3 Record DELETE: four rules, by design until decided
+
+| Module | Gate | Who |
+|---|---|---|
+| RFIs, Snagging, QA inspections, Submittals, Transmittals | `@RequireProjectPermission('manage_project_records')` | super_admin, project lead, company_admin with the grant |
+| QAQC (NCR/SOR/WIR/MIR) | `@RequireExactRoles('company_admin','super_admin')` | any company_admin (no grant needed), super_admin; a project lead who is not company_admin cannot |
+| Issues | `IssuesService.delete()` | the issue's creator, or a role weighing at least engineering_manager (engineering_manager, technical_director, company_admin, super_admin); a project lead cannot delete someone else's issue |
+| Site Drawings | `assertCanDeleteDrawings()` in the controller | the prevailing set plus any `technical_coordinator` |
+
+Owner decision needed: one delete rule for all record modules, or keep these four. Unifying any of them changes who can delete.
+
+### 6.4 Service-only checks made visible on the route
+
+- EDAR (`/projects/:projectId/engineering-review`): the reviewer decisions (start, reassign reviewer, release, bulk, hold, resume, reopen, assign actions, verify, close without change) carry `@RequireExactRoles(...EDAR_REVIEWER_COMPANY_ROLES)`, and `PUT settings` carries the reviewers plus company_admin. Same sets `EdarService.assertReviewer()` / `canManageEdar()` enforce, which still run. Respond, external approval and evidence stay service-only: the action's assigned engineer may do them, which depends on the record.
+- Issues: close, bulk close, delete, bulk delete, forward and verify stay service-only. Each rule depends on the record (creator, assignee) or ORs a role weight with a project grant, which route decorators (ANDed guards) cannot express without changing who passes. Each route now names its service rule in a comment.

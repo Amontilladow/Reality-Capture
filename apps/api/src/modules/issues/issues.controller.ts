@@ -90,6 +90,9 @@ export class IssuesController {
   // ── Bulk close (ticket 2b) ──────────────────────────────────────────────
   // Declared before ':id' below (like 'summary' above it) so it isn't
   // swallowed by the ':id' param route.
+  // Gate: IssuesService.bulkClose(): only a permitted approver (isPermittedApprover: role weight, the operational
+  // close roles, the issues_snags 'close' category or a manage_issues grant) closes anything; anyone else gets nothing
+  // closed. That rule ORs a weight threshold with a project grant, which no single route decorator can express.
   @Post('bulk-close')
   @ApiOperation({ summary: 'Close multiple issues at once (only ones the caller created, unless admin)' })
   async bulkClose(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkCloseIssuesDto) {
@@ -213,12 +216,17 @@ export class IssuesController {
     return ok(await this.svc.close(u.companyId, pid, id, u.id, u.companyRole));
   }
 
+  // Gate: IssuesService.delete(): the issue's creator, or a company role weighing at least engineering_manager's.
+  // Depends on the record (its creator), so it stays in the service; any route decorator would either let everyone
+  // through or shut out creators. Not the same rule as the other record modules' deletes
+  // (@RequireProjectPermission('manage_project_records')): see docs/ROLE_PERMISSION_MATRIX.md section 6.
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   async delete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
     return ok(await this.svc.delete(u.companyId, pid, id, u.id, u.companyRole));
   }
 
+  // Gate: the same per-issue rule as delete() above, checked for each id in IssuesService.bulkDelete().
   @Post('bulk-delete')
   @HttpCode(HttpStatus.OK)
   async bulkDelete(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: BulkDeleteDto) {
@@ -259,6 +267,7 @@ export class IssuesController {
   }
 
   // ── Forward (ticket 2b) ──────────────────────────────────────────────────
+  // Gate: IssuesService.forward(): the current assignee, the creator, or a permitted approver (record-dependent).
   @Post(':id/forward')
   @ApiOperation({ summary: 'Forward (reassign) an issue to another user -- only the current assignee (or an admin) may do this' })
   async forward(
@@ -277,6 +286,7 @@ export class IssuesController {
     return ok(await this.svc.submitCorrectiveAction(u.companyId, pid, id, u.id, u.companyRole, dto));
   }
 
+  // Gate: IssuesService.verify(): the issue's original creator only (record-dependent).
   @Post(':id/verify')
   @ApiOperation({ summary: 'Original creator only: RESOLVE (accept) or REOPEN (reject, comment required)' })
   async verify(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: VerifyIssueDto) {
