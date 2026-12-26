@@ -79,13 +79,15 @@ import whatsappConfig from './config/whatsapp.config';
 import microsoftGraphConfig from './config/microsoft-graph.config';
 import mailConfig from './config/mail.config';
 import { MailModule } from './modules/mail-centre/mail.module';
+import openinboxConfig from './config/openinbox.config';
+import { MailIntakeModule } from './modules/mail-intake/mail-intake.module';
 import gmailConfig from './config/google-gmail.config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, jwtConfig, storageConfig, redisConfig, googleCalendarConfig, aiConfig, emailConfig, whatsappConfig, microsoftGraphConfig, gmailConfig, mailConfig],
+      load: [appConfig, databaseConfig, jwtConfig, storageConfig, redisConfig, googleCalendarConfig, aiConfig, emailConfig, whatsappConfig, microsoftGraphConfig, gmailConfig, mailConfig, openinboxConfig],
       envFilePath: ['.env.local', '.env'],
     }),
     // A single named throttler on purpose. @nestjs/throttler v5 enforces
@@ -166,6 +168,7 @@ import gmailConfig from './config/google-gmail.config';
     WorkforceModule,
     OutlookModule,
     MailModule,
+    MailIntakeModule,
     GmailModule,
     EmailComposerModule,
     RiskModule,

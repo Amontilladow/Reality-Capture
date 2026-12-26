@@ -1,9 +1,12 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { MailAccountsService, type OwnedAccount } from './mail-accounts.service';
 import { MailMicrosoftClient } from './mail-microsoft.client';
 import { GraphMailProvider } from './providers/graph-mail.provider';
 import { ImapMailProvider } from './providers/imap-mail.provider';
-import type { ImapAccountConfig, MailProvider } from './mail.types';
+import { OpenInboxMailProvider } from './providers/openinbox-mail.provider';
+import { OpenInboxClient } from '../mail-intake/openinbox/openinbox.client';
+import type { ImapAccountConfig, MailProvider, OpenInboxAccountConfig } from './mail.types';
 import { isOAuthAuthRejection } from '../../common/net/oauth-auth-rejection';
 import { HttpRequestError } from '../../common/http/request-json';
 
@@ -14,6 +17,7 @@ export class MailService {
   constructor(
     private readonly accounts: MailAccountsService,
     private readonly ms: MailMicrosoftClient,
+    private readonly config: ConfigService,
   ) {}
 
   private async accessToken(companyId: string, userId: string, a: OwnedAccount): Promise<string> {
@@ -22,6 +26,12 @@ export class MailService {
     const t = await this.ms.refresh(a.refreshToken);
     await this.accounts.updateTokens(companyId, userId, a.id, t.accessToken, t.refreshToken, t.expiresAt);
     return t.accessToken;
+  }
+
+  /** OpenInbox accounts work only while OPENINBOX_ENABLED is on; switching it off makes them answer 404. */
+  private openInbox(a: OwnedAccount): MailProvider {
+    if (!this.config.get<boolean>('openinbox.enabled')) throw new NotFoundException('Mail account not found.');
+    return new OpenInboxMailProvider(new OpenInboxClient((a.config as OpenInboxAccountConfig).baseUrl, a.secret), a.email);
   }
 
   /**
@@ -35,7 +45,9 @@ export class MailService {
     try {
       const provider: MailProvider = account.provider === 'microsoft'
         ? new GraphMailProvider(await this.accessToken(companyId, userId, account))
-        : new ImapMailProvider(account.config as ImapAccountConfig, account.email, account.secret);
+        : account.provider === 'openinbox'
+          ? this.openInbox(account)
+          : new ImapMailProvider(account.config as ImapAccountConfig, account.email, account.secret);
       const result = await fn(provider);
       await this.accounts.touch(companyId, userId, accountId).catch(() => undefined);
       return result;
