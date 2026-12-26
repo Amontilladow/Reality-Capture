@@ -58,7 +58,7 @@ export function PlacementPicker({
   }
 
   return (
-    <div ref={host} className="flex flex-col gap-3">
+    <div ref={host} className="flex flex-col gap-4">
       {failed && <p className="text-sm text-danger">This page could not be shown. The stamp still goes where the numbers below say.</p>}
       {!page && !failed && <div className="aspect-[3/4] max-w-[560px] w-full rounded-lg bg-base-900 animate-pulse" aria-label="Drawing the page" />}
       {page && (
@@ -83,7 +83,7 @@ export function PlacementPicker({
           )}
         </div>
       )}
-      <label className="flex items-center gap-3 text-sm text-ink-300">
+      <label className="flex items-center gap-4 text-sm text-ink-300">
         <span className="shrink-0">Size</span>
         <input
           type="range" min={0.06} max={0.6} step={0.01} value={width}

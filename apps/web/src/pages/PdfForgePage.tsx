@@ -212,7 +212,7 @@ export default function PdfForgePage() {
           {error && <Alert tone="danger" title="Not done" onDismiss={() => setError('')}>{error}</Alert>}
           {notice && !error && <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>}
           {busy && (
-            <div className="panel p-3 flex items-center gap-3 text-sm text-ink-300" role="status">
+            <div className="panel p-4 flex items-center gap-4 text-sm text-ink-300" role="status">
               <svg aria-hidden="true" className="w-4 h-4 animate-spin text-blueprint" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" opacity="0.25" /><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
               {stage.kind === 'uploading' ? `Uploading ${Math.round(stage.fraction * 100)}%` : 'Working on your PDF…'}
             </div>
@@ -238,18 +238,18 @@ export default function PdfForgePage() {
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="6" width="18" height="14" rx="2" /><circle cx="12" cy="13" r="3.5" /><path d="M8 6l1.5-2h5L16 6" /></svg>
                 Make a PDF from photos
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
                 {GROUPS.map((g) => (
-                  <div key={g.title} className="rounded-lg bg-base-900 border border-base-700 p-3">
+                  <div key={g.title} className="rounded-lg bg-base-900 border border-base-700 p-4">
                     <div className="text-sm font-semibold text-ink-100">{g.title}</div>
-                    <div className="text-xs text-ink-500 mt-1">{g.tools.map((t) => t.label).join(' · ')}</div>
+                    <div className="text-xs text-ink-500 mt-2">{g.tools.map((t) => t.label).join(' · ')}</div>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
             <>
-              <div className="panel p-3 sm:p-4 flex items-center gap-3">
+              <div className="panel p-4 sm:p-4 flex items-center gap-4">
                 <div className="w-11 h-11 shrink-0 rounded-lg bg-signal/10 border border-signal/30 flex items-center justify-center text-xs font-bold text-signal">PDF</div>
                 <div className="min-w-0 flex-1">
                   <div className="text-base font-semibold text-ink-100 truncate" dir="auto">{doc.name}</div>
@@ -265,19 +265,19 @@ export default function PdfForgePage() {
 
               {pages.status !== 'locked' && (
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-                  <section className="panel p-3 sm:p-4 flex flex-col gap-3 min-w-0" aria-label="Pages">
+                  <section className="panel p-4 sm:p-4 flex flex-col gap-4 min-w-0" aria-label="Pages">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-sm text-ink-300">
                         {selected.size ? `${selected.size} page${selected.size === 1 ? '' : 's'} picked` : 'Tap pages to pick them'}
                       </div>
-                      <div className="flex gap-1">
+                      <div className="flex gap-2">
                         <button type="button" className="text-sm font-semibold text-blueprint hover:underline min-h-10 px-2" onClick={() => setSelected(new Set(Array.from({ length: pageCount }, (_, k) => k + 1)))} disabled={!pageCount}>All</button>
                         <button type="button" className="text-sm font-semibold text-blueprint hover:underline min-h-10 px-2 disabled:opacity-40" onClick={() => setSelected(new Set())} disabled={!selected.size}>None</button>
                       </div>
                     </div>
                     {pages.status === 'loading' && <p className="text-sm text-ink-500">Reading the pages…</p>}
                     {pages.status === 'ready' && (
-                      <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-3">
+                      <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 sm:gap-4">
                         {pages.pages.map((p, i) => {
                           const n = i + 1;
                           const on = selected.has(n);
@@ -292,7 +292,7 @@ export default function PdfForgePage() {
                                 style={{ aspectRatio: String(p.aspect) }}
                               >
                                 {p.thumb ? <img src={p.thumb} alt="" className="absolute inset-0 w-full h-full object-contain" /> : <span className="absolute inset-0 animate-pulse bg-[#eef1f5]" />}
-                                <span className={`absolute left-1 bottom-1 min-w-6 h-6 px-1 rounded-md text-xs font-bold tabular-nums flex items-center justify-center ${on ? 'bg-blueprint text-base-950' : 'bg-base-950/80 text-ink-100'}`}>{n}</span>
+                                <span className={`absolute left-1 bottom-1 min-w-6 h-6 px-2 rounded-md text-xs font-bold tabular-nums flex items-center justify-center ${on ? 'bg-blueprint text-base-950' : 'bg-base-950/80 text-ink-100'}`}>{n}</span>
                                 {on && <span className="absolute right-1 top-1 w-6 h-6 rounded-full bg-blueprint text-base-950 flex items-center justify-center text-sm font-bold" aria-hidden="true">✓</span>}
                               </button>
                             </li>
@@ -333,7 +333,7 @@ export default function PdfForgePage() {
                       </div>
                     ) : (
                       GROUPS.map((g) => (
-                        <div key={g.title} className="panel p-3 sm:p-4">
+                        <div key={g.title} className="panel p-4 sm:p-4">
                           <div className="text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-500 mb-2">{g.title}</div>
                           <div className="grid grid-cols-2 gap-2">
                             {g.tools.map((t) => (
@@ -342,7 +342,7 @@ export default function PdfForgePage() {
                                 type="button"
                                 onClick={() => { setTool(t.id); setInsight(null); setNotice(''); }}
                                 disabled={busy || unavailable}
-                                className="flex items-center gap-2 text-left min-h-12 px-3 py-2 rounded-lg border border-base-600 bg-base-900 text-sm font-semibold text-ink-200 hover:border-blueprint hover:text-ink-100 disabled:opacity-50"
+                                className="flex items-center gap-2 text-left min-h-12 px-4 py-2 rounded-lg border border-base-600 bg-base-900 text-sm font-semibold text-ink-200 hover:border-blueprint hover:text-ink-100 disabled:opacity-50"
                                 title={t.hint}
                               >
                                 <span className="text-blueprint shrink-0">{t.icon}</span>
@@ -368,7 +368,7 @@ export default function PdfForgePage() {
 function UnlockPanel({ busy, onUnlock }: { busy: boolean; onUnlock: (password: string) => void }) {
   const [password, setPassword] = useState('');
   return (
-    <form className="panel p-4 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (password) onUnlock(password); }}>
+    <form className="panel p-4 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (password) onUnlock(password); }}>
       <div className="text-base font-semibold text-ink-100">This PDF is password-protected</div>
       <p className="text-sm text-ink-500">Type its password to remove the protection and edit it. The password is used once and not kept.</p>
       <input type="password" className="field-input min-h-11" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" aria-label="PDF password" />
@@ -395,7 +395,7 @@ interface PanelProps {
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className={`min-h-10 px-3 rounded-lg border text-sm font-semibold transition-colors ${on ? 'border-blueprint bg-blueprint/15 text-ink-100' : 'border-base-600 bg-base-900 text-ink-300 hover:border-blueprint hover:text-ink-100'}`}>
+      className={`min-h-10 px-4 rounded-lg border text-sm font-semibold transition-colors ${on ? 'border-blueprint bg-blueprint/15 text-ink-100' : 'border-base-600 bg-base-900 text-ink-300 hover:border-blueprint hover:text-ink-100'}`}>
       {children}
     </button>
   );
@@ -406,7 +406,7 @@ function Scope({ selection }: { selection: number[] }) {
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex flex-col gap-1 text-sm text-ink-300"><span className="font-semibold">{label}</span>{children}</label>;
+  return <label className="flex flex-col gap-2 text-sm text-ink-300"><span className="font-semibold">{label}</span>{children}</label>;
 }
 
 function FilePick({ label, accept, multiple, files, onFiles }: { label: string; accept: string; multiple?: boolean; files: File[]; onFiles: (f: File[]) => void }) {
@@ -417,7 +417,7 @@ function FilePick({ label, accept, multiple, files, onFiles }: { label: string; 
         {label}
       </label>
       {files.length > 0 && (
-        <ul className="text-sm text-ink-300 flex flex-col gap-1">
+        <ul className="text-sm text-ink-300 flex flex-col gap-2">
           {files.map((f, i) => <li key={`${f.name}-${i}`} className="truncate" dir="auto">{f.name} · {formatBytes(f.size)}</li>)}
         </ul>
       )}
@@ -464,7 +464,7 @@ function ToolPanel(p: PanelProps) {
 
 function Apply({ busy, disabled, onClick, children }: { busy: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 -mx-4 px-4 py-3 bg-base-800/95 backdrop-blur border-t border-base-600/60">
+    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 -mx-4 px-4 py-4 bg-base-800/95 backdrop-blur border-t border-base-600/60">
       <Button onClick={onClick} loading={busy} disabled={disabled} className="w-full justify-center min-h-11">{children}</Button>
     </div>
   );
@@ -529,7 +529,7 @@ function ReorderPanel({ pageCount, busy, edit }: PanelProps) {
   return (
     <>
       <p className="text-sm text-ink-500">Tap a page number, then move it.</p>
-      <div className="flex flex-wrap gap-1.5" role="listbox" aria-label="Page order">
+      <div className="flex flex-wrap gap-2" role="listbox" aria-label="Page order">
         {order.map((n, i) => (
           <button key={n} type="button" role="option" aria-selected={at === i} onClick={() => setAt(i)}
             className={`min-w-10 min-h-10 px-2 rounded-md border text-sm font-bold tabular-nums ${at === i ? 'border-blueprint bg-blueprint text-base-950' : n !== i + 1 ? 'border-blueprint/60 text-ink-100 bg-base-900' : 'border-base-600 text-ink-300 bg-base-900'}`}>
@@ -730,7 +730,7 @@ function FormsPanel({ busy, edit, check }: PanelProps) {
   const changed = Object.fromEntries(fields.filter((f) => !f.read_only && (values[f.name] ?? '') !== (f.value ?? '')).map((f) => [f.name, values[f.name] ?? '']));
   return (
     <>
-      <div className="flex flex-col gap-3 max-h-[50vh] overflow-y-auto pr-1">
+      <div className="flex flex-col gap-4 max-h-[50vh] overflow-y-auto pr-2">
         {fields.map((f) => (
           <Field key={f.name} label={f.name}>
             <input className="field-input min-h-11" value={values[f.name] ?? ''} disabled={f.read_only} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} dir="auto" />
@@ -826,7 +826,7 @@ function ComparePanel({ selection, pageCount, busy, insight, check, setInsight }
       </Field>
       <Apply busy={busy} disabled={!files.length} onClick={() => void run()}>Compare</Apply>
       {r && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <div className="grid grid-cols-3 gap-2 text-center">
             <Stat label="Changed" value={`${(r.result.diff_pixel_percent ?? 0).toFixed(1)}%`} tone={(r.result.diff_pixel_percent ?? 0) > 0 ? 'warn' : 'ok'} />
             <Stat label="Lines added" value={String(r.result.added_lines?.length ?? 0)} />
@@ -848,7 +848,7 @@ function PreflightPanel({ busy, insight, check, setInsight }: PanelProps) {
       <p className="text-sm text-ink-300">Checks fonts, picture sharpness, hidden data and protection before you print or submit.</p>
       <Apply busy={busy} onClick={() => void check('preflight', {}, []).then((res) => res && setInsight({ kind: 'preflight', result: (res.result ?? {}) as Extract<Insight, { kind: 'preflight' }>['result'] }))}>Run print check</Apply>
       {r && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-2 text-center">
             <Stat label="Score" value={`${r.score ?? 0}/100`} tone={(r.score ?? 0) >= 85 ? 'ok' : 'warn'} />
             <Stat label="Issues" value={String(r.issues?.length ?? 0)} tone={r.issues?.length ? 'warn' : 'ok'} />
@@ -896,8 +896,8 @@ function LineList({ title, lines, empty }: { title: string; lines?: string[]; em
   if (!lines?.length) return empty ? <p className="text-sm text-ok">{empty}</p> : null;
   return (
     <div>
-      <div className="text-sm font-semibold text-ink-300 mb-1">{title}</div>
-      <ul className="text-sm text-ink-300 flex flex-col gap-1 max-h-48 overflow-y-auto">
+      <div className="text-sm font-semibold text-ink-300 mb-2">{title}</div>
+      <ul className="text-sm text-ink-300 flex flex-col gap-2 max-h-48 overflow-y-auto">
         {lines.slice(0, 50).map((l, i) => <li key={i} className="break-words" dir="auto">{l}</li>)}
       </ul>
     </div>
