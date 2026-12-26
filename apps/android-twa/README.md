@@ -1,6 +1,6 @@
 # M4OS Android app
 
-A Trusted Web Activity: a small Android wrapper that opens https://m4os.com/projects full screen, with the M4OS name
+A Trusted Web Activity: a small Android wrapper that opens https://www.m4os.com/projects full screen, with the M4OS name
 and icon. Generated with Bubblewrap (`@bubblewrap/core` 1.28, Apache-2.0) from `apps/web/public/manifest.webmanifest`;
 `twa-manifest.json` records the settings it was generated from.
 
@@ -10,7 +10,7 @@ m4os.com (`apps/web/public/downloads/m4os.apk`). There is no Google Play listing
 | What | Value |
 |---|---|
 | Package | `com.m4contracting.m4os` |
-| Opens | `https://m4os.com/projects` (whole `https://m4os.com/` scope) |
+| Opens | `https://www.m4os.com/projects` (whole `https://www.m4os.com/` scope; m4os.com forwards there, so the app opens www directly) |
 | Android | 7.0 (API 24) and newer |
 | Without Chrome | opens in the phone's browser as a custom tab |
 
@@ -21,7 +21,7 @@ it opens. Build a new APK only to change the app itself (name, icon, start page,
 
 ## The browser bar
 
-Android shows the app without a browser bar only when https://m4os.com/.well-known/assetlinks.json lists the SHA-256
+Android shows the app without a browser bar only when https://www.m4os.com/.well-known/assetlinks.json lists the SHA-256
 fingerprint of the key that signed the APK (`apps/web/public/.well-known/assetlinks.json`). The `hosted-apk` check in
 `.github/workflows/android-app.yml` fails if the hosted APK and that file disagree.
 
