@@ -3,10 +3,10 @@
 FROM apache/superset:6.1.0
 USER root
 # Authlib is NOT a Superset dependency: Flask-AppBuilder lists it only as the optional "oauth" extra, so the plain image may not
-# contain it. Pinned to the version tested locally in Phase 4 S1 (FAB allows Authlib>=0.14,<2.0). Authlib 1.10.0 requires joserfc>=1.6.8
-# and cryptography>=45.0.1 (Superset 6.1.0 allows cryptography>=42.0.4,<47), so those two are pinned to the tested versions too.
-# PyJWT (ID token validation) and requests are already Superset dependencies and are not re-pinned here.
-RUN . /app/.venv/bin/activate && uv pip install --no-cache psycopg2-binary==2.9.10 Authlib==1.10.0 joserfc==1.8.0
+# contain it. The 6.1.0 image runs Python 3.10 (a first build with Authlib 1.10.0, which needs Python 3.11, failed at this step), so
+# Authlib is pinned to 1.6.9 (Python >=3.9, depends only on cryptography, which Superset already pins to >=42.0.4,<47, so nothing
+# is upgraded). FAB allows Authlib>=0.14,<2.0. PyJWT (ID token validation) and requests are Superset dependencies, not re-pinned.
+RUN . /app/.venv/bin/activate && uv pip install --no-cache psycopg2-binary==2.9.10 Authlib==1.6.9
 COPY superset_config.py entra_tokens.py entra_security.py /app/pythonpath/
 COPY provision.py isolation_tests.py load_test.py roles.py entrypoint.sh /app/m4os/
 RUN chmod +x /app/m4os/entrypoint.sh

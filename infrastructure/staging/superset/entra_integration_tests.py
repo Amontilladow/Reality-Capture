@@ -83,8 +83,14 @@ with app.app_context():
     # rate limit still active (Flask-Limiter, 5 per 40 s) – before it is switched off for the rest of the run
     c = app.test_client(); codes = [c.get("/login/azure").status_code for _ in range(34)]
     check("R1 sign-in rate limit is active on the GET routes (429 after 30 in a minute)", 429 in codes and codes[:30].count(429) == 0, f"first 429 at request {codes.index(429)+1 if 429 in codes else None}")
-    sess = remote._get_session() if hasattr(remote, "_get_session") else None
-    check("R2 Authlib requests carry a default timeout", sess is not None and getattr(sess, "default_timeout", None) == 10, str(getattr(sess, "default_timeout", None)))
+    # Version independent: the session Authlib builds from client_kwargs must carry the timeout (1.6.x builds it in _get_oauth_client, 1.8+ in _get_session)
+    sess = None
+    for name in ("_get_session", "_get_oauth_client"):
+        if hasattr(remote, name):
+            try: sess = getattr(remote, name)(); break
+            except TypeError: pass
+    if sess is None: sess = remote.client_cls(client_id="x", client_secret="y", **{k: v for k, v in remote.client_kwargs.items() if k in ("default_timeout", "scope")})
+    check("R2 Authlib requests carry a default timeout", getattr(sess, "default_timeout", None) == 10 and remote.client_kwargs.get("default_timeout") == 10, str(getattr(sess, "default_timeout", None)))
     sm.limiter.enabled = False
     # 1 authorised first login = registration
     A = fresh_oid(); ca = app.test_client(); r = signin(ca, id_token(A))
