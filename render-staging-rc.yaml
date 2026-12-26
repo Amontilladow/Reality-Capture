@@ -28,7 +28,7 @@ services:
     region: frankfurt
     autoDeploy: false
     healthCheckPath: /api/v1/health
-    preDeployCommand: sh -c "node apps/api/dist/database/run-migrations.js && node apps/api/staging-bootstrap.js"
+    preDeployCommand: sh -c "test $S3_BUCKET = m4os-rc-staging && node apps/api/dist/database/run-migrations.js && node apps/api/staging-bootstrap.js"
     envVars:
       - key: DB_HOST
         fromDatabase: { name: m4os-rc-staging-db, property: host }
