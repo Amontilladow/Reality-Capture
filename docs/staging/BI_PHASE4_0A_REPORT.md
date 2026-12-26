@@ -4,14 +4,14 @@ Date: 26 December 2026. Reference: Phase 4 plan, Revision 2. Scope: inspection, 
 
 ## 1. Branch, commit and working tree
 
-1. Phase 3 branch `staging/bi-pilot-phase3`: local tip `e6272f77`. The remote tip is `e099acc6` (Phase 3 plus the KPI and brief documents). Four local commits are **not pushed**: `e35fbcbc` (Phase 4 plan, KPI count reconciliation, four added independent checks), `2f1fe913` (Revision 2), `e6272f77` (wording), and nothing else. All are documents, one test script (`independent-kpis.js`) and one probe script; none changes a service.
+1. Phase 3 branch `staging/bi-pilot-phase3`: local tip `e6272f77`. The remote tip is `e099acc6` (Phase 3 plus the KPI and brief documents). Three local commits are **not pushed**: `e35fbcbc` (Phase 4 plan, KPI count reconciliation, four added independent checks), `2f1fe913` (Revision 2) and `e6272f77` (wording). All are documents, one test script (`independent-kpis.js`) and one probe script; none changes a service.
 2. New preparation branch `staging/bi-phase4-prep`, created from `e6272f77`, holding only this report and a Revision 3 corrections section in the plan. The Phase 3 branch is unchanged by it.
 3. Working tree clean. The branch is 16 commits ahead of `origin/main` (`b75b0b27`), and its diff against main touches only `docs/staging`, `infrastructure/staging` and `render-staging.yaml`; `render.yaml`, migrations (127, 128 untouched; ceiling 137: highest file `137_engineering_drawing_release.sql`) and application code are unchanged.
 4. The live Superset service runs commit `92999ab8` (deploy of 21:15 UTC on 25 Dec; later commits are documents only), with SQL Lab turned off by an environment variable set through the Render API.
 
 ## 2. Production not accessed
 
-Confirmed. No production database, service, secret or log was read or changed. The two Render calls made in this phase were `get_service` on the staging cron job and none on production. The only database queries were on a throwaway local PostgreSQL.
+Confirmed. No production database, service, secret or log was read or changed. The only Render call in this phase was a read of the staging cron job's configuration. The only database queries were on a throwaway local PostgreSQL.
 
 ## 3. No external resource or configuration changed
 
@@ -19,7 +19,7 @@ Confirmed. No Render setting, environment variable, plan, allow-list or deploy; 
 
 ## 4. Phase 3 work and evidence still outstanding
 
-1. Four unpushed commits (item 1). The four added independent measures (rejected 6, under review 6, unknown 3, unassigned 18) were verified on the scratch copy of the synthetic data only, not on the staging database.
+1. Three unpushed commits on the Phase 3 branch (section 1) and one on the preparation branch. The four added independent measures (rejected 6, under review 6, unknown 3, unassigned 18) were verified on the scratch copy of the synthetic data only, not on the staging database.
 2. **Configuration drift:** `render-staging.yaml` still sets `BI_SQLLAB_ENABLED: "true"` while the live service has `false`. The Blueprint has auto-sync off, so nothing reverts it today, but a manual sync would re-expose SQL Lab. Needs a one-line fix in a later approved commit.
 3. Dashboard screenshots are from the identical build on the scratch copy, not from the Render instance.
 4. No verification yet that the update-time columns used by `bi.data_freshness` are maintained by every write path. The import-batch time is a **creation** time, not an update time, and must be labelled "latest batch created".
