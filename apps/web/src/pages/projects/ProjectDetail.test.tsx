@@ -133,7 +133,7 @@ describe('ProjectDetail', () => {
     expect(screen.getByText('Captures: Kitchen')).toBeInTheDocument();
     expect(screen.getByText('Check the slab joint.')).toBeInTheDocument();
     expect(await screen.findByText('capture grid 2')).toBeInTheDocument();
-    expect(capturesApi.listCaptures).toHaveBeenCalledWith('p1', { locationId: 'L1', perPage: 24 });
+    expect(capturesApi.listCaptures).toHaveBeenCalledWith('p1', { locationId: 'L1', perPage: 24, origin: 'site' });
     expect(screen.getByRole('link', { name: 'Open 360° viewer' })).toHaveAttribute('href', '/projects/p1/viewer/L1');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
     expect(screen.queryByText('Captures: Kitchen')).toBeNull();

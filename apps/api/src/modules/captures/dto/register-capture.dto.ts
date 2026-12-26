@@ -8,6 +8,7 @@ export class RegisterCaptureDto {
   @IsDateString() capturedAt: string;
 
   @IsOptional() @IsUUID()    locationId?: string;
+  @IsOptional() @IsIn(['site', 'issue_evidence', 'qaqc_evidence']) origin?: string;
   @IsOptional() @IsString()  phase?: string;
   @IsOptional() @IsString()  title?: string;
   @IsOptional() @IsString()  description?: string;

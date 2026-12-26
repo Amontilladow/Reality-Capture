@@ -215,7 +215,7 @@ export function QaqcFormModal({
             />
           </div>
           {photos.length === 0 && (
-            <p className="text-xs text-ink-500 mt-2">Optional: quick evidence photos. They’ll also appear in the project’s Captures tab.</p>
+            <p className="text-xs text-ink-500 mt-2">Optional: quick evidence photos. They stay with this record and are not added to Reality Capture.</p>
           )}
           {photos.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-2">

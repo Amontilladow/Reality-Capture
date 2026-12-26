@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiDelete } from './client';
+import { apiGet, apiPost, apiPatch, apiDelete } from './client';
 import { presignedUpload, type PresignedTarget } from './storage-upload';
 
 // A pin is a place someone marked on a drawing; it can exist before any
@@ -78,6 +78,8 @@ export interface Drawing {
   scaleRatio?: string;
   scalePxPerM?: number;
   isCurrent: boolean;
+  /** Listed on Reality Capture's camera map (the file itself stays a drawing). */
+  cameraMap?: boolean;
   linkedCaptureCount?: number;
   downloadUrl?: string;
 }
@@ -88,6 +90,10 @@ export function listDrawings(projectId: string, levelId?: string) {
 
 export function getDrawing(projectId: string, drawingId: string) {
   return apiGet<Drawing>(`/projects/${projectId}/drawings/${drawingId}`);
+}
+
+export function setCameraMap(projectId: string, drawingId: string, cameraMap: boolean) {
+  return apiPatch<Drawing>(`/projects/${projectId}/drawings/${drawingId}/camera-map`, { cameraMap });
 }
 
 export function deleteDrawing(projectId: string, drawingId: string) {
@@ -114,6 +120,7 @@ export async function uploadDrawing(
     revision?: string;
     widthPx?: number;
     heightPx?: number;
+    cameraMap?: boolean;
   },
 ): Promise<Drawing> {
   return presignedUpload(file, {
@@ -128,6 +135,7 @@ export async function uploadDrawing(
       revision: meta.revision,
       widthPx: meta.widthPx,
       heightPx: meta.heightPx,
+      cameraMap: meta.cameraMap,
     }),
   }, { contentType: file.type || 'application/pdf' });
 }

@@ -68,7 +68,8 @@ export function CaptureUploadModal({
           projectId,
           qf.file,
           {
-            captureType,
+            // The file decides video vs photo; the selector only says which kind of photo.
+            captureType: qf.file.type.startsWith('video/') ? 'video' : captureType,
             locationId: locationId || undefined,
             // No title field in this quick-upload flow; default to the
             // filename rather than leaving every capture "Untitled".
@@ -86,6 +87,7 @@ export function CaptureUploadModal({
     }
     setUploading(false);
     queryClient.invalidateQueries({ queryKey: ['captures', projectId] });
+    queryClient.invalidateQueries({ queryKey: ['camera-locations', projectId] });
   }
 
   function handleClose() {
@@ -101,7 +103,7 @@ export function CaptureUploadModal({
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="field-label" htmlFor="captureType">Capture type</label>
+            <label className="field-label" htmlFor="captureType">Photo type</label>
             <Listbox
               id="captureType"
               className="field-input"
@@ -110,7 +112,6 @@ export function CaptureUploadModal({
             >
               <option value="photo_360">360° photo</option>
               <option value="photo_standard">Standard photo</option>
-              <option value="video">Video</option>
             </Listbox>
           </div>
           <div>
@@ -153,7 +154,7 @@ export function CaptureUploadModal({
           <input {...getInputProps()} />
           <UploadIcon strokeWidth={1.6} className="w-6 h-6 mx-auto mb-2 text-ink-500" />
           <p className="text-sm text-ink-300">Drag files here, or click to browse</p>
-          <p className="text-xs text-ink-500 mt-2">Images and video, uploaded directly to storage</p>
+          <p className="text-xs text-ink-500 mt-2">JPEG, PNG or WebP photos and MP4 or MOV video. Video files are filed as video.</p>
         </div>
 
         {files.length > 0 && (

@@ -157,7 +157,7 @@ const PROJECT_NAV_GROUPS: NavGroup[] = [
   // "captures" is the plan-and-pin tool (camera-location pins on an
   // uploaded plan, media attached per pin; CapturesPage.tsx), "buildlens"
   // plays back each location's captures over time, "bim" holds the models.
-  { id: 'reality-capture', items: [{ to: 'captures', label: 'Site capture', icon: IconCamera, anim: aAperture, alsoActive: ['bim', 'buildlens'] }] },
+  { id: 'reality-capture', items: [{ to: 'reality', label: 'Reality Capture', icon: IconCamera, anim: aAperture, alsoActive: ['captures', 'bim', 'buildlens'] }] },
   { id: 'reporting', items: [{ to: 'progress-report', label: 'Reports', icon: IconTrending, anim: aTrending, alsoActive: ['reports', 'risk'] }] },
   // Library on its own row; Share files moved to Toolbox (Moe, 19 Dec 2026).
   { id: 'library', items: [{ to: 'library', label: 'Library', icon: IconLibrary, anim: aBook }] },

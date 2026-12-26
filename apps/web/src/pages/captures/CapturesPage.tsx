@@ -1,374 +1,52 @@
-import { AnimatedButton } from '../../components/ui/AnimatedIcon';
-import aTrash from 'react-useanimations/lib/trash2';
-import { confirmDialog } from '../../store/confirm.store';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { DrawingViewer } from '../../components/drawing/DrawingViewer';
-import { DrawingUploadModal } from '../../components/drawing/DrawingUploadModal';
-import { PinPanel } from '../../components/drawing/PinPanel';
-import {
-  listDrawings, getDrawing, createPin, getPins, deleteDrawing, bulkDeleteDrawings, type Drawing, type Pin,
-} from '../../lib/api/drawings.api';
-import { getHierarchy, updateLocation, getProject } from '../../lib/api/projects.api';
-import { Input, SelectField } from '../../components/ui/Field';
-import { apiErrorMessage } from '../../lib/api/client';
-import { UploadIcon } from '../../components/ui/icons';
-import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
-import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
+import { CameraMap } from '../../components/captures/CameraMap';
+import { CaptureLibrary } from '../../components/captures/CaptureLibrary';
+import { UploadIcon } from '../../components/ui/icons';
+import { getProject } from '../../lib/api/projects.api';
 import { projectKeys } from '../../lib/query-keys';
+import { REALITY_EYEBROW } from '../../lib/reality';
 
-// "Buildlense Captures" (nav label; this route/component keeps its original
-// internal name, same convention as RFI/Issues/QAQC) is the camera-location
-// pin tool: upload a floor plan, open it, drop camera-location pins on it,
-// then attach photos/video/360s to a pin via PinPanel (unchanged, already
-// works regardless of a pin's purpose). It used to be a standalone
-// all-captures browse/upload gallery; that's been dropped from this tab
-// entirely in favor of this plan-and-pin workflow; ProjectDetail.tsx still
-// has its own capture grid + upload for browsing/adding captures generally.
-//
-// Deliberately separate from Floor Plans (FloorPlanViewer.tsx): Floor Plans
-// is the Issues/Snags pin workflow and stays that way. Both pages share the
-// same drawings/locations backend (a plan PDF uploaded on either page can
-// be opened from the other), but each filters the other purpose's pins out
-// of its own view via locations.pin_purpose (exposed as Pin.purpose).
+// Captures has two views: the library of site media (photos, 360s, video) and the camera map, where
+// camera positions are placed on floor plans. A link carrying drawingId or pinId opens the map.
 export default function CapturesPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(searchParams.get('drawingId'));
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'map' || params.has('drawingId') || params.has('pinId') ? 'map' : 'library';
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [placingMode, setPlacingMode] = useState(false);
-  const [movingPin, setMovingPin] = useState<Pin | null>(null);
-  const [openPin, setOpenPin] = useState<Pin | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [numPages, setNumPages] = useState(1);
-
-  const [buildingFilter, setBuildingFilter] = useState('');
-  const [levelFilter, setLevelFilter] = useState('');
-  const [titleSearch, setTitleSearch] = useState('');
-
-  const projectQuery = useQuery({
-    queryKey: projectKeys.detail(projectId),
-    queryFn: () => getProject(projectId!),
-    enabled: Boolean(projectId),
-  });
-
-  const drawingsQuery = useQuery({
-    queryKey: ['drawings', projectId],
-    queryFn: () => listDrawings(projectId!),
-    enabled: Boolean(projectId),
-  });
-
-  const hierarchyQuery = useQuery({
-    queryKey: projectKeys.hierarchy(projectId),
-    queryFn: () => getHierarchy(projectId!),
-    enabled: Boolean(projectId),
-  });
-
-  const hierarchy = useMemo(() => hierarchyQuery.data ?? [], [hierarchyQuery.data]);
-
-  const { filteredDrawings, groupedDrawings, levelOptions: levelOptionsForFilter } = useDrawingBrowser(
-    drawingsQuery.data,
-    hierarchy,
-    { buildingId: buildingFilter, levelId: levelFilter, search: titleSearch },
-  );
-
-  function selectDrawing(id: string) {
-    setSelectedDrawingId(id);
-    setPlacingMode(false);
-    setMovingPin(null);
-    setCurrentPage(1);
-    setNumPages(1);
-  }
-
-  const activeDrawingId = selectedDrawingId ?? drawingsQuery.data?.[0]?.id ?? null;
-
-  const deleteDrawingMutation = useMutation({
-    mutationFn: (drawingId: string) => deleteDrawing(projectId!, drawingId),
-    onSuccess: (_data, drawingId) => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
-      if (selectedDrawingId === drawingId) setSelectedDrawingId(null);
-    },
-  });
-
-  async function handleDeleteDrawing(drawing: Drawing) {
-    if (await confirmDialog(`Delete "${drawing.title}" and every camera pin placed on it? This cannot be undone.`)) {
-      deleteDrawingMutation.mutate(drawing.id);
-    }
-  }
-
-  const [selecting, setSelecting] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-
-  function toggleSelected(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  const bulkDeleteDrawingsMutation = useMutation({
-    mutationFn: () => bulkDeleteDrawings(projectId!, [...selectedIds]),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
-      if (selectedIds.has(activeDrawingId ?? '')) setSelectedDrawingId(null);
-      setSelectedIds(new Set());
-      setSelecting(false);
-    },
-  });
-
-  const drawingQuery = useQuery({
-    queryKey: ['drawing', projectId, activeDrawingId],
-    queryFn: () => getDrawing(projectId!, activeDrawingId!),
-    enabled: Boolean(projectId && activeDrawingId),
-  });
-
-  const pinsQuery = useQuery({
-    queryKey: ['pins', projectId, activeDrawingId],
-    queryFn: () => getPins(projectId!, activeDrawingId!),
-    enabled: Boolean(projectId && activeDrawingId),
-  });
-
-  // Only this plan's camera-location pins: an Issues/Snags pin placed via
-  // Floor Plans on this same drawing never shows up here.
-  const cameraPins = (pinsQuery.data ?? []).filter((p) => p.purpose === 'camera_location');
-  const pinsForCurrentPage = cameraPins.filter((p) => p.pageNumber === currentPage);
-
-  useEffect(() => {
-    const pinId = searchParams.get('pinId');
-    if (!pinId || !pinsQuery.data) return;
-    const pin = pinsQuery.data.find((p) => p.locationId === pinId);
-    if (!pin) return;
-    setCurrentPage(pin.pageNumber);
-    setOpenPin(pin);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('pinId');
-      next.delete('drawingId');
-      return next;
-    }, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pinsQuery.data]);
-
-  const createPinMutation = useMutation({
-    mutationFn: (payload: { xNorm: number; yNorm: number }) =>
-      createPin(projectId!, activeDrawingId!, {
-        posXNorm: payload.xNorm, posYNorm: payload.yNorm, pageNumber: currentPage,
-        purpose: 'camera_location',
-      }),
-    onSuccess: (pin) => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId, activeDrawingId] });
-      setPlacingMode(false);
-      setOpenPin(pin);
-    },
-  });
-
-  const moveMutation = useMutation({
-    mutationFn: (payload: { xNorm: number; yNorm: number }) =>
-      updateLocation(projectId!, movingPin!.locationId, { posXNorm: payload.xNorm, posYNorm: payload.yNorm }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId, activeDrawingId] });
-      setMovingPin(null);
-    },
-  });
-
-  function handlePinClick(pin: Pin) {
-    if (movingPin) return;
-    setOpenPin(pin);
-  }
-
-  function handlePlaceClick(x: number, y: number) {
-    if (movingPin) moveMutation.mutate({ xNorm: x, yNorm: y });
-    else createPinMutation.mutate({ xNorm: x, yNorm: y });
-  }
-
-  function goToPage(p: number) {
-    setCurrentPage(p);
-    setPlacingMode(false);
-    setMovingPin(null);
-    setOpenPin(null);
-  }
+  const project = useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => getProject(projectId!), enabled: Boolean(projectId) });
 
   if (!projectId) return null;
 
   return (
     <>
       <PageHeader
-        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
-        eyebrow={projectQuery.data?.name ?? 'Project'}
+        tabs={<PageTabs label="Reality Capture" tabs={captureTabs(projectId)} />}
+        eyebrow={REALITY_EYEBROW}
         title="Captures"
+        subtitle={project.data?.name}
         actions={
-          <div className="flex items-center gap-2">
-            {(drawingsQuery.data ?? []).length > 0 && (
-              <button
-                onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }}
-                className="btn-secondary !py-2"
-              >
-                {selecting ? 'Cancel' : 'Select'}
-              </button>
-            )}
-            <button onClick={() => setUploadOpen(true)} className="btn-primary">
-              <UploadIcon /> Upload
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            <div role="group" aria-label="View" className="flex rounded-full ring-1 ring-inset ring-base-600 p-0">
+              {(['library', 'map'] as const).map((v) => (
+                <button key={v} aria-pressed={view === v} onClick={() => { setUploadOpen(false); setParams(v === 'map' ? { view: 'map' } : {}, { replace: true }); }}
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold ${view === v ? 'bg-blueprint/15 text-ink-100' : 'text-ink-500 hover:text-ink-100'}`}>
+                  {v === 'library' ? 'Library' : 'Camera map'}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setUploadOpen(true)} className="btn-primary [&>svg]:shrink-0">
+              <UploadIcon /> {view === 'map' ? 'Upload plan' : 'Upload captures'}
             </button>
           </div>
         }
       />
-
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 p-6">
-        <div className="lg:col-span-1 space-y-4">
-          {drawingsQuery.isLoading && <div className="text-sm text-ink-500">Loading…</div>}
-          {deleteDrawingMutation.isError && <p className="field-error">{apiErrorMessage(deleteDrawingMutation.error)}</p>}
-          {bulkDeleteDrawingsMutation.isError && <p className="field-error">{apiErrorMessage(bulkDeleteDrawingsMutation.error)}</p>}
-          {drawingsQuery.isSuccess && (drawingsQuery.data ?? []).length === 0 && (
-            <div className="tick-frame panel p-6 text-center text-sm text-ink-500">
-              No floor plans uploaded yet.
-            </div>
-          )}
-
-          {selecting && selectedIds.size > 0 && (
-            <div className="flex items-center gap-2 tick-frame panel px-4 py-2">
-              <span className="text-sm font-medium">{selectedIds.size} selected</span>
-              <AnimatedButton animation={aTrash} interaction="hover"
-                onClick={async () => { if (await confirmDialog(`Delete ${selectedIds.size} floor plan(s) and every camera pin on them? This cannot be undone.`)) bulkDeleteDrawingsMutation.mutate(); }}
-                disabled={bulkDeleteDrawingsMutation.isPending}
-                className="btn-danger !px-4 !py-2 text-sm ml-auto"
-              >
-                {bulkDeleteDrawingsMutation.isPending ? 'Deleting…' : 'Delete selected'}
-              </AnimatedButton>
-            </div>
-          )}
-
-          {(drawingsQuery.data ?? []).length > 0 && (
-            <div className="space-y-2">
-              <Input
-                label="Search"
-                placeholder="Search by title…"
-                value={titleSearch}
-                onChange={(e) => setTitleSearch(e.target.value)}
-              />
-              <SelectField
-                label="Building"
-                value={buildingFilter}
-                onChange={(e) => { setBuildingFilter(e.target.value); setLevelFilter(''); }}
-              >
-                <option value="">All buildings</option>
-                {hierarchy.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </SelectField>
-              <SelectField
-                label="Level"
-                value={levelFilter}
-                onChange={(e) => setLevelFilter(e.target.value)}
-                disabled={!buildingFilter}
-              >
-                <option value="">{buildingFilter ? 'All levels' : 'Pick a building first'}</option>
-                {levelOptionsForFilter.map((l) => (
-                  <option key={l.id} value={l.id}>{l.name}</option>
-                ))}
-              </SelectField>
-            </div>
-          )}
-
-          {drawingsQuery.isSuccess && (drawingsQuery.data ?? []).length > 0 && filteredDrawings.length === 0 && (
-            <div className="text-xs text-ink-500 px-2">No floor plans match these filters.</div>
-          )}
-
-          <DrawingGroupList
-            groups={groupedDrawings}
-            activeDrawingId={activeDrawingId}
-            onSelect={selectDrawing}
-            onDelete={handleDeleteDrawing}
-            selecting={selecting}
-            selectedIds={selectedIds}
-            onToggleSelect={toggleSelected}
-          />
-        </div>
-
-        <div className="lg:col-span-3 space-y-4">
-          {activeDrawingId && (
-            <div className="flex items-center gap-4">
-              {movingPin ? (
-                <div className="flex items-center gap-2 text-xs text-blueprint">
-                  <span>Click the drawing to move "{movingPin.name || 'Untitled pin'}"</span>
-                  <button onClick={() => setMovingPin(null)} className="text-ink-500 hover:text-ink-100">
-                    Cancel
-                  </button>
-                </div>
-              ) : !placingMode ? (
-                <button onClick={() => setPlacingMode(true)} className="btn-secondary !py-2">
-                  Assign camera location
-                </button>
-              ) : (
-                <div className="flex items-center gap-2 text-xs text-blueprint">
-                  <span>Click on the drawing to drop a camera-location pin</span>
-                  <button onClick={() => setPlacingMode(false)} className="text-ink-500 hover:text-ink-100">
-                    Cancel
-                  </button>
-                </div>
-              )}
-              {numPages > 1 && (
-                <div className="flex items-center gap-2 text-xs text-ink-300">
-                  <button
-                    onClick={() => goToPage(Math.max(1, currentPage - 1))}
-                    disabled={currentPage <= 1}
-                    className="btn-ghost !px-2 !py-2 disabled:opacity-30"
-                  >
-                    Prev
-                  </button>
-                  <span className="tabular-nums">Page {currentPage} of {numPages}</span>
-                  <button
-                    onClick={() => goToPage(Math.min(numPages, currentPage + 1))}
-                    disabled={currentPage >= numPages}
-                    className="btn-ghost !px-2 !py-2 disabled:opacity-30"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-              {cameraPins.length > 0 && (
-                <span className="text-xs text-ink-500 ml-auto">
-                  {pinsForCurrentPage.length} pin{pinsForCurrentPage.length === 1 ? '' : 's'}
-                  {numPages > 1 ? ` on this page (${cameraPins.length} total)` : ''}
-                </span>
-              )}
-            </div>
-          )}
-
-          {drawingQuery.data && (
-            <DrawingViewer
-              fileUrl={drawingQuery.data.downloadUrl ?? ''}
-              isPdf={Boolean(drawingQuery.data.downloadUrl?.toLowerCase().includes('.pdf'))}
-              page={currentPage}
-              onNumPages={setNumPages}
-              pins={pinsForCurrentPage}
-              placingMode={placingMode || Boolean(movingPin)}
-              onPlacePin={handlePlaceClick}
-              onPinClick={handlePinClick}
-            />
-          )}
-
-          {!activeDrawingId && !drawingsQuery.isLoading && (
-            <div className="tick-frame panel p-12 text-center text-sm text-ink-500">
-              Upload a floor plan PDF, then open it and click "Assign camera location" to drop a camera point. Once a pin is placed, open it to attach photos, video, or 360s.
-            </div>
-          )}
-        </div>
-      </div>
-
-      <DrawingUploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} projectId={projectId} hierarchy={hierarchyQuery.data ?? []} />
-      <PinPanel
-        projectId={projectId}
-        pin={openPin}
-        members={[]}
-        onClose={() => setOpenPin(null)}
-        onMove={(pin) => { setOpenPin(null); setPlacingMode(false); setMovingPin(pin); }}
-        onDeleted={() => setOpenPin(null)}
-      />
+      {view === 'map'
+        ? <CameraMap projectId={projectId} uploadOpen={uploadOpen} onCloseUpload={() => setUploadOpen(false)} />
+        : <CaptureLibrary projectId={projectId} uploadOpen={uploadOpen} onCloseUpload={() => setUploadOpen(false)} />}
     </>
   );
 }

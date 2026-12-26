@@ -12,11 +12,14 @@ export function DrawingUploadModal({
   onClose,
   projectId,
   hierarchy,
+  cameraMap,
 }: {
   open: boolean;
   onClose: () => void;
   projectId: string;
   hierarchy: ProjectHierarchy[];
+  /** Set when uploading from Reality Capture, so the plan is listed on its camera map. */
+  cameraMap?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
@@ -52,6 +55,7 @@ export function DrawingUploadModal({
         drawingType: drawingType || undefined,
         drawingNumber: drawingNumber || undefined,
         revision: revision || undefined,
+        cameraMap,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });

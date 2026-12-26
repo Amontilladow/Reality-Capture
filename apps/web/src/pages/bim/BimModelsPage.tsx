@@ -13,6 +13,11 @@ import {
 import { stageLabel } from '../../components/bim-viewer/model-edits';
 import { apiErrorMessage } from '../../lib/api/client';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
+import { Listbox } from '../../components/ui/Listbox';
+import { getHierarchy } from '../../lib/api/projects.api';
+import { setModelContext } from '../../lib/api/reality.api';
+import { projectKeys } from '../../lib/query-keys';
+import { REALITY_EYEBROW } from '../../lib/reality';
 
 const STATUS_LABEL: Record<BimModel['status'], string> = {
   pending: 'Queued',
@@ -27,6 +32,13 @@ const STATUS_COLOR: Record<BimModel['status'], string> = {
   ready: 'bg-ok/10 text-ok',
   failed: 'bg-danger/10 text-danger',
 };
+
+// Imported, but with no 3D view to open.
+const isBlocked = (m: { status: string; viewable?: boolean }) => m.status === 'ready' && m.viewable === false;
+const blockingWarning = (warnings?: string[] | null) => warnings?.find((w) => w.includes('cannot be opened in the viewer'));
+// The warning already shown openly is not repeated in the list.
+const otherWarnings = (m: { status: string; viewable?: boolean; warnings?: string[] | null }) =>
+  (m.warnings ?? []).filter((w) => !(isBlocked(m) && w === blockingWarning(m.warnings)));
 
 export default function BimModelsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -46,6 +58,12 @@ export default function BimModelsPage() {
       const anyActive = models.some((m) => m.status === 'pending' || m.status === 'processing');
       return anyActive ? 2000 : false;
     },
+  });
+
+  const hierarchyQuery = useQuery({ queryKey: projectKeys.hierarchy(projectId), queryFn: () => getHierarchy(projectId!), enabled: Boolean(projectId) });
+  const contextMutation = useMutation({
+    mutationFn: ({ modelId, ...body }: { modelId: string; buildingId: string | null; levelId: string | null }) => setModelContext(projectId!, modelId, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bim-models', projectId] }),
   });
 
   async function handleReprocess(modelId: string) {
@@ -90,9 +108,9 @@ export default function BimModelsPage() {
   return (
     <>
       <PageHeader
-        tabs={<PageTabs label="Site capture" tabs={captureTabs(projectId ?? '')} />}
-        eyebrow="BIM"
-        title="Models"
+        tabs={<PageTabs label="Reality Capture" tabs={captureTabs(projectId ?? '')} />}
+        eyebrow={REALITY_EYEBROW}
+        title="BIM Models"
         actions={
           <button className="btn-primary" onClick={() => setUploadOpen(true)}>
             Upload IFC model
@@ -103,7 +121,7 @@ export default function BimModelsPage() {
       <div className="p-4 sm:p-6">
         {modelsQuery.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
 
-        {!modelsQuery.isLoading && models.length === 0 && (
+        {modelsQuery.isSuccess && models.length === 0 && (
           <div className="rounded-lg border border-dashed border-base-600 p-10 text-center text-sm text-ink-500">
             No BIM models yet. Upload an IFC file to get started.
           </div>
@@ -151,8 +169,8 @@ export default function BimModelsPage() {
                 <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium break-all">{model.name}</span>
-                  <span className={`rounded px-2 py-0 text-xs ${STATUS_COLOR[model.status]}`}>
-                    {STATUS_LABEL[model.status]}
+                  <span className={`rounded px-2 py-0 text-xs ${isBlocked(model) ? 'bg-danger/15 text-danger' : STATUS_COLOR[model.status]}`}>
+                    {isBlocked(model) ? 'Not viewable' : STATUS_LABEL[model.status]}
                   </span>
                   {(model.version ?? 1) > 1 && (
                     <span className="rounded bg-base-800 px-2 py-0 text-xs text-ink-300">
@@ -190,15 +208,55 @@ export default function BimModelsPage() {
                   </div>
                 )}
                 {model.status === 'failed' && (
-                  <p className="mt-2 text-xs text-danger">{model.processingError}</p>
+                  <p className="mt-2 text-xs text-danger"><span className="font-semibold">Import failed.</span> {model.processingError}</p>
                 )}
                 {model.status === 'ready' && (
                   <p className="mt-2 text-xs text-ink-500">{model.elementCount} elements</p>
                 )}
+                {isBlocked(model) && (
+                  <p role="alert" className="mt-2 break-words text-xs text-danger">
+                    <span className="font-semibold">No 3D view. </span>
+                    {blockingWarning(model.warnings) ?? 'This model cannot be opened in the viewer. Delete it and upload it again.'}
+                  </p>
+                )}
+                {model.status === 'ready' && otherWarnings(model).length > 0 && (
+                  <details className="mt-2 text-xs">
+                    <summary className="cursor-pointer text-warn">
+                      {model.elementsSkipped
+                        ? `Partially imported: ${model.elementsSkipped} element${model.elementsSkipped === 1 ? '' : 's'} missing`
+                        : `Imported with ${otherWarnings(model).length} warning${otherWarnings(model).length === 1 ? '' : 's'}`}
+                    </summary>
+                    <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-ink-300">
+                      {otherWarnings(model).map((w, i) => <li key={i} className="break-words">{w}</li>)}
+                    </ul>
+                  </details>
+                )}
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-500">
+                  <Listbox aria-label={`Building of ${model.name}`} className="field-input !py-2 !text-xs w-44" value={model.buildingId ?? ''}
+                    onChange={(e) => contextMutation.mutate({ modelId: model.id, buildingId: e.target.value || null, levelId: null })}>
+                    <option value="">No building set</option>
+                    {(hierarchyQuery.data ?? []).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+                  </Listbox>
+                  {model.buildingId && (
+                    <Listbox aria-label={`Floor of ${model.name}`} className="field-input !py-2 !text-xs w-44" value={model.levelId ?? ''}
+                      onChange={(e) => contextMutation.mutate({ modelId: model.id, buildingId: model.buildingId ?? null, levelId: e.target.value || null })}>
+                      <option value="">Whole building</option>
+                      {((hierarchyQuery.data ?? []).find((h) => h.id === model.buildingId)?.levels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                    </Listbox>
+                  )}
+                </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {model.status === 'ready' && (
+                {isBlocked(model) && (
+                  <button className="btn-secondary" disabled title="No 3D view was built for this model">Open viewer</button>
+                )}
+                {model.status === 'ready' && !isBlocked(model) && (
+                  <Link to={`/projects/${projectId}/reality?model=${model.id}`} className="btn-secondary">
+                    Compare with site
+                  </Link>
+                )}
+                {model.status === 'ready' && !isBlocked(model) && (
                   <Link to={`/projects/${projectId}/bim/${model.id}`} className="btn-secondary">
                     Open viewer
                   </Link>
@@ -224,6 +282,13 @@ export default function BimModelsPage() {
             </li>
           ))}
         </ul>
+        {contextMutation.isError && <p className="field-error mt-2">{apiErrorMessage(contextMutation.error)}</p>}
+        {modelsQuery.isError && (
+          <div role="alert" className="mt-4 panel p-6 text-center space-y-4">
+            <p className="text-sm text-danger">Models could not be loaded. {apiErrorMessage(modelsQuery.error)}</p>
+            <button className="btn-secondary !py-2" onClick={() => modelsQuery.refetch()}>Try again</button>
+          </div>
+        )}
         {deleteMutation.isError && <p className="field-error mt-2">{apiErrorMessage(deleteMutation.error)}</p>}
       </div>
 

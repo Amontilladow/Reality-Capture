@@ -164,6 +164,7 @@ export function getElementStatusHistory(projectId: string, elementId: string) {
 }
 
 export interface BimElementStatusMapRow {
+  ifcType?: string;
   ifcGuid: string;
   constructionStatus: string | null;
   completionPct: number | null;

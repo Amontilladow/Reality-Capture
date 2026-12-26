@@ -9,7 +9,7 @@ import { confirmDialog } from '../../store/confirm.store';
 import type { Pin } from '../../lib/api/drawings.api';
 
 vi.mock('../../lib/api/drawings.api', () => ({
-  listDrawings: vi.fn(), getDrawing: vi.fn(), createPin: vi.fn(), getPins: vi.fn(), deleteDrawing: vi.fn(), bulkDeleteDrawings: vi.fn(),
+  listDrawings: vi.fn(), getDrawing: vi.fn(), createPin: vi.fn(), getPins: vi.fn(), deleteDrawing: vi.fn(), bulkDeleteDrawings: vi.fn(), setCameraMap: vi.fn(),
 }));
 vi.mock('../../lib/api/projects.api', () => ({ getHierarchy: vi.fn(), updateLocation: vi.fn(), getProject: vi.fn() }));
 vi.mock('../../store/confirm.store', () => ({ confirmDialog: vi.fn() }));
@@ -36,15 +36,15 @@ vi.mock('../../components/drawing/PinPanel', () => ({
 }));
 
 const drawings = [
-  { id: 'd1', title: 'Ground floor plan', projectId: 'p1', storageKey: 'k', isCurrent: true },
-  { id: 'd2', title: 'Roof plan', projectId: 'p1', storageKey: 'k2', isCurrent: true },
+  { id: 'd1', title: 'Ground floor plan', projectId: 'p1', storageKey: 'k', isCurrent: true, cameraMap: true },
+  { id: 'd2', title: 'Roof plan', projectId: 'p1', storageKey: 'k2', isCurrent: true, cameraMap: true },
 ];
 const pin = (over: Partial<Pin>): Pin => ({
   locationId: 'loc1', name: 'Lobby cam', posXNorm: 0.1, posYNorm: 0.1, pageNumber: 1, createdVia: 'floor_plan_tap', createdAt: '',
   captureCount: 0, linkedRecord: null, purpose: 'camera_location', ...over,
 }) as Pin;
 
-function renderPage(route = '/projects/p1/captures') {
+function renderPage(route = '/projects/p1/captures?view=map') {
   return renderWithProviders(<CapturesPage />, { route, path: '/projects/:projectId/captures' });
 }
 
@@ -62,7 +62,7 @@ describe('CapturesPage', () => {
   it('shows the empty state with no floor plans', async () => {
     vi.mocked(drawingsApi.listDrawings).mockResolvedValue([]);
     renderPage();
-    expect(await screen.findByText('No floor plans uploaded yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No floor plans on the camera map yet.')).toBeInTheDocument();
     expect(screen.getByText(/Upload a floor plan PDF/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
   });
@@ -140,7 +140,7 @@ describe('CapturesPage', () => {
     renderPage();
     await screen.findByRole('button', { name: 'Roof plan' });
     await user.click(screen.getAllByTitle('Delete drawing')[1]);
-    expect(confirmDialog).toHaveBeenCalledWith('Delete "Roof plan" and every camera pin placed on it? This cannot be undone.');
+    expect(confirmDialog).toHaveBeenCalledWith('Delete "Roof plan" and every camera pin on it that holds nothing? Pins with photos or issues are kept. This cannot be undone.');
     await waitFor(() => expect(drawingsApi.deleteDrawing).toHaveBeenCalledWith('p1', 'd2'));
     expect(await screen.findByText('Plan has captures')).toBeInTheDocument();
   });
@@ -165,5 +165,18 @@ describe('CapturesPage', () => {
     renderPage();
     await user.click(screen.getByRole('button', { name: /Upload/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Upload plan');
+  });
+
+  it('keeps a plan that was never added off the camera map until the user adds it', async () => {
+    vi.mocked(drawingsApi.listDrawings).mockResolvedValue([{ ...drawings[0], id: 'issue-plan', title: 'Plan uploaded for an issue', cameraMap: false }] as never);
+    vi.mocked(drawingsApi.setCameraMap).mockResolvedValue({} as never);
+    renderPage();
+    expect(await screen.findByText('No floor plans on the camera map yet.')).toBeInTheDocument();
+    expect(screen.queryByTestId('viewer')).not.toBeInTheDocument();
+    expect(screen.getByText('1 project floor plan is not on the camera map yet.')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText('Add existing floor plan'));
+    await user.click(await screen.findByRole('option', { name: 'Plan uploaded for an issue' }));
+    await waitFor(() => expect(drawingsApi.setCameraMap).toHaveBeenCalledWith('p1', 'issue-plan', true));
   });
 });

@@ -6,6 +6,7 @@ import { RegisterBimModelDto } from './dto/register-bim-model.dto';
 import { UpdateElementStatusDto } from './dto/update-element-status.dto';
 import { LinkCaptureToElementDto } from './dto/link-capture-to-element.dto';
 import { CreatePinForElementDto } from './dto/create-pin-for-element.dto';
+import { SetModelContextDto } from './dto/set-model-context.dto';
 import { SaveModelEditsDto } from './dto/save-model-edits.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -42,6 +43,13 @@ export class BimController {
   @ApiOperation({ summary: 'Register a BIM model after upload and queue IFC parsing' })
   async registerModel(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: RegisterBimModelDto) {
     return ok(await this.svc.registerModel(u.companyId, pid, u.id, dto));
+  }
+
+  @Patch('models/:modelId/context')
+  @RequireCategoryAction('bim', 'edit', 'manage_project_records')
+  @ApiOperation({ summary: 'Set the building and floor a model belongs to' })
+  async setModelContext(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('modelId') modelId: string, @Body() dto: SetModelContextDto) {
+    return ok(await this.svc.setModelContext(u.companyId, pid, modelId, dto));
   }
 
   @Get('models/:modelId/status')

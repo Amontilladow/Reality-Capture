@@ -7,13 +7,13 @@ import { apiPath } from '../../config/api-prefix';
 // Category matrix section 7: Chairman, General Manager and Operations
 // Manager (SECTION_7_VIEW_ONLY_COMPANY_ROLES, named titles, not the whole
 // 'management' category) are view-only on the Risk Register, Reports,
-// Snagging and BuildLens captures. Every other role keeps its existing
+// Snagging, BuildLens captures and Reality Capture alignment (plan registration and panorama direction). Every other role keeps its existing
 // access. The AI Assistant's `ask` is not gated: asking a question writes
 // no project data, so view-only has nothing to block there.
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const VIEW_ONLY_MODULE_PATTERN =
-  apiPath(String.raw`\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures)(\/|$)`);
+  apiPath(String.raw`\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures|reality)(\/|$)`);
 
 @Injectable()
 export class SectionSevenViewOnlyGuard implements CanActivate {
@@ -40,7 +40,7 @@ export class SectionSevenViewOnlyGuard implements CanActivate {
 
     throw new ForbiddenException({
       code: 'SECTION_7_VIEW_ONLY',
-      message: 'Your role has view-only access to the Risk Register, Reports, Snagging, BuildLens and BuildLens Captures.',
+      message: 'Your role has view-only access to the Risk Register, Reports, Snagging, BuildLens, BuildLens Captures and Reality Capture alignment.',
     });
   }
 }

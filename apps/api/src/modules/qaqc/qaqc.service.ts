@@ -28,6 +28,7 @@ import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROL
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { numericCounts } from '../../common/numeric-counts';
+import { markQaqcEvidence } from '../captures/evidence-origin';
 
 
 // NCR/SOR and WIR/MIR run the two-step close with the issuer/responder
@@ -445,12 +446,16 @@ export class QaqcService {
   async linkCapture(companyId: string, projectId: string, qaqcId: string, userId: string, dto: AddQaqcCaptureDto) {
     await this.assertQaqcInProject(companyId, projectId, qaqcId);
     await this.assertCaptureInProject(companyId, projectId, dto.captureId);
-    const [link] = await this.db.withTenant(companyId, sql => sql`
+    const [link] = await this.db.withTenant(companyId, async (sql) => {
+      const rows = await sql`
       INSERT INTO qaqc_captures (qaqc_id, capture_id, company_id, kind, caption, added_by)
       VALUES (${qaqcId}, ${dto.captureId}, ${companyId}, ${dto.kind ?? 'issue'}, ${dto.caption ?? null}, ${userId})
       ON CONFLICT (qaqc_id, capture_id) DO UPDATE SET caption = ${dto.caption ?? null}
       RETURNING *
-    `);
+    `;
+      await markQaqcEvidence(sql, companyId, dto.captureId, userId);
+      return rows;
+    });
     return link;
   }
 

@@ -6,7 +6,7 @@ import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { IssuesService } from '../issues/issues.service';
 import type { PaginationQuery, IfcParseJobData, IfcEditJobData, IfcEditOperation } from '@engineeringos/types';
-import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME } from '@engineeringos/types';
+import { IFC_PROCESSING_QUEUE, IFC_PARSE_JOB_NAME, IFC_EDIT_JOB_NAME, userFacingEditMessage, userFacingImportError, userFacingWarning } from '@engineeringos/types';
 import { validateEditSet } from './bim-edits.validation';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -19,6 +19,19 @@ import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 // accepted here with zero server-side check.
 const BIM_MODEL_ALLOWED_EXTENSIONS = new Set(['ifc']);
 const BIM_MODEL_MAX_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB
+
+// Applied to every model row leaving the API. Rows keep what was stored; older ones hold raw exception text.
+function presentModel<T extends Record<string, unknown>>(row: T) {
+  const report = row.editReport as { outcomes?: { message: string }[] } | null | undefined;
+  return {
+    ...row,
+    // An imported model without a generated file cannot be opened, whatever its status says.
+    viewable: row.status === 'ready' && Boolean(row.fragmentsStorageKey),
+    processingError: row.processingError ? userFacingImportError(String(row.processingError)) : null,
+    ...(Array.isArray(row.warnings) ? { warnings: (row.warnings as unknown[]).map((w) => userFacingWarning(String(w))) } : {}),
+    ...(Array.isArray(report?.outcomes) ? { editReport: { ...report, outcomes: report.outcomes.map((o) => ({ ...o, message: userFacingEditMessage(o.message) })) } } : {}),
+  };
+}
 
 @Injectable()
 export class BimService {
@@ -33,7 +46,7 @@ export class BimService {
 
   // ── BIM Models ────────────────────────────────────────────────────────────
   async getModels(companyId: string, projectId: string) {
-    return this.db.withTenant(companyId, sql => sql`
+    const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT m.*, u.first_name || ' ' || u.last_name AS uploaded_by_name,
         COUNT(e.id) AS element_count
       FROM bim_models m
@@ -43,6 +56,7 @@ export class BimService {
       GROUP BY m.id, u.first_name, u.last_name
       ORDER BY m.created_at DESC
     `);
+    return rows.map(presentModel);
   }
 
   async getModelUploadUrl(companyId: string, projectId: string, filename: string) {
@@ -273,7 +287,7 @@ export class BimService {
       status: model.status,
       processingStage: model.processingStage,
       processingProgress: model.processingProgress,
-      processingError: model.processingError,
+      processingError: presentModel(model).processingError,
       elementCount: model.elementCount,
       parsedAt: model.parsedAt,
     };
@@ -310,10 +324,10 @@ export class BimService {
   async getModelViewerData(companyId: string, projectId: string, modelId: string) {
     const model = await this.getModel(companyId, projectId, modelId);
     if (model.status !== 'ready') {
-      return { status: model.status, fragmentsUrl: null, processingError: model.processingError };
+      return { status: model.status, fragmentsUrl: null, processingError: presentModel(model).processingError };
     }
     if (!model.fragmentsStorageKey) {
-      return { status: 'ready', fragmentsUrl: null, processingError: 'Fragments were not generated for this model — see the import report for warnings.' };
+      return { status: 'ready', fragmentsUrl: null, processingError: 'No 3D view was built for this model. See its warnings under BIM Models.' };
     }
     const fragmentsUrl = await this.storage.getReadUrl(model.fragmentsStorageKey as string, 3600);
     return { status: 'ready', fragmentsUrl, processingError: null };
@@ -460,7 +474,7 @@ export class BimService {
   async getElementStatusMap(companyId: string, projectId: string, modelId: string) {
     await this.getModel(companyId, projectId, modelId);
     return this.db.withTenant(companyId, sql => sql`
-      SELECT ifc_guid, construction_status, completion_pct
+      SELECT ifc_guid, ifc_type, construction_status, completion_pct
       FROM bim_elements WHERE model_id = ${modelId} AND company_id = ${companyId}
     `);
   }
@@ -550,6 +564,32 @@ export class BimService {
       WHERE h.element_id = ${elementId} AND h.project_id = ${projectId} AND h.company_id = ${companyId}
       ORDER BY h.created_at DESC
     `);
+  }
+
+  // Building and floor of a model. Both must belong to this project, and a floor to its building.
+  async setModelContext(companyId: string, projectId: string, modelId: string, dto: { buildingId?: string | null; levelId?: string | null }) {
+    let buildingId = dto.buildingId ?? null;
+    const levelId = dto.levelId ?? null;
+    if (levelId) {
+      const [level] = await this.db.withTenant(companyId, sql => sql`
+        SELECT lvl.building_id FROM levels lvl JOIN buildings b ON b.id = lvl.building_id
+        WHERE lvl.id = ${levelId} AND b.project_id = ${projectId} AND b.company_id = ${companyId}
+      `);
+      if (!level || (buildingId && level.buildingId !== buildingId)) throw new NotFoundException('Floor not found in this building.');
+      buildingId = level.buildingId as string;
+    } else if (buildingId) {
+      const [building] = await this.db.withTenant(companyId, sql => sql`
+        SELECT 1 FROM buildings WHERE id = ${buildingId} AND project_id = ${projectId} AND company_id = ${companyId}
+      `);
+      if (!building) throw new NotFoundException('Building not found.');
+    }
+    const [model] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE bim_models SET building_id = ${buildingId}, level_id = ${levelId}, updated_at = NOW()
+      WHERE id = ${modelId} AND project_id = ${projectId} AND company_id = ${companyId}
+      RETURNING *
+    `);
+    if (!model) throw new NotFoundException('BIM model not found.');
+    return presentModel(model);
   }
 
   // Ownership check for routes that do not otherwise read the element row.

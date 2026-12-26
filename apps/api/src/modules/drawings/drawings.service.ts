@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
@@ -76,14 +76,14 @@ export class DrawingsService {
       INSERT INTO drawings (
         company_id, project_id, level_id, location_id, title, drawing_number, revision,
         drawing_type, storage_key, width_px, height_px,
-        scale_ratio, scale_px_per_m, is_current, uploaded_by
+        scale_ratio, scale_px_per_m, is_current, uploaded_by, camera_map
       ) VALUES (
         ${companyId}, ${projectId}, ${dto.levelId ?? null}, ${dto.locationId ?? null}, ${dto.title},
         ${dto.drawingNumber ?? null}, ${dto.revision ?? null},
         ${dto.drawingType ?? null}, ${dto.storageKey},
         ${dto.widthPx ?? null}, ${dto.heightPx ?? null},
         ${dto.scaleRatio ?? null}, ${dto.scalePxPerM ?? null},
-        true, ${userId}
+        true, ${userId}, ${dto.cameraMap ?? false}
       ) RETURNING *`);
     return drawing;
   }
@@ -161,9 +161,44 @@ export class DrawingsService {
   // S3 objects (storage_key/thumbnail_key) need separate cleanup.
   async delete(companyId: string, projectId: string, drawingId: string): Promise<void> {
     const result = await this.db.withTenant(companyId, async (sql) => {
-      const [drawing] = await sql<{ storageKey: string; thumbnailKey: string | null }[]>`
-        SELECT storage_key, thumbnail_key FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
+      const [drawing] = await sql<{ storageKey: string; thumbnailKey: string | null; levelId: string | null }[]>`
+        SELECT storage_key, thumbnail_key, level_id FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
+      if (!drawing) return { drawing, deleteResult: { count: 0 } };
+      // A pin whose only place is this plan cannot outlive it (locations_has_a_place_check); deleting the plan
+      // used to fail with a 500 for that reason. Empty pins go with the plan. A pin that holds records moves to
+      // the plan's floor, and if the plan has no floor the delete is refused so nothing is silently lost.
+      // Lock those pins before looking: a record being attached to one right now holds a lock on it, so this waits
+      // for it and the check below then sees it, instead of deleting the pin and cascading the new link away.
+      await sql`
+        SELECT id FROM locations
+        WHERE drawing_id = ${drawingId} AND company_id = ${companyId} AND level_id IS NULL AND element_id IS NULL
+        FOR UPDATE
+      `;
+      const held = await sql<{ id: string; inUse: boolean }[]>`
+        SELECT l.id, (
+          EXISTS (SELECT 1 FROM captures x WHERE x.location_id = l.id)
+          OR EXISTS (SELECT 1 FROM issues x WHERE x.location_id = l.id)
+          OR EXISTS (SELECT 1 FROM snag_items x WHERE x.location_id = l.id)
+          OR EXISTS (SELECT 1 FROM qaqc_records x WHERE x.location_id = l.id)
+          OR EXISTS (SELECT 1 FROM timeline_entries x WHERE x.location_id = l.id)
+          OR EXISTS (SELECT 1 FROM document_links x WHERE x.location_id = l.id)
+        ) AS in_use
+        FROM locations l
+        WHERE l.drawing_id = ${drawingId} AND l.company_id = ${companyId}
+          AND l.level_id IS NULL AND l.element_id IS NULL
+      `;
+      const inUse = held.filter((p) => p.inUse).map((p) => p.id);
+      if (inUse.length > 0) {
+        if (!drawing.levelId) {
+          throw new ConflictException(
+            `This floor plan cannot be deleted: ${inUse.length} pin(s) on it hold photos, issues, documents or other records, and the plan is not linked to a floor they could move to. Remove or reassign those records first.`,
+          );
+        }
+        await sql`UPDATE locations SET level_id = ${drawing.levelId} WHERE id IN ${sql(inUse)} AND company_id = ${companyId}`;
+      }
+      const empty = held.filter((p) => !p.inUse).map((p) => p.id);
+      if (empty.length > 0) await sql`DELETE FROM locations WHERE id IN ${sql(empty)} AND company_id = ${companyId}`;
       const deleteResult = await sql`
         DELETE FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
       `;
@@ -283,6 +318,10 @@ export class DrawingsService {
       RETURNING *
     `);
 
+    if (purpose === 'camera_location') {
+      await this.db.withTenant(companyId, sql => sql`UPDATE drawings SET camera_map = true WHERE id = ${drawingId} AND company_id = ${companyId}`);
+    }
+
     // A 'camera_location' pin is a pure BuildLens/Captures marker; no
     // Issue, no 14-day deadline, no entry in the Issues list/KPIs. Every
     // other pin keeps the original behavior: an auto-created matching
@@ -322,6 +361,17 @@ export class DrawingsService {
       linkedRecord,
       purpose,
     };
+  }
+
+  // Add an existing floor plan to Reality Capture's camera map (or take it off). The file is not copied.
+  async setCameraMap(companyId: string, projectId: string, drawingId: string, cameraMap: boolean) {
+    const [row] = await this.db.withTenant(companyId, sql => sql`
+      UPDATE drawings SET camera_map = ${cameraMap}
+      WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
+      RETURNING *
+    `);
+    if (!row) throw new NotFoundException('Drawing not found.');
+    return row;
   }
 
   // Pins for a drawing: one marker per place, not per photo. A place with

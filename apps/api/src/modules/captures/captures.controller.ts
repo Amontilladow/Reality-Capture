@@ -52,10 +52,17 @@ export class CapturesController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @ListQuery() query: PaginationQuery & { locationId?: string; levelId?: string; buildingId?: string; phase?: string; captureType?: string },
+    @ListQuery() query: PaginationQuery & { locationId?: string; levelId?: string; buildingId?: string; phase?: string; captureType?: string; origin?: string; unassigned?: string },
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
     return paginatedResponse(result);
+  }
+
+  // Declared before ':id' so "locations" is never read as a capture id.
+  @Get('locations')
+  @ApiOperation({ summary: 'Rooms and camera pins that captures can be assigned to' })
+  async locations(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
+    return ok(await this.svc.listLocations(u.companyId, pid));
   }
 
   @Get(':id')

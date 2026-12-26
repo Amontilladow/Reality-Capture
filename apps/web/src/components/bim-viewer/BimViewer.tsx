@@ -1,6 +1,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import * as OBC from '@thatopen/components';
+// Bundled with the app so loading a model never depends on a third-party CDN
+// (OBC.FragmentsManager.getWorker() downloads this same file from unpkg.com).
+import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
+import { median, storeyElements, type FloorLevel } from '../../lib/floorDatum';
+import { ModelEdges, floorGrid } from '../../lib/modelEdges';
+import { hasCornerAt, screenProjector, snapCandidates } from '../../lib/snapCandidates';
+import { snapToCorner } from '../../lib/registrationAids';
+
+function viewerErrorMessage(err: unknown): string {
+  const status = /HTTP (\d{3})/.exec(err instanceof Error ? err.message : '')?.[1];
+  if (status) return `The 3D model could not be downloaded (HTTP ${status}). Refresh the page to try again.`;
+  return 'The 3D model could not be opened. Refresh the page; if it fails again, re-import the IFC file.';
+}
 
 export interface CameraVector {
   x: number;
@@ -36,6 +49,34 @@ export interface BimViewerHandle {
   // Hides exactly these elements (e.g. elements marked for deletion in the
   // editor) and shows any that were hidden by an earlier call.
   setHiddenGuids: (guids: string[]) => Promise<void>;
+  // Stand at a camera position and look along a heading (degrees, atan2(z, x)). Dragging then looks around
+  // from that spot until exitStationView or fitToModel.
+  lookFrom: (position: CameraVector, headingDeg: number, pitchDeg: number, fovDeg: number) => void;
+  exitStationView: () => void;
+  getElementCenter: (guid: string) => Promise<CameraVector | null>;
+  // Cuts away everything above this model height; null removes the cut.
+  setSectionHeight: (y: number | null) => void;
+  // Diagonal of the building's footprint in metres; null until loaded.
+  getFootprint: () => number | null;
+  // Lowest and highest model height, for the section slider; null until loaded.
+  getHeightRange: () => { min: number; max: number } | null;
+  // Floor height of each storey, from the undersides of its walls; empty if the model has no storeys.
+  getStoreyFloors: () => Promise<FloorLevel[]>;
+}
+
+// A clicked model point. baseY is the underside of the element that was hit, used to find its floor.
+export interface PickedPoint extends CameraVector {
+  baseY?: number;
+  /** True when the point was moved onto a corner of the clicked element; 'crowded' when corners were too close to choose. */
+  snapped?: boolean | 'crowded';
+}
+
+export interface BimMarker extends CameraVector {
+  id: string;
+  label: string;
+  tone?: 'station' | 'active' | 'point';
+  // Short text drawn in the marker, e.g. the registration point number.
+  text?: string;
 }
 
 interface BimViewerProps {
@@ -47,18 +88,29 @@ interface BimViewerProps {
   // (e.g. reopening an issue's captured view) know their call won't get
   // silently overwritten by the load sequence's own positioning.
   onModelReady?: () => void;
+  // The model point under each click that hits geometry.
+  onPick?: (point: PickedPoint) => void;
+  markers?: BimMarker[];
+  onMarkerClick?: (id: string) => void;
+  // Direction changes the user makes by dragging while in station view.
+  onLook?: (headingDeg: number, pitchDeg: number) => void;
+  // Draw element outlines, so walls and corners can be told apart from inside the model.
+  showEdges?: boolean;
+  // Move picked points onto a corner of the clicked element when the cursor is within a few pixels of one.
+  snapCorners?: boolean;
 }
 
 // Core BIM model viewer. Loads a pre-generated Fragments file (never parses
 // IFC in the browser; see engineering-review/IFC_ARCHITECTURE_PROPOSAL.md).
 // Scope note: this delivers orbit navigation, click-to-select with
-// highlight, search-driven selection, and fit-to-model. Walk/first-person
-// mode, section planes/box, explode, isolation, hide/show, transparency,
+// highlight, search-driven selection, fit-to-model, a look-around view from a
+// camera position, a horizontal section cut and hide/show. Walk/first-person
+// mode, section boxes, explode, transparency,
 // and storey/discipline/category filters are real, separately-scoped
 // enhancements on top of this foundation; not implemented here, and not
 // silently stubbed either. See MASTER_BACKLOG.md for status.
 export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function BimViewer(
-  { fragmentsUrl, onSelect, onModelReady },
+  { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges, snapCorners },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -71,6 +123,24 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   const statusOverlayGroupsRef = useRef<OBC.ModelIdMap[]>([]);
   const componentsRef = useRef<OBC.Components | null>(null);
   const hiddenRef = useRef<OBC.ModelIdMap>({});
+  const edgesRef = useRef<ModelEdges | null>(null);
+  // Latest callbacks and markers for listeners registered once per model.
+  const live = useRef({ onSelect, onPick, onLook, markers, snapCorners });
+  live.current = { onSelect, onPick, onLook, markers, snapCorners };
+  const stationViewRef = useRef(false);
+  const markerLayerRef = useRef<HTMLDivElement>(null);
+
+  function exitStationView() {
+    const world = worldRef.current;
+    if (!world || !stationViewRef.current) return;
+    stationViewRef.current = false;
+    const controls = world.camera.controls;
+    controls.azimuthRotateSpeed = 1;
+    controls.polarRotateSpeed = 1;
+    const camera = world.camera.three as THREE.PerspectiveCamera;
+    camera.fov = 60;
+    camera.updateProjectionMatrix();
+  }
 
   async function clearHighlight() {
     const fragments = fragmentsRef.current;
@@ -107,8 +177,77 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       // initial-load fit.
       const model = fragments.list.get(modelIdRef.current);
       if (!model) return;
+      exitStationView();
       const box = model.box;
       if (!box.isEmpty()) world.camera.controls.fitToBox(box, true);
+    },
+    lookFrom: (position, headingDeg, pitchDeg, fovDeg) => {
+      const world = worldRef.current;
+      if (!world) return;
+      stationViewRef.current = true;
+      const controls = world.camera.controls;
+      controls.minDistance = 0.01;
+      // Orbiting a point just ahead of the eye looks around; negative speed makes the drag match a panorama.
+      controls.azimuthRotateSpeed = -0.3;
+      controls.polarRotateSpeed = -0.3;
+      const heading = THREE.MathUtils.degToRad(headingDeg);
+      const pitch = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(pitchDeg, -85, 85));
+      const d = 0.05;
+      controls.setLookAt(
+        position.x, position.y, position.z,
+        position.x + d * Math.cos(pitch) * Math.cos(heading), position.y + d * Math.sin(pitch), position.z + d * Math.cos(pitch) * Math.sin(heading),
+        false,
+      );
+      const camera = world.camera.three as THREE.PerspectiveCamera;
+      camera.fov = fovDeg;
+      camera.near = 0.05;
+      camera.updateProjectionMatrix();
+    },
+    exitStationView,
+    getElementCenter: async (guid) => {
+      const fragments = fragmentsRef.current;
+      const model = fragments?.list.get(modelIdRef.current);
+      if (!fragments || !model) return null;
+      const map = await fragments.guidsToModelIdMap([guid]);
+      const ids = map[modelIdRef.current];
+      if (!ids?.size) return null;
+      const box = await model.getMergedBox([...ids]);
+      if (box.isEmpty()) return null;
+      const c = box.getCenter(new THREE.Vector3());
+      return { x: c.x, y: c.y, z: c.z };
+    },
+    getHeightRange: () => {
+      const box = fragmentsRef.current?.list.get(modelIdRef.current)?.box;
+      return box && !box.isEmpty() ? { min: box.min.y, max: box.max.y } : null;
+    },
+    getFootprint: () => {
+      const box = fragmentsRef.current?.list.get(modelIdRef.current)?.box;
+      if (!box || box.isEmpty()) return null;
+      const size = box.getSize(new THREE.Vector3());
+      return Math.hypot(size.x, size.z);
+    },
+    getStoreyFloors: async () => {
+      const model = fragmentsRef.current?.list.get(modelIdRef.current);
+      if (!model) return [];
+      const floors: FloorLevel[] = [];
+      for (const storey of storeyElements(await model.getSpatialStructure())) {
+        const walls = storey.elements.filter((e) => /^IFC(WALL|COLUMN)/i.test(e.category));
+        const ids = (walls.length ? walls : storey.elements).map((e) => e.localId);
+        if (!ids.length) continue;
+        const boxes = await model.getBoxes(ids);
+        const bases = boxes.filter((b) => !b.isEmpty()).map((b) => b.min.y);
+        if (!bases.length) continue;
+        const [data] = await model.getItemsData([storey.localId]);
+        const name = (data?.Name as { value?: unknown } | undefined)?.value;
+        floors.push({ id: String(storey.localId), name: typeof name === 'string' && name ? name : `Storey ${floors.length + 1}`, y: median(bases) });
+      }
+      return floors.sort((a, b) => a.y - b.y);
+    },
+    setSectionHeight: (y) => {
+      const world = worldRef.current;
+      if (!world?.renderer) return;
+      world.renderer.three.clippingPlanes = y === null ? [] : [new THREE.Plane(new THREE.Vector3(0, -1, 0), y)];
+      fragmentsRef.current?.core.update(true);
     },
     selectByGuid: async (guid: string) => {
       const fragments = fragmentsRef.current;
@@ -169,8 +308,8 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       const hider = components.get(OBC.Hider);
       if (Object.keys(hiddenRef.current).length > 0) await hider.set(true, hiddenRef.current);
       hiddenRef.current = {};
-      if (guids.length === 0) return;
-      const modelIdMap = await fragments.guidsToModelIdMap(guids);
+      const modelIdMap = guids.length ? await fragments.guidsToModelIdMap(guids) : {};
+      edgesRef.current?.setHidden(modelIdMap[modelIdRef.current] ?? new Set());
       if (Object.keys(modelIdMap).length === 0) return;
       await hider.set(false, modelIdMap);
       hiddenRef.current = modelIdMap;
@@ -259,25 +398,94 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
       return null;
     }
 
+    let latestClick = 0;
     async function handlePointerClick(event: PointerEvent) {
       if (disposed) return;
+      const click = ++latestClick;
+      // The view as it was clicked: the camera may still be moving while the geometry is read.
+      const canvasRect = world.renderer?.three.domElement.getBoundingClientRect?.();
+      const toScreen = live.current.snapCorners && canvasRect
+        ? screenProjector(world.camera.three, canvasRect.width, canvasRect.height) : null;
       const result = await raycastWithTolerance(event.clientX, event.clientY);
 
       await clearHighlight();
 
       if (!result) {
-        onSelect?.(null);
+        live.current.onSelect?.(null);
         return;
+      }
+      if (live.current.onPick) {
+        const picked: PickedPoint = { x: result.point.x, y: result.point.y, z: result.point.z };
+        const hitModel = fragments.list.get(result.fragments.modelId);
+        const box = await hitModel?.getMergedBox?.([result.localId]);
+        if (box && !box.isEmpty()) picked.baseY = box.min.y;
+        if (toScreen && canvasRect && hitModel) {
+          try {
+            const cursor = { x: event.clientX - canvasRect.left, y: event.clientY - canvasRect.top };
+            const vertices = await snapCandidates(
+              hitModel, hiddenRef.current[result.fragments.modelId] ?? new Set<number>(),
+              world.renderer!.three.clippingPlanes ?? [], picked.y, cursor, toScreen,
+            );
+            let corner = vertices ? snapToCorner(vertices, picked, cursor, toScreen) : 'crowded';
+            if (corner && corner !== 'crowded' && !(await hasCornerAt(hitModel, result.localId, corner))) corner = 'crowded';
+            if (corner && corner !== 'crowded') Object.assign(picked, corner);
+            picked.snapped = corner === 'crowded' ? 'crowded' : Boolean(corner);
+          } catch (err) {
+            console.warn('Corner snapping unavailable', err);
+            picked.snapped = false;
+          }
+        }
+        // A later click must not be overtaken by an earlier, slower one.
+        if (disposed || click !== latestClick) return;
+        live.current.onPick(picked);
       }
 
       const modelIdMap: OBC.ModelIdMap = { [result.fragments.modelId]: new Set([result.localId]) };
       await highlightModelIdMap(modelIdMap);
 
       const guids = await fragments.modelIdMapToGuids(modelIdMap);
-      onSelect?.(guids[0] ?? null);
+      live.current.onSelect?.(guids[0] ?? null);
     }
 
-    container.addEventListener('click', handlePointerClick);
+    // A drag that orbits the camera also ends in a click; only a still press selects.
+    let downAt: { x: number; y: number } | null = null;
+    function handlePointerDown(event: PointerEvent) { downAt = { x: event.clientX, y: event.clientY }; }
+    function handleStillClick(event: PointerEvent) {
+      if (downAt && Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
+      void handlePointerClick(event);
+    }
+    container.addEventListener('pointerdown', handlePointerDown);
+    container.addEventListener('click', handleStillClick);
+
+    // Markers are HTML placed over the canvas, re-projected every frame.
+    let markerFrame = 0;
+    const projected = new THREE.Vector3();
+    function placeMarkers() {
+      markerFrame = requestAnimationFrame(placeMarkers);
+      const layer = markerLayerRef.current;
+      if (!layer || !container) return;
+      const list = live.current.markers ?? [];
+      for (const element of Array.from(layer.children) as HTMLElement[]) {
+        const marker = list.find((m) => m.id === element.dataset.id);
+        if (!marker) continue;
+        projected.set(marker.x, marker.y, marker.z).project(world.camera.three);
+        const visible = projected.z > -1 && projected.z < 1;
+        element.style.display = visible ? '' : 'none';
+        element.style.left = `${((projected.x + 1) / 2) * container.clientWidth}px`;
+        element.style.top = `${((1 - projected.y) / 2) * container.clientHeight}px`;
+      }
+    }
+    placeMarkers();
+
+    function onUserLook() {
+      if (!stationViewRef.current) return;
+      const direction = world.camera.three.getWorldDirection(new THREE.Vector3());
+      live.current.onLook?.(
+        THREE.MathUtils.radToDeg(Math.atan2(direction.z, direction.x)),
+        THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1))),
+      );
+    }
+    world.camera.controls.addEventListener('control', onUserLook);
 
     // Drives @thatopen/fragments' camera-aware LOD/culling/streaming;
     // without this, the worker never receives a live camera frustum after
@@ -291,7 +499,7 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
 
     async function loadModel() {
       try {
-        await fragments.init(await OBC.FragmentsManager.getWorker());
+        await fragments.init(fragmentsWorkerUrl);
         world.camera.controls.addEventListener('update', onCameraControlsUpdate);
 
         const response = await fetch(fragmentsUrl);
@@ -309,6 +517,9 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         // frustum to compute LOD/culling/streaming against, then force an
         // immediate refresh rather than waiting for the next camera move;
         // matches @thatopen/fragments' own canonical usage pattern.
+        // Without this, picking and streaming ignore the section cut: a click on a cut-open
+        // model would land on the roof that is no longer drawn.
+        model.getClippingPlanesEvent = () => world.renderer?.three.clippingPlanes ?? [];
         model.useCamera(world.camera.three);
         await fragments.core.update(true);
 
@@ -339,8 +550,17 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         }
         setLoading(false);
         onModelReady?.();
+        if (showEdges) {
+          if (!box.isEmpty()) world.scene.three.add(floorGrid(box));
+          const edges = new ModelEdges();
+          edgesRef.current = edges;
+          world.scene.three.add(edges.object);
+          // Outlines are an aid only: the model stays usable if they cannot be built.
+          edges.build(model, () => disposed).catch((err) => console.warn('Model outlines unavailable', err));
+        }
       } catch (err) {
-        if (!disposed) setError(err instanceof Error ? err.message : 'Failed to load model');
+        console.error('Model failed to load', err);
+        if (!disposed) setError(viewerErrorMessage(err));
         setLoading(false);
       }
     }
@@ -348,8 +568,13 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
 
     return () => {
       disposed = true;
-      container.removeEventListener('click', handlePointerClick);
+      container.removeEventListener('pointerdown', handlePointerDown);
+      container.removeEventListener('click', handleStillClick);
+      cancelAnimationFrame(markerFrame);
+      world.camera.controls.removeEventListener('control', onUserLook);
       world.camera.controls.removeEventListener('update', onCameraControlsUpdate);
+      edgesRef.current?.dispose();
+      edgesRef.current = null;
       components.dispose();
       componentsRef.current = null;
       hiddenRef.current = {};
@@ -360,6 +585,14 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
+      <div ref={markerLayerRef} className="pointer-events-none absolute inset-0 overflow-hidden">
+        {(markers ?? []).map((m) => (
+          <button key={m.id} data-id={m.id} type="button" onClick={() => onMarkerClick?.(m.id)} title={m.label} aria-label={m.label} style={{ display: 'none' }}
+            className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
+              m.tone === 'active' ? 'w-5 h-5 bg-signal border-ink-100' : m.tone === 'point' ? `bg-warn border-base-950 ${m.text ? 'w-5 h-5 text-xs font-bold leading-none text-base-950' : 'w-3 h-3'}` : 'w-4 h-4 bg-blueprint border-base-950'
+            }`}>{m.text}</button>
+        ))}
+      </div>
       {loading && !error && (
         <div className="absolute inset-0 flex items-center justify-center bg-base-950/70 text-sm text-ink-300">
           Loading model…

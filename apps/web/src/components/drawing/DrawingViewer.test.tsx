@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, act } from '@testing-library/react';
 import { DrawingViewer } from './DrawingViewer';
 import type { Pin } from '../../lib/api/drawings.api';
 
@@ -64,7 +64,7 @@ describe('DrawingViewer', () => {
     const onPlacePin = vi.fn();
     const { rerender } = render(<DrawingViewer fileUrl="https://s3/plan.pdf" isPdf pins={[]} onPlacePin={onPlacePin} />);
     await waitFor(() => expect(surface()).toHaveStyle({ width: '900px' }));
-    vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue({ left: 100, top: 50, width: 900, height: 450 } as DOMRect);
+    vi.spyOn(screen.getByRole('img', { name: 'Floor plan drawing' }), 'getBoundingClientRect').mockReturnValue({ left: 100, top: 50, width: 900, height: 450 } as DOMRect);
     fireEvent.click(surface(), { clientX: 325, clientY: 140 });
     expect(onPlacePin).not.toHaveBeenCalled();
     rerender(<DrawingViewer fileUrl="https://s3/plan.pdf" isPdf pins={[]} onPlacePin={onPlacePin} placingMode />);
@@ -127,5 +127,43 @@ describe('DrawingViewer', () => {
     vi.stubGlobal('Image', BrokenImage);
     render(<DrawingViewer fileUrl="https://s3/plan.png" isPdf={false} pins={[]} />);
     expect(await screen.findByText('Could not load drawing image.')).toBeInTheDocument();
+  });
+
+  // RC-11: during a zoom redraw the wrapper still has the old size, so a click then would be stored wrongly.
+  it('ignores clicks while the drawing is being redrawn at a new zoom, and measures correctly afterwards', () => {
+    const images: { onload?: () => void; width: number; height: number; src?: string }[] = [];
+    vi.stubGlobal('Image', class { width = 1000; height = 500; onload?: () => void; constructor() { images.push(this); } });
+    const onPlacePin = vi.fn();
+    const view = (zoom: number) => <DrawingViewer fileUrl="https://s3/plan.png" isPdf={false} pins={[]} zoom={zoom} placingMode onPlacePin={onPlacePin} />;
+    const { rerender } = render(view(1));
+    const rect = vi.spyOn(screen.getByRole('img', { name: 'Floor plan drawing' }), 'getBoundingClientRect');
+    rect.mockReturnValue({ left: 0, top: 0, width: 900, height: 450 } as DOMRect);
+    fireEvent.click(surface(), { clientX: 180, clientY: 90 });
+    expect(onPlacePin).not.toHaveBeenCalled(); // not drawn yet
+    act(() => images[0].onload!());
+    fireEvent.click(surface(), { clientX: 180, clientY: 90 });
+    expect(onPlacePin).toHaveBeenLastCalledWith(0.2, 0.2);
+
+    rerender(view(2)); // the new image has not arrived
+    onPlacePin.mockClear();
+    fireEvent.click(surface(), { clientX: 180, clientY: 90 });
+    expect(onPlacePin).not.toHaveBeenCalled();
+
+    act(() => images[1].onload!());
+    rect.mockReturnValue({ left: 0, top: 0, width: 1800, height: 900 } as DOMRect);
+    fireEvent.click(surface(), { clientX: 360, clientY: 180 });
+    expect(onPlacePin).toHaveBeenLastCalledWith(0.2, 0.2);
+  });
+
+  it('ignores clicks after a page change until that page is on screen', async () => {
+    const onPlacePin = vi.fn();
+    const view = (page: number) => <DrawingViewer fileUrl="https://s3/plan.pdf" isPdf page={page} pins={[]} placingMode onPlacePin={onPlacePin} />;
+    const { rerender } = render(view(1));
+    await waitFor(() => expect(surface()).toHaveStyle({ width: '900px' }));
+    vi.spyOn(screen.getByRole('img', { name: 'Floor plan drawing' }), 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 900, height: 450 } as DOMRect);
+    rerender(view(2));
+    fireEvent.click(surface(), { clientX: 90, clientY: 90 });
+    expect(onPlacePin).not.toHaveBeenCalled();
+    await waitFor(() => { fireEvent.click(surface(), { clientX: 90, clientY: 90 }); expect(onPlacePin).toHaveBeenCalledWith(0.1, 0.2); });
   });
 });

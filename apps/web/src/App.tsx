@@ -96,6 +96,7 @@ const BuildLensTimelinePage = lazy(() => import('./pages/captures/BuildLensTimel
 // the same way. Deliberately separate from FloorPlanViewer: Floor Plans is
 // the Issues/Snags pin workflow and stays that way.
 const CapturesPage = lazy(() => import('./pages/captures/CapturesPage'));
+const RealityPage = lazy(() => import('./pages/captures/RealityPage'));
 // Site Drawing Hub pulls in pdf.js too (SiteDrawingPdfViewer), same
 // bundle-splitting reason as the routes above.
 const SiteDrawingHubPage = lazy(() => import('./pages/documents/SiteDrawingHubPage'));
@@ -239,6 +240,7 @@ export default function App() {
             <Route path="/projects/:projectId/vault" element={<PrivateVaultPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/projects/:projectId" element={<ProjectDetail />} />
+            <Route path="/projects/:projectId/reality" element={<RealityPage />} />
             <Route path="/projects/:projectId/captures" element={<CapturesPage />} />
             <Route path="/projects/:projectId/drawings" element={<FloorPlanViewer />} />
             <Route path="/projects/:projectId/buildlens" element={<BuildLensPage />} />

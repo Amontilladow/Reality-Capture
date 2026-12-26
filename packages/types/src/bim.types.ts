@@ -2,6 +2,8 @@ export type BimModelStatus = 'pending' | 'processing' | 'ready' | 'failed';
 
 /** One row of GET /projects/:id/bim/models (bim_models plus the uploader's name). */
 export interface BimModel {
+  buildingId?: string | null;
+  levelId?: string | null;
   id: string;
   companyId: string;
   projectId: string;
@@ -26,6 +28,11 @@ export interface BimModel {
   /** What the IFC service applied or skipped (see IfcEditReport). */
   editReport?: import('./ifc-processing.types').IfcEditReport | null;
   editedBy?: string | null;
+  /** Whether a 3D view exists to open. Set by the API on model responses. */
+  viewable?: boolean;
+  /** What the last import could not do, in words for the user. */
+  warnings?: string[] | null;
+  elementsSkipped?: number | null;
   uploadedBy: string;
   uploadedByName?: string;
   createdAt: string;

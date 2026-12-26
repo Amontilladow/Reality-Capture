@@ -59,7 +59,7 @@ export class ProjectsService {
         COUNT(*) OVER() AS full_count
       FROM projects p
       LEFT JOIN project_members pm ON pm.project_id = p.id
-      LEFT JOIN captures c ON c.project_id = p.id
+      LEFT JOIN captures c ON c.project_id = p.id AND c.origin = 'site'
       LEFT JOIN issues i ON i.project_id = p.id
       WHERE p.company_id = ${companyId}
         AND p.status != 'archived'
@@ -91,7 +91,7 @@ export class ProjectsService {
         COUNT(DISTINCT i.id) FILTER (WHERE i.status NOT IN ('resolved','closed','void')) AS open_issue_count
       FROM projects p
       LEFT JOIN project_members pm ON pm.project_id = p.id
-      LEFT JOIN captures c ON c.project_id = p.id
+      LEFT JOIN captures c ON c.project_id = p.id AND c.origin = 'site'
       LEFT JOIN issues i ON i.project_id = p.id
       WHERE p.id = ${projectId} AND p.company_id = ${companyId}
       GROUP BY p.id
