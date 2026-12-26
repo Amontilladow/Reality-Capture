@@ -108,7 +108,7 @@ interface BimViewerProps {
 // mode, section boxes, explode, transparency,
 // and storey/discipline/category filters are real, separately-scoped
 // enhancements on top of this foundation; not implemented here, and not
-// silently stubbed either. See MASTER_BACKLOG.md for status.
+// silently stubbed either. See engineering-review/archive/MASTER_BACKLOG.md for status.
 export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function BimViewer(
   { fragmentsUrl, onSelect, onModelReady, onPick, markers, onMarkerClick, onLook, showEdges, snapCorners },
   ref,

@@ -13,7 +13,7 @@ import { QaqcService } from '../qaqc/qaqc.service';
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, type QaqcRecordType } from '@engineeringos/types';
 import { SubmittalsService } from '../submittals/submittals.service';
 import { TransmittalsService } from '../transmittals/transmittals.service';
-import { QaService } from '../qa/qa.service';
+import { QaInspectionsService } from '../qa-inspections/qa-inspections.service';
 import { summarizeDrawingActivity } from './drawing-activity';
 import { errorMessage } from '../../common/exceptions/error-message';
 
@@ -67,7 +67,7 @@ export class AiToolsService {
     private readonly qaqc: QaqcService,
     private readonly submittals: SubmittalsService,
     private readonly transmittals: TransmittalsService,
-    private readonly qa: QaService,
+    private readonly qa: QaInspectionsService,
     private readonly siteDrawings: SiteDrawingsService,
   ) {}
 

@@ -21,7 +21,7 @@ import { RfisModule } from './modules/rfis/rfis.module';
 import { QaqcModule } from './modules/qaqc/qaqc.module';
 import { SubmittalsModule } from './modules/submittals/submittals.module';
 import { TransmittalsModule } from './modules/transmittals/transmittals.module';
-import { QaModule } from './modules/qa/qa.module';
+import { QaInspectionsModule } from './modules/qa-inspections/qa-inspections.module';
 import { SnaggingModule } from './modules/snagging/snagging.module';
 import { AiClientModule } from './modules/ai-platform/ai-service-client/ai-client.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -144,7 +144,7 @@ import gmailConfig from './config/google-gmail.config';
     QaqcModule,
     SubmittalsModule,
     TransmittalsModule,
-    QaModule,
+    QaInspectionsModule,
     SnaggingModule,
     AiClientModule,
     AiModule,
