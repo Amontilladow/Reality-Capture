@@ -13,7 +13,7 @@ import {
 } from '../../lib/api/drawings.api';
 import { getHierarchy, updateLocation, getProject } from '../../lib/api/projects.api';
 import { Input, SelectField } from '../../components/ui/Field';
-import { apiErrorMessage } from '../../lib/api/client';
+import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
@@ -111,9 +111,12 @@ export default function CapturesPage() {
     });
   }
 
+  const [bulkNote, setBulkNote] = useState<string | null>(null);
   const bulkDeleteDrawingsMutation = useMutation({
     mutationFn: () => bulkDeleteDrawings(projectId!, [...selectedIds]),
-    onSuccess: () => {
+    onMutate: () => setBulkNote(null),
+    onSuccess: (result) => {
+      setBulkNote(bulkDeleteNote(result, (id) => drawingsQuery.data?.find((d) => d.id === id)?.title));
       queryClient.invalidateQueries({ queryKey: ['drawings', projectId] });
       if (selectedIds.has(activeDrawingId ?? '')) setSelectedDrawingId(null);
       setSelectedIds(new Set());
@@ -223,6 +226,7 @@ export default function CapturesPage() {
           {drawingsQuery.isLoading && <div className="text-sm text-ink-500">Loading…</div>}
           {deleteDrawingMutation.isError && <p className="field-error">{apiErrorMessage(deleteDrawingMutation.error)}</p>}
           {bulkDeleteDrawingsMutation.isError && <p className="field-error">{apiErrorMessage(bulkDeleteDrawingsMutation.error)}</p>}
+          {bulkNote && <p className="field-error">{bulkNote}</p>}
           {drawingsQuery.isSuccess && (drawingsQuery.data ?? []).length === 0 && (
             <div className="tick-frame panel p-6 text-center text-sm text-ink-500">
               No floor plans uploaded yet.

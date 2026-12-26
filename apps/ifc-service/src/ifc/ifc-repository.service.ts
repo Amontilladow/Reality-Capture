@@ -109,12 +109,41 @@ export class IfcRepositoryService {
     sql: TransactionSql, companyId: string, modelId: string,
     currentSpatialGuids: string[], currentElementGuids: string[],
   ): Promise<void> {
+    // A pin raised from a 3D element may have that element as its only
+    // place (locations_has_a_place_check); locations.element_id is
+    // ON DELETE SET NULL, so removing the element would leave the pin with
+    // no place and Postgres would refuse the whole reprocess. Same handling
+    // as the API's release-pins.ts: keep the element's level where it has
+    // one, otherwise remove the pin (its issues/captures survive unplaced).
+    // A pin a QA/QC record still points at is never removed here; its
+    // element is kept instead, so the reprocess can't fail or rewrite QA/QC.
+    await sql`
+      UPDATE locations l SET level_id = e.level_id
+      FROM bim_elements e
+      WHERE e.model_id = ${modelId} AND e.company_id = ${companyId}
+        AND NOT (e.ifc_guid = ANY(${currentElementGuids}))
+        AND l.element_id = e.id AND l.company_id = ${companyId}
+        AND l.level_id IS NULL AND l.drawing_id IS NULL AND e.level_id IS NOT NULL
+    `;
+    await sql`
+      DELETE FROM locations l
+      USING bim_elements e
+      WHERE e.model_id = ${modelId} AND e.company_id = ${companyId}
+        AND NOT (e.ifc_guid = ANY(${currentElementGuids}))
+        AND l.element_id = e.id AND l.company_id = ${companyId}
+        AND l.level_id IS NULL AND l.drawing_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM qaqc_records q WHERE q.location_id = l.id)
+    `;
     // Cascades (ON DELETE CASCADE) clean up quantities/material-links/
     // classifications for whatever elements actually get removed here.
     await sql`
-      DELETE FROM bim_elements
-      WHERE model_id = ${modelId} AND company_id = ${companyId}
-        AND NOT (ifc_guid = ANY(${currentElementGuids}))
+      DELETE FROM bim_elements e
+      WHERE e.model_id = ${modelId} AND e.company_id = ${companyId}
+        AND NOT (e.ifc_guid = ANY(${currentElementGuids}))
+        AND NOT EXISTS (
+          SELECT 1 FROM locations l
+          WHERE l.element_id = e.id AND l.level_id IS NULL AND l.drawing_id IS NULL
+        )
     `;
     await sql`
       DELETE FROM bim_spatial_nodes
