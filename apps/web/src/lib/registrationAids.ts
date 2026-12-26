@@ -10,6 +10,8 @@ export const APART_PIXELS = 14;
 export const TOLERANCE_M = 0.05;
 /** The points must span at least this share of the building's footprint diagonal. */
 export const MIN_SPREAD = 0.3;
+/** Picks closer together than this in the model are the same place and cannot check each other. */
+export const SAME_PLACE_M = 1;
 
 /** A point that still needs a click on the model: none yet, or one between corners that could not be told apart. */
 export const unresolved = (p: { model?: { snapped?: boolean | 'crowded' } }) => !p.model || p.model.snapped === 'crowded';
@@ -75,6 +77,9 @@ export function assessRegistration(fit: PlanTransform, points: RegistrationPoint
   if (points.length === 2) {
     warnings.push('Only two points: they always fit exactly, so nothing checks them. Add a third point.');
   } else {
+    const places: RegistrationPoint[] = [];
+    for (const p of points) if (places.every((q) => Math.hypot(p.model.x - q.model.x, p.model.z - q.model.z) >= SAME_PLACE_M)) places.push(p);
+    if (places.length < 3) warnings.push('The points mark fewer than three different places, so nothing checks them. Add a point somewhere else.');
     const over = off.flatMap((r, i) => (r > TOLERANCE_M ? [`point ${i + 1} (${r.toFixed(2)} m)`] : []));
     if (over.length) warnings.push(`Poor alignment: more than ${TOLERANCE_M} m out at ${over.join(', ')}.`);
     let worst = { m: 0, i: 0 };

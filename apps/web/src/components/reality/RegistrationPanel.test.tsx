@@ -129,4 +129,11 @@ describe('saving a registration that has not passed its checks', () => {
     expect(save).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Point 4 is not resolved');
   });
+
+  it('will not save with an empty camera height, which would mean a camera on the floor', async () => {
+    const { user, save } = await open(good);
+    await user.clear(screen.getByLabelText('Camera height above floor (m)'));
+    expect(save).toBeDisabled();
+    expect(screen.getByText('Enter the camera height above the floor, from 0 to 10 m.')).toBeInTheDocument();
+  });
 });

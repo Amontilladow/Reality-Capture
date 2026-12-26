@@ -154,4 +154,16 @@ describe('DrawingViewer', () => {
     fireEvent.click(surface(), { clientX: 360, clientY: 180 });
     expect(onPlacePin).toHaveBeenLastCalledWith(0.2, 0.2);
   });
+
+  it('ignores clicks after a page change until that page is on screen', async () => {
+    const onPlacePin = vi.fn();
+    const view = (page: number) => <DrawingViewer fileUrl="https://s3/plan.pdf" isPdf page={page} pins={[]} placingMode onPlacePin={onPlacePin} />;
+    const { rerender } = render(view(1));
+    await waitFor(() => expect(surface()).toHaveStyle({ width: '900px' }));
+    vi.spyOn(screen.getByRole('img', { name: 'Floor plan drawing' }), 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 900, height: 450 } as DOMRect);
+    rerender(view(2));
+    fireEvent.click(surface(), { clientX: 90, clientY: 90 });
+    expect(onPlacePin).not.toHaveBeenCalled();
+    await waitFor(() => { fireEvent.click(surface(), { clientX: 90, clientY: 90 }); expect(onPlacePin).toHaveBeenCalledWith(0.1, 0.2); });
+  });
 });

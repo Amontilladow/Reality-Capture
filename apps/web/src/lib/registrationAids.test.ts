@@ -73,4 +73,11 @@ describe('registration quality', () => {
     const near = [at(0.1, 0.9, 0, 0), at(0.9, 0.9, 4, 0), at(0.1, 0.1, 0, -5.65685)];
     expect(assessRegistration(fitPlanToModel(near, 1), near, 60).warnings.join(' ')).toMatch(/only .* m apart/);
   });
+
+  it('does not let a repeated pick stand in for a third point', () => {
+    const repeated = [at(L, B, 0, 0), at(R, B, 16.5, 0.4), at(L, B, 0, 0)];
+    expect(assess(repeated).warnings.join(' ')).toMatch(/fewer than three different places/);
+    const twice = [exact[0], exact[2], at(L + 0.0005, B, 0.0117, 0)];
+    expect(assess(twice).warnings.join(' ')).toMatch(/fewer than three different places/);
+  });
 });

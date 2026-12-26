@@ -60,3 +60,27 @@ export async function snapCandidates(
   }
   return vertices;
 }
+
+/** Projects world points onto the canvas as the camera stood when this was called, however it moves afterwards. */
+export function screenProjector(camera: THREE.Camera, width: number, height: number) {
+  camera.updateMatrixWorld();
+  const view = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const q = new THREE.Vector3();
+  return (point: THREE.Vector3) => {
+    q.copy(point).applyMatrix4(view);
+    return { x: ((q.x + 1) / 2) * width, y: ((1 - q.y) / 2) * height };
+  };
+}
+
+/**
+ * Whether the element has a vertex at this plan position. Only the clicked element is known to be in view, so a
+ * corner it does not have may be one hidden behind it.
+ */
+export async function hasCornerAt(model: SnapModel, id: number, corner: { x: number; z: number }): Promise<boolean> {
+  const [meshes] = await model.getItemsGeometry([id]);
+  const edges = edgesOf((meshes ?? []) as Parameters<typeof edgesOf>[0]);
+  for (let i = 0; i < edges.length; i += 3) {
+    if (Math.hypot(edges[i] - corner.x, edges[i + 2] - corner.z) <= 0.01) return true;
+  }
+  return false;
+}

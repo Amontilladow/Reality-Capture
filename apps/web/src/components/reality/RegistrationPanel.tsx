@@ -67,7 +67,8 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
   });
   // A pending "Save anyway?" belongs to exactly these inputs; any change, or closing the panel, cancels it.
   const asking = useRef<AbortController | null>(null);
-  useEffect(() => () => { asking.current?.abort(); asking.current = null; }, [points, drawingId, page, modelId, height, floorId, footprintM]);
+  useEffect(() => () => { asking.current?.abort(); asking.current = null; }, [points, drawingId, page, modelId, height, floorId, floorY, footprintM]);
+  const heightOk = height.trim() !== '' && Number(height) >= 0 && Number(height) <= 10;
   async function requestSave() {
     if (!quality?.warnings.length) { save.mutate(); return; }
     if (asking.current) return;
@@ -120,7 +121,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
         </p>
       )}
       <p role="status" className="text-xs text-blueprint">
-        {!drawingId ? '' : crowded ? `Point ${pending + 1} is not resolved: zoom the model and click that corner again, or switch snapping off to place it by hand.`
+        {!drawingId ? '' : crowded ? `Point ${pending + 1} is not resolved: it is not clear which corner you meant. Zoom the model and click the corner itself again, or switch snapping off to place it by hand.`
           : awaitingModel ? `Point ${pending + 1}: now click the same place on the model.` : `Click point ${points.length + 1} on the plan.`}
       </p>
       {drawing.data?.downloadUrl && (
@@ -168,7 +169,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
                   {p.model ? `model ${p.model.x.toFixed(2)}, ${p.model.z.toFixed(2)} m` : 'waiting for the model point'}
                   {p.model?.snapped === true && ' · on a model corner'}
                   {p.model?.snapped === false && ' · free point, not on a corner'}
-                  {p.model?.snapped === 'crowded' && <span className="text-warn"> · corners too close to tell apart</span>}
+                  {p.model?.snapped === 'crowded' && <span className="text-warn"> · corner not certain</span>}
                   {residual !== null && ` · ${residual.toFixed(2)} m out`}
                 </span>
                 <button className="text-danger ml-auto" onClick={() => onPointsChange(points.filter((_, j) => j !== i))}>Remove</button>
@@ -177,6 +178,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
           })}
         </ul>
       )}
+      {!heightOk && <p className="field-error">Enter the camera height above the floor, from 0 to 10 m.</p>}
       {preview?.error && <p className="field-error">{preview.error}</p>}
       {quality && preview?.fit && (
         <div className="space-y-2 text-xs">
@@ -189,7 +191,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
       )}
       {quality?.warnings.map((w) => <p key={w} role="alert" className="text-xs text-warn">{w}</p>)}
       {(save.isError || remove.isError) && <p className="field-error">{apiErrorMessage(save.error ?? remove.error)}</p>}
-      <button className="btn-primary" disabled={!preview?.fit || points.some((p) => p.model?.snapped === 'crowded') || save.isPending} onClick={() => void requestSave()}>
+      <button className="btn-primary" disabled={!preview?.fit || !heightOk || points.some((p) => p.model?.snapped === 'crowded') || save.isPending} onClick={() => void requestSave()}>
         {save.isPending ? 'Saving…' : 'Save registration'}
       </button>
     </div>

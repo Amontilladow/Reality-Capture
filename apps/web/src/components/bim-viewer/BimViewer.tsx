@@ -6,7 +6,7 @@ import * as OBC from '@thatopen/components';
 import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
 import { median, storeyElements, type FloorLevel } from '../../lib/floorDatum';
 import { ModelEdges, floorGrid } from '../../lib/modelEdges';
-import { snapCandidates } from '../../lib/snapCandidates';
+import { hasCornerAt, screenProjector, snapCandidates } from '../../lib/snapCandidates';
 import { snapToCorner } from '../../lib/registrationAids';
 
 function viewerErrorMessage(err: unknown): string {
@@ -402,6 +402,10 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
     async function handlePointerClick(event: PointerEvent) {
       if (disposed) return;
       const click = ++latestClick;
+      // The view as it was clicked: the camera may still be moving while the geometry is read.
+      const canvasRect = world.renderer?.three.domElement.getBoundingClientRect?.();
+      const toScreen = live.current.snapCorners && canvasRect
+        ? screenProjector(world.camera.three, canvasRect.width, canvasRect.height) : null;
       const result = await raycastWithTolerance(event.clientX, event.clientY);
 
       await clearHighlight();
@@ -415,19 +419,15 @@ export const BimViewer = forwardRef<BimViewerHandle, BimViewerProps>(function Bi
         const hitModel = fragments.list.get(result.fragments.modelId);
         const box = await hitModel?.getMergedBox?.([result.localId]);
         if (box && !box.isEmpty()) picked.baseY = box.min.y;
-        if (live.current.snapCorners && hitModel) {
+        if (toScreen && canvasRect && hitModel) {
           try {
-            const rect = world.renderer!.three.domElement.getBoundingClientRect();
-            const cursor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-            const toScreen = (point: THREE.Vector3) => {
-              const s = point.clone().project(world.camera.three);
-              return { x: ((s.x + 1) / 2) * rect.width, y: ((1 - s.y) / 2) * rect.height };
-            };
+            const cursor = { x: event.clientX - canvasRect.left, y: event.clientY - canvasRect.top };
             const vertices = await snapCandidates(
               hitModel, hiddenRef.current[result.fragments.modelId] ?? new Set<number>(),
               world.renderer!.three.clippingPlanes ?? [], picked.y, cursor, toScreen,
             );
-            const corner = vertices ? snapToCorner(vertices, picked, cursor, toScreen) : 'crowded';
+            let corner = vertices ? snapToCorner(vertices, picked, cursor, toScreen) : 'crowded';
+            if (corner && corner !== 'crowded' && !(await hasCornerAt(hitModel, result.localId, corner))) corner = 'crowded';
             if (corner && corner !== 'crowded') Object.assign(picked, corner);
             picked.snapped = corner === 'crowded' ? 'crowded' : Boolean(corner);
           } catch (err) {

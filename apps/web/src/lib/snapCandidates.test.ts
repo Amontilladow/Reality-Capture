@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
-import { snapCandidates } from './snapCandidates';
+import { hasCornerAt, screenProjector, snapCandidates } from './snapCandidates';
 import { snapToCorner } from './registrationAids';
 
 vi.mock('./modelEdges', () => ({ edgesOf: (meshes: Float32Array[]) => meshes[0] }));
@@ -49,5 +49,26 @@ describe('corner candidates', () => {
     expect(m.getItemsGeometry).toHaveBeenCalledWith([0]);
     expect(await pick(model(Array.from({ length: 401 }, () => post(0, 0))))).toBeNull();
     expect(await snapCandidates(model(Array.from({ length: 401 }, () => post(0, 0))), new Set(), [], 0, cursor, toScreen)).toBeNull();
+  });
+});
+
+describe('the clicked view and the clicked element', () => {
+  it('keeps projecting as the camera stood when the click happened', () => {
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+    camera.position.set(0, 10, 0);
+    camera.lookAt(0, 0, 0);
+    const project = screenProjector(camera, 800, 800);
+    const point = new THREE.Vector3(2, 0, 1);
+    const before = project(point);
+    camera.position.set(3, 4, 5);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    expect(project(point)).toEqual(before);
+  });
+
+  it('knows whether a corner belongs to the clicked element or to one behind it', async () => {
+    const m = model([post(0, 0), post(0.05, 0, -3)]);
+    expect(await hasCornerAt(m, 0, { x: 0, z: 0 })).toBe(true);
+    expect(await hasCornerAt(m, 0, { x: 0.05, z: 0 })).toBe(false);
   });
 });

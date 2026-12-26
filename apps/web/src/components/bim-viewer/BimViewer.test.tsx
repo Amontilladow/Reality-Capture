@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- a hand-rolled stand-in for @thatopen/components; typing every fake would add nothing */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRef } from 'react';
+import * as THREE from 'three';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 
 // A hand-rolled stand-in for @thatopen/components: just enough surface for
@@ -45,7 +46,7 @@ vi.mock('@thatopen/components', () => {
   class Worlds { create() { return {}; } }
   class FragmentsManager {}
   class SimpleScene { three: any = { background: 'x', add: vi.fn() }; setup = vi.fn(); }
-  class SimpleRenderer { three = { render: h.state.render, domElement: { toDataURL: h.state.toDataURL } }; }
+  class SimpleRenderer { three = { render: h.state.render, domElement: { toDataURL: h.state.toDataURL } }; constructor() { h.state.renderer = this.three; } }
   class OrthoPerspectiveCamera { controls = h.state.controls; three = h.state.camera3; }
   class Components {
     get(cls: unknown) { return cls === FragmentsManager ? h.state.fragments : new Worlds(); }
@@ -177,5 +178,38 @@ describe('BimViewer', () => {
     unmount();
     expect(h.state.dispose).toHaveBeenCalled();
     expect(h.state.controls.removeEventListener).toHaveBeenCalledWith('update', expect.any(Function));
+  });
+
+  // The hit element is the only one known to be in view; a corner it lacks may be hidden behind it.
+  it('does not snap to a corner the clicked element does not have', async () => {
+    // Two 2 x 2 m blocks: the clicked one ends at x = 0, one below it starts at x = 0.5.
+    const block = (x: number, y: number) => {
+      const g = new THREE.BoxGeometry(2, 3, 2).translate(x + 1, y - 1.5, 1);
+      return { mesh: { positions: g.getAttribute('position').array, indices: g.getIndex()!.array }, box: new THREE.Box3(new THREE.Vector3(x, y - 3, 0), new THREE.Vector3(x + 2, y, 2)) };
+    };
+    const items = { 1: block(-2, 0), 2: block(0.5, -3) } as Record<number, ReturnType<typeof block>>;
+    const camera = new THREE.OrthographicCamera(-4, 4, 4, -4, 0.1, 100);
+    camera.up.set(0, 0, -1); // screen right = +x, screen down = +z
+    camera.position.set(0, 10, 0);
+    camera.lookAt(0, 0, 0);
+    const onPick = vi.fn();
+    Object.assign(h.state, { camera3: camera });
+    Object.assign(h.state.model, {
+      getMergedBox: async () => items[1].box,
+      getItemsIdsWithGeometry: async () => [1, 2],
+      getBoxes: async (ids: number[]) => ids.map((id) => items[id].box),
+      getItemsGeometry: async (ids: number[]) => ids.map((id) => [items[id].mesh]),
+    });
+    await renderLoaded({ onPick, snapCorners: true });
+    h.state.renderer.domElement.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 800 });
+    h.state.fragments.raycast.mockResolvedValue({ localId: 1, fragments: { modelId: 'main' }, point: new THREE.Vector3(0.45, 0, 0) });
+    const surface = document.querySelector('.h-full.w-full > div') as HTMLElement;
+    // 100 px per metre: the hidden corner is at x = 450, the clicked element's own corner at x = 400.
+    fireEvent.click(surface, { clientX: 450, clientY: 400 });
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    expect(onPick.mock.calls[0][0]).toMatchObject({ snapped: 'crowded' });
+    fireEvent.click(surface, { clientX: 402, clientY: 400 });
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(2));
+    expect(onPick.mock.calls[1][0]).toMatchObject({ snapped: true, x: 0, z: 0 });
   });
 });
