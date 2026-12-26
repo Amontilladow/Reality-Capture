@@ -75,6 +75,16 @@ class Settings(BaseSettings):
     convert_gc_heap_mb: int = 192
     convert_timeout_s: int = 180
 
+    # Peditor (routers/pdf_tools.py): Paperbat's command-line program (MIT,
+    # github.com/TargetZero1/paperbat), built into /opt/paperbat by the Dockerfile.
+    # Shares the converter's one-at-a-time slot and has the same kind of real-memory
+    # (RSS) cap and time limit. Must match apps/api's PDF_FORGE_MAX_UPLOAD_MB
+    # (packages/types/src/convert.types.ts): the limit is for all files of one run together.
+    pdf_tools_cli: str = "/opt/paperbat/paperbat"
+    pdf_tools_max_upload_mb: int = 25
+    pdf_tools_memory_limit_mb: int = 270
+    pdf_tools_timeout_s: int = 150
+
     # Drawing extraction (routers/drawing_extraction.py): each page is read in its own
     # short-lived process (services/drawing_extraction_runner.py) whose memory allowance
     # is the container limit less this margin less what everything else uses at the

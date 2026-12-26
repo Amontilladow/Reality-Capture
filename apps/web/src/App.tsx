@@ -47,6 +47,7 @@ const ProgressReportExternalPage = lazy(() => import('./pages/external/ProgressR
 const DocumentExternalPage = lazy(() => import('./pages/external/DocumentExternalPage'));
 const SharePage = lazy(() => import('./pages/documents/SharePage'));
 const ConverterPage = lazy(() => import('./pages/ConverterPage'));
+const PdfForgePage = lazy(() => import('./pages/PdfForgePage'));
 
 const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
 const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'));
@@ -229,6 +230,7 @@ export default function App() {
             <Route path="/projects/contact" element={<ContactSupportPage />} />
             <Route path="/projects/share" element={<SharePage embedded />} />
             <Route path="/projects/converter" element={<ConverterPage />} />
+            <Route path="/projects/peditor" element={<PdfForgePage />} />
             {/* My workspace: personal, so reachable with or without a project
                 in view; inside one, the calendar adds that project's deadlines. */}
             <Route path="/projects/my-tasks" element={<MyTasksPage />} />
