@@ -94,7 +94,12 @@ jobs:
           test -f "$links"
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$bt/apksigner" verify --min-sdk-version 24 "$apk"
-          cert=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          certs=$("$bt/apksigner" verify --print-certs "$apk" 2>/dev/null)
+          echo "$certs"
+          # "Signer #1 certificate SHA-256 digest: ..." (the label varies by apksigner version and signing scheme)
+          digest=$(echo "$certs" | sed -n 's/^Signer.*certificate SHA-256 digest: *//p' | sort -u)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "Expected one SHA-256 signing certificate, found: $digest"; exit 1; }
+          cert=$(echo "$digest" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
           echo "APK signed by $cert"
           jq -e --arg c "$cert" '.[] | select(.target.package_name == "com.m4contracting.m4os") | .target.sha256_cert_fingerprints | index($c)' "$links" > /dev/null \
             || { echo "assetlinks.json does not list the APK's signing key $cert: the app would show a browser bar"; exit 1; }
