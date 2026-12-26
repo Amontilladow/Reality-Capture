@@ -5,6 +5,8 @@ import { startInstallPromptCapture, __resetInstallStateForTests } from '../../li
 
 const DESKTOP_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+const DESKTOP_FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
 
 let standalone = false;
@@ -36,9 +38,32 @@ function fireInstallPrompt(outcome: 'accepted' | 'dismissed' = 'accepted') {
 }
 
 describe('InstallAppButton', () => {
-  it('stays hidden on a browser that cannot install and has not offered to', () => {
+  it('stays hidden on a browser that cannot install web apps (Firefox on a PC)', () => {
+    setUa(DESKTOP_FIREFOX);
     render(<InstallAppButton />);
     expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument();
+  });
+
+  it('shows on an Android phone before the browser offers installing, with the menu steps', () => {
+    setUa(ANDROID_CHROME);
+    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 5, configurable: true });
+    render(<InstallAppButton />);
+    fireEvent.click(screen.getByTestId('install-app-button'));
+    expect(screen.getByRole('dialog', { name: 'Install M4OS on this phone' })).toBeInTheDocument();
+  });
+
+  it('shows on Chrome or Edge on a PC before the offer, with the install steps', () => {
+    render(<InstallAppButton />);
+    fireEvent.click(screen.getByTestId('install-app-button'));
+    expect(screen.getByRole('dialog', { name: 'Install M4OS on this computer' })).toBeInTheDocument();
+  });
+
+  it('hides when the browser confirms M4OS is already installed on this device', async () => {
+    setUa(ANDROID_CHROME);
+    Object.defineProperty(window.navigator, 'getInstalledRelatedApps', { configurable: true, value: () => Promise.resolve([{ platform: 'webapp' }]) });
+    render(<InstallAppButton />);
+    await waitFor(() => expect(screen.queryByTestId('install-app-button')).not.toBeInTheDocument());
+    delete (window.navigator as unknown as Record<string, unknown>).getInstalledRelatedApps;
   });
 
   it('appears when Chrome or Edge offers installing, opens the real install window, and hides once installed', async () => {
