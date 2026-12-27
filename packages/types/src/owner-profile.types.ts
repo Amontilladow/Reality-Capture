@@ -50,6 +50,68 @@ export interface OwnerProfileContent {
   contactLinkUrl: string;
   /** File name the CV downloads as, e.g. "Moe-CV.pdf". */
   cvFilename: string;
+  /** Extra content for the personal website at moe.m4os.com (owner's spec, 27 Dec 2026). Optional in stored rows. */
+  personalSite: OwnerPersonalSite;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Personal website (moe.m4os.com). Same draft/publish snapshot as About the Developer, so there is one source of
+// truth for career facts and one owner-only editor; the site is a different presentation of it.
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface OwnerKeyFact {
+  /** e.g. "Engineering career since". */
+  label: string;
+  /** e.g. "2008". */
+  value: string;
+}
+
+export interface OwnerM4osItem {
+  title: string;
+  text: string;
+}
+
+export interface OwnerPortfolioItem {
+  id: string;
+  title: string;
+  /** e.g. "Project", "Technical achievement", "Product initiative". */
+  kind: string;
+  /** Employer or organisation the work was done for, as the owner wants it shown. */
+  organisation: string;
+  location: string;
+  period: string;
+  role: string;
+  summary: string;
+  /**
+   * Client or project details may be confidential. An item reaches the public site ONLY when the owner has ticked
+   * that he is authorised to publish it. Unticked items stay in the draft and the owner's preview.
+   */
+  authorised: boolean;
+}
+
+export interface OwnerPersonalSite {
+  /** Line under the name on the home page, e.g. "Engineering leader · Construction technology · Creator of M4OS". */
+  tagline: string;
+  /** Executive summary paragraph(s) for the home page. */
+  executiveSummary: string;
+  location: string;
+  keyFacts: OwnerKeyFact[];
+  /** Grouped competencies for the Expertise page. */
+  expertiseGroups: { title: string; items: string[] }[];
+  /** M4OS capabilities the owner has actually built and shipped. */
+  m4osDelivered: OwnerM4osItem[];
+  /** M4OS capabilities that are planned or switched off; always shown as planned, never as delivered. */
+  m4osPlanned: OwnerM4osItem[];
+  /** Plain-language platform architecture summary (no internal hosts, keys or infrastructure detail). */
+  m4osArchitecture: string;
+  education: string[];
+  training: string[];
+  memberships: string[];
+  languages: string[];
+  tools: string[];
+  portfolio: OwnerPortfolioItem[];
+  seoTitle: string;
+  seoDescription: string;
 }
 
 /** What the owner's editor reads. */
@@ -101,6 +163,8 @@ export interface OwnerProfilePublicView {
   hasPhoto: boolean;
   hasCv: boolean;
   publishedAt: string | null;
+  /** Personal website content. Portfolio items appear only when the owner marked them authorised. */
+  personalSite: Omit<OwnerPersonalSite, 'portfolio'> & { portfolio: Omit<OwnerPortfolioItem, 'id' | 'authorised'>[] };
 }
 
 export const OWNER_PROFILE_LIMITS = {
@@ -113,6 +177,10 @@ export const OWNER_PROFILE_LIMITS = {
   experience: 40,
   profileSections: 12,
   expertise: 30,
+  keyFacts: 8,
+  expertiseGroups: 10,
+  m4osItems: 20,
+  portfolio: 40,
   photoBytes: 5 * 1024 * 1024,
   cvBytes: 10 * 1024 * 1024,
 } as const;
@@ -158,6 +226,28 @@ export function emptyOwnerProfile(): OwnerProfileContent {
     contactLinkLabel: '',
     contactLinkUrl: '',
     cvFilename: 'CV.pdf',
+    personalSite: emptyPersonalSite(),
+  };
+}
+
+export function emptyPersonalSite(): OwnerPersonalSite {
+  return {
+    tagline: '',
+    executiveSummary: '',
+    location: '',
+    keyFacts: [],
+    expertiseGroups: [],
+    m4osDelivered: [],
+    m4osPlanned: [],
+    m4osArchitecture: '',
+    education: [],
+    training: [],
+    memberships: [],
+    languages: [],
+    tools: [],
+    portfolio: [],
+    seoTitle: '',
+    seoDescription: '',
   };
 }
 
@@ -187,6 +277,64 @@ const cvName = (v: unknown) => {
   if (!s) return 'CV.pdf';
   return /\.pdf$/i.test(s) ? s : `${s}.pdf`;
 };
+
+const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+const items = (v: unknown, max: number) =>
+  Array.isArray(v)
+    ? (v as unknown[]).slice(0, max).map((x) => {
+      const o = obj(x);
+      return { title: str(o.title, OWNER_PROFILE_LIMITS.short), text: str(o.text, OWNER_PROFILE_LIMITS.text) };
+    }).filter((x) => x.title)
+    : [];
+
+/** Normalises the personal-website block. Missing in rows saved before it existed, so every part defaults. */
+export function normalisePersonalSite(raw: unknown): OwnerPersonalSite {
+  const r = obj(raw);
+  const L = OWNER_PROFILE_LIMITS;
+  return {
+    tagline: str(r.tagline, L.headline),
+    executiveSummary: str(r.executiveSummary, L.text),
+    location: str(r.location, L.short),
+    keyFacts: Array.isArray(r.keyFacts)
+      ? (r.keyFacts as unknown[]).slice(0, L.keyFacts).map((k) => {
+        const o = obj(k);
+        return { label: str(o.label, L.short), value: str(o.value, 40) };
+      }).filter((k) => k.label && k.value)
+      : [],
+    expertiseGroups: Array.isArray(r.expertiseGroups)
+      ? (r.expertiseGroups as unknown[]).slice(0, L.expertiseGroups).map((g) => {
+        const o = obj(g);
+        return { title: str(o.title, L.short), items: list(o.items, L.listItems, L.short) };
+      }).filter((g) => g.title && g.items.length > 0)
+      : [],
+    m4osDelivered: items(r.m4osDelivered, L.m4osItems),
+    m4osPlanned: items(r.m4osPlanned, L.m4osItems),
+    m4osArchitecture: str(r.m4osArchitecture, L.text),
+    education: list(r.education, L.listItems, L.listItem),
+    training: list(r.training, L.listItems, L.listItem),
+    memberships: list(r.memberships, L.listItems, L.listItem),
+    languages: list(r.languages, 10, 40),
+    tools: list(r.tools, L.listItems, L.short),
+    portfolio: Array.isArray(r.portfolio)
+      ? (r.portfolio as unknown[]).slice(0, L.portfolio).map((p, i) => {
+        const o = obj(p);
+        return {
+          id: str(o.id, 64).replace(/[^A-Za-z0-9_-]/g, '') || `pf-${i + 1}`,
+          title: str(o.title, L.short),
+          kind: str(o.kind, 60),
+          organisation: str(o.organisation, L.short),
+          location: str(o.location, L.short),
+          period: str(o.period, 60),
+          role: str(o.role, L.short),
+          summary: str(o.summary, L.text),
+          authorised: o.authorised === true,
+        };
+      }).filter((p) => p.title)
+      : [],
+    seoTitle: str(r.seoTitle, 70),
+    seoDescription: str(r.seoDescription, 170),
+  };
+}
 
 /**
  * Normalises any stored or submitted value into a valid OwnerProfileContent: trims and caps every field, keeps
@@ -238,6 +386,7 @@ export function normaliseOwnerProfile(raw: unknown): OwnerProfileContent {
     contactLinkLabel: str(r.contactLinkLabel, L.short),
     contactLinkUrl: httpsUrl(r.contactLinkUrl),
     cvFilename: cvName(r.cvFilename),
+    personalSite: normalisePersonalSite(r.personalSite),
   };
 }
 
@@ -266,5 +415,12 @@ export function toPublicOwnerProfile(
     hasPhoto: files.hasPhoto,
     hasCv: files.hasCv,
     publishedAt: files.publishedAt,
+    personalSite: {
+      ...c.personalSite,
+      // Confidentiality: only items the owner marked as authorised to publish, without internal id or flag.
+      portfolio: c.personalSite.portfolio
+        .filter((p) => p.authorised)
+        .map(({ id: _id, authorised: _a, ...p }) => p),
+    },
   };
 }

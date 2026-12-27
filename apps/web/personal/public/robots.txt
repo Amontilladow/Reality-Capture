@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://moe.m4os.com/sitemap.xml
