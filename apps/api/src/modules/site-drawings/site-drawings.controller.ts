@@ -283,10 +283,18 @@ export class SiteDrawingsController {
   }
 
   // Unlike addRevision()'s supersede-don't-delete model, this removes the
-  // register entry and its entire revision history outright; gated on
-  // manage_project_records directly (not RequireCategoryAction, whose
-  // 'drawings' category has no 'delete' action) same as every other
-  // module's record-delete route.
+  // register entry and its entire revision history outright. Gated by
+  // assertCanDeleteDrawings() above, not by a route decorator: the
+  // Technical Coordinator may delete by company role (canDeleteDrawingByRole)
+  // OR anyone holding manage_project_records may, and an OR across two
+  // guards can't be written as decorators (guards AND together). That is
+  // wider than @RequireProjectPermission('manage_project_records'), which
+  // RFIs, Snagging, Submittals, Transmittals and QA inspections use for
+  // their deletes; Issues (creator or engineering_manager weight, in
+  // IssuesService.delete) and QAQC (@RequireExactRoles company_admin,
+  // super_admin) differ again. See docs/ROLE_PERMISSION_MATRIX.md section 6.
+  // (RequireCategoryAction can't be used either: the 'drawings' category has
+  // no 'delete' action.)
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a drawing and its entire revision history' })
   async deleteDrawing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {

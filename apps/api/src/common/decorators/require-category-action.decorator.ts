@@ -10,6 +10,14 @@ export interface CategoryActionSpec {
   // (OR, not AND, with the category check), so admin-granted exceptions keep
   // working. Name the permission(s) a @RequireProjectPermission(...) on the
   // same route would, so switching decorators never narrows access.
+  //
+  // It does widen access: swapping @RequireProjectPermission(P) for
+  // @RequireCategoryAction(m, a, P) also lets through engineering_manager
+  // (always), every role whose category holds action a on module m, and
+  // the project's subcontractor members (left to SubcontractorRfiAccessGuard).
+  // So converting a route changes who may use it, and needs the owner's
+  // say-so per route; see docs/ROLE_PERMISSION_MATRIX.md section 6 for the
+  // routes still on the old decorator and why.
   fallbackPermissions?: ProjectPermission[];
 }
 
