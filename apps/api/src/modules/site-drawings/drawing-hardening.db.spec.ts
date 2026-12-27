@@ -127,13 +127,13 @@ d('Identity paths without the resolver, fail-closed behaviour and migration 115 
       await dbImpl.withTenant(companyId, (tx: postgres.TransactionSql) => resolveIncomingRevision(tx, incoming('SUP-1', '01', { contentHash: 's1' }) as never));
       signed.length = 0; failDownload = true;
       try {
-        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view')).rejects.toBeInstanceOf(ServiceUnavailableException);
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view', 'technical_manager')).rejects.toBeInstanceOf(ServiceUnavailableException);
       } finally { failDownload = false; }
       expect(signed).not.toContain(key0);
       expect(signed).toHaveLength(0);
       // a corrupt original also fails closed rather than falling back to it
       objects.set(key0, Buffer.from('not a pdf'));
-      await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, r0.revisionId!, 'view', 'technical_manager')).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(signed).not.toContain(key0);
     });
   });

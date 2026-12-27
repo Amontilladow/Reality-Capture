@@ -30,6 +30,8 @@ import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 import { markIssueEvidence } from '../captures/evidence-origin';
 import { issueOverdue } from './issue-overdue.sql';
 import { pageWindow } from '../../database/page-window';
+import type { TransactionSql } from 'postgres';
+import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
 
 const ISSUE_SCREENSHOT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB: matches getScreenshotUploadUrl()'s existing figure
@@ -87,20 +89,17 @@ export class IssuesService {
   // ── Generate issue number ─────────────────────────────────────────────────
   // Sequential per (project, discipline): {projectCode}-{disciplineCode}-{0001}.
   // Older rows may carry type-based numbers ({projectCode}-{typeCode}-{0001});
-  // they are never renumbered.
-  private async generateIssueNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
-    return this.db.withTenant(companyId, async (sql) => {
-      const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
-      const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
-      // The issue_discipline_enum values (MEP, ARC, STR, CIV, ELE, INFRA,
-      // LANDSCAPE, OTHER) are already short codes; used directly, no
-      // separate code-lookup table needed.
-      const disciplineCode = discipline.toUpperCase();
-      const [cnt] = await sql`
-        SELECT COUNT(*) AS n FROM issues WHERE project_id = ${projectId} AND discipline = ${discipline} AND company_id = ${companyId}`;
-      const seq = String(Number(cnt.n) + 1).padStart(4, '0');
-      return `${prefix}-${disciplineCode}-${seq}`;
-    });
+  // they are never renumbered. Runs inside create()'s INSERT transaction: the
+  // sequence lock is held until the INSERT commits.
+  private async generateIssueNumber(sql: TransactionSql, companyId: string, projectId: string, discipline: string): Promise<string> {
+    const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+    const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
+    // The issue_discipline_enum values (MEP, ARC, STR, CIV, ELE, INFRA,
+    // LANDSCAPE, OTHER) are already short codes; used directly, no
+    // separate code-lookup table needed.
+    const disciplineCode = discipline.toUpperCase();
+    const seq = String(await nextRecordSequence(sql, { kind: 'issue', companyId, projectId, discipline })).padStart(4, '0');
+    return `${prefix}-${disciplineCode}-${seq}`;
   }
 
   // An issue may only be assigned to someone who can see the project; otherwise
@@ -139,9 +138,9 @@ export class IssuesService {
       elementId: dto.elementId, captureId: dto.captureId, drawingId: dto.drawingId,
     });
 
-    const issueNumber = await this.generateIssueNumber(companyId, projectId, dto.discipline);
-
-    const [issue] = await this.db.withTenant(companyId, sql => sql<Issue[]>`
+    const { issueNumber, issue } = await this.db.withTenant(companyId, async (sql) => {
+      const issueNumber = await this.generateIssueNumber(sql, companyId, projectId, dto.discipline);
+      const [issue] = await sql<Issue[]>`
       INSERT INTO issues (
         company_id, project_id, building_id, level_id, location_id, element_id,
         issue_type, issue_number, title, description, priority, discipline, category, trade,
@@ -165,7 +164,9 @@ export class IssuesService {
         ${dto.cameraTargetX ?? null}, ${dto.cameraTargetY ?? null}, ${dto.cameraTargetZ ?? null},
         ${dto.screenshotStorageKey ?? null}
       )
-      RETURNING *`);
+      RETURNING *`;
+      return { issueNumber, issue };
+    });
 
     // Log creation activity
     await this.addActivity(companyId, projectId, issue.id, userId, {

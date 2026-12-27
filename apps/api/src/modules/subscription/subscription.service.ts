@@ -78,15 +78,16 @@ export class SubscriptionService {
       ORDER BY price_monthly_usd NULLS LAST`;
   }
 
-  async checkLimit(companyId: string, resource: 'projects' | 'users' | 'storage', additionalBytes = 0): Promise<{ allowed: boolean; reason?: string }> {
+  // Seat and project limits. Storage is not checked here: the one storage-quota rule is checkStorageQuota()
+  // (storage-quota.ts), used by capture uploads.
+  async checkLimit(companyId: string, resource: 'projects' | 'users'): Promise<{ allowed: boolean; reason?: string }> {
     const [data] = await this.db.withTenant(companyId, sql => sql`
       SELECT
-        sp.max_projects, sp.max_users, sp.max_storage_bytes,
+        sp.max_projects, sp.max_users,
         sp.feature_flags,
         cs.status, cs.trial_ends_at,
         COUNT(DISTINCT p.id) AS project_count,
-        COUNT(DISTINCT u.id) AS user_count,
-        co.storage_used_bytes
+        COUNT(DISTINCT u.id) AS user_count
       FROM company_subscriptions cs
       JOIN subscription_plans sp ON sp.id = cs.plan_id
       JOIN companies co ON co.id = cs.company_id
@@ -98,8 +99,8 @@ export class SubscriptionService {
       -- a paid seat until someone thinks to deactivate it.
       LEFT JOIN users u ON u.company_id = co.id AND u.is_active = true AND u.email_verified = true
       WHERE cs.company_id = ${companyId}
-      GROUP BY sp.max_projects, sp.max_users, sp.max_storage_bytes, sp.feature_flags,
-               cs.status, cs.trial_ends_at, co.storage_used_bytes`);
+      GROUP BY sp.max_projects, sp.max_users, sp.feature_flags,
+               cs.status, cs.trial_ends_at`);
 
     if (!data) return { allowed: false, reason: 'No active subscription found.' };
     if (data.status === 'trial' && data.trialEndsAt && new Date(data.trialEndsAt) < new Date()) {
@@ -111,11 +112,6 @@ export class SubscriptionService {
     }
     if (resource === 'users' && data.maxUsers !== null && Number(data.userCount) >= Number(data.maxUsers)) {
       return { allowed: false, reason: `Your plan allows a maximum of ${data.maxUsers} users.` };
-    }
-    if (resource === 'storage' && data.maxStorageBytes !== null) {
-      if (Number(data.storageUsedBytes) + additionalBytes > Number(data.maxStorageBytes)) {
-        return { allowed: false, reason: 'Storage limit reached. Upgrade your plan or delete unused captures.' };
-      }
     }
 
     return { allowed: true };

@@ -203,7 +203,7 @@ export class SiteDrawingImportProcessor {
       // (brief: "if existing infrastructure cannot support reliable
       // processing, report the limitation"; this file's own
       // extraction_status is that report, not a thrown error).
-      const extracted = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, entry.buffer, entry.filename);
+      const extracted = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, entry.filename);
       const { pageCount, extractionFailed } = extracted;
       // A file named "<number>[<rev>].pdf" decides its own drawing number and revision; the title block is the
       // cross-check, and a disagreement goes to review with the reason (22 Dec 2026).

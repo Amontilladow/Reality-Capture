@@ -311,7 +311,7 @@ d('Drawing identity and revision management (real database)', () => {
       expect(history.find((h) => h.revisionNumber === '00')!.storageKey).toBeUndefined();
     });
     it('view: serves a separate watermarked copy; the original object is never signed and stays byte-identical', async () => {
-      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'view');
+      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'view', 'technical_manager');
       expect(out).toMatchObject({ isSuperseded: true, watermarked: true });
       expect(out.url).toContain('/derived/');
       expect(out.url).not.toContain(originalKey00);
@@ -324,13 +324,13 @@ d('Drawing identity and revision management (real database)', () => {
       expect(textOf(await PDFDocument.load(objects.get(originalKey00)!), 0)).not.toContain('SUPERSEDED');
     });
     it('download of a superseded revision is rejected server-side (direct API call, any client)', async () => {
-      await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'download')).rejects.toMatchObject({ status: 403 });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev00, 'download', 'technical_manager')).rejects.toMatchObject({ status: 403 });
     });
     it('offline download of a superseded revision is rejected', async () => {
-      await expect(offline.startOfflinePackage(companyId, userId, p, rev00)).rejects.toMatchObject({ status: 403 });
+      await expect(offline.startOfflinePackage(companyId, userId, p, rev00, 'technical_manager')).rejects.toMatchObject({ status: 403 });
     });
     it('the current revision still VIEWS as its original, un-watermarked file', async () => {
-      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view');
+      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'view', 'technical_manager');
       expect(out).toMatchObject({ isSuperseded: false, watermarked: false });
       expect(out.url).not.toContain('/derived/');
     });
@@ -338,7 +338,7 @@ d('Drawing identity and revision management (real database)', () => {
       const [cur] = await sql<{ storageKey: string }[]>`SELECT storage_key FROM site_drawing_revisions WHERE id = ${rev01}`;
       const before = await mkPdf('REV 01 CONTENT');
       objects.set(cur.storageKey, before); // the ingest fixture stored no real bytes for this one
-      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download');
+      const out = await downloads.getAuthorizedDownloadUrl(companyId, p, userId, rev01, 'download', 'technical_manager');
       expect(out).toMatchObject({ isSuperseded: false, edarStamp: 'pending' });
       expect(out.url).toContain('/derived/');
       expect(out.url).toContain('edar-');
@@ -367,7 +367,7 @@ d('Drawing identity and revision management (real database)', () => {
     });
     it('access to a superseded revision from another project is a 404 (no cross-project leak)', async () => {
       const other = await newProject();
-      await expect(downloads.getAuthorizedDownloadUrl(companyId, other, userId, rev00, 'view')).rejects.toMatchObject({ status: 404 });
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, other, userId, rev00, 'view', 'technical_manager')).rejects.toMatchObject({ status: 404 });
     });
   });
 });

@@ -4,7 +4,7 @@ import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
-import { SiteDrawingDownloadsService } from '../site-drawings/site-drawing-downloads.service';
+import { INTERNAL_SYSTEM_ACCESS, SiteDrawingDownloadsService } from '../site-drawings/site-drawing-downloads.service';
 import { revisionUploadDate } from '../site-drawings/site-drawing-rows';
 import { buildStatusStampedCopy, stampForRevision } from './drawing-status-stamp';
 import { generateToken, hashToken, isTokenShape } from './qr-link-token';
@@ -248,7 +248,8 @@ export class QrLinksService {
         original = await this.storage.download(rev.storageKey);
       } else {
         if (!link.createdBy) throw new Error('no owner to authorise the source fetch');
-        const source = await this.downloads.getAuthorizedDownloadUrl(link.companyId, link.projectId as string, link.createdBy, rev.id, 'download');
+        // The server's own fetch of a file this link already authorised above: explicitly internal, not a user request.
+        const source = await this.downloads.getAuthorizedDownloadUrl(link.companyId, link.projectId as string, link.createdBy, rev.id, 'download', INTERNAL_SYSTEM_ACCESS);
         const res = await fetch(source.url, { signal: AbortSignal.timeout(SOURCE_FETCH_TIMEOUT_MS) });
         if (!res.ok) throw new Error(`source responded ${res.status}`);
         original = Buffer.from(await res.arrayBuffer());

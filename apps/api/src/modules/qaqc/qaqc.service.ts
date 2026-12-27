@@ -30,6 +30,8 @@ import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROL
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { numericCounts } from '../../common/numeric-counts';
+import type { TransactionSql } from 'postgres';
+import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 import { markQaqcEvidence } from '../captures/evidence-origin';
 
 
@@ -82,20 +84,18 @@ export class QaqcService {
   // {ProjectCode}-{OrgCode}-RFI-{Discipline}-{seq} scheme; the brief
   // asked specifically for "NCR-001"-style numbering, not the full RFI
   // reference-document format.
-  private async generateRecordNumber(companyId: string, projectId: string, recordType: QaqcRecordType): Promise<string> {
-    return this.db.withTenant(companyId, async (sql) => {
-      const [cnt] = await sql`SELECT COUNT(*) AS n FROM qaqc_records WHERE project_id = ${projectId} AND record_type = ${recordType}`;
-      const seq = String(Number(cnt.n) + 1).padStart(3, '0');
-      return `${recordType.toUpperCase()}-${seq}`;
-    });
+  // Runs inside create()'s transaction: the sequence lock is held until the INSERT commits.
+  private async generateRecordNumber(sql: TransactionSql, companyId: string, projectId: string, recordType: QaqcRecordType): Promise<string> {
+    const seq = String(await nextRecordSequence(sql, { kind: 'qaqc', companyId, projectId, recordType })).padStart(3, '0');
+    return `${recordType.toUpperCase()}-${seq}`;
   }
 
   async create(companyId: string, projectId: string, userId: string, userRole: CompanyRole, dto: CreateQaqcRecordDto) {
     assertRoleAllowed(userRole, ISSUE_ROLES_BY_TYPE[dto.recordType], 'create', dto.recordType.toUpperCase());
     if (dto.locationId) await this.assertLocationInProject(companyId, projectId, dto.locationId);
-    const recordNumber = await this.generateRecordNumber(companyId, projectId, dto.recordType);
-
-    const [record] = await this.db.withTenant(companyId, sql => sql<QaqcRecord[]>`
+    const { recordNumber, record } = await this.db.withTenant(companyId, async (sql) => {
+      const recordNumber = await this.generateRecordNumber(sql, companyId, projectId, dto.recordType);
+      const [record] = await sql<QaqcRecord[]>`
       INSERT INTO qaqc_records (
         company_id, project_id, record_type, record_number, subject, description,
         discipline, discipline_other, priority, location_id, assigned_to, due_date, issued_by
@@ -105,7 +105,9 @@ export class QaqcService {
         ${dto.locationId ?? null}, ${dto.assignedTo ?? null}, ${dto.dueDate ?? null}, ${userId}
       )
       RETURNING *
-    `);
+    `;
+      return { recordNumber, record };
+    });
 
     if (dto.assignedTo) {
       await this.notifications.create(companyId, {

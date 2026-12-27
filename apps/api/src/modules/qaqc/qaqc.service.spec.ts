@@ -71,11 +71,11 @@ describe('QaqcService', () => {
   // ══════════════════════════════════════════════════════════════════════
   describe('create', () => {
     it("formats the record number as {TYPE}-{seq}, zero-padded to 3 digits, scoped per (project, record_type)", async () => {
-      const { svc } = makeService((text, values) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) {
-          // values: [projectId, recordType]; confirm the count query is scoped by both.
+      const { svc, calls } = makeService((text, values) => {
+        if (text.includes('MAX(substring(record_number')) {
+          // values: [projectId, recordType]; confirm the highest-sequence query is scoped by both.
           expect(values).toEqual([projectId, 'ncr']);
-          return [{ n: '4' }];
+          return [{ lastSeq: '4' }];
         }
         if (text.includes('INSERT INTO qaqc_records')) {
           return [{ id: 'qaqc-new', recordNumber: 'NCR-005', recordType: 'ncr', subject: 'Test', issuedBy: 'user-1' }];
@@ -88,6 +88,7 @@ describe('QaqcService', () => {
       } as CreateQaqcRecordDto);
 
       expect(result.recordNumber).toBe('NCR-005');
+      expect(calls.find((c) => c.text.includes('INSERT INTO qaqc_records'))!.values).toContain('NCR-005');
     });
 
     it.each([
@@ -96,8 +97,8 @@ describe('QaqcService', () => {
       ['wir', 5, 'WIR-006', 'construction_manager'],
       ['mir', 11, 'MIR-012', 'construction_manager'],
     ])('%s gets its own independent sequence (never a shared counter): %i existing -> %s', async (recordType, existing, expectedNumber, issuerRole) => {
-      const { svc } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: String(existing) }];
+      const { svc, calls } = makeService((text) => {
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: String(existing) }];
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'q1', recordNumber: expectedNumber, recordType }];
         return undefined;
       });
@@ -107,11 +108,12 @@ describe('QaqcService', () => {
       } as CreateQaqcRecordDto);
 
       expect(result.recordNumber).toBe(expectedNumber);
+      expect(calls.find((c) => c.text.includes('INSERT INTO qaqc_records'))!.values).toContain(expectedNumber);
     });
 
     it('notifies the assignee when one is given', async () => {
       const { svc, notifications } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO qaqc_records')) {
           return [{ id: 'qaqc-new', recordNumber: 'NCR-001', recordType: 'ncr', subject: 'Cracked slab' }];
         }
@@ -129,7 +131,7 @@ describe('QaqcService', () => {
 
     it('does not notify when no assignee is given', async () => {
       const { svc, notifications } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: 'NCR-001', recordType: 'ncr' }];
         return undefined;
       });
@@ -143,7 +145,7 @@ describe('QaqcService', () => {
 
     it('triggers risk recalculation for a new NCR', async () => {
       const { svc, risk } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: 'NCR-001', recordType: 'ncr' }];
         return undefined;
       });
@@ -161,7 +163,7 @@ describe('QaqcService', () => {
       'does NOT trigger risk recalculation for a new %s',
       async (recordType) => {
         const { svc, risk } = makeService((text) => {
-          if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+          if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
           if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: `${recordType.toUpperCase()}-001`, recordType }];
           return undefined;
         });
@@ -177,7 +179,7 @@ describe('QaqcService', () => {
 
     it('a risk recalculation failure never fails or blocks the create itself', async () => {
       const { svc, risk } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: 'NCR-001', recordType: 'ncr' }];
         return undefined;
       });
@@ -190,7 +192,7 @@ describe('QaqcService', () => {
 
     it('is a no-op (does not throw) when no RiskService is supplied at all', async () => {
       const { svc } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: 'NCR-001', recordType: 'ncr' }];
         return undefined;
       }, false);
@@ -228,7 +230,7 @@ describe('QaqcService', () => {
 
     it.each(['company_admin', 'super_admin'])('%s can create any record type regardless of the explicit role lists', async (adminRole) => {
       const { svc } = makeService((text) => {
-        if (text.includes('SELECT COUNT(*) AS n FROM qaqc_records')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(record_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO qaqc_records')) return [{ id: 'qaqc-new', recordNumber: 'WIR-001', recordType: 'wir' }];
         return undefined;
       });

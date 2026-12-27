@@ -18,6 +18,8 @@ import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { numericCounts } from '../../common/numeric-counts';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 import { pageWindow } from '../../database/page-window';
+import type { TransactionSql } from 'postgres';
+import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
 @Injectable()
 export class SnaggingService {
@@ -29,14 +31,12 @@ export class SnaggingService {
     private readonly riskSync: RiskEntitySync,
   ) {}
 
-  private async generateSnagNumber(companyId: string, projectId: string): Promise<string> {
-    return this.db.withTenant(companyId, async (sql) => {
-      const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
-      const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
-      const [cnt] = await sql`SELECT COUNT(*) AS n FROM snag_items WHERE project_id = ${projectId}`;
-      const seq = String(Number(cnt.n) + 1).padStart(4, '0');
-      return `${prefix}-SNAG-${seq}`;
-    });
+  // Runs inside create()'s transaction: the sequence lock is held until the INSERT commits.
+  private async generateSnagNumber(sql: TransactionSql, companyId: string, projectId: string): Promise<string> {
+    const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+    const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
+    const seq = String(await nextRecordSequence(sql, { kind: 'snag', companyId, projectId })).padStart(4, '0');
+    return `${prefix}-SNAG-${seq}`;
   }
 
   // Optional building/level/location references must belong to this project,
@@ -74,8 +74,9 @@ export class SnaggingService {
     await this.assertLinkedResourcesInProject(companyId, projectId, {
       buildingId: dto.buildingId, levelId: dto.levelId, locationId: dto.locationId,
     });
-    const snagNumber = await this.generateSnagNumber(companyId, projectId);
-    const [snag] = await this.db.withTenant(companyId, sql => sql`
+    const { snagNumber, snag } = await this.db.withTenant(companyId, async (sql) => {
+      const snagNumber = await this.generateSnagNumber(sql, companyId, projectId);
+      const [snag] = await sql`
       INSERT INTO snag_items (
         company_id, project_id, snag_number, title, description, location, location_id,
         building_id, level_id, trade, priority, assigned_to, due_date, status, created_by
@@ -85,7 +86,9 @@ export class SnaggingService {
         ${dto.trade ?? null}, ${dto.priority ?? 'medium'},
         ${dto.assignedTo ?? null}, ${dto.dueDate ?? null}, 'open', ${userId}
       )
-      RETURNING *`);
+      RETURNING *`;
+      return { snagNumber, snag };
+    });
 
     if (dto.assignedTo && dto.assignedTo !== userId) {
       await this.notifications.create(companyId, {

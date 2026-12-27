@@ -15,7 +15,9 @@ export class SiteDrawingOfflinePackagesService {
   // ── Offline packages (brief section 8; metadata only; the PDF bytes
   // live in the client's own IndexedDB, never in Postgres) ───────────────
 
-  async startOfflinePackage(companyId: string, userId: string, projectId: string, revisionId: string, companyRole?: CompanyRole): Promise<SiteDrawingOfflinePackage> {
+  async startOfflinePackage(companyId: string, userId: string, projectId: string, revisionId: string, companyRole: CompanyRole): Promise<SiteDrawingOfflinePackage> {
+    // Only users start offline packages; a missing role fails closed instead of skipping the EDAR check below.
+    if (!companyRole) throw new ForbiddenException('Your role could not be confirmed, so this file is not handed out. Sign in again and retry.');
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, async (sql) => {
       const [revision] = await sql<(SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null })[]>`
@@ -24,7 +26,7 @@ export class SiteDrawingOfflinePackagesService {
       if (!revision) throw new NotFoundException(`Revision ${revisionId} not found.`);
       if (revision.isSuperseded) throw new ForbiddenException('A superseded revision cannot be downloaded for offline use. Open the current revision instead.');
       // An offline copy is a download: the same EDAR / approved-copies rule as the Download button.
-      if (companyRole && isEdarGoverned(revision.documentCategory)) {
+      if (isEdarGoverned(revision.documentCategory)) {
         const reason = documentDownloadBlockReason(companyRole, revision, revision.documentCategory);
         if (reason) throw new ForbiddenException(reason);
       }

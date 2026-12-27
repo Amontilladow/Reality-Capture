@@ -132,8 +132,8 @@ export class SiteDrawingsService {
     // Only a PDF has a title block to read; a Word, Excel or PowerPoint file is filled in by hand.
     if (fileExtensionOf(storageKey) !== 'pdf') return null;
     await this.assertUploadedSizeWithinLimit(companyId, projectId, storageKey);
-    const buffer = await this.storage.download(storageKey);
-    const { fields } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, buffer, storageKey);
+    // The extractor reads the file itself through a short-lived read URL; nothing is downloaded here.
+    const { fields } = await extractDrawingFields(this.storage, this.aiClient, companyId, projectId, storageKey, storageKey);
     return fields;
   }
 

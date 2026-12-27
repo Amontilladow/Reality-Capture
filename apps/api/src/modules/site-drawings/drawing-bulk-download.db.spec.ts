@@ -56,7 +56,7 @@ d('bulk download of current revisions as one ZIP (real database)', () => {
   it('zips the stamped current revision of each selected drawing, named by number and revision, and audits each', async () => {
     const a = await register(projectId, 'P0059-K00555-M4C-XXXX-XX-SD-CW-000004', 'DRAWING A');
     const b = await register(projectId, 'P0059-K00555-M4C-RV06-00-SD-ST-000001', 'DRAWING B');
-    const out = await downloads.bulkDownloadCurrent(companyId, projectId, userId, [a.id, b.id, a.id]);
+    const out = await downloads.bulkDownloadCurrent(companyId, projectId, userId, [a.id, b.id, a.id], 'technical_manager');
     expect(out).toMatchObject({ included: 2, skipped: 0 });
     expect(out.filename).toMatch(/^drawings_\d{4}-\d{2}-\d{2}\.zip$/);
     const zip = await JSZip.loadAsync(out.buffer);
@@ -72,7 +72,7 @@ d('bulk download of current revisions as one ZIP (real database)', () => {
   it('lists anything left out in NOT_INCLUDED.txt instead of dropping it silently, and never reaches into another project', async () => {
     const a = await register(projectId, 'BULK-OK-1', 'OK');
     const foreign = await register(otherProject, 'BULK-FOREIGN-1', 'FOREIGN');
-    const out = await downloads.bulkDownloadCurrent(companyId, projectId, userId, [a.id, foreign.id]);
+    const out = await downloads.bulkDownloadCurrent(companyId, projectId, userId, [a.id, foreign.id], 'technical_manager');
     expect(out).toMatchObject({ included: 1, skipped: 1 });
     const zip = await JSZip.loadAsync(out.buffer);
     expect(Object.keys(zip.files)).toEqual(expect.arrayContaining(['BULK-OK-1_Rev-00.pdf', 'NOT_INCLUDED.txt']));
@@ -80,8 +80,8 @@ d('bulk download of current revisions as one ZIP (real database)', () => {
   });
 
   it('refuses nothing-to-download and over-limit requests', async () => {
-    await expect(downloads.bulkDownloadCurrent(companyId, projectId, userId, [])).rejects.toThrow('Select at least one');
-    await expect(downloads.bulkDownloadCurrent(companyId, projectId, userId, Array.from({ length: 26 }, () => randomUUID()))).rejects.toThrow('at most 25');
-    await expect(downloads.bulkDownloadCurrent(companyId, projectId, userId, [randomUUID()])).rejects.toThrow('Nothing could be downloaded');
+    await expect(downloads.bulkDownloadCurrent(companyId, projectId, userId, [], 'technical_manager')).rejects.toThrow('Select at least one');
+    await expect(downloads.bulkDownloadCurrent(companyId, projectId, userId, Array.from({ length: 26 }, () => randomUUID()), 'technical_manager')).rejects.toThrow('at most 25');
+    await expect(downloads.bulkDownloadCurrent(companyId, projectId, userId, [randomUUID()], 'technical_manager')).rejects.toThrow('Nothing could be downloaded');
   });
 });

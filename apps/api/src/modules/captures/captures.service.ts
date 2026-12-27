@@ -20,6 +20,7 @@ import { assertProjectInCompany } from '../../database/assert-project-in-company
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { pageWindow } from '../../database/page-window';
 import { assertCaptureInProject } from '../../database/assert-capture-in-project';
+import { checkStorageQuota } from '../subscription/storage-quota';
 
 // Max file sizes
 const MAX_SIZE_360   = 100 * 1024 * 1024; // 100 MB
@@ -64,7 +65,7 @@ export class CapturesService {
     }
 
     // Check storage quota
-    const limitCheck = await this.checkStorageLimit(companyId, dto.sizeBytes);
+    const limitCheck = await checkStorageQuota(this.db, companyId, dto.sizeBytes);
     if (!limitCheck.allowed) throw new ForbiddenException(limitCheck.reason);
 
     const key = this.storage.generateKey(companyId, projectId, 'captures', dto.filename);
@@ -116,7 +117,7 @@ export class CapturesService {
     // Re-check the quota against the verified size, not whatever the client
     // declared at upload-url time; a client that under-declared to slip
     // past that earlier check must not still get to consume real quota.
-    const limitCheck = await this.checkStorageLimit(companyId, actualSizeBytes);
+    const limitCheck = await checkStorageQuota(this.db, companyId, actualSizeBytes);
     if (!limitCheck.allowed) {
       await this.storage.deleteIfExists(dto.storageKey);
       throw new ForbiddenException(limitCheck.reason);
@@ -583,27 +584,6 @@ export class CapturesService {
     return captureType === 'photo_360' ? MAX_SIZE_360
       : captureType === 'video' ? MAX_SIZE_VIDEO
       : MAX_SIZE_PHOTO;
-  }
-
-
-  private async checkStorageLimit(companyId: string, additionalBytes: number): Promise<{ allowed: boolean; reason?: string }> {
-    // withTenant is required: companies and company_subscriptions carry the
-    // tenant_isolation RLS policy, so a plain db.query() would see no row and
-    // every upload would be refused as 'Company not found.'.
-    const [data] = await this.db.withTenant(companyId, sql => sql`
-      SELECT c.storage_used_bytes,
-             COALESCE(cs.custom_storage_bytes, sp.max_storage_bytes) AS max_bytes
-      FROM companies c
-      LEFT JOIN company_subscriptions cs ON cs.company_id = c.id
-      LEFT JOIN subscription_plans sp ON sp.id = cs.plan_id
-      WHERE c.id = ${companyId}
-    `);
-    if (!data) return { allowed: false, reason: 'Company not found.' };
-    if (data.maxBytes === null) return { allowed: true }; // unlimited
-    if (Number(data.storageUsedBytes) + additionalBytes > Number(data.maxBytes)) {
-      return { allowed: false, reason: 'Storage limit reached. Delete captures or upgrade your plan.' };
-    }
-    return { allowed: true };
   }
 }
 

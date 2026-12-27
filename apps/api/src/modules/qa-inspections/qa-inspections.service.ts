@@ -5,6 +5,8 @@ import type { CreateQaInspectionDto } from './dto/create-qa-inspection.dto';
 import type { UpdateQaInspectionDto } from './dto/update-qa-inspection.dto';
 import { getOrgCategory, type PaginationQuery, type CompanyRole } from '@engineeringos/types';
 import { pageWindow } from '../../database/page-window';
+import type { TransactionSql } from 'postgres';
+import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
 const OUTCOMES = new Set(['passed', 'passed_with_exceptions', 'failed']);
 
@@ -16,19 +18,18 @@ export class QaInspectionsService {
     private readonly riskSync: RiskEntitySync,
   ) {}
 
-  private async generateInspectionNumber(companyId: string, projectId: string): Promise<string> {
-    return this.db.withTenant(companyId, async (sql) => {
-      const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
-      const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
-      const [cnt] = await sql`SELECT COUNT(*) AS n FROM qa_inspections WHERE project_id = ${projectId}`;
-      const seq = String(Number(cnt.n) + 1).padStart(4, '0');
-      return `${prefix}-QAQC-${seq}`;
-    });
+  // Runs inside create()'s transaction: the sequence lock is held until the INSERT commits.
+  private async generateInspectionNumber(sql: TransactionSql, companyId: string, projectId: string): Promise<string> {
+    const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+    const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
+    const seq = String(await nextRecordSequence(sql, { kind: 'qa_inspection', companyId, projectId })).padStart(4, '0');
+    return `${prefix}-QAQC-${seq}`;
   }
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateQaInspectionDto) {
-    const inspectionNumber = await this.generateInspectionNumber(companyId, projectId);
-    const [inspection] = await this.db.withTenant(companyId, (sql) => sql`
+    const [inspection] = await this.db.withTenant(companyId, async (sql) => {
+      const inspectionNumber = await this.generateInspectionNumber(sql, companyId, projectId);
+      return sql`
       INSERT INTO qa_inspections (
         company_id, project_id, inspection_number, title, inspection_type, location,
         checklist, assigned_to, inspection_date, status, created_by
@@ -37,7 +38,8 @@ export class QaInspectionsService {
         ${dto.location ?? null}, ${dto.checklist}, ${dto.assignedTo ?? null},
         ${dto.inspectionDate ?? null}, 'scheduled', ${userId}
       )
-      RETURNING *`);
+      RETURNING *`;
+    });
     return inspection;
   }
 
