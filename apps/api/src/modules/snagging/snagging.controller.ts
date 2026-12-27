@@ -13,7 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
-import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import type { AuthenticatedUser, SnagListQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
@@ -41,7 +41,7 @@ export class SnaggingController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @ListQuery() query: PaginationQuery & { status?: string; priority?: string },
+    @ListQuery() query: SnagListQuery,
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query);
     return paginatedResponse(result);

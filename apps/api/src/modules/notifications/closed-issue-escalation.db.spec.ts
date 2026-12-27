@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { NotificationsService } from './notifications.service';
 import { NotificationEscalationService } from './notification-escalation.service';
 import { IssueScheduledRemindersService } from '../issues/issue-scheduled-reminders.service';
+import { mobilePushOff, webPushOff } from '../../test-utils/push-stubs';
 
 // Owner's rule (19 Dec 2026), raised on YBV-STR-0001 (Yamm Beach Villas,
 // sleeve for conduits): an issue that is verified and closed must never
@@ -55,7 +56,7 @@ d('Closed issues never escalate again (real database)', () => {
   beforeAll(async () => {
     admin = postgres(URL!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
     app = postgres(APP_URL!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
-    notifications = new NotificationsService(db, { emitToUser: () => undefined } as never, { isConfigured: () => false } as never, queue, queue);
+    notifications = new NotificationsService(db, { emitToUser: () => undefined } as never, { isConfigured: () => false } as never, queue, queue, webPushOff, mobilePushOff);
     escalation = new NotificationEscalationService(db, notifications);
 
     await admin`INSERT INTO companies (id, name, slug) VALUES (${company}, ${'ybv-' + company}, ${'ybv-' + company})`;

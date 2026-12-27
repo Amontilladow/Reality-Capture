@@ -12,7 +12,7 @@ import type { ForceSnagStatusDto } from './dto/force-snag-status.dto';
 import type { SnagAttachmentUploadUrlDto } from './dto/snag-attachment-upload-url.dto';
 import type { AddSnagAttachmentDto } from './dto/add-snag-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as SNAG_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as SNAG_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
-import type { PaginationQuery } from '@engineeringos/types';
+import type { SnagListQuery } from '@engineeringos/types';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { numericCounts } from '../../common/numeric-counts';
@@ -105,7 +105,7 @@ export class SnaggingService {
     return snag;
   }
 
-  async findAll(companyId: string, projectId: string, query: PaginationQuery & { status?: string; priority?: string }) {
+  async findAll(companyId: string, projectId: string, query: SnagListQuery) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;

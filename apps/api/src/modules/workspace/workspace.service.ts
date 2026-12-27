@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import type { AgendaItem } from '@engineeringos/types';
 
 export type { AgendaCategory, AgendaItem, WorkspacePreferences } from '@engineeringos/types';
@@ -48,7 +48,7 @@ export class WorkspaceService {
   constructor(
     private readonly db: DatabaseService,
     private readonly preferences: WorkspacePreferencesService,
-    @Optional() private readonly calendars?: CalendarIntegrationService,
+    private readonly calendars: CalendarIntegrationService,
   ) {}
 
   // ── Connected calendars (Google / Outlook) ───────────────────────────────
@@ -61,7 +61,6 @@ export class WorkspaceService {
   private async externalEvents(companyId: string, userId: string, from: string, to: string, tz: string) {
     const items: AgendaItem[] = [];
     const sources: { provider: CalendarProvider; ok: boolean }[] = [];
-    if (!this.calendars) return { items, sources };
     const timeMin = zonedMidnightUtc(from, tz).toISOString();
     const timeMax = zonedMidnightUtc(addDay(to), tz).toISOString();
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

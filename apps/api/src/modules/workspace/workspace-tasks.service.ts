@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import type { CompanyRole } from '@engineeringos/types';
 import type { TransactionSql } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
@@ -43,8 +43,8 @@ export class WorkspaceTasksService {
   constructor(
     private readonly db: DatabaseService,
     private readonly preferences: WorkspacePreferencesService,
-    @Optional() private readonly projectAccess?: ProjectAccessService,
-    @Optional() private readonly notifications?: NotificationsService,
+    private readonly projectAccess: ProjectAccessService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** The columns every task read returns (same shape for the caller's own list, one task, and the project overview). */
@@ -96,7 +96,7 @@ export class WorkspaceTasksService {
     if (!canSeeAllProjectTasks(callerRole)) {
       throw new ForbiddenException({ code: 'TASK_OVERSIGHT_NOT_ALLOWED', message: 'Only the Technical Manager and the Super Admin can see every task on a project.' });
     }
-    const allProjects = this.projectAccess ? this.projectAccess.hasAllProjectsAccess(callerRole as CompanyRole) : callerRole === 'super_admin'; // defined: canSeeAllProjectTasks() is false without a role
+    const allProjects = this.projectAccess.hasAllProjectsAccess(callerRole as CompanyRole); // defined: canSeeAllProjectTasks() is false without a role
     return this.db.withTenant(companyId, (sql) => sql`
       SELECT ${this.taskColumns(sql, userId)}
       FROM user_tasks t ${this.taskJoins(sql)}
@@ -118,13 +118,13 @@ export class WorkspaceTasksService {
     if (!canDelegateTasks(callerRole)) throw new ForbiddenException({ code: 'TASK_DELEGATION_NOT_ALLOWED', message: 'Your position can receive tasks but cannot assign them to other people.' });
     const [u] = await sql`SELECT 1 FROM users WHERE id = ${assigneeId} AND company_id = ${companyId} AND is_active = true`;
     if (!u) throw new BadRequestException('The person you are assigning this task to was not found in your company.');
-    if (projectId && this.projectAccess && !(await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId))) {
+    if (projectId && !(await this.projectAccess.isAssignableUser(companyId, projectId, assigneeId))) {
       throw new BadRequestException('That person is not on this project, so the task cannot be assigned to them.');
     }
   }
 
   private async notifyAssigned(companyId: string, assignerId: string, assigneeId: string, task: WorkspaceTaskRow) {
-    if (!this.notifications || assigneeId === assignerId) return;
+    if (assigneeId === assignerId) return;
     try {
       await this.notifications.create(companyId, {
         userId: assigneeId,
@@ -277,7 +277,7 @@ export class WorkspaceTasksService {
     `;
     if (!row) throw new NotFoundException('Task not found');
     if (row.assigneeId === userId || row.assignedById === userId) return row;
-    if (canSeeAllProjectTasks(callerRole) && row.kind === 'task' && row.projectId && this.projectAccess
+    if (canSeeAllProjectTasks(callerRole) && row.kind === 'task' && row.projectId
       && (await this.projectAccess.canAccessProject({ companyId, id: userId, companyRole: callerRole as CompanyRole }, row.projectId))) return row;
     throw new NotFoundException('Task not found');
   }
@@ -341,7 +341,7 @@ export class WorkspaceTasksService {
 
   /** Tell the other person on a delegated task about an answer or status change (same channels as "Task assigned to you"). */
   private async notifyTaskUpdate(companyId: string, authorId: string, task: WorkspaceTaskRow, statusTo: TaskStatus | null, message: string | null) {
-    if (!this.notifications || !task.assignedById || task.assignedById === task.assigneeId) return;
+    if (!task.assignedById || task.assignedById === task.assigneeId) return;
     const recipient = authorId === task.assigneeId ? task.assignedById : authorId === task.assignedById ? task.assigneeId : null;
     if (!recipient) return;
     const who = (authorId === task.assigneeId ? task.assigneeName : task.assignedByName) || 'Someone';

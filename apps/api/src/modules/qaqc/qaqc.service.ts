@@ -23,7 +23,7 @@ import type { ConfirmQaqcRecordDto } from './dto/confirm-qaqc-record.dto';
 import type { QaqcAttachmentUploadUrlDto } from './dto/qaqc-attachment-upload-url.dto';
 import type { AddQaqcAttachmentDto } from './dto/add-qaqc-attachment.dto';
 import type { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
-import type { PaginationQuery, QaqcRecord, QaqcRecordType } from '@engineeringos/types';
+import type { QaqcListQuery, QaqcRecord, QaqcRecordType } from '@engineeringos/types';
 import { QAQC_ADMIN_ROLES, QAQC_RECORD_TYPES, QAQC_ISSUE_ROLES, QAQC_RESPOND_ROLES, QAQC_CONFIRM_ROLES_BY_KIND } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
@@ -131,9 +131,7 @@ export class QaqcService {
     return (await isProjectSubcontractor(this.db, companyId, projectId, userId)) ? userId ?? null : null;
   }
 
-  async findAll(companyId: string, projectId: string, query: PaginationQuery & {
-    recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string;
-  }, viewerId?: string) {
+  async findAll(companyId: string, projectId: string, query: QaqcListQuery, viewerId?: string) {
     const subViewer = await this.subcontractorViewer(companyId, projectId, viewerId);
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);

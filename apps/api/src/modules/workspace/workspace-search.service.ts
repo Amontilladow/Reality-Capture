@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { CompanyRole } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -13,7 +13,7 @@ import { subcontractorProjects, projectNames } from './workspace-queries';
 export class WorkspaceSearchService {
   constructor(
     private readonly db: DatabaseService,
-    @Optional() private readonly projectAccess?: ProjectAccessService,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
 
   async search(companyId: string, userId: string, query: string, companyRole?: CompanyRole) {
@@ -22,7 +22,7 @@ export class WorkspaceSearchService {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     // Hybrid project-access policy: search never surfaces records of projects the
     // caller cannot access (the management team sees all; applied in enforce mode).
-    const visibleIds = companyRole && this.projectAccess
+    const visibleIds = companyRole
       ? await this.projectAccess.accessibleProjectIds(companyId, userId, companyRole)
       : null;
     return this.db.withTenant(companyId, async (sql) => {

@@ -1,6 +1,6 @@
 import type {
   Rfi, RfiStatus, RfiPriority, RfiDiscipline, RfiImpactLevel,
-  RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary,
+  RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary, RfiListQuery,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 import { presignedUpload } from './storage-upload';
@@ -15,23 +15,8 @@ export type RfiListItem = Rfi & {
 
 export type { RfiSummary } from '@engineeringos/types';
 
-export interface RfiFilters {
-  status?: string;
-  priority?: string;
-  discipline?: string;
-  costImpactLevel?: string;
-  timeImpactLevel?: string;
-  assignedTo?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  page?: number;
-  perPage?: number;
-  // "Main Contractor's RFIs" (everything except subcontractor-raised) vs
-  // "Subcontractor's RFIs" (only subcontractor-raised): RfisPage's two
-  // windows. Omitted = unfiltered, same as before this field existed.
-  view?: 'main' | 'subcontractor';
-  origin?: string;
-}
+/** The query GET /projects/:projectId/rfis reads; defined once in @engineeringos/types. */
+export type RfiFilters = RfiListQuery;
 
 export function listRfis(projectId: string, filters?: RfiFilters) {
   return apiGetWithMeta<RfiListItem[]>(`/projects/${projectId}/rfis`, { params: filters });

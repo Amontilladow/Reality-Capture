@@ -17,7 +17,7 @@ import type { AddIssueAttachmentDto } from './dto/add-issue-attachment.dto';
 import { ATTACHMENT_MAX_SIZE as ISSUE_ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS as ISSUE_ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
 import {
   COMPANY_ROLE_WEIGHT, getOrgCategory, categoryCan, ISSUE_OPERATIONAL_CLOSE_ROLES, isFinalIssueStatus,
-  type PaginationQuery, type CompanyRole, type IssueViewerActions, type IssueListItem,
+  type IssueListQuery, type CompanyRole, type IssueViewerActions, type IssueListItem,
   type Issue, type IssueDetailItem,
 } from '@engineeringos/types';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
@@ -211,13 +211,7 @@ export class IssuesService {
   // ── List ──────────────────────────────────────────────────────────────────
   // Subcontractor isolation: a subcontractor member only ever sees the issues
   // they raised.
-  async findAll(companyId: string, projectId: string, query: PaginationQuery & {
-    status?: string; priority?: string; issueType?: string;
-    assignedTo?: string; locationId?: string; elementId?: string;
-    buildingId?: string; levelId?: string;
-    discipline?: string; dateFrom?: string; dateTo?: string;
-    overdue?: boolean; myIssues?: boolean; openOnly?: boolean;
-  }, viewerId?: string) {
+  async findAll(companyId: string, projectId: string, query: IssueListQuery, viewerId?: string) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;

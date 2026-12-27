@@ -1,4 +1,4 @@
-import type { SnagItem, SnagStatus, SnagPriority } from '@engineeringos/types';
+import type { SnagItem, SnagStatus, SnagPriority, SnagListQuery } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 import { presignedUpload } from './storage-upload';
 
@@ -17,12 +17,8 @@ export interface SnagSummary {
   overdue: number;
 }
 
-export interface SnagFilters {
-  status?: string;
-  priority?: string;
-  page?: number;
-  perPage?: number;
-}
+/** The query GET /projects/:projectId/snag-items reads; defined once in @engineeringos/types. */
+export type SnagFilters = SnagListQuery;
 
 export function listSnagItems(projectId: string, filters?: SnagFilters) {
   return apiGetWithMeta<SnagListItem[]>(`/projects/${projectId}/snag-items`, { params: filters });

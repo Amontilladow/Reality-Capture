@@ -9,6 +9,7 @@ import { PLATFORM_OWNER_ONLY_KEY } from '../../common/platform-owner/platform-ow
 import { ProjectsService } from '../projects/projects.service';
 import { AuthService } from '../auth/auth.service';
 import { resetJoinLinkReadyCache } from '../projects/join-link';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 // Owner-led onboarding against a real database: the owner creates a company and its first super admin invitation;
 // people who join with that code get the company name locked and no position of their own; a project link only
@@ -36,7 +37,7 @@ d('Owner-led onboarding (real database)', () => {
   const sentTo: string[] = [];
   const email = { sendInvitationEmail: async (to: string) => { sentTo.push(to); return { accepted: [to], rejected: [], messageId: 'm' }; } } as never;
   const owner = new PlatformCompaniesService(db, auth, email);
-  const projects = new ProjectsService(db, subscription, { resolveUrls: async () => new Map() } as never);
+  const projects = new ProjectsService(db, subscription, { resolveUrls: async () => new Map() } as never, {} as never, sessionInvalidationOff());
 
   const fingerprint = async () => JSON.stringify({
     companies: await sql`SELECT id, name, signup_code, is_active, settings FROM companies WHERE id = ${legacy}`,

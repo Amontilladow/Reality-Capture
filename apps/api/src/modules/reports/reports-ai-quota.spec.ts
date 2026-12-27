@@ -19,6 +19,7 @@ describe('ReportsService AI quota', () => {
       aiClient as unknown as AiClientService,
       null as never,
       aiUsage as unknown as AiUsageService,
+      null as never,
     );
     jest.spyOn(svc, 'getKpis').mockResolvedValue({
       issues: summary(4), snagging: summary(0), rfis: summary(0), qaqc: summary(0),

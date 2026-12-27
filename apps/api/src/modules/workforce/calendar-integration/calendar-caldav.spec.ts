@@ -5,6 +5,7 @@ import { CalDavError, type CalDavClient } from './caldav-client';
 import type { DatabaseService } from '../../../database/database.service';
 import type { ConfigService } from '@nestjs/config';
 import type { GoogleCalendarClient } from './google-calendar-client';
+import type { OutlookCalendarClient } from './outlook-calendar-client';
 
 const companyId = 'company-1';
 const userId = 'user-1';
@@ -17,7 +18,8 @@ function make(sqlMock: jest.Mock, caldav?: Partial<CalDavClient>) {
   const enc = new CredentialEncryptionService(config as unknown as ConfigService);
   const svc = new CalendarIntegrationService(
     db as unknown as DatabaseService, config as unknown as ConfigService,
-    { isConfigured: jest.fn(() => true) } as unknown as GoogleCalendarClient, enc, undefined,
+    { isConfigured: jest.fn(() => true) } as unknown as GoogleCalendarClient, enc,
+    { isConfigured: () => false } as unknown as OutlookCalendarClient,
     caldav as unknown as CalDavClient,
   );
   return { svc, enc };

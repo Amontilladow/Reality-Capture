@@ -1,43 +1,10 @@
-export type MailProviderKind = 'microsoft' | 'imap' | 'openinbox';
-
-import type { MailFolderRole } from '@engineeringos/types';
-export type { MailFolderRole };
-
-export interface MailFolder {
-  id: string;
-  name: string;
-  role: MailFolderRole;
-  unread: number;
-  total: number;
-}
-
-export interface MailAddress { name?: string; address: string }
-
-export interface MailMessageSummary {
-  id: string;
-  folderId: string;
-  from: MailAddress | null;
-  subject: string;
-  preview: string;
-  receivedAt: string;
-  isRead: boolean;
-  isStarred: boolean;
-  hasAttachments: boolean;
-}
-
-export interface MailAttachmentMeta { id: string; name: string; contentType: string; size: number }
-
-export interface MailMessageDetail extends MailMessageSummary {
-  to: MailAddress[];
-  cc: MailAddress[];
-  bcc: MailAddress[];
-  /** Raw provider HTML. The client MUST render it only in a sandboxed iframe with a blocking CSP. */
-  bodyHtml: string | null;
-  bodyText: string | null;
-  attachments: MailAttachmentMeta[];
-}
-
-export interface MailMessagePage { messages: MailMessageSummary[]; nextCursor: string | null }
+// The shapes the API returns (folders, messages, accounts) live in
+// @engineeringos/types so the web client reads the same definitions.
+import type { MailFolder, MailMessageDetail, MailMessagePage, ReplyMode } from '@engineeringos/types';
+export type {
+  MailProviderKind, MailFolder, MailFolderRole, MailAddress, MailMessageSummary,
+  MailAttachmentMeta, MailMessageDetail, MailMessagePage, ReplyMode, MailAccountPublic,
+} from '@engineeringos/types';
 
 export interface ListMessagesParams {
   folderId: string;
@@ -49,8 +16,6 @@ export interface ListMessagesParams {
 }
 
 export interface ComposeAttachment { filename: string; contentType: string; content: Buffer }
-
-export type ReplyMode = 'reply' | 'replyAll' | 'forward';
 
 export interface ComposeInput {
   to: string[];
@@ -91,13 +56,3 @@ export interface ImapAccountConfig {
 export interface OpenInboxAccountConfig { baseUrl: string }
 
 export type MailAccountConfig = ImapAccountConfig | OpenInboxAccountConfig;
-
-export interface MailAccountPublic {
-  id: string;
-  provider: MailProviderKind;
-  email: string;
-  label: string | null;
-  status: 'connected' | 'authorization_required' | 'error';
-  lastUsedAt: string | null;
-  createdAt: string;
-}

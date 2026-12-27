@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, ConflictException, ForbiddenException, Logger, Optional,
+  Injectable, NotFoundException, ConflictException, ForbiddenException, Logger,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
@@ -23,10 +23,8 @@ export class UsersService {
     private readonly subscription: SubscriptionService,
     private readonly auth: AuthService,
     private readonly sessionRevocation: SessionRevocationService,
-    // Optional only so older unit tests can construct the service with four arguments;
-    // always injected at runtime (AuthModule exports it).
-    @Optional() private readonly invalidation?: SessionInvalidationService,
-    @Optional() private readonly email?: EmailService,
+    private readonly invalidation: SessionInvalidationService,
+    private readonly email: EmailService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery) {
@@ -162,7 +160,6 @@ export class UsersService {
   // logged (user id only, no token or address) and returns false so the caller falls back to
   // handing the link to the inviting admin.
   private async deliverInvitation(userId: string, to: string, token: string, message?: string): Promise<boolean> {
-    if (!this.email) return false;
     try {
       const receipt = await this.email.sendInvitationEmail(to, this.auth.buildInvitationLink(token), message);
       return receipt.accepted.length > 0;
@@ -231,10 +228,10 @@ export class UsersService {
       await this.db.withTenant(companyId, sql => sql`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ${targetUserId} AND company_id = ${companyId} AND revoked_at IS NULL`);
       // Invalidate first: it never throws and also drops live chat sockets in-process, so it must run
       // even if the Redis deny-list write below fails.
-      await this.invalidation?.invalidateUserSessions(targetUserId, 'deactivated');
+      await this.invalidation.invalidateUserSessions(targetUserId, 'deactivated');
       await this.sessionRevocation.denyFutureAccess(targetUserId);
     } else if (dto.companyRole !== undefined) {
-      await this.invalidation?.invalidateUserSessions(targetUserId, 'role_changed');
+      await this.invalidation.invalidateUserSessions(targetUserId, 'role_changed');
     }
     return { ...updated, onboardingCompleted: Boolean((updated.preferences as Record<string, unknown> | null)?.onboardingCompleted) };
   }
@@ -276,7 +273,7 @@ export class UsersService {
     // revoked here). denyFutureAccess() closes that gap; see
     // SessionRevocationService's own comment; so the message is now
     // accurate rather than aspirational.
-    await this.invalidation?.invalidateUserSessions(userId, 'deactivated'); // first: never throws, drops live sockets
+    await this.invalidation.invalidateUserSessions(userId, 'deactivated'); // first: never throws, drops live sockets
     await this.sessionRevocation.denyFutureAccess(userId);
     return { message: 'User deactivated and all sessions revoked.' };
   }
@@ -303,15 +300,16 @@ export class UsersService {
     // Also email the link to the person, and tell the admin whether the mail
     // server accepted it. The link is always returned so a message that a mail
     // filter holds back never leaves the person locked out.
-    let emailStatus: 'sent' | 'failed' | 'unavailable' = 'unavailable';
-    if (this.email) {
-      try {
-        const receipt = await this.email.sendPasswordResetEmail(target.email, resetLink);
-        emailStatus = receipt.accepted.length > 0 ? 'sent' : 'failed';
-      } catch (err) {
-        emailStatus = 'failed';
-        this.logger.error(`Failed to send reset email to user ${targetUserId}: ${errorMessage(err)}`);
-      }
+    // 'unavailable' stays in the response type for existing clients; with
+    // EmailService always provided (EmailModule is global), an unconfigured
+    // mail server reports 'failed'.
+    let emailStatus: 'sent' | 'failed' | 'unavailable';
+    try {
+      const receipt = await this.email.sendPasswordResetEmail(target.email, resetLink);
+      emailStatus = receipt.accepted.length > 0 ? 'sent' : 'failed';
+    } catch (err) {
+      emailStatus = 'failed';
+      this.logger.error(`Failed to send reset email to user ${targetUserId}: ${errorMessage(err)}`);
     }
     return { resetLink, expiresAt: expiresAt.toISOString(), emailStatus };
   }

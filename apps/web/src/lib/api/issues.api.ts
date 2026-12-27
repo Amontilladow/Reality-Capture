@@ -1,28 +1,13 @@
 import type {
-  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder,
+  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder, IssueListQuery,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, apiDownload, apiDownloadPost } from './client';
 import { presignedUpload } from './storage-upload';
 
 export type { IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueDashboardPerson } from '@engineeringos/types';
 
-export interface IssueFilters {
-  status?: string;
-  priority?: string;
-  issueType?: string;
-  assignedTo?: string;
-  buildingId?: string;
-  levelId?: string;
-  discipline?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  overdue?: boolean;
-  myIssues?: boolean;
-  openOnly?: boolean;
-  search?: string;
-  page?: number;
-  perPage?: number;
-}
+/** The query GET /projects/:projectId/issues reads; defined once in @engineeringos/types. */
+export type IssueFilters = IssueListQuery;
 
 export function listIssues(projectId: string, filters?: IssueFilters) {
   return apiGetWithMeta<IssueListItem[]>(`/projects/${projectId}/issues`, { params: filters });

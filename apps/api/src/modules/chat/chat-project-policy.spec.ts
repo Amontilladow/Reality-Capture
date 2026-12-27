@@ -5,6 +5,7 @@ import { ChatGateway } from './chat.gateway';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { EmailComposerService } from '../email-sending/email-composer.service';
 import type { DatabaseService } from '../../database/database.service';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; // user is a member
 const P2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; // same company, no membership
@@ -64,7 +65,7 @@ describe('project chat honours the approved all-projects policy', () => {
       const access = new ProjectAccessService(db, config);
       const payload = { sub: 'u1', companyId: 'c1', companyRole: role, email: 'e', exp: Math.floor(Date.now() / 1000) + 600 };
       const gwDb = { withSystemBypass: jest.fn().mockResolvedValue([{ id: 'c1' }]), withTenant: db.withTenant };
-      const gw = new ChatGateway({ verifyAsync: jest.fn().mockResolvedValue(payload) } as never, {} as never, gwDb as never, { isDenied: jest.fn().mockResolvedValue(false) } as never, undefined, access);
+      const gw = new ChatGateway({ verifyAsync: jest.fn().mockResolvedValue(payload) } as never, {} as never, gwDb as never, { isDenied: jest.fn().mockResolvedValue(false) } as never, sessionInvalidationOff(), access);
       const joined: string[] = [];
       await gw.handleConnection({ handshake: { auth: { token: 't' } }, data: {}, join: (r: string) => joined.push(r), disconnect: jest.fn() } as never);
       return joined.filter((r) => r.startsWith('project:')).sort();

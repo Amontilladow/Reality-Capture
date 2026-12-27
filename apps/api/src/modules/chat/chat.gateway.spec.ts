@@ -4,6 +4,8 @@ import type { Socket } from 'socket.io';
 import type { ChatService } from './chat.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { SessionRevocationService } from '../auth/session-revocation.service';
+import type { ProjectAccessService } from '../../common/authorization/project-access.service';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 // The REST API re-checks the deny-list (JwtStrategy) and company status
 // (TenancyGuard) on every request. A chat socket must do the same at the
@@ -29,6 +31,8 @@ describe('ChatGateway session checks', () => {
       chat as unknown as ChatService,
       db as unknown as DatabaseService,
       sessionRevocation as unknown as SessionRevocationService,
+      sessionInvalidationOff(),
+      { hasAllProjectsAccess: () => false } as unknown as ProjectAccessService,
     );
     gateway.server = { to: jest.fn().mockReturnValue({ emit: jest.fn() }) } as never;
     const client = {

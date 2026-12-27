@@ -1,7 +1,6 @@
 import { Controller, Get, Post, Delete, Body, Param, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { QaqcRecordType } from '@engineeringos/types';
 import { QaqcService } from './qaqc.service';
 import { CreateQaqcRecordDto } from './dto/create-qaqc-record.dto';
 import { RespondQaqcRecordDto } from './dto/respond-qaqc-record.dto';
@@ -12,7 +11,7 @@ import { AddQaqcCaptureDto } from './dto/add-qaqc-capture.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireExactRoles } from '../../common/decorators/require-exact-roles.decorator';
-import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import type { AuthenticatedUser, QaqcListQuery } from '@engineeringos/types';
 import { QAQC_ISSUE_OR_RESPOND_ROLES, QAQC_ANY_CONFIRM_ROLES } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
@@ -81,7 +80,7 @@ export class QaqcController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @ListQuery() query: PaginationQuery & { recordType?: QaqcRecordType; status?: string; priority?: string; discipline?: string; assignedTo?: string },
+    @ListQuery() query: QaqcListQuery,
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return paginatedResponse(result);

@@ -1,16 +1,14 @@
 import { http, apiGet, apiPost, apiPatch, apiDelete, apiDownload } from './client';
 import type { ApiResponse } from '@engineeringos/types';
 
-import type { MailFolderRole } from '@engineeringos/types';
-export type { MailFolderRole };
-export interface MailAccount { id: string; provider: 'microsoft' | 'imap' | 'openinbox'; email: string; label: string | null; status: 'connected' | 'authorization_required' | 'error'; lastUsedAt: string | null; createdAt: string }
-export interface MailFolder { id: string; name: string; role: MailFolderRole; unread: number; total: number }
-export interface MailAddress { name?: string; address: string }
-export interface MailMessageSummary { id: string; folderId: string; from: MailAddress | null; subject: string; preview: string; receivedAt: string; isRead: boolean; isStarred: boolean; hasAttachments: boolean }
-export interface MailAttachmentMeta { id: string; name: string; contentType: string; size: number }
-export interface MailMessageDetail extends MailMessageSummary { to: MailAddress[]; cc: MailAddress[]; bcc: MailAddress[]; bodyHtml: string | null; bodyText: string | null; attachments: MailAttachmentMeta[] }
-export interface MailMessagePage { messages: MailMessageSummary[]; nextCursor: string | null }
-export type ReplyMode = 'reply' | 'replyAll' | 'forward';
+// Response shapes are shared with the API (@engineeringos/types).
+import type {
+  MailAccountPublic, MailFolder, MailMessageSummary, MailAttachmentMeta, MailMessageDetail, MailMessagePage, ReplyMode,
+} from '@engineeringos/types';
+export type {
+  MailFolderRole, MailFolder, MailAddress, MailMessageSummary, MailAttachmentMeta, MailMessageDetail, MailMessagePage, ReplyMode,
+} from '@engineeringos/types';
+export type MailAccount = MailAccountPublic;
 export interface ComposePayload { to: string[]; cc: string[]; bcc: string[]; subject: string; bodyText: string; inReplyTo?: { messageId: string; mode: ReplyMode } }
 export interface OpenInboxAccountInput { baseUrl: string; apiKey: string; email?: string; label?: string }
 export interface ImapAccountInput { email: string; label?: string; password: string; username?: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number }

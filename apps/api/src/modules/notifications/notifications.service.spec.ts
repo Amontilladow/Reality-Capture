@@ -5,6 +5,7 @@ import type { NotificationsGateway } from './notifications.gateway';
 import type { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { NOTIFICATION_EMAIL_JOB_NAME } from './notification-email.constants';
 import { NOTIFICATION_WHATSAPP_JOB_NAME } from './notification-whatsapp.constants';
+import { mobilePushOff, webPushOff } from '../../test-utils/push-stubs';
 
 type WithTenantCallback = (sql: unknown) => unknown;
 
@@ -37,7 +38,7 @@ describe('NotificationsService', () => {
     const emailQueue = { add: jest.fn().mockResolvedValue(undefined) };
     const whatsappQueue = { add: jest.fn().mockResolvedValue(undefined) };
     return {
-      svc: new NotificationsService(db, gateway, whatsapp, emailQueue as never, whatsappQueue as never),
+      svc: new NotificationsService(db, gateway, whatsapp, emailQueue as never, whatsappQueue as never, webPushOff, mobilePushOff),
       withTenant, emitToUser, emailQueue, whatsappQueue,
     };
   }
@@ -297,7 +298,7 @@ describe('NotificationsService phone/browser push', () => {
     const svc = new NotificationsService(
       db, { emitToUser: jest.fn() } as unknown as NotificationsGateway,
       { isConfigured: () => false } as unknown as WhatsAppService,
-      emailQueue as never, { add: jest.fn() } as never, webPush as never, opts.mobile as never,
+      emailQueue as never, { add: jest.fn() } as never, webPush as never, (opts.mobile ?? mobilePushOff) as never,
     );
     return { svc, webPush, emailQueue };
   }

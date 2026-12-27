@@ -17,7 +17,7 @@ import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
-import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import type { AuthenticatedUser, RfiListQuery } from '@engineeringos/types';
 import { paginatedResponse } from '../../common/http/paginated-response';
 import { ok } from '../../common/http/ok-response';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
@@ -47,11 +47,7 @@ export class RfisController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @ListQuery() query: PaginationQuery & {
-      status?: string; priority?: string; discipline?: string;
-      costImpactLevel?: string; timeImpactLevel?: string; assignedTo?: string;
-      dateFrom?: string; dateTo?: string; view?: 'main' | 'subcontractor'; origin?: string;
-    },
+    @ListQuery() query: RfiListQuery,
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return paginatedResponse(result);

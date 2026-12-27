@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import type { CreateTransmittalDto } from './dto/create-transmittal.dto';
 import type { UpdateTransmittalDto } from './dto/update-transmittal.dto';
-import type { PaginationQuery } from '@engineeringos/types';
+import type { TransmittalListQuery } from '@engineeringos/types';
 
 @Injectable()
 export class TransmittalsService {
@@ -33,7 +33,7 @@ export class TransmittalsService {
     return transmittal;
   }
 
-  async findAll(companyId: string, projectId: string, query: PaginationQuery & { status?: string; purpose?: string }) {
+  async findAll(companyId: string, projectId: string, query: TransmittalListQuery) {
     const page    = query.page ?? 1;
     const perPage = Math.min(query.perPage ?? 20, 100);
     const offset  = (page - 1) * perPage;

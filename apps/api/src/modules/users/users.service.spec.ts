@@ -5,6 +5,8 @@ import type { SubscriptionService } from '../subscription/subscription.service';
 import type { AuthService } from '../auth/auth.service';
 import type { SessionRevocationService } from '../auth/session-revocation.service';
 import type { EmailService } from '../email/email.service';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
+import { emailNotAccepted } from '../../test-utils/email-stub';
 
 describe('UsersService.adminResetPassword', () => {
   function makeService(opts: { targetRow?: Record<string, unknown> | null } = {}) {
@@ -28,7 +30,7 @@ describe('UsersService.adminResetPassword', () => {
       subscription,
       auth as unknown as AuthService,
       sessionRevocation as unknown as SessionRevocationService,
-      undefined,
+      sessionInvalidationOff(),
       { sendPasswordResetEmail } as unknown as EmailService,
     );
     return { svc, generatePasswordResetToken, buildPasswordResetLink, sendPasswordResetEmail };
@@ -93,6 +95,8 @@ describe('UsersService.update -- onboardingCompleted', () => {
       {} as unknown as SubscriptionService,
       {} as unknown as AuthService,
       {} as unknown as SessionRevocationService,
+      sessionInvalidationOff(),
+      emailNotAccepted(),
     );
     return { svc, withTenant };
   }
@@ -169,6 +173,8 @@ describe('UsersService.invite -- role escalation cap', () => {
       subscription as unknown as SubscriptionService,
       {} as unknown as AuthService,
       {} as unknown as SessionRevocationService,
+      sessionInvalidationOff(),
+      emailNotAccepted(),
     );
     return { svc, withTenant };
   }
@@ -244,6 +250,8 @@ describe('UsersService.deactivate', () => {
       {} as unknown as SubscriptionService,
       {} as unknown as AuthService,
       sessionRevocation as unknown as SessionRevocationService,
+      sessionInvalidationOff(),
+      emailNotAccepted(),
     );
     return { svc, sessionRevocation };
   }
@@ -279,8 +287,8 @@ describe('UsersService.invite email delivery', () => {
       subscription as never,
       auth as unknown as AuthService,
       { denyFutureAccess: jest.fn(), allowFutureAccess: jest.fn() } as unknown as SessionRevocationService,
-      undefined,
-      sendInvitationEmail ? ({ sendInvitationEmail } as never) : undefined,
+      sessionInvalidationOff(),
+      sendInvitationEmail ? ({ sendInvitationEmail } as never) : emailNotAccepted(),
     );
     return svc;
   }

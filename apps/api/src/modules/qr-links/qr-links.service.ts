@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, GoneException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDownload, documentDownloadBlockReason, isEdarGoverned, isEdarReleased, M4_RELEASE_STATUS_LABELS, type Actor, type DocumentCategory, type M4ReleaseStatus } from '@engineeringos/types';
+import { DOCUMENT_CATEGORY_RULES, downloadsApprovedOnlyByRole, isApprovedForDownload, documentDownloadBlockReason, isEdarGoverned, isEdarReleased, M4_RELEASE_STATUS_LABELS, type Actor, type QrLinkInfo } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { StorageService } from '../storage/storage.service';
@@ -20,29 +20,7 @@ interface LinkRow {
   accessMode: QrAccessMode; label: string | null; expiresAt: Date | null; revokedAt: Date | null; createdBy: string | null;
 }
 
-export interface QrLinkInfo {
-  kind: QrEntityType;
-  accessMode: QrAccessMode;
-  expiresAt: string | null;
-  title: string;
-  fileName: string;
-  // Drawings and the other Projects Documents Hub categories (all site_drawing entities)
-  documentCategory?: DocumentCategory;
-  categoryLabel?: string;
-  contractorName?: string | null;
-  drawingNumber?: string;
-  revision?: string;
-  scannedRevision?: string | null;
-  outOfDate?: boolean;
-  statusLabel?: string;
-  issueDate?: string | null;
-  // Site Drawings (EDAR): the M4 Engineering release status and whether this link serves a released copy.
-  m4ReleaseStatus?: M4ReleaseStatus | null;
-  m4ReleaseLabel?: string | null;
-  releasedForConstruction?: boolean;
-  // Library documents
-  version?: number;
-}
+export type { QrLinkInfo };
 
 export interface QrLinkFile {
   kind: 'bytes' | 'redirect';
