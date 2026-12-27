@@ -8,6 +8,7 @@ import { UsersController } from '../users/users.controller';
 import { AuthService } from '../auth/auth.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import { emailNotAccepted } from '../../test-utils/email-stub';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 // Directive 9: invitation -> registration -> approval, and the project organization designation, against a real
 // database. Opt-in on a DISPOSABLE database: DRAWING_DB_TEST_URL=postgres://... (migrations <= 108).
@@ -36,7 +37,7 @@ d('Invitation, registration and project organization designation (real database)
   const subscription = { checkLimit: async () => ({ allowed: true }) } as never;
   const auth = new AuthService(db, { sign: () => 'jwt', signAsync: async () => 'jwt' } as never, { get: () => '15m', getOrThrow: () => '15m' } as never, {} as never);
   jest.spyOn(auth as never, 'issueTokens' as never).mockResolvedValue({ accessToken: 'a', refreshToken: 'r' } as never);
-  const sessions = { invalidateUserSessions: async () => undefined } as never;
+  const sessions = sessionInvalidationOff();
   const allowFutureAccess = jest.fn(async () => undefined);
   const users = new UsersService(db, subscription, auth, { denyFutureAccess: async () => undefined, allowFutureAccess } as never, sessions, emailNotAccepted());
   const projects = new ProjectsService(db, subscription, { resolveUrls: async () => new Map() } as never, {} as never, sessions);

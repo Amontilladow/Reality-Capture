@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../../database/database.service';
 import { CredentialEncryptionService, type EncryptedCredential } from '../../../common/crypto/credential-encryption.service';
@@ -56,7 +56,7 @@ export class CalendarIntegrationService {
     private readonly googleClient: GoogleCalendarClient,
     private readonly encryption: CredentialEncryptionService,
     private readonly outlookClient: OutlookCalendarClient,
-    private readonly caldavClient: CalDavClient,
+    @Optional() private readonly caldavClient?: CalDavClient,
   ) {}
 
   private client(provider: CalendarProvider): ProviderClient {
@@ -82,7 +82,7 @@ export class CalendarIntegrationService {
    * be connected.
    */
   private caldavEnabled(): boolean {
-    return process.env.CALDAV_ENABLED === 'true';
+    return Boolean(this.caldavClient) && process.env.CALDAV_ENABLED === 'true';
   }
 
   private get stateSecret(): string {
@@ -189,7 +189,7 @@ export class CalendarIntegrationService {
       if (!this.caldavEnabled()) throw new NotFoundException({ code: 'CALENDAR_NOT_CONNECTED', message: 'This calendar is not connected.' });
       const cfg = await this.getCaldavConfig(companyId, userId);
       if (!cfg) throw new NotFoundException({ code: 'CALENDAR_NOT_CONNECTED', message: 'This calendar is not connected.' });
-      const events = await this.caldavClient.listEventsInRange(cfg, timeMin, timeMax);
+      const events = await this.caldavClient!.listEventsInRange(cfg, timeMin, timeMax);
       await this.db.withTenant(companyId, sql => sql`
         UPDATE workforce_calendar_integrations SET last_used_at = NOW() WHERE user_id = ${userId} AND provider = 'caldav'`);
       return events;
@@ -216,7 +216,7 @@ export class CalendarIntegrationService {
     const cfg: CalDavConfig = { calendarUrl: input.calendarUrl.trim(), username: input.username.trim(), password: input.password };
     try {
       validateUrlShape(cfg.calendarUrl);
-      await this.caldavClient.validateConnection(cfg);
+      await this.caldavClient!.validateConnection(cfg);
     } catch (err) {
       const message = err instanceof SsrfBlockedError || err instanceof CalDavError
         ? err.message
@@ -249,6 +249,7 @@ export class CalendarIntegrationService {
   }
 
   private async getCaldavConfig(companyId: string, userId: string): Promise<CalDavConfig | undefined> {
+    if (!this.caldavClient) return undefined;
     const [row] = await this.db.withTenant(companyId, sql => sql`
       SELECT provider_config, access_token_ciphertext, access_token_iv, access_token_auth_tag
       FROM workforce_calendar_integrations

@@ -5,7 +5,6 @@ import type { DatabaseService } from '../../../database/database.service';
 import type { ConfigService } from '@nestjs/config';
 import type { GoogleCalendarClient } from './google-calendar-client';
 import type { OutlookCalendarClient } from './outlook-calendar-client';
-import type { CalDavClient } from './caldav-client';
 import { signOAuthState, verifyOAuthState } from './oauth-state.util';
 import { zonedMidnightUtc } from '../../workspace/priority-rules';
 
@@ -39,7 +38,6 @@ function make(sqlMock: jest.Mock, opts: { googleConfigured?: boolean; outlookCon
   const svc = new CalendarIntegrationService(
     db as unknown as DatabaseService, config as unknown as ConfigService,
     google as unknown as GoogleCalendarClient, enc, outlook as unknown as OutlookCalendarClient,
-    {} as unknown as CalDavClient,
   );
   return { svc, google, outlook, enc };
 }

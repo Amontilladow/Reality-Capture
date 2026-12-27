@@ -5,7 +5,6 @@ import type { DatabaseService } from '../../../database/database.service';
 import type { ConfigService } from '@nestjs/config';
 import type { GoogleCalendarClient } from './google-calendar-client';
 import type { OutlookCalendarClient } from './outlook-calendar-client';
-import type { CalDavClient } from './caldav-client';
 import { signOAuthState } from './oauth-state.util';
 
 const secret = 'test-jwt-secret';
@@ -38,7 +37,6 @@ function makeService(sqlMock: jest.Mock, googleClientOverrides: Partial<GoogleCa
     googleClient as unknown as GoogleCalendarClient,
     encryption,
     { isConfigured: () => false } as unknown as OutlookCalendarClient,
-    {} as unknown as CalDavClient,
   );
   return { svc, db, googleClient, encryption };
 }
