@@ -97,7 +97,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
   // sequenced per (project, issue type), to {projectCode}-{disciplineCode}-{seq},
   // sequenced per (project, discipline).
   describe('create — discipline-based issue numbering', () => {
-    function makeQueryMock(existingCountForDiscipline: number) {
+    function makeQueryMock(lastSequenceForDiscipline: number) {
       const calls: Array<{ text: string; values: unknown[] }> = [];
       const query = jest.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
         const text = strings.join('?');
@@ -109,8 +109,8 @@ describe('IssuesService view-state / screenshot behavior', () => {
         if (text.includes('SELECT code FROM projects')) {
           return Promise.resolve([{ code: 'twr' }]);
         }
-        if (text.includes('SELECT COUNT(*) AS n FROM issues')) {
-          return Promise.resolve([{ n: String(existingCountForDiscipline) }]);
+        if (text.includes('MAX(substring(issue_number')) {
+          return Promise.resolve([{ lastSeq: String(lastSequenceForDiscipline) }]);
         }
         if (text.includes('SELECT 1 FROM issues')) {
           return Promise.resolve([{ '?column?': 1 }]); // assertIssueInProject's ownership check, run from create()'s own addActivity call
@@ -131,8 +131,8 @@ describe('IssuesService view-state / screenshot behavior', () => {
       return { query: query as unknown as DatabaseService['query'], calls };
     }
 
-    function makeCreateService(existingCountForDiscipline: number) {
-      const { query, calls } = makeQueryMock(existingCountForDiscipline);
+    function makeCreateService(lastSequenceForDiscipline: number) {
+      const { query, calls } = makeQueryMock(lastSequenceForDiscipline);
       // generateIssueNumber/create/addActivity all now go through withTenant;
       // forward its callback to the same query mock so the existing text-keyed
       // responses still apply.
@@ -170,7 +170,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
       );
     });
 
-    it('counts existing issues scoped by (project, discipline) rather than (project, issue type)', async () => {
+    it('reads the highest existing sequence scoped by (project, discipline) rather than (project, issue type)', async () => {
       const { svc, calls } = makeCreateService(0);
 
       await svc.create('company-1', 'project-1', 'user-1', {
@@ -180,10 +180,17 @@ describe('IssuesService view-state / screenshot behavior', () => {
         deadline: '2026-09-01T00:00:00.000Z',
       } as CreateIssueDto);
 
-      const countCall = calls.find(c => c.text.includes('SELECT COUNT(*) AS n FROM issues'));
-      expect(countCall).toBeDefined();
+      const seqCall = calls.find(c => c.text.includes('MAX(substring(issue_number'));
+      expect(seqCall).toBeDefined();
       // values = [projectId, discipline, companyId]; notably not issueType ('rfi')
-      expect(countCall!.values).toEqual(['project-1', 'STR', 'company-1']);
+      expect(seqCall!.values).toEqual(['project-1', 'STR', 'company-1']);
+      // The scope lock is taken first and the number is read in the INSERT's own transaction.
+      const lockAt = calls.findIndex(c => c.text.includes('pg_advisory_xact_lock'));
+      const seqAt = calls.findIndex(c => c.text.includes('MAX(substring(issue_number'));
+      const insertAt = calls.findIndex(c => c.text.includes('INSERT INTO issues'));
+      expect(lockAt).toBeGreaterThanOrEqual(0);
+      expect(lockAt).toBeLessThan(seqAt);
+      expect(seqAt).toBeLessThan(insertAt);
     });
   });
 
@@ -245,7 +252,7 @@ describe('IssuesService view-state / screenshot behavior', () => {
         if (text.includes('SELECT id FROM projects')) return [{ id: 'project-1' }];
         if (text.includes('FROM project_members')) return [{}]; // is a member
         if (text.includes('SELECT code FROM projects')) return [{ code: 'TWR' }];
-        if (text.includes('SELECT COUNT(*) AS n FROM issues')) return [{ n: '0' }];
+        if (text.includes('MAX(substring(issue_number')) return [{ lastSeq: '0' }];
         if (text.includes('INSERT INTO issues')) return [{ id: 'issue-1', status: 'open' }];
         return undefined;
       });

@@ -391,7 +391,7 @@ describe('SiteDrawingImportProcessor', () => {
         ],
         skippedNonPdf: [], rejectedUnsafe: [],
       });
-      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockImplementation(async (_s, _a, _c, _p, _k, _buf, label: string) => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockImplementation(async (_s, _a, _c, _p, _k, label: string) => {
         const byFile: Record<string, { drawingNumber: string; drawingTitle: string }> = {
           'A-101.pdf': { drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' },
           'A-102.pdf': { drawingNumber: 'A-102', drawingTitle: 'First Floor Plan' },
@@ -426,7 +426,7 @@ describe('SiteDrawingImportProcessor', () => {
       expect(extractCalls).toHaveLength(4);
       // Every file was read with ITS OWN filename/label -- no file's
       // extraction call could have been given another's content.
-      expect(extractCalls.map((c) => c[6])).toEqual(['A-101.pdf', 'A-102.pdf', 'S-201.pdf', 'M-301.pdf']);
+      expect(extractCalls.map((c) => c[5])).toEqual(['A-101.pdf', 'A-102.pdf', 'S-201.pdf', 'M-301.pdf']);
     });
 
     it('Test 7: one unprocessable PDF among four does not block the other three, and the batch is accurately classified PARTIAL', async () => {
@@ -439,7 +439,7 @@ describe('SiteDrawingImportProcessor', () => {
         ],
         skippedNonPdf: [], rejectedUnsafe: [],
       });
-      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockImplementation(async (_s, _a, _c, _p, _k, _buf, label: string) => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockImplementation(async (_s, _a, _c, _p, _k, label: string) => {
         if (label === 'corrupt.pdf') throw new Error('Invalid PDF structure');
         const byFile: Record<string, { drawingNumber: string; drawingTitle: string }> = {
           'A-101.pdf': { drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' },
@@ -542,7 +542,7 @@ describe('SiteDrawingImportProcessor', () => {
         ],
         skippedNonPdf: [], rejectedUnsafe: [],
       });
-      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockImplementation(async (_s, _a, _c, _p, _k, _buf, label: string) => {
+      jest.spyOn(extractDrawingFieldsModule, 'extractDrawingFields').mockImplementation(async (_s, _a, _c, _p, _k, label: string) => {
         const byFile: Record<string, { drawingNumber: string; drawingTitle: string }> = {
           'A-101.pdf': { drawingNumber: 'A-101', drawingTitle: 'Ground Floor Plan' },
           'S-201.pdf': { drawingNumber: 'S-201', drawingTitle: 'Foundation Plan' },
@@ -574,7 +574,7 @@ describe('SiteDrawingImportProcessor', () => {
       // entries, are what actually proves the .rar branch routed correctly.
       expect(rarExtraction.extractPdfEntriesFromRar).toHaveBeenCalled();
       const extractCalls = (extractDrawingFieldsModule.extractDrawingFields as jest.Mock).mock.calls;
-      expect(extractCalls.map((c) => c[6])).toEqual(['A-101.pdf', 'S-201.pdf']);
+      expect(extractCalls.map((c) => c[5])).toEqual(['A-101.pdf', 'S-201.pdf']);
     });
   });
 });

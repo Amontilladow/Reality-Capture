@@ -65,13 +65,13 @@ describe('RfisService', () => {
   // Numbering + create()
   // ══════════════════════════════════════════════════════════════════════
   describe('create', () => {
-    function makeCreateService(existingCountForDiscipline: number) {
+    function makeCreateService(lastSequenceForDiscipline: number) {
       return makeService((text) => {
         if (text.includes('SELECT code, org_code FROM projects')) {
           return [{ code: 'p162', orgCode: 'csc' }];
         }
-        if (text.includes('SELECT COUNT(*) AS n FROM rfis WHERE project_id')) {
-          return [{ n: String(existingCountForDiscipline) }];
+        if (text.includes('MAX(substring(rfi_number')) {
+          return [{ lastSeq: String(lastSequenceForDiscipline) }];
         }
         if (text.includes('INSERT INTO rfis')) {
           return [{

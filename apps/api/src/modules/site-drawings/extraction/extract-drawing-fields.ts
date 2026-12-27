@@ -194,16 +194,14 @@ export async function extractDrawingFieldsFromUrl(
 // Thin wrapper over extractDrawingFieldsFromUrl() for the two existing
 // callers whose file DOES live in local storage (SiteDrawingsService.
 // extractFields(), SiteDrawingImportProcessor): resolves the storageKey
-// to a read URL itself, same contract as before this split existed.
-// `buffer` is accepted but never used -- kept only so neither existing
-// call site needs to change.
+// to a read URL itself. The file is read by storageKey only; callers pass
+// no file bytes.
 export async function extractDrawingFields(
   storage: StorageService,
   aiClient: AiClientService,
   companyId: string,
   projectId: string,
   storageKey: string,
-  _buffer: Buffer,
   label: string,
 ): Promise<DrawingFieldsExtractionResult> {
   try {

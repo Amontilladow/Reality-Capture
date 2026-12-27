@@ -6,6 +6,8 @@ import type { CreateSubmittalDto } from './dto/create-submittal.dto';
 import type { UpdateSubmittalDto } from './dto/update-submittal.dto';
 import type { SubmittalListQuery } from '@engineeringos/types';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
+import type { TransactionSql } from 'postgres';
+import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
 const REVIEW_OUTCOMES = new Set(['approved', 'approved_as_noted', 'revise_and_resubmit', 'rejected']);
 
@@ -18,19 +20,18 @@ export class SubmittalsService {
     private readonly riskSync: RiskEntitySync,
   ) {}
 
-  private async generateSubmittalNumber(companyId: string, projectId: string): Promise<string> {
-    return this.db.withTenant(companyId, async (sql) => {
-      const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
-      const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
-      const [cnt] = await sql`SELECT COUNT(*) AS n FROM submittals WHERE project_id = ${projectId}`;
-      const seq = String(Number(cnt.n) + 1).padStart(4, '0');
-      return `${prefix}-SUB-${seq}`;
-    });
+  // Runs inside create()'s transaction: the sequence lock is held until the INSERT commits.
+  private async generateSubmittalNumber(sql: TransactionSql, companyId: string, projectId: string): Promise<string> {
+    const [proj] = await sql`SELECT code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+    const prefix = (proj?.code as string ?? 'PRJ').toUpperCase();
+    const seq = String(await nextRecordSequence(sql, { kind: 'submittal', companyId, projectId })).padStart(4, '0');
+    return `${prefix}-SUB-${seq}`;
   }
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateSubmittalDto) {
-    const submittalNumber = await this.generateSubmittalNumber(companyId, projectId);
-    const [submittal] = await this.db.withTenant(companyId, (sql) => sql`
+    const { submittalNumber, submittal } = await this.db.withTenant(companyId, async (sql) => {
+      const submittalNumber = await this.generateSubmittalNumber(sql, companyId, projectId);
+      const [submittal] = await sql`
       INSERT INTO submittals (
         company_id, project_id, submittal_number, title, spec_section, description,
         priority, discipline, revision, assigned_to, due_date, status, created_by
@@ -40,7 +41,9 @@ export class SubmittalsService {
         ${dto.revision ?? null}, ${dto.assignedTo ?? null}, ${dto.dueDate ?? null},
         'submitted', ${userId}
       )
-      RETURNING *`);
+      RETURNING *`;
+      return { submittalNumber, submittal };
+    });
 
     if (dto.assignedTo && dto.assignedTo !== userId) {
       await this.notifications.create(companyId, {

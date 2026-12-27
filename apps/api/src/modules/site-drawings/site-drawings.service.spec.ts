@@ -2,7 +2,7 @@ import { resolveDocumentScope } from './document-scope';
 import type { CompanyRole } from '@engineeringos/types';
 import { NotFoundException, BadRequestException, ForbiddenException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
-import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
+import { SiteDrawingDownloadsService, INTERNAL_SYSTEM_ACCESS } from './site-drawing-downloads.service';
 import { SiteDrawingOfflinePackagesService } from './site-drawing-offline-packages.service';
 import { SiteDrawingOrgMappingsService } from './site-drawing-org-mappings.service';
 import { SiteDrawingDashboardService } from './site-drawing-dashboard.service';
@@ -358,7 +358,7 @@ describe('SiteDrawingsService', () => {
         single([]), // revision lookup finds nothing
       ]);
 
-      await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-x')).rejects.toThrow(NotFoundException);
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-x', 'view', 'technical_manager')).rejects.toThrow(NotFoundException);
     });
 
     it('returns a short-lived (5 min) presigned URL and the revision\'s workflow status, and writes an access-audit row', async () => {
@@ -369,7 +369,7 @@ describe('SiteDrawingsService', () => {
         single([]), // writeAccessAudit's own withTenant call
       ]);
 
-      const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1');
+      const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'technical_manager');
 
       expect(result.expiresInSeconds).toBe(300);
       expect(result.workflowStatus).toBe('APPROVED_FOR_CONSTRUCTION');
@@ -396,7 +396,7 @@ describe('SiteDrawingsService', () => {
         (storage.download as jest.Mock).mockResolvedValue(await realPdf());
         (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
 
-        const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+        const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'technical_manager');
 
         expect(result).toMatchObject({ isSuperseded: true, watermarked: true, expiresInSeconds: 300 });
         expect(storage.download).toHaveBeenCalledWith('orig/key.pdf');
@@ -409,7 +409,7 @@ describe('SiteDrawingsService', () => {
       it('reuses an already generated watermarked copy', async () => {
         const { downloads, storage } = makeService([single([{ id: projectId }]), single([supersededRow]), single([])]);
         (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(1234);
-        await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+        await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'technical_manager');
         expect(storage.download).not.toHaveBeenCalled();
         expect(storage.getReadUrl).toHaveBeenCalledWith(COPY_KEY, 300);
       });
@@ -418,13 +418,13 @@ describe('SiteDrawingsService', () => {
         const { downloads, storage } = makeService([single([{ id: projectId }]), single([supersededRow]), single([{ id: 'drawing-1', drawingNumber: 'A-101' }])]);
         (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
         (storage.download as jest.Mock).mockResolvedValue(Buffer.from('this is not a pdf'));
-        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view')).rejects.toThrow(ServiceUnavailableException);
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'technical_manager')).rejects.toThrow(ServiceUnavailableException);
         expect(storage.getReadUrl).not.toHaveBeenCalled();
       });
 
       it('a CURRENT revision VIEW still gets its original, un-watermarked file', async () => {
         const { downloads, storage } = makeService([single([{ id: projectId }]), single([{ ...supersededRow, isSuperseded: false, workflowStatus: 'APPROVED_FOR_CONSTRUCTION' }]), single([]), single([])]);
-        const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view');
+        const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'view', 'technical_manager');
         expect(result).toMatchObject({ isSuperseded: false, watermarked: false, expiresInSeconds: 300 });
         expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
       });
@@ -465,7 +465,7 @@ describe('SiteDrawingsService', () => {
           (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
           (storage.download as jest.Mock).mockResolvedValue(await realPdf());
           (storage as unknown as { upload: jest.Mock }).upload = jest.fn().mockResolvedValue(undefined);
-          const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+          const result = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_manager');
           expect(result).toMatchObject({ isSuperseded: false, expiresInSeconds: 300 });
           const upload = (storage as unknown as { upload: jest.Mock }).upload;
           expect(upload).toHaveBeenCalledWith(expect.stringMatching(/\/derived\/project-1\/download-revision-1-.*approved.*\.pdf$/), expect.any(Buffer), 'application/pdf');
@@ -476,14 +476,14 @@ describe('SiteDrawingsService', () => {
           (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
           (storage.download as jest.Mock).mockResolvedValue(Buffer.from('%PDF-1.7 truncated garbage'));
           (storage as unknown as { upload: jest.Mock }).upload = jest.fn();
-          await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download')).rejects.toThrow(ServiceUnavailableException);
+          await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_manager')).rejects.toThrow(ServiceUnavailableException);
           expect(storage.getReadUrl).not.toHaveBeenCalled();
         });
         it('a file that is not a PDF at all is handed out as it is', async () => {
           const { downloads, storage } = makeService([single([{ id: projectId }]), single([currentRow]), single([]), single([])]);
           (storage as unknown as { getObjectSize: jest.Mock }).getObjectSize.mockResolvedValue(null);
           (storage.download as jest.Mock).mockResolvedValue(Buffer.from('DWG-binary'));
-          await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download');
+          await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_manager');
           expect(storage.getReadUrl).toHaveBeenCalledWith('orig/key.pdf', 300);
         });
       });
@@ -496,9 +496,42 @@ describe('SiteDrawingsService', () => {
       ]);
 
       await expect(
-        downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download'),
+        downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'technical_manager'),
       ).rejects.toThrow(ForbiddenException);
       expect(storage.getReadUrl).not.toHaveBeenCalled();
+    });
+
+    describe('the caller must be explicit: a missing role never switches into the internal bypass', () => {
+      const unreleased = { id: 'revision-1', drawingId: 'drawing-1', storageKey: 'orig/key.pdf', revisionNumber: '00', contentHash: 'abcdef0123456789ff',
+        workflowStatus: 'APPROVED', isSuperseded: false, documentClassification: 'NONE', documentCategory: 'SITE_DRAWING', m4ReleaseStatus: 'PENDING_REVIEW' };
+
+      it.each(['download', 'view'] as const)('%s with no role is refused (403) before anything is read or signed', async (purpose) => {
+        const { downloads, storage, withTenant } = makeService([]);
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', purpose, undefined as never)).rejects.toThrow(ForbiddenException);
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', purpose, '' as never)).rejects.toThrow(ForbiddenException);
+        expect(withTenant).not.toHaveBeenCalled();
+        expect(storage.getReadUrl).not.toHaveBeenCalled();
+      });
+
+      it('the explicit INTERNAL_SYSTEM_ACCESS caller keeps the server-side bypass of the role checks (share-link source fetch)', async () => {
+        const { downloads } = makeService([single([{ id: projectId }]), single([unreleased]), single([]), single([])]);
+        const out = await downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', INTERNAL_SYSTEM_ACCESS);
+        // A Construction Team user is refused this same download (see the EDAR tests above); the internal fetch still
+        // only ever gets the controlled EDAR copy, never the original.
+        expect(out).toMatchObject({ isSuperseded: false, watermarked: true, edarStamp: 'pending' });
+      });
+
+      it('the internal marker cannot be forged with a string', async () => {
+        const { downloads } = makeService([single([{ id: projectId }]), single([unreleased]), single([])]);
+        await expect(downloads.getAuthorizedDownloadUrl(companyId, projectId, userId, 'revision-1', 'download', 'site-drawing-internal-system-access' as never))
+          .rejects.toThrow(ForbiddenException);
+      });
+
+      it('an offline package with no role is refused before anything is read', async () => {
+        const { offline, withTenant } = makeService([]);
+        await expect(offline.startOfflinePackage(companyId, userId, projectId, 'revision-1', undefined as never)).rejects.toThrow(ForbiddenException);
+        expect(withTenant).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -583,6 +616,14 @@ describe('SiteDrawingsService', () => {
       expect(fields?.drawingNumber).toBe('A-101');
       expect(fields?.revisionNumber).toBe('B');
       expect(fields?.source).toBe('ocr');
+    });
+
+    it('never downloads the whole file: the extractor reads it through a short-lived read URL', async () => {
+      const { svc, storage, extractDrawingStructure } = makeService([single([{ id: projectId }])]);
+      await svc.extractFields(companyId, projectId, 'company-1/documents/project-1/key.pdf');
+      expect(storage.download).not.toHaveBeenCalled();
+      expect(storage.getReadUrl).toHaveBeenCalledWith('company-1/documents/project-1/key.pdf', expect.any(Number));
+      expect(extractDrawingStructure).toHaveBeenCalled();
     });
   });
 

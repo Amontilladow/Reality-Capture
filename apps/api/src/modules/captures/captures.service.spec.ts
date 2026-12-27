@@ -128,7 +128,7 @@ describe('CapturesService.register', () => {
     const withTenant = jest.fn()
       // 1. assertProjectBelongsToCompany's SELECT
       .mockResolvedValueOnce(projectExists ? [{ id: 'project-1' }] : [])
-      // 2. checkStorageLimit's SELECT (only reached if the size check passes)
+      // 2. checkStorageQuota's SELECT (only reached if the size check passes)
       .mockResolvedValueOnce([{
         storageUsedBytes: opts.storageUsedBytes ?? 0,
         maxBytes: opts.maxStorageBytes === undefined ? null : opts.maxStorageBytes,

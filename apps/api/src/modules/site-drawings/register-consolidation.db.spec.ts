@@ -163,8 +163,8 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
       const hist = await svc.listRevisions(companyId, pid, rep.id);
       const rev00 = hist.find((r) => r.revisionNumber === '00')!;
       const rev01 = hist.find((r) => r.revisionNumber === '01')!;
-      await expect(downloads.getAuthorizedDownloadUrl(companyId, pid, userId, rev00.id, 'download')).rejects.toThrow(/superseded/);
-      const ok = await downloads.getAuthorizedDownloadUrl(companyId, pid, userId, rev01.id, 'view');
+      await expect(downloads.getAuthorizedDownloadUrl(companyId, pid, userId, rev00.id, 'download', 'technical_manager')).rejects.toThrow(/superseded/);
+      const ok = await downloads.getAuthorizedDownloadUrl(companyId, pid, userId, rev01.id, 'view', 'technical_manager');
       expect(ok.isSuperseded).toBe(false);
       expect(ok.watermarked).toBe(false);
     });
