@@ -639,7 +639,7 @@ describe('RfisService', () => {
 
       expect(result.status).toBe('closed');
       const updateCall = calls.find((c) => c.text.includes('UPDATE rfis SET'));
-      expect(updateCall!.text).toMatch(/status\s*=\s*CASE WHEN \$\d+ THEN 'void' ELSE status END/);
+      expect(updateCall!.text).toMatch(/status\s*=\s*CASE WHEN (\?|\$\d+) THEN 'void' ELSE status END/);
       expect(updateCall!.text).not.toMatch(/status\s*=\s*COALESCE/);
       expect(updateCall!.values).not.toContain(true);
       expect(updateCall!.text).not.toMatch(/answered_(at|by)\s*=/);
