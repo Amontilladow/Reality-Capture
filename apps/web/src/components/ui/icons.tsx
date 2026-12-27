@@ -1,7 +1,8 @@
 /**
  * Shared stroke icons used across pages. Each icon takes a `className` for
  * sizing and colour, and an optional `strokeWidth` where callers need a
- * lighter or heavier line. Icons used by a single screen stay local to it.
+ * lighter or heavier line. Icons used by a single screen stay local to it
+ * (the sidebar's set is in components/layout/nav-icons.tsx, on StrokeIcon).
  */
 import type { ReactNode } from 'react';
 
@@ -10,13 +11,18 @@ export interface IconProps {
   strokeWidth?: number | string;
 }
 
-function StrokeIcon({
+/** The base every stroke icon is drawn on. `round` gives every line round caps and joins. */
+export function StrokeIcon({
   className = 'w-4 h-4',
   strokeWidth = 2,
+  round = false,
   children,
-}: IconProps & { children: ReactNode }) {
+}: IconProps & { round?: boolean; children: ReactNode }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={strokeWidth}>
+    <svg
+      aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+      strokeLinecap={round ? 'round' : undefined} strokeLinejoin={round ? 'round' : undefined}
+    >
       {children}
     </svg>
   );

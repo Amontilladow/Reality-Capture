@@ -1,4 +1,5 @@
-import { http, API_BASE } from '../api/client';
+import axios from 'axios';
+import { apiGet, http } from '../api/client';
 import {
   MANIFEST_INDEX, PART_RECORDS, RECORD_BYTES, TAG_BYTES, type ShareKeys,
   type Bytes, decryptRecord, encryptRecord, encryptedSize, partCount,
@@ -105,10 +106,14 @@ export type StoredLookup =
 
 /** Public lookup by link id: no login needed. */
 export async function lookupStored(id: string): Promise<StoredLookup> {
-  const r = await fetch(`${API_BASE}/share/stored/${id}`);
-  if (r.status === 404) return { status: 'missing' };
-  if (!r.ok) throw new Error(`Could not check for stored files (${r.status}).`);
-  return (await r.json()).data as StoredLookup;
+  try {
+    return await apiGet<StoredLookup>(`/share/stored/${id}`);
+  } catch (err) {
+    const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+    if (status === 404) return { status: 'missing' };
+    if (status) throw new Error(`Could not check for stored files (${status}).`);
+    throw err;
+  }
 }
 
 export async function readStoredManifest(keys: ShareKeys, url: string): Promise<ManifestEntry[]> {

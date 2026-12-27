@@ -11,8 +11,9 @@ import { listProjects } from '../../lib/api/projects.api';
 import { listUsers } from '../../lib/api/users.api';
 import { listProjectContractors } from '../../lib/api/project-contractors.api';
 import { COMPANY_ROLE_LABELS } from '../../lib/constants/issue-constants';
+import { useMailIntakeStatus } from '../../lib/hooks/use-mail-intake-status';
 import {
-  addIntakeAddress, connectOpenInbox, disconnectOpenInbox, dismissIntakeFile, getIntakeConnection, getMailIntakeStatus, listIntakeAddresses, listIntakeItems,
+  addIntakeAddress, connectOpenInbox, disconnectOpenInbox, dismissIntakeFile, getIntakeConnection, listIntakeAddresses, listIntakeItems,
   registerIntakeFile, removeIntakeAddress, setIntakeAddressActive, syncMailIntake,
   type IntakeAddress, type IntakeItem, type IntakeStatus, type IntakeTarget, type NewIntakeAddress,
 } from '../../lib/api/mail-intake.api';
@@ -50,7 +51,7 @@ const EMPTY_ADDRESS: NewIntakeAddress = { projectId: '', address: '', target: 'r
 // API reports OpenInbox as enabled). Phone first: every section is one column under 1024 px.
 export default function MailIntakePage() {
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ['mail-intake-status'], queryFn: getMailIntakeStatus, retry: false, staleTime: 5 * 60_000 });
+  const status = useMailIntakeStatus();
   const enabled = status.data?.enabled === true;
   const connection = useQuery({ queryKey: ['mail-intake-connection'], queryFn: getIntakeConnection, enabled });
   const addresses = useQuery({ queryKey: ['mail-intake-addresses'], queryFn: listIntakeAddresses, enabled });

@@ -42,6 +42,7 @@ import { EngineeringReviewDashboard } from '../../components/site-drawings/edar/
 import { SubmitForReviewModal } from '../../components/site-drawings/edar/SubmitForReviewModal';
 import { M4ReleaseBadge, SlaCell } from '../../components/site-drawings/edar/edarDisplay';
 import { projectKeys } from '../../lib/query-keys';
+import { usePage } from '../../lib/hooks/use-page';
 
 const PER_PAGE = 25;
 const EMPTY_FILTERS: Omit<SiteDrawingFilters, 'page' | 'perPage' | 'documentCategory' | 'disciplineTab'> = {
@@ -62,6 +63,8 @@ function readDiscipline(v: string | null): DisciplineTab | null {
 // the register once (user test 19 Dec 2026).
 type HubView = 'packages' | 'flat';
 const VIEW_KEY = 'm4os.siteDrawingHub.view.v2';
+// The hub's dialogs: only one is open at a time.
+type HubPanel = 'register' | 'import' | 'orgMappings' | 'activity';
 function readView(): HubView {
   try { return localStorage.getItem(VIEW_KEY) === 'packages' ? 'packages' : 'flat'; } catch { return 'flat'; }
 }
@@ -71,7 +74,6 @@ export default function SiteDrawingHubPage() {
   const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [page, setPage] = useState(1);
   // ?new=1 (the Overview's quick actions) opens the form straight away.
   const [newParams, setSearchParams] = useSearchParams();
   const category = readCategory(newParams.get('category'));
@@ -82,11 +84,12 @@ export default function SiteDrawingHubPage() {
   const isDrawings = category === 'SITE_DRAWING';
   const rule = DOCUMENT_CATEGORY_RULES[category];
   const noun = isDrawings ? { one: 'drawing', many: 'drawings', Many: 'Drawings' } : { one: 'document', many: 'documents', Many: 'Documents' };
-  const [registerOpen, setRegisterOpen] = useState(newParams.get('new') === '1');
-  const [importOpen, setImportOpen] = useState(false);
-  const [orgMappingsOpen, setOrgMappingsOpen] = useState(false);
-  const [activityOpen, setActivityOpen] = useState(false);
-  const [activityInitialTab, setActivityInitialTab] = useState<'batches' | 'review'>('batches');
+  // Back to page 1 whenever the filters, category, discipline or party change (reset during render, so the stale page
+  // is never fetched).
+  const [page, setPage] = usePage([filters, category, rawDiscipline, party]);
+  const [panel, setPanel] = useState<HubPanel | null>(newParams.get('new') === '1' ? 'register' : null);
+  // Closing a dialog leaves any dialog opened in the same step (Import then Import activity) open.
+  const closePanel = (which: HubPanel) => setPanel((p) => (p === which ? null : p));
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(newParams.get('drawing'));
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState('');
@@ -115,7 +118,6 @@ export default function SiteDrawingHubPage() {
     const t = setTimeout(() => setFilters((f) => ({ ...f, search: searchInput })), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [filters, category, rawDiscipline, party]);
   function changeParty(p: ContractorPartyType | null) {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -383,19 +385,19 @@ export default function SiteDrawingHubPage() {
                   ...(view === 'flat' && drawings.length > 0 ? [{ label: mobileSelecting ? 'Stop selecting' : `Select ${noun.many}`, onSelect: () => { setMobileSelecting(!mobileSelecting); setSelectedIds(new Set()); } }] : []),
                   // On the drawing register the red button imports a package; registering a single drawing sits here.
                   // On the other categories the red button uploads one document; a ZIP package imports from here.
-                  ...(isDrawings ? [{ label: 'Register a drawing', onSelect: () => setRegisterOpen(true) }] : [{ label: 'Import package', onSelect: () => setImportOpen(true) }]),
-                  { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => { setActivityInitialTab('batches'); setActivityOpen(true); } },
+                  ...(isDrawings ? [{ label: 'Register a drawing', onSelect: () => setPanel('register') }] : [{ label: 'Import package', onSelect: () => setPanel('import') }]),
+                  { label: `Import activity${(reviewQueueQuery.data?.length ?? 0) > 0 ? ` (${reviewQueueQuery.data!.length} to review)` : ''}`, onSelect: () => setPanel('activity') },
                   // Number-pattern organizations belong to the drawing register.
                   ...(isDrawings ? [
-                    { label: 'Organizations', onSelect: () => setOrgMappingsOpen(true) },
+                    { label: 'Organizations', onSelect: () => setPanel('orgMappings') },
                   ] : []),
                   { label: exportBusy ? 'Exporting…' : 'Export to Excel', onSelect: () => { void handleExport(); }, disabled: exportBusy },
                 ],
               }]}
             />
             {isDrawings
-              ? <button onClick={() => setImportOpen(true)} className="btn-primary">Import package</button>
-              : <button onClick={() => setRegisterOpen(true)} className="btn-primary">Upload document</button>}
+              ? <button onClick={() => setPanel('import')} className="btn-primary">Import package</button>
+              : <button onClick={() => setPanel('register')} className="btn-primary">Upload document</button>}
           </div>
         }
       />
@@ -644,8 +646,8 @@ export default function SiteDrawingHubPage() {
               <div className="flex items-center justify-between text-xs text-ink-500 px-2">
                 <span>Page {page} of {totalPages} · {total} {total === 1 ? noun.one : noun.many}</span>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
-                  <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
+                  <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
+                  <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
                 </div>
               </div>
             )}
@@ -655,21 +657,21 @@ export default function SiteDrawingHubPage() {
         )}
       </div>
 
-      {registerOpen && <RegisterSiteDrawingModal open onClose={() => setRegisterOpen(false)} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
-      {importOpen && (
+      {panel === 'register' && <RegisterSiteDrawingModal open onClose={() => closePanel('register')} projectId={projectId} documentCategory={category} disciplineTab={disciplineTab} party={party ?? 'main_contractor'} />}
+      {panel === 'import' && (
         <ImportDrawingsModal
           open
-          onClose={() => setImportOpen(false)}
+          onClose={() => closePanel('import')}
           projectId={projectId}
           documentCategory={category}
           disciplineTab={disciplineTab}
-          onCreated={() => { setActivityInitialTab('batches'); setActivityOpen(true); }}
+          onCreated={() => setPanel('activity')}
         />
       )}
-      {activityOpen && (
-        <ImportActivityModal open onClose={() => setActivityOpen(false)} projectId={projectId} initialTab={activityInitialTab} />
+      {panel === 'activity' && (
+        <ImportActivityModal open onClose={() => closePanel('activity')} projectId={projectId} initialTab="batches" />
       )}
-      {orgMappingsOpen && <OrgMappingsModal open onClose={() => setOrgMappingsOpen(false)} projectId={projectId} />}
+      {panel === 'orgMappings' && <OrgMappingsModal open onClose={() => closePanel('orgMappings')} projectId={projectId} />}
       {submitIds && (
         <SubmitForReviewModal
           open onClose={() => setSubmitIds(null)} projectId={projectId}

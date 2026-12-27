@@ -96,3 +96,14 @@ export const siteDrawingKeys = {
   numberExists: (projectId: Id, ...rest: unknown[]) => ['site-drawing-number-exists', projectId, ...rest] as const,
   bulkPreview: (projectId: Id, ...rest: unknown[]) => ['site-drawing-bulk-preview', projectId, ...rest] as const,
 };
+
+// The caller's Platform Owner status (navigation hints, the plan card, Reality Capture). One entry for the whole
+// app: lib/hooks/use-platform-owner.ts reads it.
+export const platformOwnerKeys = {
+  status: () => ['platform-owner'] as const,
+};
+
+// Whether OpenInbox email intake is switched on (the API answers 404 while it is off).
+export const mailIntakeKeys = {
+  status: () => ['mail-intake-status'] as const,
+};

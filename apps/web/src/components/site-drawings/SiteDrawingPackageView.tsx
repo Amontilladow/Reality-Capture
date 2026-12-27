@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { usePage } from '../../lib/hooks/use-page';
 import { siteDrawingKeys } from '../../lib/query-keys';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { canDownloadDrawingPdfByRole, emptyPackageReason, type SiteDrawingPackageSummary, type SiteDrawingWorkflowStatus } from '@engineeringos/types';
@@ -49,7 +50,8 @@ export function SiteDrawingPackageView({
 }: { projectId: string; disciplines: string[]; onOpenDrawing: (drawingId: string) => void }) {
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState<PackageFilters>({});
-  const [page, setPage] = useState(1);
+  // Back to page 1 when the filters change (during render, so the stale page is never fetched).
+  const [page, setPage] = usePage([filters]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<SiteDrawingPackageSummary | null>(null);
   // Selection for the bulk status change: drawings picked one by one, and whole packages (all their drawings,
@@ -72,7 +74,6 @@ export function SiteDrawingPackageView({
     const t = setTimeout(() => setFilters((f) => ((f.search ?? '') === searchInput ? f : { ...f, search: searchInput })), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [filters]);
 
   const list = useQuery({
     queryKey: siteDrawingKeys.packages(projectId, filters, page),
@@ -179,8 +180,8 @@ export function SiteDrawingPackageView({
             <div className="flex items-center justify-between text-xs text-ink-500 px-2">
               <span>Page {page} of {totalPages} · {total} package{total === 1 ? '' : 's'}</span>
               <div className="flex items-center gap-2">
-                <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
-                <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
+                <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
+                <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
               </div>
             </div>
           )}
@@ -275,8 +276,7 @@ function PackageDrawings({
   projectId: string; pkgKey: string; filters: PackageFilters; onOpenDrawing: (id: string) => void;
   packageSelected: boolean; selectedDrawings: Set<string>; onToggleDrawing: (id: string) => void;
 }) {
-  const [page, setPage] = useState(1);
-  useEffect(() => { setPage(1); }, [filters]);
+  const [page, setPage] = usePage([filters]);
   const q = useQuery({
     queryKey: siteDrawingKeys.packageDrawings(projectId, pkgKey, filters, page),
     queryFn: () => listPackageDrawings(projectId, pkgKey, filters, page, DRAWINGS_PER_PAGE),
@@ -313,8 +313,8 @@ function PackageDrawings({
         <div className="flex items-center justify-between text-xs text-ink-500 px-4 py-2 border-t border-base-700/60">
           <span>Page {page} of {pages} · {q.data?.total} drawings</span>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
-            <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page === pages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
+            <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
+            <button onClick={() => setPage(Math.min(pages, page + 1))} disabled={page === pages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
           </div>
         </div>
       )}

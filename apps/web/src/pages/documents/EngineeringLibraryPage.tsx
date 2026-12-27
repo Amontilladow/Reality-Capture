@@ -8,7 +8,7 @@ import { NamePrompt } from '../../components/ui/NamePrompt';
 import { usePage } from '../../lib/hooks/use-page';
 import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
-import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
+import { usePlatformOwnerStatus } from '../../lib/hooks/use-platform-owner';
 import { formatBytes } from '../../lib/format';
 import { RegisterList, RegisterRow, registerDate } from '../../components/ui/Register';
 import { Menu } from '../../components/ui/Menu';
@@ -48,7 +48,7 @@ export default function EngineeringLibraryPage() {
     onDownload: () => act.mutate(() => downloadLibraryDocument(d.id)),
   });
 
-  const owner = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000 });
+  const owner = usePlatformOwnerStatus();
   const isOwner = owner.data?.isOwner === true;
   const categories = useQuery({ queryKey: ['library', 'categories'], queryFn: listLibraryCategories });
   const usage = useQuery({ queryKey: ['library', 'usage'], queryFn: getLibraryUsage });

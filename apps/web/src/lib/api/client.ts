@@ -90,11 +90,6 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-// Re-establishes a session on app load from the httpOnly refresh cookie,
-// since the access token itself is kept in memory only and doesn't survive
-// a page reload. Call once at startup; safe to call when there's no cookie
-// at all (a logged-out visitor): it just resolves with null and
-// ProtectedRoute sends them to /login as before.
 // Re-reads the signed-in person from the server and updates the saved copy when their role, name or approval
 // state changed (an admin may have changed their position since they signed in). Failures are ignored: the saved
 // copy stays until the next attempt. Returns true when the saved copy changed.
@@ -120,6 +115,11 @@ export async function refreshCurrentUser(): Promise<boolean> {
   }
 }
 
+// Re-establishes a session on app load from the httpOnly refresh cookie,
+// since the access token itself is kept in memory only and doesn't survive
+// a page reload. Call once at startup; safe to call when there's no cookie
+// at all (a logged-out visitor): the refresh just resolves with null and
+// ProtectedRoute sends them to /login as before.
 export async function bootstrapSession(): Promise<void> {
   const token = await refreshAccessToken();
   // The stored user is a copy saved at sign-in. If it still says pending, ask the server and wait: an admin may have
