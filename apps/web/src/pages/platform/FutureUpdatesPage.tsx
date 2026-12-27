@@ -14,7 +14,9 @@ import { isOnNow, sinceLine } from '../../lib/future-updates';
 
 // About the Developer (owner's spec, 27 Dec 2026) is reviewed here before it has a public address.
 const OwnerProfileEditor = lazy(() => import('./OwnerProfileEditor'));
-type View = 'list' | 'about';
+// The personal website at moe.m4os.com (owner's spec, 27 Dec 2026) is previewed here before it has a public address.
+const PersonalSitePreview = lazy(() => import('./PersonalSitePreview'));
+type View = 'list' | 'about' | 'personal';
 
 // Future updates (owner's name for it, 26 Dec 2026): every feature that is built or scoped but switched off, with
 // why it is off and exactly what turning it on takes, so nothing is forgotten. Read-only on purpose: every item
@@ -69,7 +71,8 @@ function UpdateCard({ f }: { f: FutureUpdate }) {
 
 export default function FutureUpdatesPage() {
   const [params, setParams] = useSearchParams();
-  const view: View = params.get('tab') === 'about' ? 'about' : 'list';
+  const tab = params.get('tab');
+  const view: View = tab === 'about' ? 'about' : tab === 'personal' ? 'personal' : 'list';
   const list = useQuery({ queryKey: ['platform-future-updates'], queryFn: listFutureUpdates, retry: false });
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -88,12 +91,21 @@ export default function FutureUpdatesPage() {
     <div>
       <PageHeader title="Future updates" subtitle="Features that are built or planned but switched off, why each one is off and what turning it on takes. Only you can see this page." />
       <div className="px-4 sm:px-6 py-6 space-y-6 max-w-5xl">
-        {(list.isSuccess || view === 'about') && (
+        {(list.isSuccess || view !== 'list') && (
           <Tabs
-            items={[{ key: 'list', label: 'Switched-off features' }, { key: 'about', label: 'About the Developer' }]}
+            items={[
+              { key: 'list', label: 'Switched-off features' },
+              { key: 'about', label: 'About the Developer' },
+              { key: 'personal', label: 'Personal website' },
+            ]}
             active={view}
-            onChange={(k) => setParams(k === 'about' ? { tab: 'about' } : {}, { replace: true })}
+            onChange={(k) => setParams(k === 'list' ? {} : { tab: k }, { replace: true })}
           />
+        )}
+        {view === 'personal' && (
+          <Suspense fallback={<p className="text-sm text-ink-500">Loading…</p>}>
+            <PersonalSitePreview />
+          </Suspense>
         )}
         {view === 'about' && (
           <Suspense fallback={<p className="text-sm text-ink-500">Loading…</p>}>

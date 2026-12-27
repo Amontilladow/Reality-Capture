@@ -17,5 +17,5 @@
     // deleted.
     "outDir": "./.tsbuild-node"
   },
-  "include": ["vite.config.ts"]
+  "include": ["vite.config.ts", "vite.personal.config.ts"]
 }

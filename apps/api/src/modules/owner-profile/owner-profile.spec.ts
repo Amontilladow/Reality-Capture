@@ -102,7 +102,7 @@ describe('Owner profile: public route', () => {
     expect(view.headline).toBe('Published headline');
     expect(Object.keys(view).sort()).toEqual([
       'achievements', 'contactEmail', 'contactLinkLabel', 'contactLinkUrl', 'displayName', 'experience', 'expertise', 'hasCv', 'hasPhoto',
-      'headline', 'introduction', 'linkedinUrl', 'position', 'productMotivation', 'productUrl', 'productVision', 'profile', 'publishedAt',
+      'headline', 'introduction', 'linkedinUrl', 'personalSite', 'position', 'productMotivation', 'productUrl', 'productVision', 'profile', 'publishedAt',
     ]);
   });
 

@@ -513,6 +513,26 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     cost: null,
     webFlag: 'VITE_OWNER_ENTRY_HOST',
   },
+  {
+    id: 'personal-website',
+    name: 'Personal website moe.m4os.com',
+    summary: 'Your public professional profile and CV site (Home, Experience, Expertise, M4OS, Portfolio, Contact), previewed on the Personal website tab of this page. Separate from www.m4os.com/about.',
+    area: 'Platform',
+    status: 'held',
+    since: '2026-12-27',
+    why: 'Built for your review (owner spec, 27 Dec 2026). It shares the About the Developer draft, so it waits for migration 141, your missing details and your approval; no DNS record or hosting exists for moe.m4os.com yet.',
+    needs: ['decision', 'migration', 'outside_setup', 'server_setting'],
+    steps: [
+      'Review the preview on the Personal website tab and fill the missing details listed in docs/personal-website.md.',
+      'Decide that moe.m4os.com serves this site (and leave VITE_OWNER_ENTRY_HOST unset), and tick which portfolio items you are authorised to publish.',
+      'Release migration 141 in a reviewed change, then load your starting draft file on the Personal website tab, save it, edit it and press Publish.',
+      'Create the free Render static site engineeringos-personal from docs/personal-website.md (build: pnpm --filter web build:personal).',
+      'Add moe.m4os.com as its custom domain, then the CNAME record Render shows in Cloudflare (DNS only until the certificate is issued).',
+      'Add https://moe.m4os.com to ALLOWED_ORIGINS and set OWNER_PROFILE_PUBLIC to true on the API service in Render.',
+    ],
+    cost: 'None expected: Render static sites and Cloudflare DNS on the free plan cost nothing at this traffic.',
+    migrations: [141],
+  },
 ];
 
 /** The owner's view: every entry with its live state as a boolean only. */
