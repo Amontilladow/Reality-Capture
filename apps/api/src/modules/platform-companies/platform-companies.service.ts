@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { EmailService } from '../email/email.service';
@@ -21,7 +21,7 @@ export class PlatformCompaniesService {
   constructor(
     private readonly db: DatabaseService,
     private readonly auth: AuthService,
-    @Optional() private readonly email?: EmailService,
+    private readonly email: EmailService,
   ) {}
 
   async list() {
@@ -74,13 +74,11 @@ export class PlatformCompaniesService {
     });
 
     let sent = false;
-    if (this.email) {
-      try {
-        const receipt = await this.email.sendInvitationEmail(email, this.auth.buildInvitationLink(token));
-        sent = receipt.accepted.length > 0;
-      } catch (err) {
-        this.logger.error(`Failed to send the super admin invitation for company ${created.id as string}: ${errorMessage(err)}`);
-      }
+    try {
+      const receipt = await this.email.sendInvitationEmail(email, this.auth.buildInvitationLink(token));
+      sent = receipt.accepted.length > 0;
+    } catch (err) {
+      this.logger.error(`Failed to send the super admin invitation for company ${created.id as string}: ${errorMessage(err)}`);
     }
     this.logger.log(`Company ${created.id as string} created by the platform owner (invitation emailed: ${sent})`);
     return {
@@ -120,10 +118,8 @@ export class PlatformCompaniesService {
     `);
     if (!row) throw new NotFoundException('There is no waiting super admin invitation for this company.');
     let sent = false;
-    if (this.email) {
-      try { sent = (await this.email.sendInvitationEmail(row.email as string, this.auth.buildInvitationLink(token))).accepted.length > 0; }
-      catch (err) { this.logger.error(`Failed to re-send the super admin invitation: ${errorMessage(err)}`); }
-    }
+    try { sent = (await this.email.sendInvitationEmail(row.email as string, this.auth.buildInvitationLink(token))).accepted.length > 0; }
+    catch (err) { this.logger.error(`Failed to re-send the super admin invitation: ${errorMessage(err)}`); }
     return { superAdminEmail: row.email as string, invitationSent: sent, ...(sent ? {} : { invitationLink: this.auth.buildInvitationLink(token) }) };
   }
 }

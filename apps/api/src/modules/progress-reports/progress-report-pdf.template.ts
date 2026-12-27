@@ -29,7 +29,7 @@ export interface ProgressReportPdfLevelRow {
   elementTotal: number;
   elementComplete: number;
   elementCompletionPct: number | null;
-  zoneStatus?: string;
+  zoneStatus?: string | null;
 }
 
 export interface ProgressReportPdfData {

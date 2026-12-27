@@ -28,7 +28,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ListQuery } from '../../common/decorators/list-query.decorator';
 import { RequireCategoryAction } from '../../common/decorators/require-category-action.decorator';
-import type { AuthenticatedUser, PaginationQuery } from '@engineeringos/types';
+import type { AuthenticatedUser, IssueListQuery, PaginationQuery } from '@engineeringos/types';
 
 @ApiTags('issues')
 @ApiBearerAuth()
@@ -64,10 +64,7 @@ export class IssuesController {
   async findAll(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
-    @ListQuery('overdue', 'myIssues', 'openOnly') query: PaginationQuery & {
-      status?: string; priority?: string; buildingId?: string; levelId?: string;
-      overdue?: boolean; myIssues?: boolean; openOnly?: boolean;
-    },
+    @ListQuery('overdue', 'myIssues', 'openOnly') query: IssueListQuery,
   ) {
     const result = await this.svc.findAll(u.companyId, pid, query, u.id);
     return paginatedResponse(result);

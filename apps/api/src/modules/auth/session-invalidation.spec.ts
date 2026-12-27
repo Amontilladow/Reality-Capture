@@ -14,6 +14,7 @@ import { UsersService } from '../users/users.service';
 import { ProjectsService } from '../projects/projects.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import type { DatabaseService } from '../../database/database.service';
+import { emailNotAccepted } from '../../test-utils/email-stub';
 
 const cfg = (extra: Record<string, unknown> = {}) => ({
   get: jest.fn((k: string) => ({ 'jwt.accessExpiresIn': '15m', 'redis.host': 'h', 'redis.port': 6379, 'app.projectAccessMode': 'enforce', ...extra })[k]),
@@ -133,7 +134,7 @@ describe('triggers', () => {
   it('UsersService.update: a role change invalidates the target user; no change request does not', async () => {
     const invalidateUserSessions = jest.fn();
     const withTenant = jest.fn().mockResolvedValue([{ id: 't', companyRole: 'company_admin', isActive: true, preferences: {} }]);
-    const svc = new UsersService({ withTenant } as never, {} as never, {} as never, { denyFutureAccess: jest.fn() } as never, { invalidateUserSessions } as never);
+    const svc = new UsersService({ withTenant } as never, {} as never, {} as never, { denyFutureAccess: jest.fn() } as never, { invalidateUserSessions } as never, emailNotAccepted());
     await svc.update('c1', 'admin', 'super_admin', 't', { companyRole: 'project_manager' } as never);
     expect(invalidateUserSessions).toHaveBeenCalledWith('t', 'role_changed');
     invalidateUserSessions.mockClear();
@@ -144,14 +145,14 @@ describe('triggers', () => {
   it('UsersService.update with isActive:false revokes refresh tokens, sets the deny-list and invalidates; deactivate() also invalidates', async () => {
     const invalidateUserSessions = jest.fn(); const denyFutureAccess = jest.fn();
     const withTenant = jest.fn().mockResolvedValue([{ id: 't', companyRole: 'civil_engineer', isActive: true, preferences: {}, count: 1 }]);
-    const svc = new UsersService({ withTenant } as never, {} as never, {} as never, { denyFutureAccess } as never, { invalidateUserSessions } as never);
+    const svc = new UsersService({ withTenant } as never, {} as never, {} as never, { denyFutureAccess } as never, { invalidateUserSessions } as never, emailNotAccepted());
     await svc.update('c1', 'admin', 'super_admin', 't', { isActive: false } as never);
     expect(denyFutureAccess).toHaveBeenCalledWith('t');
     expect(invalidateUserSessions).toHaveBeenCalledWith('t', 'deactivated');
     expect(withTenant.mock.calls.length).toBeGreaterThanOrEqual(3); // lookup, update, refresh-token revoke
     invalidateUserSessions.mockClear(); denyFutureAccess.mockClear();
     const w2 = jest.fn().mockResolvedValue({ count: 1 });
-    const svc2 = new UsersService({ withTenant: w2 } as never, {} as never, {} as never, { denyFutureAccess } as never, { invalidateUserSessions } as never);
+    const svc2 = new UsersService({ withTenant: w2 } as never, {} as never, {} as never, { denyFutureAccess } as never, { invalidateUserSessions } as never, emailNotAccepted());
     await svc2.deactivate('c1', 't');
     expect(invalidateUserSessions).toHaveBeenCalledWith('t', 'deactivated');
   });
@@ -159,7 +160,7 @@ describe('triggers', () => {
   it('ProjectsService removeMember and revokePermission tell the chat layer to drop the user from the project room', async () => {
     const projectAccessRevoked = jest.fn();
     const withTenant = jest.fn().mockResolvedValue({ count: 1 });
-    const svc = new ProjectsService({ withTenant } as never, {} as never, {} as never, undefined, { projectAccessRevoked } as never);
+    const svc = new ProjectsService({ withTenant } as never, {} as never, {} as never, {} as never, { projectAccessRevoked } as never);
     await svc.removeMember('c1', 'p1', 'u1');
     await svc.revokePermission('c1', 'p1', 'u1', 'manage_issues' as never);
     expect(projectAccessRevoked).toHaveBeenNthCalledWith(1, 'u1', 'p1');
@@ -168,6 +169,7 @@ describe('triggers', () => {
 });
 
 describe('ChatGateway session invalidation', () => {
+  const membersOnlyAccess = { hasAllProjectsAccess: () => false } as unknown as ProjectAccessService;
   function make(stale: boolean) {
     const payload = { sub: 'u1', companyId: 'c1', companyRole: 'civil_engineer', email: 'e', exp: nowSec() + 600, iat: nowSec() - 60 };
     const listeners: { user?: (id: string) => void; project?: (u: string, p: string) => void } = {};
@@ -177,7 +179,7 @@ describe('ChatGateway session invalidation', () => {
       onProjectAccessRevoked: (cb: (u: string, p: string) => void) => { listeners.project = cb; },
     };
     const db = { withSystemBypass: jest.fn().mockResolvedValue([{ id: 'c1' }]), withTenant: jest.fn().mockResolvedValue([]) };
-    const gw = new ChatGateway({ verifyAsync: jest.fn().mockResolvedValue(payload) } as never, {} as never, db as never, { isDenied: jest.fn().mockResolvedValue(false) } as never, invalidation as never);
+    const gw = new ChatGateway({ verifyAsync: jest.fn().mockResolvedValue(payload) } as never, {} as never, db as never, { isDenied: jest.fn().mockResolvedValue(false) } as never, invalidation as never, membersOnlyAccess);
     const inRoom = { disconnectSockets: jest.fn(), socketsLeave: jest.fn() };
     gw.server = { in: jest.fn().mockReturnValue(inRoom) } as never;
     gw.onModuleInit();

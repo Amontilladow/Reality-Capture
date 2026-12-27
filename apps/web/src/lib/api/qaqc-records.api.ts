@@ -1,7 +1,7 @@
 import type { RfiDiscipline, RfiDocumentType } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './client';
 
-import type { QaqcRecordType, QaqcPriority, QaqcStatus, QaqcAttachmentKind, QaqcRecord } from '@engineeringos/types';
+import type { QaqcRecordType, QaqcPriority, QaqcStatus, QaqcAttachmentKind, QaqcRecord, QaqcListQuery } from '@engineeringos/types';
 import { presignedUpload } from './storage-upload';
 export type { QaqcRecordType };
 export type { QaqcPriority, QaqcStatus, QaqcAttachmentKind, QaqcRecord };
@@ -25,15 +25,8 @@ export interface QaqcSummary {
   overdue: number;
 }
 
-export interface QaqcFilters {
-  recordType?: QaqcRecordType;
-  status?: string;
-  priority?: string;
-  discipline?: string;
-  assignedTo?: string;
-  page?: number;
-  perPage?: number;
-}
+/** The query GET /projects/:projectId/qaqc reads; defined once in @engineeringos/types. */
+export type QaqcFilters = QaqcListQuery;
 
 export function listQaqcRecords(projectId: string, filters?: QaqcFilters) {
   return apiGetWithMeta<QaqcRecord[]>(`/projects/${projectId}/qaqc`, { params: filters });

@@ -42,6 +42,39 @@ const UNFINISHED_GRACE_MS = 2 * 60 * 1000;
 const PROCESSING_SILENCE_MS = 60 * 60 * 1000;
 const QUEUE_LOOKUP_TIMEOUT_MS = 2000;
 
+/**
+ * A bim_models row (`SELECT m.*`) with its uploader's name and element count.
+ * Only the columns this service reads are named; the rest pass through.
+ */
+type BimModelRow = Record<string, unknown> & {
+  id: string;
+  status: string;
+  jobId: string | null;
+  updatedAt: Date;
+  processingError: string | null;
+  /** JSONB, NOT NULL DEFAULT '[]'. */
+  warnings: string[];
+};
+
+/** One level of the per-level progress rollup (GET .../bim/progress/levels). */
+export interface LevelProgressRow {
+  levelId: string;
+  levelName: string;
+  levelOrder: number;
+  buildingId: string;
+  buildingName: string;
+  elementTotal: number;
+  elementComplete: number;
+  elementInProgress: number;
+  elementDefective: number;
+  elementNotStarted: number;
+  /** NUMERIC (ROUND(..., 1)), which postgres.js returns as text; null when the level has no elements. */
+  elementCompletionPct: string | null;
+  zoneStatus: string | null;
+  zoneCompletionPct: number | null;
+  zoneUpdatedAt: Date | null;
+}
+
 interface UnfinishedModel {
   id?: unknown;
   status?: unknown;
@@ -62,8 +95,8 @@ export class BimService {
   ) {}
 
   // ── BIM Models ────────────────────────────────────────────────────────────
-  async getModels(companyId: string, projectId: string) {
-    const models = await this.db.withTenant(companyId, sql => sql`
+  async getModels(companyId: string, projectId: string): Promise<ReturnType<typeof presentModel<BimModelRow>>[]> {
+    const models = await this.db.withTenant(companyId, sql => sql<BimModelRow[]>`
       SELECT m.*, u.first_name || ' ' || u.last_name AS uploaded_by_name,
         COUNT(e.id) AS element_count
       FROM bim_models m
@@ -745,11 +778,11 @@ export class BimService {
   // separate building-level query needed). zone_progress is LEFT JOINed in
   // so a level with no elements yet (or an explicitly-set zone status with
   // no elements at all) still shows up.
-  async getLevelProgressSummary(companyId: string, projectId: string, filters?: { buildingId?: string; levelId?: string }) {
+  async getLevelProgressSummary(companyId: string, projectId: string, filters?: { buildingId?: string; levelId?: string }): Promise<LevelProgressRow[]> {
     return this.db.withTenant(companyId, sql => {
       const buildingFilter = filters?.buildingId ? sql`AND b.id = ${filters.buildingId}` : sql``;
       const levelFilter = filters?.levelId ? sql`AND lvl.id = ${filters.levelId}` : sql``;
-      return sql`
+      return sql<LevelProgressRow[]>`
         SELECT
           lvl.id AS level_id, lvl.name AS level_name, lvl.level_order,
           b.id AS building_id, b.name AS building_name,

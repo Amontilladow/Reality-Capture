@@ -5,6 +5,7 @@ import { DemoRequestsService } from './demo-requests.service';
 import { StatusService } from './status.service';
 import { StatusProbeService } from './status-probe.service';
 import type { DemoRequestDto } from './dto/demo-request.dto';
+import { mobilePushOff, webPushOff } from '../../test-utils/push-stubs';
 
 // Website upgrade (migration 140), against a real database: the public demo form stores a request and tells the
 // Platform Owner in the app only; the status page reads probe history and incidents; tenant sessions can neither
@@ -56,7 +57,7 @@ d('Website status page and demo requests (real database)', () => {
   });
 
   it('stores a demo request and notifies only the verified Platform Owner, in the app, with no email dispatched', async () => {
-    const notifications = new NotificationsService(db, { emitToUser: () => undefined } as never, { isConfigured: () => false } as never, queue, queue);
+    const notifications = new NotificationsService(db, { emitToUser: () => undefined } as never, { isConfigured: () => false } as never, queue, queue, webPushOff, mobilePushOff);
     (notifications as unknown as { dispatchChannels: jest.Mock }).dispatchChannels = channelDispatch;
     const svc = new DemoRequestsService(db, { ownerEmails: [ownerEmail], ownerCompanyIds: [company] } as never, notifications);
     const dto = { name: 'Sara Ahmed', email: 'Sara@Example.com', company: 'Gulf Builders', interests: ['bim', 'api'], companySize: '51-200', elapsedMs: 9000 } as DemoRequestDto;

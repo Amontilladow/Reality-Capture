@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { ATTACHMENT_MAX_SIZE, ATTACHMENT_ALLOWED_EXTENSIONS } from '../../common/constants/attachment-limits';
@@ -35,24 +35,13 @@ export class EmailComposerService {
     private readonly storage: StorageService,
     private readonly outlook: OutlookIntegrationService,
     private readonly gmail: GmailIntegrationService,
-    // Optional only so the original four-argument construction in unit tests still works;
-    // always injected at runtime (AuthorizationModule is global).
-    @Optional() private readonly access?: ProjectAccessService,
+    private readonly access: ProjectAccessService,
   ) {}
 
-  // Mirrors ChatService.canAccessChannel('project', ...) exactly; same
-  // super_admin bypass, same project_members lookup. A separate copy
-  // because EmailComposerService has no reason to depend on the chat
-  // module, but the rule itself (Section 10: only authorized project
-  // members see/send project communications) must stay identical.
+  // The same rule as project chat (Section 10: only authorized project members
+  // see/send project communications): ProjectAccessService.canParticipate.
   private async isProjectMember(companyId: string, userId: string, companyRole: CompanyRole, projectId: string): Promise<boolean> {
-    // Same approved all-projects policy as project chat (see ProjectAccessService.canParticipate).
-    if (this.access) return this.access.canParticipate(companyId, userId, companyRole, projectId);
-    if (companyRole === 'super_admin') return true;
-    const [membership] = await this.db.withTenant(companyId, sql => sql`
-      SELECT role FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId}
-    `);
-    return !!membership;
+    return this.access.canParticipate(companyId, userId, companyRole, projectId);
   }
 
   // Step 1 of the presigned-PUT flow, same allow-list/size cap and shape as

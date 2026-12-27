@@ -4,6 +4,7 @@ import { CredentialEncryptionService } from '../../../common/crypto/credential-e
 import type { DatabaseService } from '../../../database/database.service';
 import type { ConfigService } from '@nestjs/config';
 import type { GoogleCalendarClient } from './google-calendar-client';
+import type { OutlookCalendarClient } from './outlook-calendar-client';
 import { signOAuthState } from './oauth-state.util';
 
 const secret = 'test-jwt-secret';
@@ -35,6 +36,7 @@ function makeService(sqlMock: jest.Mock, googleClientOverrides: Partial<GoogleCa
     config as unknown as ConfigService,
     googleClient as unknown as GoogleCalendarClient,
     encryption,
+    { isConfigured: () => false } as unknown as OutlookCalendarClient,
   );
   return { svc, db, googleClient, encryption };
 }

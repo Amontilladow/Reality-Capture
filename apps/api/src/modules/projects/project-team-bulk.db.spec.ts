@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { ProjectsService } from './projects.service';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 // Bulk team management against a real database. Opt-in on a DISPOSABLE database: DRAWING_DB_TEST_URL=postgres://...
 const URL = process.env.DRAWING_DB_TEST_URL;
@@ -36,7 +37,7 @@ d('Project team bulk actions (real database)', () => {
     project = randomUUID();
     await sql`INSERT INTO projects (id, company_id, name, created_by) VALUES (${project}, ${company}, 'P', ${ids.admin})`;
     await sql`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${project}, ${ids.lead}, ${company}, 'project_lead')`;
-    svc = new ProjectsService(db, {} as never, { resolveUrls: async (x: unknown) => x, resolveUrl: async (x: unknown) => x } as never);
+    svc = new ProjectsService(db, {} as never, { resolveUrls: async (x: unknown) => x, resolveUrl: async (x: unknown) => x } as never, {} as never, sessionInvalidationOff());
   });
   afterAll(async () => {
     try {

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { DatabaseService, asJson } from '../../database/database.service';
@@ -112,10 +112,8 @@ export class NotificationsService {
     private readonly whatsapp: WhatsAppService,
     @InjectQueue(NOTIFICATION_EMAIL_QUEUE) private readonly emailQueue: Queue<NotificationEmailJobData | NotificationMobilePushJobData>,
     @InjectQueue(NOTIFICATION_WHATSAPP_QUEUE) private readonly whatsappQueue: Queue<NotificationWhatsAppJobData>,
-    // Optional so the many specs that build this service by hand keep
-    // working unchanged; always provided by NotificationsModule.
-    @Optional() private readonly webPush?: WebPushService,
-    @Optional() private readonly mobilePush?: MobilePushService,
+    private readonly webPush: WebPushService,
+    private readonly mobilePush: MobilePushService,
   ) {}
 
   // Called synchronously from other services (e.g. IssuesService on
@@ -174,8 +172,8 @@ export class NotificationsService {
   private async pushToDevices(
     companyId: string, row: Record<string, unknown>, input: CreateNotificationInput, priority: NotificationPriority,
   ): Promise<void> {
-    const webOn = this.webPush?.isConfigured() ?? false;
-    const mobileOn = this.mobilePush?.isConfigured() ?? false;
+    const webOn = this.webPush.isConfigured();
+    const mobileOn = this.mobilePush.isConfigured();
     if (!webOn && !mobileOn) return;
     try {
       // One preferences read serves both channels: muted categories skip both,
@@ -195,7 +193,7 @@ export class NotificationsService {
       // Web Push and native phone push coexist; neither throws, and a failure in one never blocks the other.
       // Both honour the same lock-screen preview (default: nothing about the notification is shown).
       await Promise.all([
-        webOn ? this.webPush!.sendToUser(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(0),
+        webOn ? this.webPush.sendToUser(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(0),
         mobileOn ? this.enqueueMobilePush(companyId, input.userId, payload, prefs.mobilePushPreview) : Promise.resolve(),
       ]);
     } catch (err) {
@@ -211,7 +209,7 @@ export class NotificationsService {
       await this.emailQueue.add(NOTIFICATION_MOBILE_PUSH_JOB_NAME, data);
     } catch (err) {
       this.logger.warn(`Mobile push queue unavailable for user ${userId} (${errorMessage(err)}); sending inline.`);
-      await this.mobilePush!.deliver(companyId, userId, payload, preview, 2);
+      await this.mobilePush.deliver(companyId, userId, payload, preview, 2);
     }
   }
 

@@ -39,7 +39,8 @@ export interface ProgressReportCapture {
 export interface ProgressReportLevelSummary {
   levelId: string; levelName: string; buildingName: string;
   elementTotal: number; elementComplete: number; elementCompletionPct: number | null;
-  zoneStatus?: string;
+  // null when the level has no zone progress row (passed through as read).
+  zoneStatus?: string | null;
 }
 
 export interface ProgressReportData {
@@ -133,10 +134,7 @@ export class ProgressReportsService {
   ): Promise<{ overallCompletionPct: number | null; byLevel: ProgressReportLevelSummary[] } | undefined> {
     const rows = await this.bim.getLevelProgressSummary(companyId, projectId, {
       buildingId: filters.buildingId, levelId: filters.levelId,
-    }) as unknown as Array<{
-      levelId: string; levelName: string; buildingName: string;
-      elementTotal: number; elementComplete: number; elementCompletionPct: number | null; zoneStatus?: string;
-    }>;
+    });
 
     const totalElements = rows.reduce((sum, r) => sum + Number(r.elementTotal), 0);
     if (totalElements === 0) return undefined;

@@ -1,5 +1,6 @@
 import { authenticateSocket, type SocketSessionChecks } from './socket-session';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 function checks(payload: Record<string, unknown>, opts: { companyActive?: boolean; denied?: boolean } = {}): SocketSessionChecks {
   return {
@@ -36,7 +37,7 @@ describe('authenticateSocket', () => {
 describe('NotificationsGateway handshake', () => {
   it('disconnects a pending-approval user instead of joining their room', async () => {
     const c = checks({ ...base(), pendingApproval: true });
-    const gateway = new NotificationsGateway(c.jwtService, c.db, c.sessionRevocation);
+    const gateway = new NotificationsGateway(c.jwtService, c.db, c.sessionRevocation, sessionInvalidationOff());
     const client = { handshake: { auth: { token: 't' } }, join: jest.fn(), disconnect: jest.fn() };
     await gateway.handleConnection(client as never);
     expect(client.join).not.toHaveBeenCalled();

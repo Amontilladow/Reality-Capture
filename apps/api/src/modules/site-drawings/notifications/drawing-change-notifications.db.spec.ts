@@ -10,6 +10,7 @@ import { WhatsAppConsentService } from '../../notifications/whatsapp-consent.ser
 import { RevisionConflictsService } from '../revision-conflicts/revision-conflicts.service';
 import { WhatsAppSendError } from '../../whatsapp/whatsapp.service';
 import { ProjectAccessService } from '../../../common/authorization/project-access.service';
+import { mobilePushOff, webPushOff } from '../../../test-utils/push-stubs';
 
 // Real-database acceptance tests for project drawing-change notifications.
 // Opt-in against a DISPOSABLE database that has migrations <= 108 + 114 + 115 applied:
@@ -59,7 +60,7 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
   const gateway = { emitToUser: jest.fn() } as never;
   const emailQueue = { add: jest.fn(async () => undefined) } as never;
 
-  const notifications = new NotificationsService(db, gateway, whatsapp, emailQueue, whatsappQueue as never);
+  const notifications = new NotificationsService(db, gateway, whatsapp, emailQueue, whatsappQueue as never, webPushOff, mobilePushOff);
   const dispatcher = new DrawingChangeNotificationService(db, notifications, whatsapp, config, whatsappQueue as never);
   const waProcessor = new NotificationWhatsAppProcessor(db, whatsapp, config);
   const consent = new WhatsAppConsentService(db);

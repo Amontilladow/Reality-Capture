@@ -1,21 +1,15 @@
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { PRODUCTIVITY_CLASSIFICATIONS } from '@engineeringos/types';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { PickType } from '@nestjs/swagger';
+import { CreateApplicationDto } from './create-application.dto';
 
-export class UpdateApplicationDto {
+// The optional registry fields are inherited from CreateApplicationDto with
+// their validators unchanged. name is required on create, so it is declared
+// here as optional with the same validators; matchPattern is create-only.
+export class UpdateApplicationDto extends PickType(CreateApplicationDto, [
+  'category', 'discipline', 'productivityClassification', 'engineeringRelevance',
+] as const) {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(255)
   name?: string;
-
-  @IsOptional() @IsString() @MaxLength(100)
-  category?: string;
-
-  @IsOptional() @IsString() @MaxLength(100)
-  discipline?: string;
-
-  @IsOptional() @IsIn(PRODUCTIVITY_CLASSIFICATIONS)
-  productivityClassification?: string;
-
-  @IsOptional() @IsBoolean()
-  engineeringRelevance?: boolean;
 
   @IsOptional() @IsBoolean()
   isActive?: boolean;

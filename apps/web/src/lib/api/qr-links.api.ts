@@ -1,8 +1,8 @@
 import { API_BASE, apiDelete, apiGet, apiPost, http } from './client';
-import type { DocumentCategory } from '@engineeringos/types';
+import type { QrAccessMode, QrEntityType, QrOpenResult } from '@engineeringos/types';
 
-export type QrEntityType = 'site_drawing' | 'library_document';
-export type QrAccessMode = 'members' | 'public';
+// What a scanned link describes is shared with the API (@engineeringos/types).
+export type { QrAccessMode, QrEntityType, QrLinkInfo, QrOpenResult } from '@engineeringos/types';
 
 export interface QrLinkCreated { id: string; token: string; path: string; accessMode: QrAccessMode; expiresAt: string | null; label: string | null }
 export interface QrLinkSummary {
@@ -10,16 +10,6 @@ export interface QrLinkSummary {
   viewCount: number; downloadCount: number; lastAccessedAt: string | null; createdByName: string | null; canRevoke: boolean;
   state: 'active' | 'expired' | 'revoked';
 }
-export interface QrLinkInfo {
-  kind: QrEntityType; accessMode: QrAccessMode; expiresAt: string | null; title: string; fileName: string;
-  // Projects Documents Hub: which category a shared site_drawing entity belongs to (missing = Site Drawings).
-  documentCategory?: DocumentCategory; categoryLabel?: string; contractorName?: string | null;
-  drawingNumber?: string; revision?: string; scannedRevision?: string | null; outOfDate?: boolean; statusLabel?: string; issueDate?: string | null;
-  version?: number;
-  // EDAR (Site Drawings): the M4 Engineering release status, separate from the consultant status above.
-  m4ReleaseStatus?: string | null; m4ReleaseLabel?: string | null; releasedForConstruction?: boolean;
-}
-export type QrOpenResult = { requiresLogin: true } | { requiresLogin: false; info: QrLinkInfo };
 
 export const createQrLink = (body: { entityType: QrEntityType; entityId: string; projectId?: string; accessMode: QrAccessMode; expiresInDays?: number }) =>
   apiPost<QrLinkCreated>('/qr-links', body);

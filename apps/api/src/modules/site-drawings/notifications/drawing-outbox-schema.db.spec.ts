@@ -8,6 +8,7 @@ import { DrawingEventDispatchTrigger } from './drawing-event-dispatch-trigger.se
 import { DrawingOutboxSchemaMissingError, inspectDrawingOutboxSchema, resetDrawingOutboxSchemaCacheForTests } from '../../../database/drawing-outbox-schema';
 import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
 import { HealthController } from '../../health/health.controller';
+import { mobilePushOff, webPushOff } from '../../../test-utils/push-stubs';
 
 // Migration 115 present / absent / partial, and the guarantee that the old direct-notification path is gone.
 // Opt-in against a DISPOSABLE database (migrations <= 108 + 114 + 115): DRAWING_DB_TEST_URL=postgres://...
@@ -54,7 +55,7 @@ d('Drawing notification outbox: migration 115 present, absent and partial (real 
     await sql.begin(async (tx) => {
       for (const m of mutations) await tx.unsafe(m);
       const db = facade(tx as unknown as postgres.TransactionSql);
-      const notifications = new NotificationsService(db as never, gateway, whatsapp, noQueue, noQueue);
+      const notifications = new NotificationsService(db as never, gateway, whatsapp, noQueue, noQueue, webPushOff, mobilePushOff);
       const directCreate = jest.spyOn(notifications, 'create');
       const dispatcher = new DrawingChangeNotificationService(db as never, notifications, whatsapp, config, noQueue);
       const flushRequests: Array<string | null | undefined> = [];

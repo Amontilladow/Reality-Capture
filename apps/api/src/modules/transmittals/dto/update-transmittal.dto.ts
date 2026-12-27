@@ -1,12 +1,13 @@
-import { IsString, IsOptional, MaxLength, IsIn, IsDateString } from 'class-validator';
+import { IsString, IsOptional, MaxLength, IsIn } from 'class-validator';
+import { OmitType } from '@nestjs/swagger';
+import { CreateTransmittalDto } from './create-transmittal.dto';
 
-export class UpdateTransmittalDto {
+// Every field CreateTransmittalDto already marks optional is inherited with
+// its validators unchanged. subject, recipientName and items are re-declared:
+// create also requires a @MinLength on each, update does not.
+export class UpdateTransmittalDto extends OmitType(CreateTransmittalDto, ['subject', 'recipientName', 'items'] as const) {
   @IsOptional() @IsString() @MaxLength(500) subject?: string;
   @IsOptional() @IsString() @MaxLength(255) recipientName?: string;
-  @IsOptional() @IsString() recipientCompany?: string;
-  @IsOptional() @IsIn(['for_review', 'for_approval', 'for_record', 'for_construction', 'as_requested']) purpose?: string;
   @IsOptional() @IsString() items?: string;
-  @IsOptional() @IsString() notes?: string;
   @IsOptional() @IsIn(['draft', 'sent', 'acknowledged', 'void']) status?: string;
-  @IsOptional() @IsDateString() dueDate?: string;
 }

@@ -9,6 +9,8 @@ import type { DatabaseService } from '../../database/database.service';
 import type { SubscriptionService } from '../subscription/subscription.service';
 import type { AuthService } from '../auth/auth.service';
 import type { SessionRevocationService } from '../auth/session-revocation.service';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
+import { emailNotAccepted } from '../../test-utils/email-stub';
 
 // Privilege-escalation regression suite (finding F-04 / Phase 3): every path that can set a
 // company role. Synthetic ids only.
@@ -20,6 +22,8 @@ describe('role assignment paths', () => {
       {} as unknown as SubscriptionService,
       {} as unknown as AuthService,
       { denyFutureAccess: jest.fn() } as unknown as SessionRevocationService,
+      sessionInvalidationOff(),
+      emailNotAccepted(),
     );
     return { svc, withTenant };
   }

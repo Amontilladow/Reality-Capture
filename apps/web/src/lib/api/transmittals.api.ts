@@ -1,4 +1,4 @@
-import type { Transmittal, TransmittalStatus, TransmittalPurpose } from '@engineeringos/types';
+import type { Transmittal, TransmittalStatus, TransmittalPurpose, TransmittalListQuery } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 
 export interface TransmittalListItem extends Transmittal {
@@ -12,12 +12,8 @@ export interface TransmittalSummary {
   acknowledged: number;
 }
 
-export interface TransmittalFilters {
-  status?: string;
-  purpose?: string;
-  page?: number;
-  perPage?: number;
-}
+/** The query GET /projects/:projectId/transmittals reads; defined once in @engineeringos/types. */
+export type TransmittalFilters = TransmittalListQuery;
 
 export function listTransmittals(projectId: string, filters?: TransmittalFilters) {
   return apiGetWithMeta<TransmittalListItem[]>(`/projects/${projectId}/transmittals`, { params: filters });

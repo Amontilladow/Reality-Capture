@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { WebSocketGateway, WebSocketServer, OnGatewayConnection } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import type { Server, Socket } from 'socket.io';
@@ -35,14 +35,14 @@ export class NotificationsGateway implements OnGatewayConnection, OnModuleInit {
     readonly jwtService: JwtService,
     readonly db: DatabaseService,
     readonly sessionRevocation: SessionRevocationService,
-    @Optional() readonly invalidation?: SessionInvalidationService,
+    readonly invalidation: SessionInvalidationService,
   ) {}
 
   // A role change, deactivation or sign-out everywhere closes this user's open
   // notification sockets, exactly as ChatGateway does; the client reconnects
   // with a fresh token (or is refused at the handshake if deactivated).
   onModuleInit() {
-    this.invalidation?.onUserInvalidated((userId) => {
+    this.invalidation.onUserInvalidated((userId) => {
       this.server?.in(`user:${userId}`).disconnectSockets(true);
     });
   }

@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, Optional, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, UsePipes, ValidationPipe } from '@nestjs/common';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -44,20 +44,18 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     private readonly chat: ChatService,
     readonly db: DatabaseService,
     readonly sessionRevocation: SessionRevocationService,
-    // Phase 2 (optional only so the original four-argument construction in unit tests still works;
-    // always injected at runtime).
-    @Optional() readonly invalidation?: SessionInvalidationService,
-    @Optional() private readonly access?: ProjectAccessService,
+    readonly invalidation: SessionInvalidationService,
+    private readonly access: ProjectAccessService,
   ) {}
 
   // Live sockets must not outlive a role change, deactivation or project-access removal.
   onModuleInit() {
     // The client reconnects with a freshly refreshed token, which carries the current role.
-    this.invalidation?.onUserInvalidated((userId) => {
+    this.invalidation.onUserInvalidated((userId) => {
       this.server?.in(`user:${userId}`).disconnectSockets(true);
     });
     // Stop delivering a project's messages to a user whose access to it was just revoked.
-    this.invalidation?.onProjectAccessRevoked((userId, projectId) => {
+    this.invalidation.onProjectAccessRevoked((userId, projectId) => {
       this.server?.in(`user:${userId}`).socketsLeave(`project:${projectId}`);
     });
   }
@@ -81,7 +79,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
 
       // Join every project room this user belongs to. Phase 2: the approved all-projects roles
       // (the same policy as canAccessChannel) join every project room of their own company.
-      if (this.access?.hasAllProjectsAccess(user.companyRole)) {
+      if (this.access.hasAllProjectsAccess(user.companyRole)) {
         for (const projectId of await this.access.allProjectIds(user.companyId)) client.join(`project:${projectId}`);
       } else {
         const projects = await this.db.withTenant(user.companyId, sql => sql`

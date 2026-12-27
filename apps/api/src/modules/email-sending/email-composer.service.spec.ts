@@ -5,6 +5,7 @@ import type { StorageService } from '../storage/storage.service';
 import type { OutlookIntegrationService } from './outlook/outlook-integration.service';
 import type { GmailIntegrationService } from './gmail/gmail-integration.service';
 import type { SendEmailDto } from './dto/send-email.dto';
+import { projectAccessFromMembers } from '../../test-utils/project-access-stub';
 
 const companyId = 'company-1';
 const projectId = 'project-1';
@@ -54,6 +55,7 @@ function makeService(opts: {
     storage as unknown as StorageService,
     outlook as unknown as OutlookIntegrationService,
     gmail as unknown as GmailIntegrationService,
+    projectAccessFromMembers(db as unknown as DatabaseService),
   );
   return { svc, db, storage, outlook, gmail, sqlMock };
 }

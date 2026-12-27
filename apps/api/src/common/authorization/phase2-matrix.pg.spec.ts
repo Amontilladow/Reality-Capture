@@ -45,6 +45,7 @@ import { PublicApiController } from '../../modules/public-api/public-api.control
 import { PublicApiService } from '../../modules/public-api/public-api.service';
 import { ApiKeyScopeService } from '../../modules/public-api/api-key-scope.service';
 import { AuditController } from '../../modules/audit/audit.controller';
+import { emailNotAccepted } from '../../test-utils/email-stub';
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
 // Phase 2 verification: real Express HTTP + real guards + real services + real Postgres (RLS as
@@ -192,7 +193,7 @@ class PublicApiDouble {
     { provide: ProjectsService, inject: [DatabaseService, SubscriptionService, StorageService, ProjectAccessService, SessionInvalidationService],
       useFactory: (d: DatabaseService, s: any, st: any, a: ProjectAccessService, i: SessionInvalidationService) => new ProjectsService(d, s, st, a, i) },
     { provide: UsersService, inject: [DatabaseService, SubscriptionService, AuthService, SessionRevocationService, SessionInvalidationService],
-      useFactory: (d: DatabaseService, s: any, a: any, r: SessionRevocationService, i: SessionInvalidationService) => new UsersService(d, s, a, r, i) },
+      useFactory: (d: DatabaseService, s: any, a: any, r: SessionRevocationService, i: SessionInvalidationService) => new UsersService(d, s, a, r, i, emailNotAccepted()) },
     { provide: PublicApiService, inject: [ProjectsService], useFactory: (p: ProjectsService) => new PublicApiDouble(p) },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     // The fake JWT guard stands in for JwtAuthGuard; the rest keep app.module.ts's order.

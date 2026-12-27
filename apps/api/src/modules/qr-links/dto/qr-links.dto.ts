@@ -1,9 +1,10 @@
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { QR_ACCESS_MODES, QR_ENTITY_TYPES, type QrAccessMode, type QrEntityType } from '@engineeringos/types';
 
-export const QR_ENTITY_TYPES = ['site_drawing', 'library_document'] as const;
-export type QrEntityType = (typeof QR_ENTITY_TYPES)[number];
-export const QR_ACCESS_MODES = ['members', 'public'] as const;
-export type QrAccessMode = (typeof QR_ACCESS_MODES)[number];
+// Defined in @engineeringos/types (shared with the web client); re-exported
+// for this module's existing imports.
+export { QR_ACCESS_MODES, QR_ENTITY_TYPES };
+export type { QrAccessMode, QrEntityType };
 
 export class CreateQrLinkDto {
   @IsIn(QR_ENTITY_TYPES as unknown as string[]) entityType!: QrEntityType;

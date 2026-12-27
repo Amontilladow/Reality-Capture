@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { CompanyRole } from '@engineeringos/types';
 import { aiBriefingUnavailableReason } from '../ai-platform/providers/provider-errors';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
@@ -31,7 +31,7 @@ export class ReportsService {
     private readonly aiClient: AiClientService,
     private readonly bim: BimService,
     private readonly aiUsage: AiUsageService,
-    @Optional() private readonly projectAccess?: ProjectAccessService,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
 
   private async getProject(companyId: string, projectId: string) {
@@ -115,7 +115,7 @@ export class ReportsService {
   async getCompanySummary(companyId: string, caller?: { userId: string; companyRole: CompanyRole }) {
     // Hybrid project-access policy: the cross-project executive view only
     // covers projects the caller may access (all of them for the management team).
-    const visibleIds = caller && this.projectAccess
+    const visibleIds = caller
       ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
       : null;
     const projects = await this.db.withTenant(companyId, sql => sql<{ id: string; name: string; code: string | null }[]>`
@@ -138,7 +138,7 @@ export class ReportsService {
       // client-side (filtering listBimModels() by status==='failed');
       // reused here, not reinvented, so a failed model counts the same way
       // at both scopes.
-      const bimFailedCount = (models as unknown as { status: string }[]).filter(m => m.status === 'failed').length;
+      const bimFailedCount = models.filter(m => m.status === 'failed').length;
 
       return {
         projectId: project.id,

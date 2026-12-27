@@ -55,7 +55,7 @@ export class CalendarIntegrationService {
     private readonly config: ConfigService,
     private readonly googleClient: GoogleCalendarClient,
     private readonly encryption: CredentialEncryptionService,
-    @Optional() private readonly outlookClient?: OutlookCalendarClient,
+    private readonly outlookClient: OutlookCalendarClient,
     @Optional() private readonly caldavClient?: CalDavClient,
   ) {}
 
@@ -63,10 +63,7 @@ export class CalendarIntegrationService {
     if (provider === 'caldav') {
       throw new BadRequestException('CalDAV connects with an address and an app password, not a consent screen.');
     }
-    if (provider === 'outlook_calendar') {
-      if (!this.outlookClient) throw new BadRequestException('Outlook calendar is not available');
-      return this.outlookClient;
-    }
+    if (provider === 'outlook_calendar') return this.outlookClient;
     return this.googleClient;
   }
 
@@ -74,7 +71,7 @@ export class CalendarIntegrationService {
   configuredProviders(): Record<CalendarProvider, boolean> {
     return {
       google_calendar: this.googleClient.isConfigured(),
-      outlook_calendar: this.outlookClient?.isConfigured() ?? false,
+      outlook_calendar: this.outlookClient.isConfigured(),
       caldav: this.caldavEnabled(),
     };
   }

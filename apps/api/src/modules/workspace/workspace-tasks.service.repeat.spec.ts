@@ -18,7 +18,10 @@ function setup(before: Record<string, unknown>, after: Record<string, unknown>) 
   const db = { withTenant: (_c: string, fn: (s: unknown) => unknown) => fn(sql) };
   const preferences = new WorkspacePreferencesService(db as never);
   jest.spyOn(preferences, 'resolveTimeZone').mockResolvedValue('Asia/Dubai');
-  const svc = new WorkspaceTasksService(db as never, preferences);
+  // Personal tasks only: no project check and no one else to notify.
+  const projectAccess = { hasAllProjectsAccess: () => false, isAssignableUser: async () => true, canAccessProject: async () => false };
+  const notifications = { create: async () => undefined };
+  const svc = new WorkspaceTasksService(db as never, preferences, projectAccess as never, notifications as never);
   return { svc, inserts };
 }
 const task = (o: Record<string, unknown>) => ({ id: 't1', kind: 'task', title: 'Weekly report', dueDate: '2099-01-02', dueTime: null, priority: 'medium', status: 'todo', repeatRule: 'weekly', steps: [{ text: 'a', done: true }], ...o });

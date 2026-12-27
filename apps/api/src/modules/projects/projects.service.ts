@@ -1,4 +1,4 @@
-import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Row } from 'postgres';
 import { DatabaseService } from '../../database/database.service';
 import { SubscriptionService } from '../subscription/subscription.service';
@@ -30,9 +30,9 @@ export class ProjectsService {
     private readonly db: DatabaseService,
     private readonly subscription: SubscriptionService,
     private readonly storage: StorageService,
-    @Optional() private readonly projectAccess?: ProjectAccessService,
+    private readonly projectAccess: ProjectAccessService,
     // Tells the chat gateway to drop a removed user's live sockets from the project room.
-    @Optional() private readonly invalidation?: SessionInvalidationService,
+    private readonly invalidation: SessionInvalidationService,
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery, caller?: { userId: string; companyRole: CompanyRole }, restrictToProjectIds?: string[] | null) {
@@ -40,7 +40,7 @@ export class ProjectsService {
     // is limited to projects they belong to (applied when PROJECT_ACCESS_MODE=enforce).
     // RestrictToProjectIds is an explicit list (an API key's project scope); it takes
     // precedence over the user-based filter.
-    const visibleIds = restrictToProjectIds ?? (caller && this.projectAccess
+    const visibleIds = restrictToProjectIds ?? (caller
       ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
       : null);
     const page = query.page ?? 1;
@@ -400,7 +400,6 @@ export class ProjectsService {
   // access to the project whatever PROJECT_ACCESS_MODE is set to (members, all-projects roles and grant holders pass).
   async getAssignableMembers(companyId: string, projectId: string, caller?: { userId: string; companyRole: CompanyRole }) {
     await this.findOne(companyId, projectId);
-    if (!this.projectAccess) return this.getMembers(companyId, projectId);
     if (caller && !(await this.projectAccess.canAccessProject({ companyId, id: caller.userId, companyRole: caller.companyRole }, projectId))) {
       throw new ForbiddenException({ code: 'PROJECT_ACCESS_DENIED', message: 'You are not a member of this project.' });
     }
@@ -601,7 +600,7 @@ export class ProjectsService {
       throw new NotFoundException('That person is not a member of this project.');
     }
     // REST access ends immediately (membership is read per request); also end live chat delivery.
-    this.invalidation?.projectAccessRevoked(userId, projectId);
+    this.invalidation.projectAccessRevoked(userId, projectId);
     return { message: 'Member removed from project.' };
   }
 
@@ -662,7 +661,7 @@ export class ProjectsService {
     if (result.count === 0) {
       throw new NotFoundException('That permission grant does not exist.');
     }
-    this.invalidation?.projectAccessRevoked(userId, projectId);
+    this.invalidation.projectAccessRevoked(userId, projectId);
     return { message: 'Permission revoked.' };
   }
 

@@ -14,6 +14,26 @@ import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { AuthTokens, JwtPayload, AuthenticatedUser, CompanyRole } from '@engineeringos/types';
 import { errorMessage } from '../../common/exceptions/error-message';
 
+/** The users columns the sign-in paths read back (`SELECT u.*` / `RETURNING *`); the rest pass through. */
+type UserIdentityRow = Record<string, unknown> & {
+  id: string;
+  email: string;
+  companyId: string;
+  companyRole: CompanyRole;
+  firstName: string;
+  lastName: string;
+  requestedCompanyRole: CompanyRole | null;
+};
+
+/** login(): the user row plus its company's active flag. */
+type SignInUserRow = UserIdentityRow & {
+  isActive: boolean;
+  emailVerified: boolean;
+  passwordHash: string | null;
+  preferences: Record<string, unknown> | null;
+  companyActive: boolean;
+};
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -31,7 +51,7 @@ export class AuthService {
     // we search globally so users with the same email at different companies get a clear error).
     // withSystemBypass required; there's no companyId to withTenant() by here, that's the
     // whole point of a global lookup. See DatabaseService.withSystemBypass() and migration 052.
-    const [user] = await this.db.withSystemBypass(sql => sql`
+    const [user] = await this.db.withSystemBypass(sql => sql<SignInUserRow[]>`
       SELECT u.*, c.is_active AS company_active
       FROM users u
       JOIN companies c ON c.id = u.company_id
@@ -51,14 +71,14 @@ export class AuthService {
     if (!user.companyActive) throw new UnauthorizedException('Your company account is inactive. Contact support.');
     if (!user.passwordHash) throw new UnauthorizedException('This account uses social login. Use the SSO option.');
 
-    const passwordValid = await argon2.verify(user.passwordHash as string, dto.password);
+    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
     if (!passwordValid) {
-      this.logger.warn(`Sign-in refused: wrong password for user ${user.id as string}`);
+      this.logger.warn(`Sign-in refused: wrong password for user ${user.id}`);
       throw new UnauthorizedException('Invalid email or password.');
     }
 
     // Update last login timestamp (fire-and-forget; don't block the response).
-    this.db.withTenant(user.companyId as string, sql => sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id} AND company_id = ${user.companyId}`).catch(e =>
+    this.db.withTenant(user.companyId, sql => sql`UPDATE users SET last_login_at = NOW() WHERE id = ${user.id} AND company_id = ${user.companyId}`).catch(e =>
       this.logger.error('Failed to update last_login_at', e),
     );
 
@@ -67,14 +87,14 @@ export class AuthService {
     return {
       tokens,
       user: {
-        id: user.id as string,
-        email: user.email as string,
-        companyId: user.companyId as string,
-        companyRole: user.companyRole as CompanyRole,
-        firstName: user.firstName as string,
-        lastName: user.lastName as string,
+        id: user.id,
+        email: user.email,
+        companyId: user.companyId,
+        companyRole: user.companyRole,
+        firstName: user.firstName,
+        lastName: user.lastName,
         pendingApproval: Boolean(user.requestedCompanyRole),
-        onboardingCompleted: Boolean((user.preferences as Record<string, unknown> | null)?.onboardingCompleted),
+        onboardingCompleted: Boolean(user.preferences?.onboardingCompleted),
       },
     };
   }
@@ -176,7 +196,7 @@ export class AuthService {
     // the caller doesn't know (and shouldn't need to know) which company they're in yet.
     // withSystemBypass required; no companyId exists to scope by here. See
     // DatabaseService.withSystemBypass() and migration 052.
-    const [user] = await this.db.withSystemBypass(sql => sql`
+    const [user] = await this.db.withSystemBypass(sql => sql<UserIdentityRow[]>`
       UPDATE users SET
         first_name = ${dto.firstName},
         last_name  = ${dto.lastName},
@@ -203,10 +223,10 @@ export class AuthService {
       return {
         tokens,
         user: {
-          id: user.id as string,
-          email: user.email as string,
-          companyId: user.companyId as string,
-          companyRole: user.companyRole as CompanyRole,
+          id: user.id,
+          email: user.email,
+          companyId: user.companyId,
+          companyRole: user.companyRole,
           firstName: dto.firstName,
           lastName: dto.lastName,
           // Always true right after accepting: every self-registration is

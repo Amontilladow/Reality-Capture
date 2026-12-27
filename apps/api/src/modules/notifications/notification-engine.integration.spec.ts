@@ -8,6 +8,7 @@ import type { WhatsAppService } from '../whatsapp/whatsapp.service';
 import type { EmailService } from '../email/email.service';
 import type { NotificationEmailJobData } from './notification-email.constants';
 import type { NotificationWhatsAppJobData } from './notification-whatsapp.constants';
+import { mobilePushOff, webPushOff } from '../../test-utils/push-stubs';
 
 // Phase 5 (master spec section 11): proves the whole engine -- create(),
 // preference enforcement, both delivery channels, and escalation --
@@ -234,6 +235,7 @@ function makeHarness() {
 
   const notifications = new NotificationsService(
     db as unknown as DatabaseService, gateway, whatsapp as unknown as WhatsAppService, emailQueue as never, whatsappQueue as never,
+    webPushOff, mobilePushOff,
   );
   const escalation = new NotificationEscalationService(db as unknown as DatabaseService, notifications);
 

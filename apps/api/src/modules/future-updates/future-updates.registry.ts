@@ -1,6 +1,7 @@
 import { APPROVED_MIGRATION_CEILING, HELD_MIGRATION_NUMBERS } from '../../database/migration-selection';
 import { GLOBAL_GUARDS } from '../../global-guards';
 import { SubscriptionGuard } from '../../common/guards/subscription.guard';
+import type { FutureUpdateItem, FutureUpdateView } from '@engineeringos/types';
 
 /**
  * Future updates: every M4OS feature that is built (or scoped) but switched off, so the Platform Owner can see
@@ -15,30 +16,10 @@ import { SubscriptionGuard } from '../../common/guards/subscription.guard';
  * lives in the web build (VITE_*) are checked by the web app (`checkedBy: 'web'`).
  */
 
-export type FutureUpdateStatus = 'off' | 'held' | 'not_built';
-export type FutureUpdateNeed = 'server_setting' | 'migration' | 'outside_setup' | 'code_change' | 'cost' | 'decision';
-export type FutureUpdateArea = 'Mail and alerts' | 'Mail and calendars' | 'Reports and BI' | 'Plans and payments' | 'Drawings' | 'Toolbox' | 'Huddle and sharing' | 'Workforce' | 'Platform';
+// The entry and response shapes live in @engineeringos/types (shared with the web page).
+export type { FutureUpdateArea, FutureUpdateNeed, FutureUpdateStatus, FutureUpdateView } from '@engineeringos/types';
 
-export interface FutureUpdate {
-  id: string;
-  name: string;
-  /** What it does, in one line. */
-  summary: string;
-  area: FutureUpdateArea;
-  status: FutureUpdateStatus;
-  /** ISO date it was switched off, held or scoped; null when it was never switched on. */
-  since: string | null;
-  /** Why it is off, in plain words. */
-  why: string;
-  needs: FutureUpdateNeed[];
-  /** Exactly what turning it on takes, in order. */
-  steps: string[];
-  /** Any spend, as known; null when it costs nothing. */
-  cost: string | null;
-  /** Held migration number(s) this item waits for. */
-  migrations?: number[];
-  /** The web build setting checked in the browser (VITE_*), for items the API cannot see. */
-  webFlag?: string;
+export interface FutureUpdate extends FutureUpdateItem {
   /** Reads (never returns) this deployment's setting. Absent when there is no switch to read (not built). */
   live?: (env: (key: string) => string | undefined) => boolean;
 }
@@ -495,12 +476,6 @@ export const FUTURE_UPDATES: readonly FutureUpdate[] = [
     live: (env) => isSet(env('OTEL_EXPORTER_OTLP_ENDPOINT')),
   },
 ];
-
-export interface FutureUpdateView extends Omit<FutureUpdate, 'live'> {
-  /** true or false when checked on the server; null when there is no switch to read or the web app checks it. */
-  onNow: boolean | null;
-  checkedBy: 'server' | 'web' | 'none';
-}
 
 /** The owner's view: every entry with its live state as a boolean only. */
 export function futureUpdatesView(env: (key: string) => string | undefined, items: readonly FutureUpdate[] = FUTURE_UPDATES): FutureUpdateView[] {

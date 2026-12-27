@@ -3,6 +3,7 @@ import { ProjectsService } from './projects.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { SubscriptionService } from '../subscription/subscription.service';
 import type { StorageService } from '../storage/storage.service';
+import { sessionInvalidationOff } from '../../test-utils/session-invalidation-stub';
 
 // Project branding (logo/stamp) and organization logos are a two-step flow
 // with no dedicated "confirm upload" endpoint: the client PUTs to storage,
@@ -37,6 +38,8 @@ describe('ProjectsService branding enforcement', () => {
       db as unknown as DatabaseService,
       {} as unknown as SubscriptionService,
       storage as unknown as StorageService,
+      {} as never,
+      sessionInvalidationOff(),
     );
     return { svc, getObjectSize, deleteIfExists, getUploadUrl };
   }
@@ -104,6 +107,8 @@ describe('ProjectsService branding enforcement', () => {
         db as unknown as DatabaseService,
         {} as unknown as SubscriptionService,
         storage as unknown as StorageService,
+        {} as never,
+        sessionInvalidationOff(),
       );
       return { svc, deleteIfExists };
     }
@@ -145,6 +150,8 @@ describe('ProjectsService branding enforcement', () => {
         db as unknown as DatabaseService,
         {} as unknown as SubscriptionService,
         storage as unknown as StorageService,
+        {} as never,
+        sessionInvalidationOff(),
       );
       return { svc, withTenant };
     }
@@ -178,6 +185,8 @@ describe('ProjectsService branding enforcement', () => {
         { withTenant } as unknown as DatabaseService,
         {} as unknown as SubscriptionService,
         {} as unknown as StorageService,
+        {} as never,
+        sessionInvalidationOff(),
       );
       await expect(svc.removeOrganizationMember(companyId, projectId, 'user-1')).resolves.toMatchObject({
         message: 'Organization membership removed.',
@@ -190,6 +199,8 @@ describe('ProjectsService branding enforcement', () => {
         { withTenant } as unknown as DatabaseService,
         {} as unknown as SubscriptionService,
         {} as unknown as StorageService,
+        {} as never,
+        sessionInvalidationOff(),
       );
       await expect(svc.removeOrganizationMember(companyId, projectId, 'user-1')).rejects.toThrow(NotFoundException);
     });

@@ -1,4 +1,4 @@
-import type { Submittal, SubmittalStatus, SubmittalPriority } from '@engineeringos/types';
+import type { Submittal, SubmittalStatus, SubmittalPriority, SubmittalListQuery } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 
 export interface SubmittalListItem extends Submittal {
@@ -13,12 +13,8 @@ export interface SubmittalSummary {
   overdue: number;
 }
 
-export interface SubmittalFilters {
-  status?: string;
-  priority?: string;
-  page?: number;
-  perPage?: number;
-}
+/** The query GET /projects/:projectId/submittals reads; defined once in @engineeringos/types. */
+export type SubmittalFilters = SubmittalListQuery;
 
 export function listSubmittals(projectId: string, filters?: SubmittalFilters) {
   return apiGetWithMeta<SubmittalListItem[]>(`/projects/${projectId}/submittals`, { params: filters });
