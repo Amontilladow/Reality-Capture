@@ -12,6 +12,8 @@ import { assertProjectInCompany } from '../../database/assert-project-in-company
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import type { DrawingVersionRow } from './drawing-version-row';
 import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure } from './release-pins';
+import { fileExtensionOf } from '@engineeringos/types';
+import { assertCaptureInProject } from '../../database/assert-capture-in-project';
 
 const DRAWING_MAX_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 
@@ -52,7 +54,7 @@ export class DrawingsService {
 
   async getUploadUrl(companyId: string, projectId: string, filename: string) {
     await assertProjectInCompany(this.db, companyId, projectId);
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     if (!DRAWING_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: PDF.`);
     }
@@ -217,7 +219,7 @@ export class DrawingsService {
 
   async linkCapture(companyId: string, projectId: string, drawingId: string, userId: string, dto: LinkCaptureToDrawingDto) {
     await this.assertDrawingInProject(companyId, projectId, drawingId);
-    await this.assertCaptureInProject(companyId, projectId, dto.captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, dto.captureId);
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO capture_drawing_links (capture_id, drawing_id, company_id, pos_x_norm, pos_y_norm, linked_by)
       VALUES (${dto.captureId}, ${drawingId}, ${companyId}, ${dto.posXNorm}, ${dto.posYNorm}, ${userId})
@@ -397,14 +399,6 @@ export class DrawingsService {
       SELECT 1 FROM drawings WHERE id = ${drawingId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (!row) throw new NotFoundException('Drawing not found.');
-  }
-
-  // A pinned capture must belong to this project (captures carries project_id).
-  private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
-    const [row] = await this.db.withTenant(companyId, sql => sql`
-      SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!row) throw new NotFoundException('Capture not found.');
   }
 
 }

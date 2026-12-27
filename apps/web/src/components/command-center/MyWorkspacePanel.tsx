@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getWorkspace, type RankedItem, type WorkspaceResponse } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, dueLabel } from '../../lib/record-links';
+import { meKeys } from '../../lib/query-keys';
 
 type TabKey = 'assigned' | 'awaitingReview' | 'awaitingResponse' | 'dueToday' | 'overdue' | 'ownTasks';
 const TABS: { key: TabKey; label: string; empty: string }[] = [
@@ -19,7 +20,7 @@ const TABS: { key: TabKey; label: string; empty: string }[] = [
 // as Today's priorities (one query key family, so completing a task
 // updates both).
 export function MyWorkspacePanel({ projectId, hour12 }: { projectId?: string; hour12?: boolean }) {
-  const query = useQuery({ queryKey: ['me', 'workspace', projectId ?? null], queryFn: () => getWorkspace(projectId) });
+  const query = useQuery({ queryKey: meKeys.workspace(projectId ?? null), queryFn: () => getWorkspace(projectId) });
   const data = query.data;
   const firstWithItems = TABS.find((t) => (data?.[t.key]?.length ?? 0) > 0)?.key ?? 'assigned';
   const [tab, setTab] = useState<TabKey | null>(null);

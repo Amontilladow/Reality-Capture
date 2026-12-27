@@ -11,7 +11,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
-import { projectKeys, captureKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys, captureLocationKeys, viewerKeys } from '../../lib/query-keys';
 import { Chevron, LocationRow, sortLocations, type LocationSummary, type SortMode } from './BuildLensPage';
 
 export default function BuildLensPageClassic() {
@@ -47,7 +47,7 @@ export default function BuildLensPageClassic() {
   // to make BuildLens the general "watch this location evolve" view rather
   // than a 360-only one.
   const capturesQuery = useQuery({
-    queryKey: ['buildlens', 'locations', projectId],
+    queryKey: captureLocationKeys.buildLens(projectId),
     queryFn: () => listAllProjectCaptures(projectId!),
     enabled: Boolean(projectId),
   });
@@ -95,13 +95,13 @@ export default function BuildLensPageClassic() {
       return bulkDeleteCaptures(projectId!, captureIds);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['buildlens', 'locations', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureLocationKeys.buildLens(projectId) });
       // Same captures also render on the Capture Grid and, per location,
       // on BuildLens Timeline -- both cache this data under their own key
       // (see the capture-delete cache-sync fix), so both need invalidating
       // too or they'd keep showing captures this page just deleted.
       queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
-      queryClient.invalidateQueries({ queryKey: ['viewer', projectId] });
+      queryClient.invalidateQueries({ queryKey: viewerKeys.all(projectId) });
       setSelectedLocationIds(new Set());
       setSelecting(false);
     },

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getPriorities, type RankedItem } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL, dueLabel } from '../../lib/record-links';
 import { StatusBadge } from '../ui/Badge';
+import { meKeys } from '../../lib/query-keys';
 
 // "What matters today?" A rule-ranked list of the caller's own work
 // (assigned records, items waiting on them, their own tasks and reminders),
@@ -12,7 +13,7 @@ import { StatusBadge } from '../ui/Badge';
 export function TodaysPriorities({ projectId, hour12 }: { projectId?: string; hour12?: boolean }) {
   const [shown, setShown] = useState(false);
   const query = useQuery({
-    queryKey: ['me', 'priorities', projectId ?? null],
+    queryKey: meKeys.priorities(projectId ?? null),
     queryFn: () => getPriorities(projectId, 7),
   });
   const data = query.data;

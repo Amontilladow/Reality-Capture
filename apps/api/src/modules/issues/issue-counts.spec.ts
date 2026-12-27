@@ -20,9 +20,11 @@ describe('Issue counts treat resolved issues as finished', () => {
   it('the summary counts critical and overdue issues only while they are open, with whole-day deadlines', async () => {
     const { svc, calls } = build();
     await svc.getSummary('c', 'p');
-    const text = calls[0];
+    // calls[0] is the shared issueOverdue() fragment, built before the summary query (calls[1]).
+    const [overdueRule, text] = calls;
     expect(text).toContain("priority = 'critical' AND status NOT IN ('resolved','closed','void')");
-    expect(text).toContain("ELSE deadline END) < NOW() AND status NOT IN ('resolved','closed','void')) AS overdue");
+    expect(text).toContain('COUNT(*) FILTER (WHERE ?) AS overdue');
+    expect(overdueRule).toContain("ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved','closed','void'))");
     expect(text).toContain("'under_review','pending_verification','waiting_for_information','reopened'");
   });
 

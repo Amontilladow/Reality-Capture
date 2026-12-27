@@ -1,7 +1,7 @@
 import { IsString, IsOptional, IsUUID, IsDateString, MinLength, MaxLength, IsIn } from 'class-validator';
-import { PRIORITY_LEVELS, type PriorityLevel } from '@engineeringos/types';
+import { PRIORITY_LEVELS, type CreateSubmittalInput, type PriorityLevel } from '@engineeringos/types';
 
-export class CreateSubmittalDto {
+export class CreateSubmittalDto implements CreateSubmittalInput {
   @IsString() @MinLength(3) @MaxLength(500)
   title: string;
 

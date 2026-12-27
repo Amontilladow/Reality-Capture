@@ -36,7 +36,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { issueKeys } from '../../lib/issue-queries';
 import { EditIcon, PlusIcon, SearchIcon } from '../../components/ui/icons';
 import { canDeleteBuildingByRole } from '@engineeringos/types';
-import { projectKeys, captureKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys, commandCenterKeys } from '../../lib/query-keys';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
 
 type NodeModalState = { kind: 'building' } | { kind: 'level'; buildingId: string } | { kind: 'location'; buildingId: string; levelId: string } | null;
@@ -93,7 +93,7 @@ export default function ProjectDetail() {
   const activity = useRecentActivity(projectId!, overviewEnabled);
   // KPI snapshot + attention center: one server-side aggregation.
   const cc = useQuery({
-    queryKey: ['command-center', projectId],
+    queryKey: commandCenterKeys.project(projectId),
     queryFn: () => getCommandCenter(projectId!),
     enabled: overviewEnabled,
   });

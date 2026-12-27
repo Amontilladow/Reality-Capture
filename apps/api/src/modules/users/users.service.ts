@@ -13,6 +13,7 @@ import type { InviteUserDto } from './dto/invite-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import { COMPANY_ROLE_WEIGHT, type CompanyRole, type PaginationQuery } from '@engineeringos/types';
 import { errorMessage } from '../../common/exceptions/error-message';
+import { pageWindow } from '../../database/page-window';
 
 @Injectable()
 export class UsersService {
@@ -28,9 +29,7 @@ export class UsersService {
   ) {}
 
   async findAll(companyId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const search  = query.search ? `%${query.search}%` : null;
 
     const rows = await this.db.withTenant(companyId, sql => sql`

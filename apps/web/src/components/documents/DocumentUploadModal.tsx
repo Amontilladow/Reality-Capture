@@ -7,6 +7,7 @@ import { DOC_TYPES, DOC_TYPE_LABELS } from '../../lib/constants/document-constan
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { documentKeys } from '../../lib/query-keys';
 
 export function DocumentUploadModal({
   open, onClose, projectId,
@@ -47,7 +48,7 @@ export function DocumentUploadModal({
       return createDocument(projectId, { ...meta, source: 'manual_link', externalUrl: externalUrl.trim() });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['documents', projectId] });
+      queryClient.invalidateQueries({ queryKey: documentKeys.all(projectId) });
       reset();
       onClose();
     },

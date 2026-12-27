@@ -34,7 +34,7 @@ import { Listbox } from '../../components/ui/Listbox';
 import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { FileAttachmentLink } from '../../components/file-viewer/FileAttachmentLink';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, qaqcKeys } from '../../lib/query-keys';
 
 export default function QaqcDetailPage() {
   const { projectId, recordType, id } = useParams<{ projectId: string; recordType: QaqcRecordType; id: string }>();
@@ -76,8 +76,8 @@ export default function QaqcDetailPage() {
 
   function invalidateAll() {
     queryClient.invalidateQueries({ queryKey: ['qaqc-record', projectId, id] });
-    queryClient.invalidateQueries({ queryKey: ['qaqc-records', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['qaqc-summary', projectId] });
+    queryClient.invalidateQueries({ queryKey: qaqcKeys.all(projectId) });
+    queryClient.invalidateQueries({ queryKey: qaqcKeys.summary(projectId) });
   }
 
   // Step 1: respond; open/reopened -> pending_confirmation. Does NOT

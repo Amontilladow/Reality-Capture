@@ -4,6 +4,7 @@ import { DatabaseService } from '../../database/database.service';
 import type { PaginationQuery } from '@engineeringos/types';
 import type { CreateMessageDto } from './dto/create-message.dto';
 import type { ReplyMessageDto } from './dto/reply-message.dto';
+import { pageWindow } from '../../database/page-window';
 
 @Injectable()
 export class MessagingService {
@@ -102,9 +103,7 @@ export class MessagingService {
 
   // ── Inbox: one row per thread where this user is a recipient ───────────
   async getInbox(companyId: string, userId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       WITH qualifying_threads AS (
@@ -142,9 +141,7 @@ export class MessagingService {
 
   // ── Sent: one row per thread this user started ──────────────────────────
   async getSent(companyId: string, userId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       WITH qualifying_threads AS (

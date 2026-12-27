@@ -18,7 +18,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { EditIcon } from '../ui/icons';
-import { captureKeys } from '../../lib/query-keys';
+import { captureKeys, pinKeys } from '../../lib/query-keys';
 
 type LinkedElement = { id: string; name: string; ifcType: string };
 
@@ -85,7 +85,7 @@ export function PinPanel({
     // so it will NOT pick up the change on its own. Display below reads
     // from `title`/`note` (already holding the just-saved value) instead
     // of `pin.name`/`pin.description` specifically to avoid that gap.
-    queryClient.invalidateQueries({ queryKey: ['pins', projectId] });
+    queryClient.invalidateQueries({ queryKey: pinKeys.all(projectId) });
   }
 
   const renameMutation = useMutation({
@@ -172,7 +172,7 @@ export function PinPanel({
   const archiveMutation = useMutation({
     mutationFn: () => archiveLocation(projectId, pin!.locationId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId] });
+      queryClient.invalidateQueries({ queryKey: pinKeys.all(projectId) });
       onDeleted();
     },
   });

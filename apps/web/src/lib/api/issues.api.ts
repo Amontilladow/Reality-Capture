@@ -1,5 +1,6 @@
 import type {
-  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueType, IssuePriority, IssueStatus, IssueDiscipline, IssueCategory, IssueReminder, IssueListQuery,
+  Issue, IssueActivity, IssueListItem, IssueDetailItem, IssueSummary, IssueDashboard, IssueStatus, IssueReminder, IssueListQuery,
+  CreateIssueInput, UpdateIssueInput,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete, apiDownload, apiDownloadPost } from './client';
 import { presignedUpload } from './storage-upload';
@@ -26,36 +27,8 @@ export function getIssue(projectId: string, issueId: string) {
   return apiGet<IssueDetailItem>(`/projects/${projectId}/issues/${issueId}`);
 }
 
-export interface CreateIssuePayload {
-  issueType: IssueType;
-  title: string;
-  description?: string;
-  priority?: IssuePriority;
-  discipline: IssueDiscipline;
-  category?: IssueCategory;
-  trade?: string;
-  specificationRef?: string;
-  buildingId?: string;
-  levelId?: string;
-  locationId?: string;
-  elementId?: string;
-  assignedTo?: string;
-  responsibleCompany?: string;
-  // Required on create: matches CreateIssueDto.deadline (API-level only;
-  // the DB column stays nullable for pre-existing rows).
-  deadline: string;
-  drawingId?: string;
-  posXNorm?: number;
-  posYNorm?: number;
-  modelId?: string;
-  cameraPosX?: number;
-  cameraPosY?: number;
-  cameraPosZ?: number;
-  cameraTargetX?: number;
-  cameraTargetY?: number;
-  cameraTargetZ?: number;
-  screenshotStorageKey?: string;
-}
+/** Body of POST /projects/:projectId/issues; defined once in @engineeringos/types (CreateIssueDto implements it). */
+export type CreateIssuePayload = CreateIssueInput;
 
 export function createIssue(projectId: string, payload: CreateIssuePayload) {
   return apiPost<Issue>(`/projects/${projectId}/issues`, payload);
@@ -84,23 +57,8 @@ export async function uploadIssueScreenshot(projectId: string, dataUrl: string):
   }
 }
 
-export interface UpdateIssuePayload {
-  title?: string;
-  description?: string;
-  priority?: IssuePriority;
-  status?: IssueStatus;
-  discipline?: IssueDiscipline;
-  category?: IssueCategory;
-  trade?: string;
-  buildingId?: string;
-  levelId?: string;
-  locationId?: string;
-  elementId?: string | null;
-  assignedTo?: string;
-  responsibleCompany?: string;
-  deadline?: string;
-  tags?: string[];
-}
+/** Body of PATCH /projects/:projectId/issues/:id; defined once in @engineeringos/types (UpdateIssueDto implements it). */
+export type UpdateIssuePayload = UpdateIssueInput;
 
 export function updateIssue(projectId: string, issueId: string, payload: UpdateIssuePayload) {
   return apiPatch<Issue>(`/projects/${projectId}/issues/${issueId}`, payload);

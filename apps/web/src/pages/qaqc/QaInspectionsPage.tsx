@@ -18,7 +18,7 @@ import {
 } from '../../lib/constants/qa-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, qaInspectionKeys } from '../../lib/query-keys';
 
 export default function QaInspectionsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -43,14 +43,14 @@ export default function QaInspectionsPage() {
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['qa-summary', projectId],
+    queryKey: qaInspectionKeys.summary(projectId),
     queryFn: () => getQaSummary(projectId!),
     enabled: Boolean(projectId),
   });
 
   const [page, setPage] = usePage(['qa-inspections', projectId, status]);
   const inspectionsQuery = useQuery({
-    queryKey: ['qa-inspections', projectId, status, page],
+    queryKey: qaInspectionKeys.list(projectId, status, page),
     queryFn: () => listInspections(projectId!, { page, perPage: 100, status: status || undefined }),
     enabled: Boolean(projectId),
   });
@@ -63,8 +63,8 @@ export default function QaInspectionsPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteInspections(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['qa-inspections', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['qa-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: qaInspectionKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: qaInspectionKeys.summary(projectId) });
       setSelectedIds(new Set());
     },
   });

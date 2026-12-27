@@ -8,6 +8,7 @@ import {
   TRANSMITTAL_STATUS_LABELS, TRANSMITTAL_STATUS_BADGE_CLASS, TRANSMITTAL_PURPOSE_LABELS, formatDate,
 } from '../../lib/constants/transmittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
+import { transmittalKeys } from '../../lib/query-keys';
 
 export function TransmittalDetailModal({
   open, onClose, projectId, transmittal,
@@ -20,8 +21,8 @@ export function TransmittalDetailModal({
   const queryClient = useQueryClient();
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['transmittals', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['transmittal-summary', projectId] });
+    queryClient.invalidateQueries({ queryKey: transmittalKeys.all(projectId) });
+    queryClient.invalidateQueries({ queryKey: transmittalKeys.summary(projectId) });
   };
 
   const statusMutation = useMutation({

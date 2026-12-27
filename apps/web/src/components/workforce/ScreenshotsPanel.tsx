@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ImageZoom } from '../ui/ImageZoom';
 import { getMyScreenshots } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Chronological thumbnail strip for one user's screenshots in the same
 // from/to range the rest of the page uses, click-to-enlarge. Renders an
@@ -17,7 +18,7 @@ export function ScreenshotsPanel({ userId, from, to, screenshotsEnabled: enabled
   const screenshotsEnabled = enabledSetting === true;
   const [enlarged, setEnlarged] = useState<string | null>(null);
   const screenshotsQuery = useQuery({
-    queryKey: ['workforce', 'screenshots', userId, from, to],
+    queryKey: workforceKeys.screenshots(userId, from, to),
     queryFn: () => getMyScreenshots(userId, { from, to }),
     enabled: screenshotsEnabled,
   });

@@ -29,7 +29,7 @@ import { RfiCommentsSection } from './detail/RfiCommentsSection';
 import { RfiAuditTrail } from './detail/RfiAuditTrail';
 import { RfiStatusStrip } from './detail/RfiStatusStrip';
 import { RfiInformationSection } from './detail/RfiInformationSection';
-import { projectKeys, rfiKeys } from '../../lib/query-keys';
+import { projectKeys, rfiKeys, auditKeys } from '../../lib/query-keys';
 
 export default function RfiDetailPage() {
   const { projectId, rfiId } = useParams<{ projectId: string; rfiId: string }>();
@@ -61,7 +61,7 @@ export default function RfiDetailPage() {
     enabled: Boolean(projectId),
   });
   const grantsQuery = useQuery({
-    queryKey: ['permissionGrants', projectId],
+    queryKey: projectKeys.permissionGrants(projectId),
     queryFn: () => getPermissionGrants(projectId!),
     enabled: Boolean(projectId),
   });
@@ -93,10 +93,10 @@ export default function RfiDetailPage() {
   function invalidateAll() {
     queryClient.invalidateQueries({ queryKey: ['rfi', projectId, rfiId] });
     queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
-    queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
+    queryClient.invalidateQueries({ queryKey: rfiKeys.summary(projectId) });
     // Every workflow transition writes an audit_log row; keep the audit
     // trail panel in sync without requiring a manual page reload.
-    queryClient.invalidateQueries({ queryKey: ['audit-project', projectId, 'rfi-detail'] });
+    queryClient.invalidateQueries({ queryKey: auditKeys.rfiDetail(projectId) });
   }
 
   // Saves the whole editable pre-response record in one PATCH (question

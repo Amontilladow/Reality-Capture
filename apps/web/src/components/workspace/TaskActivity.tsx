@@ -8,6 +8,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
 import { useInvalidateWorkspace } from '../command-center/hooks';
 import { TASK_STATUS_TONE, taskStatusLabel } from '../../lib/task-status';
+import { meKeys } from '../../lib/query-keys';
 
 // A delegated task, read side and answer side (owner, 23 Dec 2026).
 //
@@ -171,7 +172,7 @@ export function TaskActivity({ task, role }: { task: UserTask; role: TaskRole })
 
 /** The whole read-and-answer view, kept fresh from the history read (status and last answer change while it is open). */
 export function TaskReadView({ task, role }: { task: UserTask; role: Exclude<TaskRole, 'assigner'> }) {
-  const history = useQuery({ queryKey: ['me', 'tasks', task.id, 'updates'], queryFn: () => listTaskUpdates(task.id) });
+  const history = useQuery({ queryKey: meKeys.taskUpdates(task.id), queryFn: () => listTaskUpdates(task.id) });
   const current = history.data?.task ?? task;
   return (
     <div className="space-y-4">

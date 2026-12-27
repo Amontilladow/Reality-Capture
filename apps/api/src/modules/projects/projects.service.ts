@@ -13,11 +13,12 @@ import type { AddMemberDto } from './dto/add-member.dto';
 import type { CreatePermissionGrantDto } from './dto/create-permission-grant.dto';
 import type { UpsertOrganizationDto } from './dto/upsert-organization.dto';
 import type { PaginationQuery, Project, ProjectPermission, ProjectOrganizationSlot } from '@engineeringos/types';
-import { PROJECT_ORGANIZATION_SLOTS } from '@engineeringos/types';
+import { PROJECT_ORGANIZATION_SLOTS, fileExtensionOf } from '@engineeringos/types';
 import { getOrgCategory, type CompanyRole } from '@engineeringos/types';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { generateSignupCode } from '../tenancy/tenancy.service';
 import { joinLinkColumnsReady } from './join-link';
+import { pageWindow } from '../../database/page-window';
 
 const BRANDING_MAX_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB: small letterhead/seal images, not photos
 // The project's photo on the Projects page cards (Moe, 24 Dec 2026). A real photo, so it gets more room than a logo.
@@ -43,9 +44,7 @@ export class ProjectsService {
     const visibleIds = restrictToProjectIds ?? (caller
       ? await this.projectAccess.accessibleProjectIds(companyId, caller.userId, caller.companyRole)
       : null);
-    const page = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const search = query.search ? `%${query.search}%` : null;
 
     const rows = await this.db.withTenant(companyId, sql => sql`
@@ -204,7 +203,7 @@ export class ProjectsService {
     // confirm the project is actually this company's before issuing a URL.
     await this.findOne(companyId, projectId);
 
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     if (!['jpg', 'jpeg', 'png'].includes(ext)) {
       throw new BadRequestException(`Logo/stamp images must be JPG or PNG (got ".${ext}").`);
     }
@@ -221,7 +220,7 @@ export class ProjectsService {
   // that with @Roles('super_admin'). Same two-step flow as the logo: presigned PUT, then save the key.
   async getCoverUploadUrl(companyId: string, projectId: string, filename: string, sizeBytes: number) {
     await this.findOne(companyId, projectId);
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     const contentType = COVER_CONTENT_TYPES[ext];
     if (!contentType) throw new BadRequestException(`The project photo must be a JPG, PNG or WebP image (got ".${ext}").`);
     if (sizeBytes > COVER_MAX_SIZE_BYTES) {
@@ -306,7 +305,7 @@ export class ProjectsService {
   // the generic 'branding' storage-key type rather than a new one.
   async getOrganizationLogoUploadUrl(companyId: string, projectId: string, slot: string, filename: string, sizeBytes: number) {
     this.assertValidSlot(slot);
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     if (!['jpg', 'jpeg', 'png'].includes(ext)) {
       throw new BadRequestException(`Logo images must be JPG or PNG (got ".${ext}").`);
     }

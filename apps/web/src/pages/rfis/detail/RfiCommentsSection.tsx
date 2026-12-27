@@ -7,6 +7,7 @@ import { getRfiComments, addRfiComment } from '../../../lib/api/rfis.api';
 import { formatDateTime } from '../../../lib/constants/issue-constants';
 import { apiErrorMessage } from '../../../lib/api/client';
 import { Listbox } from '../../../components/ui/Listbox';
+import { auditKeys } from '../../../lib/query-keys';
 
 /** Communication / clarifications thread, optionally tagged with the organization speaking. */
 export function RfiCommentsSection({ projectId, rfiId }: { projectId: string; rfiId: string }) {
@@ -28,7 +29,7 @@ export function RfiCommentsSection({ projectId, rfiId }: { projectId: string; rf
       setCommentBody('');
       setCommentOrgSlot('');
       queryClient.invalidateQueries({ queryKey: ['rfi-comments', projectId, rfiId] });
-      queryClient.invalidateQueries({ queryKey: ['audit-project', projectId, 'rfi-detail'] });
+      queryClient.invalidateQueries({ queryKey: auditKeys.rfiDetail(projectId) });
     },
   });
 

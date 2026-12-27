@@ -1,6 +1,7 @@
 import { IsString, IsOptional, IsUUID, IsDateString, MinLength, MaxLength } from 'class-validator';
+import type { CreateQaInspectionInput } from '@engineeringos/types';
 
-export class CreateQaInspectionDto {
+export class CreateQaInspectionDto implements CreateQaInspectionInput {
   @IsString() @MinLength(3) @MaxLength(500)
   title: string;
 

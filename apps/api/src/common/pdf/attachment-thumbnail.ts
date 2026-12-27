@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { fileExtensionOf } from '@engineeringos/types';
 
 // Raster images small enough to show as an inline thumbnail in an export's
 // summary (react-pdf and exceljs both take these). Everything else (pdf,
@@ -6,7 +7,7 @@ import sharp from 'sharp';
 const THUMBNAIL_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
 export function isThumbnailImage(filename: string): boolean {
-  return THUMBNAIL_EXTENSIONS.has(filename.split('.').pop()?.toLowerCase() ?? '');
+  return THUMBNAIL_EXTENSIONS.has(fileExtensionOf(filename));
 }
 
 // Shrinks an attachment image for a ~150x110pt thumbnail card: 900px on the

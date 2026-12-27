@@ -4,6 +4,8 @@ import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority, type NotificationCategory } from '../notifications/notifications.service';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
+import { pageWindow } from '../../database/page-window';
+import { assertCaptureInProject } from '../../database/assert-capture-in-project';
 
 // Only 'ncr'/'sor' have a matching notification category today; 'wir'/'mir'
 // notifications are still stored and delivered, just absent from category
@@ -135,9 +137,7 @@ export class QaqcService {
 
   async findAll(companyId: string, projectId: string, query: QaqcListQuery, viewerId?: string) {
     const subViewer = await this.subcontractorViewer(companyId, projectId, viewerId);
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT q.*,
@@ -323,14 +323,6 @@ export class QaqcService {
     if (!row) throw new NotFoundException(`QAQC record ${qaqcId} not found.`);
   }
 
-  // A linked capture must belong to this project (captures carries project_id).
-  private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
-    const [row] = await this.db.withTenant(companyId, sql => sql`
-      SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!row) throw new NotFoundException('Capture not found.');
-  }
-
   // A location belongs to a project through its level (building hierarchy) or,
   // for a floor-plan pin, its drawing.
   private async assertLocationInProject(companyId: string, projectId: string, locationId: string): Promise<void> {
@@ -445,7 +437,7 @@ export class QaqcService {
   // a bare qaqc_attachments row. ─────────────────────────────────────────
   async linkCapture(companyId: string, projectId: string, qaqcId: string, userId: string, dto: AddQaqcCaptureDto) {
     await this.assertQaqcInProject(companyId, projectId, qaqcId);
-    await this.assertCaptureInProject(companyId, projectId, dto.captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, dto.captureId);
     const [link] = await this.db.withTenant(companyId, async (sql) => {
       const rows = await sql`
       INSERT INTO qaqc_captures (qaqc_id, capture_id, company_id, kind, caption, added_by)

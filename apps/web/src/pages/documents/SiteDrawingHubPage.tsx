@@ -162,7 +162,7 @@ export default function SiteDrawingHubPage() {
   const filterOptionsQuery = useQuery({ queryKey: siteDrawingKeys.filterOptions(projectId, category), queryFn: () => getSiteDrawingFilterOptions(projectId!, category), enabled: Boolean(projectId) });
   const hubCountsQuery = useQuery({ queryKey: siteDrawingKeys.hubCounts(projectId), queryFn: () => getDocumentHubCounts(projectId!), enabled: Boolean(projectId) });
   const contractorsQuery = useQuery({
-    queryKey: ['project-contractors', projectId, rule.fixedPartyType],
+    queryKey: projectKeys.contractors(projectId, rule.fixedPartyType),
     queryFn: () => listProjectContractors(projectId!, rule.fixedPartyType ?? undefined),
     enabled: Boolean(projectId) && !isDrawings,
   });

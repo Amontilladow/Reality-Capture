@@ -23,6 +23,7 @@ export * from './subscription.types';
 export * from './audit.types';
 export * from './api.types';
 export * from './list-filters.types';
+export * from './record-inputs.types';
 export * from './workforce.types';
 export * from './risk.types';
 export * from './email-integration.types';

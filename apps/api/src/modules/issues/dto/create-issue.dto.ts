@@ -1,9 +1,12 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsNumber, IsArray, MinLength, MaxLength, IsIn } from 'class-validator';
-import { PRIORITY_LEVELS, type PriorityLevel } from '@engineeringos/types';
+import {
+  ISSUE_CATEGORIES, ISSUE_DISCIPLINES, ISSUE_TYPES, PRIORITY_LEVELS,
+  type CreateIssueInput, type IssueCategory, type IssueDiscipline, type IssueType, type PriorityLevel,
+} from '@engineeringos/types';
 
-export class CreateIssueDto {
-  @IsIn(['defect','punch_item','rfi','coordination_clash','safety_observation','quality_hold','inspection_point','general'])
-  issueType: string;
+export class CreateIssueDto implements CreateIssueInput {
+  @IsIn(ISSUE_TYPES)
+  issueType: IssueType;
 
   @IsString() @MinLength(3) @MaxLength(500)
   title: string;
@@ -11,14 +14,12 @@ export class CreateIssueDto {
   @IsOptional() @IsString()  description?: string;
   @IsOptional() @IsIn(PRIORITY_LEVELS) priority?: PriorityLevel;
 
-  @IsIn(['MEP','ARC','STR','CIV','ELE','INFRA','LANDSCAPE','OTHER'])
-  discipline: string;
+  @IsIn(ISSUE_DISCIPLINES)
+  discipline: IssueDiscipline;
 
   @IsOptional()
-  @IsIn(['design_issue','bim_modeling_issue','coordination_issue','clash_detection',
-    'constructability_issue','shop_drawing_issue','site_issue','rfi',
-    'client_comment','consultant_comment','other'])
-  category?: string;
+  @IsIn(ISSUE_CATEGORIES)
+  category?: IssueCategory;
 
   @IsOptional() @IsString()  trade?: string;
   @IsOptional() @IsString()  specificationRef?: string;

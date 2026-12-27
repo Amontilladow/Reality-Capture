@@ -18,7 +18,7 @@ import { UploadIcon } from '../../components/ui/icons';
 import { DrawingGroupList } from '../../components/drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
 import { PageTabs, classicCaptureTabs } from '../../components/layout/PageTabs';
-import { projectKeys, drawingKeys } from '../../lib/query-keys';
+import { projectKeys, drawingKeys, pinKeys } from '../../lib/query-keys';
 
 // "Buildlense Captures" (nav label; this route/component keeps its original
 // internal name, same convention as RFI/Issues/QAQC) is the camera-location
@@ -125,13 +125,13 @@ export default function CapturesPageClassic() {
   });
 
   const drawingQuery = useQuery({
-    queryKey: ['drawing', projectId, activeDrawingId],
+    queryKey: drawingKeys.detail(projectId, activeDrawingId),
     queryFn: () => getDrawing(projectId!, activeDrawingId!),
     enabled: Boolean(projectId && activeDrawingId),
   });
 
   const pinsQuery = useQuery({
-    queryKey: ['pins', projectId, activeDrawingId],
+    queryKey: pinKeys.forDrawing(projectId, activeDrawingId),
     queryFn: () => getPins(projectId!, activeDrawingId!),
     enabled: Boolean(projectId && activeDrawingId),
   });
@@ -164,7 +164,7 @@ export default function CapturesPageClassic() {
         purpose: 'camera_location',
       }),
     onSuccess: (pin) => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId, activeDrawingId] });
+      queryClient.invalidateQueries({ queryKey: pinKeys.forDrawing(projectId, activeDrawingId) });
       setPlacingMode(false);
       setOpenPin(pin);
     },
@@ -174,7 +174,7 @@ export default function CapturesPageClassic() {
     mutationFn: (payload: { xNorm: number; yNorm: number }) =>
       updateLocation(projectId!, movingPin!.locationId, { posXNorm: payload.xNorm, posYNorm: payload.yNorm }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId, activeDrawingId] });
+      queryClient.invalidateQueries({ queryKey: pinKeys.forDrawing(projectId, activeDrawingId) });
       setMovingPin(null);
     },
   });

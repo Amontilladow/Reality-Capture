@@ -3,6 +3,7 @@ import { DatabaseService } from '../../database/database.service';
 import type { CreateTransmittalDto } from './dto/create-transmittal.dto';
 import type { UpdateTransmittalDto } from './dto/update-transmittal.dto';
 import type { TransmittalListQuery } from '@engineeringos/types';
+import { pageWindow } from '../../database/page-window';
 import type { TransactionSql } from 'postgres';
 import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
@@ -36,9 +37,7 @@ export class TransmittalsService {
   }
 
   async findAll(companyId: string, projectId: string, query: TransmittalListQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT t.*,

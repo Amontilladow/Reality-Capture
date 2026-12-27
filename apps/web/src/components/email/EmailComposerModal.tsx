@@ -15,6 +15,7 @@ import {
 } from '../../lib/api/email-integration.api';
 import { Listbox } from '../ui/Listbox';
 import { TakePhotoButton } from '../ui/TakePhotoButton';
+import { emailKeys } from '../../lib/query-keys';
 
 const PROVIDER_LABEL: Record<EmailProvider, string> = { microsoft: 'Outlook', google: 'Gmail' };
 
@@ -44,8 +45,8 @@ export function EmailComposerModal({
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const outlookStatusQuery = useQuery({ queryKey: ['email-integration', 'outlook', 'status'], queryFn: getOutlookStatus, enabled: open });
-  const gmailStatusQuery = useQuery({ queryKey: ['email-integration', 'gmail', 'status'], queryFn: getGmailStatus, enabled: open });
+  const outlookStatusQuery = useQuery({ queryKey: emailKeys.integrationStatus('outlook'), queryFn: getOutlookStatus, enabled: open });
+  const gmailStatusQuery = useQuery({ queryKey: emailKeys.integrationStatus('gmail'), queryFn: getGmailStatus, enabled: open });
 
   const connectedProviders: EmailProvider[] = [
     ...(outlookStatusQuery.data?.status === 'connected' ? (['microsoft'] as const) : []),
@@ -120,7 +121,7 @@ export function EmailComposerModal({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['email-messages', projectId] });
+      queryClient.invalidateQueries({ queryKey: emailKeys.messages(projectId) });
       reset();
       onClose();
     },

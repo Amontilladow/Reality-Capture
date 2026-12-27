@@ -8,6 +8,7 @@ import {
 import { INK_ARGB as INK, MUTED_ARGB as MUTED, BORDER_ARGB as BORDER, SECTION_FILL_ARGB as SECTION_FILL, SIGNAL_ARGB as ACCENT, BLUEPRINT_ARGB as BLUEPRINT, XLS_FONT as FONT } from '../../common/pdf/brand';
 import { richTextToPlain } from '../../common/export/rich-text';
 import { addPixelImage, xlsRowBuilders } from '../../common/export/xls-rows';
+import { fileExtensionOf } from '@engineeringos/types';
 
 function formatDate(iso?: string): string {
   if (!iso) return '—';
@@ -111,8 +112,7 @@ export interface RfiExportAssets {
 const IMAGE_ATTACHMENT_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
 function isImageAttachment(filename: string): boolean {
-  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-  return IMAGE_ATTACHMENT_EXTENSIONS.has(ext);
+  return IMAGE_ATTACHMENT_EXTENSIONS.has(fileExtensionOf(filename));
 }
 
 function base64ToBuffer(base64: string): Buffer {

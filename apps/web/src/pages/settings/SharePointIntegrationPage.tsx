@@ -10,6 +10,7 @@ import {
 } from '../../lib/api/sharepoint-integration.api';
 import { triggerSiteDrawingSync } from '../../lib/api/site-drawings.api';
 import { Listbox } from '../../components/ui/Listbox';
+import { projectKeys } from '../../lib/query-keys';
 
 const STATUS_QUERY_KEY = ['sharepoint-integration-status'];
 
@@ -36,7 +37,7 @@ export default function SharePointIntegrationPage() {
   const [siteForm, setSiteForm] = useState<SharePointProjectSiteConfig>(EMPTY_SITE_FORM);
 
   const statusQuery = useQuery({ queryKey: STATUS_QUERY_KEY, queryFn: getSharePointStatus });
-  const projectsQuery = useQuery({ queryKey: ['projects', 'all-for-sharepoint-mapping'], queryFn: () => listProjects({ perPage: 200 }) });
+  const projectsQuery = useQuery({ queryKey: projectKeys.listFor('all-for-sharepoint-mapping'), queryFn: () => listProjects({ perPage: 200 }) });
 
   const connectMutation = useMutation({
     mutationFn: () => connectSharePoint(tenantId.trim()),

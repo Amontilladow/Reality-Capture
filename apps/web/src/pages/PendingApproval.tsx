@@ -8,6 +8,7 @@ import { settleWithin, SIGN_OUT_STEP_TIMEOUT_MS } from '../lib/settle-within';
 import { useAuthStore } from '../store/auth.store';
 import { refreshAccessToken } from '../lib/api/client';
 import { COMPANY_ROLE_LABELS } from '../lib/constants/issue-constants';
+import { meKeys } from '../lib/query-keys';
 
 // The only screen a pending-approval user can ever reach; the backend's
 // PendingApprovalGuard blocks everything except GET /auth/me and
@@ -18,7 +19,7 @@ export default function PendingApproval() {
   const { clear } = useAuthStore();
 
   // Checks every 15 seconds and whenever the tab regains focus, so approval takes effect without signing out and in.
-  const meQuery = useQuery({ queryKey: ['me'], queryFn: fetchMe, refetchInterval: 15_000, refetchOnWindowFocus: true });
+  const meQuery = useQuery({ queryKey: meKeys.all(), queryFn: fetchMe, refetchInterval: 15_000, refetchOnWindowFocus: true });
 
   // Once approved, the stored session still says "pending" (it was written at sign-up and is never re-read). Get a
   // fresh access token, store the approved state and go in.

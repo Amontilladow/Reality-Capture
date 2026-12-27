@@ -4,6 +4,7 @@ import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateQaInspectionDto } from './dto/create-qa-inspection.dto';
 import type { UpdateQaInspectionDto } from './dto/update-qa-inspection.dto';
 import { getOrgCategory, type PaginationQuery, type CompanyRole } from '@engineeringos/types';
+import { pageWindow } from '../../database/page-window';
 import type { TransactionSql } from 'postgres';
 import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
@@ -43,9 +44,7 @@ export class QaInspectionsService {
   }
 
   async findAll(companyId: string, projectId: string, query: PaginationQuery & { status?: string }) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT q.*,

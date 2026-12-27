@@ -15,7 +15,7 @@ import { DOC_TYPES, DOC_TYPE_LABELS, DOC_SOURCE_LABELS } from '../../lib/constan
 import { Listbox } from '../../components/ui/Listbox';
 import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
 import { Menu } from '../../components/ui/Menu';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, documentKeys } from '../../lib/query-keys';
 
 export default function DocumentsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -52,7 +52,7 @@ export default function DocumentsPage() {
 
   const [page, setPage] = usePage(['documents', projectId, docType]);
   const documentsQuery = useQuery({
-    queryKey: ['documents', projectId, docType, page],
+    queryKey: documentKeys.list(projectId, docType, page),
     queryFn: () => listDocuments(projectId!, { page, perPage: 100, docType: docType || undefined }),
     enabled: Boolean(projectId),
   });

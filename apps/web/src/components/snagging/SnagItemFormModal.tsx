@@ -8,6 +8,7 @@ import { SNAG_PRIORITIES, SNAG_PRIORITY_LABELS } from '../../lib/constants/snagg
 import { apiErrorMessage } from '../../lib/api/client';
 import { BuildingLevelRoomPicker, type HierarchySelection } from '../hierarchy/BuildingLevelRoomPicker';
 import { Listbox } from '../ui/Listbox';
+import { snagKeys } from '../../lib/query-keys';
 
 export function SnagItemFormModal({
   open, onClose, projectId, members, hierarchy, snag, draftValues,
@@ -93,9 +94,9 @@ export function SnagItemFormModal({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['snag-items', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['snag-summary', projectId] });
-      if (isEdit && snag) queryClient.invalidateQueries({ queryKey: ['snag', projectId, snag.id] });
+      queryClient.invalidateQueries({ queryKey: snagKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: snagKeys.summary(projectId) });
+      if (isEdit && snag) queryClient.invalidateQueries({ queryKey: snagKeys.detail(projectId, snag.id) });
       reset();
       onClose();
     },

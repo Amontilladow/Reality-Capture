@@ -19,7 +19,7 @@ import {
 } from '../../lib/constants/transmittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, transmittalKeys } from '../../lib/query-keys';
 
 export default function TransmittalsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -36,14 +36,14 @@ export default function TransmittalsPage() {
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['transmittal-summary', projectId],
+    queryKey: transmittalKeys.summary(projectId),
     queryFn: () => getTransmittalSummary(projectId!),
     enabled: Boolean(projectId),
   });
 
   const [page, setPage] = usePage(['transmittals', projectId, status]);
   const transmittalsQuery = useQuery({
-    queryKey: ['transmittals', projectId, status, page],
+    queryKey: transmittalKeys.list(projectId, status, page),
     queryFn: () => listTransmittals(projectId!, { page, perPage: 100, status: status || undefined }),
     enabled: Boolean(projectId),
   });
@@ -56,8 +56,8 @@ export default function TransmittalsPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteTransmittals(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transmittals', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['transmittal-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: transmittalKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: transmittalKeys.summary(projectId) });
       setSelectedIds(new Set());
     },
   });

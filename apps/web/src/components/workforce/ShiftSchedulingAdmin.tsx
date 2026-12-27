@@ -4,6 +4,7 @@ import { assignShift, getCompanyShifts } from '../../lib/api/workforce.api';
 import { listUsers } from '../../lib/api/users.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { userKeys, workforceKeys } from '../../lib/query-keys';
 
 // Company-admin-only: assign shifts and see the company-wide schedule for
 // the next two weeks (SchedulingService's own default lookahead window --
@@ -11,15 +12,15 @@ import { Listbox } from '../ui/Listbox';
 // ReportingLinesAdmin's plain table).
 export function ShiftSchedulingAdmin() {
   const queryClient = useQueryClient();
-  const usersQuery = useQuery({ queryKey: ['users', 'all'], queryFn: listUsers });
-  const shiftsQuery = useQuery({ queryKey: ['workforce', 'shifts', 'company'], queryFn: () => getCompanyShifts() });
+  const usersQuery = useQuery({ queryKey: userKeys.all(), queryFn: listUsers });
+  const shiftsQuery = useQuery({ queryKey: workforceKeys.shifts('company'), queryFn: () => getCompanyShifts() });
 
   const [form, setForm] = useState({ userId: '', shiftDate: '', startTime: '', endTime: '' });
 
   const assignMutation = useMutation({
     mutationFn: (dto: Parameters<typeof assignShift>[0]) => assignShift(dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workforce', 'shifts', 'company'] });
+      queryClient.invalidateQueries({ queryKey: workforceKeys.shifts('company') });
       setForm({ userId: '', shiftDate: '', startTime: '', endTime: '' });
     },
   });

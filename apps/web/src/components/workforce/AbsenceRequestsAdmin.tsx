@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { decideAbsence, listCompanyAbsences } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Company-admin-only: the actionable queue of pending absence requests,
 // approve/deny inline. Deliberately shows pending-only (SchedulingService's
 // own default) rather than a full history table.
 export function AbsenceRequestsAdmin() {
   const queryClient = useQueryClient();
-  const absencesQuery = useQuery({ queryKey: ['workforce', 'absences', 'company'], queryFn: () => listCompanyAbsences() });
+  const absencesQuery = useQuery({ queryKey: workforceKeys.absences('company'), queryFn: () => listCompanyAbsences() });
 
   const decideMutation = useMutation({
     mutationFn: ({ absenceId, status }: { absenceId: string; status: 'approved' | 'denied' }) => decideAbsence(absenceId, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'absences', 'company'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.absences('company') }),
   });
 
   const absences = absencesQuery.data ?? [];

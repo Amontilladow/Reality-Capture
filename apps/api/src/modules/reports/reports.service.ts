@@ -15,6 +15,7 @@ import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-pla
 import { BimService } from '../bim/bim.service';
 import { renderReportsPdf, type ReportsPdfSectionData } from './reports-pdf.template';
 import { errorMessage } from '../../common/exceptions/error-message';
+import { fileExtensionOf } from '@engineeringos/types';
 
 @Injectable()
 export class ReportsService {
@@ -303,10 +304,6 @@ export class ReportsService {
   // StorageService.generateKey(), which preserves the original extension).
   private static readonly MERGEABLE_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png']);
 
-  private getFileExtension(value: string): string {
-    return value.split('.').pop()?.toLowerCase() ?? '';
-  }
-
   private addAttachmentDividerPage(mainDoc: PDFDocument, headingFont: PDFFont, bodyFont: PDFFont, title: string): void {
     const [, pageHeight] = PageSizes.A4;
     const page = mainDoc.addPage(PageSizes.A4);
@@ -335,7 +332,7 @@ export class ReportsService {
   private async appendAttachmentPages(mainDoc: PDFDocument, row: Record<string, unknown>, headingFont: PDFFont, bodyFont: PDFFont): Promise<void> {
     const title = (row.title as string | null) ?? 'Attachment';
     const storageKey = row.storageKey as string | undefined;
-    const ext = this.getFileExtension(storageKey ?? title);
+    const ext = fileExtensionOf(storageKey ?? title);
     const isPdf = ext === 'pdf';
     const isMergeableImage = ReportsService.MERGEABLE_IMAGE_EXTENSIONS.has(ext);
     if (!storageKey || (!isPdf && !isMergeableImage)) return; // no reasonable inline treatment: skipped, not an error

@@ -4,7 +4,7 @@ import type { Location } from '@engineeringos/types';
 import { listCameraLocations, listCaptures } from '../../lib/api/captures.api';
 import { getHierarchy } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
-import { projectKeys, captureKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys, captureLocationKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import { Input, SelectField } from '../ui/Field';
 import { CaptureGrid } from './CaptureGrid';
@@ -22,7 +22,7 @@ export function CaptureLibrary({ projectId, uploadOpen, onCloseUpload }: { proje
   const [page, setPage] = useState(1);
 
   const hierarchy = useQuery({ queryKey: projectKeys.hierarchy(projectId), queryFn: () => getHierarchy(projectId) });
-  const locations = useQuery({ queryKey: ['camera-locations', projectId], queryFn: () => listCameraLocations(projectId) });
+  const locations = useQuery({ queryKey: captureLocationKeys.cameras(projectId), queryFn: () => listCameraLocations(projectId) });
 
   const query = {
     perPage: PAGE_SIZE, page,

@@ -10,6 +10,7 @@ import { showToast } from '../../store/toast.store';
 import { useAuthStore } from '../../store/auth.store';
 import { TaskFormModal } from '../workspace/TaskFormModal';
 import { CARD_H, CARD_W, DECK_HEIGHT, DECK_TOP, MAX_IN_DECK, cardPose, fanStep } from './deck-layout';
+import { meKeys } from '../../lib/query-keys';
 
 // The pointer light is sized to the cursor: a 32 px cursor x 1.2 = 38.4 px across, i.e. a radius of 19.2 px.
 const LIGHT_RADIUS_PX = (32 * 1.2) / 2;
@@ -72,7 +73,7 @@ function useWidth<T extends HTMLElement>() {
 
 export function StickyNotes() {
   const qc = useQueryClient();
-  const tasks = useQuery({ queryKey: ['me', 'tasks'], queryFn: () => listMyTasks() });
+  const tasks = useQuery({ queryKey: meKeys.tasks(), queryFn: () => listMyTasks() });
   const [quick, setQuick] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [view, setView] = useState<'deck' | 'grid'>('deck');
@@ -94,15 +95,15 @@ export function StickyNotes() {
     Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt)), [all]);
   const inDeck = notes.slice(0, MAX_IN_DECK);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['me'] });
+  const refresh = () => qc.invalidateQueries({ queryKey: meKeys.all() });
   const onError = (e: unknown) => { showToast(apiErrorMessage(e), 'danger'); refresh(); };
   const create = useMutation({ mutationFn: (b: UserTaskInput & { title: string }) => createMyTask(b), onSuccess: refresh, onError });
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: string; body: UserTaskInput }) => updateMyTask(id, body),
     // The note changes on screen straight away; the server answer replaces it.
     onMutate: async ({ id, body }) => {
-      await qc.cancelQueries({ queryKey: ['me', 'tasks'] });
-      qc.setQueryData<UserTask[]>(['me', 'tasks'], (rows) => rows?.map((r) => (r.id === id ? { ...r, ...(body as Partial<UserTask>) } : r)));
+      await qc.cancelQueries({ queryKey: meKeys.tasks() });
+      qc.setQueryData<UserTask[]>(meKeys.tasks(), (rows) => rows?.map((r) => (r.id === id ? { ...r, ...(body as Partial<UserTask>) } : r)));
     },
     onSuccess: refresh,
     onError,

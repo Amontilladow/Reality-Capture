@@ -7,6 +7,7 @@ import {
   type DocumentCategory, type DisciplineTab, type ContractorPartyType,
 } from '../../lib/api/site-drawings.api';
 import { listProjectContractors, createProjectContractor } from '../../lib/api/project-contractors.api';
+import { projectKeys } from '../../lib/query-keys';
 
 // Projects Documents Hub: the discipline tab, the submission type (Method Statements only) and the contractor of a
 // document outside Site Drawings. Shared by the single upload, the package import and the contractor move, so the
@@ -31,14 +32,14 @@ export function DocumentScopeFields({
   const setNewContractor = (v: string | null) => { setNewContractorState(v); onTypingNewContractor?.(v !== null); };
 
   const contractorsQuery = useQuery({
-    queryKey: ['project-contractors', projectId, partyType],
+    queryKey: projectKeys.contractors(projectId, partyType),
     queryFn: () => listProjectContractors(projectId, partyType!),
     enabled: enabled && category !== 'SITE_DRAWING' && Boolean(partyType),
   });
   const addContractor = useMutation({
     mutationFn: (name: string) => createProjectContractor(projectId, partyType!, name),
     onSuccess: (c) => {
-      queryClient.invalidateQueries({ queryKey: ['project-contractors', projectId] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.contractors(projectId) });
       onContractor(c.id);
       setNewContractor(null);
     },

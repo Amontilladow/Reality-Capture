@@ -13,6 +13,7 @@ import {
   listMailMessages, removeMailAccount, trashMailMessage, updateMailMessage,
   type MailFolder, type MailMessageDetail, type MailMessageSummary, type ReplyMode,
 } from '../lib/api/mail.api';
+import { mailKeys } from '../lib/query-keys';
 
 type Pane = 'folders' | 'list' | 'reader';
 type Filter = 'all' | 'unread' | 'starred';
@@ -29,8 +30,8 @@ const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `$
 export default function MailPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const status = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
-  const accounts = useQuery({ queryKey: ['mail-accounts'], queryFn: listMailAccounts, enabled: status.data?.enabled === true });
+  const status = useQuery({ queryKey: mailKeys.status(), queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
+  const accounts = useQuery({ queryKey: mailKeys.accounts(), queryFn: listMailAccounts, enabled: status.data?.enabled === true });
 
   const [accountId, setAccountId] = useState<string | null>(null);
   const [folderId, setFolderId] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export default function MailPage() {
     const r = params.get('microsoft');
     if (!r) return;
     setNotice(r === 'connected' ? { tone: 'success', text: 'Microsoft 365 account connected.' } : r === 'declined' ? { tone: 'info', text: 'Microsoft sign-in was cancelled.' } : { tone: 'danger', text: 'Could not connect the Microsoft account. Your administrator may need to approve the app.' });
-    if (r === 'connected') void qc.invalidateQueries({ queryKey: ['mail-accounts'] });
+    if (r === 'connected') void qc.invalidateQueries({ queryKey: mailKeys.accounts() });
     params.delete('microsoft'); setParams(params, { replace: true });
   }, [params, setParams, qc]);
 
@@ -70,7 +71,7 @@ export default function MailPage() {
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['mail-messages', accountId] }); void qc.invalidateQueries({ queryKey: ['mail-folders', accountId] }); };
   const mark = useMutation({ mutationFn: (v: { id: string; b: { isRead?: boolean; isStarred?: boolean } }) => updateMailMessage(accountId!, v.id, v.b), onSuccess: (_r, v) => { void qc.invalidateQueries({ queryKey: ['mail-message', accountId, v.id] }); refresh(); } });
   const move = useMutation({ mutationFn: async (v: { id: string; kind: 'archive' | 'trash' }) => { if (v.kind === 'archive') await archiveMailMessage(accountId!, v.id); else await trashMailMessage(accountId!, v.id); }, onSuccess: (_r, v) => { setMessageId(null); setPane('list'); setNotice({ tone: 'success', text: v.kind === 'archive' ? 'Message archived.' : 'Message moved to Trash.' }); refresh(); }, onError: (e) => setNotice({ tone: 'danger', text: apiErrorMessage(e) }) });
-  const disconnect = useMutation({ mutationFn: () => removeMailAccount(accountId!), onSuccess: () => { setAccountId(null); setNotice({ tone: 'success', text: 'Account disconnected and its saved credentials deleted.' }); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); } });
+  const disconnect = useMutation({ mutationFn: () => removeMailAccount(accountId!), onSuccess: () => { setAccountId(null); setNotice({ tone: 'success', text: 'Account disconnected and its saved credentials deleted.' }); void qc.invalidateQueries({ queryKey: mailKeys.accounts() }); } });
   const reconnect = useMutation({ mutationFn: getMicrosoftAuthorizeUrl, onSuccess: (r) => window.location.assign(r.url) });
 
   const open = (m: MailMessageSummary) => { setMessageId(m.id); setPane('reader'); if (!m.isRead) mark.mutate({ id: m.id, b: { isRead: true } }); };

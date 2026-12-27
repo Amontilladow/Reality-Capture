@@ -34,7 +34,7 @@ import {
   SEVERITY_TONE, SEVERITY_LABEL, STATUS_LABEL, STATUS_TONE,
 } from '../../lib/executive-signals';
 import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, documentKeys, reportKeys, riskKeys } from '../../lib/query-keys';
 import { ReportModuleSection, type ReportModuleSectionConfig } from './ReportModuleSection';
 import { ReportOpenIssues, ReportOpenSnags, ReportOpenQaqcRecords } from './ReportOpenLists';
 
@@ -77,13 +77,13 @@ export default function ReportsPage() {
   });
 
   const kpisQuery = useQuery({
-    queryKey: ['report-kpis', projectId],
+    queryKey: reportKeys.kpis(projectId),
     queryFn: () => getReportKpis(projectId!),
     enabled: Boolean(projectId),
   });
 
   const documentsQuery = useQuery({
-    queryKey: ['documents', projectId, 'report_attachment'],
+    queryKey: documentKeys.list(projectId, 'report_attachment'),
     queryFn: () => listDocuments(projectId!, { perPage: 100, docType: 'report_attachment' }),
     enabled: Boolean(projectId),
   });
@@ -91,7 +91,7 @@ export default function ReportsPage() {
   const uploadMutation = useMutation({
     mutationFn: (file: File) => uploadDocumentFile(projectId!, file, { docType: 'report_attachment', title: file.name }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['documents', projectId, 'report_attachment'] });
+      queryClient.invalidateQueries({ queryKey: documentKeys.list(projectId, 'report_attachment') });
     },
   });
 
@@ -101,18 +101,18 @@ export default function ReportsPage() {
   // for the SAME PDF export that page already offers, never a second
   // generator for the same data (Phase 22).
   const riskSummaryQuery = useQuery({
-    queryKey: ['risk-summary', projectId],
+    queryKey: riskKeys.summary(projectId),
     queryFn: () => getRiskSummary(projectId!),
     enabled: Boolean(projectId),
   });
   // Same cache entry as the Risk page's trend card on its default 30 days.
   const riskTrendQuery = useQuery({
-    queryKey: ['risk-trend', projectId, 30],
+    queryKey: riskKeys.trend(projectId, 30),
     queryFn: () => getRiskTrend(projectId!, 30),
     enabled: Boolean(projectId),
   });
   const topRisksQuery = useQuery({
-    queryKey: ['risk-top', projectId],
+    queryKey: riskKeys.top(projectId),
     queryFn: () => getTopRisks(projectId!, 3),
     enabled: Boolean(projectId),
   });

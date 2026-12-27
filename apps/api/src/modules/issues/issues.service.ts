@@ -28,6 +28,8 @@ import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
 import { markIssueEvidence } from '../captures/evidence-origin';
+import { issueOverdue } from './issue-overdue.sql';
+import { pageWindow } from '../../database/page-window';
 import type { TransactionSql } from 'postgres';
 import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
@@ -213,9 +215,7 @@ export class IssuesService {
   // Subcontractor isolation: a subcontractor member only ever sees the issues
   // they raised.
   async findAll(companyId: string, projectId: string, query: IssueListQuery, viewerId?: string) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
     // The flags reach here as real booleans: the controller reads them with
@@ -256,7 +256,7 @@ export class IssuesService {
         AND (${query.elementId ?? null}::uuid IS NULL OR i.element_id = ${query.elementId ?? null}::uuid)
         AND (${query.dateFrom ?? null}::timestamptz IS NULL OR i.created_at >= ${query.dateFrom ?? null}::timestamptz)
         AND (${query.dateTo ?? null}::timestamptz IS NULL OR i.created_at <= ${query.dateTo ?? null}::timestamptz)
-        AND (NOT ${overdue} OR ((CASE WHEN i.deadline = date_trunc('day', i.deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW() AND i.status NOT IN ('resolved','closed','void')))
+        AND (NOT ${overdue} OR ${issueOverdue(sql)})
         AND (NOT ${myIssues} OR i.assigned_to = ${viewerId ?? null}::uuid)
         AND (NOT ${openOnly} OR i.status NOT IN ('resolved','closed','void'))
         AND (${query.search ?? null}::text IS NULL OR

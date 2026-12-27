@@ -1,4 +1,4 @@
-import type { QaInspection, QaInspectionStatus } from '@engineeringos/types';
+import type { QaInspection, CreateQaInspectionInput, UpdateQaInspectionInput } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 
 export interface QaInspectionListItem extends QaInspection {
@@ -31,29 +31,15 @@ export function getInspection(projectId: string, inspectionId: string) {
   return apiGet<QaInspectionListItem>(`/projects/${projectId}/qa-inspections/${inspectionId}`);
 }
 
-export interface CreateInspectionPayload {
-  title: string;
-  inspectionType?: string;
-  location?: string;
-  checklist: string;
-  assignedTo?: string;
-  inspectionDate?: string;
-}
+/** Body of POST /projects/:projectId/qa-inspections; defined once in @engineeringos/types. */
+export type CreateInspectionPayload = CreateQaInspectionInput;
 
 export function createInspection(projectId: string, payload: CreateInspectionPayload) {
   return apiPost<QaInspection>(`/projects/${projectId}/qa-inspections`, payload);
 }
 
-export interface UpdateInspectionPayload {
-  title?: string;
-  inspectionType?: string;
-  location?: string;
-  checklist?: string;
-  findings?: string;
-  status?: QaInspectionStatus;
-  assignedTo?: string;
-  inspectionDate?: string;
-}
+/** Body of PATCH /projects/:projectId/qa-inspections/:id; defined once in @engineeringos/types. */
+export type UpdateInspectionPayload = UpdateQaInspectionInput;
 
 export function updateInspection(projectId: string, inspectionId: string, payload: UpdateInspectionPayload) {
   return apiPatch<QaInspection>(`/projects/${projectId}/qa-inspections/${inspectionId}`, payload);

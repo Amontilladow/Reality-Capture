@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { confirmDialog } from '../../store/confirm.store';
 import { Listbox } from '../ui/Listbox';
 import { WORKFORCE_AGENT_INSTALLER_URL, deviceState } from './device-state';
+import { workforceKeys } from '../../lib/query-keys';
 
 const STATE_LABEL = { online: 'Reporting', offline: 'Not reporting', never: 'Never reported', removed: 'Removed' } as const;
 const STATE_CLASS = { online: 'text-ok', offline: 'text-warn', never: 'text-warn', removed: 'text-ink-500' } as const;
@@ -14,8 +15,8 @@ const STATE_CLASS = { online: 'text-ok', offline: 'text-warn', never: 'text-warn
 // capture anyone's screen, so a company with no PC enrolled sees nothing however much M4OS is used.
 export function WorkforceDevicesAdmin() {
   const queryClient = useQueryClient();
-  const devices = useQuery({ queryKey: ['workforce', 'devices'], queryFn: listWorkforceDevices });
-  const people = useQuery({ queryKey: ['workforce', 'team'], queryFn: getMyTeam });
+  const devices = useQuery({ queryKey: workforceKeys.devices(), queryFn: listWorkforceDevices });
+  const people = useQuery({ queryKey: workforceKeys.team(), queryFn: getMyTeam });
   const [userId, setUserId] = useState('');
   const [code, setCode] = useState<WorkforceEnrollmentCode | null>(null);
 
@@ -25,7 +26,7 @@ export function WorkforceDevicesAdmin() {
   });
   const revoke = useMutation({
     mutationFn: (id: string) => revokeWorkforceDevice(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'devices'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.devices() }),
   });
 
   const list = devices.data ?? [];

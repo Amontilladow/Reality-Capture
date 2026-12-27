@@ -22,7 +22,7 @@ import { SNAG_STATUS_TONE, SNAG_PRIORITY_TONE } from '../../lib/status-tone';
 import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, snagKeys } from '../../lib/query-keys';
 
 export default function SnaggingPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -63,14 +63,14 @@ export default function SnaggingPage() {
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['snag-summary', projectId],
+    queryKey: snagKeys.summary(projectId),
     queryFn: () => getSnagSummary(projectId!),
     enabled: Boolean(projectId),
   });
 
   const [page, setPage] = usePage(['snag-items', projectId, status]);
   const snagItemsQuery = useQuery({
-    queryKey: ['snag-items', projectId, status, page],
+    queryKey: snagKeys.list(projectId, status, page),
     queryFn: () => listSnagItems(projectId!, { page, perPage: 100, status: status || undefined }),
     enabled: Boolean(projectId),
   });
@@ -143,8 +143,8 @@ export default function SnaggingPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteSnagItems(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['snag-items', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['snag-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: snagKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: snagKeys.summary(projectId) });
       setSelectedIds(new Set());
     },
   });

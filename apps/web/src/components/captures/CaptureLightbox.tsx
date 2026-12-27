@@ -11,7 +11,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { EditIcon, TrashIcon } from '../ui/icons';
 import { useRealityCapture } from '../../lib/hooks/use-reality-capture';
-import { captureKeys } from '../../lib/query-keys';
+import { captureKeys, captureLocationKeys, viewerKeys } from '../../lib/query-keys';
 
 export function CaptureLightbox({
   projectId,
@@ -64,7 +64,7 @@ export function CaptureLightbox({
 
   const { enabled: reality } = useRealityCapture();
   const locationsQuery = useQuery({
-    queryKey: ['camera-locations', projectId],
+    queryKey: captureLocationKeys.cameras(projectId),
     queryFn: () => listCameraLocations(projectId),
     enabled: Boolean(capture) && reality,
   });
@@ -75,7 +75,7 @@ export function CaptureLightbox({
     onSuccess: (_d, patch) => {
       setSaved((s) => ({ ...(s?.id === capture!.id ? s : { id: capture!.id }), ...(patch.locationId ? { locationId: patch.locationId } : {}), ...(patch.origin ? { inLibrary: true } : {}) }));
       for (const key of ['captures', 'camera-locations', 'viewer']) queryClient.invalidateQueries({ queryKey: [key, projectId] });
-      queryClient.invalidateQueries({ queryKey: ['buildlens', 'locations', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureLocationKeys.buildLens(projectId) });
     },
   });
 
@@ -87,7 +87,7 @@ export function CaptureLightbox({
       // location under ['viewer', projectId, locationId]; without this it
       // keeps showing there until a hard reload re-fetches it from scratch.
       if (capture?.locationId) {
-        queryClient.invalidateQueries({ queryKey: ['viewer', projectId, capture.locationId] });
+        queryClient.invalidateQueries({ queryKey: viewerKeys.location(projectId, capture.locationId) });
       }
       onClose();
     },

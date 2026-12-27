@@ -11,6 +11,7 @@ import { buildIssueWorkbookBuffer, type IssueXlsData } from './issue-xls';
 import { downloadOptionalAsset } from '../storage/download-optional-asset';
 import { mergeAttachmentPdfs, type MergeableAttachment } from '../../common/pdf/attachment-pdf-merge.util';
 import { isThumbnailImage, resizeAttachmentThumbnail } from '../../common/pdf/attachment-thumbnail';
+import { fileExtensionOf } from '@engineeringos/types';
 
 /**
  * Issue exports: one shared data-gathering step and two renderers (PDF and
@@ -194,7 +195,7 @@ export class IssueExportService {
     // rendition) always ends .jpg; for uploads the two always match.
     const appendix: MergeableAttachment[] = [...attachments, ...pinPhotoRows].map((row) => {
       const storageKey = row.attachmentUrl;
-      return { filename: row.attachmentName, storageKey, extension: storageKey?.split('.').pop() ?? '' };
+      return { filename: row.attachmentName, storageKey, extension: fileExtensionOf(storageKey) };
     });
     const buffer = await mergeAttachmentPdfs(summaryBuffer, appendix, this.storage);
     return { buffer, filename };

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { searchEverything, type SearchResult } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL } from '../../lib/record-links';
 import { OPEN_SEARCH_EVENT } from '../../lib/global-search';
+import { meKeys } from '../../lib/query-keys';
 
 // One search box for projects, drawings, issues, RFIs, QA/QC, snags,
 // people, and the user's own tasks and saved items. Opens with Ctrl/⌘+K
@@ -43,7 +44,7 @@ export function GlobalSearch() {
   }, [open]);
 
   const query = useQuery({
-    queryKey: ['me', 'search', debounced],
+    queryKey: meKeys.search(debounced),
     queryFn: () => searchEverything(debounced),
     enabled: open && debounced.length >= 2,
     placeholderData: (prev) => prev,

@@ -12,6 +12,7 @@ import {
   PDF_FORGE_MAX_UPLOAD_BYTES, PDF_FORGE_MAX_UPLOAD_MB, getPdfForgeStatus, pageSpec, pagesWithout, runPdfForge, saveBlob,
   toSignaturePng, type PdfForgeOperation,
 } from '../lib/api/pdf-forge.api';
+import { toolKeys } from '../lib/query-keys';
 
 // Peditor (Toolbox): open a PDF, then rotate, remove, reorder or add pages, join PDFs, sign, stamp, number,
 // fill forms, shrink, crop, password-protect, compare revisions and export, all in one place. The pages are drawn
@@ -87,7 +88,7 @@ const asFile = (doc: Doc) => (doc.blob instanceof File && doc.blob.name === doc.
 const stemOf = (name: string) => name.replace(/\.[^.]+$/, '') || 'document';
 
 export default function PdfForgePage() {
-  const status = useQuery({ queryKey: ['tools', 'pdf', 'status'], queryFn: getPdfForgeStatus, staleTime: 10 * 60_000 });
+  const status = useQuery({ queryKey: toolKeys.pdfStatus(), queryFn: getPdfForgeStatus, staleTime: 10 * 60_000 });
   const [doc, setDoc] = useState<Doc | null>(null);
   const [history, setHistory] = useState<Doc[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());

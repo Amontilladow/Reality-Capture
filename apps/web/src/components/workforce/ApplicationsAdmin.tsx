@@ -3,6 +3,7 @@ import { PRODUCTIVITY_CLASSIFICATIONS, type ProductivityClassification } from '@
 import { listApplications, updateApplicationClassification } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Company-admin-only screen for classifying each app the desktop agent has
 // reported as Productive / Neutral / Unproductive, the equivalent of DeskTime's own
@@ -12,12 +13,12 @@ import { Listbox } from '../ui/Listbox';
 // to pre-populate the registry before it starts working.
 export function ApplicationsAdmin() {
   const queryClient = useQueryClient();
-  const appsQuery = useQuery({ queryKey: ['workforce', 'applications'], queryFn: listApplications });
+  const appsQuery = useQuery({ queryKey: workforceKeys.applications(), queryFn: listApplications });
 
   const classifyMutation = useMutation({
     mutationFn: ({ id, classification }: { id: string; classification: ProductivityClassification }) =>
       updateApplicationClassification(id, classification),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'applications'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.applications() }),
   });
 
   const apps = [...(appsQuery.data ?? [])].sort((a, b) => {

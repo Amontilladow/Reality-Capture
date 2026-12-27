@@ -4,6 +4,7 @@ import {
   getGoogleCalendarAuthorizeUrl, getGoogleCalendarStatus, disconnectGoogleCalendar, getTodayCalendarEvents,
 } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Self-service Google Calendar connect/disconnect + "today's meetings."
 // The connect button is a full-page navigation (not a fetch) because
@@ -16,9 +17,9 @@ export function CalendarIntegrationPanel() {
   const queryClient = useQueryClient();
   const outcome = searchParams.get('calendar');
 
-  const statusQuery = useQuery({ queryKey: ['workforce', 'calendar-integration', 'status'], queryFn: getGoogleCalendarStatus });
+  const statusQuery = useQuery({ queryKey: workforceKeys.calendarStatus(), queryFn: getGoogleCalendarStatus });
   const eventsQuery = useQuery({
-    queryKey: ['workforce', 'calendar-integration', 'events', 'today'],
+    queryKey: workforceKeys.calendarEventsToday(),
     queryFn: getTodayCalendarEvents,
     enabled: !!statusQuery.data?.connected,
   });
@@ -29,7 +30,7 @@ export function CalendarIntegrationPanel() {
   });
   const disconnectMutation = useMutation({
     mutationFn: disconnectGoogleCalendar,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'calendar-integration'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.calendarIntegration() }),
   });
 
   const clearOutcome = () => {

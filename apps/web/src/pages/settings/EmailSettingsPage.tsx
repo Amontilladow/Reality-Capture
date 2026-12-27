@@ -15,6 +15,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { AddAccountModal } from '../../components/mail/AddAccountModal';
 import { getMailStatus, listMailAccounts, removeMailAccount } from '../../lib/api/mail.api';
 import type { EmailIntegrationStatus, EmailIntegrationStatusValue } from '@engineeringos/types';
+import { emailKeys, mailKeys } from '../../lib/query-keys';
 
 // Phase 3C/3D: both providers are now fully wired (connect/status/test/
 // disconnect), same shape for each; the OAuth callback for either one
@@ -115,11 +116,11 @@ function MailboxesSection() {
   const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const status = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
-  const accounts = useQuery({ queryKey: ['mail-accounts'], queryFn: listMailAccounts, enabled: status.data?.enabled === true });
+  const status = useQuery({ queryKey: mailKeys.status(), queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
+  const accounts = useQuery({ queryKey: mailKeys.accounts(), queryFn: listMailAccounts, enabled: status.data?.enabled === true });
   const remove = useMutation({
     mutationFn: removeMailAccount,
-    onSuccess: () => { setNotice('Mailbox disconnected and its saved credentials deleted.'); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); },
+    onSuccess: () => { setNotice('Mailbox disconnected and its saved credentials deleted.'); void qc.invalidateQueries({ queryKey: mailKeys.accounts() }); },
   });
   if (status.isLoading || status.data?.enabled !== true) return null;
   const list = accounts.data ?? [];
@@ -152,7 +153,7 @@ function MailboxesSection() {
           ))}
         </ul>
       )}
-      <AddAccountModal open={adding} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setNotice('Mailbox connected.'); void qc.invalidateQueries({ queryKey: ['mail-accounts'] }); }} />
+      <AddAccountModal open={adding} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); setNotice('Mailbox connected.'); void qc.invalidateQueries({ queryKey: mailKeys.accounts() }); }} />
     </SettingsSection>
   );
 }
@@ -166,8 +167,8 @@ export default function EmailSettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [redirectOutcome, setRedirectOutcome] = useState<{ provider: ProviderKey; outcome: string } | null>(null);
 
-  const outlookStatusQuery = useQuery({ queryKey: ['email-integration', 'outlook', 'status'], queryFn: getOutlookStatus });
-  const gmailStatusQuery = useQuery({ queryKey: ['email-integration', 'gmail', 'status'], queryFn: getGmailStatus });
+  const outlookStatusQuery = useQuery({ queryKey: emailKeys.integrationStatus('outlook'), queryFn: getOutlookStatus });
+  const gmailStatusQuery = useQuery({ queryKey: emailKeys.integrationStatus('gmail'), queryFn: getGmailStatus });
 
   // Read once on mount (a real page load from the OAuth callback redirect,
   // not an API response) and strip the param so a refresh doesn't re-show it.
@@ -176,7 +177,7 @@ export default function EmailSettingsPage() {
     const matched = providers.find((p) => searchParams.get(p));
     if (matched) {
       setRedirectOutcome({ provider: matched, outcome: searchParams.get(matched)! });
-      queryClient.invalidateQueries({ queryKey: ['email-integration', matched, 'status'] });
+      queryClient.invalidateQueries({ queryKey: emailKeys.integrationStatus(matched) });
       const next = new URLSearchParams(searchParams);
       next.delete(matched);
       setSearchParams(next, { replace: true });
@@ -192,11 +193,11 @@ export default function EmailSettingsPage() {
   });
   const testOutlookMutation = useMutation({
     mutationFn: testOutlookConnection,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['email-integration', 'outlook', 'status'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: emailKeys.integrationStatus('outlook') }),
   });
   const disconnectOutlookMutation = useMutation({
     mutationFn: disconnectOutlook,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['email-integration', 'outlook', 'status'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: emailKeys.integrationStatus('outlook') }),
   });
 
   const connectGmailMutation = useMutation({
@@ -207,11 +208,11 @@ export default function EmailSettingsPage() {
   });
   const testGmailMutation = useMutation({
     mutationFn: testGmailConnection,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['email-integration', 'gmail', 'status'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: emailKeys.integrationStatus('gmail') }),
   });
   const disconnectGmailMutation = useMutation({
     mutationFn: disconnectGmail,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['email-integration', 'gmail', 'status'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: emailKeys.integrationStatus('gmail') }),
   });
 
   return (

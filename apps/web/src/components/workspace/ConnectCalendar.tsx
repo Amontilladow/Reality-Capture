@@ -8,6 +8,7 @@ import {
 } from '../../lib/api/workspace.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
+import { meKeys } from '../../lib/query-keys';
 
 // "+ Connect calendar": optionally link your own Google or Outlook
 // calendar so your meetings show beside your project deadlines. Read-only:
@@ -16,7 +17,7 @@ import { showToast } from '../../store/toast.store';
 export function ConnectCalendar({ compact = false }: { compact?: boolean }) {
   const qc = useQueryClient();
   const [caldavOpen, setCaldavOpen] = useState(false);
-  const connections = useQuery({ queryKey: ['me', 'calendar-connections'], queryFn: listCalendarConnections, staleTime: 60_000 });
+  const connections = useQuery({ queryKey: meKeys.calendarConnections(), queryFn: listCalendarConnections, staleTime: 60_000 });
   const connect = useMutation({
     mutationFn: (p: CalendarProvider) => getCalendarAuthorizeUrl(p),
     // Off to the provider's consent screen; it sends the browser back to My calendar.
@@ -26,7 +27,7 @@ export function ConnectCalendar({ compact = false }: { compact?: boolean }) {
   const disconnect = useMutation({
     mutationFn: (p: CalendarProvider) => disconnectCalendar(p),
     onSuccess: (_d, p) => {
-      qc.invalidateQueries({ queryKey: ['me'] });
+      qc.invalidateQueries({ queryKey: meKeys.all() });
       showToast(`${CALENDAR_PROVIDER_LABEL[p]} disconnected`, 'success');
     },
     onError: (e) => showToast(apiErrorMessage(e), 'danger'),
@@ -99,7 +100,7 @@ function CaldavDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const save = useMutation({
     mutationFn: () => connectCaldav({ calendarUrl: calendarUrl.trim(), username: username.trim(), password }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['me'] });
+      qc.invalidateQueries({ queryKey: meKeys.all() });
       showToast('CalDAV calendar connected. Your meetings now show here.', 'success');
       setPassword('');
       onClose();

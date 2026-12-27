@@ -4,6 +4,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import {
   listEmailMessages, type EmailRelatedRecordType, listAutomaticEmails,
 } from '../../lib/api/email-integration.api';
+import { emailKeys } from '../../lib/query-keys';
 
 const PROVIDER_LABEL: Record<string, string> = { microsoft: 'Outlook', google: 'Gmail' };
 
@@ -22,7 +23,7 @@ export function EmailHistoryList({
   relatedRecordId?: string;
 }) {
   const query = useQuery({
-    queryKey: ['email-messages', projectId, relatedRecordType, relatedRecordId],
+    queryKey: emailKeys.messages(projectId, relatedRecordType, relatedRecordId),
     queryFn: () => listEmailMessages(projectId, { relatedRecordType, relatedRecordId, perPage: 50 }),
   });
 

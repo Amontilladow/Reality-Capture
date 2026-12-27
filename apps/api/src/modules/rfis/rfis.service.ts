@@ -17,6 +17,7 @@ import {
 } from '@engineeringos/types';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 import { writeRfiAudit, type ExternalActorAttribution } from './rfi-audit';
+import { pageWindow } from '../../database/page-window';
 import type { TransactionSql } from 'postgres';
 import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
@@ -188,9 +189,7 @@ export class RfisService {
     costImpactLevel?: string; timeImpactLevel?: string; assignedTo?: string;
     dateFrom?: string; dateTo?: string; view?: 'main' | 'subcontractor'; origin?: string;
   }, viewerId?: string): Promise<PaginationMeta & { data: RfiListRow[] }> {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
     const rows = await this.db.withTenant(companyId, sql => sql<RfiListRow[]>`

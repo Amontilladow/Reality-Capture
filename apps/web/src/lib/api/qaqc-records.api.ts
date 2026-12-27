@@ -1,7 +1,7 @@
-import type { RfiDiscipline, RfiDocumentType } from '@engineeringos/types';
+import type { RfiDocumentType } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiDelete } from './client';
 
-import type { QaqcRecordType, QaqcPriority, QaqcStatus, QaqcAttachmentKind, QaqcRecord, QaqcListQuery } from '@engineeringos/types';
+import type { QaqcRecordType, QaqcPriority, QaqcStatus, QaqcAttachmentKind, QaqcRecord, QaqcListQuery, CreateQaqcRecordInput } from '@engineeringos/types';
 import { presignedUpload } from './storage-upload';
 export type { QaqcRecordType };
 export type { QaqcPriority, QaqcStatus, QaqcAttachmentKind, QaqcRecord };
@@ -40,17 +40,8 @@ export function getQaqcRecord(projectId: string, qaqcId: string) {
   return apiGet<QaqcRecord>(`/projects/${projectId}/qaqc/${qaqcId}`);
 }
 
-export interface CreateQaqcPayload {
-  recordType: QaqcRecordType;
-  subject: string;
-  description: string;
-  priority?: QaqcPriority;
-  discipline: RfiDiscipline;
-  disciplineOther?: string;
-  locationId?: string;
-  assignedTo?: string;
-  dueDate?: string;
-}
+/** Body of POST /projects/:projectId/qaqc; defined once in @engineeringos/types. */
+export type CreateQaqcPayload = CreateQaqcRecordInput;
 
 export function createQaqcRecord(projectId: string, payload: CreateQaqcPayload) {
   return apiPost<QaqcRecord>(`/projects/${projectId}/qaqc`, payload);

@@ -4,16 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { listSaved, unsaveItem, type SavedItem } from '../../lib/api/workspace.api';
 import { recordHref, RECORD_LABEL } from '../../lib/record-links';
+import { meKeys } from '../../lib/query-keys';
 
 // Bookmarks: records the user wants to come back to. Saving copies only a
 // label; the record itself is one click away and unchanged.
 export default function SavedItemsPage() {
   const { projectId } = useParams<{ projectId?: string }>();
   const qc = useQueryClient();
-  const saved = useQuery({ queryKey: ['me', 'saved'], queryFn: listSaved });
+  const saved = useQuery({ queryKey: meKeys.saved(), queryFn: listSaved });
   const remove = useMutation({
     mutationFn: (s: SavedItem) => unsaveItem(s.itemType, s.itemId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['me', 'saved'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: meKeys.saved() }),
   });
   const items = saved.data ?? [];
   const groups = new Map<string, SavedItem[]>();

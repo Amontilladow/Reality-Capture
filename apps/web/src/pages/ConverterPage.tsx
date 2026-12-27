@@ -9,6 +9,7 @@ import {
   CONVERT_MAX_UPLOAD_BYTES, CONVERT_MAX_UPLOAD_MB, convertFile, formatOfFile, getConvertFormats, getConvertTargets,
   saveConverted, type ConvertFormat, type ConvertedFile,
 } from '../lib/api/convert.api';
+import { toolKeys } from '../lib/query-keys';
 
 // Magical converter (Toolbox): one file in, another format out, using Filee (MIT, github.com/KnifeLemon/Filee) on
 // the M4OS server. The list of formats a file can become always comes from the installed converter, so the page
@@ -63,11 +64,11 @@ export default function ConverterPage() {
   const [dragOver, setDragOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const formatsQuery = useQuery({ queryKey: ['tools', 'convert', 'formats'], queryFn: getConvertFormats, staleTime: 10 * 60_000 });
+  const formatsQuery = useQuery({ queryKey: toolKeys.convertFormats(), queryFn: getConvertFormats, staleTime: 10 * 60_000 });
   const formats = formatsQuery.data?.formats ?? [];
   const source = file && formats.length > 0 ? formatOfFile(formats, file.name) : null;
   const targetsQuery = useQuery({
-    queryKey: ['tools', 'convert', 'targets', source?.id],
+    queryKey: toolKeys.convertTargets(source?.id),
     queryFn: () => getConvertTargets(source!.id),
     enabled: Boolean(source),
     staleTime: 10 * 60_000,

@@ -10,7 +10,7 @@ import { Input, SelectField } from '../ui/Field';
 import type { Vec3 } from '../../lib/reality';
 import { floorForBases, median, type FloorLevel } from '../../lib/floorDatum';
 import { assessRegistration, residuals, unresolved } from '../../lib/registrationAids';
-import { drawingKeys } from '../../lib/query-keys';
+import { drawingKeys, realityKeys } from '../../lib/query-keys';
 
 export interface DraftPoint { planX: number; planY: number; model?: Vec3 & { baseY?: number; snapped?: boolean | 'crowded' } }
 
@@ -41,7 +41,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
   const [zoom, setZoom] = useState(1);
 
   const drawings = useQuery({ queryKey: drawingKeys.list(projectId), queryFn: () => listDrawings(projectId) });
-  const drawing = useQuery({ queryKey: ['drawing', projectId, drawingId], queryFn: () => getDrawing(projectId, drawingId), enabled: Boolean(drawingId) });
+  const drawing = useQuery({ queryKey: drawingKeys.detail(projectId, drawingId), queryFn: () => getDrawing(projectId, drawingId), enabled: Boolean(drawingId) });
   const existing = registrations.find((r) => r.drawingId === drawingId && r.pageNumber === page);
 
   const complete = points.filter((p): p is RegistrationPoint => !unresolved(p));
@@ -59,7 +59,7 @@ export function RegistrationPanel({ projectId, modelId, registrations, points, f
   const crowded = points[pending]?.model?.snapped === 'crowded';
   const savedMax = existing ? Math.max(...residuals(existing, existing.points)) : 0;
 
-  const done = () => { queryClient.invalidateQueries({ queryKey: ['reality-alignment', projectId] }); onPointsChange([]); };
+  const done = () => { queryClient.invalidateQueries({ queryKey: realityKeys.alignments(projectId) }); onPointsChange([]); };
   const save = useMutation({
     mutationFn: () => saveRegistration(projectId, { modelId, drawingId, pageNumber: page, pageAspect: aspect!, cameraHeightM: Number(height), floorY,
       points: complete.map(({ planX, planY, model }) => ({ planX, planY, model: { x: model.x, y: model.y, z: model.z } })),

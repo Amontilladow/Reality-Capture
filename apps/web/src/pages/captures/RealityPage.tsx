@@ -17,7 +17,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useScopedState } from '../../lib/hooks/use-scoped-state';
-import { projectKeys, bimModelKeys, captureKeys } from '../../lib/query-keys';
+import { projectKeys, bimModelKeys, captureKeys, bimKeys, captureLocationKeys, realityKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import {
   REALITY_EYEBROW, disciplineOf, modelHeading, nearestStation, panoLon, registrationFor, stationInModel,
@@ -49,10 +49,10 @@ export default function RealityPage() {
   const ready = useMemo(() => (models.data ?? []).filter((m) => m.status === 'ready' && m.viewable !== false), [models.data]);
   const modelId = ready.find((m) => m.id === params.get('model'))?.id ?? ready[0]?.id ?? '';
 
-  const viewerData = useQuery({ queryKey: ['bim-viewer-data', projectId, modelId], queryFn: () => getModelViewerData(projectId, modelId), enabled: Boolean(modelId), staleTime: 30 * 60_000 });
+  const viewerData = useQuery({ queryKey: bimKeys.viewerData(projectId, modelId), queryFn: () => getModelViewerData(projectId, modelId), enabled: Boolean(modelId), staleTime: 30 * 60_000 });
   const elements = useQuery({ queryKey: ['bim-status-map', projectId, modelId], queryFn: () => getElementStatusMap(projectId, modelId), enabled: Boolean(modelId) });
-  const alignment = useQuery({ queryKey: ['reality-alignment', projectId, modelId], queryFn: () => getAlignment(projectId, modelId), enabled: Boolean(modelId) });
-  const locations = useQuery({ queryKey: ['camera-locations', projectId], queryFn: () => listCameraLocations(projectId), enabled: Boolean(projectId) });
+  const alignment = useQuery({ queryKey: realityKeys.alignment(projectId, modelId), queryFn: () => getAlignment(projectId, modelId), enabled: Boolean(modelId) });
+  const locations = useQuery({ queryKey: captureLocationKeys.cameras(projectId), queryFn: () => listCameraLocations(projectId), enabled: Boolean(projectId) });
   const issues = useQuery({ queryKey: ['reality-issue-links', projectId], queryFn: () => getIssueLinks(projectId), enabled: Boolean(projectId) });
 
   const registrations = useMemo(() => alignment.data?.registrations ?? [], [alignment.data]);
@@ -128,7 +128,7 @@ export default function RealityPage() {
       const heading = (Math.atan2(camera.target.z - camera.position.z, camera.target.x - camera.position.x) * 180) / Math.PI;
       return savePose(projectId, capture!.id, modelId, ((heading - pano.current.lon) % 360));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reality-alignment', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: realityKeys.alignments(projectId) }),
   });
 
   // ── Model tools ────────────────────────────────────────────────────────

@@ -15,6 +15,7 @@ import { useAuthStore } from '../store/auth.store';
 import { Listbox } from '../components/ui/Listbox';
 import { timeAgo } from '../lib/format';
 import { apiErrorMessage } from '../lib/api/client';
+import { messageKeys } from '../lib/query-keys';
 
 
 function userLabel(u: CompanyUser): string {
@@ -58,9 +59,9 @@ export default function MessagesPage() {
   const markReadMutation = useMutation({
     mutationFn: (id: string) => markThreadRead(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['messages-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: messageKeys.unreadCount() });
       queryClient.invalidateQueries({ queryKey: ['messages-inbox'] });
-      queryClient.invalidateQueries({ queryKey: ['messages-inbox-preview'] });
+      queryClient.invalidateQueries({ queryKey: messageKeys.inboxPreview() });
     },
   });
 

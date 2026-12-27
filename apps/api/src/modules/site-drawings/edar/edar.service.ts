@@ -17,6 +17,7 @@ import { SIGNED_URL_TTL_SECONDS } from '../../storage/signed-url-ttl';
 import { SiteDrawingsService } from '../site-drawings.service';
 import { errorMessage } from '../../../common/exceptions/error-message';
 import { isAtLeast } from '../../workforce/workforce-role.util';
+import { fileExtensionOf } from '@engineeringos/types';
 
 // ════════════════════════════════════════════════════════════════════════════
 // Engineering Drawing Assurance & Release: the review workflow inside the existing Projects Documents Hub.
@@ -575,7 +576,7 @@ export class EdarService {
       const a = await this.loadAction(sql, projectId, applicabilityId, false);
       if (a.assignedTo !== u.id && !canReviewEdarByRole(u.companyRole)) throw new ForbiddenException('Only the assigned engineer or a reviewer can attach evidence.');
     });
-    const ext = (filename.split('.').pop() ?? '').toLowerCase();
+    const ext = fileExtensionOf(filename);
     const types: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', dwg: 'application/acad', dxf: 'application/dxf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
     if (!types[ext]) throw new BadRequestException('Evidence can be PDF, PNG, JPG, DWG, DXF, Word or Excel.');
     const storageKey = this.storage.generateKey(u.companyId, projectId, 'edar-evidence', filename);

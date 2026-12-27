@@ -12,6 +12,7 @@ import { PinSearch } from './PinSearch';
 import { STATUS_LABELS, STATUS_BADGE_CLASS, PRIORITY_LABELS, PRIORITY_BADGE_CLASS, formatDateTime } from '../../lib/constants/issue-constants';
 import type { IssueStatus, IssuePriority } from '@engineeringos/types';
 import { Listbox } from '../ui/Listbox';
+import { bimKeys, pinKeys } from '../../lib/query-keys';
 
 function statusBadgeClass(status: string | null): string {
   switch (status) {
@@ -92,10 +93,10 @@ export function PropertyPanel({
     }),
     onSuccess: () => {
       setStatusDraft(null);
-      queryClient.invalidateQueries({ queryKey: ['bim-element-by-guid'] });
+      queryClient.invalidateQueries({ queryKey: bimKeys.elementsByGuid() });
       queryClient.invalidateQueries({ queryKey: ['bim-element-status-history', element?.id] });
-      queryClient.invalidateQueries({ queryKey: ['bim-level-progress', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['bim-element-status-map'] });
+      queryClient.invalidateQueries({ queryKey: bimKeys.levelProgress(projectId) });
+      queryClient.invalidateQueries({ queryKey: bimKeys.statusMaps() });
     },
   });
 
@@ -114,8 +115,8 @@ export function PropertyPanel({
       ),
     onSuccess: () => {
       setPickingPin(false);
-      queryClient.invalidateQueries({ queryKey: ['bim-element-by-guid'] });
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimKeys.elementsByGuid() });
+      queryClient.invalidateQueries({ queryKey: pinKeys.all(projectId) });
     },
   });
 
@@ -124,16 +125,16 @@ export function PropertyPanel({
     onSuccess: () => {
       setCreatingPin(false);
       setNewPinName('');
-      queryClient.invalidateQueries({ queryKey: ['bim-element-by-guid'] });
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimKeys.elementsByGuid() });
+      queryClient.invalidateQueries({ queryKey: pinKeys.all(projectId) });
     },
   });
 
   const convertToSnagMutation = useMutation({
     mutationFn: () => convertPinToSnag(projectId, element!.linkedPin!.locationId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bim-element-by-guid'] });
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimKeys.elementsByGuid() });
+      queryClient.invalidateQueries({ queryKey: pinKeys.all(projectId) });
       // The converted issue is deleted server-side, so the "Open issues"
       // section (fed by this key) needs to refetch too, or it keeps
       // showing the now-gone issue until some unrelated remount/refocus.

@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { getProjectActivity } from '../../../lib/api/audit.api';
 import { formatDateTime } from '../../../lib/constants/issue-constants';
 import { MobileFold } from '../../../components/ui/MobileFold';
+import { auditKeys } from '../../../lib/query-keys';
 
 /** This RFI's audit events, filtered client-side from the project feed. */
 export function RfiAuditTrail({ projectId, rfiId }: { projectId: string; rfiId: string }) {
   // No per-resource audit endpoint exists. perPage is well above the
   // project-activity widget's 10 so a long RFI history isn't truncated.
   const auditQuery = useQuery({
-    queryKey: ['audit-project', projectId, 'rfi-detail'],
+    queryKey: auditKeys.rfiDetail(projectId),
     queryFn: () => getProjectActivity(projectId, 200),
   });
   const rfiAudit = (auditQuery.data ?? []).filter((a) => a.resourceType === 'rfi' && a.resourceId === rfiId);

@@ -9,7 +9,7 @@ import { CaptureLightbox } from './CaptureLightbox';
 import { CAPTURE_STATUS_LABELS } from '../../lib/constants/capture-constants';
 import { bulkDeleteCaptures } from '../../lib/api/captures.api';
 import { apiErrorMessage } from '../../lib/api/client';
-import { captureKeys } from '../../lib/query-keys';
+import { captureKeys, viewerKeys } from '../../lib/query-keys';
 
 const TYPE_LABEL: Record<string, string> = {
   photo_360: '360°',
@@ -123,7 +123,7 @@ export function CaptureGrid({
       // target here (the selection can span several), so invalidate the
       // whole ['viewer', projectId] prefix -- React Query matches every
       // query whose key starts with it, i.e. every location's cache.
-      queryClient.invalidateQueries({ queryKey: ['viewer', projectId] });
+      queryClient.invalidateQueries({ queryKey: viewerKeys.all(projectId) });
       setSelectedIds(new Set());
       setSelecting(false);
     },
