@@ -9,6 +9,15 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 import type { Readable } from 'stream';
 
+// Lower-case extension of an uploaded file's name for its storage key; 'bin' when the name has none ("README",
+// "file.", ".env"). Same rule as fileExtensionOf() in @engineeringos/types, except that '?' and '#' are kept as part
+// of the name: they are ordinary characters in a file name ("Drawing #3.pdf"), not a URL query or fragment.
+export function keyExtensionOf(filename: string): string {
+  const base = filename.slice(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1);
+  const dot = base.lastIndexOf('.');
+  return (dot > 0 ? base.slice(dot + 1).toLowerCase() : '') || 'bin';
+}
+
 @Injectable()
 export class StorageService {
   private readonly s3: S3Client;
@@ -36,8 +45,7 @@ export class StorageService {
 
   // Generate a key for a new object; structured for easy browsing and lifecycle rules
   generateKey(companyId: string, projectId: string, type: 'captures' | 'drawings' | 'documents' | 'avatars' | 'issues' | 'rfi-attachments' | 'qaqc-attachments' | 'branding' | 'snag-items' | 'email-attachments' | 'gis-prep' | 'edar-evidence', filename: string): string {
-    const ext = filename.split('.').pop()?.toLowerCase() ?? 'bin';
-    return `${companyId}/${type}/${projectId}/${randomUUID()}.${ext}`;
+    return `${companyId}/${type}/${projectId}/${randomUUID()}.${keyExtensionOf(filename)}`;
   }
 
   // Workforce screenshots have no projectId (they aren't project-scoped),

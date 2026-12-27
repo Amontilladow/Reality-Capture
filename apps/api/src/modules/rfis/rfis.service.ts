@@ -17,6 +17,8 @@ import {
 } from '@engineeringos/types';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
 import { writeRfiAudit, type ExternalActorAttribution } from './rfi-audit';
+import type { TransactionSql } from 'postgres';
+import { nextRecordSequence } from '../../common/record-numbering/next-record-sequence';
 
 // ── Workflow state machine ────────────────────────────────────────
 // Legacy 'open'/'answered' are the pre-existing names for the same lifecycle
@@ -81,23 +83,20 @@ export class RfisService {
 
   // Format: {ProjectCode}-{OrgCode}-RFI-{DisciplineCode}-{0001}, matching the
   // real-world reference document this scheme was modeled on (e.g.
-  // P162-CSC-RFI-STR-0186). Sequence counts per (project, discipline), same
-  // approach issues.service.ts already uses; so STR and ARC RFIs on the
-  // same project each get their own independent 0001, 0002, ...
-  private async generateRfiNumber(companyId: string, projectId: string, discipline: string): Promise<string> {
-    return this.db.withTenant(companyId, async (sql) => {
-      const [proj] = await sql<{ code: string | null; orgCode: string | null }[]>`SELECT code, org_code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
-      const projectCode = (proj?.code ?? 'PRJ').toUpperCase();
-      const orgCode = (proj?.orgCode ?? 'GEN').toUpperCase();
-      const disciplineCode = RFI_DISCIPLINE_CODES[discipline as keyof typeof RFI_DISCIPLINE_CODES] ?? 'OTH';
-      const [cnt] = await sql<CountRow[]>`SELECT COUNT(*) AS n FROM rfis WHERE project_id = ${projectId} AND discipline = ${discipline}`;
-      const seq = String(Number(cnt.n) + 1).padStart(4, '0');
-      return `${projectCode}-${orgCode}-RFI-${disciplineCode}-${seq}`;
-    });
+  // P162-CSC-RFI-STR-0186). The sequence is per (project, discipline), as for
+  // issues; so STR and ARC RFIs on the same project each get their own
+  // independent 0001, 0002, ... Runs inside create()'s INSERT transaction:
+  // the sequence lock is held until the INSERT commits.
+  private async generateRfiNumber(sql: TransactionSql, companyId: string, projectId: string, discipline: string): Promise<string> {
+    const [proj] = await sql<{ code: string | null; orgCode: string | null }[]>`SELECT code, org_code FROM projects WHERE id = ${projectId} AND company_id = ${companyId}`;
+    const projectCode = (proj?.code ?? 'PRJ').toUpperCase();
+    const orgCode = (proj?.orgCode ?? 'GEN').toUpperCase();
+    const disciplineCode = RFI_DISCIPLINE_CODES[discipline as keyof typeof RFI_DISCIPLINE_CODES] ?? 'OTH';
+    const seq = String(await nextRecordSequence(sql, { kind: 'rfi', companyId, projectId, discipline })).padStart(4, '0');
+    return `${projectCode}-${orgCode}-RFI-${disciplineCode}-${seq}`;
   }
 
   async create(companyId: string, projectId: string, userId: string, dto: CreateRfiDto): Promise<Rfi> {
-    const rfiNumber = await this.generateRfiNumber(companyId, projectId, dto.discipline);
 
     // A subcontractor project member can only ever raise a 'subcontractor'
     // RFI, regardless of what raisedByOrganizationSlot the client sent;
@@ -126,7 +125,9 @@ export class RfisService {
     const timeImpactLevel = resolveImpactLevel(dto.timeImpactLevel, dto.timeImpact) ?? 'no';
     const timeImpactBool = timeImpactLevel === 'yes';
 
-    const [rfi] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
+    const { rfiNumber, rfi } = await this.db.withTenant(companyId, async (sql) => {
+      const rfiNumber = await this.generateRfiNumber(sql, companyId, projectId, dto.discipline);
+      const [rfi] = await sql<Rfi[]>`
       INSERT INTO rfis (
         company_id, project_id, rfi_number, subject, question,
         priority, discipline, discipline_other, cost_impact, time_impact,
@@ -149,7 +150,9 @@ export class RfisService {
         ${userId},
         ${raisedByOrganizationSlot}, ${dto.origin ?? 'platform'}, ${dto.originReference ?? null}
       )
-      RETURNING *`);
+      RETURNING *`;
+      return { rfiNumber, rfi };
+    });
 
     if (dto.assignedTo && dto.assignedTo !== userId) {
       await this.notifications.create(companyId, {

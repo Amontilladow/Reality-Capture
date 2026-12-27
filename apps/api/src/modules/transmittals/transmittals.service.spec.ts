@@ -20,18 +20,22 @@ describe('TransmittalsService', () => {
   }
 
   it('numbers a new transmittal from the project code, as a draft for review by default', async () => {
-    const { svc, calls } = build([[{ code: 'ybv' }], [{ n: '6' }], [{ id: 't7' }]]);
+    // project code, sequence lock, highest stored sequence, INSERT: all in one transaction.
+    const { svc, calls, db } = build([[{ code: 'ybv' }], [], [{ lastSeq: '6' }], [{ id: 't7' }]]);
     await svc.create('c', 'p', 'u', { subject: 'Shop drawings', recipientName: 'PMC', items: [] } as never);
-    const insert = calls[2];
+    expect(db.withTenant).toHaveBeenCalledTimes(1);
+    expect(calls[1].text).toContain('pg_advisory_xact_lock');
+    expect(calls[2].text).toContain('MAX(substring(transmittal_number');
+    const insert = calls[3];
     expect(insert.values).toContain('YBV-TRN-0007');
     expect(insert.values).toContain('for_review');
     expect(insert.text).toContain("'draft'");
   });
 
   it('falls back to PRJ when the project has no code', async () => {
-    const { svc, calls } = build([[], [{ n: 0 }], [{}]]);
+    const { svc, calls } = build([[], [], [{ lastSeq: 0 }], [{}]]);
     await svc.create('c', 'p', 'u', { subject: 's', recipientName: 'r', items: [] } as never);
-    expect(calls[2].values).toContain('PRJ-TRN-0001');
+    expect(calls[3].values).toContain('PRJ-TRN-0001');
   });
 
   it('caps a page at 100 rows', async () => {

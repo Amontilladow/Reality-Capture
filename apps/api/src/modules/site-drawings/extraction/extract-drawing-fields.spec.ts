@@ -38,7 +38,7 @@ describe('extractDrawingFields', () => {
       }],
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'S-101.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'S-101.pdf');
 
     expect(result.fields?.drawingNumber).toBe('S-101');
     expect(result.fields?.revisionNumber).toBe('C');
@@ -81,7 +81,7 @@ describe('extractDrawingFields', () => {
       ],
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'SD-05730.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'SD-05730.pdf');
 
     expect(result.fields?.drawingNumber).toBe('M19-M4C-C0-PW-AX-SD-05730');
     expect(result.fields?.revisionNumber).toBe('00');
@@ -114,7 +114,7 @@ describe('extractDrawingFields', () => {
       ],
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'S-101.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'S-101.pdf');
 
     expect(result.fields?.drawingNumber).toBe('S-101');
     expect(result.fields?.revisionNumber).toBe('C');
@@ -142,7 +142,7 @@ describe('extractDrawingFields', () => {
       ],
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'S-101.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'S-101.pdf');
 
     expect(result.fields?.drawingNumber).toBe('S-101');
     expect(result.fields?.revisionNumber).toBe('C');
@@ -174,7 +174,7 @@ describe('extractDrawingFields', () => {
       ],
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'S-101.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'S-101.pdf');
 
     expect(result.fields?.revisionNumber).toBe('B'); // untouched by the 'Z' hint
   });
@@ -188,7 +188,7 @@ describe('extractDrawingFields', () => {
       wholePageNativeText: 'DRAWING NO: M-301\nREV: A\nTITLE: ROOF PLAN',
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'M-301.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'M-301.pdf');
 
     expect(result.fields?.drawingNumber).toBe('M-301');
     expect(result.fields?.source).toBe('embedded_text');
@@ -204,7 +204,7 @@ describe('extractDrawingFields', () => {
       wholePageOcrConfidence: 0.6,
     });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'M-301.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'M-301.pdf');
 
     expect(result.fields?.drawingNumber).toBe('M-301');
     expect(result.fields?.source).toBe('ocr');
@@ -214,7 +214,7 @@ describe('extractDrawingFields', () => {
     const storage = { getReadUrl: jest.fn().mockResolvedValue('https://signed.example/abc.pdf') } as unknown as StorageService;
     const aiClient = { extractDrawingStructure: jest.fn().mockRejectedValue(new Error('ai-service down')) } as unknown as AiClientService;
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'corrupt.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'corrupt.pdf');
 
     expect(result.fields).toBeNull();
     expect(result.pageCount).toBeNull();
@@ -223,7 +223,7 @@ describe('extractDrawingFields', () => {
   it('reports the AI service\'s own page count even when extraction finds no fields at all', async () => {
     const { storage, aiClient } = makeDeps({ pageCount: 3, regions: [], wholePageNativeText: 'no recognizable title block content' });
 
-    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'blank.pdf');
+    const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'blank.pdf');
 
     expect(result.fields).toBeNull();
     expect(result.pageCount).toBe(3);
@@ -266,7 +266,7 @@ describe('extractDrawingFields', () => {
         },
       );
 
-      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'old-scan.pdf');
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'old-scan.pdf');
 
       expect(result.fields?.drawingNumber).toBe('S-101');
       expect(result.fields?.revisionNumber).toBe('C');
@@ -283,7 +283,7 @@ describe('extractDrawingFields', () => {
         }],
       });
 
-      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'S-101.pdf');
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'S-101.pdf');
 
       expect(result.fields?.drawingNumber).toBe('S-101');
       expect(aiClient.extractDrawingStructure).toHaveBeenCalledTimes(1);
@@ -295,7 +295,7 @@ describe('extractDrawingFields', () => {
         { regions: [], wholePageNativeText: 'still nothing, even from the deep pass' },
       );
 
-      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'unreadable.pdf');
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'unreadable.pdf');
 
       expect(result.fields).toBeNull();
       expect(aiClient.extractDrawingStructure).toHaveBeenCalledTimes(2);
@@ -313,7 +313,7 @@ describe('extractDrawingFields', () => {
           .mockRejectedValueOnce(new Error('ai-service timed out loading the deep-OCR model')),
       } as unknown as AiClientService;
 
-      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', Buffer.from('x'), 'slow.pdf');
+      const result = await extractDrawingFields(storage, aiClient, 'company-1', 'project-1', 'key.pdf', 'slow.pdf');
 
       expect(result.fields).toBeNull();
       expect(result.pageCount).toBe(1); // the first call's own page count still reported
@@ -345,7 +345,7 @@ describe('extractDrawingFields', () => {
         .mockRejectedValueOnce(new Error('connect ECONNREFUSED 10.12.196.14:8001'))
         .mockResolvedValue(goodResult);
       const aiClient = { extractDrawingStructure: call } as unknown as AiClientService;
-      const promise = extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', Buffer.from('x'), 'S-101.pdf');
+      const promise = extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', 'S-101.pdf');
       await jest.advanceTimersByTimeAsync(60_000);
       const result = await promise;
       expect(call).toHaveBeenCalledTimes(3);
@@ -357,7 +357,7 @@ describe('extractDrawingFields', () => {
       const { storage } = makeDeps();
       const call = jest.fn().mockRejectedValue(new Error('connect ECONNREFUSED 10.12.196.14:8001'));
       const aiClient = { extractDrawingStructure: call } as unknown as AiClientService;
-      const promise = extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', Buffer.from('x'), 'S-101.pdf');
+      const promise = extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', 'S-101.pdf');
       await jest.advanceTimersByTimeAsync(120_000);
       const result = await promise;
       expect(call).toHaveBeenCalledTimes(5); // first try plus four retries
@@ -368,7 +368,7 @@ describe('extractDrawingFields', () => {
       const { storage } = makeDeps();
       const call = jest.fn().mockRejectedValue(Object.assign(new Error('Unprocessable'), { response: { status: 422 } }));
       const aiClient = { extractDrawingStructure: call } as unknown as AiClientService;
-      const result = await extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', Buffer.from('x'), 'S-101.pdf');
+      const result = await extractDrawingFields(storage, aiClient, 'c', 'p', 'k.pdf', 'S-101.pdf');
       expect(call).toHaveBeenCalledTimes(1);
       expect(result.extractionFailed).toBe(true);
     });

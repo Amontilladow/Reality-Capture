@@ -31,6 +31,20 @@ const BULK_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024;
 const MERGED_PDF_MAX_DRAWINGS = 150;
 const MERGED_PDF_MAX_BYTES = 150 * 1024 * 1024;
 
+// Who is asking for a drawing file. A user request always carries the caller's company role, and every role check
+// below runs against it. The server's own internal fetch (a share link reading the source file of a drawing it already
+// authorised) says so explicitly with INTERNAL_SYSTEM_ACCESS. A missing role is never read as "internal": it is
+// refused (fail closed), so a user-facing call site that forgets the role cannot skip the EDAR / approved-copy checks.
+export const INTERNAL_SYSTEM_ACCESS: unique symbol = Symbol('site-drawing-internal-system-access');
+export type DrawingFileCaller = CompanyRole | typeof INTERNAL_SYSTEM_ACCESS;
+
+// The caller's role, or null for the explicit internal system caller. Throws for anything else.
+export function drawingCallerRole(caller: DrawingFileCaller | null | undefined): CompanyRole | null {
+  if (caller === INTERNAL_SYSTEM_ACCESS) return null;
+  if (typeof caller === 'string' && caller.length > 0) return caller;
+  throw new ForbiddenException('Your role could not be confirmed, so this file is not handed out. Sign in again and retry.');
+}
+
 // File delivery for the drawing register: the authorised view/download URL (superseded watermark, status stamp,
 // EDAR controlled copy), the bulk ZIP and the merged package PDF. Moved out of SiteDrawingsService unchanged.
 @Injectable()
@@ -49,7 +63,7 @@ export class SiteDrawingDownloadsService {
   // sufficient (it's resolved through the project it actually belongs to).
   //
   // `purpose` splits the one URL this always was into what the spec
-  // actually asks for two different things: 'view' (default) backs the
+  // actually asks for two different things: 'view' backs the
   // in-browser PDF viewer, which must keep working on a superseded
   // revision (section 7/8 require the watermark + history to stay
   // reachable there); 'download' backs an explicit save-the-file action
@@ -66,8 +80,10 @@ export class SiteDrawingDownloadsService {
   // mutating methods. Section 9's "audit events for document access,
   // download" needs this logged regardless of HTTP verb.
   async getAuthorizedDownloadUrl(
-    companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download' = 'view', companyRole?: CompanyRole,
+    companyId: string, projectId: string, userId: string, revisionId: string, purpose: 'view' | 'download', caller: DrawingFileCaller,
   ): Promise<{ url: string; expiresInSeconds: number; workflowStatus: SiteDrawingWorkflowStatus; isSuperseded: boolean; watermarked: boolean; m4ReleaseStatus?: M4ReleaseStatus | null; edarStamp?: 'released' | 'pending' }> {
+    // null only for the explicit internal system caller; a missing role throws here, before anything is read.
+    const companyRole = drawingCallerRole(caller);
     await assertProjectInCompany(this.db, companyId, projectId);
     // The document's category comes with the revision (same query), because the stamp wording depends on it.
     const [revision] = await this.db.withTenant(companyId, sql => sql<(SiteDrawingRevisionRow & { documentCategory?: DocumentCategory | null })[]>`
@@ -93,7 +109,7 @@ export class SiteDrawingDownloadsService {
     // Engineering release for the Construction Team and anyone without engineering access; a consultant's Code A/B alone
     // never makes a drawing downloadable. Other categories keep the Construction Team's approved-copies-only rule.
     // Checked here so the single download, the bulk ZIP, the package PDF, offline packages and share links all get the
-    // same rule. A call with no role is the server's own internal fetch (a share link's source file), never a user.
+    // same rule. Only the explicit INTERNAL_SYSTEM_ACCESS caller (a share link's source file) has no role here.
     const governed = isEdarGoverned(revision.documentCategory);
     if (purpose === 'download' && companyRole) {
       const reason = governed
@@ -272,7 +288,7 @@ export class SiteDrawingDownloadsService {
   // "Download PDF" would hand it out (stamped copy, access audited per file), in one ZIP. The caller's role is
   // checked by the controller. Limits keep one request from exhausting memory: at most BULK_DOWNLOAD_MAX_DRAWINGS
   // drawings and BULK_DOWNLOAD_MAX_BYTES in total; anything left out is listed in NOT_INCLUDED.txt, never silently dropped.
-  async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[], companyRole?: CompanyRole): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
+  async bulkDownloadCurrent(companyId: string, projectId: string, userId: string, ids: string[], companyRole: CompanyRole): Promise<{ buffer: Buffer; filename: string; included: number; skipped: number }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     const unique = Array.from(new Set(ids));
     if (unique.length === 0) throw new BadRequestException('Select at least one drawing.');
@@ -323,7 +339,7 @@ export class SiteDrawingDownloadsService {
   // Construction Team still gets approved (Code A/B) stamped PDFs only, and every access is audited. Anything left
   // out (not approved for this role, not a PDF, too large) is named on the contents page, never silently dropped.
   async mergedPdfCurrent(
-    companyId: string, projectId: string, userId: string, ids: string[], packageName: string, companyRole?: CompanyRole,
+    companyId: string, projectId: string, userId: string, ids: string[], packageName: string, companyRole: CompanyRole,
   ): Promise<{ buffer: Buffer; filename: string; included: number; excluded: { label: string; reason: string }[] }> {
     await assertProjectInCompany(this.db, companyId, projectId);
     const unique = Array.from(new Set(ids));
