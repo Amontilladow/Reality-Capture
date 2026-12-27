@@ -7,13 +7,15 @@ import { RelationshipExtractionService } from './relationship-extraction.service
 import { SignalsService } from './signals.service';
 import { ScoringService } from './scoring.service';
 import { RiskService } from './risk.service';
+import { RiskAnalyticsService } from './risk-analytics.service';
+import { RiskReportsService } from './risk-reports.service';
 import { RiskController } from './risk.controller';
 import { RiskEntitySync } from './risk-side-effects';
 
 @Module({
   imports: [DatabaseModule, AiClientModule, AiUsageModule],
   controllers: [RiskController],
-  providers: [RiskGraphService, RelationshipExtractionService, SignalsService, ScoringService, RiskService, RiskEntitySync],
-  exports: [RiskGraphService, RiskService, RiskEntitySync],
+  providers: [RiskGraphService, RelationshipExtractionService, SignalsService, ScoringService, RiskService, RiskAnalyticsService, RiskReportsService, RiskEntitySync],
+  exports: [RiskGraphService, RiskService, RiskAnalyticsService, RiskEntitySync],
 })
 export class RiskModule {}

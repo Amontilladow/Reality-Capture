@@ -1,4 +1,6 @@
-import { RiskService } from './risk.service';
+import { RiskReportsService } from './risk-reports.service';
+import type { RiskService } from './risk.service';
+import type { RiskAnalyticsService } from './risk-analytics.service';
 import { AI_QUOTA_REACHED } from '../ai-platform/usage/ai-usage.service';
 import type { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
@@ -6,7 +8,7 @@ import type { AiUsageService } from '../ai-platform/usage/ai-usage.service';
 // The risk briefing/explanation endpoints are paid LLM calls on the shared
 // provider: they must draw on the same per-role AiUsageService quota as the
 // assistant, and must not reach the model once that quota is spent.
-describe('RiskService AI quota', () => {
+describe('RiskReportsService AI quota', () => {
   const user = { id: 'user-1', companyRole: 'project_engineer' as const };
 
   function makeService(allowed: boolean) {
@@ -15,18 +17,24 @@ describe('RiskService AI quota', () => {
       explainRisk: jest.fn().mockResolvedValue({ narrative: 'explanation' }),
     };
     const aiUsage = { checkAndReserve: jest.fn().mockResolvedValue({ allowed, dailyUsed: 1, dailyLimit: 10 }) };
-    const svc = new RiskService(
-      null as never, null as never, null as never, null as never, null as never,
+    const analytics = {
+      getExecutiveSummary: jest.fn().mockResolvedValue({ totalOpenRisks: 3 }),
+      getTopRisks: jest.fn().mockResolvedValue([]),
+      getRiskClusters: jest.fn().mockResolvedValue([]),
+    };
+    const risk = {
+      getRisk: jest.fn().mockResolvedValue({ title: 'Risk', factors: [] }),
+      getEvidenceWithNodes: jest.fn().mockResolvedValue([]),
+      getRiskChain: jest.fn().mockResolvedValue({ steps: [] }),
+    };
+    const svc = new RiskReportsService(
+      null as never,
+      risk as unknown as RiskService,
+      analytics as unknown as RiskAnalyticsService,
       aiClient as unknown as AiClientService,
       aiUsage as unknown as AiUsageService,
     );
-    jest.spyOn(svc, 'getExecutiveSummary').mockResolvedValue({ totalOpenRisks: 3 } as never);
-    jest.spyOn(svc, 'getTopRisks').mockResolvedValue([] as never);
-    jest.spyOn(svc, 'getRiskClusters').mockResolvedValue([] as never);
-    jest.spyOn(svc, 'getRisk').mockResolvedValue({ title: 'Risk', factors: [] } as never);
-    jest.spyOn(svc, 'getEvidenceWithNodes').mockResolvedValue([] as never);
-    jest.spyOn(svc, 'getRiskChain').mockResolvedValue({ steps: [] } as never);
-    return { svc, aiClient, aiUsage };
+    return { svc, aiClient, aiUsage, analytics };
   }
 
   it('charges the briefing to the requesting user and calls the model when within quota', async () => {
@@ -51,8 +59,8 @@ describe('RiskService AI quota', () => {
   });
 
   it('spends no quota when there is nothing to summarize', async () => {
-    const { svc, aiUsage } = makeService(true);
-    jest.spyOn(svc, 'getExecutiveSummary').mockResolvedValue({ totalOpenRisks: 0 } as never);
+    const { svc, aiUsage, analytics } = makeService(true);
+    analytics.getExecutiveSummary.mockResolvedValue({ totalOpenRisks: 0 });
     await svc.generateAiBriefing('company-1', 'project-1', user);
     expect(aiUsage.checkAndReserve).not.toHaveBeenCalled();
   });

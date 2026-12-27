@@ -4,6 +4,7 @@ import { IssuesService } from '../issues/issues.service';
 import { IssueDashboardService } from '../issues/issue-dashboard.service';
 import { SnaggingService } from '../snagging/snagging.service';
 import { RiskService } from '../risk/risk.service';
+import { RiskAnalyticsService } from '../risk/risk-analytics.service';
 import { ProgressReportsService } from '../progress-reports/progress-reports.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ProjectsService } from '../projects/projects.service';
@@ -71,6 +72,7 @@ export class AiToolsService {
     private readonly qa: QaInspectionsService,
     private readonly siteDrawings: SiteDrawingsService,
     private readonly issueDashboard: IssueDashboardService,
+    private readonly riskAnalytics: RiskAnalyticsService,
   ) {}
 
   async getProjectSummary(ctx: AssistantContext): Promise<ToolResult> {
@@ -193,7 +195,7 @@ export class AiToolsService {
   }
 
   async getHighRiskIssues(ctx: AssistantContext, limit = 10): Promise<ToolResult> {
-    const risks = await this.risk.getTopRisks(ctx.companyId, ctx.projectId, limit);
+    const risks = await this.riskAnalytics.getTopRisks(ctx.companyId, ctx.projectId, limit);
     return {
       tool: 'getHighRiskIssues', category: 'risk',
       data: risks.map((r) => ({
@@ -330,7 +332,7 @@ export class AiToolsService {
   }
 
   async getRiskSummary(ctx: AssistantContext): Promise<ToolResult> {
-    const summary = await this.risk.getExecutiveSummary(ctx.companyId, ctx.projectId);
+    const summary = await this.riskAnalytics.getExecutiveSummary(ctx.companyId, ctx.projectId);
     return { tool: 'getRiskSummary', category: 'risk', data: summary };
   }
 

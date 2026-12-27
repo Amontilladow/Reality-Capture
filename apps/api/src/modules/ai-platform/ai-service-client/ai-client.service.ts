@@ -189,7 +189,7 @@ export class AiClientService {
    * awaited, not fire-and-forget, since its result is shown directly to the
    * user, and it rejects on failure (contract 2 in the class doc). Callers must
    * catch and degrade gracefully (never surface a 500 for an AI outage);
-   * see RiskService.generateAiBriefing()/generateAiExplanation().
+   * see RiskReportsService.generateAiBriefing()/generateAiExplanation().
    */
   async generateRiskBriefing(companyId: string, projectId: string, context: string): Promise<{ narrative: string }> {
     return this.call('/risk/briefing', { company_id: companyId, project_id: projectId, context }, 30_000);

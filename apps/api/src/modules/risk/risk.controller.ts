@@ -6,6 +6,8 @@ import type { AuthenticatedUser, RiskNodeType } from '@engineeringos/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireProjectPermission } from '../../common/decorators/require-project-permission.decorator';
 import { RiskService } from './risk.service';
+import { RiskAnalyticsService } from './risk-analytics.service';
+import { RiskReportsService } from './risk-reports.service';
 import { RISK_WORTHY_NODE_TYPES } from './risk-catalog';
 import { OverrideRiskDto } from './dto/override-risk.dto';
 import { SetRiskStatusDto } from './dto/set-risk-status.dto';
@@ -34,6 +36,8 @@ import { ok } from '../../common/http/ok-response';
 export class RiskController {
   constructor(
     private readonly risk: RiskService,
+    private readonly analytics: RiskAnalyticsService,
+    private readonly reports: RiskReportsService,
   ) {}
 
   @Post('recalculate')
@@ -47,35 +51,35 @@ export class RiskController {
   @Get('summary')
   @ApiOperation({ summary: 'Executive Risk Summary — overall score/level/trend and headline counts' })
   async getSummary(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.risk.getExecutiveSummary(u.companyId, pid));
+    return ok(await this.analytics.getExecutiveSummary(u.companyId, pid));
   }
 
   @Get('top')
   @ApiOperation({ summary: 'Top management risks, ranked by current score' })
   async getTop(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('limit') limit?: string) {
-    return ok(await this.risk.getTopRisks(u.companyId, pid, limit ? Number(limit) : undefined));
+    return ok(await this.analytics.getTopRisks(u.companyId, pid, limit ? Number(limit) : undefined));
   }
 
   @Get('emerging')
   @ApiOperation({ summary: 'Emerging risks — not yet critical, but trending up' })
   async getEmerging(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('limit') limit?: string) {
-    return ok(await this.risk.getEmergingRisks(u.companyId, pid, limit ? Number(limit) : undefined));
+    return ok(await this.analytics.getEmergingRisks(u.companyId, pid, limit ? Number(limit) : undefined));
   }
 
   @Get('by-discipline')
   async getByDiscipline(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.risk.getRiskByDiscipline(u.companyId, pid));
+    return ok(await this.analytics.getRiskByDiscipline(u.companyId, pid));
   }
 
   @Get('by-location')
   async getByLocation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.risk.getRiskByLocation(u.companyId, pid));
+    return ok(await this.analytics.getRiskByLocation(u.companyId, pid));
   }
 
   @Get('clusters')
   @ApiOperation({ summary: 'Locations with a concentration of connected open risk' })
   async getClusters(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.risk.getRiskClusters(u.companyId, pid));
+    return ok(await this.analytics.getRiskClusters(u.companyId, pid));
   }
 
   @Get('trend')
@@ -83,7 +87,7 @@ export class RiskController {
   async getTrend(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('days') days?: string) {
     const parsed = Number(days) as 7 | 14 | 30 | 90;
     const validDays: (7 | 14 | 30 | 90)[] = [7, 14, 30, 90];
-    return ok(await this.risk.getProjectRiskTrend(u.companyId, pid, validDays.includes(parsed) ? parsed : 30));
+    return ok(await this.analytics.getProjectRiskTrend(u.companyId, pid, validDays.includes(parsed) ? parsed : 30));
   }
 
   @Get('movement')
@@ -91,13 +95,13 @@ export class RiskController {
   async getMovement(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('days') days?: string) {
     const parsed = Number(days) as 7 | 14 | 30;
     const validDays: (7 | 14 | 30)[] = [7, 14, 30];
-    return ok(await this.risk.getRiskMovement(u.companyId, pid, validDays.includes(parsed) ? parsed : 7));
+    return ok(await this.analytics.getRiskMovement(u.companyId, pid, validDays.includes(parsed) ? parsed : 7));
   }
 
   @Get('data-availability')
   @ApiOperation({ summary: 'Honest data-availability breakdown for empty/partial states' })
   async getDataAvailability(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.risk.getDataAvailability(u.companyId, pid));
+    return ok(await this.analytics.getDataAvailability(u.companyId, pid));
   }
 
   @Get('briefing')
@@ -106,7 +110,7 @@ export class RiskController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'AI-generated project risk briefing, grounded in the executive summary/top risks/clusters -- never a raw model call' })
   async getAiBriefing(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.risk.generateAiBriefing(u.companyId, pid, u));
+    return ok(await this.reports.generateAiBriefing(u.companyId, pid, u));
   }
 
   // Binary-response endpoint: same StreamableFile + passthrough Response
@@ -123,7 +127,7 @@ export class RiskController {
     @Body() dto: GenerateRiskPdfDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.risk.generatePdf(u.companyId, pid, dto.aiBriefing);
+    const { buffer, filename } = await this.reports.generatePdf(u.companyId, pid, dto.aiBriefing);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -142,10 +146,10 @@ export class RiskController {
     @Query('discipline') discipline?: string,
   ) {
     if (rootNodeId) {
-      const result = await this.risk.getGraphNeighborhood(u.companyId, pid, rootNodeId, maxDepth ? Number(maxDepth) : undefined);
+      const result = await this.analytics.getGraphNeighborhood(u.companyId, pid, rootNodeId, maxDepth ? Number(maxDepth) : undefined);
       return ok(result);
     }
-    const result = await this.risk.getProjectGraph(u.companyId, pid, {
+    const result = await this.analytics.getProjectGraph(u.companyId, pid, {
       nodeTypes: nodeTypes ? (nodeTypes.split(',') as RiskNodeType[]) : undefined,
       discipline,
     });
@@ -155,7 +159,7 @@ export class RiskController {
   @Get('graph/nodes/:nodeId')
   @ApiOperation({ summary: 'Node detail for the graph visualization: the node, its associated risk if any, and its direct neighbors' })
   async getGraphNodeDetail(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('nodeId') nodeId: string) {
-    return ok(await this.risk.getNodeDetail(u.companyId, nodeId, pid));
+    return ok(await this.analytics.getNodeDetail(u.companyId, nodeId, pid));
   }
 
   @Get()
@@ -255,6 +259,7 @@ export class RiskController {
     @Param('riskId') riskId: string,
     @Body() dto: SetHumanAssessmentDto,
   ) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.setHumanAssessment(u.companyId, pid, riskId, u.id, dto));
   }
 
@@ -267,6 +272,7 @@ export class RiskController {
     @Param('riskId') riskId: string,
     @Body() dto: SetMatrixOverrideDto,
   ) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.setMatrixOverride(u.companyId, pid, riskId, u.id, dto));
   }
 
@@ -274,6 +280,7 @@ export class RiskController {
   @RequireProjectPermission('manage_project_records')
   @ApiOperation({ summary: 'Clear a Risk Matrix override, reverting to the default priority (human assessment, else AI score)' })
   async clearMatrixOverride(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.clearMatrixOverride(u.companyId, pid, riskId, u.id));
   }
 
@@ -290,7 +297,8 @@ export class RiskController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'AI-generated explanation of this risk, grounded in its own factors/evidence/chain -- never a different recommendation than the deterministic one' })
   async getAiExplanation(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string) {
-    return ok(await this.risk.generateAiExplanation(u.companyId, pid, riskId, u));
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
+    return ok(await this.reports.generateAiExplanation(u.companyId, pid, riskId, u));
   }
 
   @Patch(':riskId/override')
@@ -312,6 +320,7 @@ export class RiskController {
   @Patch(':riskId/status')
   @RequireProjectPermission('manage_project_records')
   async setStatus(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('riskId') riskId: string, @Body() dto: SetRiskStatusDto) {
+    await this.risk.assertRiskInProject(u.companyId, pid, riskId);
     return ok(await this.risk.setStatus(u.companyId, pid, riskId, u.id, dto.status, dto.reason));
   }
 

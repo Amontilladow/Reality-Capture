@@ -9,7 +9,7 @@ import { IssueDashboardService } from '../issues/issue-dashboard.service';
 import { SnaggingService } from '../snagging/snagging.service';
 import { RfisService } from '../rfis/rfis.service';
 import { QaqcService } from '../qaqc/qaqc.service';
-import { RiskService } from '../risk/risk.service';
+import { RiskAnalyticsService } from '../risk/risk-analytics.service';
 import { AiClientService } from '../ai-platform/ai-service-client/ai-client.service';
 import { AiUsageService, AI_QUOTA_REACHED, type AiQuotaSubject } from '../ai-platform/usage/ai-usage.service';
 import { BimService } from '../bim/bim.service';
@@ -27,7 +27,7 @@ export class ReportsService {
     private readonly snagging: SnaggingService,
     private readonly rfis: RfisService,
     private readonly qaqc: QaqcService,
-    private readonly risk: RiskService,
+    private readonly riskAnalytics: RiskAnalyticsService,
     private readonly aiClient: AiClientService,
     private readonly bim: BimService,
     private readonly aiUsage: AiUsageService,
@@ -127,7 +127,7 @@ export class ReportsService {
 
     const rows = await Promise.all(projects.map(async (project) => {
       const [risk, issuesSummary, snaggingSummary, rfisSummary, qaqcSummary, models] = await Promise.all([
-        this.risk.getExecutiveSummary(companyId, project.id),
+        this.riskAnalytics.getExecutiveSummary(companyId, project.id),
         this.issueDashboard.getSummary(companyId, project.id),
         this.snagging.getSummary(companyId, project.id),
         this.rfis.getSummary(companyId, project.id),
@@ -164,7 +164,7 @@ export class ReportsService {
 
   // ── AI reasoning layer (extends Risk's) ─────────────────────────────────
   //
-  // Same reasoning as RiskService.generateAiBriefing()'s own comment: the AI
+  // Same reasoning as RiskReportsService.generateAiBriefing()'s own comment: the AI
   // never computes a figure and never sees raw project data; it only
   // receives a plain-text context string built here from the exact same
   // already-computed KPIs/risk summary the deterministic conclusion panel
@@ -176,7 +176,7 @@ export class ReportsService {
   async generateAiBriefing(companyId: string, projectId: string, user: AiQuotaSubject): Promise<StructuredBriefing | { unavailable: true; reason: string }> {
     const [kpis, risk] = await Promise.all([
       this.getKpis(companyId, projectId),
-      this.risk.getExecutiveSummary(companyId, projectId).catch(() => null),
+      this.riskAnalytics.getExecutiveSummary(companyId, projectId).catch(() => null),
     ]);
 
     const hasActivity = kpis.issues.summary.total > 0 || kpis.snagging.summary.total > 0
@@ -187,7 +187,7 @@ export class ReportsService {
 
     const context = buildReportsBriefingContext(kpis, risk);
     // Paid LLM call on the shared provider; same per-role quota as the
-    // assistant (see RiskService.generateAiBriefing()).
+    // assistant (see RiskReportsService.generateAiBriefing()).
     if (!(await this.aiUsage.checkAndReserve(user.id, user.companyRole)).allowed) {
       return { unavailable: true, reason: AI_QUOTA_REACHED };
     }
@@ -390,7 +390,7 @@ export class ReportsService {
 // pattern as risk.service.ts's buildRiskBriefingContext/computeProjectRiskIndex) ──
 
 type Kpis = Awaited<ReturnType<ReportsService['getKpis']>>;
-type RiskSummary = Awaited<ReturnType<RiskService['getExecutiveSummary']>> | null;
+type RiskSummary = Awaited<ReturnType<RiskAnalyticsService['getExecutiveSummary']>> | null;
 
 export interface StructuredBriefing {
   conclusion: string;

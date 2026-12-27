@@ -55,7 +55,7 @@ export interface RiskPdfData {
   // with a placeholder, when no briefing was ever generated.
   aiBriefing?: string;
   // Honest per-source availability, straight from
-  // RiskService.getDataAvailability(): never summarized or reworded, so
+  // RiskAnalyticsService.getDataAvailability(): never summarized or reworded, so
   // an unconnected module (Programme, Procurement) reads exactly as
   // "Not connected" here too, never omitted or implied to exist.
   dataAvailabilityNotes: string[];

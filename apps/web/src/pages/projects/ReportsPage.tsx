@@ -5,7 +5,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DRAWING_UPDATE_STATUS_LABELS } from '@engineeringos/types';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { BarChart } from '../../components/charts/BarChart';
 import {
   BigStat, ColumnBars, DashCanvas, DashCard, DashHero, Glyph, NoirList, RadialGauge, SegmentBar,
 } from '../../components/dash/Dash';
@@ -22,15 +21,11 @@ import { Sparkline } from '../../components/ui/Sparkline';
 import { TrendBadge } from '../../components/ui/TrendBadge';
 import { LiveActivityFeed } from '../../components/live/LiveActivityFeed';
 import { apiErrorMessage, apiDownload } from '../../lib/api/client';
-import { RegisterList, RegisterRow, shortStatusCode } from '../../components/ui/Register';
-import { ISSUE_STATUS_TONE } from '../../lib/status-tone';
 import { PageTabs, reportTabs } from '../../components/layout/PageTabs';
 import {
   STATUS_LABELS, PRIORITY_LABELS, ISSUE_DISCIPLINE_LABELS, formatDateTime,
 } from '../../lib/constants/issue-constants';
 import { SNAG_STATUS_LABELS, SNAG_PRIORITY_LABELS } from '../../lib/constants/snagging-constants';
-import { QAQC_STATUS_LABELS, QAQC_RECORD_TYPE_SHORT_LABELS } from '../../lib/constants/qaqc-constants';
-import type { QaqcStatus, QaqcRecordType } from '../../lib/api/qaqc-records.api';
 import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 import { riskLevelColors, RISK_LEVEL_LABELS } from '../../lib/chart-theme';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -40,6 +35,8 @@ import {
 } from '../../lib/executive-signals';
 import { TakePhotoButton } from '../../components/ui/TakePhotoButton';
 import { projectKeys } from '../../lib/query-keys';
+import { ReportModuleSection, type ReportModuleSectionConfig } from './ReportModuleSection';
+import { ReportOpenIssues, ReportOpenSnags, ReportOpenQaqcRecords } from './ReportOpenLists';
 
 // One-line lead for each report section, so the reader gets the
 // implication before the stat-tile wall and tables below it (Phase 4:
@@ -208,6 +205,210 @@ export default function ReportsPage() {
     topRisksQuery.refetch();
     documentsQuery.refetch();
   }
+
+  // The four module sections (Issues, Snagging, RFIs, QAQC) share one layout
+  // (ReportModuleSection); each entry fills in its counts, breakdown and lists.
+  const moduleSections: ReportModuleSectionConfig[] = kpis ? [
+    // ── Issues ─────────────────────────────────────────────────────────
+    {
+      key: 'issues',
+      title: 'Issues',
+      lead: sectionLead(kpis.issues.summary.total, [
+        { label: 'critical', count: kpis.issues.summary.critical },
+        { label: 'overdue', count: kpis.issues.summary.overdue },
+      ], 'issues'),
+      tiles: [
+        { label: 'Total', value: kpis.issues.summary.total },
+        { label: 'Open', value: kpis.issues.summary.open },
+        { label: 'In progress', value: kpis.issues.summary.inProgress },
+        { label: 'Resolved', value: kpis.issues.summary.resolved },
+        { label: 'Closed', value: kpis.issues.summary.closed },
+        { label: 'Critical', value: kpis.issues.summary.critical, tone: 'danger' },
+        { label: 'Overdue', value: kpis.issues.summary.overdue, tone: 'danger' },
+      ],
+      total: kpis.issues.summary.total,
+      emptyText: 'No issues logged on this project yet.',
+      charts: {
+        columns: 3,
+        items: [
+          { title: 'By status', chartTitle: 'Issues by status', unit: 'issues', data: chartRows(kpis.issues.byStatus, STATUS_LABELS, 'natural') },
+          { title: 'By priority', chartTitle: 'Issues by priority', unit: 'issues', data: chartRows(kpis.issues.byPriority, PRIORITY_LABELS, 'natural'), focalKey: 'critical', focalTone: 'danger' },
+          { title: 'By discipline', chartTitle: 'Issues by discipline', unit: 'issues', data: chartRows(kpis.issues.byDiscipline, ISSUE_DISCIPLINE_LABELS, 'count') },
+        ],
+      },
+      after: kpis.issues.openList.length > 0 && (
+        <ReportOpenIssues items={kpis.issues.openList} onOpen={(issueId) => navigate(`/projects/${projectId}/issues?issueId=${issueId}`)} />
+      ),
+    },
+    // ── Snagging ───────────────────────────────────────────────────────
+    {
+      key: 'snagging',
+      title: 'Snagging',
+      lead: sectionLead(kpis.snagging.summary.total, [
+        { label: 'overdue', count: kpis.snagging.summary.overdue },
+      ], 'snag items'),
+      tiles: [
+        { label: 'Total', value: kpis.snagging.summary.total },
+        { label: 'Open', value: kpis.snagging.summary.open },
+        { label: 'Fixed', value: kpis.snagging.summary.fixed },
+        { label: 'Verified', value: kpis.snagging.summary.verified },
+        { label: 'Overdue', value: kpis.snagging.summary.overdue, tone: 'danger' },
+      ],
+      total: kpis.snagging.summary.total,
+      emptyText: 'No snag items logged on this project yet.',
+      charts: {
+        columns: 3,
+        items: [
+          { title: 'By status', chartTitle: 'Snag items by status', unit: 'snag items', data: chartRows(kpis.snagging.byStatus, SNAG_STATUS_LABELS, 'natural') },
+          { title: 'By priority', chartTitle: 'Snag items by priority', unit: 'snag items', data: chartRows(kpis.snagging.byPriority, SNAG_PRIORITY_LABELS, 'natural'), focalKey: 'critical', focalTone: 'danger' },
+          { title: 'By trade', chartTitle: 'Snag items by trade', unit: 'snag items', data: chartRows(kpis.snagging.byTrade, null, 'count') },
+        ],
+      },
+      after: kpis.snagging.openList.length > 0 && (
+        <ReportOpenSnags items={kpis.snagging.openList} />
+      ),
+    },
+    // ── RFIs ───────────────────────────────────────────────────────────
+    {
+      key: 'rfis',
+      title: 'RFIs',
+      lead: sectionLead(kpis.rfis.summary.total, [
+        { label: 'overdue', count: kpis.rfis.summary.overdue },
+      ], 'RFIs'),
+      tiles: [
+        { label: 'Total', value: kpis.rfis.summary.total },
+        { label: 'Open', value: kpis.rfis.summary.open },
+        { label: 'Overdue', value: kpis.rfis.summary.overdue, tone: 'danger' },
+      ],
+      extraTile: (
+        <>
+          {/* The "one click": clicking this tile expands the
+              not-applied list below, right on this page. */}
+          <button
+            type="button"
+            onClick={() => setDrawingListOpen((v) => !v)}
+            className="panel p-4 text-left hover:bg-base-700 transition-colors"
+          >
+            <div className="text-xs text-ink-500 mb-0 font-medium">Drawing/Model Updated: Applied</div>
+            <div className={`text-xl font-semibold tabular-nums ${kpis.rfis.drawingUpdateStatus.notApplied > 0 ? 'text-warn' : 'text-ink-100'}`}>
+              {kpis.rfis.drawingUpdateStatus.applied} of {kpis.rfis.drawingUpdateStatus.totalRequiringDrawingUpdate}
+            </div>
+          </button>
+        </>
+      ),
+      total: kpis.rfis.summary.total,
+      emptyText: 'No RFIs logged on this project yet.',
+      charts: {
+        columns: 2,
+        items: [
+          { title: 'By drawing/model updated status', chartTitle: 'RFIs by drawing/model updated status', unit: 'RFIs', data: chartRows(kpis.rfis.byDrawingImpact, DRAWING_UPDATE_STATUS_LABELS, 'natural') },
+        ],
+        extra: (
+          <div className="panel p-4">
+            <div className="field-label !mb-2">Drawing update follow-up</div>
+            <div className="flex items-center justify-center h-[220px]">
+              <div className="text-center">
+                <div className="text-3xl font-semibold tabular-nums text-ink-100">
+                  {kpis.rfis.drawingUpdateStatus.notApplied}
+                </div>
+                <div className="text-xs text-ink-500 mt-2">not yet applied</div>
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      after: (
+        drawingListOpen && (
+          <div className="panel tick-frame overflow-hidden">
+            {kpis.rfis.notAppliedList.length === 0 ? (
+              <div className="p-8 text-center text-sm text-ink-500">
+                Every RFI requiring a drawing update has been applied.
+              </div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-ink-500 border-b border-base-600">
+                    <th className="px-4 py-2 font-medium">Number</th>
+                    <th className="px-4 py-2 font-medium">Subject</th>
+                    <th className="px-4 py-2 font-medium">Owner</th>
+                    <th className="px-4 py-2 font-medium">Days flagged</th>
+                    <th className="px-4 py-2 font-medium" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {kpis.rfis.notAppliedList.map((item) => {
+                    const daysFlagged = Math.max(0, Math.floor((Date.now() - new Date(item.createdAt).getTime()) / (1000 * 60 * 60 * 24)));
+                    const isSending = remindMutation.isPending && remindMutation.variables === item.id;
+                    const wasSent = remindedIds.has(item.id);
+                    return (
+                      <tr key={item.id} className="border-b border-base-700/60 last:border-0">
+                        <td className="px-4 py-2 font-mono text-xs text-ink-500">{item.rfiNumber ?? item.id.slice(0, 8)}</td>
+                        <td className="px-4 py-2">{item.subject}</td>
+                        <td className="px-4 py-2 text-ink-300">{item.drawingUpdateOwnerName ?? 'Unassigned'}</td>
+                        <td className="px-4 py-2 text-ink-300">{daysFlagged}</td>
+                        <td className="px-4 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => remindMutation.mutate(item.id)}
+                            disabled={isSending}
+                            className="btn-secondary !px-2 !py-2 "
+                          >
+                            {isSending ? 'Sending…' : wasSent ? 'Sent' : 'Send reminder'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            {remindMutation.isError && <p className="field-error p-4">{apiErrorMessage(remindMutation.error)}</p>}
+          </div>
+        )
+      ),
+    },
+    // ── QAQC (NCR/SOR/WIR/MIR) ─────────────────────────────────────────
+    {
+      key: 'qaqc',
+      title: 'QAQC',
+      headerTitle: 'QAQC: NCR, SOR, WIR & MIR',
+      lead: sectionLead(kpis.qaqc.summary.total, [
+        { label: 'critical', count: kpis.qaqc.summary.critical },
+        { label: 'overdue', count: kpis.qaqc.summary.overdue },
+      ], 'QA/QC records'),
+      tiles: [
+        { label: 'Pending confirmation', value: kpis.qaqc.summary.pendingConfirmation },
+        { label: 'Critical', value: kpis.qaqc.summary.critical, tone: 'danger' },
+        { label: 'Overdue', value: kpis.qaqc.summary.overdue, tone: 'danger' },
+        { label: 'Total', value: kpis.qaqc.summary.total },
+      ],
+      extra: (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="panel p-4">
+            <div className="text-xs text-ink-500 mb-0 font-medium">NCR: Open / Total / Closed</div>
+            <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.ncrOpen} / {kpis.qaqc.summary.ncrTotal} / {kpis.qaqc.summary.ncrClosed}</div>
+          </div>
+          <div className="panel p-4">
+            <div className="text-xs text-ink-500 mb-0 font-medium">SOR: Open / Total / Closed</div>
+            <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.sorOpen} / {kpis.qaqc.summary.sorTotal} / {kpis.qaqc.summary.sorClosed}</div>
+          </div>
+          <div className="panel p-4">
+            <div className="text-xs text-ink-500 mb-0 font-medium">WIR: Open / Total / Closed</div>
+            <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.wirOpen} / {kpis.qaqc.summary.wirTotal} / {kpis.qaqc.summary.wirClosed}</div>
+          </div>
+          <div className="panel p-4">
+            <div className="text-xs text-ink-500 mb-0 font-medium">MIR: Open / Total / Closed</div>
+            <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.mirOpen} / {kpis.qaqc.summary.mirTotal} / {kpis.qaqc.summary.mirClosed}</div>
+          </div>
+        </div>
+      ),
+      total: kpis.qaqc.summary.total,
+      emptyText: 'No NCR/SOR/WIR/MIR records logged on this project yet.',
+      whenNotEmpty: kpis.qaqc.openList.length > 0 && (
+        <ReportOpenQaqcRecords items={kpis.qaqc.openList} />
+      ),
+    },
+  ] : [];
 
   return (
     <>
@@ -493,338 +694,7 @@ export default function ReportsPage() {
         {kpisQuery.isLoading && <p className="text-sm text-ink-500">Loading report data…</p>}
         {kpisQuery.isError && <p className="field-error">{apiErrorMessage(kpisQuery.error)}</p>}
 
-        {kpis && (
-          <>
-            {/* ── Issues ─────────────────────────────────────────────── */}
-            <MobileFold title="Issues" summary={sectionLead(kpis.issues.summary.total, [{ label: 'critical', count: kpis.issues.summary.critical }, { label: 'overdue', count: kpis.issues.summary.overdue }], 'issues')}>
-            <section className="space-y-4">
-              <SectionHeader title="Issues" />
-              <p className="text-sm text-ink-300">
-                {sectionLead(kpis.issues.summary.total, [
-                  { label: 'critical', count: kpis.issues.summary.critical },
-                  { label: 'overdue', count: kpis.issues.summary.overdue },
-                ], 'issues')}
-              </p>
-
-              <div className="stat-grid">
-                <StatTile label="Total" value={kpis.issues.summary.total} />
-                <StatTile label="Open" value={kpis.issues.summary.open} />
-                <StatTile label="In progress" value={kpis.issues.summary.inProgress} />
-                <StatTile label="Resolved" value={kpis.issues.summary.resolved} />
-                <StatTile label="Closed" value={kpis.issues.summary.closed} />
-                <StatTile label="Critical" value={kpis.issues.summary.critical} tone="danger" />
-                <StatTile label="Overdue" value={kpis.issues.summary.overdue} tone="danger" />
-              </div>
-
-              {kpis.issues.summary.total === 0 ? (
-                <div className="panel tick-frame p-10 text-center text-sm text-ink-500">
-                  No issues logged on this project yet.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                  <ChartCard title="By status">
-                    <BarChart title="Issues by status" unit="issues" data={chartRows(kpis.issues.byStatus, STATUS_LABELS, 'natural')} />
-                  </ChartCard>
-                  <ChartCard title="By priority">
-                    <BarChart title="Issues by priority" unit="issues" data={chartRows(kpis.issues.byPriority, PRIORITY_LABELS, 'natural')} focalKey="critical" focalTone="danger" />
-                  </ChartCard>
-                  <ChartCard title="By discipline">
-                    <BarChart title="Issues by discipline" unit="issues" data={chartRows(kpis.issues.byDiscipline, ISSUE_DISCIPLINE_LABELS, 'count')} />
-                  </ChartCard>
-                </div>
-              )}
-
-              {kpis.issues.openList.length > 0 && (
-                <>
-                <div className="md:hidden">
-                  <RegisterList label="Open issues">
-                    {kpis.issues.openList.map((item) => {
-                      const label = STATUS_LABELS[item.status as keyof typeof STATUS_LABELS] ?? item.status;
-                      return (
-                        <RegisterRow
-                          key={item.id}
-                          code={shortStatusCode(label)} codeLabel={label} tone={ISSUE_STATUS_TONE[item.status as keyof typeof ISSUE_STATUS_TONE] ?? 'neutral'}
-                          number={item.issueNumber ?? item.id.slice(0, 8)} title={item.title}
-                          meta={{ top: PRIORITY_LABELS[item.priority as keyof typeof PRIORITY_LABELS] ?? item.priority, bottom: item.assignedToName ?? 'Unassigned' }}
-                          onOpen={() => navigate(`/projects/${projectId}/issues?issueId=${item.id}`)}
-                        />
-                      );
-                    })}
-                  </RegisterList>
-                </div>
-                <div className="hidden md:block panel tick-frame overflow-x-auto" tabIndex={0}>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                        <th className="px-4 py-2 font-medium">Number</th>
-                        <th className="px-4 py-2 font-medium">Title</th>
-                        <th className="px-4 py-2 font-medium">Status</th>
-                        <th className="px-4 py-2 font-medium">Priority</th>
-                        <th className="px-4 py-2 font-medium">Assigned to</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {kpis.issues.openList.map((item) => (
-                        <tr key={item.id} className="border-b border-base-700/60 last:border-0">
-                          <td className="px-4 py-2 font-mono text-xs text-ink-500">{item.issueNumber ?? item.id.slice(0, 8)}</td>
-                          <td className="px-4 py-2">{item.title}</td>
-                          <td className="px-4 py-2 text-ink-300">{STATUS_LABELS[item.status as keyof typeof STATUS_LABELS] ?? item.status}</td>
-                          <td className="px-4 py-2 text-ink-300">{PRIORITY_LABELS[item.priority as keyof typeof PRIORITY_LABELS] ?? item.priority}</td>
-                          <td className="px-4 py-2 text-ink-500">{item.assignedToName ?? 'Unassigned'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                </>
-              )}
-            </section>
-            </MobileFold>
-
-            {/* ── Snagging ───────────────────────────────────────────── */}
-            <MobileFold title="Snagging" summary={sectionLead(kpis.snagging.summary.total, [{ label: 'overdue', count: kpis.snagging.summary.overdue }], 'snag items')}>
-            <section className="space-y-4">
-              <SectionHeader title="Snagging" />
-              <p className="text-sm text-ink-300">
-                {sectionLead(kpis.snagging.summary.total, [
-                  { label: 'overdue', count: kpis.snagging.summary.overdue },
-                ], 'snag items')}
-              </p>
-
-              <div className="stat-grid">
-                <StatTile label="Total" value={kpis.snagging.summary.total} />
-                <StatTile label="Open" value={kpis.snagging.summary.open} />
-                <StatTile label="Fixed" value={kpis.snagging.summary.fixed} />
-                <StatTile label="Verified" value={kpis.snagging.summary.verified} />
-                <StatTile label="Overdue" value={kpis.snagging.summary.overdue} tone="danger" />
-              </div>
-
-              {kpis.snagging.summary.total === 0 ? (
-                <div className="panel tick-frame p-10 text-center text-sm text-ink-500">
-                  No snag items logged on this project yet.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                  <ChartCard title="By status">
-                    <BarChart title="Snag items by status" unit="snag items" data={chartRows(kpis.snagging.byStatus, SNAG_STATUS_LABELS, 'natural')} />
-                  </ChartCard>
-                  <ChartCard title="By priority">
-                    <BarChart title="Snag items by priority" unit="snag items" data={chartRows(kpis.snagging.byPriority, SNAG_PRIORITY_LABELS, 'natural')} focalKey="critical" focalTone="danger" />
-                  </ChartCard>
-                  <ChartCard title="By trade">
-                    <BarChart title="Snag items by trade" unit="snag items" data={chartRows(kpis.snagging.byTrade, null, 'count')} />
-                  </ChartCard>
-                </div>
-              )}
-
-              {kpis.snagging.openList.length > 0 && (
-                <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                        <th className="px-4 py-2 font-medium">Number</th>
-                        <th className="px-4 py-2 font-medium">Title</th>
-                        <th className="px-4 py-2 font-medium">Trade</th>
-                        <th className="px-4 py-2 font-medium">Status</th>
-                        <th className="px-4 py-2 font-medium">Priority</th>
-                        <th className="px-4 py-2 font-medium">Assigned to</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {kpis.snagging.openList.map((item) => (
-                        <tr key={item.id} className="border-b border-base-700/60 last:border-0">
-                          <td className="px-4 py-2 font-mono text-xs text-ink-500">{item.snagNumber ?? item.id.slice(0, 8)}</td>
-                          <td className="px-4 py-2">{item.title}</td>
-                          <td className="px-4 py-2 text-ink-300">{item.trade ?? '—'}</td>
-                          <td className="px-4 py-2 text-ink-300">{SNAG_STATUS_LABELS[item.status as keyof typeof SNAG_STATUS_LABELS] ?? item.status}</td>
-                          <td className="px-4 py-2 text-ink-300">{SNAG_PRIORITY_LABELS[item.priority as keyof typeof SNAG_PRIORITY_LABELS] ?? item.priority}</td>
-                          <td className="px-4 py-2 text-ink-500">{item.assignedToName ?? 'Unassigned'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-            </MobileFold>
-
-            {/* ── RFIs ───────────────────────────────────────────────── */}
-            <MobileFold title="RFIs" summary={sectionLead(kpis.rfis.summary.total, [{ label: 'overdue', count: kpis.rfis.summary.overdue }], 'RFIs')}>
-            <section className="space-y-4">
-              <SectionHeader title="RFIs" />
-              <p className="text-sm text-ink-300">
-                {sectionLead(kpis.rfis.summary.total, [
-                  { label: 'overdue', count: kpis.rfis.summary.overdue },
-                ], 'RFIs')}
-              </p>
-
-              <div className="stat-grid">
-                <StatTile label="Total" value={kpis.rfis.summary.total} />
-                <StatTile label="Open" value={kpis.rfis.summary.open} />
-                <StatTile label="Overdue" value={kpis.rfis.summary.overdue} tone="danger" />
-                {/* The "one click": clicking this tile expands the
-                    not-applied list below, right on this page. */}
-                <button
-                  type="button"
-                  onClick={() => setDrawingListOpen((v) => !v)}
-                  className="panel p-4 text-left hover:bg-base-700 transition-colors"
-                >
-                  <div className="text-xs text-ink-500 mb-0 font-medium">Drawing/Model Updated: Applied</div>
-                  <div className={`text-xl font-semibold tabular-nums ${kpis.rfis.drawingUpdateStatus.notApplied > 0 ? 'text-warn' : 'text-ink-100'}`}>
-                    {kpis.rfis.drawingUpdateStatus.applied} of {kpis.rfis.drawingUpdateStatus.totalRequiringDrawingUpdate}
-                  </div>
-                </button>
-              </div>
-
-              {kpis.rfis.summary.total === 0 ? (
-                <div className="panel tick-frame p-10 text-center text-sm text-ink-500">
-                  No RFIs logged on this project yet.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <ChartCard title="By drawing/model updated status">
-                    <BarChart
-                      title="RFIs by drawing/model updated status"
-                      unit="RFIs"
-                      data={chartRows(kpis.rfis.byDrawingImpact, DRAWING_UPDATE_STATUS_LABELS, 'natural')}
-                    />
-                  </ChartCard>
-                  <div className="panel p-4">
-                    <div className="field-label !mb-2">Drawing update follow-up</div>
-                    <div className="flex items-center justify-center h-[220px]">
-                      <div className="text-center">
-                        <div className="text-3xl font-semibold tabular-nums text-ink-100">
-                          {kpis.rfis.drawingUpdateStatus.notApplied}
-                        </div>
-                        <div className="text-xs text-ink-500 mt-2">not yet applied</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {drawingListOpen && (
-                <div className="panel tick-frame overflow-hidden">
-                  {kpis.rfis.notAppliedList.length === 0 ? (
-                    <div className="p-8 text-center text-sm text-ink-500">
-                      Every RFI requiring a drawing update has been applied.
-                    </div>
-                  ) : (
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                          <th className="px-4 py-2 font-medium">Number</th>
-                          <th className="px-4 py-2 font-medium">Subject</th>
-                          <th className="px-4 py-2 font-medium">Owner</th>
-                          <th className="px-4 py-2 font-medium">Days flagged</th>
-                          <th className="px-4 py-2 font-medium" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {kpis.rfis.notAppliedList.map((item) => {
-                          const daysFlagged = Math.max(0, Math.floor((Date.now() - new Date(item.createdAt).getTime()) / (1000 * 60 * 60 * 24)));
-                          const isSending = remindMutation.isPending && remindMutation.variables === item.id;
-                          const wasSent = remindedIds.has(item.id);
-                          return (
-                            <tr key={item.id} className="border-b border-base-700/60 last:border-0">
-                              <td className="px-4 py-2 font-mono text-xs text-ink-500">{item.rfiNumber ?? item.id.slice(0, 8)}</td>
-                              <td className="px-4 py-2">{item.subject}</td>
-                              <td className="px-4 py-2 text-ink-300">{item.drawingUpdateOwnerName ?? 'Unassigned'}</td>
-                              <td className="px-4 py-2 text-ink-300">{daysFlagged}</td>
-                              <td className="px-4 py-2 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => remindMutation.mutate(item.id)}
-                                  disabled={isSending}
-                                  className="btn-secondary !px-2 !py-2 "
-                                >
-                                  {isSending ? 'Sending…' : wasSent ? 'Sent' : 'Send reminder'}
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  )}
-                  {remindMutation.isError && <p className="field-error p-4">{apiErrorMessage(remindMutation.error)}</p>}
-                </div>
-              )}
-            </section>
-            </MobileFold>
-
-            {/* ── QAQC (NCR/SOR/WIR/MIR) ──────────────────────────────── */}
-            <MobileFold title="QAQC" summary={sectionLead(kpis.qaqc.summary.total, [{ label: 'critical', count: kpis.qaqc.summary.critical }, { label: 'overdue', count: kpis.qaqc.summary.overdue }], 'QA/QC records')}>
-            <section className="space-y-4">
-              <SectionHeader title="QAQC: NCR, SOR, WIR & MIR" />
-              <p className="text-sm text-ink-300">
-                {sectionLead(kpis.qaqc.summary.total, [
-                  { label: 'critical', count: kpis.qaqc.summary.critical },
-                  { label: 'overdue', count: kpis.qaqc.summary.overdue },
-                ], 'QA/QC records')}
-              </p>
-
-              <div className="stat-grid">
-                <StatTile label="Pending confirmation" value={kpis.qaqc.summary.pendingConfirmation} />
-                <StatTile label="Critical" value={kpis.qaqc.summary.critical} tone="danger" />
-                <StatTile label="Overdue" value={kpis.qaqc.summary.overdue} tone="danger" />
-                <StatTile label="Total" value={kpis.qaqc.summary.total} />
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="panel p-4">
-                  <div className="text-xs text-ink-500 mb-0 font-medium">NCR: Open / Total / Closed</div>
-                  <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.ncrOpen} / {kpis.qaqc.summary.ncrTotal} / {kpis.qaqc.summary.ncrClosed}</div>
-                </div>
-                <div className="panel p-4">
-                  <div className="text-xs text-ink-500 mb-0 font-medium">SOR: Open / Total / Closed</div>
-                  <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.sorOpen} / {kpis.qaqc.summary.sorTotal} / {kpis.qaqc.summary.sorClosed}</div>
-                </div>
-                <div className="panel p-4">
-                  <div className="text-xs text-ink-500 mb-0 font-medium">WIR: Open / Total / Closed</div>
-                  <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.wirOpen} / {kpis.qaqc.summary.wirTotal} / {kpis.qaqc.summary.wirClosed}</div>
-                </div>
-                <div className="panel p-4">
-                  <div className="text-xs text-ink-500 mb-0 font-medium">MIR: Open / Total / Closed</div>
-                  <div className="text-xl font-semibold tabular-nums text-ink-100">{kpis.qaqc.summary.mirOpen} / {kpis.qaqc.summary.mirTotal} / {kpis.qaqc.summary.mirClosed}</div>
-                </div>
-              </div>
-
-              {kpis.qaqc.summary.total === 0 ? (
-                <div className="panel tick-frame p-10 text-center text-sm text-ink-500">
-                  No NCR/SOR/WIR/MIR records logged on this project yet.
-                </div>
-              ) : kpis.qaqc.openList.length > 0 && (
-                <div className="panel tick-frame overflow-x-auto" tabIndex={0}>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-ink-500 border-b border-base-600">
-                        <th className="px-4 py-2 font-medium">Number</th>
-                        <th className="px-4 py-2 font-medium">Type</th>
-                        <th className="px-4 py-2 font-medium">Subject</th>
-                        <th className="px-4 py-2 font-medium">Status</th>
-                        <th className="px-4 py-2 font-medium">Priority</th>
-                        <th className="px-4 py-2 font-medium">Assigned to</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {kpis.qaqc.openList.map((item) => (
-                        <tr key={item.id} className="border-b border-base-700/60 last:border-0">
-                          <td className="px-4 py-2 font-mono text-xs text-ink-500">{item.recordNumber ?? item.id.slice(0, 8)}</td>
-                          <td className="px-4 py-2 text-ink-300 font-medium">{QAQC_RECORD_TYPE_SHORT_LABELS[item.recordType as QaqcRecordType] ?? item.recordType}</td>
-                          <td className="px-4 py-2">{item.subject}</td>
-                          <td className="px-4 py-2 text-ink-300">{QAQC_STATUS_LABELS[item.status as QaqcStatus] ?? item.status}</td>
-                          <td className="px-4 py-2 text-ink-300">{PRIORITY_LABELS[item.priority as keyof typeof PRIORITY_LABELS] ?? item.priority}</td>
-                          <td className="px-4 py-2 text-ink-500">{item.assignedToName ?? 'Unassigned'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-            </MobileFold>
-          </>
-        )}
+        {moduleSections.map((s) => <ReportModuleSection key={s.key} section={s} />)}
 
         {/* ── Uploaded documents ───────────────────────────────────────── */}
         <MobileFold title="Uploaded documents" summary={`${documentsQuery.data?.data.length ?? 0} attachments`}>
@@ -887,14 +757,5 @@ export default function ReportsPage() {
       </div>
       </DashCanvas>
     </>
-  );
-}
-
-function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="panel p-4">
-      <div className="text-sm font-semibold text-ink-100 mb-4">{title}</div>
-      {children}
-    </div>
   );
 }
