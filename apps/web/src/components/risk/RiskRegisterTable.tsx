@@ -1,6 +1,7 @@
 import { RecordList, RecordRow } from '../ui/RecordRow';
 import { splitRiskTitle } from '../../lib/risk-title';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { usePage } from '../../lib/hooks/use-page';
 import { useThemeColors } from '../../lib/hooks/use-theme-colors';
 import type { ProjectMember } from '../../lib/api/projects.api';
 import type { Risk, RiskLevel, RiskStatus } from '../../lib/api/risk.api';
@@ -42,7 +43,8 @@ export function RiskRegisterTable({
   const levelColor: Record<RiskLevel, string> = { LOW: themeColors.ok, MODERATE: themeColors.warn, HIGH: themeColors.high, CRITICAL: themeColors.danger };
   const [sortField, setSortField] = useState<RegisterSortField>('score');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-  const [page, setPage] = useState(1);
+  // Back to page 1 when the filters or the sort change (during render, not in an effect).
+  const [page, setPage] = usePage([filters, sortField, sortDir]);
 
   const disciplinesPresent = useMemo(() => {
     const set = new Set(risks.map((r) => r.discipline ?? 'UNSPECIFIED'));
@@ -50,8 +52,6 @@ export function RiskRegisterTable({
   }, [risks]);
 
   const filtered = useMemo(() => sortRegister(applyRegisterFilters(risks, filters), sortField, sortDir), [risks, filters, sortField, sortDir]);
-
-  useEffect(() => { setPage(1); }, [filters, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageSafe = Math.min(page, totalPages);
@@ -247,10 +247,10 @@ export function RiskRegisterTable({
         <div className="flex items-center justify-between text-xs text-ink-500 px-2">
           <span>Page {pageSafe} of {totalPages}</span>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={pageSafe === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">
+            <button onClick={() => setPage(Math.max(1, page - 1))} disabled={pageSafe === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">
               Previous
             </button>
-            <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={pageSafe === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">
+            <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={pageSafe === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">
               Next
             </button>
           </div>

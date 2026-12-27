@@ -17,6 +17,7 @@ import { isProjectlessResource, notificationRoute } from '@engineeringos/types';
 import { PushNotificationsCard } from '../components/notifications/PushNotificationsCard';
 import { isChimeEnabled, setChimeEnabled } from '../lib/notification-sound';
 import { useDebouncedValue } from '../lib/hooks/use-debounced-value';
+import { usePage } from '../lib/hooks/use-page';
 import { timeAgo } from '../lib/format';
 import { notificationKeys } from '../lib/query-keys';
 
@@ -47,7 +48,8 @@ export default function NotificationsPage() {
   const debouncedSearch = useDebouncedValue(search);
   const [category, setCategory] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [page, setPage] = useState(1);
+  // Back to page 1 when the search or a filter changes (during render, so the stale page is never fetched).
+  const [page, setPage] = usePage([debouncedSearch, category, unreadOnly]);
   // The list comes first; devices, preferences and delivery logs are tabs
   // (user test 19 Dec 2026: the settings cards pushed the list down).
   const [tab, setTab] = useState<'list' | 'devices' | 'preferences' | 'logs'>('list');
@@ -58,7 +60,6 @@ export default function NotificationsPage() {
     const t = setTimeout(() => setSearch(searchInput), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => { setPage(1); }, [debouncedSearch, category, unreadOnly]);
 
   const listQuery = useQuery({
     queryKey: notificationKeys.history(debouncedSearch, category, unreadOnly, page),
@@ -393,8 +394,8 @@ export default function NotificationsPage() {
               <div className="flex items-center justify-between text-xs text-ink-500 px-2">
                 <span>Page {page} of {totalPages} · {total} notification{total === 1 ? '' : 's'}</span>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
-                  <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
+                  <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Previous</button>
+                  <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} className="btn-ghost !px-2 !py-2 disabled:opacity-40">Next</button>
                 </div>
               </div>
             )}
