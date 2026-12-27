@@ -11,6 +11,7 @@ import {
   type ChatMessage, type ChatDmThread,
 } from '../../lib/api/chat.api';
 import { subscribeToChatSocket, getChatSocketSnapshot } from '../../lib/chat-socket';
+import { chatKeys } from '../../lib/query-keys';
 
 // Floating live-chat widget: a persistent launcher button + compact panel
 // with a real-time project team channel and real-time 1-to-1 DMs, over the
@@ -96,7 +97,7 @@ export function ChatWidget() {
   useEffect(() => {
     if (!socket) return;
     function onMessage(msg: ChatMessage) {
-      queryClient.invalidateQueries({ queryKey: ['chat-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: chatKeys.unreadCount() });
       if (msg.channelType === 'dm') {
         queryClient.invalidateQueries({ queryKey: ['chat-dm-threads'] });
       }
@@ -136,7 +137,7 @@ export function ChatWidget() {
   const markReadMutation = useMutation({
     mutationFn: markChatRead,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['chat-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: chatKeys.unreadCount() });
       queryClient.invalidateQueries({ queryKey: ['chat-dm-threads'] });
     },
   });

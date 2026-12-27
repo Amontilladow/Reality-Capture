@@ -9,7 +9,7 @@ import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { Listbox } from '../../components/ui/Listbox';
 import { ArrowLeftIcon } from '../../components/ui/icons';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, viewerKeys } from '../../lib/query-keys';
 
 export default function Viewer360() {
   const { projectId, locationId } = useParams<{ projectId: string; locationId: string }>();
@@ -17,7 +17,7 @@ export default function Viewer360() {
   const [activeCaptureId, setActiveCaptureId] = useState<string | null>(null);
 
   const viewerQuery = useQuery({
-    queryKey: ['viewer', projectId, locationId],
+    queryKey: viewerKeys.location(projectId, locationId),
     queryFn: () => getViewerData(projectId!, locationId!),
     enabled: Boolean(projectId && locationId),
   });
@@ -33,7 +33,7 @@ export default function Viewer360() {
     captures.find((c) => c.id === activeCaptureId) ?? captures[0];
 
   const activeDetailQuery = useQuery({
-    queryKey: ['capture', projectId, active?.id],
+    queryKey: viewerKeys.capture(projectId, active?.id),
     queryFn: () => getCapture(projectId!, active!.id),
     enabled: Boolean(projectId && active?.id),
   });

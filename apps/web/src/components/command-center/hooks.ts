@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getPreferences, updatePreferences, getAgenda, browserTimeZone, type WorkspacePreferences, type AgendaItem } from '../../lib/api/workspace.api';
 import type { DayMarks } from './MiniCalendar';
 import { useNow, zonedParts, hour12For } from './time';
+import { commandCenterKeys, meKeys } from '../../lib/query-keys';
 
 export function usePreferences() {
   const qc = useQueryClient();
@@ -11,7 +12,7 @@ export function usePreferences() {
     onSuccess: (data) => {
       qc.setQueryData(['me-preferences'], data);
       // Dates in every personal list depend on the zone.
-      qc.invalidateQueries({ queryKey: ['me'] });
+      qc.invalidateQueries({ queryKey: meKeys.all() });
     },
   });
   const prefs = query.data;
@@ -36,7 +37,7 @@ export function useToday(): string {
 
 export function useAgenda(from: string, to: string, projectId?: string) {
   return useQuery({
-    queryKey: ['me', 'agenda', from, to, projectId ?? null],
+    queryKey: meKeys.agenda(from, to, projectId ?? null),
     queryFn: () => getAgenda(from, to, projectId),
     placeholderData: (prev) => prev,
   });
@@ -46,8 +47,8 @@ export function useAgenda(from: string, to: string, projectId?: string) {
 export function useInvalidateWorkspace() {
   const qc = useQueryClient();
   return () => Promise.all([
-    qc.invalidateQueries({ queryKey: ['me'] }),
-    qc.invalidateQueries({ queryKey: ['command-center'] }),
+    qc.invalidateQueries({ queryKey: meKeys.all() }),
+    qc.invalidateQueries({ queryKey: commandCenterKeys.all() }),
   ]);
 }
 

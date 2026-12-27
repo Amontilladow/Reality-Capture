@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMyAbsences, getMyShiftPreferences, getMyShifts, setMyShiftPreference } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { DAY_NAMES } from './workforce-format';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Self-service: "which days/times do I prefer to work" (DeskTime's own
 // shift-preference grid, considered (not guaranteed) by whoever
@@ -14,13 +15,13 @@ import { DAY_NAMES } from './workforce-format';
 // (a separate, visibility-checked route not used by this component).
 export function MyScheduling() {
   const queryClient = useQueryClient();
-  const preferencesQuery = useQuery({ queryKey: ['workforce', 'shift-preferences', 'me'], queryFn: getMyShiftPreferences });
-  const shiftsQuery = useQuery({ queryKey: ['workforce', 'shifts', 'me'], queryFn: () => getMyShifts() });
-  const absencesQuery = useQuery({ queryKey: ['workforce', 'absences', 'me'], queryFn: () => getMyAbsences() });
+  const preferencesQuery = useQuery({ queryKey: workforceKeys.shiftPreferences('me'), queryFn: getMyShiftPreferences });
+  const shiftsQuery = useQuery({ queryKey: workforceKeys.shifts('me'), queryFn: () => getMyShifts() });
+  const absencesQuery = useQuery({ queryKey: workforceKeys.absences('me'), queryFn: () => getMyAbsences() });
 
   const preferenceMutation = useMutation({
     mutationFn: (dto: Parameters<typeof setMyShiftPreference>[0]) => setMyShiftPreference(dto),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'shift-preferences', 'me'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.shiftPreferences('me') }),
   });
 
   const preferenceByDay = new Map((preferencesQuery.data ?? []).map((p) => [p.dayOfWeek, p]));

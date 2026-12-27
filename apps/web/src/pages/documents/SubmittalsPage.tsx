@@ -22,7 +22,7 @@ import {
 } from '../../lib/constants/submittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../../components/ui/Listbox';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, submittalKeys } from '../../lib/query-keys';
 
 export default function SubmittalsPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -45,14 +45,14 @@ export default function SubmittalsPage() {
   });
 
   const summaryQuery = useQuery({
-    queryKey: ['submittal-summary', projectId],
+    queryKey: submittalKeys.summary(projectId),
     queryFn: () => getSubmittalSummary(projectId!),
     enabled: Boolean(projectId),
   });
 
   const [page, setPage] = usePage(['submittals', projectId, status]);
   const submittalsQuery = useQuery({
-    queryKey: ['submittals', projectId, status, page],
+    queryKey: submittalKeys.list(projectId, status, page),
     queryFn: () => listSubmittals(projectId!, { page, perPage: 100, status: status || undefined }),
     enabled: Boolean(projectId),
   });
@@ -60,8 +60,8 @@ export default function SubmittalsPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteSubmittals(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['submittals', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['submittal-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: submittalKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: submittalKeys.summary(projectId) });
       setSelectedIds(new Set());
     },
   });

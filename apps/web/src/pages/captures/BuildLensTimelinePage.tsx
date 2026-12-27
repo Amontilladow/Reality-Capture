@@ -15,7 +15,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getHierarchy } from '../../lib/api/projects.api';
 import { EditIcon, TrashIcon, UploadIcon } from '../../components/ui/icons';
 import { Menu } from '../../components/ui/Menu';
-import { projectKeys, captureKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys, viewerKeys } from '../../lib/query-keys';
 
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 // Base time between auto-advance steps at 1x. Scaled inversely by speed
@@ -177,7 +177,7 @@ export default function BuildLensTimelinePage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const viewerQuery = useQuery({
-    queryKey: ['viewer', projectId, locationId],
+    queryKey: viewerKeys.location(projectId, locationId),
     queryFn: () => getViewerData(projectId!, locationId!),
     enabled: Boolean(projectId && locationId),
   });
@@ -200,7 +200,7 @@ export default function BuildLensTimelinePage() {
   const active: Capture | undefined = captures.find((c) => c.id === activeCaptureId) ?? captures[0];
 
   const activeDetailQuery = useQuery({
-    queryKey: ['capture', projectId, active?.id],
+    queryKey: viewerKeys.capture(projectId, active?.id),
     queryFn: () => getCapture(projectId!, active!.id),
     enabled: Boolean(projectId && active?.id),
   });
@@ -287,7 +287,7 @@ export default function BuildLensTimelinePage() {
   const dateMutation = useMutation({
     mutationFn: () => updateCapture(projectId!, active!.id, { capturedAt: new Date(dateBuffer).toISOString() }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['viewer', projectId, locationId] });
+      queryClient.invalidateQueries({ queryKey: viewerKeys.location(projectId, locationId) });
       setEditingDate(false);
     },
   });
@@ -295,7 +295,7 @@ export default function BuildLensTimelinePage() {
   const deleteMutation = useMutation({
     mutationFn: () => deleteCapture(projectId!, active!.id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['viewer', projectId, locationId] });
+      queryClient.invalidateQueries({ queryKey: viewerKeys.location(projectId, locationId) });
       // Captures also render in CaptureGrid (ProjectDetail/CapturesPage),
       // which caches them under this separate key; without this, a capture
       // deleted here still shows there until a hard reload re-fetches it
@@ -309,7 +309,7 @@ export default function BuildLensTimelinePage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteCaptures(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['viewer', projectId, locationId] });
+      queryClient.invalidateQueries({ queryKey: viewerKeys.location(projectId, locationId) });
       queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
       setSelectedIds(new Set());
       setSelecting(false);

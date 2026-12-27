@@ -17,6 +17,7 @@ import { assertProjectInCompany } from '../../database/assert-project-in-company
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { numericCounts } from '../../common/numeric-counts';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
+import { pageWindow } from '../../database/page-window';
 
 @Injectable()
 export class SnaggingService {
@@ -106,9 +107,7 @@ export class SnaggingService {
   }
 
   async findAll(companyId: string, projectId: string, query: SnagListQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT s.*,

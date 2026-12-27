@@ -76,9 +76,12 @@ describe('IssueWarningService.checkOverdueIssues', () => {
     const { query, withTenant, withSystemBypass, calls } = makeQuery(() => []);
     const svc = new IssueWarningService({ query, withTenant, withSystemBypass } as unknown as DatabaseService);
     await svc.checkOverdueIssues();
-    const scan = calls.find(c => c.text.includes('FROM issues'))!;
-    expect(scan.text).toContain("deadline + INTERVAL '1 day' - INTERVAL '1 second'");
-    expect(scan.text).toContain("status NOT IN ('resolved', 'closed', 'void')");
+    const scan = calls.find(c => c.text.includes('FROM issues i'))!;
+    expect(scan).toBeDefined();
+    // The rule is the shared issueOverdue() fragment, built just before the scan.
+    const rule = calls.find(c => c.text.includes('date_trunc'))!;
+    expect(rule.text).toContain("i.deadline + INTERVAL '1 day' - INTERVAL '1 second'");
+    expect(rule.text).toContain("i.status NOT IN ('resolved','closed','void')");
   });
 });
 

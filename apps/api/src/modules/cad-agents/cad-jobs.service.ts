@@ -15,6 +15,7 @@ import { CadAgentsService, iso } from './cad-agents.service';
 import { parseQcReport } from './cad-qc-parser';
 import { sha256Hex } from './cad-tokens';
 import type { CadCompleteDto, CadFailDto, CadProgressDto } from './dto/cad-agent.dto';
+import { fileExtensionOf } from '@engineeringos/types';
 
 export interface CadJobRow {
   id: string; companyId: string; projectId: string; gisPrepJobId: string | null; sourceOutputPath: string; sourceFilename: string;
@@ -436,7 +437,7 @@ export function outputPrefix(job: Pick<CadJobRow, 'companyId' | 'projectId' | 'i
 }
 
 function contentType(name: string): string {
-  return CONTENT_TYPES[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
+  return CONTENT_TYPES[fileExtensionOf(name)] ?? 'application/octet-stream';
 }
 
 function sameOutputs(stored: CadJobOutput[], declared: { storageKey: string; sha256: string }[]): boolean {

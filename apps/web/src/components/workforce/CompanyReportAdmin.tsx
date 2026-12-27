@@ -4,6 +4,7 @@ import { AnimatedButton } from '../ui/AnimatedIcon';
 import { getCompanyReport, type CompanyReportRow } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { formatHm, pct, roleLabel } from './workforce-format';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Builds a CSV blob client-side from already-fetched report rows and
 // triggers a browser download; DeskTime's own "export report" button.
@@ -37,7 +38,7 @@ function downloadCompanyReportCsv(rows: CompanyReportRow[], from: string, to: st
 // deliberately the whole company at once, since it's an admin/payroll/
 // compliance artifact rather than a manager's team view.
 export function CompanyReportAdmin({ from, to }: { from: string; to: string }) {
-  const reportQuery = useQuery({ queryKey: ['workforce', 'reports', 'company-summary', from, to], queryFn: () => getCompanyReport({ from, to }) });
+  const reportQuery = useQuery({ queryKey: workforceKeys.companySummary(from, to), queryFn: () => getCompanyReport({ from, to }) });
   const rows = reportQuery.data ?? [];
 
   return (

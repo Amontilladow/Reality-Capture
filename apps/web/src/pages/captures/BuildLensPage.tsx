@@ -11,7 +11,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { getProject, getHierarchy, type ProjectHierarchy } from '../../lib/api/projects.api';
 import { BuildingIcon, LevelIcon } from '../../components/ui/icons';
 import { PageTabs, captureTabs } from '../../components/layout/PageTabs';
-import { projectKeys, captureKeys } from '../../lib/query-keys';
+import { projectKeys, captureKeys, captureLocationKeys, viewerKeys } from '../../lib/query-keys';
 import { listCameraLocations, updateCapture } from '../../lib/api/captures.api';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import { REALITY_EYEBROW } from '../../lib/reality';
@@ -71,7 +71,7 @@ export default function BuildLensPage() {
   // to make BuildLens the general "watch this location evolve" view rather
   // than a 360-only one.
   const capturesQuery = useQuery({
-    queryKey: ['buildlens', 'locations', projectId],
+    queryKey: captureLocationKeys.buildLens(projectId),
     queryFn: () => listAllProjectCaptures(projectId!),
     enabled: Boolean(projectId),
   });
@@ -93,7 +93,7 @@ export default function BuildLensPage() {
   const unlinked = useMemo(() => (capturesQuery.data ?? []).filter((c) => !c.locationId), [capturesQuery.data]);
   const [showUnlinked, setShowUnlinked] = useState(false);
   const locationsQuery = useQuery({
-    queryKey: ['camera-locations', projectId],
+    queryKey: captureLocationKeys.cameras(projectId),
     queryFn: () => listCameraLocations(projectId!),
     enabled: Boolean(projectId) && showUnlinked,
   });
@@ -101,7 +101,7 @@ export default function BuildLensPage() {
     mutationFn: (v: { captureId: string; locationId: string }) => updateCapture(projectId!, v.captureId, { locationId: v.locationId }),
     onSuccess: () => {
       for (const key of ['captures', 'camera-locations', 'viewer']) queryClient.invalidateQueries({ queryKey: [key, projectId] });
-      queryClient.invalidateQueries({ queryKey: ['buildlens', 'locations', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureLocationKeys.buildLens(projectId) });
     },
   });
 
@@ -148,13 +148,13 @@ export default function BuildLensPage() {
       return bulkDeleteCaptures(projectId!, captureIds);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['buildlens', 'locations', projectId] });
+      queryClient.invalidateQueries({ queryKey: captureLocationKeys.buildLens(projectId) });
       // Same captures also render on the Capture Grid and, per location,
       // on BuildLens Timeline -- both cache this data under their own key
       // (see the capture-delete cache-sync fix), so both need invalidating
       // too or they'd keep showing captures this page just deleted.
       queryClient.invalidateQueries({ queryKey: captureKeys.all(projectId) });
-      queryClient.invalidateQueries({ queryKey: ['viewer', projectId] });
+      queryClient.invalidateQueries({ queryKey: viewerKeys.all(projectId) });
       setSelectedLocationIds(new Set());
       setSelecting(false);
     },

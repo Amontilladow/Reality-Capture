@@ -6,6 +6,7 @@ import type { CreateSubmittalDto } from './dto/create-submittal.dto';
 import type { UpdateSubmittalDto } from './dto/update-submittal.dto';
 import type { SubmittalListQuery } from '@engineeringos/types';
 import { isProjectSubcontractor } from '../../common/authorization/project-subcontractor';
+import { pageWindow } from '../../database/page-window';
 
 const REVIEW_OUTCOMES = new Set(['approved', 'approved_as_noted', 'revise_and_resubmit', 'rejected']);
 
@@ -64,9 +65,7 @@ export class SubmittalsService {
   // Subcontractor isolation (owner's org-category RBAC sprint): "C,V (own
   // submittals only)", checked with isProjectSubcontractor().
   async findAll(companyId: string, projectId: string, query: SubmittalListQuery, viewerId?: string) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const isolateToViewer = await isProjectSubcontractor(this.db, companyId, projectId, viewerId);
 
     const rows = await this.db.withTenant(companyId, sql => sql`

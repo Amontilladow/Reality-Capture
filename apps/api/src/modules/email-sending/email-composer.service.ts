@@ -11,6 +11,8 @@ import type { EmailAttachmentUploadUrlDto } from './dto/email-attachment-upload-
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { CompanyRole, EmailProvider, PaginationQuery } from '@engineeringos/types';
 import { presignAttachmentUpload } from '../storage/presign-attachment-upload';
+import { pageWindow } from '../../database/page-window';
+import { fileExtensionOf } from '@engineeringos/types';
 
 // A single, project-scoped reference-number lookup; one entry per email
 // workflow target (RFIs, issues, snagging, submittals). Adding another
@@ -138,9 +140,7 @@ export class EmailComposerService {
       throw new ForbiddenException('You are not a member of this project.');
     }
 
-    const page = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT m.*, u.first_name || ' ' || u.last_name AS initiating_user_name, COUNT(*) OVER() AS full_count
@@ -206,7 +206,7 @@ export class EmailComposerService {
         throw new BadRequestException(`Attachment was not uploaded for this project: ${item.filename}`);
       }
 
-      const ext = item.filename.split('.').pop()?.toLowerCase();
+      const ext = fileExtensionOf(item.filename);
       if (!ext || !ATTACHMENT_ALLOWED_EXTENSIONS.has(ext)) {
         throw new BadRequestException(`Attachment type not allowed: ${item.filename}`);
       }

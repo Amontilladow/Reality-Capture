@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { StorageService } from './storage.service';
+import { fileExtensionOf } from '@engineeringos/types';
 
 type StorageFolder = Parameters<StorageService['generateKey']>[2];
 
@@ -27,7 +28,7 @@ export async function presignAttachmentUpload(
   storage: StorageService,
   { companyId, projectId, folder, filename, sizeBytes, allowedExtensions, maxBytes }: AttachmentUploadRequest,
 ): Promise<{ uploadUrl: string; storageKey: string }> {
-  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  const ext = fileExtensionOf(filename);
   if (!allowedExtensions.has(ext)) {
     throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: ${[...allowedExtensions].join(', ')}.`);
   }

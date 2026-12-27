@@ -10,6 +10,7 @@ import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertProfile } from './dto/gis-prep.dto';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
+import { fileExtensionOf } from '@engineeringos/types';
 
 const ALLOWED_EXTENSIONS = new Set(['dxf', 'dwg']);
 
@@ -33,7 +34,7 @@ export class GisPrepService {
 
   async getUploadUrl(companyId: string, projectId: string, filename: string, declaredSizeBytes?: number) {
     await assertProjectInCompany(this.db, companyId, projectId);
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     if (!ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: DXF, DWG.`);
     }

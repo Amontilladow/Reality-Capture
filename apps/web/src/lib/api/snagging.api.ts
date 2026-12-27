@@ -1,4 +1,4 @@
-import type { SnagItem, SnagStatus, SnagPriority, SnagListQuery } from '@engineeringos/types';
+import type { SnagItem, SnagStatus, SnagListQuery, CreateSnagItemInput, UpdateSnagItemInput } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 import { presignedUpload } from './storage-upload';
 
@@ -32,36 +32,15 @@ export function getSnagItem(projectId: string, snagId: string) {
   return apiGet<SnagListItem>(`/projects/${projectId}/snag-items/${snagId}`);
 }
 
-export interface CreateSnagPayload {
-  title: string;
-  description?: string;
-  location?: string;
-  locationId?: string;
-  buildingId?: string;
-  levelId?: string;
-  trade?: string;
-  priority?: SnagPriority;
-  assignedTo?: string;
-  dueDate?: string;
-}
+/** Body of POST /projects/:projectId/snag-items; defined once in @engineeringos/types. */
+export type CreateSnagPayload = CreateSnagItemInput;
 
 export function createSnagItem(projectId: string, payload: CreateSnagPayload) {
   return apiPost<SnagItem>(`/projects/${projectId}/snag-items`, payload);
 }
 
-export interface UpdateSnagPayload {
-  title?: string;
-  description?: string;
-  location?: string;
-  locationId?: string;
-  buildingId?: string;
-  levelId?: string;
-  trade?: string;
-  priority?: SnagPriority;
-  status?: SnagStatus;
-  assignedTo?: string;
-  dueDate?: string;
-}
+/** Body of PATCH /projects/:projectId/snag-items/:id; defined once in @engineeringos/types. */
+export type UpdateSnagPayload = UpdateSnagItemInput;
 
 export function updateSnagItem(projectId: string, snagId: string, payload: UpdateSnagPayload) {
   return apiPatch<SnagItem>(`/projects/${projectId}/snag-items/${snagId}`, payload);

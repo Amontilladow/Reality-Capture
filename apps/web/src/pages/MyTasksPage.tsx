@@ -12,6 +12,7 @@ import { TASK_STATUS_TONE, taskStatusLabel } from '../lib/task-status';
 import { recordHref, RECORD_LABEL, dueLabel } from '../lib/record-links';
 import { buildMyDay, buildImportant, buildPlanned, PLANNED_GROUP_LABEL, type DayEntry } from '../lib/my-day';
 import { usePreferences, useToday, useInvalidateWorkspace } from '../components/command-center/hooks';
+import { meKeys } from '../lib/query-keys';
 
 type View = 'myday' | 'important' | 'planned' | 'assigned' | 'personal' | 'reminders' | 'delegated' | 'done' | 'project';
 const PRIORITY_TONE = { critical: 'critical', high: 'danger', medium: 'warning', low: 'neutral' } as const;
@@ -35,9 +36,9 @@ export default function MyTasksPage() {
   const me = useAuthStore((st) => st.user);
   // Technical Manager and Super Admin: every task on the project (checked again by the server).
   const oversee = canSeeAllProjectTasks(me?.companyRole);
-  const tasks = useQuery({ queryKey: ['me', 'tasks'], queryFn: () => listMyTasks() });
-  const projectTasks = useQuery({ queryKey: ['me', 'project-tasks', scopedProject ?? null], queryFn: () => listProjectTasks({ projectId: scopedProject }), enabled: oversee });
-  const work = useQuery({ queryKey: ['me', 'workspace', scopedProject ?? null], queryFn: () => getWorkspace(scopedProject) });
+  const tasks = useQuery({ queryKey: meKeys.tasks(), queryFn: () => listMyTasks() });
+  const projectTasks = useQuery({ queryKey: meKeys.projectTasks(scopedProject ?? null), queryFn: () => listProjectTasks({ projectId: scopedProject }), enabled: oversee });
+  const work = useQuery({ queryKey: meKeys.workspace(scopedProject ?? null), queryFn: () => getWorkspace(scopedProject) });
   const toggle = useMutation({
     mutationFn: (t: UserTask) => updateMyTask(t.id, { status: t.status === 'done' ? 'todo' : 'done' }),
     onSuccess: invalidate,

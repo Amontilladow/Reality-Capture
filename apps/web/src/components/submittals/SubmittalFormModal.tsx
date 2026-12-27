@@ -7,6 +7,7 @@ import type { ProjectMember } from '../../lib/api/projects.api';
 import { SUBMITTAL_PRIORITIES, SUBMITTAL_PRIORITY_LABELS } from '../../lib/constants/submittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { submittalKeys } from '../../lib/query-keys';
 
 export function SubmittalFormModal({
   open, onClose, projectId, members,
@@ -47,8 +48,8 @@ export function SubmittalFormModal({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['submittals', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['submittal-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: submittalKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: submittalKeys.summary(projectId) });
       reset();
       onClose();
     },

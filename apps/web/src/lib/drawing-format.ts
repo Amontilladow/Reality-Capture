@@ -1,4 +1,4 @@
-import { GIS_PREP_MAX_UPLOAD_MB } from '@engineeringos/types';
+import { GIS_PREP_MAX_UPLOAD_MB, fileExtensionOf } from '@engineeringos/types';
 
 // What a chosen drawing file really is, judged by its first bytes rather than its name: a DWG starts with a version
 // code such as "AC1032", a text DXF with a "0 / SECTION" pair, a binary DXF with "AutoCAD Binary DXF".
@@ -43,7 +43,7 @@ export interface DrawingNote { tone: 'info' | 'warn'; text: string }
 /** One line to show next to the file picker. `name` is the file name, `sizeBytes` its size. */
 export function drawingNote(name: string, sizeBytes: number, format: DrawingFormat): DrawingNote {
   const mb = sizeBytes / (1024 * 1024);
-  const ext = name.toLowerCase().split('.').pop() ?? '';
+  const ext = fileExtensionOf(name);
   if (format === 'UNKNOWN') {
     return { tone: 'warn', text: 'This does not look like a DWG or DXF file. Export the drawing from CAD and try again.' };
   }

@@ -13,6 +13,7 @@ import {
   QA_STATUS_LABELS, QA_STATUS_BADGE_CLASS, QA_OUTCOMES, formatDate,
 } from '../../lib/constants/qa-constants';
 import { apiErrorMessage } from '../../lib/api/client';
+import { qaInspectionKeys } from '../../lib/query-keys';
 
 export function QaInspectionDetailModal({
   open, onClose, projectId, inspection,
@@ -30,8 +31,8 @@ export function QaInspectionDetailModal({
   }, [inspection]);
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['qa-inspections', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['qa-summary', projectId] });
+    queryClient.invalidateQueries({ queryKey: qaInspectionKeys.all(projectId) });
+    queryClient.invalidateQueries({ queryKey: qaInspectionKeys.summary(projectId) });
   };
 
   const outcomeMutation = useMutation({

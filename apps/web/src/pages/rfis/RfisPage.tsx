@@ -37,7 +37,7 @@ import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
 import { CheckIcon } from '../../components/ui/icons';
-import { projectKeys, rfiKeys } from '../../lib/query-keys';
+import { projectKeys, rfiKeys, reportKeys } from '../../lib/query-keys';
 
 // Warning-colored badge classes for the Cost/Time impact columns; uses
 // this codebase's `warn` token, same as RFI_WORKFLOW_STATUS_BADGE_CLASS's
@@ -94,7 +94,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const summaryQuery = useQuery({
-    queryKey: ['rfi-summary', projectId, view],
+    queryKey: rfiKeys.summary(projectId, view),
     queryFn: () => getRfiSummary(projectId!, view),
     enabled: Boolean(projectId),
   });
@@ -121,7 +121,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
 
   function invalidateDrawingViews() {
     queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
-    queryClient.invalidateQueries({ queryKey: ['report-kpis', projectId] });
+    queryClient.invalidateQueries({ queryKey: reportKeys.kpis(projectId) });
   }
 
   // Lets the Drawing/Model Updated status itself be set right from the
@@ -157,7 +157,7 @@ export default function RfisPage({ view }: { view: 'main' | 'subcontractor' }) {
     mutationFn: () => bulkDeleteRfis(projectId!, [...selectedIds]),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
-      queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.summary(projectId) });
       setSelectedIds(new Set());
     },
   });

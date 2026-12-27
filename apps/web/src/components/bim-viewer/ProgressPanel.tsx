@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLevelProgressSummary, upsertZoneProgress, type BimLevelProgress } from '../../lib/api/bim.api';
 import { Listbox } from '../ui/Listbox';
+import { bimKeys } from '../../lib/query-keys';
 
 const ZONE_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'not_started', label: 'Not started' },
@@ -21,7 +22,7 @@ function LevelRow({ projectId, level }: { projectId: string; level: BimLevelProg
     }),
     onSuccess: () => {
       setEditing(false);
-      queryClient.invalidateQueries({ queryKey: ['bim-level-progress', projectId] });
+      queryClient.invalidateQueries({ queryKey: bimKeys.levelProgress(projectId) });
     },
   });
 
@@ -79,7 +80,7 @@ function LevelRow({ projectId, level }: { projectId: string; level: BimLevelProg
 // picture is just these rows read together; no separate building query.
 export function ProgressPanel({ projectId }: { projectId: string }) {
   const query = useQuery({
-    queryKey: ['bim-level-progress', projectId],
+    queryKey: bimKeys.levelProgress(projectId),
     queryFn: () => getLevelProgressSummary(projectId),
   });
 

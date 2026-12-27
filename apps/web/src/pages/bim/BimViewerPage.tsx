@@ -20,7 +20,7 @@ import { uploadIssueScreenshot } from '../../lib/api/issues.api';
 import type { CameraVector } from '../../components/bim-viewer/BimViewer';
 import { useDocumentTitle } from '../../lib/hooks/use-document-title';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
-import { projectKeys, bimModelKeys } from '../../lib/query-keys';
+import { projectKeys, bimModelKeys, bimKeys } from '../../lib/query-keys';
 
 export default function BimViewerPage() {
   const { projectId, modelId } = useParams<{ projectId: string; modelId: string }>();
@@ -64,7 +64,7 @@ export default function BimViewerPage() {
   useDocumentTitle(modelName ? `BIM Viewer: ${modelName}` : undefined);
 
   const viewerDataQuery = useQuery({
-    queryKey: ['bim-viewer-data', projectId, modelId],
+    queryKey: bimKeys.viewerData(projectId, modelId),
     queryFn: () => getModelViewerData(projectId!, modelId!),
     enabled: Boolean(projectId && modelId),
   });
@@ -80,7 +80,7 @@ export default function BimViewerPage() {
   // overlay toggle is on. Refetches (and the effect below reapplies it)
   // whenever a status is saved elsewhere, via this same query key.
   const statusMapQuery = useQuery({
-    queryKey: ['bim-element-status-map', projectId, modelId],
+    queryKey: bimKeys.statusMap(projectId, modelId),
     queryFn: () => getElementStatusMap(projectId!, modelId!),
     enabled: Boolean(projectId && modelId) && showStatusOverlay,
   });
@@ -110,7 +110,7 @@ export default function BimViewerPage() {
   }, [modelReady, editMode, deletedGuids]);
 
   const elementQuery = useQuery({
-    queryKey: ['bim-element-by-guid', projectId, modelId, selectedGuid],
+    queryKey: bimKeys.elementByGuid(projectId, modelId, selectedGuid),
     queryFn: () => getElementByGuid(projectId!, modelId!, selectedGuid!),
     enabled: Boolean(projectId && modelId && selectedGuid),
   });

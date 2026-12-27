@@ -3,7 +3,7 @@ import { getRiskSummary } from '../../lib/api/risk.api';
 import { getReportKpis } from '../../lib/api/reports.api';
 import { listBimModels } from '../../lib/api/bim.api';
 import { buildSignals, deriveOverallStatus, buildConclusion } from '../../lib/executive-signals';
-import { bimModelKeys } from '../../lib/query-keys';
+import { bimModelKeys, reportKeys, riskKeys } from '../../lib/query-keys';
 
 // Executive Command Center (Minto Pyramid Principle): the conclusion first,
 // the reasons behind it second, full evidence only on demand. Every number
@@ -17,8 +17,8 @@ import { bimModelKeys } from '../../lib/query-keys';
 // means the same thing at both scopes. Query keys match those used
 // elsewhere, so the Overview's other cards share these requests.
 export function useProjectBriefing(projectId: string, enabled = true) {
-  const riskQuery = useQuery({ queryKey: ['risk-summary', projectId], queryFn: () => getRiskSummary(projectId), enabled });
-  const kpisQuery = useQuery({ queryKey: ['report-kpis', projectId], queryFn: () => getReportKpis(projectId), enabled });
+  const riskQuery = useQuery({ queryKey: riskKeys.summary(projectId), queryFn: () => getRiskSummary(projectId), enabled });
+  const kpisQuery = useQuery({ queryKey: reportKeys.kpis(projectId), queryFn: () => getReportKpis(projectId), enabled });
   const bimQuery = useQuery({ queryKey: bimModelKeys.list(projectId), queryFn: () => listBimModels(projectId), enabled });
 
   const kpis = kpisQuery.data;

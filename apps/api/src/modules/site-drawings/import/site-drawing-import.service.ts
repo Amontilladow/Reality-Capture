@@ -15,6 +15,7 @@ import { recordDrawingChange, snapshotDrawing } from '../drawing-change-events';
 import type { ResolveReviewDto } from '../dto/resolve-review.dto';
 import type { SplitAsNewDrawingDto } from '../dto/split-as-new-drawing.dto';
 import { assertProjectInCompany } from '../../../database/assert-project-in-company';
+import { fileExtensionOf } from '@engineeringos/types';
 
 const BATCH_MAX_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB: "hundreds of PDF drawings" in one archive
 const BATCH_ALLOWED_EXTENSIONS = new Set(['zip', 'rar', 'pdf']);
@@ -73,7 +74,7 @@ export class SiteDrawingImportService {
 
   async getUploadUrl(companyId: string, projectId: string, filename: string) {
     await assertProjectInCompany(this.db, companyId, projectId);
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     if (!BATCH_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(`File type ".${ext}" is not supported. Allowed: ZIP, RAR, PDF.`);
     }

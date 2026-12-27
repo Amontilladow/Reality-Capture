@@ -13,6 +13,7 @@ import type {
   AddLibraryVersionDto, CreateLibraryCategoryDto, LibraryUploadUrlDto, ListLibraryQueryDto,
   RegisterLibraryDocumentDto, UpdateLibraryDocumentDto,
 } from './dto/library.dto';
+import { pageWindow } from '../../database/page-window';
 
 type LibraryUser = Pick<AuthenticatedUser, 'id' | 'email' | 'companyId' | 'companyRole' | 'firstName' | 'lastName'>;
 
@@ -207,8 +208,7 @@ export class LibraryService {
   // ── Read ──────────────────────────────────────────────────────────────────
   async list(u: LibraryUser, q: ListLibraryQueryDto, isOwner: boolean): Promise<PaginationMeta & { data: LibraryListRow[] }> {
     await this.assertTeamMember(u);
-    const page = q.page ?? 1;
-    const perPage = Math.min(q.perPage ?? 25, 100);
+    const { page, perPage, offset } = pageWindow(q, { defaultPerPage: 25 });
     const includeDeleted = isOwner && q.includeDeleted === 'true';
     const rows = await this.db.withTenant(u.companyId, (sql) => sql<LibraryListRow[]>`
       SELECT d.id, d.title, d.description, d.tags, d.category_id, c.name AS category_name, d.original_filename, d.mime_type,
@@ -225,7 +225,7 @@ export class LibraryService {
         AND (${q.search ?? null}::text IS NULL OR d.search_vector @@ plainto_tsquery('english', ${q.search ?? null})
              OR d.title ILIKE ${'%' + (q.search ?? '').replace(/[%_\\]/g, '\\$&') + '%'})
       ORDER BY d.created_at DESC
-      LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`);
+      LIMIT ${perPage} OFFSET ${offset}`);
     return this.db.paginate(rows, page, perPage);
   }
 

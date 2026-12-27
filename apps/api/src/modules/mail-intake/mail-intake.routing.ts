@@ -1,5 +1,6 @@
 import type { OiAddress, OiAttachmentMeta, OiMessage } from './openinbox/openinbox.client';
 import type { MailIntakeAddress, MailIntakeTarget } from './mail-intake.types';
+import { fileExtensionOf } from '@engineeringos/types';
 
 // Pure decisions for mail intake: which configured address a mail was sent to, whether its sender is allowed,
 // whether it answers an existing item, and which of its files can be filed. No I/O here, so every rule is unit tested.
@@ -80,11 +81,6 @@ export function safeFilename(name: string | null | undefined, fallback = 'attach
   return clean || fallback;
 }
 
-export function extensionOf(name: string): string {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-}
-
 export interface FileRule { allowedExtensions: ReadonlySet<string> | readonly string[]; maxBytes: number; maxFiles: number }
 
 export type FileDecision = { attachment: OiAttachmentMeta; name: string } & ({ ok: true } | { ok: false; reason: 'not_stored' | 'type' | 'size' | 'too_many' | 'inline' });
@@ -102,7 +98,7 @@ export function decideFiles(attachments: OiAttachmentMeta[], target: MailIntakeT
     const image = /^image\//i.test(a.contentType ?? '');
     if (a.inline && !(target === 'snag' && image)) return { attachment: a, name, ok: false, reason: 'inline' };
     if (!a.stored) return { attachment: a, name, ok: false, reason: 'not_stored' };
-    if (!allowed.has(extensionOf(name))) return { attachment: a, name, ok: false, reason: 'type' };
+    if (!allowed.has(fileExtensionOf(name))) return { attachment: a, name, ok: false, reason: 'type' };
     if (a.size > rule.maxBytes) return { attachment: a, name, ok: false, reason: 'size' };
     if (accepted >= rule.maxFiles) return { attachment: a, name, ok: false, reason: 'too_many' };
     accepted += 1;

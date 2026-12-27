@@ -21,7 +21,7 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { apiErrorMessage } from '../../lib/api/client';
 import { useAuthStore } from '../../store/auth.store';
 import { Listbox } from '../../components/ui/Listbox';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, qaqcKeys } from '../../lib/query-keys';
 
 // One shared list implementation for all four record types, parameterized
 // by the :recordType path segment (/projects/:projectId/qaqc/ncr, /sor,
@@ -54,7 +54,7 @@ export default function QaqcListPage() {
 
   const [page, setPage] = usePage(['qaqc-records', projectId, recordType, status, priority, discipline]);
   const recordsQuery = useQuery({
-    queryKey: ['qaqc-records', projectId, recordType, status, priority, discipline, page],
+    queryKey: qaqcKeys.list(projectId, recordType, status, priority, discipline, page),
     queryFn: () => listQaqcRecords(projectId!, {
       recordType,
       page, perPage: 100,
@@ -68,7 +68,7 @@ export default function QaqcListPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => bulkDeleteQaqcRecords(projectId!, [...selectedIds]),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['qaqc-records', projectId, recordType] });
+      queryClient.invalidateQueries({ queryKey: qaqcKeys.list(projectId, recordType) });
       setSelectedIds(new Set());
     },
   });

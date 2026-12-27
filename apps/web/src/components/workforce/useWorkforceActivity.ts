@@ -7,6 +7,7 @@ import {
 import { listProjects } from '../../lib/api/projects.api';
 import { deviceState } from './device-state';
 import { safeNumber } from './workforce-format';
+import { projectKeys, workforceKeys } from '../../lib/query-keys';
 
 // Everything the Workforce page's Activity tab reads: the team picker, the
 // shared 7-day range, the summary and score for whoever is selected, the
@@ -37,27 +38,27 @@ export function useWorkforceActivity(isCompanyAdmin: boolean) {
     return { from: fromDate.toISOString(), to: toDate.toISOString() };
   });
 
-  const teamQuery = useQuery({ queryKey: ['workforce', 'team'], queryFn: getMyTeam });
+  const teamQuery = useQuery({ queryKey: workforceKeys.team(), queryFn: getMyTeam });
   const selectedMember = teamQuery.data?.find((m) => m.userId === selectedUserId);
 
   const summaryQuery = useQuery({
-    queryKey: ['workforce', 'activities', selectedUserId ?? 'me', from, to],
+    queryKey: workforceKeys.activities(selectedUserId ?? 'me', from, to),
     queryFn: () => getMyActivitySummary({ from, to }, selectedUserId ?? undefined),
   });
   const productivityQuery = useQuery({
-    queryKey: ['workforce', 'productivity', selectedUserId ?? 'me', from, to],
+    queryKey: workforceKeys.productivity(selectedUserId ?? 'me', from, to),
     queryFn: () => getMyProductivityScore({ from, to }, selectedUserId ?? undefined),
   });
-  const privacyQuery = useQuery({ queryKey: ['workforce', 'privacy-settings'], queryFn: getWorkforcePrivacySettings });
-  const devicesQuery = useQuery({ queryKey: ['workforce', 'devices'], queryFn: listWorkforceDevices, enabled: isCompanyAdmin });
+  const privacyQuery = useQuery({ queryKey: workforceKeys.privacySettings(), queryFn: getWorkforcePrivacySettings });
+  const devicesQuery = useQuery({ queryKey: workforceKeys.devices(), queryFn: listWorkforceDevices, enabled: isCompanyAdmin });
   const enrolledPcs = (devicesQuery.data ?? []).filter((d) => deviceState(d) !== 'removed').length;
-  const projectsQuery = useQuery({ queryKey: ['projects', 'all'], queryFn: () => listProjects({ perPage: 100 }) });
+  const projectsQuery = useQuery({ queryKey: projectKeys.listFor('all'), queryFn: () => listProjects({ perPage: 100 }) });
 
   const attributeMutation = useMutation({
     mutationFn: ({ activityId, projectId }: { activityId: string; projectId: string }) => attributeActivity(activityId, projectId),
     onSuccess: () => {
       setAttributingId(null);
-      queryClient.invalidateQueries({ queryKey: ['workforce', 'activities', 'me'] });
+      queryClient.invalidateQueries({ queryKey: workforceKeys.activities('me') });
     },
   });
 

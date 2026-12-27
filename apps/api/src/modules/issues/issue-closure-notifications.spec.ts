@@ -145,7 +145,10 @@ describe('Issue closure closes its pending notifications and stays closed', () =
     await reminders.userReminder('c', 'p', 'manager', { userId: 'assignee', message: 'Please close out your items' });
     await reminders.warnUser('c', 'p', 'manager', { userId: 'assignee' });
     const scans = calls.filter(c => c.text.includes('FROM issues') && c.text.includes('status NOT IN'));
-    expect(scans).toHaveLength(3);
+    expect(scans).toHaveLength(2);
     for (const scan of scans) expect(scan.text).toContain("status NOT IN ('resolved', 'closed', 'void')");
+    // warnUser's scan applies the shared issueOverdue() rule, which carries the same exclusion.
+    expect(calls.some(c => c.text.includes('SELECT id, deadline FROM issues i'))).toBe(true);
+    expect(calls.some(c => c.text.includes("i.status NOT IN ('resolved','closed','void')"))).toBe(true);
   });
 });

@@ -8,6 +8,7 @@ import {
 } from '../../lib/api/workspace.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { showToast } from '../../store/toast.store';
+import { meKeys } from '../../lib/query-keys';
 
 // "Today board": each item of the day (meetings, tasks, inspections,
 // deadlines, reminders) is a sticky note pinned to a board. Opening a note
@@ -45,7 +46,7 @@ export function TodayBoard() {
   const qc = useQueryClient();
   const today = useToday();
   const agenda = useAgenda(today, today);
-  const deferralsQ = useQuery({ queryKey: ['me', 'today-deferrals', today], queryFn: () => listTodayDeferrals(today) });
+  const deferralsQ = useQuery({ queryKey: meKeys.todayDeferrals(today), queryFn: () => listTodayDeferrals(today) });
   const deferrals = useMemo(() => new Map<string, TodayDeferral>((deferralsQ.data ?? []).map((d) => [d.itemKey, d])), [deferralsQ.data]);
 
   const items = useMemo(
@@ -61,8 +62,8 @@ export function TodayBoard() {
   const top = items[safeIndex];
 
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['me', 'today-deferrals'] });
-    qc.invalidateQueries({ queryKey: ['me', 'agenda'] });
+    qc.invalidateQueries({ queryKey: meKeys.todayDeferrals() });
+    qc.invalidateQueries({ queryKey: meKeys.agenda() });
   };
   const defer = useMutation({ mutationFn: (b: Parameters<typeof deferTodayItem>[0]) => deferTodayItem(b), onSuccess: refresh });
   const undo = useMutation({

@@ -9,6 +9,7 @@ import { StorageService } from '../storage/storage.service';
 import { storedSettings, type GisPrepQueueJob } from './gis-prep.service';
 import { errorMessage } from '../../common/exceptions/error-message';
 import { CadJobsService } from '../cad-agents/cad-jobs.service';
+import { fileExtensionOf } from '@engineeringos/types';
 
 // A full drawing run (reading, checks, writing one DXF per dataset/floor)
 // can take minutes on large drawings. Kept comfortably ABOVE the GIS
@@ -211,7 +212,7 @@ export function isSafeEntryName(name: string): boolean {
 }
 
 function contentType(name: string): string {
-  return CONTENT_TYPES[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
+  return CONTENT_TYPES[fileExtensionOf(name)] ?? 'application/octet-stream';
 }
 
 function readableDetail(body: string): string {

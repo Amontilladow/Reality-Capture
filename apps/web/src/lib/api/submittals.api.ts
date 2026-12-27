@@ -1,4 +1,4 @@
-import type { Submittal, SubmittalStatus, SubmittalPriority, SubmittalListQuery } from '@engineeringos/types';
+import type { Submittal, SubmittalListQuery, CreateSubmittalInput, UpdateSubmittalInput } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 
 export interface SubmittalListItem extends Submittal {
@@ -28,33 +28,15 @@ export function getSubmittal(projectId: string, submittalId: string) {
   return apiGet<SubmittalListItem>(`/projects/${projectId}/submittals/${submittalId}`);
 }
 
-export interface CreateSubmittalPayload {
-  title: string;
-  specSection?: string;
-  description?: string;
-  priority?: SubmittalPriority;
-  discipline?: string;
-  revision?: string;
-  assignedTo?: string;
-  dueDate?: string;
-}
+/** Body of POST /projects/:projectId/submittals; defined once in @engineeringos/types. */
+export type CreateSubmittalPayload = CreateSubmittalInput;
 
 export function createSubmittal(projectId: string, payload: CreateSubmittalPayload) {
   return apiPost<Submittal>(`/projects/${projectId}/submittals`, payload);
 }
 
-export interface UpdateSubmittalPayload {
-  title?: string;
-  specSection?: string;
-  description?: string;
-  status?: SubmittalStatus;
-  priority?: SubmittalPriority;
-  discipline?: string;
-  revision?: string;
-  assignedTo?: string;
-  dueDate?: string;
-  reviewComments?: string;
-}
+/** Body of PATCH /projects/:projectId/submittals/:id; defined once in @engineeringos/types. */
+export type UpdateSubmittalPayload = UpdateSubmittalInput;
 
 export function updateSubmittal(projectId: string, submittalId: string, payload: UpdateSubmittalPayload) {
   return apiPatch<Submittal>(`/projects/${projectId}/submittals/${submittalId}`, payload);

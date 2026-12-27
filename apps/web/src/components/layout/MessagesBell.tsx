@@ -13,6 +13,7 @@ import { ChatIcon, HeaderIconButton } from './HeaderIconButton';
 import { useMenuPosition } from './useMenuPosition';
 import { createPortal } from 'react-dom';
 import { timeAgo } from '../../lib/format';
+import { chatKeys, mailKeys, messageKeys } from '../../lib/query-keys';
 
 
 // The header's one messaging icon. It gathers the three ways to talk to
@@ -28,23 +29,23 @@ export function MessagesBell({ buttonClassName = '' }: { buttonClassName?: strin
   const navigate = useNavigate();
 
   const unreadQuery = useQuery({
-    queryKey: ['messages-unread-count'],
+    queryKey: messageKeys.unreadCount(),
     queryFn: getUnreadMessageCount,
     refetchInterval: 30_000,
   });
 
   const chatUnreadQuery = useQuery({
-    queryKey: ['chat-unread-count'],
+    queryKey: chatKeys.unreadCount(),
     queryFn: getChatUnreadCount,
     refetchInterval: 30_000,
   });
 
   // The Mail Centre's email sits in the same Inbox (user test 19 Dec 2026:
   // Messages and Mail next to the bells), shown while it is on.
-  const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
+  const mailStatus = useQuery({ queryKey: mailKeys.status(), queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
 
   const listQuery = useQuery({
-    queryKey: ['messages-inbox-preview'],
+    queryKey: messageKeys.inboxPreview(),
     queryFn: () => listInbox({ perPage: 5 }),
     enabled: open,
   });
@@ -52,8 +53,8 @@ export function MessagesBell({ buttonClassName = '' }: { buttonClassName?: strin
   const markReadMutation = useMutation({
     mutationFn: (threadId: string) => markThreadRead(threadId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['messages-unread-count'] });
-      queryClient.invalidateQueries({ queryKey: ['messages-inbox-preview'] });
+      queryClient.invalidateQueries({ queryKey: messageKeys.unreadCount() });
+      queryClient.invalidateQueries({ queryKey: messageKeys.inboxPreview() });
     },
   });
 

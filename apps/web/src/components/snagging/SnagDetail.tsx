@@ -36,7 +36,7 @@ import { TakePhotoButton } from '../ui/TakePhotoButton';
 import { formatBytes } from '../../lib/format';
 import { PaperclipIcon } from '../ui/icons';
 import { FileAttachmentLink } from '../file-viewer/FileAttachmentLink';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, snagKeys } from '../../lib/query-keys';
 
 export function SnagDetail({
   projectId,
@@ -62,7 +62,7 @@ export function SnagDetail({
   const [composeEmailOpen, setComposeEmailOpen] = useState(false);
 
   const snagQuery = useQuery({
-    queryKey: ['snag', projectId, snagId],
+    queryKey: snagKeys.detail(projectId, snagId),
     queryFn: () => getSnagItem(projectId, snagId),
   });
 
@@ -77,10 +77,10 @@ export function SnagDetail({
   });
 
   function invalidateAll() {
-    queryClient.invalidateQueries({ queryKey: ['snag', projectId, snagId] });
+    queryClient.invalidateQueries({ queryKey: snagKeys.detail(projectId, snagId) });
     queryClient.invalidateQueries({ queryKey: ['snag-activities', projectId, snagId] });
-    queryClient.invalidateQueries({ queryKey: ['snag-items', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['snag-summary', projectId] });
+    queryClient.invalidateQueries({ queryKey: snagKeys.all(projectId) });
+    queryClient.invalidateQueries({ queryKey: snagKeys.summary(projectId) });
   }
 
   const statusMutation = useMutation({
@@ -108,8 +108,8 @@ export function SnagDetail({
   const deleteMutation = useMutation({
     mutationFn: () => deleteSnagItem(projectId, snagId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['snag-items', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['snag-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: snagKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: snagKeys.summary(projectId) });
       onBack();
     },
   });

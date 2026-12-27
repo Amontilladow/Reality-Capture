@@ -4,6 +4,7 @@ import { DashCard } from '../dash/Dash';
 import { TrendAreaChart } from '../charts/TrendAreaChart';
 import { TrendBadge } from '../ui/TrendBadge';
 import { getRiskTrend } from '../../lib/api/risk.api';
+import { riskKeys } from '../../lib/query-keys';
 
 // The project risk index over the last 7, 30 or 90 days, from the stored
 // daily risk snapshots (GET /risk/trend). Lower is better, so a falling
@@ -15,7 +16,7 @@ type Range = (typeof RANGES)[number];
 export function RiskTrendCard({ projectId, className = '' }: { projectId: string; className?: string }) {
   const [days, setDays] = useState<Range>(30);
   const trendQuery = useQuery({
-    queryKey: ['risk-trend', projectId, days],
+    queryKey: riskKeys.trend(projectId, days),
     queryFn: () => getRiskTrend(projectId, days),
     placeholderData: (prev) => prev,
   });

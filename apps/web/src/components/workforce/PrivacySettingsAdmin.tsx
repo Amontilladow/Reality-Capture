@@ -3,6 +3,7 @@ import { MONITORING_LEVELS, type MonitoringLevel } from '@engineeringos/types';
 import { getWorkforcePrivacySettings, updateWorkforcePrivacySettings } from '../../lib/api/workforce.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { workforceKeys } from '../../lib/query-keys';
 
 // Turns the privacy toggle from read-only into real; the literal switch
 // that turns screenshot capture (§2's server-side pipeline) on for the
@@ -11,11 +12,11 @@ import { Listbox } from '../ui/Listbox';
 // ReportingLinesAdmin rather than a separate form + save button.
 export function PrivacySettingsAdmin() {
   const queryClient = useQueryClient();
-  const privacyQuery = useQuery({ queryKey: ['workforce', 'privacy-settings'], queryFn: getWorkforcePrivacySettings });
+  const privacyQuery = useQuery({ queryKey: workforceKeys.privacySettings(), queryFn: getWorkforcePrivacySettings });
 
   const updateMutation = useMutation({
     mutationFn: (dto: Parameters<typeof updateWorkforcePrivacySettings>[0]) => updateWorkforcePrivacySettings(dto),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'privacy-settings'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.privacySettings() }),
   });
 
   const settings = privacyQuery.data;

@@ -4,6 +4,7 @@ import { Modal } from '../ui/Modal';
 import { Alert } from '../ui/Alert';
 import { apiErrorMessage } from '../../lib/api/client';
 import { IMAP_PRESETS, addImapAccount, addOpenInboxAccount, getMailStatus, getMicrosoftAuthorizeUrl } from '../../lib/api/mail.api';
+import { mailKeys } from '../../lib/query-keys';
 
 type Kind = 'microsoft' | 'gmail' | 'outlook' | 'custom' | 'openinbox';
 
@@ -15,7 +16,7 @@ export function AddAccountModal({ open, onClose, onAdded }: { open: boolean; onC
 
   const [oiUrl, setOiUrl] = useState(''); const [oiKey, setOiKey] = useState('');
   // OpenInbox is offered only while the API has it switched on (OPENINBOX_ENABLED).
-  const status = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
+  const status = useQuery({ queryKey: mailKeys.status(), queryFn: getMailStatus, retry: false, staleTime: 5 * 60_000 });
   const pick = (k: Kind) => {
     setKind(k);
     if (k !== 'microsoft' && k !== 'openinbox') { const p = IMAP_PRESETS[k]; setImapHost(p.imapHost); setImapPort(p.imapPort); setSmtpHost(p.smtpHost); setSmtpPort(p.smtpPort); }

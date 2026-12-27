@@ -67,7 +67,7 @@ export function UploadRfiModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: rfiKeys.all(projectId) });
-      queryClient.invalidateQueries({ queryKey: ['rfi-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.summary(projectId) });
       reset();
       onClose();
     },

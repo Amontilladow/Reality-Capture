@@ -15,7 +15,7 @@ import { Input, SelectField } from '../ui/Field';
 import { apiErrorMessage, bulkDeleteNote } from '../../lib/api/client';
 import { DrawingGroupList } from '../drawing/DrawingGroupList';
 import { useDrawingBrowser } from '../../lib/drawing-groups';
-import { projectKeys, drawingKeys } from '../../lib/query-keys';
+import { projectKeys, drawingKeys, pinKeys } from '../../lib/query-keys';
 
 // Camera map: floor plans chosen for Reality Capture, with camera-location pins. The plans are the same
 // files as under Issues > Floor plans and Drawings (nothing is copied); a plan appears here only when it was
@@ -115,13 +115,13 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
   });
 
   const drawingQuery = useQuery({
-    queryKey: ['drawing', projectId, activeDrawingId],
+    queryKey: drawingKeys.detail(projectId, activeDrawingId),
     queryFn: () => getDrawing(projectId, activeDrawingId!),
     enabled: Boolean(projectId && activeDrawingId),
   });
 
   const pinsQuery = useQuery({
-    queryKey: ['pins', projectId, activeDrawingId],
+    queryKey: pinKeys.forDrawing(projectId, activeDrawingId),
     queryFn: () => getPins(projectId, activeDrawingId!),
     enabled: Boolean(projectId && activeDrawingId),
   });
@@ -156,7 +156,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
         purpose: 'camera_location',
       }),
     onSuccess: (pin) => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId, activeDrawingId] });
+      queryClient.invalidateQueries({ queryKey: pinKeys.forDrawing(projectId, activeDrawingId) });
       setPlacingMode(false);
       setOpenPin(pin);
     },
@@ -166,7 +166,7 @@ export function CameraMap({ projectId, uploadOpen, onCloseUpload }: { projectId:
     mutationFn: (payload: { xNorm: number; yNorm: number }) =>
       updateLocation(projectId, movingPin!.locationId, { posXNorm: payload.xNorm, posYNorm: payload.yNorm }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pins', projectId, activeDrawingId] });
+      queryClient.invalidateQueries({ queryKey: pinKeys.forDrawing(projectId, activeDrawingId) });
       setMovingPin(null);
     },
   });

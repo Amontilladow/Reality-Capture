@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { apiErrorMessage } from '../../lib/api/client';
 import { createMeeting, findMeetingByCode, formatDuration, getMeetingsStatus, listMeetings, openProjectRoom, type Meeting } from '../../lib/api/meetings.api';
+import { meetingKeys } from '../../lib/query-keys';
 
 // Huddle: the project's meeting space. Start or schedule a meeting, join one by code, and see
 // what is live, coming up and finished. The list only ever holds meetings of projects the signed-in person can open.
@@ -50,12 +51,12 @@ export default function MeetingsPage() {
 
   const room = useMutation({
     mutationFn: () => openProjectRoom(projectId),
-    onSuccess: (m) => { void qc.invalidateQueries({ queryKey: ['meetings', projectId] }); navigate(`/projects/${projectId}/meetings/${m.id}?join=1`); },
+    onSuccess: (m) => { void qc.invalidateQueries({ queryKey: meetingKeys.list(projectId) }); navigate(`/projects/${projectId}/meetings/${m.id}?join=1`); },
     onError: (e) => setError(apiErrorMessage(e)),
   });
 
   const status = useQuery({ queryKey: ['meetings-status'], queryFn: getMeetingsStatus, retry: false });
-  const meetings = useQuery({ queryKey: ['meetings', projectId], queryFn: () => listMeetings({ projectId }), enabled: Boolean(projectId), refetchInterval: 15_000 });
+  const meetings = useQuery({ queryKey: meetingKeys.list(projectId), queryFn: () => listMeetings({ projectId }), enabled: Boolean(projectId), refetchInterval: 15_000 });
 
   const create = useMutation({
     mutationFn: (startNow: boolean) => createMeeting({
@@ -64,7 +65,7 @@ export default function MeetingsPage() {
       scheduledFor: !startNow && scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
     }),
     onSuccess: (m, startNow) => {
-      void qc.invalidateQueries({ queryKey: ['meetings', projectId] });
+      void qc.invalidateQueries({ queryKey: meetingKeys.list(projectId) });
       setTitle(''); setScheduledFor(''); setError('');
       if (startNow) navigate(`/projects/${projectId}/meetings/${m.id}?join=1`);
     },

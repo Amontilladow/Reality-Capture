@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { PDFDocument, PDFFont, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { errorMessage } from '../exceptions/error-message';
+import { fileExtensionOf } from '@engineeringos/types';
 
 const logger = new Logger('AttachmentPdfMerge');
 
@@ -41,10 +42,6 @@ export interface AttachmentDownloader {
 // attachment with one of those extensions still gets its plain
 // "• filename (type)" text line in the summary, just no appendix page.
 const MERGEABLE_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png']);
-
-function getFileExtension(filename: string): string {
-  return filename.split('.').pop()?.toLowerCase() ?? '';
-}
 
 // Full-page section-marker page: plain drawText(), not routed through
 // react-pdf: a functional section marker doesn't need to match the
@@ -90,7 +87,7 @@ async function appendAttachmentPages(
   bodyFont: PDFFont,
 ): Promise<void> {
   const { filename, storageKey, typeLabel } = attachment;
-  const ext = attachment.extension?.toLowerCase() ?? getFileExtension(filename);
+  const ext = attachment.extension?.toLowerCase() ?? fileExtensionOf(filename);
   const isPdf = ext === 'pdf';
   const isMergeableImage = MERGEABLE_IMAGE_EXTENSIONS.has(ext);
   if (!storageKey || (!isPdf && !isMergeableImage)) return; // xls/xlsx/doc/docx/zip/unknown: text line only, no appendix page

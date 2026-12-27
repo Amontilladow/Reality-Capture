@@ -17,6 +17,7 @@ import {
   registerIntakeFile, removeIntakeAddress, setIntakeAddressActive, syncMailIntake,
   type IntakeAddress, type IntakeItem, type IntakeStatus, type IntakeTarget, type NewIntakeAddress,
 } from '../../lib/api/mail-intake.api';
+import { projectKeys } from '../../lib/query-keys';
 
 const TARGET_LABEL: Record<IntakeTarget, string> = { rfi: 'New RFI', document: 'Documents Hub review', snag: 'New snag' };
 const STATUS_LABEL: Record<IntakeStatus, string> = {
@@ -56,7 +57,7 @@ export default function MailIntakePage() {
   const connection = useQuery({ queryKey: ['mail-intake-connection'], queryFn: getIntakeConnection, enabled });
   const addresses = useQuery({ queryKey: ['mail-intake-addresses'], queryFn: listIntakeAddresses, enabled });
   const items = useQuery({ queryKey: ['mail-intake-items'], queryFn: () => listIntakeItems(), enabled });
-  const projects = useQuery({ queryKey: ['projects', 'all-for-mail-intake'], queryFn: () => listProjects({ perPage: 200 }), enabled });
+  const projects = useQuery({ queryKey: projectKeys.listFor('all-for-mail-intake'), queryFn: () => listProjects({ perPage: 200 }), enabled });
   const users = useQuery({ queryKey: ['company-users', 'mail-intake'], queryFn: listUsers, enabled });
 
   const [baseUrl, setBaseUrl] = useState('');
@@ -269,7 +270,7 @@ function RegisterForm({ item, index, category, onDone }: { item: IntakeItem; ind
   const [submissionType, setSubmissionType] = useState(rule.fixedPartyType ?? '');
   const [discipline, setDiscipline] = useState('');
   const contractors = useQuery({
-    queryKey: ['project-contractors', item.projectId, 'mail-intake'], queryFn: () => listProjectContractors(item.projectId!),
+    queryKey: projectKeys.contractors(item.projectId, 'mail-intake'), queryFn: () => listProjectContractors(item.projectId!),
     enabled: rule.requiresContractor && !!item.projectId,
   });
   const register = useMutation({

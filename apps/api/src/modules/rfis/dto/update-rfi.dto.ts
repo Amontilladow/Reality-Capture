@@ -1,6 +1,6 @@
 import { IsString, IsOptional, MaxLength, IsIn } from 'class-validator';
 import { PickType } from '@nestjs/swagger';
-import { RFI_DISCIPLINES, type RfiDiscipline } from '@engineeringos/types';
+import { RFI_DISCIPLINES, type RfiDiscipline, type UpdateRfiInput } from '@engineeringos/types';
 import { CreateRfiDto } from './create-rfi.dto';
 
 /** The refusal of a status in a general RFI edit (this DTO and RfisService.update()). */
@@ -21,7 +21,7 @@ export class UpdateRfiDto extends PickType(CreateRfiDto, [
   'timeImpactLevel', 'timeImpactDays', 'timeImpactDescription',
   'drawingImpactLevel', 'drawingImpactDescription', 'drawingUpdateOwnerId',
   'assignedTo', 'dueDate',
-] as const) {
+] as const) implements UpdateRfiInput {
   @IsOptional() @IsString() @MaxLength(500) subject?: string;
   @IsOptional() @IsString() question?: string;
   // The owner's rule: "RFI must be closed, can never be reopened." A general

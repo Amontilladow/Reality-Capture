@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getMailStatus } from '../../lib/api/mail.api';
+import { mailKeys } from '../../lib/query-keys';
 
 // One inbox for team messages and email (user test 19 Dec 2026): the sidebar
 // has a single Inbox row, and this switch at the top of either page moves
@@ -12,7 +13,7 @@ export const INBOX_VIEWS = [
 ] as const;
 
 export function InboxSwitch() {
-  const mailStatus = useQuery({ queryKey: ['mail-status'], queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
+  const mailStatus = useQuery({ queryKey: mailKeys.status(), queryFn: getMailStatus, staleTime: 5 * 60_000, retry: false });
   if (!mailStatus.data?.enabled) return null;
   return (
     <nav aria-label="Inbox" className="inline-flex rounded-full border border-ink-100/10">

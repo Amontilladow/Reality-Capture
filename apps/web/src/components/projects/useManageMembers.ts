@@ -176,7 +176,7 @@ export function useManageMembers(projectId: string, open: boolean) {
   const companyAdmins = (usersQuery.data?.data ?? []).filter((u) => u.companyRole === 'company_admin');
 
   const permissionGrantsQuery = useQuery({
-    queryKey: ['permissionGrants', projectId],
+    queryKey: projectKeys.permissionGrants(projectId),
     queryFn: () => getPermissionGrants(projectId),
     enabled: open,
   });
@@ -187,12 +187,12 @@ export function useManageMembers(projectId: string, open: boolean) {
 
   const grantMutation = useMutation({
     mutationFn: (vars: { userId: string; permission: ProjectPermission }) => grantPermission(projectId, vars),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['permissionGrants', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.permissionGrants(projectId) }),
   });
 
   const revokeMutation = useMutation({
     mutationFn: (vars: { userId: string; permission: ProjectPermission }) => revokePermission(projectId, vars.userId, vars.permission),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['permissionGrants', projectId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.permissionGrants(projectId) }),
   });
 
   // ── Project organizations (Phase 4) ─────────────────────────────────────

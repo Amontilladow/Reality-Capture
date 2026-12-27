@@ -6,6 +6,7 @@ import { createTransmittal } from '../../lib/api/transmittals.api';
 import { TRANSMITTAL_PURPOSES, TRANSMITTAL_PURPOSE_LABELS } from '../../lib/constants/transmittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { transmittalKeys } from '../../lib/query-keys';
 
 export function TransmittalFormModal({
   open, onClose, projectId,
@@ -45,8 +46,8 @@ export function TransmittalFormModal({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transmittals', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['transmittal-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: transmittalKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: transmittalKeys.summary(projectId) });
       reset();
       onClose();
     },

@@ -11,6 +11,7 @@ import { NOTIFICATION_EMAIL_QUEUE, NOTIFICATION_EMAIL_JOB_NAME, type Notificatio
 import { NOTIFICATION_WHATSAPP_QUEUE, NOTIFICATION_WHATSAPP_JOB_NAME, type NotificationWhatsAppJobData } from './notification-whatsapp.constants';
 import type { PaginationQuery } from '@engineeringos/types';
 import { errorMessage } from '../../common/exceptions/error-message';
+import { pageWindow } from '../../database/page-window';
 
 // Meta's WhatsApp Cloud API wants plain digits with country code, no
 // leading '+', spaces, or punctuation. users.phone is free-text (whatever
@@ -350,9 +351,7 @@ export class NotificationsService {
   }
 
   async findAll(companyId: string, userId: string, query: PaginationQuery & { unreadOnly?: boolean; category?: string; search?: string }) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     // A real boolean, read by @ListQuery('unreadOnly') in the controller: a
     // JS string bound with `::boolean` in postgres.js comes back false for
     // every input (see IssuesService.findAll), so only `true` counts.
@@ -469,9 +468,7 @@ export class NotificationsService {
   // ReportingLinesService.upsert(), which also trusts its controller's
   // @Roles() rather than re-checking the caller's role itself).
   async listEmailDeliveries(companyId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT d.id, d.to_email, d.status, d.attempts, d.last_attempted_at, d.last_error, d.created_at,
              n.type AS notification_type, n.title AS notification_title,
@@ -486,9 +483,7 @@ export class NotificationsService {
   }
 
   async listWhatsAppDeliveries(companyId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT d.id, '***' || right(d.to_phone, 4) AS to_phone, d.status, d.provider_message_id, d.attempts, d.last_attempted_at, d.last_error, d.created_at,
              n.type AS notification_type, n.title AS notification_title,

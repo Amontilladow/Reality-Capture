@@ -1,10 +1,10 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsBoolean, IsNumber, MinLength, MaxLength, IsIn, ValidateIf } from 'class-validator';
 import {
   RFI_DISCIPLINES, RFI_IMPACT_LEVELS, PROJECT_ORGANIZATION_SLOTS, RFI_ORIGINS, PRIORITY_LEVELS,
-  type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin, type PriorityLevel,
+  type RfiDiscipline, type RfiImpactLevel, type ProjectOrganizationSlot, type RfiOrigin, type PriorityLevel, type CreateRfiInput,
 } from '@engineeringos/types';
 
-export class CreateRfiDto {
+export class CreateRfiDto implements CreateRfiInput {
   @IsString() @MinLength(3) @MaxLength(500)
   subject: string;
 

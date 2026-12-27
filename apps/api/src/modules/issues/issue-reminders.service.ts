@@ -2,10 +2,12 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { isFinalIssueStatus, type PaginationQuery } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { IssuesService } from './issues.service';
+import { issueOverdue } from './issue-overdue.sql';
 import type { BroadcastReminderDto } from './dto/broadcast-reminder.dto';
 import type { UserReminderDto } from './dto/user-reminder.dto';
 import type { WarnUserDto } from './dto/warn-user.dto';
 import type { ScheduleIssueReminderDto } from './dto/schedule-issue-reminder.dto';
+import { pageWindow } from '../../database/page-window';
 
 // Manager reminders and warnings (immediate, logged in issue_reminders / issue_activities) and per-issue scheduled
 // reminders. Moved out of IssuesService unchanged; the @Cron jobs that fire scheduled reminders and send automatic
@@ -80,12 +82,11 @@ export class IssueRemindersService {
   async warnUser(companyId: string, projectId: string, performedBy: string, dto: WarnUserDto) {
     return this.db.withTenant(companyId, async (sql) => {
       const overdueIssues = await sql`
-        SELECT id, deadline FROM issues
+        SELECT id, deadline FROM issues i
         WHERE project_id = ${projectId} AND company_id = ${companyId}
           AND assigned_to = ${dto.userId}::uuid
-          AND status NOT IN ('resolved', 'closed', 'void')
           AND deadline IS NOT NULL
-          AND (CASE WHEN deadline = date_trunc('day', deadline AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' THEN deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE deadline END) < NOW()
+          AND ${issueOverdue(sql)}
       `;
 
       for (const issue of overdueIssues) {
@@ -104,9 +105,7 @@ export class IssueRemindersService {
   }
 
   async listReminders(companyId: string, projectId: string, query: PaginationQuery) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT

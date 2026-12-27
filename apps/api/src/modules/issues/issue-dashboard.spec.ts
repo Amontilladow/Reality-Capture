@@ -23,6 +23,7 @@ describe('IssueDashboardService.getDashboard', () => {
         { status: 'open', priority: 'high', discipline: 'mep', count: '120' },
         { status: 'closed', priority: 'high', discipline: null, count: '30' },
       ],
+      [], // the issueOverdue() fragment, built just before the people query
       [
         { userId: 'a', name: 'Quiet Person', raised: '1', open: '0', inProgress: '0', resolved: '0', closed: '2', overdue: '0', avgCloseDays: '3.5' },
         { userId: 'b', name: null, raised: '90', open: '60', inProgress: '5', resolved: '1', closed: '0', overdue: '12', avgCloseDays: null },
@@ -43,10 +44,12 @@ describe('IssueDashboardService.getDashboard', () => {
   });
 
   it('counts overdue only for open issues, with whole-day deadlines due at the end of the day', async () => {
-    const { svc, calls } = build([[], []]);
+    const { svc, calls } = build([[], [], []]);
     await svc.getDashboard('c', 'p');
-    const people = calls[1];
-    expect(people).toContain("a.status NOT IN ('resolved','closed','void')");
-    expect(people).toContain("THEN a.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE a.deadline END) < NOW()) AS overdue");
+    // calls[1] is the shared issueOverdue() fragment, spliced into the people query (calls[2]).
+    const [, overdueRule, people] = calls;
+    expect(people).toContain('COUNT(i.id) FILTER (WHERE ?) AS overdue');
+    expect(overdueRule).toContain("i.status NOT IN ('resolved','closed','void')");
+    expect(overdueRule).toContain("THEN i.deadline + INTERVAL '1 day' - INTERVAL '1 second' ELSE i.deadline END) < NOW()");
   });
 });

@@ -5,7 +5,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { JoinPanel } from '../../components/meetings/JoinPanel';
 import { apiErrorMessage } from '../../lib/api/client';
 import { getAssignableMembers } from '../../lib/api/projects.api';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, meetingKeys } from '../../lib/query-keys';
 import { useAuthStore } from '../../store/auth.store';
 import {
   createMeetingInvitation, endMeeting, inviteMeetingMembers, formatDuration, getMeeting, guestMeetingUrl, joinMeeting, removeMeetingParticipant, revokeMeetingInvitation, type InvitationCreated,
@@ -28,7 +28,7 @@ export default function MeetingDetailPage() {
   const myId = useAuthStore((st) => st.user?.id);
 
   const meeting = useQuery({ queryKey: ['meeting', meetingId], queryFn: () => getMeeting(meetingId), enabled: Boolean(meetingId), refetchInterval: 10_000 });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['meeting', meetingId] }); void qc.invalidateQueries({ queryKey: ['meetings', projectId] }); };
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['meeting', meetingId] }); void qc.invalidateQueries({ queryKey: meetingKeys.list(projectId) }); };
 
   const invite = useMutation({
     mutationFn: () => createMeetingInvitation(meetingId, { expiresInHours: hours, label: label.trim() || undefined }),

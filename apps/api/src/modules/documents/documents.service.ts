@@ -8,6 +8,7 @@ import type { CreateDocumentDto } from './dto/create-document.dto';
 import type { LinkDocumentDto } from './dto/link-document.dto';
 import type { GenerateDocumentShareDto } from './dto/generate-document-share.dto';
 import type { DocumentListItem, PaginationMeta, PaginationQuery } from '@engineeringos/types';
+import { pageWindow } from '../../database/page-window';
 
 /** One link of a document as findOne() returns it. */
 export interface DocumentLinkRef {
@@ -98,9 +99,7 @@ export class DocumentsService {
   }
 
   async findAll(companyId: string, projectId: string, query: PaginationQuery & { docType?: string; discipline?: string }): Promise<PaginationMeta & { data: DocumentListItem[] }> {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql<DocumentListItem[]>`
       SELECT d.*, u.first_name || ' ' || u.last_name AS uploaded_by_name,

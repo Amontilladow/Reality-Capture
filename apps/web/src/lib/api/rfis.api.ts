@@ -1,6 +1,6 @@
 import type {
-  Rfi, RfiPriority, RfiDiscipline, RfiImpactLevel,
-  RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary, RfiListQuery,
+  Rfi, RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiSummary, RfiListQuery,
+  CreateRfiInput, UpdateRfiInput,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
 import { presignedUpload } from './storage-upload';
@@ -30,68 +30,24 @@ export function getRfi(projectId: string, rfiId: string) {
   return apiGet<RfiListItem>(`/projects/${projectId}/rfis/${rfiId}`);
 }
 
-export interface CreateRfiPayload {
-  subject: string;
-  question: string;
-  priority?: RfiPriority;
-  discipline: RfiDiscipline;
-  disciplineOther?: string;
-  costImpactLevel?: RfiImpactLevel;
-  costImpactAmount?: number;
-  costImpactCurrency?: string;
-  costImpactDescription?: string;
-  timeImpactLevel?: RfiImpactLevel;
-  timeImpactDays?: number;
-  timeImpactDescription?: string;
-  // Third impact field: same 4-state vocabulary, no amount/currency-or-days
-  // companion (see packages/types/src/rfi.types.ts).
-  drawingImpactLevel?: RfiImpactLevel;
-  drawingImpactDescription?: string;
-  drawingUpdateOwnerId?: string;
-  assignedTo?: string;
-  dueDate?: string;
-  // Which organization is raising this RFI: the Subcontractor's-RFIs
-  // window's RfiFormModal sends 'subcontractor' explicitly; everything
-  // else omits it (server defaults to 'main_contractor'). The server
-  // re-derives and overrides this from the caller's actual project role
-  // regardless of what's sent; see RfisService.create().
-  raisedByOrganizationSlot?: ProjectOrganizationSlot;
-  // Upload-RFI quick-create fields: a DC backfilling an RFI actually
-  // raised and answered on Aconex/Procore/email. Omitted by the normal
-  // "+ New RFI" form.
-  origin?: RfiOrigin;
-  originReference?: string;
-  initialStatus?: 'open' | 'answered' | 'closed';
-  answer?: string;
-}
+/**
+ * Body of POST /projects/:projectId/rfis; defined once in @engineeringos/types (CreateRfiDto implements it).
+ * The web app sends the impact levels, never the legacy costImpact/timeImpact booleans. The
+ * Subcontractor's-RFIs window sends raisedByOrganizationSlot 'subcontractor'; the server re-derives it
+ * from the caller's project role regardless.
+ */
+export type CreateRfiPayload = Omit<CreateRfiInput, 'costImpact' | 'timeImpact'>;
 
 export function createRfi(projectId: string, payload: CreateRfiPayload) {
   return apiPost<RfiListItem>(`/projects/${projectId}/rfis`, payload);
 }
 
-export interface UpdateRfiPayload {
-  subject?: string;
-  question?: string;
-  answer?: string;
-  // No status here: PATCH takes only 'void' (one way, never for a closed RFI),
-  // which this app does not offer. Other changes go through the workflow
-  // endpoints below; closing is final and a closed RFI can never be reopened.
-  priority?: RfiPriority;
-  discipline?: RfiDiscipline;
-  disciplineOther?: string;
-  costImpactLevel?: RfiImpactLevel;
-  costImpactAmount?: number;
-  costImpactCurrency?: string;
-  costImpactDescription?: string;
-  timeImpactLevel?: RfiImpactLevel;
-  timeImpactDays?: number;
-  timeImpactDescription?: string;
-  drawingImpactLevel?: RfiImpactLevel;
-  drawingImpactDescription?: string;
-  drawingUpdateOwnerId?: string;
-  assignedTo?: string;
-  dueDate?: string;
-}
+/**
+ * Body of PATCH /projects/:projectId/rfis/:id; defined once in @engineeringos/types (UpdateRfiDto implements it).
+ * No status here: PATCH takes only 'void' (one way, never for a closed RFI), which this app does not offer.
+ * Other changes go through the workflow endpoints below; closing is final and a closed RFI can never be reopened.
+ */
+export type UpdateRfiPayload = Omit<UpdateRfiInput, 'status' | 'costImpact' | 'timeImpact'>;
 
 export function updateRfi(projectId: string, rfiId: string, payload: UpdateRfiPayload) {
   return apiPatch<RfiListItem>(`/projects/${projectId}/rfis/${rfiId}`, payload);

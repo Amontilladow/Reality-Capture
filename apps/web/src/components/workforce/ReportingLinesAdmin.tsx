@@ -4,6 +4,7 @@ import { listUsers } from '../../lib/api/users.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
 import { roleLabel } from './workforce-format';
+import { userKeys, workforceKeys } from '../../lib/query-keys';
 
 // Minimal company-admin-only screen for setting who reports to whom;
 // not an org-chart builder, just a table with one "manager" dropdown per
@@ -13,12 +14,12 @@ import { roleLabel } from './workforce-format';
 // ReportingLinesController).
 export function ReportingLinesAdmin() {
   const queryClient = useQueryClient();
-  const usersQuery = useQuery({ queryKey: ['users', 'all'], queryFn: listUsers });
-  const linesQuery = useQuery({ queryKey: ['workforce', 'reporting-lines'], queryFn: listReportingLines });
+  const usersQuery = useQuery({ queryKey: userKeys.all(), queryFn: listUsers });
+  const linesQuery = useQuery({ queryKey: workforceKeys.reportingLines(), queryFn: listReportingLines });
 
   const setManagerMutation = useMutation({
     mutationFn: ({ userId, managerId }: { userId: string; managerId: string }) => setReportingLine(userId, managerId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['workforce', 'reporting-lines'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: workforceKeys.reportingLines() }),
   });
 
   const managerByUserId = new Map((linesQuery.data ?? []).map((line) => [line.userId, line.managerId]));

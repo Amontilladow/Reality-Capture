@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import type { PaginationQuery, CompanyRole } from '@engineeringos/types';
+import { pageWindow } from '../../database/page-window';
 
 export type ChatChannelType = 'project' | 'dm';
 
@@ -94,9 +95,7 @@ export class ChatService {
     const allowed = await this.canAccessChannel(companyId, userId, companyRole, 'project', projectId);
     if (!allowed) throw new ForbiddenException('You are not a member of this project.');
 
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT
@@ -118,9 +117,7 @@ export class ChatService {
   async getDmHistory(companyId: string, userId: string, otherUserId: string, query: PaginationQuery) {
     const channel = await this.getOrCreateDmChannel(companyId, userId, otherUserId);
 
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT

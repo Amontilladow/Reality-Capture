@@ -5,6 +5,7 @@ import { createInspection } from '../../lib/api/qa-inspections.api';
 import type { ProjectMember } from '../../lib/api/projects.api';
 import { apiErrorMessage } from '../../lib/api/client';
 import { Listbox } from '../ui/Listbox';
+import { qaInspectionKeys } from '../../lib/query-keys';
 
 export function QaInspectionFormModal({
   open, onClose, projectId, members,
@@ -42,8 +43,8 @@ export function QaInspectionFormModal({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['qa-inspections', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['qa-summary', projectId] });
+      queryClient.invalidateQueries({ queryKey: qaInspectionKeys.all(projectId) });
+      queryClient.invalidateQueries({ queryKey: qaInspectionKeys.summary(projectId) });
       reset();
       onClose();
     },

@@ -18,6 +18,8 @@ import type { PaginationQuery } from '@engineeringos/types';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
+import { pageWindow } from '../../database/page-window';
+import { assertCaptureInProject } from '../../database/assert-capture-in-project';
 
 // Max file sizes
 const MAX_SIZE_360   = 100 * 1024 * 1024; // 100 MB
@@ -195,9 +197,7 @@ export class CapturesService {
     origin?: string;
     unassigned?: string | boolean;
   }) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 20, 100);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query);
 
     const rows = await this.db.withTenant(companyId, sql => {
       // Validate against the two known values before handing this to the
@@ -346,7 +346,7 @@ export class CapturesService {
 
   // ── Update capture metadata ───────────────────────────────────────────────
   async update(companyId: string, projectId: string, captureId: string, dto: UpdateCaptureDto) {
-    await this.assertCaptureInProject(companyId, projectId, captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, captureId, `Capture ${captureId} not found.`);
     // A new location must belong to this project, as create() checks.
     if (dto.locationId) {
       const [loc] = await this.db.withTenant(companyId, sql => sql`
@@ -433,22 +433,12 @@ export class CapturesService {
     return { deleted, failed };
   }
 
-  // Lightweight existence+ownership check for a referenced capture id that
-  // isn't the route's own :id (e.g. a hotspot's targetCaptureId): mirrors
-  // findOne()'s own project_id/company_id scoping without its full join.
-  private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
-    const [row] = await this.db.withTenant(companyId, sql => sql`
-      SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!row) throw new NotFoundException(`Capture ${captureId} not found.`);
-  }
-
   // ── Hotspots ──────────────────────────────────────────────────────────────
   async createHotspot(companyId: string, projectId: string, captureId: string, userId: string, dto: CreateHotspotDto) {
     // The capture must exist and belong to this project.
-    await this.assertCaptureInProject(companyId, projectId, captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, captureId, `Capture ${captureId} not found.`);
     // The hotspot's target capture must belong to this project too.
-    if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
+    if (dto.targetCaptureId) await assertCaptureInProject(this.db, companyId, projectId, dto.targetCaptureId, `Capture ${dto.targetCaptureId} not found.`);
     const [hotspot] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO hotspots (
         source_capture_id, target_capture_id, company_id,
@@ -467,9 +457,9 @@ export class CapturesService {
 
   async updateHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string, dto: Partial<CreateHotspotDto>) {
     // The capture must exist and belong to this project.
-    await this.assertCaptureInProject(companyId, projectId, captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, captureId, `Capture ${captureId} not found.`);
     // The hotspot's target capture must belong to this project too.
-    if (dto.targetCaptureId) await this.assertCaptureInProject(companyId, projectId, dto.targetCaptureId);
+    if (dto.targetCaptureId) await assertCaptureInProject(this.db, companyId, projectId, dto.targetCaptureId, `Capture ${dto.targetCaptureId} not found.`);
     const [updated] = await this.db.withTenant(companyId, sql => sql`
       UPDATE hotspots SET
         label            = COALESCE(${dto.label ?? null}, label),
@@ -486,7 +476,7 @@ export class CapturesService {
 
   async deleteHotspot(companyId: string, projectId: string, captureId: string, hotspotId: string) {
     // The capture must exist and belong to this project.
-    await this.assertCaptureInProject(companyId, projectId, captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, captureId, `Capture ${captureId} not found.`);
     const result = await this.db.withTenant(companyId, sql => sql`
       DELETE FROM hotspots
       WHERE id = ${hotspotId} AND source_capture_id = ${captureId} AND company_id = ${companyId}

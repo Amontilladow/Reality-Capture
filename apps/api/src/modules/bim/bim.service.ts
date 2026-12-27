@@ -11,6 +11,9 @@ import { validateEditSet } from './bim-edits.validation';
 import { assertProjectInCompany } from '../../database/assert-project-in-company';
 import { verifyUploadedSize } from '../storage/verify-uploaded-size';
 import { releasePinsLosingTheirPlace, bulkDeleteFailure, type BulkDeleteFailure } from '../drawings/release-pins';
+import { pageWindow } from '../../database/page-window';
+import { fileExtensionOf } from '@engineeringos/types';
+import { assertCaptureInProject } from '../../database/assert-capture-in-project';
 
 // apps/ifc-service's processor assumes IFC SPF syntax unconditionally;
 // there is no NWD/RVT parsing path, so those are not accepted for upload
@@ -152,7 +155,7 @@ export class BimService {
   async getModelUploadUrl(companyId: string, projectId: string, filename: string) {
     await assertProjectInCompany(this.db, companyId, projectId);
 
-    const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+    const ext = fileExtensionOf(filename);
     if (!BIM_MODEL_ALLOWED_EXTENSIONS.has(ext)) {
       throw new BadRequestException(
         `File type ".${ext}" is not supported. Allowed: ${[...BIM_MODEL_ALLOWED_EXTENSIONS].join(', ')}.`,
@@ -489,9 +492,7 @@ export class BimService {
   async getElements(companyId: string, projectId: string, query: PaginationQuery & {
     modelId?: string; ifcType?: string; levelId?: string; constructionStatus?: string;
   }) {
-    const page    = query.page ?? 1;
-    const perPage = Math.min(query.perPage ?? 50, 200);
-    const offset  = (page - 1) * perPage;
+    const { page, perPage, offset } = pageWindow(query, { defaultPerPage: 50, maxPerPage: 200 });
 
     const rows = await this.db.withTenant(companyId, sql => sql`
       SELECT e.*,
@@ -645,7 +646,7 @@ export class BimService {
       SELECT construction_status FROM bim_elements WHERE id = ${elementId} AND project_id = ${projectId} AND company_id = ${companyId}
     `);
     if (!existing) throw new NotFoundException('BIM element not found.');
-    if (dto.captureId) await this.assertCaptureInProject(companyId, projectId, dto.captureId);
+    if (dto.captureId) await assertCaptureInProject(this.db, companyId, projectId, dto.captureId);
 
     const [el] = await this.db.withTenant(companyId, sql => sql`
       UPDATE bim_elements
@@ -712,20 +713,10 @@ export class BimService {
     if (!row) throw new NotFoundException('BIM element not found.');
   }
 
-  // A referenced capture must belong to this project: the status and zone
-  // histories join captures and would otherwise show another project's
-  // capture type and title.
-  private async assertCaptureInProject(companyId: string, projectId: string, captureId: string): Promise<void> {
-    const [row] = await this.db.withTenant(companyId, sql => sql`
-      SELECT 1 FROM captures WHERE id = ${captureId} AND project_id = ${projectId} AND company_id = ${companyId}
-    `);
-    if (!row) throw new NotFoundException('Capture not found.');
-  }
-
   // ── Capture ↔ Element linking ─────────────────────────────────────────────
   async linkCaptureToElement(companyId: string, projectId: string, captureId: string, elementId: string, userId: string, linkType = 'documents') {
     await this.assertElementInProject(companyId, projectId, elementId);
-    await this.assertCaptureInProject(companyId, projectId, captureId);
+    await assertCaptureInProject(this.db, companyId, projectId, captureId);
     const [link] = await this.db.withTenant(companyId, sql => sql`
       INSERT INTO capture_element_links (capture_id, element_id, company_id, link_type, linked_by)
       VALUES (${captureId}, ${elementId}, ${companyId}, ${linkType}, ${userId})
@@ -817,7 +808,7 @@ export class BimService {
       WHERE lvl.id = ${levelId} AND b.project_id = ${projectId} AND b.company_id = ${companyId}
     `);
     if (!level) throw new NotFoundException('Level not found in this project.');
-    if (dto.captureId) await this.assertCaptureInProject(companyId, projectId, dto.captureId);
+    if (dto.captureId) await assertCaptureInProject(this.db, companyId, projectId, dto.captureId);
 
     const [existing] = await this.db.withTenant(companyId, sql => sql`
       SELECT status FROM zone_progress WHERE level_id = ${levelId} AND company_id = ${companyId}

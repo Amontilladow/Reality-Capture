@@ -1,5 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsIn, MinLength, MaxLength, ValidateIf } from 'class-validator';
-import { QAQC_RECORD_TYPES, RFI_DISCIPLINES, type QaqcRecordType, type RfiDiscipline, PRIORITY_LEVELS, type PriorityLevel } from '@engineeringos/types';
+import { QAQC_RECORD_TYPES, RFI_DISCIPLINES, type QaqcRecordType, type RfiDiscipline, PRIORITY_LEVELS, type PriorityLevel, type CreateQaqcRecordInput } from '@engineeringos/types';
 
 // Field set deliberately mirrors CreateRfiDto's "subject/question(->description)/
 // priority/discipline+disciplineOther/assignedTo/dueDate" shape (the brief's
@@ -12,7 +12,7 @@ import { QAQC_RECORD_TYPES, RFI_DISCIPLINES, type QaqcRecordType, type RfiDiscip
 // recordType is required here (not inferred from the route) since one
 // shared qaqc_records table serves all four record types; see migration
 // 067's own comment for why this is one table with a discriminator, not four.
-export class CreateQaqcRecordDto {
+export class CreateQaqcRecordDto implements CreateQaqcRecordInput {
   @IsIn(QAQC_RECORD_TYPES) recordType: QaqcRecordType;
 
   @IsString() @MinLength(3) @MaxLength(500)

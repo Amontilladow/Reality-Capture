@@ -5,7 +5,7 @@ import {
   getRiskSummary, getTopRisks, getEmergingRisks, getRiskByDiscipline, getRiskClusters, getRiskDataAvailability, listRisks,
   getMatrixDiscrepancies, getRiskHeatmap, getRiskMovement,
 } from '../../lib/api/risk.api';
-import { projectKeys } from '../../lib/query-keys';
+import { projectKeys, riskKeys } from '../../lib/query-keys';
 import { isOpenRiskStatus, ownerNameMap } from './riskDisplay';
 
 // Every read behind the Risk dashboard, plus the counts several panels share.
@@ -18,8 +18,8 @@ export function useRiskIntelligenceData(projectId: string, movementDays: 7 | 14 
       .forEach((key) => queryClient.invalidateQueries({ queryKey: [key, projectId] }));
   };
 
-  const summaryQuery = useQuery({ queryKey: ['risk-summary', projectId], queryFn: () => getRiskSummary(projectId) });
-  const topQuery = useQuery({ queryKey: ['risk-top', projectId], queryFn: () => getTopRisks(projectId, 5) });
+  const summaryQuery = useQuery({ queryKey: riskKeys.summary(projectId), queryFn: () => getRiskSummary(projectId) });
+  const topQuery = useQuery({ queryKey: riskKeys.top(projectId), queryFn: () => getTopRisks(projectId, 5) });
   const emergingQuery = useQuery({ queryKey: ['risk-emerging', projectId], queryFn: () => getEmergingRisks(projectId, 5) });
   const byDisciplineQuery = useQuery({ queryKey: ['risk-by-discipline', projectId], queryFn: () => getRiskByDiscipline(projectId) });
   const clustersQuery = useQuery({ queryKey: ['risk-clusters', projectId], queryFn: () => getRiskClusters(projectId) });

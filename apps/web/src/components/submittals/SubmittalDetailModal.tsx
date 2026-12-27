@@ -14,6 +14,7 @@ import {
 } from '../../lib/constants/submittal-constants';
 import { apiErrorMessage } from '../../lib/api/client';
 import { InlineRiskAssessment } from '../risk/RiskIntelligenceSection';
+import { submittalKeys } from '../../lib/query-keys';
 
 export function SubmittalDetailModal({
   open, onClose, projectId, submittal,
@@ -32,8 +33,8 @@ export function SubmittalDetailModal({
   }, [submittal]);
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['submittals', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['submittal-summary', projectId] });
+    queryClient.invalidateQueries({ queryKey: submittalKeys.all(projectId) });
+    queryClient.invalidateQueries({ queryKey: submittalKeys.summary(projectId) });
   };
 
   const reviewMutation = useMutation({
