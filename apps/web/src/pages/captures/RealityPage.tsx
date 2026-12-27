@@ -16,6 +16,7 @@ import { getProject } from '../../lib/api/projects.api';
 import { useAuthStore } from '../../store/auth.store';
 import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
 import { apiErrorMessage } from '../../lib/api/client';
+import { useScopedState } from '../../lib/hooks/use-scoped-state';
 import { projectKeys, bimModelKeys, captureKeys } from '../../lib/query-keys';
 import { cameraLocationLabel } from '../../lib/camera-locations';
 import {
@@ -131,17 +132,19 @@ export default function RealityPage() {
   });
 
   // ── Model tools ────────────────────────────────────────────────────────
-  const [guid, setGuid] = useState<string | null>(null);
+  // Selection, hidden and isolated elements, section, measure and registration points, height range, floors and
+  // footprint belong to the open model: useScopedState starts them afresh when the model changes.
+  const [guid, setGuid] = useScopedState<string | null>(modelId, null);
   const [hiddenGroups, setHiddenGroups] = useState<Set<DisciplineGroup>>(new Set());
-  const [hiddenElements, setHiddenElements] = useState<string[]>([]);
-  const [isolated, setIsolated] = useState<string | null>(null);
-  const [section, setSection] = useState<number | null>(null);
+  const [hiddenElements, setHiddenElements] = useScopedState<string[]>(modelId, []);
+  const [isolated, setIsolated] = useScopedState<string | null>(modelId, null);
+  const [section, setSection] = useScopedState<number | null>(modelId, null);
   const [measuring, setMeasuring] = useState(false);
-  const [measure, setMeasure] = useState<Vec3[]>([]);
-  const [draft, setDraft] = useState<DraftPoint[]>([]);
-  const [range, setRange] = useState<{ min: number; max: number } | null>(null);
-  const [floors, setFloors] = useState<FloorLevel[]>([]);
-  const [footprint, setFootprint] = useState<number | null>(null);
+  const [measure, setMeasure] = useScopedState<Vec3[]>(modelId, []);
+  const [draft, setDraft] = useScopedState<DraftPoint[]>(modelId, []);
+  const [range, setRange] = useScopedState<{ min: number; max: number } | null>(modelId, null);
+  const [floors, setFloors] = useScopedState<FloorLevel[]>(modelId, []);
+  const [footprint, setFootprint] = useScopedState<number | null>(modelId, null);
   const [snap, setSnap] = useState(true);
 
   const groupsPresent = useMemo(() => GROUPS.filter((g) => (elements.data ?? []).some((e) => e.ifcType && disciplineOf(e.ifcType) === g)), [elements.data]);
@@ -151,7 +154,6 @@ export default function RealityPage() {
     void bim.current?.setHiddenGuids([...hidden, ...hiddenElements]);
   }, [modelReady, elements.data, hiddenGroups, hiddenElements, isolated]);
   useEffect(() => { if (modelReady) bim.current?.setSectionHeight(section); }, [modelReady, section]);
-  useEffect(() => { setGuid(null); setHiddenElements([]); setIsolated(null); setSection(null); setMeasure([]); setDraft([]); setRange(null); setFloors([]); setFootprint(null); }, [modelId]);
 
   const element = useQuery({ queryKey: ['bim-element', projectId, modelId, guid], queryFn: () => getElementByGuid(projectId, modelId, guid!), enabled: Boolean(guid && modelId), retry: false });
   const [near, setNear] = useState<{ guid: string; id: string; distanceM: number } | 'none' | null>(null);

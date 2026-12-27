@@ -1,4 +1,4 @@
-import { API_BASE } from '../api/client';
+import { API_BASE, apiGet } from '../api/client';
 import { open, seal } from './crypto';
 
 export interface SignalHandlers {
@@ -58,9 +58,8 @@ export class Signaling {
 
 let iceConfig: Promise<RTCIceServer[]> | null = null;
 export function getIceServers(): Promise<RTCIceServer[]> {
-  iceConfig ??= fetch(`${API_BASE}/share/config`)
-    .then((r) => r.json())
-    .then((r) => (r?.data?.iceServers ?? []) as RTCIceServer[])
+  iceConfig ??= apiGet<{ iceServers?: RTCIceServer[] } | null>('/share/config')
+    .then((r) => r?.iceServers ?? [])
     .catch(() => {
       iceConfig = null;
       return [{ urls: ['stun:stun.l.google.com:19302'] }];

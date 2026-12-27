@@ -11,10 +11,10 @@ import { LiveHero } from '../../components/live/LiveHero';
 import { LiveActivityFeed } from '../../components/live/LiveActivityFeed';
 import { listProjects } from '../../lib/api/projects.api';
 import { getSubscription } from '../../lib/api/subscription.api';
-import { getPlatformOwnerStatus } from '../../lib/api/platform-owner.api';
 import { useAuthStore } from '../../store/auth.store';
 import { PlusIcon } from '../../components/ui/icons';
 import { projectKeys } from '../../lib/query-keys';
+import { usePlatformOwnerStatus } from '../../lib/hooks/use-platform-owner';
 
 export default function ProjectList() {
   const [createOpen, setCreateOpen] = useState(false);
@@ -28,7 +28,7 @@ export default function ProjectList() {
 
   // The plan and usage card is for the Platform Owner only (the API answers 404 to everyone else). Same
   // query key as the navigation's owner check, so this costs no extra request.
-  const ownerQuery = useQuery({ queryKey: ['platform-owner'], queryFn: getPlatformOwnerStatus, staleTime: 60_000, retry: false });
+  const ownerQuery = usePlatformOwnerStatus();
   const isPlatformOwner = ownerQuery.data?.isOwner === true;
   const subscriptionQuery = useQuery({
     queryKey: ['subscription'],

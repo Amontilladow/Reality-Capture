@@ -153,7 +153,7 @@ export function EmailLauncherButton({ className = '', variant = 'icon' }: { clas
   );
 }
 
-// Same envelope silhouette AppShell.tsx's own nav IconMail uses, for the
+// Same envelope silhouette as the sidebar's IconMail (layout/nav-icons.tsx), for the
 // same "this reads as an email affordance" reason; this button lives in
 // that same header row.
 function IconMail({ className }: { className?: string }) {
