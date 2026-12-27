@@ -1,13 +1,15 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { OwnerProfileService } from './owner-profile.service';
 
 // Owner profile (held migration 141) against a real database, run as the RLS-subject app_user: the owner scope can
 // save, publish and unpublish; the public read sees only the published snapshot; tenant and plain sessions see
 // nothing; the app role cannot delete the audit trail.
 //
-// Opt-in on a DISPOSABLE database where migration 141 has been applied by hand:
-//   DRAWING_DB_TEST_URL=postgres://owner... DRAWING_DB_TEST_APP_URL=postgres://app_user...
+// Opt-in on a DISPOSABLE database: DRAWING_DB_TEST_URL=postgres://owner... DRAWING_DB_TEST_APP_URL=postgres://app_user...
+// The held migration is applied here (it is idempotent), as the other held-migration specs do; the deploy never runs it.
 const URL = process.env.DRAWING_DB_TEST_URL;
 const APP_URL = process.env.DRAWING_DB_TEST_APP_URL ?? process.env.REQ_PG_URL ?? URL;
 const d = URL ? describe : describe.skip;
@@ -32,6 +34,7 @@ d('Owner profile (real database, migration 141)', () => {
   beforeAll(async () => {
     admin = postgres(URL!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
     app = postgres(APP_URL!, { transform: postgres.camel, max: 4, onnotice: () => undefined });
+    await admin.unsafe(readFileSync(join(__dirname, '../../database/pending-migrations/141_owner_profile.sql'), 'utf8'));
     await admin`INSERT INTO companies (id, name, slug) VALUES (${company}, ${'op-' + company}, ${'op-' + company})`;
     await admin`INSERT INTO users (id, company_id, email, first_name, last_name, company_role, email_verified)
                 VALUES (${owner}, ${company}, ${`owner-${owner}@m4os.test`}, 'Owner', 'T', 'super_admin', true)`;
