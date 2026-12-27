@@ -9,6 +9,8 @@ import { LegacyWorkforceRedirect } from './components/LegacyWorkforceRedirect';
 import { RouteLoading } from './components/RouteLoading';
 import { RequireSuperAdmin } from './components/RequireSuperAdmin';
 import { useAuthStore } from './store/auth.store';
+import { usePlatformOwnerStatus } from './lib/hooks/use-platform-owner';
+import { isOwnerEntryHost, ownerEntryTarget, OWNER_HOME } from './lib/owner-entry';
 
 // The public landing page is the first screen for signed-out visitors, so it
 // stays in the main bundle. Every other page is its own lazily-loaded chunk: a
@@ -142,8 +144,26 @@ function RootRoute() {
   const isHydrated = useAuthStore((s) => s.isHydrated);
 
   if (!isHydrated) return null;
+  // The personal entry point (moe.m4os.com, off until VITE_OWNER_ENTRY_HOST is set): same app, same sign-in.
+  if (isOwnerEntryHost(window.location.hostname)) return <OwnerEntryRoute signedIn={!!accessToken} />;
   if (accessToken) return <Navigate to="/projects" replace />;
   return <PublicLandingPage />;
+}
+
+// "/" on the personal host: sign in as usual, then the owner lands in the owner area and anyone else on their usual
+// projects page. Presentation only; the owner area is guarded by the API.
+function OwnerEntryRoute({ signedIn }: { signedIn: boolean }) {
+  const target = ownerEntryTarget(signedIn, undefined);
+  if (target.kind === 'login') return <Navigate to="/login" state={{ from: target.from }} replace />;
+  return <OwnerEntrySignedIn />;
+}
+
+function OwnerEntrySignedIn() {
+  const owner = usePlatformOwnerStatus();
+  const target = ownerEntryTarget(true, owner.isError ? false : owner.data?.isOwner);
+  if (target.kind === 'wait') return <RouteLoading />;
+  if (target.kind === 'owner-home') return <Navigate to={`${OWNER_HOME.pathname}${OWNER_HOME.search}`} replace />;
+  return <Navigate to="/projects" replace />;
 }
 
 export default function App() {

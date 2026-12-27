@@ -1,7 +1,11 @@
 import type { FutureUpdate } from './api/future-updates.api';
 
 // The Today board's switch is part of the web build, so the browser reads it.
-const WEB_FLAGS: Record<string, boolean> = { VITE_TODAY_BOARD: import.meta.env.VITE_TODAY_BOARD === 'true' };
+const WEB_FLAGS: Record<string, boolean> = {
+  VITE_TODAY_BOARD: import.meta.env.VITE_TODAY_BOARD === 'true',
+  // On when the personal entry host (moe.m4os.com) is configured for this build.
+  VITE_OWNER_ENTRY_HOST: (import.meta.env.VITE_OWNER_ENTRY_HOST ?? '').trim() !== '',
+};
 export function isOnNow(f: FutureUpdate): boolean {
   if (f.checkedBy === 'web') return f.webFlag ? WEB_FLAGS[f.webFlag] === true : false;
   return f.onNow === true;

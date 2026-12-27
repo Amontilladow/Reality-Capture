@@ -119,6 +119,12 @@ const ROUTE_MAP: [RegExp, string, string][] = [
   [/\/site-drawings\/import-batches\/review-queue\/[^/]+$/,        'site_drawing.extraction_reviewed', 'site_drawing_revision'],
   [/\/site-drawings\/import-batches\/upload-url$/,                 'site_drawing_import_batch.upload_url_issued', 'site_drawing_import_batch'],
   [/\/site-drawings\/import-batches$/,                             'site_drawing_import_batch.created',       'site_drawing_import_batch'],
+  // Platform Owner profile (About the Developer). Explicit labels: the generic fallback would log "publish.created".
+  [/\/platform\/owner-profile\/publish$/,                          'owner_profile.published',        'owner_profile'],
+  [/\/platform\/owner-profile\/unpublish$/,                        'owner_profile.unpublished',      'owner_profile'],
+  [/\/platform\/owner-profile\/files(\/[^/]+)?$/,                  'owner_profile.file_updated',     'owner_profile'],
+  [/\/platform\/owner-profile\/upload-url$/,                       'owner_profile.upload_url_issued','owner_profile'],
+  [/\/platform\/owner-profile$/,                                   'owner_profile.draft_saved',      'owner_profile'],
 ];
 
 interface AuditLogEntry {
@@ -196,7 +202,9 @@ export class AuditInterceptor implements NestInterceptor {
             resourceId,
             resourceLabel: this.extractResourceLabel(responseBody),
             changes: null, // full diff requires before-state capture (Phase 2 enhancement)
-            metadata: { durationMs: Date.now() - startedAt },
+            // PlatformOwnerGuard sets req.platformOwner after verifying the caller, so every action taken with
+            // Platform Owner privileges is marked as such in the audit trail.
+            metadata: { durationMs: Date.now() - startedAt, ...((req as { platformOwner?: boolean }).platformOwner ? { platformOwner: true } : {}) },
             ipAddress: ip ?? null,
             userAgent: req.headers['user-agent'] ?? null,
             requestId: requestId ?? null,
