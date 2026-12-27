@@ -61,46 +61,11 @@ describe('Status page', () => {
 });
 
 describe('Demo page', () => {
-  async function fill(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByLabelText(/Full name/), 'Sara Ahmed');
-    await user.type(screen.getByLabelText(/Work email/), 'sara@example.com');
-    await user.type(screen.getByLabelText(/^Company \*/), 'Gulf Builders');
-  }
-
-  it('sends the request with the chosen interests and thanks the visitor', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue({ ok: true, status: 204, json: async () => ({}) });
+  it('offers email only: no form, so nothing is sent or stored', () => {
     page(<DemoPage />, '/demo');
-    await fill(user);
-    await user.click(screen.getByLabelText('BIM coordination'));
-    await user.selectOptions(screen.getByLabelText(/Company size/), '51-200');
-    await user.click(screen.getByRole('button', { name: 'Request a demo' }));
-    expect(await screen.findByText('Thank you, your request has been received')).toBeInTheDocument();
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toMatch(/\/demo-requests$/);
-    const body = JSON.parse(init.body);
-    expect(body).toMatchObject({ name: 'Sara Ahmed', email: 'sara@example.com', company: 'Gulf Builders', companySize: '51-200', interests: ['bim'] });
-    expect(body.website).toBeUndefined();
-    expect(typeof body.elapsedMs).toBe('number');
-  });
-
-  it('shows a clear message when the visitor has sent too many requests', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) });
-    page(<DemoPage />, '/demo');
-    await fill(user);
-    await user.click(screen.getByRole('button', { name: 'Request a demo' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
-  });
-
-  it('marks the required fields and keeps the spam trap out of reach', () => {
-    page(<DemoPage />, '/demo');
-    expect(screen.getByLabelText(/Full name/)).toBeRequired();
-    expect(screen.getByLabelText(/Work email/)).toBeRequired();
-    expect(screen.getByLabelText(/Job title/)).not.toBeRequired();
-    const trap = document.querySelector('input[name="website"]') as HTMLInputElement;
-    expect(trap.tabIndex).toBe(-1);
-    expect(trap.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'info@m4os.com' })).toHaveAttribute('href', 'mailto:info@m4os.com?subject=M4OS%20demo');
+    expect(document.querySelector('form, input, textarea, select')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
