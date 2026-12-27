@@ -5,6 +5,7 @@ import type { DatabaseService } from '../../../database/database.service';
 import type { StorageService } from '../../storage/storage.service';
 import type { AiClientService, DrawingExtractionResult } from '../../ai-platform/ai-service-client/ai-client.service';
 import type { SiteDrawingsService } from '../site-drawings.service';
+import type { SiteDrawingWatchersService } from '../site-drawing-watchers.service';
 import * as zipExtraction from '../extraction/zip-extraction.util';
 import * as rarExtraction from '../extraction/rar-extraction.util';
 import * as extractDrawingFieldsModule from '../extraction/extract-drawing-fields';
@@ -70,8 +71,9 @@ function makeProcessor(withTenantSteps: ((callback: WithTenantCallback) => unkno
     deleteIfExists: jest.fn().mockResolvedValue(undefined),
   } as unknown as StorageService;
   const aiClient = { extractDrawingStructure: jest.fn() } as unknown as AiClientService;
-  const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
-  return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings), db, storage, aiClient, siteDrawings, withTenant };
+  const siteDrawings = { afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
+  const watchers = { notifyUser: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingWatchersService;
+  return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings, watchers), db, storage, aiClient, siteDrawings, watchers, withTenant };
 }
 
 // Drawing Identification Engine replacement: the AI service's single
@@ -178,7 +180,7 @@ describe('SiteDrawingImportProcessor', () => {
   it('sends one notification per batch (not per file), excluding the uploader, summarizing the outcome', async () => {
     (zipExtraction.extractPdfEntriesFromZip as jest.Mock).mockResolvedValue({ entries: [{ filename: 'A-101.pdf', buffer: Buffer.from('x') }] });
 
-    const { processor, aiClient, siteDrawings } = makeProcessor([
+    const { processor, aiClient, watchers } = makeProcessor([
       single(undefined), // markStarted
       single([batchRow]), // getBatch
       multi([[], [], [], [], [{ id: 'drawing-1' }], [{ id: 'revision-1' }], []]), // reconcile: SELECT existing, claim lock, claim SELECT, org mapping, INSERT drawing, INSERT revision, UPDATE pointer
@@ -188,8 +190,8 @@ describe('SiteDrawingImportProcessor', () => {
 
     await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
 
-    expect(siteDrawings.notifyUser).toHaveBeenCalledTimes(1);
-    expect(siteDrawings.notifyUser).toHaveBeenCalledWith(
+    expect(watchers.notifyUser).toHaveBeenCalledTimes(1);
+    expect(watchers.notifyUser).toHaveBeenCalledWith(
       companyId, projectId, batchRow.uploadedBy,
       expect.objectContaining({ type: 'site_drawing_import_completed', title: expect.stringContaining('1 new') }),
     );
@@ -261,20 +263,20 @@ describe('SiteDrawingImportProcessor', () => {
       (resolveIncomingRevision as jest.Mock).mockImplementation(async () => resolverResult({ outcome }));
       let finished: unknown[] | null = null;
       const captureFinish = (callback: WithTenantCallback) => callback(withJson((...args: unknown[]) => { finished = args; return Promise.resolve([]); }));
-      const { processor, aiClient, siteDrawings } = makeProcessor([single(undefined), single([{ ...batchRow, sourceSystem: provider }]), single([]), captureFinish]);
+      const { processor, aiClient, watchers } = makeProcessor([single(undefined), single([{ ...batchRow, sourceSystem: provider }]), single([]), captureFinish]);
       mockExtraction(aiClient, { nativeText: text });
       await processor.handleImportBatch({ data: { batchId, companyId, projectId } } as never);
-      return { finished: finished as unknown as unknown[], siteDrawings };
+      return { finished: finished as unknown as unknown[], watchers };
     }
 
     it('Rev 01 of an existing number is handed over as a revision and counted as a new revision, not an error', async () => {
-      const { finished, siteDrawings } = await run('DRAWING NO: A-101\nREV: 01\nTITLE: Ground Floor Plan', 'revision_added');
+      const { finished, watchers } = await run('DRAWING NO: A-101\nREV: 01\nTITLE: Ground Floor Plan', 'revision_added');
       expect(lastResolverInput()).toMatchObject({ projectId, drawingNumber: 'A-101', revisionNumber: '01', origin: 'import', workflowStatus: 'UNDER_REVIEW' });
       expect(finished[1]).toBe('COMPLETED');
       expect(finished[3]).toBe(0); // created
       expect(finished[4]).toBe(1); // revisions
       expect(finished[7]).toBe(0); // errors
-      expect(siteDrawings.notifyUser).toHaveBeenCalledWith(companyId, projectId, batchRow.uploadedBy, expect.objectContaining({ title: expect.stringContaining('1 new revision') }));
+      expect(watchers.notifyUser).toHaveBeenCalledWith(companyId, projectId, batchRow.uploadedBy, expect.objectContaining({ title: expect.stringContaining('1 new revision') }));
     });
 
     it('the source system is provenance only: the same number from any provider is handed over identically', async () => {

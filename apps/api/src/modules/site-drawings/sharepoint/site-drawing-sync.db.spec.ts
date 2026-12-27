@@ -20,7 +20,7 @@ d('Drawing sync vs. drawing number uniqueness (real database)', () => {
     sql.begin(async (tx) => { await tx`SELECT set_config('app.current_company_id', ${company}, true)`; return fn(tx); }) } as never;
   const registry = { resolve: () => ({ mapStatus: undefined }) } as never;
   const sync = new SiteDrawingSyncService(db, registry, { notifyProjectMembers: async () => undefined } as never);
-  const manual = new SiteDrawingsService(db, { getObjectSize: async () => 1, deleteIfExists: async () => undefined } as never, {} as never, { create: async () => undefined } as never, {} as never);
+  const manual = new SiteDrawingsService(db, { getObjectSize: async () => 1, deleteIfExists: async () => undefined } as never, {} as never, {} as never);
 
   type Provider = 'sharepoint' | 'procore';
   const reconcile = (projectId: string, provider: Provider, over: Partial<DiscoveredDrawing>) =>

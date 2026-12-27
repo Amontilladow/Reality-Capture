@@ -4,6 +4,9 @@ import { NotFoundException, BadRequestException, ForbiddenException, ConflictExc
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { SiteDrawingOfflinePackagesService } from './site-drawing-offline-packages.service';
+import { SiteDrawingOrgMappingsService } from './site-drawing-org-mappings.service';
+import { SiteDrawingDashboardService } from './site-drawing-dashboard.service';
+import { SiteDrawingWatchersService } from './site-drawing-watchers.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import { SiteDrawingLocalAdapter } from './adapters/local-adapter';
@@ -97,11 +100,15 @@ describe('SiteDrawingsService', () => {
     const aiClient = { extractDrawingStructure } as unknown as AiClientService;
     const afterCommit = jest.fn().mockResolvedValue(undefined);
     return {
-      svc: new SiteDrawingsService(db, storage, adapters, notifications, aiClient, { afterCommit } as never),
+      svc: new SiteDrawingsService(db, storage, adapters, aiClient, { afterCommit } as never),
       // File delivery and offline packages moved to their own services; they share the same db/storage doubles,
       // so the withTenant steps a test provides are consumed in the same order as before.
       downloads: new SiteDrawingDownloadsService(db, storage, adapters),
       offline: new SiteDrawingOfflinePackagesService(db),
+      // Org mappings, dashboard counts and per-person notifications moved out too, on the same doubles.
+      orgMappings: new SiteDrawingOrgMappingsService(db),
+      dashboard: new SiteDrawingDashboardService(db),
+      watchers: new SiteDrawingWatchersService(db, notifications),
       withTenant, storage, notificationsCreate: create, extractDrawingStructure, afterCommit,
     };
   }
@@ -281,13 +288,13 @@ describe('SiteDrawingsService', () => {
   // (the import job retries when a later step fails).
   describe('notifyUser oncePerResource', () => {
     it('does not notify the same person twice about the same import', async () => {
-      const { svc, notificationsCreate: create } = makeService([single([{ x: 1 }])]);
-      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      const { watchers, notificationsCreate: create } = makeService([single([{ x: 1 }])]);
+      await watchers.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
       expect(create).not.toHaveBeenCalled();
     });
     it('notifies when there is no earlier notice, without passing the option on', async () => {
-      const { svc, notificationsCreate: create } = makeService([single([])]);
-      await svc.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
+      const { watchers, notificationsCreate: create } = makeService([single([])]);
+      await watchers.notifyUser(companyId, projectId, 'user-1', { type: 'site_drawing_import_completed', title: 't', resourceType: 'site_drawing_import_batch', resourceId: 'batch-1', oncePerResource: true });
       expect(create).toHaveBeenCalledWith(companyId, expect.not.objectContaining({ oncePerResource: true }));
     });
   });
@@ -295,50 +302,50 @@ describe('SiteDrawingsService', () => {
   describe('notify-me (watchers)', () => {
     describe('isWatchingDrawing', () => {
       it('returns true (the default) when no mute row exists', async () => {
-        const { svc } = makeService([
+        const { watchers } = makeService([
           single([{ id: projectId }]),
           single([]), // SELECT ... site_drawing_notification_mutes -- no row
         ]);
-        await expect(svc.isWatchingDrawing(companyId, projectId, drawingId, userId)).resolves.toBe(true);
+        await expect(watchers.isWatchingDrawing(companyId, projectId, drawingId, userId)).resolves.toBe(true);
       });
 
       it('returns false once a mute row exists', async () => {
-        const { svc } = makeService([
+        const { watchers } = makeService([
           single([{ id: projectId }]),
           single([{ '?column?': 1 }]), // a mute row was found
         ]);
-        await expect(svc.isWatchingDrawing(companyId, projectId, drawingId, userId)).resolves.toBe(false);
+        await expect(watchers.isWatchingDrawing(companyId, projectId, drawingId, userId)).resolves.toBe(false);
       });
     });
 
     describe('setWatchingDrawing', () => {
       it('404s for a drawing outside this project', async () => {
-        const { svc } = makeService([
+        const { watchers } = makeService([
           single([{ id: projectId }]),
           multi([[]]), // SELECT id FROM site_drawings -- nothing matched
         ]);
-        await expect(svc.setWatchingDrawing(companyId, projectId, drawingId, userId, false)).rejects.toThrow(NotFoundException);
+        await expect(watchers.setWatchingDrawing(companyId, projectId, drawingId, userId, false)).rejects.toThrow(NotFoundException);
       });
 
       it('muting deletes any existing mute-exception row (idempotent re-mute) and reports notifying:false', async () => {
-        const { svc, withTenant } = makeService([
+        const { watchers, withTenant } = makeService([
           single([{ id: projectId }]),
           multi([
             [{ id: drawingId }], // SELECT id FROM site_drawings
             [], // DELETE/INSERT into site_drawing_notification_mutes
           ]),
         ]);
-        const result = await svc.setWatchingDrawing(companyId, projectId, drawingId, userId, false);
+        const result = await watchers.setWatchingDrawing(companyId, projectId, drawingId, userId, false);
         expect(result).toEqual({ notifying: false });
         expect(withTenant).toHaveBeenCalledTimes(2);
       });
 
       it('re-enabling reports notifying:true', async () => {
-        const { svc } = makeService([
+        const { watchers } = makeService([
           single([{ id: projectId }]),
           multi([[{ id: drawingId }], []]),
         ]);
-        const result = await svc.setWatchingDrawing(companyId, projectId, drawingId, userId, true);
+        const result = await watchers.setWatchingDrawing(companyId, projectId, drawingId, userId, true);
         expect(result).toEqual({ notifying: true });
       });
     });
@@ -817,31 +824,31 @@ describe('SiteDrawingsService', () => {
 
   describe('org mappings', () => {
     it('lists mappings for a project', async () => {
-      const { svc } = makeService([
+      const { orgMappings } = makeService([
         single([{ id: projectId }]),
         single([{ id: 'map-1', companyId, projectId, pattern: 'S-', organizationName: 'Structural Co', role: 'originator', createdBy: userId, createdAt: '2026-01-01T00:00:00Z' }]),
       ]);
-      const result = await svc.listOrgMappings(companyId, projectId);
+      const result = await orgMappings.listOrgMappings(companyId, projectId);
       expect(result).toHaveLength(1);
       expect(result[0].organizationName).toBe('Structural Co');
     });
 
     it('creates a mapping', async () => {
-      const { svc } = makeService([
+      const { orgMappings } = makeService([
         single([{ id: projectId }]),
         single([{ id: 'map-1', companyId, projectId, pattern: 'MEP-', organizationName: 'Acme MEP', role: 'subcontractor', createdBy: userId, createdAt: '2026-01-01T00:00:00Z' }]),
       ]);
-      const result = await svc.createOrgMapping(companyId, projectId, userId, 'MEP-', 'Acme MEP', 'subcontractor');
+      const result = await orgMappings.createOrgMapping(companyId, projectId, userId, 'MEP-', 'Acme MEP', 'subcontractor');
       expect(result.pattern).toBe('MEP-');
       expect(result.role).toBe('subcontractor');
     });
 
     it('deletes a mapping', async () => {
-      const { svc, withTenant } = makeService([
+      const { orgMappings, withTenant } = makeService([
         single([{ id: projectId }]),
         single([]),
       ]);
-      await svc.deleteOrgMapping(companyId, projectId, 'map-1');
+      await orgMappings.deleteOrgMapping(companyId, projectId, 'map-1');
       expect(withTenant).toHaveBeenCalledTimes(2);
     });
   });
@@ -849,7 +856,7 @@ describe('SiteDrawingsService', () => {
   describe('getDashboardStats', () => {
     it('counts LOGICAL drawings (not records) for the Hub landing dashboard', async () => {
       const now = new Date();
-      const { svc } = makeService([
+      const { dashboard } = makeService([
         single([{ id: projectId }]), // assertProjectBelongsToCompany
         multi([
           [
@@ -864,7 +871,7 @@ describe('SiteDrawingsService', () => {
         ]),
       ]);
 
-      const stats = await svc.getDashboardStats(companyId, projectId);
+      const stats = await dashboard.getDashboardStats(companyId, projectId);
 
       expect(stats).toEqual({
         total: 3, currentAuthorized: 1, superseded: 1, underReview: 1, newlyReceived: 1, requiringAttention: 1, recentRevisionActivity: 5, pendingReview: 0,
@@ -874,7 +881,7 @@ describe('SiteDrawingsService', () => {
     // User test 19 Dec 2026: a revision conflict sat in the Review Queue while
     // the dashboard said 0 requiring attention.
     it('counts revisions waiting in the Review Queue as requiring attention', async () => {
-      const { svc } = makeService([
+      const { dashboard } = makeService([
         single([{ id: projectId }]),
         multi([
           [member('a', 'k1', { currentWorkflowStatus: 'APPROVED' })],
@@ -882,7 +889,7 @@ describe('SiteDrawingsService', () => {
           [{ pendingReview: '1' }],
         ]),
       ]);
-      const stats = await svc.getDashboardStats(companyId, projectId);
+      const stats = await dashboard.getDashboardStats(companyId, projectId);
       expect(stats.requiringAttention).toBe(1);
       expect(stats.pendingReview).toBe(1);
     });

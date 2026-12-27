@@ -38,10 +38,10 @@ d('Drawing identity and revision management (real database)', () => {
     getReadUrl: async (k: string, ttl: number) => `https://signed.test/${k}?ttl=${ttl}`,
     deleteIfExists: jest.fn(async (k: string) => { objects.delete(k); }), generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const service = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const service = new SiteDrawingsService(db, storage, {} as never, {} as never);
   const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
   const offline = new SiteDrawingOfflinePackagesService(db);
-  const processor = new SiteDrawingImportProcessor(db, storage, {} as never, { notifyProjectMembers: async () => undefined } as never);
+  const processor = new SiteDrawingImportProcessor(db, storage, {} as never, { notifyProjectMembers: async () => undefined } as never, { notifyUser: async () => undefined } as never);
   const sync = new SiteDrawingSyncService(db, { resolve: () => undefined } as never, { notifyProjectMembers: async () => undefined } as never);
 
   const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');

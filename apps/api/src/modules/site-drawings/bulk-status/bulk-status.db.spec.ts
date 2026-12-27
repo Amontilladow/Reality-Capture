@@ -43,7 +43,7 @@ d('safe bulk status (real database)', () => {
     await sql`INSERT INTO projects (id, company_id, name, created_by) VALUES (${otherCompanyProject}, ${otherCompany}, 'x', ${otherUser})`;
     await sql`INSERT INTO site_drawing_import_batches (id, company_id, project_id, original_filename, storage_key, uploaded_by, status)
               VALUES (${batch}, ${companyId}, ${projectId}, 'Pkg.zip', 'k/b', ${userId}, 'COMPLETED')`;
-    const drawings = new SiteDrawingsService(db, {} as never, {} as never, { create: async () => undefined } as never, {} as never);
+    const drawings = new SiteDrawingsService(db, {} as never, {} as never, {} as never);
     svc = new SafeBulkStatusService(db, drawings, new SiteDrawingPackagesService(db, drawings));
   });
   afterAll(async () => {

@@ -50,7 +50,7 @@ d('site drawing packages (real database)', () => {
     }
     for (const p of [projectId, otherProject]) await sql`INSERT INTO projects (id, company_id, name, created_by) VALUES (${p}, ${companyId}, ${'p-' + p}, ${userId})`;
     await sql`INSERT INTO projects (id, company_id, name, created_by) VALUES (${otherCompanyProject}, ${otherCompany}, 'x', ${otherUser})`;
-    drawings = new SiteDrawingsService(db, {} as never, {} as never, { create: async () => undefined } as never, {} as never);
+    drawings = new SiteDrawingsService(db, {} as never, {} as never, {} as never);
     svc = new SiteDrawingPackagesService(db, drawings);
   });
   afterAll(async () => {

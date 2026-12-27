@@ -2,11 +2,12 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import type { CompanyRole } from '@engineeringos/types';
 import { insertedColumns, updatedColumns } from '../../test-utils/sql-columns';
 import { RfisService } from './rfis.service';
+import { RfiAttachmentsService } from './rfi-attachments.service';
+import { RfiCommentsService } from './rfi-comments.service';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { StorageService } from '../storage/storage.service';
-import type { MessagingService } from '../messaging/messaging.service';
 import type { RiskService } from '../risk/risk.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
@@ -29,7 +30,7 @@ function makeQuery(responder: (text: string, values: unknown[]) => unknown[] | u
   return { query: query as unknown as DatabaseService['query'], calls };
 }
 
-function makeService(responder: (text: string, values: unknown[]) => unknown[] | undefined, risk?: { removeEntityNode: jest.Mock }) {
+function makeService(responder: (text: string, values: unknown[]) => unknown[] | undefined, risk?: { removeEntityNode?: jest.Mock; recalculateForEntity?: jest.Mock }) {
   const { query, calls } = makeQuery(responder);
   const withTenant = jest.fn((_companyId: string, fn: (sql: unknown) => unknown) => fn(query));
   // paginate() is plain synchronous JS, not a DB call; stub it with the
@@ -39,8 +40,6 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
   }));
   const db = { withTenant, paginate };
   const notifications = { create: jest.fn() };
-  const storage = {};
-  const messaging = { create: jest.fn() };
   // A real ProjectAuthorizationService wrapping the same mock db; its own
   // queries (project_members role lookup, project_permission_grants lookup)
   // are the exact same two queries canManageRfiReview() used to run inline,
@@ -50,8 +49,6 @@ function makeService(responder: (text: string, values: unknown[]) => unknown[] |
   const svc = new RfisService(
     db as unknown as DatabaseService,
     notifications as unknown as NotificationsService,
-    storage as unknown as StorageService,
-    messaging as unknown as MessagingService,
     projectAuth,
     risk ? new RiskEntitySync(risk as unknown as RiskService) : RiskEntitySync.disabled,
   );
@@ -787,127 +784,58 @@ describe('RfisService', () => {
     });
   });
 
-  describe('markDrawingApplied', () => {
-    it("stamps applied_at/applied_by and writes 'rfi.drawing_update_applied'", async () => {
-      const { svc, calls } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'yes', drawingUpdateApplied: false }];
-        }
-        if (text.includes('drawing_update_applied    = true')) {
-          return [{ id: rfiId, drawingUpdateApplied: true }];
-        }
+  // markDrawingApplied/NotApplied/SentToSite/NotSentToSite share one body
+  // (setDrawingMilestone); each row is one public method.
+  describe('markDrawing* milestones', () => {
+    const cases = [
+      { method: 'markDrawingApplied', column: 'drawing_update_applied', field: 'drawingUpdateApplied', done: true, action: 'rfi.drawing_update_applied', recalc: true },
+      { method: 'markDrawingNotApplied', column: 'drawing_update_applied', field: 'drawingUpdateApplied', done: false, action: 'rfi.drawing_update_unapplied', recalc: true },
+      { method: 'markDrawingSentToSite', column: 'drawing_update_sent_to_site', field: 'drawingUpdateSentToSite', done: true, action: 'rfi.drawing_sent_to_site', recalc: false },
+      { method: 'markDrawingNotSentToSite', column: 'drawing_update_sent_to_site', field: 'drawingUpdateSentToSite', done: false, action: 'rfi.drawing_not_sent_to_site', recalc: false },
+    ] as const;
+
+    function milestoneService(rfiRow: Record<string, unknown>, field: string, done: boolean) {
+      const risk = { recalculateForEntity: jest.fn().mockResolvedValue(undefined) };
+      const made = makeService((text) => {
+        if (text.includes('FROM rfis r')) return [{ id: rfiId, subject: 'Subj', ...rfiRow }];
+        if (text.includes('UPDATE rfis SET')) return [{ id: rfiId, [field]: done }];
         return undefined;
-      });
+      }, risk);
+      return { ...made, risk };
+    }
 
-      const result = await svc.markDrawingApplied(companyId, projectId, rfiId, 'user-1');
+    it.each(cases)('$method sets $column = $done, stamps or clears _at/_by and writes $action', async ({ method, column, field, done, action, recalc }) => {
+      const { svc, calls, risk } = milestoneService({ drawingImpactLevel: 'yes', [field]: !done }, field, done);
 
-      expect(result.drawingUpdateApplied).toBe(true);
+      const result = await svc[method](companyId, projectId, rfiId, 'user-1');
+
+      expect(result[field]).toBe(done);
+      const updateCall = calls.find((c) => c.text.includes('UPDATE rfis SET'));
+      const cols = updatedColumns(updateCall!);
+      expect(cols[column]).toBe(done);
+      expect(cols[`${column}_by`]).toBe(done ? 'user-1' : null);
+      expect(updateCall!.text).toContain(`${column}_at = CASE WHEN ?::boolean THEN NOW() END`);
       const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_update_applied');
+      expect(insertedColumns(auditCall!).action).toBe(action);
+      if (recalc) expect(risk.recalculateForEntity).toHaveBeenCalledWith(companyId, projectId, 'rfi', rfiId);
+      else expect(risk.recalculateForEntity).not.toHaveBeenCalled();
     });
 
-    it("rejects a 'no'-impact RFI rather than silently flipping a flag nothing reads", async () => {
-      const { svc } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'no' }];
-        }
-        return undefined;
-      });
-
-      await expect(svc.markDrawingApplied(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
-    });
-  });
-
-  describe('markDrawingNotApplied', () => {
-    it("clears applied_at/applied_by and writes 'rfi.drawing_update_unapplied'", async () => {
-      const { svc, calls } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'yes', drawingUpdateApplied: true }];
-        }
-        if (text.includes('drawing_update_applied    = false')) {
-          return [{ id: rfiId, drawingUpdateApplied: false }];
-        }
-        return undefined;
-      });
-
-      const result = await svc.markDrawingNotApplied(companyId, projectId, rfiId, 'user-1');
-
-      expect(result.drawingUpdateApplied).toBe(false);
-      const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_update_unapplied');
+    // The audit entry records the RFI's real state before the call, not a
+    // hardcoded flip: repeating a mark logs previousValue === newValue.
+    it.each(cases)('$method audits the RFI\'s actual previous value', async ({ method, field, done }) => {
+      for (const previous of [true, false]) {
+        const { svc, calls } = milestoneService({ drawingImpactLevel: 'yes', [field]: previous }, field, done);
+        await svc[method](companyId, projectId, rfiId, 'user-1');
+        const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
+        expect(JSON.parse(insertedColumns(auditCall!).changes as string)).toEqual({ previousValue: previous, newValue: done });
+      }
     });
 
-    it("rejects a 'no'-impact RFI", async () => {
-      const { svc } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'no' }];
-        }
-        return undefined;
-      });
-
-      await expect(svc.markDrawingNotApplied(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
-    });
-  });
-
-  describe('markDrawingSentToSite', () => {
-    it("stamps sent_to_site_at/sent_to_site_by and writes 'rfi.drawing_sent_to_site'", async () => {
-      const { svc, calls } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'yes', drawingUpdateSentToSite: false }];
-        }
-        if (text.includes('drawing_update_sent_to_site    = true')) {
-          return [{ id: rfiId, drawingUpdateSentToSite: true }];
-        }
-        return undefined;
-      });
-
-      const result = await svc.markDrawingSentToSite(companyId, projectId, rfiId, 'user-1');
-
-      expect(result.drawingUpdateSentToSite).toBe(true);
-      const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_sent_to_site');
-    });
-
-    it("rejects a 'no'-impact RFI", async () => {
-      const { svc } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'no' }];
-        }
-        return undefined;
-      });
-
-      await expect(svc.markDrawingSentToSite(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
-    });
-  });
-
-  describe('markDrawingNotSentToSite', () => {
-    it("clears sent_to_site_at/sent_to_site_by and writes 'rfi.drawing_not_sent_to_site'", async () => {
-      const { svc, calls } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'yes', drawingUpdateSentToSite: true }];
-        }
-        if (text.includes('drawing_update_sent_to_site    = false')) {
-          return [{ id: rfiId, drawingUpdateSentToSite: false }];
-        }
-        return undefined;
-      });
-
-      const result = await svc.markDrawingNotSentToSite(companyId, projectId, rfiId, 'user-1');
-
-      expect(result.drawingUpdateSentToSite).toBe(false);
-      const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(insertedColumns(auditCall!).action).toBe('rfi.drawing_not_sent_to_site');
-    });
-
-    it("rejects a 'no'-impact RFI", async () => {
-      const { svc } = makeService((text) => {
-        if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, subject: 'Subj', drawingImpactLevel: 'no' }];
-        }
-        return undefined;
-      });
-
-      await expect(svc.markDrawingNotSentToSite(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
+    it.each(cases)("$method rejects a 'no'-impact RFI rather than silently flipping a flag nothing reads", async ({ method }) => {
+      const { svc, calls } = milestoneService({ drawingImpactLevel: 'no' }, 'x', true);
+      await expect(svc[method](companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
+      expect(calls.some((c) => c.text.includes('UPDATE rfis SET'))).toBe(false);
     });
   });
 
@@ -1018,14 +946,13 @@ describe('RfisService', () => {
       const deleteIfExists = jest.fn().mockResolvedValue(undefined);
       const db = { withTenant };
       const storage = { getObjectSize, deleteIfExists };
-      const svc = new RfisService(
+      const rfis = new RfisService(
         db as unknown as DatabaseService,
         {} as unknown as NotificationsService,
-        storage as unknown as StorageService,
-        {} as unknown as MessagingService,
         {} as unknown as ProjectAuthorizationService,
         RiskEntitySync.disabled,
       );
+      const svc = new RfiAttachmentsService(db as unknown as DatabaseService, storage as unknown as StorageService, rfis);
       return { svc, query, getObjectSize, deleteIfExists };
     }
 
@@ -1111,50 +1038,50 @@ describe('RfisService', () => {
       const db = { withTenant };
       const resolveUrls = jest.fn().mockResolvedValue(new Map());
       const storage = { resolveUrls };
-      const svc = new RfisService(
+      const rfis = new RfisService(
         db as unknown as DatabaseService,
         {} as unknown as NotificationsService,
-        storage as unknown as StorageService,
-        {} as unknown as MessagingService,
         {} as unknown as ProjectAuthorizationService,
         RiskEntitySync.disabled,
       );
-      return { svc, query };
+      const attachments = new RfiAttachmentsService(db as unknown as DatabaseService, storage as unknown as StorageService, rfis);
+      const comments = new RfiCommentsService(db as unknown as DatabaseService, {} as unknown as NotificationsService, rfis);
+      return { attachments, comments, query };
     }
 
     it('rejects listing attachments for an RFI in a different project', async () => {
-      const { svc } = makeService({ wrongProject: true });
-      await expect(svc.getAttachments(companyId, projectId, 'other-projects-rfi')).rejects.toThrow(NotFoundException);
+      const { attachments } = makeService({ wrongProject: true });
+      await expect(attachments.getAttachments(companyId, projectId, 'other-projects-rfi')).rejects.toThrow(NotFoundException);
     });
 
     it('lists attachments for an RFI that really is in this project', async () => {
-      const { svc, query } = makeService({});
+      const { attachments, query } = makeService({});
       query.mockResolvedValueOnce([]); // the attachments SELECT, after findOne()
-      const result = await svc.getAttachments(companyId, projectId, rfiId);
+      const result = await attachments.getAttachments(companyId, projectId, rfiId);
       expect(result).toEqual([]);
     });
 
     it('rejects deleting an attachment for an RFI in a different project', async () => {
-      const { svc } = makeService({ wrongProject: true });
-      await expect(svc.deleteAttachment(companyId, projectId, 'other-projects-rfi', 'attachment-1')).rejects.toThrow(NotFoundException);
+      const { attachments } = makeService({ wrongProject: true });
+      await expect(attachments.deleteAttachment(companyId, projectId, 'other-projects-rfi', 'attachment-1')).rejects.toThrow(NotFoundException);
     });
 
     it('deletes an attachment for an RFI that really is in this project', async () => {
-      const { svc, query } = makeService({});
+      const { attachments, query } = makeService({});
       query.mockResolvedValueOnce({ count: 1 }); // the DELETE, after findOne()
-      const result = await svc.deleteAttachment(companyId, projectId, rfiId, 'attachment-1');
+      const result = await attachments.deleteAttachment(companyId, projectId, rfiId, 'attachment-1');
       expect(result).toEqual({ message: 'Attachment deleted.' });
     });
 
     it('rejects listing comments for an RFI in a different project', async () => {
-      const { svc } = makeService({ wrongProject: true });
-      await expect(svc.getComments(companyId, projectId, 'other-projects-rfi')).rejects.toThrow(NotFoundException);
+      const { comments } = makeService({ wrongProject: true });
+      await expect(comments.getComments(companyId, projectId, 'other-projects-rfi')).rejects.toThrow(NotFoundException);
     });
 
     it('lists comments for an RFI that really is in this project', async () => {
-      const { svc, query } = makeService({});
+      const { comments, query } = makeService({});
       query.mockResolvedValueOnce([{ id: 'comment-1' }]); // the comments SELECT, after findOne()
-      const result = await svc.getComments(companyId, projectId, rfiId);
+      const result = await comments.getComments(companyId, projectId, rfiId);
       expect(result).toEqual([{ id: 'comment-1' }]);
     });
   });

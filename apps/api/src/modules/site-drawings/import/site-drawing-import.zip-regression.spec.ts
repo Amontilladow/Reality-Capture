@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../../database/database.service';
 import type { StorageService } from '../../storage/storage.service';
 import type { AiClientService, DrawingExtractionResult } from '../../ai-platform/ai-service-client/ai-client.service';
 import type { SiteDrawingsService } from '../site-drawings.service';
+import type { SiteDrawingWatchersService } from '../site-drawing-watchers.service';
 import * as zipExtraction from '../extraction/zip-extraction.util';
 import { resolveIncomingRevision } from '../drawing-identity';
 
@@ -79,8 +80,9 @@ describe('ZIP multi-drawing regression: four distinct drawings, independently an
     } as unknown as StorageService;
     const extractDrawingStructure = jest.fn();
     const aiClient = { extractDrawingStructure } as unknown as AiClientService;
-    const siteDrawings = { notifyUser: jest.fn().mockResolvedValue(undefined), afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
-    return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings), db, storage, aiClient, extractDrawingStructure };
+    const siteDrawings = { afterDrawingChanges: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingsService;
+    const watchers = { notifyUser: jest.fn().mockResolvedValue(undefined) } as unknown as SiteDrawingWatchersService;
+    return { processor: new SiteDrawingImportProcessor(db, storage, aiClient, siteDrawings, watchers), db, storage, aiClient, extractDrawingStructure };
   }
 
   function region(runs: DrawingExtractionResult['regions'][number]['runs']): DrawingExtractionResult['regions'][number] {
