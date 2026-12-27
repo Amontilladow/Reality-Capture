@@ -14,7 +14,7 @@ import { ok } from '../../common/http/ok-response';
 
 // ── Internal, authenticated side ──────────────────────────────────────────
 // Nested under the same projects/:projectId/rfis/:id prefix RfisController
-// uses, gated the same way as respond/close/reopen; generating a link
+// uses, gated the same way as respond/close; generating a link
 // that can answer or close an RFI is exactly that sensitive.
 @ApiTags('rfis')
 @ApiBearerAuth()

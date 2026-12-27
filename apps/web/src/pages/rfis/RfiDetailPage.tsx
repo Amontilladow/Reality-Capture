@@ -144,7 +144,7 @@ export default function RfiDetailPage() {
 
   const {
     isSubcontractor, canManageRfis, canDeleteRfi, canManageOrganizations, canEditQuery,
-    canSubmit, canRequestClarification, canRespond, canClose, canReopen,
+    canSubmit, canRequestClarification, canRespond, canClose,
     canSubmitForReview, canDecideReview, canManageExternalAccess,
   } = rfiPermissions({ rfi, user: currentUser, members: membersQuery.data ?? [], grants: grantsQuery.data ?? [] });
 
@@ -336,7 +336,7 @@ export default function RfiDetailPage() {
         <RfiActionBar
           projectId={projectId}
           rfi={rfi}
-          permissions={{ canSubmit, canRequestClarification, canRespond, canClose, canReopen, canSubmitForReview, canDecideReview }}
+          permissions={{ canSubmit, canRequestClarification, canRespond, canClose, canSubmitForReview, canDecideReview }}
           answerDraft={answerDraft}
           onRespond={() => respondMutation.mutate()}
           respondPending={respondMutation.isPending}

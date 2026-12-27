@@ -1,11 +1,11 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import type { CompanyRole } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService, toNotificationPriority } from '../notifications/notifications.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
 import { ProjectAuthorizationService } from '../../common/authorization/project-authorization.service';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
-import type { UpdateRfiDto } from './dto/update-rfi.dto';
+import { RFI_STATUS_NOT_EDITABLE_MESSAGE, type UpdateRfiDto } from './dto/update-rfi.dto';
 import type { RequestClarificationDto } from './dto/request-clarification.dto';
 import type { RespondToRfiDto } from './dto/respond-to-rfi.dto';
 import type { DecideReviewDto } from './dto/decide-review.dto';
@@ -261,9 +261,23 @@ export class RfisService {
     return rfi;
   }
 
-  async update(companyId: string, projectId: string, rfiId: string, userId: string, dto: UpdateRfiDto): Promise<Rfi> {
+  // The general field edit. It never moves an RFI through its workflow: the
+  // owner's rule is "RFI must be closed, can never be reopened", so closing
+  // goes only through close() (or an approved review) with its attribution
+  // and audit, and no edit can move a closed RFI back. The one status it
+  // still takes is 'void', one way and never for a closed RFI (voiding has
+  // always been this route only; a voided RFI stays void). UpdateRfiDto
+  // refuses any other status at the HTTP layer; this check covers any other
+  // caller. Other fields stay editable at any status, as before.
+  async update(companyId: string, projectId: string, rfiId: string, _userId: string, dto: UpdateRfiDto): Promise<Rfi> {
+    if (dto.status !== undefined && dto.status !== 'void') {
+      throw new BadRequestException(RFI_STATUS_NOT_EDITABLE_MESSAGE);
+    }
     const existing = await this.findOne(companyId, projectId, rfiId);
-    const isAnswering = dto.status === 'answered' && existing.status !== 'answered';
+    const voiding = dto.status === 'void';
+    if (voiding && existing.status === 'closed') {
+      throw new ConflictException('This RFI is closed. A closed RFI is final and can\'t be voided or reopened.');
+    }
 
     // Neither field sent leaves both columns as they are (COALESCE).
     const costImpactLevel = resolveImpactLevel(dto.costImpactLevel, dto.costImpact);
@@ -276,7 +290,7 @@ export class RfisService {
         subject                  = COALESCE(${dto.subject ?? null}, subject),
         question                 = COALESCE(${dto.question ?? null}, question),
         answer                   = COALESCE(${dto.answer ?? null}, answer),
-        status                   = COALESCE(${dto.status ?? null}, status),
+        status                   = CASE WHEN ${voiding} THEN 'void' ELSE status END,
         priority                 = COALESCE(${dto.priority ?? null}, priority),
         discipline               = COALESCE(${dto.discipline ?? null}, discipline),
         discipline_other         = COALESCE(${dto.disciplineOther ?? null}, discipline_other),
@@ -294,8 +308,6 @@ export class RfisService {
         drawing_update_owner_id     = COALESCE(${dto.drawingUpdateOwnerId ?? null}::uuid, drawing_update_owner_id),
         assigned_to      = COALESCE(${dto.assignedTo ?? null}::uuid, assigned_to),
         due_date         = COALESCE(${dto.dueDate ?? null}::timestamptz, due_date),
-        answered_at      = CASE WHEN ${isAnswering} THEN NOW() ELSE answered_at END,
-        answered_by      = CASE WHEN ${isAnswering} THEN ${userId}::uuid ELSE answered_by END,
         updated_at       = NOW()
       WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
       RETURNING *
@@ -540,8 +552,8 @@ export class RfisService {
   // with no grant must still be able to submit their own RFI), so this calls
   // through to ProjectAuthorizationService (the same shared check the guard
   // itself uses: super_admin, project_lead, manage_rfis grant) for the
-  // "not the creator" branch. The four reviewer-only transitions below
-  // (requestClarification/respond/close/reopen) are gated at the route with
+  // "not the creator" branch. The reviewer-only transitions below
+  // (requestClarification/respond/close) are gated at the route with
   // @RequireProjectPermission('manage_rfis') instead; that guard already
   // covers this exact same bypass set, so those methods don't repeat it.
   private canManageRfiReview(companyId: string, companyRole: CompanyRole, projectId: string, userId: string): Promise<boolean> {
@@ -855,13 +867,9 @@ export class RfisService {
   // already carry one: consistency, and so this method doesn't need
   // reshaping if an external close front door is ever added later.
   //
-  // reopen() is deliberately left untouched (out of scope): these four
-  // columns are NOT cleared on reopen, so a reopened-then-reclosed RFI's
-  // previous closer stays in the row (and the audit trail) until the next
-  // close() call overwrites them with the new close's attribution. The
-  // summary line (RfiDetailPage) only ever renders while status === 'closed',
-  // so stale attribution from before a reopen is never shown while the RFI
-  // is actually open again.
+  // Closing is final: the owner's rule is "RFI must be closed, can never be
+  // reopened" (see reopen() below), so the attribution written here is the
+  // RFI's permanent record of who closed it.
   async close(companyId: string, projectId: string, rfiId: string, userId: string, organizationSlot?: string, externalActor?: ExternalActorAttribution): Promise<Rfi> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
     const oldStatus = rfi.status;
@@ -904,46 +912,17 @@ export class RfisService {
     return updated;
   }
 
-  // closed -> responded only. Judgment call: always reopens to 'responded'
-  // rather than reading the prior status (which could have been 'answered')
-  // off the most recent 'rfi.closed' audit_log row; the ticket explicitly
-  // allowed either; this is the simpler, deterministic option. Route-gated
-  // with @RequireProjectPermission('manage_rfis').
-  async reopen(companyId: string, projectId: string, rfiId: string, userId: string): Promise<Rfi> {
+  // The owner's rule: "RFI must be closed, can never be reopened." The route
+  // stays so an old client gets a clear 409 rather than a bare 404; it never
+  // changes anything. findOne() first, so an RFI that doesn't exist (or isn't
+  // visible in this project) still answers 404.
+  async reopen(companyId: string, projectId: string, rfiId: string, _userId: string): Promise<never> {
     const rfi = await this.findOne(companyId, projectId, rfiId);
-    const oldStatus = rfi.status;
-    if (oldStatus !== 'closed') {
-      throw new BadRequestException(`Only a 'closed' RFI can be reopened (current status: '${oldStatus}').`);
-    }
-
-    const [updated] = await this.db.withTenant(companyId, sql => sql<Rfi[]>`
-      UPDATE rfis SET status = 'responded', updated_at = NOW()
-      WHERE id = ${rfiId} AND project_id = ${projectId} AND company_id = ${companyId}
-      RETURNING *
-    `);
-
-    await writeRfiAudit(this.db, companyId, projectId, userId, rfiId, rfi.subject, 'rfi.reopened', {
-      previousValue: oldStatus,
-      newValue: 'responded',
-    });
-
-    if (rfi.createdBy !== userId) {
-      await this.notifications.create(companyId, {
-        userId: rfi.createdBy,
-        type: 'rfi_reopened',
-        title: `RFI ${rfi.rfiNumber} was reopened: ${rfi.subject}`,
-        resourceType: 'rfi',
-        projectId,
-        resourceId: rfiId,
-        createdBy: userId,
-        category: 'rfi',
-        priority: 'high',
-        actionRequired: true,
-      });
-    }
-
-    await this.riskSync.recalc(companyId, projectId, 'rfi', rfiId);
-    return updated;
+    throw new ConflictException(
+      rfi.status === 'closed'
+        ? 'This RFI is closed. A closed RFI is final and can never be reopened.'
+        : `RFIs can't be reopened (current status: '${rfi.status}').`,
+    );
   }
 }
 

@@ -16,8 +16,9 @@ export const RFI_PRIORITY_LABELS: Record<RfiPriority, string> = {
 // Full enterprise workflow vocabulary (Phase 1). 'open' and 'answered' are
 // the legacy names for the same lifecycle positions as 'submitted' and
 // 'responded' respectively; new workflow endpoints (rfis.service.ts
-// submit()/requestClarification()/respond()/close()/reopen()) never WRITE
-// 'open'/'answered', only read/transition-from them for pre-existing rows.
+// submit()/requestClarification()/respond()/submitForReview()/decideReview()/
+// close()) never WRITE 'open'/'answered', only read/transition-from them for
+// pre-existing rows. The general edit (PATCH) never changes the status.
 export const RFI_WORKFLOW_STATUSES = [
   'draft',
   'open',
@@ -38,7 +39,7 @@ export type RfiWorkflowStatus = typeof RFI_WORKFLOW_STATUSES[number];
 // them) and the web app (which only hides controls that would be refused).
 // 'open' and 'answered' are the legacy names for 'submitted' and 'responded'.
 const rfiStatusSet = (...statuses: RfiWorkflowStatus[]): ReadonlySet<string> => new Set<string>(statuses);
-/** Finished: no further transition except reopen. */
+/** Finished: no further transition. A closed RFI can never be reopened (the owner's rule). */
 export const RFI_TERMINAL_STATUSES = rfiStatusSet('closed', 'rejected', 'cancelled', 'void');
 /** Where a request for clarification may start. */
 export const RFI_CLARIFICATION_SOURCE_STATUSES = rfiStatusSet('submitted', 'open', 'under_review');
@@ -301,8 +302,8 @@ export interface Rfi {
   question: string;
   answer?: string;
   // The full workflow vocabulary: the backend's submit/requestClarification/
-  // respond/close/reopen endpoints (rfis.service.ts) write these values into
-  // the same column as the legacy open/answered/closed/void.
+  // respond/submitForReview/decideReview/close endpoints (rfis.service.ts)
+  // write these values into the same column as the legacy open/answered/closed/void.
   status: RfiWorkflowStatus;
   priority: RfiPriority;
   discipline?: RfiDiscipline;

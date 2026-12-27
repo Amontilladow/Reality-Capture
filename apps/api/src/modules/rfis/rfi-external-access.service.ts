@@ -27,7 +27,7 @@ export class RfiExternalAccessService {
 
   // ── Internal, authenticated side (generate/list/revoke) ───────────────────
   // Route-gated with @RequireProjectPermission('manage_rfis'), same as
-  // respond/close/reopen; generating a link that can answer or close an
+  // respond/close; generating a link that can answer or close an
   // RFI is exactly that sensitive.
   async generate(companyId: string, projectId: string, rfiId: string, userId: string, dto: GenerateExternalAccessDto) {
     await this.rfis.findOne(companyId, projectId, rfiId); // 404s if the RFI doesn't belong to this project/company

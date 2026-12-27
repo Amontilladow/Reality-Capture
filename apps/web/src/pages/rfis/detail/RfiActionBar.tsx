@@ -8,11 +8,11 @@ import aReply from 'react-useanimations/lib/cornerUpLeft';
 import aNext from 'react-useanimations/lib/arrowRightCircle';
 import aCheckCircle from 'react-useanimations/lib/checkCircle';
 import aReject from 'react-useanimations/lib/xOctagon';
-import aReopen from 'react-useanimations/lib/rotateCcw';
+import aSendBack from 'react-useanimations/lib/rotateCcw';
 import aDownload from 'react-useanimations/lib/download';
 import { isRichTextEmpty } from '../../../components/ui/RichTextEditor';
 import {
-  submitRfi, requestClarification, closeRfi, reopenRfi, submitRfiForReview, decideRfiReview,
+  submitRfi, requestClarification, closeRfi, submitRfiForReview, decideRfiReview,
   type RfiListItem,
 } from '../../../lib/api/rfis.api';
 import { apiErrorMessage, apiDownload, exportWarnings } from '../../../lib/api/client';
@@ -20,7 +20,7 @@ import { Listbox } from '../../../components/ui/Listbox';
 import type { RfiPermissions } from './rfi-permissions';
 
 type ActionPermissions = Pick<RfiPermissions,
-  'canSubmit' | 'canRequestClarification' | 'canRespond' | 'canClose' | 'canReopen' | 'canSubmitForReview' | 'canDecideReview'>;
+  'canSubmit' | 'canRequestClarification' | 'canRespond' | 'canClose' | 'canSubmitForReview' | 'canDecideReview'>;
 
 /** Runs a download, tracking its pending state and error message. */
 function useDownload(download: () => Promise<void>) {
@@ -40,7 +40,7 @@ function useDownload(download: () => Promise<void>) {
   return { pending, error, run };
 }
 
-/** Workflow transitions (submit, clarify, respond, review, close, reopen) and exports. */
+/** Workflow transitions (submit, clarify, respond, review, close) and exports. Closing is final: there is no reopen. */
 export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespond, respondPending, onChanged }: {
   projectId: string;
   rfi: RfiListItem;
@@ -50,7 +50,7 @@ export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespo
   respondPending: boolean;
   onChanged: () => void;
 }) {
-  const { canSubmit, canRequestClarification, canRespond, canClose, canReopen, canSubmitForReview, canDecideReview } = permissions;
+  const { canSubmit, canRequestClarification, canRespond, canClose, canSubmitForReview, canDecideReview } = permissions;
   const [clarifyOpen, setClarifyOpen] = useState(false);
   const [clarifyReason, setClarifyReason] = useState('');
   const [reviewRejectOpen, setReviewRejectOpen] = useState(false);
@@ -74,10 +74,6 @@ export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespo
   });
   const closeMutation = useMutation({
     mutationFn: () => closeRfi(projectId, rfi.id, { organizationSlot: closingOrgSlot || undefined }),
-    onSuccess: onChanged,
-  });
-  const reopenMutation = useMutation({
-    mutationFn: () => reopenRfi(projectId, rfi.id),
     onSuccess: onChanged,
   });
   const submitForReviewMutation = useMutation({
@@ -200,7 +196,7 @@ export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespo
               value={reviewRejectComment}
               onChange={(e) => setReviewRejectComment(e.target.value)}
             />
-            <AnimatedButton animation={aReopen}
+            <AnimatedButton animation={aSendBack}
               onClick={() => decideReviewMutation.mutate({ decision: 'rejected', comment: reviewRejectComment.trim() })}
               disabled={!reviewRejectComment.trim() || decideReviewMutation.isPending}
               className="btn-primary !px-4 !py-2 "
@@ -219,11 +215,6 @@ export function RfiActionBar({ projectId, rfi, permissions, answerDraft, onRespo
             className="btn-secondary !px-4 !py-2 "
           >
             Close RFI
-          </AnimatedButton>
-        )}
-        {canReopen && (
-          <AnimatedButton animation={aReopen} onClick={() => reopenMutation.mutate()} disabled={reopenMutation.isPending} className="btn-secondary !px-4 !py-2 ">
-            ↩ Reopen
           </AnimatedButton>
         )}
 

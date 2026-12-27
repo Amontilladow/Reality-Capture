@@ -8,7 +8,7 @@ import * as client from '../../../lib/api/client';
 import type { RfiPermissions } from './rfi-permissions';
 
 vi.mock('../../../lib/api/rfis.api', () => ({
-  submitRfi: vi.fn(), requestClarification: vi.fn(), closeRfi: vi.fn(), reopenRfi: vi.fn(),
+  submitRfi: vi.fn(), requestClarification: vi.fn(), closeRfi: vi.fn(),
   submitRfiForReview: vi.fn(), decideRfiReview: vi.fn(),
 }));
 vi.mock('../../../lib/api/client', async (orig) => ({
@@ -18,7 +18,7 @@ vi.mock('../../../lib/api/client', async (orig) => ({
 
 const none = {
   canSubmit: false, canRequestClarification: false, canRespond: false, canClose: false,
-  canReopen: false, canSubmitForReview: false, canDecideReview: false,
+  canSubmitForReview: false, canDecideReview: false,
 };
 const rfi = { id: 'r1', rfiNumber: 'P-RFI-001' } as never;
 
@@ -43,6 +43,14 @@ describe('RfiActionBar', () => {
     renderBar({});
     expect(screen.queryByRole('button', { name: /submit|respond|close rfi|reopen/i })).toBeNull();
     expect(screen.getByRole('button', { name: /download pdf/i })).toBeInTheDocument();
+  });
+
+  // The owner's rule: a closed RFI can never be reopened, so no permission
+  // set brings back a Reopen button.
+  it('never offers Reopen, whatever else is allowed', () => {
+    renderBar({ canSubmit: true, canRequestClarification: true, canRespond: true, canClose: true, canSubmitForReview: true, canDecideReview: true });
+    expect(screen.queryByRole('button', { name: /reopen/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /close rfi/i })).toBeInTheDocument();
   });
 
   it('submits and refreshes the page data', async () => {
