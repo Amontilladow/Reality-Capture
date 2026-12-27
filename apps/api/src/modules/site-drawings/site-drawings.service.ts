@@ -2,27 +2,26 @@ import { createHash, randomUUID } from 'crypto';
 import type { TransactionSql } from 'postgres';
 import { claimDrawingNumber, DRAWING_NUMBER_WS_PATTERN, rethrowAsDuplicateDrawingNumber, type DocumentIdentityScope } from './drawing-number';
 import { resolveIncomingRevision, type ResolutionResult } from './drawing-identity';
-import { resolveDocumentScope, type DocumentScope } from './document-scope';
+import { documentCategoryFilter, resolveDocumentScope, type DocumentScope } from './document-scope';
 import { filterLogicalDrawings, groupLogicalDrawings, loadRegisterMembers, resolveLogicalGroup } from './logical-register';
 import { BadRequestException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { deleteInBackground } from '../../common/storage/delete-in-background';
 import type {
   SiteDrawing, SiteDrawingRevision, SiteDrawingWithCurrentRevision, SiteDrawingWorkflowStatus,
   SiteDrawingSourceHealth, ExtractedDrawingFields,
-  SiteDrawingOrgMapping, SiteDrawingOrgMappingRole, SiteDrawingResolution,
+  SiteDrawingResolution,
 } from '@engineeringos/types';
 import { parseDisciplineFromDrawingNumber, naturalSorted } from '@engineeringos/types';
 import { isEdarGoverned, isM4ReleaseStatus, type EdarRegisterFilter, type M4ReleaseStatus, EDAR_REGISTER_FILTERS } from '@engineeringos/types';
 import { loadRowSummaries, revisionIdsForFilter } from './edar/edar-queries';
 import {
-  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DOCUMENT_UPLOAD_CONTENT_TYPES, allowedUploadExtensions, fileExtensionOf, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, siteDrawingPartyOf, disciplineTabFor, isDocumentCategory,
+  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DOCUMENT_UPLOAD_CONTENT_TYPES, allowedUploadExtensions, fileExtensionOf, DISCIPLINE_TABS, DISCIPLINE_TAB_LABELS, siteDrawingPartyOf, disciplineTabFor,
   type DocumentCategory, type DisciplineTab, type ContractorPartyType, type DocumentHubCounts,
 } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { assertStorageKeyOwnedBy } from '../storage/storage-ownership';
 import { SiteDrawingAdapterRegistry } from './adapters/site-drawing-adapter-registry';
-import { NotificationsService, type NotificationPriority } from '../notifications/notifications.service';
 import { DrawingEventDispatchTrigger } from './notifications/drawing-event-dispatch-trigger.service';
 import { SIGNED_URL_TTL_SECONDS } from '../storage/signed-url-ttl';
 import { recordDrawingChange, snapshotDrawing } from './drawing-change-events';
@@ -39,8 +38,10 @@ import { toSiteDrawingRevision, type SiteDrawingRevisionRow, type SiteDrawingRow
 import { getAuthorizedFileFromSource } from './site-drawing-source-file';
 
 // File delivery (view/download URLs, stamped copies, bulk ZIP, merged package PDF) lives in
-// SiteDrawingDownloadsService, offline packages in SiteDrawingOfflinePackagesService; this service keeps
-// the register itself: upload/registration, list/filter/export, edits, workflow status, org mappings, watchers.
+// SiteDrawingDownloadsService, offline packages in SiteDrawingOfflinePackagesService, org mappings in
+// SiteDrawingOrgMappingsService, the Hub dashboard counts in SiteDrawingDashboardService and per-person
+// notifications ("Notify me", notifyUser) in SiteDrawingWatchersService; this service keeps the register
+// itself: upload/registration, list/filter/export, edits, workflow status, source health.
 
 const DRAWING_MAX_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB: larger than the floor-plan drawings cap; real IFC/architectural PDF sets run bigger
 
@@ -73,7 +74,6 @@ export class SiteDrawingsService {
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
     private readonly adapters: SiteDrawingAdapterRegistry,
-    private readonly notifications: NotificationsService,
     private readonly aiClient: AiClientService,
     // Optional so hand-built specs keep working; always provided by SiteDrawingsModule.
     @Optional() private readonly eventTrigger?: DrawingEventDispatchTrigger,
@@ -94,7 +94,7 @@ export class SiteDrawingsService {
 
   async getUploadUrl(companyId: string, projectId: string, filename: string, documentCategory?: string) {
     await assertProjectInCompany(this.db, companyId, projectId);
-    const category = this.categoryFilter(documentCategory);
+    const category = documentCategoryFilter(documentCategory);
     const ext = fileExtensionOf(filename);
     this.assertExtensionAllowed(category, ext);
     const key = this.storage.generateKey(companyId, projectId, 'documents', filename);
@@ -305,7 +305,7 @@ export class SiteDrawingsService {
       floorOrLevel: clean(filters.floorOrLevel),
       responsibleSubcontractor: clean(filters.responsibleSubcontractor),
       workflowStatus: filters.workflowStatus ? filters.workflowStatus : undefined,
-      documentCategory: this.categoryFilter(filters.documentCategory),
+      documentCategory: documentCategoryFilter(filters.documentCategory),
       disciplineTab: this.tabFilter(filters.disciplineTab),
       contractorId: clean(filters.contractorId),
       party: filters.party === 'main_contractor' || filters.party === 'subcontractor' ? filters.party : undefined,
@@ -348,12 +348,6 @@ export class SiteDrawingsService {
     if (ids.length === 0) return data;
     const summaries = await loadRowSummaries(sql, projectId, ids);
     return data.map((d) => (d.currentRevision && summaries.has(d.currentRevision.id) ? { ...d, edar: summaries.get(d.currentRevision.id)! } : d));
-  }
-
-  private categoryFilter(v: string | undefined): DocumentCategory {
-    if (!v || v.trim() === '') return 'SITE_DRAWING';
-    if (!isDocumentCategory(v)) throw new BadRequestException(`Unknown document category "${v}". Use one of: ${DOCUMENT_CATEGORIES.join(', ')}.`);
-    return v;
   }
 
   private tabFilter(v: string | undefined): DisciplineTab | undefined {
@@ -430,7 +424,7 @@ export class SiteDrawingsService {
   // differs.
   // Scoped to one document category (default Site Drawings, exactly the values shown before migration 131).
   async getFilterOptions(companyId: string, projectId: string, documentCategory?: string) {
-    const category = this.categoryFilter(documentCategory);
+    const category = documentCategoryFilter(documentCategory);
     await assertProjectInCompany(this.db, companyId, projectId);
     return this.db.withTenant(companyId, sql => sql<{ discipline: string | null; buildingOrZone: string | null; floorOrLevel: string | null; responsibleSubcontractor: string | null }[]>`
       SELECT DISTINCT COALESCE(discipline, upper(substring(drawing_number from '(?i)(?:^|-)SD-([A-Za-z]{2,3})(?:-|$)'))) AS discipline, building_or_zone, floor_or_level, responsible_subcontractor FROM site_drawings WHERE project_id = ${projectId} AND document_category = ${category}
@@ -783,79 +777,6 @@ export class SiteDrawingsService {
     };
   }
 
-  // ── Organization mapping ────────────────────────────────────────────────
-
-  async listOrgMappings(companyId: string, projectId: string): Promise<SiteDrawingOrgMapping[]> {
-    await assertProjectInCompany(this.db, companyId, projectId);
-    const rows = await this.db.withTenant(companyId, sql => sql<SiteDrawingOrgMappingRow[]>`
-      SELECT * FROM site_drawing_org_mappings WHERE project_id = ${projectId} ORDER BY pattern ASC
-    `);
-    return rows.map(toOrgMapping);
-  }
-
-  async createOrgMapping(
-    companyId: string, projectId: string, userId: string, pattern: string, organizationName: string, role: SiteDrawingOrgMappingRole,
-  ): Promise<SiteDrawingOrgMapping> {
-    await assertProjectInCompany(this.db, companyId, projectId);
-    const [row] = await this.db.withTenant(companyId, sql => sql<SiteDrawingOrgMappingRow[]>`
-      INSERT INTO site_drawing_org_mappings (company_id, project_id, pattern, organization_name, role, created_by)
-      VALUES (${companyId}, ${projectId}, ${pattern}, ${organizationName}, ${role}, ${userId})
-      ON CONFLICT (project_id, pattern, role) DO UPDATE SET organization_name = EXCLUDED.organization_name
-      RETURNING *
-    `);
-    return toOrgMapping(row);
-  }
-
-  async deleteOrgMapping(companyId: string, projectId: string, mappingId: string): Promise<void> {
-    await assertProjectInCompany(this.db, companyId, projectId);
-    await this.db.withTenant(companyId, sql => sql`
-      DELETE FROM site_drawing_org_mappings WHERE id = ${mappingId} AND project_id = ${projectId}
-    `);
-  }
-
-  // ── Landing dashboard stats ─────────────────────────────────────────────
-  // One pass over the register's status columns, server-side -- the Hub
-  // page needs this on first load alongside the filtered list, not a
-  // second full client-side scan of whatever page happens to be loaded.
-  // Per document category (default Site Drawings: the drawing KPIs, exactly as before migration 131).
-  async getDashboardStats(companyId: string, projectId: string, documentCategory?: string): Promise<{
-    total: number; currentAuthorized: number; superseded: number; underReview: number;
-    newlyReceived: number; requiringAttention: number; recentRevisionActivity: number; pendingReview: number;
-  }> {
-    const category = this.categoryFilter(documentCategory);
-    await assertProjectInCompany(this.db, companyId, projectId);
-    return this.db.withTenant(companyId, async (sql) => {
-      const groups = groupLogicalDrawings(await loadRegisterMembers(sql, projectId, null, category));
-      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
-      const counts = {
-        total: groups.length,
-        currentAuthorized: groups.filter((g) => ['APPROVED', 'APPROVED_WITH_COMMENTS', 'APPROVED_FOR_CONSTRUCTION'].includes(g.representative.currentWorkflowStatus) && !g.representative.currentIsSuperseded).length,
-        superseded: groups.filter((g) => g.representative.currentIsSuperseded).length,
-        underReview: groups.filter((g) => g.representative.currentWorkflowStatus === 'UNDER_REVIEW').length,
-        newlyReceived: groups.filter((g) => g.firstCreatedAt.getTime() > weekAgo).length,
-        requiringAttention: groups.filter((g) => ['UNKNOWN', 'REJECTED', 'WITHDRAWN', 'REVISE_RESUBMIT'].includes(g.representative.currentWorkflowStatus)).length,
-      };
-      const [{ recentRevisionActivity }] = await sql<{ recentRevisionActivity: string }[]>`
-        SELECT count(*) AS "recentRevisionActivity" FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id
-        WHERE r.project_id = ${projectId} AND d.document_category = ${category} AND r.created_at > now() - interval '7 days'
-      `;
-      // Revisions waiting in the Review Queue (a value to check, or a
-      // conflict such as two different files for one revision) need a
-      // person, so they count as requiring attention too (user test 19 Dec
-      // 2026: one conflict in the queue, 0 requiring attention here).
-      const [{ pendingReview }] = await sql<{ pendingReview: string }[]>`
-        SELECT count(*) AS "pendingReview" FROM site_drawing_revisions r JOIN site_drawings d ON d.id = r.drawing_id
-        WHERE r.project_id = ${projectId} AND d.document_category = ${category} AND r.extraction_status IN ('NEEDS_REVIEW', 'CONFLICT')
-      `;
-      return {
-        ...counts,
-        requiringAttention: counts.requiringAttention + Number(pendingReview),
-        pendingReview: Number(pendingReview),
-        recentRevisionActivity: Number(recentRevisionActivity),
-      };
-    });
-  }
-
   // A drawing number identifies a drawing -- it must never collide with
   // ANOTHER drawing already in this project's register, regardless of
   // whether its title or revision also happen to match (a differing
@@ -880,7 +801,7 @@ export class SiteDrawingsService {
     companyId: string, projectId: string, drawingNumber: string, excludeDrawingId?: string,
     documentCategory?: string, contractorId?: string,
   ): Promise<{ exists: boolean; existingDrawingId?: string; existingTitle?: string }> {
-    const category = this.categoryFilter(documentCategory);
+    const category = documentCategoryFilter(documentCategory);
     const scopeContractor = category === 'SITE_DRAWING' ? null : (contractorId && contractorId.trim() !== '' ? contractorId : null);
     await assertProjectInCompany(this.db, companyId, projectId);
     // Outside Site Drawings the number is only meaningful with its contractor: without one, nothing can clash.
@@ -891,64 +812,6 @@ export class SiteDrawingsService {
         AND (${excludeDrawingId ?? null}::uuid IS NULL OR id != ${excludeDrawingId ?? null})
     `);
     return existing ? { exists: true, existingDrawingId: existing.id, existingTitle: existing.drawingTitle } : { exists: false };
-  }
-
-
-  // An operational message for ONE person (for example the user who ran an import), not a project broadcast.
-  async notifyUser(
-    companyId: string, projectId: string, userId: string,
-    input: { type: string; title: string; resourceType: string; resourceId: string; priority?: NotificationPriority; oncePerResource?: boolean },
-  ): Promise<void> {
-    const { oncePerResource, ...notification } = input;
-    // oncePerResource: a retried background job (the import runs up to 3
-    // attempts) must not tell the same person the same thing twice (user
-    // test 19 Dec 2026: one import email delivered twice).
-    if (oncePerResource) {
-      const [already] = await this.db.withTenant(companyId, sql => sql`
-        SELECT 1 FROM notifications
-        WHERE company_id = ${companyId} AND user_id = ${userId}
-          AND type = ${notification.type} AND resource_id = ${notification.resourceId}
-        LIMIT 1
-      `);
-      if (already) return;
-    }
-    await this.notifications.create(companyId, { ...notification, category: 'drawing', userId, projectId });
-  }
-
-  // ── Per-drawing "Notify me" toggle (watchers) ───────────────────────────
-  // Default is unchanged from notifyProjectMembers() above -- every project
-  // member is watching every drawing unless they've explicitly muted it
-  // (site_drawing_notification_mutes holds only that exception, never a
-  // row for the default "watching" state; see migration 088's own
-  // comment). A personal preference, not a document-control decision: no
-  // RequireCategoryAction gate in the controller, same as
-  // NotificationsController's /preferences endpoints.
-
-  async isWatchingDrawing(companyId: string, projectId: string, drawingId: string, userId: string): Promise<boolean> {
-    await assertProjectInCompany(this.db, companyId, projectId);
-    const [mute] = await this.db.withTenant(companyId, sql => sql`
-      SELECT 1 FROM site_drawing_notification_mutes WHERE drawing_id = ${drawingId} AND user_id = ${userId}
-    `);
-    return !mute;
-  }
-
-  async setWatchingDrawing(companyId: string, projectId: string, drawingId: string, userId: string, notify: boolean): Promise<{ notifying: boolean }> {
-    await assertProjectInCompany(this.db, companyId, projectId);
-    await this.db.withTenant(companyId, async (sql) => {
-      const [drawing] = await sql`SELECT id FROM site_drawings WHERE id = ${drawingId} AND project_id = ${projectId}`;
-      if (!drawing) throw new NotFoundException(`Drawing ${drawingId} not found.`);
-
-      if (notify) {
-        await sql`DELETE FROM site_drawing_notification_mutes WHERE drawing_id = ${drawingId} AND user_id = ${userId}`;
-      } else {
-        await sql`
-          INSERT INTO site_drawing_notification_mutes (company_id, project_id, drawing_id, user_id)
-          VALUES (${companyId}, ${projectId}, ${drawingId}, ${userId})
-          ON CONFLICT (drawing_id, user_id) DO NOTHING
-        `;
-      }
-    });
-    return { notifying: notify };
   }
 }
 
@@ -964,18 +827,6 @@ interface SiteDrawingRevisionJoinRow {
   extractionStatus: SiteDrawingRevision['extractionStatus']; extractedFieldsRaw: SiteDrawingRevision['extractedFieldsRaw'] | null;
   importBatchId: string | null; reviewNotes: string | null; m4ReleaseStatus?: M4ReleaseStatus | null;
   revisionCreatedAt: string; revisionUpdatedAt: string; revisionSourceProvider?: SiteDrawingRevision['sourceProvider'] | null; fullCount: string | number;
-}
-
-interface SiteDrawingOrgMappingRow {
-  id: string; companyId: string; projectId: string; pattern: string; organizationName: string;
-  role: SiteDrawingOrgMappingRole; createdBy: string; createdAt: string;
-}
-
-function toOrgMapping(row: SiteDrawingOrgMappingRow): SiteDrawingOrgMapping {
-  return {
-    id: row.id, companyId: row.companyId, projectId: row.projectId, pattern: row.pattern,
-    organizationName: row.organizationName, role: row.role, createdBy: row.createdBy, createdAt: row.createdAt,
-  };
 }
 
 function toResolution(r: ResolutionResult): SiteDrawingResolution {

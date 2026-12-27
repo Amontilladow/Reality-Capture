@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { isPublicRoute } from '../decorators/public.decorator';
 import { ProjectAccessService, UUID_PATTERN, projectRouteParam } from '../authorization/project-access.service';
 
 // Baseline project-level read/write boundary (security remediation Phase 1).
@@ -16,11 +16,7 @@ export class ProjectAccessGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    if (isPublicRoute(this.reflector, context)) return true;
 
     const request = context.switchToHttp().getRequest();
     const routePath: string = request.route?.path ?? '';

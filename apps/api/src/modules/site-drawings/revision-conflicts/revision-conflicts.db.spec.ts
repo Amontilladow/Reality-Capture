@@ -15,7 +15,7 @@ d('Revision conflict workflow (real database)', () => {
   const companyId = randomUUID(); const userId = randomUUID(); const reviewer = randomUUID(); const batchId = randomUUID(); let projectId: string;
   const db = { withTenant: <T>(c: string, fn: (s: postgres.TransactionSql) => Promise<T>) =>
     sql.begin(async (tx) => { await tx`SELECT set_config('app.current_company_id', ${c}, true)`; return fn(tx as unknown as postgres.TransactionSql); }) } as never;
-  const processor = new SiteDrawingImportProcessor(db, {} as never, {} as never, { notifyProjectMembers: async () => undefined, notifyUser: async () => undefined } as never);
+  const processor = new SiteDrawingImportProcessor(db, {} as never, {} as never, { notifyProjectMembers: async () => undefined } as never, { notifyUser: async () => undefined } as never);
   const svc = new RevisionConflictsService(db);
   const hash = (s: string) => createHash('sha256').update(s).digest('hex');
   const zip = (num: string, rev: string, content: string, provider = 'aconex') => (processor as unknown as { reconcile: (...a: unknown[]) => Promise<string> }).reconcile(

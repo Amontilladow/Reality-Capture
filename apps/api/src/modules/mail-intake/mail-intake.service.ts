@@ -4,6 +4,8 @@ import { allowedUploadExtensions, isDocumentCategory, RFI_DISCIPLINES, type Docu
 import { StorageService } from '../storage/storage.service';
 import { NotificationsService, type NotificationCategory } from '../notifications/notifications.service';
 import { RfisService } from '../rfis/rfis.service';
+import { RfiAttachmentsService } from '../rfis/rfi-attachments.service';
+import { RfiCommentsService } from '../rfis/rfi-comments.service';
 import { SnaggingService } from '../snagging/snagging.service';
 import { SiteDrawingsService } from '../site-drawings/site-drawings.service';
 import { ATTACHMENT_ALLOWED_EXTENSIONS, ATTACHMENT_MAX_SIZE } from '../../common/constants/attachment-limits';
@@ -44,6 +46,8 @@ export class MailIntakeService {
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
     private readonly rfis: RfisService,
+    private readonly rfiAttachments: RfiAttachmentsService,
+    private readonly rfiComments: RfiCommentsService,
     private readonly snags: SnaggingService,
     private readonly drawings: SiteDrawingsService,
   ) {}
@@ -178,7 +182,12 @@ export class MailIntakeService {
     return result;
   }
 
-  /** Files one received message. Never throws: a failure is recorded on the item. */
+  /**
+   * Files one received message. Once the message is claimed it never throws: a filing failure is recorded
+   * on its item and returns 'failed'. A failure of the claim itself (a database error) does propagate, on
+   * purpose: it stops runSync() before the cursor moves, so the page is read again on the next sync. Caught
+   * here, the message would have no item to record the failure on and the cursor would move past it.
+   */
   async processMessage(companyId: string, client: OpenInboxClient, addresses: MailIntakeAddress[], m: OiMessageListItem): Promise<'filed' | 'skipped' | 'failed'> {
     if (m.direction !== 'in' || m.folder === 'spam' || m.folder === 'trash') return 'skipped';
     const itemId = await this.repo.claimMessage(companyId, {
@@ -282,7 +291,7 @@ export class MailIntakeService {
     const files = await this.storeFiles(companyId, a.projectId, client, m, 'rfi', null);
     for (const f of files) {
       if (!f.storageKey) continue;
-      await this.rfis.addAttachment(companyId, a.projectId, rfi.id as string, a.fileAsUserId, { storageKey: f.storageKey, filename: f.name, sizeBytes: Math.max(1, f.size), kind: 'query' });
+      await this.rfiAttachments.addAttachment(companyId, a.projectId, rfi.id as string, a.fileAsUserId, { storageKey: f.storageKey, filename: f.name, sizeBytes: Math.max(1, f.size), kind: 'query' });
     }
     await this.repo.finishItem(companyId, itemId, { status: 'filed', addressId: a.id, projectId: a.projectId, target: 'rfi', resourceType: 'rfi', resourceId: rfi.id as string, files, bodyText: body.slice(0, 4000) });
     await this.alert(companyId, a, 'rfi', `New RFI by email: ${rfi.rfiNumber as string} ${subject}`, 'rfi', rfi.id as string, 'mail_intake_rfi');
@@ -317,11 +326,11 @@ export class MailIntakeService {
     const text = `${body || '(The email had no text.)'}\n\n${this.emailLine(m)}`;
     const base = { addressId: a.id, projectId: a.projectId, target: r.target, parentItemId: r.parent?.id ?? null, bodyText: body.slice(0, 4000) };
     if (r.resourceType === 'rfi' && r.resourceId) {
-      const comment = await this.rfis.addComment(companyId, a.projectId, r.resourceId, a.fileAsUserId, { body: text });
+      const comment = await this.rfiComments.addComment(companyId, a.projectId, r.resourceId, a.fileAsUserId, { body: text });
       const files = await this.storeFiles(companyId, a.projectId, client, m, 'rfi', null);
       for (const f of files) {
         if (!f.storageKey) continue;
-        await this.rfis.addAttachment(companyId, a.projectId, r.resourceId, a.fileAsUserId, { storageKey: f.storageKey, filename: f.name, sizeBytes: Math.max(1, f.size), kind: 'comment', commentId: comment.id as string });
+        await this.rfiAttachments.addAttachment(companyId, a.projectId, r.resourceId, a.fileAsUserId, { storageKey: f.storageKey, filename: f.name, sizeBytes: Math.max(1, f.size), kind: 'comment', commentId: comment.id as string });
       }
       await this.repo.finishItem(companyId, itemId, { ...base, status: 'reply_attached', resourceType: 'rfi', resourceId: r.resourceId, files });
       return;

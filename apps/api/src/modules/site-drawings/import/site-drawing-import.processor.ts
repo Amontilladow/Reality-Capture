@@ -7,6 +7,7 @@ import { DatabaseService } from '../../../database/database.service';
 import { StorageService } from '../../storage/storage.service';
 import { AiClientService } from '../../ai-platform/ai-service-client/ai-client.service';
 import { SiteDrawingsService } from '../site-drawings.service';
+import { SiteDrawingWatchersService } from '../site-drawing-watchers.service';
 import type { SiteDrawingImportJob } from './site-drawing-import.service';
 import { extractPdfEntriesFromZip, type ExtractedZipEntry } from '../extraction/zip-extraction.util';
 import { extractPdfEntriesFromRar } from '../extraction/rar-extraction.util';
@@ -65,6 +66,7 @@ export class SiteDrawingImportProcessor {
     private readonly storage: StorageService,
     private readonly aiClient: AiClientService,
     private readonly siteDrawings: SiteDrawingsService,
+    private readonly watchers: SiteDrawingWatchersService,
   ) {}
 
   @Process('process-import-batch')
@@ -161,7 +163,7 @@ export class SiteDrawingImportProcessor {
     // failures, items needing review) is operational, so it goes only to the person who ran the import, and
     // nothing at all when nothing changed or needs attention.
     if (status === 'COMPLETED' && counts.createdCount + counts.revisionCount === 0) return;
-    await this.siteDrawings.notifyUser(companyId, projectId, batch.uploadedBy, {
+    await this.watchers.notifyUser(companyId, projectId, batch.uploadedBy, {
       type: 'site_drawing_import_completed', title: this.importTitle(batch, status, counts, errorMessage),
       resourceType: 'site_drawing_import_batch', resourceId: batch.id, priority: status === 'COMPLETED' ? 'normal' : 'high',
       oncePerResource: true,

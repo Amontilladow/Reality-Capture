@@ -4,6 +4,7 @@ import type { DatabaseService } from '../../database/database.service';
 import type { ConfigService } from '@nestjs/config';
 import type { StorageService } from '../storage/storage.service';
 import type { RfisService } from './rfis.service';
+import type { RfiCommentsService } from './rfi-comments.service';
 
 // Mirrors rfis.service.spec.ts's own makeQuery/withTenant convention, but
 // this service uses BOTH this.db.query (validateToken; no tenant context
@@ -44,6 +45,8 @@ function makeService(
     config as unknown as ConfigService,
     storage as unknown as StorageService,
     rfis as unknown as RfisService,
+    // addComment lives on RfiCommentsService; the same mock serves both.
+    rfis as unknown as RfiCommentsService,
   );
   return { svc, queryCalls, tenantCalls, rfis, storage };
 }

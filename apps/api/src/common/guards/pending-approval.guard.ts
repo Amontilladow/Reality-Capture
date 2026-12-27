@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { isPublicRoute } from '../decorators/public.decorator';
 import { ALLOW_PENDING_KEY } from '../decorators/allow-pending.decorator';
 
 // Registered right after JwtAuthGuard (needs request.user) and before
@@ -14,11 +14,7 @@ export class PendingApprovalGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    if (isPublicRoute(this.reflector, context)) return true;
 
     const allowPending = this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_KEY, [
       context.getHandler(),

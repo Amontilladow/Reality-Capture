@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingsService } from '../site-drawings.service';
+import { SiteDrawingWatchersService } from '../site-drawing-watchers.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { DrawingChangeNotificationService } from './drawing-change-notification.service';
 import { DrawingEventDispatchTrigger } from './drawing-event-dispatch-trigger.service';
@@ -58,7 +59,7 @@ d('Drawing notification outbox: migration 115 present, absent and partial (real 
       const dispatcher = new DrawingChangeNotificationService(db as never, notifications, whatsapp, config, noQueue);
       const flushRequests: Array<string | null | undefined> = [];
       const trigger = queue ? new DrawingEventDispatchTrigger(queue as never) : ({ afterCommit: async (_c: string, b?: string | null) => { flushRequests.push(b); } } as never);
-      const svc = new SiteDrawingsService(db as never, storage, {} as never, notifications, {} as never, trigger);
+      const svc = new SiteDrawingsService(db as never, storage, {} as never, {} as never, trigger);
       const projectId = randomUUID();
       await tx`INSERT INTO projects (id, company_id, name, created_by) VALUES (${projectId}, ${companyId}, 'Tower', ${u.actor})`;
       for (const m of [u.actor, u.a, u.b, u.gone]) await tx`INSERT INTO project_members (project_id, user_id, company_id, role) VALUES (${projectId}, ${m}, ${companyId}, 'viewer')`;
@@ -160,7 +161,9 @@ d('Drawing notification outbox: migration 115 present, absent and partial (real 
         const svc = c.svc as unknown as Record<string, unknown>;
         expect(svc.notifyProjectMembers).toBeUndefined();
         expect(svc.notifyDrawingWatchers).toBeUndefined();
-        expect(typeof svc.notifyUser).toBe('function'); // operational one-person message only (import job status)
+        // The operational one-person message (import job status) lives on SiteDrawingWatchersService.
+        expect(svc.notifyUser).toBeUndefined();
+        expect(typeof SiteDrawingWatchersService.prototype.notifyUser).toBe('function');
       });
     });
   });
