@@ -602,7 +602,7 @@ describe('RfisService', () => {
       await expect(svc.submitForReview(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
       await expect(svc.decideReview(companyId, projectId, rfiId, 'user-1', { decision: 'rejected', comment: 'c' })).rejects.toThrow(BadRequestException);
       await expect(svc.close(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
-      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'open' } as UpdateRfiDto)).rejects.toThrow(BadRequestException);
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'open' } as unknown as UpdateRfiDto)).rejects.toThrow(BadRequestException);
       await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'void' } as UpdateRfiDto)).rejects.toThrow(ConflictException);
       expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
     });
@@ -624,7 +624,7 @@ describe('RfisService', () => {
 
     it('refuses a status even when it equals the current one (clients never send it)', async () => {
       const { svc, calls } = makeService((text) => (text.includes('FROM rfis r') ? [closedRow] : undefined));
-      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'closed', subject: 'New' } as UpdateRfiDto)).rejects.toThrow(BadRequestException);
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'closed', subject: 'New' } as unknown as UpdateRfiDto)).rejects.toThrow(BadRequestException);
       expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
     });
 
