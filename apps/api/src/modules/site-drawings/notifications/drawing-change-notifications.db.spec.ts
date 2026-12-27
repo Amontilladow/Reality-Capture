@@ -71,7 +71,7 @@ d('Drawing change notifications (real database; WhatsApp transport mocked)', () 
     upload: async (k: string, b: Buffer) => { objects.set(k, b); }, getReadUrl: async (k: string) => `https://signed.test/${k}`,
     deleteIfExists: async (k: string) => { objects.delete(k); }, generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const service = new SiteDrawingsService(db, storage, {} as never, notifications, {} as never, { afterCommit: async (_c: string, b?: string | null) => { triggerCalls.push(b); } } as never);
+  const service = new SiteDrawingsService(db, storage, {} as never, {} as never, { afterCommit: async (_c: string, b?: string | null) => { triggerCalls.push(b); } } as never);
 
   // ── Fixture helpers ──────────────────────────────────────────────────────
   const flush = (batchId?: string) => dispatcher.processPending(companyId, batchId ? { batchId } : {});

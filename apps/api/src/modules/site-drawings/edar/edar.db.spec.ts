@@ -62,7 +62,7 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
   const sent: { userId: string; type: string; title: string; resourceId?: string | null }[] = [];
   const notifications = { create: async (_c: string, n: { userId: string; type: string; title: string; resourceId?: string | null }) => { sent.push(n); } } as never;
   const access = { hasAllProjectsAccess: () => true, canAccessProject: async () => true } as never;
-  const drawings = new SiteDrawingsService(db, storage, {} as never, notifications, {} as never);
+  const drawings = new SiteDrawingsService(db, storage, {} as never, {} as never);
   const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
   const offline = new SiteDrawingOfflinePackagesService(db);
   const edar = new EdarService(db, access, notifications, storage, drawings);

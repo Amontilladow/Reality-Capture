@@ -3,7 +3,8 @@ import { Reflector } from '@nestjs/core';
 import { SITE_RESTRICTED_COMPANY_ROLES } from '@engineeringos/types';
 import { SiteRoleService } from '../authorization/site-role.service';
 import { projectRouteParam } from '../authorization/project-access.service';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { isPublicRoute } from '../decorators/public.decorator';
+import { WRITE_METHODS } from '../http/write-methods';
 import { apiPath } from '../../config/api-prefix';
 
 // CTO spec sections 16-21: Site Engineer / Construction Manager / Project
@@ -33,7 +34,6 @@ import { apiPath } from '../../config/api-prefix';
 // manage_project_records) the existing ProjectPermissionGuard already
 // requires for a given write; this guard's allowlist only means "don't
 // block this route outright," not "skip the normal permission check."
-const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 // Matches the project-nested base paths for the three full-working modules;
 // see issues.controller.ts/snagging.controller.ts/drawings.controller.ts
@@ -73,11 +73,7 @@ export class SiteRoleRestrictionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    if (isPublicRoute(this.reflector, context)) return true;
 
     const request = context.switchToHttp().getRequest();
     const user = request.user;

@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import {
-  DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, CONTRACTOR_PARTY_TYPES, disciplineTabFor, isDocumentCategory,
+  DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_RULES, DISCIPLINE_TAB_LABELS, CONTRACTOR_PARTY_TYPES, disciplineTabFor, isDocumentCategory,
   type ContractorPartyType, type DocumentCategory,
 } from '@engineeringos/types';
 import type { DatabaseService } from '../../database/database.service';
@@ -48,4 +48,11 @@ db: Pick<DatabaseService, 'withTenant'>, companyId: string, projectId: string,
     throw new BadRequestException(`Choose the discipline: ${rule.label} are filed under ${rule.disciplines.map((t) => DISCIPLINE_TAB_LABELS[t]).join(' or ')}.`);
   }
   return { documentCategory: category, contractorId: contractor.id, submissionType: party, discipline: DISCIPLINE_TAB_LABELS[tab] };
+}
+
+/** A request's document-category filter: omitted or blank means Site Drawings; anything unknown is a 400. */
+export function documentCategoryFilter(v: string | undefined): DocumentCategory {
+  if (!v || v.trim() === '') return 'SITE_DRAWING';
+  if (!isDocumentCategory(v)) throw new BadRequestException(`Unknown document category "${v}". Use one of: ${DOCUMENT_CATEGORIES.join(', ')}.`);
+  return v;
 }

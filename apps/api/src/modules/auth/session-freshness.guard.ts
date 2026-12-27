@@ -2,7 +2,7 @@ import { Injectable, CanActivate, ExecutionContext, Logger, ServiceUnavailableEx
 import type { CompanyRole } from '@engineeringos/types';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
+import { isPublicRoute } from '../../common/decorators/public.decorator';
 import { DatabaseService } from '../../database/database.service';
 import { ProjectAccessService } from '../../common/authorization/project-access.service';
 import { SessionInvalidationService } from './session-invalidation.service';
@@ -38,8 +38,7 @@ export class SessionFreshnessGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
-    if (isPublic) return true;
+    if (isPublicRoute(this.reflector, context)) return true;
 
     const request = context.switchToHttp().getRequest();
     const user = request.user as { id: string; companyId: string; companyRole: CompanyRole; issuedAt?: number } | undefined;

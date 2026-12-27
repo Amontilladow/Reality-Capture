@@ -51,7 +51,7 @@ d('Projects Documents Hub: share links, QR codes and stamps for every category (
     upload: async (k: string, b: Buffer) => { objects.set(k, b); }, getReadUrl: async (k: string) => `https://signed.test/${k}`,
     deleteIfExists: async () => undefined, generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const drawings = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const drawings = new SiteDrawingsService(db, storage, {} as never, {} as never);
   const downloads = new SiteDrawingDownloadsService(db, storage, {} as never);
   const contractors = new ProjectContractorsService(db);
   const access = { hasAllProjectsAccess: () => true, canAccessProject: async () => true } as never;

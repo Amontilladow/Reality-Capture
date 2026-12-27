@@ -2,6 +2,7 @@ import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { SiteDrawingsService } from './site-drawings.service';
+import { SiteDrawingDashboardService } from './site-drawing-dashboard.service';
 import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { ProjectContractorsService } from '../project-contractors/project-contractors.service';
 
@@ -28,7 +29,8 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
     upload: async (k: string, b: Buffer) => { objects.set(k, b); }, getReadUrl: async (k: string) => `https://signed.test/${k}`,
     deleteIfExists: async () => undefined, generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const svc = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const svc = new SiteDrawingsService(db, storage, {} as never, {} as never);
+  const dashboard = new SiteDrawingDashboardService(db);
   const review = new SiteDrawingImportService(db, storage, {} as never);
   const contractors = new ProjectContractorsService(db);
 
@@ -236,13 +238,13 @@ d('Projects Documents Hub: categories, contractor identity and safeguards (real 
     expect(counts.categories.SITE_DRAWING.total).toBe(def.total);
 
     // Dashboard KPIs stay drawing-only.
-    const stats = await svc.getDashboardStats(companyId, projectId);
+    const stats = await dashboard.getDashboardStats(companyId, projectId);
     expect(stats.total).toBe(def.total);
     // Phase 2: each category tab gets its own KPIs, counted inside that category only.
-    const subStats = await svc.getDashboardStats(companyId, projectId, 'SUBCONTRACTOR_MATERIAL');
+    const subStats = await dashboard.getDashboardStats(companyId, projectId, 'SUBCONTRACTOR_MATERIAL');
     expect(subStats.total).toBe(counts.categories.SUBCONTRACTOR_MATERIAL.total);
     expect(subStats.total).toBeGreaterThan(0);
-    const msStats = await svc.getDashboardStats(companyId, projectId, 'METHOD_STATEMENT');
+    const msStats = await dashboard.getDashboardStats(companyId, projectId, 'METHOD_STATEMENT');
     expect(msStats.total).toBe(counts.categories.METHOD_STATEMENT.total);
   });
 

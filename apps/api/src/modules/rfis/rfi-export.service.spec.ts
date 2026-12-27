@@ -3,6 +3,7 @@ import { RfiExportService } from './rfi-export.service';
 import type { DatabaseService } from '../../database/database.service';
 import type { StorageService } from '../storage/storage.service';
 import type { RfisService } from './rfis.service';
+import type { RfiNoticeLettersService } from './rfi-notice-letters.service';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -26,7 +27,7 @@ function setup(download: (key: string) => Promise<Buffer>) {
   const db = { withTenant: jest.fn(async () => results.shift()) } as unknown as DatabaseService;
   const storage = { download: jest.fn(download) } as unknown as StorageService;
   const rfis = { findOne: jest.fn(async () => rfi) } as unknown as RfisService;
-  return new RfiExportService(db, storage, rfis);
+  return new RfiExportService(db, storage, rfis, {} as unknown as RfiNoticeLettersService);
 }
 
 async function sheetText(buffer: Buffer): Promise<{ text: string; images: number }> {

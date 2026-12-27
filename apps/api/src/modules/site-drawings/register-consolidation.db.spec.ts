@@ -2,6 +2,7 @@ import postgres from 'postgres';
 import { randomUUID } from 'crypto';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
+import { SiteDrawingDashboardService } from './site-drawing-dashboard.service';
 import { resolveIncomingRevision } from './drawing-identity';
 
 // Directive 8: the Site Drawing Hub must show ONE row per logical drawing
@@ -23,7 +24,7 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
   });
   const storage = { getReadUrl: async (k: string) => `https://signed.test/${k}`, generateKey: () => `k/${randomUUID()}.pdf` } as never;
   const mk = (client: postgres.Sql | postgres.TransactionSql) =>
-    new SiteDrawingsService(asTenant(client) as never, storage, {} as never, { create: async () => undefined } as never, {} as never);
+    new SiteDrawingsService(asTenant(client) as never, storage, {} as never, {} as never);
 
   const incoming = (num: string, title: string, rev: string, provider: string, pid = projectId) => ({
     companyId, projectId: pid, origin: 'sync', drawingNumber: num, drawingTitle: title, revisionNumber: rev, workflowStatus: 'UNKNOWN',
@@ -63,13 +64,13 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
     expect(byNum.get(NUMBERS[3])!.currentRevision!.revisionNumber).toBe('00');
     const hist = await svc.listRevisions(companyId, projectId, byNum.get(NUMBERS[0])!.id);
     expect(hist.map((r) => r.revisionNumber).sort()).toEqual(['00', '01']);
-    expect((await svc.getDashboardStats(companyId, projectId)).total).toBe(4);
+    expect((await new SiteDrawingDashboardService(asTenant(sql) as never).getDashboardStats(companyId, projectId)).total).toBe(4);
   });
 
   // Reproduces production as recorded in migration 087's header: the 7 rows exist as
   // SEPARATE site_drawings records (legacy, created before cross-source identity).
   // Seeded inside a transaction that is always rolled back, with the guard disabled.
-  const withLegacyDuplicates = async (fn: (svc: SiteDrawingsService, pid: string, downloads: SiteDrawingDownloadsService) => Promise<void>) => {
+  const withLegacyDuplicates = async (fn: (svc: SiteDrawingsService, pid: string, downloads: SiteDrawingDownloadsService, dashboard: SiteDrawingDashboardService) => Promise<void>) => {
     class Rollback extends Error {}
     const pid = randomUUID();
     try {
@@ -88,8 +89,8 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
         for (let i = 0; i < 4; i++) await seed(NUMBERS[i], TITLES[i], '00', 'aconex', 3);
         for (let i = 0; i < 3; i++) await seed(NUMBERS[i], TITLES[i], '01', 'bim360', 1);
         const db = { withTenant: async <T>(c: string, f: (s: postgres.TransactionSql) => Promise<T>) => (tx as postgres.TransactionSql).savepoint(async (sp) => { await sp`SELECT set_config('app.current_company_id', ${c}, true)`; return f(sp as unknown as postgres.TransactionSql); }) } as never;
-        const svc = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
-        await fn(svc, pid, new SiteDrawingDownloadsService(db, storage, {} as never));
+        const svc = new SiteDrawingsService(db, storage, {} as never, {} as never);
+        await fn(svc, pid, new SiteDrawingDownloadsService(db, storage, {} as never), new SiteDrawingDashboardService(db));
         throw new Rollback();
       });
     } catch (e) { if (!(e instanceof Rollback)) throw e; }
@@ -123,8 +124,8 @@ d('Register consolidation: one row per logical drawing (real database)', () => {
   });
 
   it('LEGACY data: dashboard counters count logical drawings, not records', async () => {
-    await withLegacyDuplicates(async (svc, pid) => {
-      const st = await svc.getDashboardStats(companyId, pid);
+    await withLegacyDuplicates(async (_svc, pid, _downloads, dashboard) => {
+      const st = await dashboard.getDashboardStats(companyId, pid);
       expect(st.total).toBe(4);
       expect(st.requiringAttention).toBe(4); // status UNKNOWN: reported as it is, not invented
       expect(st.currentAuthorized).toBe(0);

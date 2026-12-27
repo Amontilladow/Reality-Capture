@@ -26,9 +26,8 @@ d('Drawing number uniqueness against a real database', () => {
     getObjectSize: async () => 1024, deleteIfExists: jest.fn(async () => undefined),
     generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const notifications = { create: async () => undefined } as never;
-  const service = new SiteDrawingsService(db, storage, {} as never, notifications, {} as never);
-  const processor = new SiteDrawingImportProcessor(db, storage, {} as never, { notifyProjectMembers: async () => undefined } as never);
+  const service = new SiteDrawingsService(db, storage, {} as never, {} as never);
+  const processor = new SiteDrawingImportProcessor(db, storage, {} as never, { notifyProjectMembers: async () => undefined } as never, { notifyUser: async () => undefined } as never);
 
   const key = (c: string, p: string) => `${c}/documents/${p}/${randomUUID()}.pdf`;
   const reg = (projectId: string, num: string, rev: string, title = 'Plan') =>

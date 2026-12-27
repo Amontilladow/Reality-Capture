@@ -1,7 +1,8 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SECTION_7_VIEW_ONLY_COMPANY_ROLES } from '@engineeringos/types';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { isPublicRoute } from '../decorators/public.decorator';
+import { WRITE_METHODS } from '../http/write-methods';
 import { apiPath } from '../../config/api-prefix';
 
 // Category matrix section 7: Chairman, General Manager and Operations
@@ -10,7 +11,6 @@ import { apiPath } from '../../config/api-prefix';
 // Snagging, BuildLens captures and Reality Capture alignment (plan registration and panorama direction). Every other role keeps its existing
 // access. The AI Assistant's `ask` is not gated: asking a question writes
 // no project data, so view-only has nothing to block there.
-const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const VIEW_ONLY_MODULE_PATTERN =
   apiPath(String.raw`\/projects\/[^/]+\/(risk|reports|progress-reports|snag-items|captures|reality)(\/|$)`);
@@ -20,11 +20,7 @@ export class SectionSevenViewOnlyGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    if (isPublicRoute(this.reflector, context)) return true;
 
     const request = context.switchToHttp().getRequest();
     const user = request.user;

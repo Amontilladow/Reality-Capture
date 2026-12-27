@@ -3,6 +3,9 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RfisService } from './rfis.service';
 import { RfiExportService } from './rfi-export.service';
+import { RfiAttachmentsService } from './rfi-attachments.service';
+import { RfiCommentsService } from './rfi-comments.service';
+import { RfiNoticeLettersService } from './rfi-notice-letters.service';
 import { CreateRfiDto } from './dto/create-rfi.dto';
 import { UpdateRfiDto } from './dto/update-rfi.dto';
 import { RfiAttachmentUploadUrlDto } from './dto/rfi-attachment-upload-url.dto';
@@ -26,7 +29,13 @@ import { ListQuery } from '../../common/decorators/list-query.decorator';
 @ApiBearerAuth()
 @Controller('projects/:projectId/rfis')
 export class RfisController {
-  constructor(private readonly svc: RfisService, private readonly exports: RfiExportService) {}
+  constructor(
+    private readonly svc: RfisService,
+    private readonly exports: RfiExportService,
+    private readonly attachments: RfiAttachmentsService,
+    private readonly comments: RfiCommentsService,
+    private readonly letters: RfiNoticeLettersService,
+  ) {}
 
   // Previously ungated (any authenticated project member could create an
   // RFI): the owner's org-category matrix explicitly scopes RFI creation
@@ -141,7 +150,7 @@ export class RfisController {
     @Param('projectId') pid: string,
     @Body() dto: RfiAttachmentUploadUrlDto,
   ) {
-    return ok(await this.svc.getAttachmentUploadUrl(u.companyId, pid, dto));
+    return ok(await this.attachments.getAttachmentUploadUrl(u.companyId, pid, dto));
   }
 
   @Post(':id/attachments')
@@ -153,13 +162,13 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: AddRfiAttachmentDto,
   ) {
-    return ok(await this.svc.addAttachment(u.companyId, pid, id, u.id, dto));
+    return ok(await this.attachments.addAttachment(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/attachments')
   @ApiOperation({ summary: 'List this RFI\'s attachments' })
   async getAttachments(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return ok(await this.svc.getAttachments(u.companyId, pid, id));
+    return ok(await this.attachments.getAttachments(u.companyId, pid, id));
   }
 
   @Delete(':id/attachments/:attachmentId')
@@ -171,7 +180,7 @@ export class RfisController {
     @Param('id') id: string,
     @Param('attachmentId') attachmentId: string,
   ) {
-    return ok(await this.svc.deleteAttachment(u.companyId, pid, id, attachmentId));
+    return ok(await this.attachments.deleteAttachment(u.companyId, pid, id, attachmentId));
   }
 
   // ── Workflow ─────────────────────────────────────────────────────────────
@@ -321,13 +330,13 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: AddRfiCommentDto,
   ) {
-    return ok(await this.svc.addComment(u.companyId, pid, id, u.id, dto));
+    return ok(await this.comments.addComment(u.companyId, pid, id, u.id, dto));
   }
 
   @Get(':id/comments')
   @ApiOperation({ summary: "List this RFI's clarification comments" })
   async getComments(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return ok(await this.svc.getComments(u.companyId, pid, id));
+    return ok(await this.comments.getComments(u.companyId, pid, id));
   }
 
   // ── Notice Letters ───────────────────────────────────────────────────────
@@ -336,7 +345,7 @@ export class RfisController {
   @Get(':id/letter')
   @ApiOperation({ summary: 'Get this RFI\'s notice letter draft, if any' })
   async getNoticeLetter(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return ok(await this.svc.getNoticeLetter(u.companyId, pid, id));
+    return ok(await this.letters.getNoticeLetter(u.companyId, pid, id));
   }
 
   @Put(':id/letter')
@@ -348,7 +357,7 @@ export class RfisController {
     @Param('id') id: string,
     @Body() dto: UpsertRfiNoticeLetterDto,
   ) {
-    return ok(await this.svc.upsertNoticeLetter(u.companyId, pid, id, u.id, dto));
+    return ok(await this.letters.upsertNoticeLetter(u.companyId, pid, id, u.id, dto));
   }
 
   @Post(':id/letter/share')
@@ -356,7 +365,7 @@ export class RfisController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Share this RFI\'s notice letter with its recipient via internal messaging' })
   async shareNoticeLetter(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return ok(await this.svc.shareNoticeLetter(u.companyId, pid, id, u.id));
+    return ok(await this.letters.shareNoticeLetter(u.companyId, pid, id, u.id));
   }
 
   // Binary-response endpoint, same StreamableFile + passthrough Response

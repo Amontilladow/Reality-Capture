@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { RfisService } from './rfis.service';
+import { RfiCommentsService } from './rfi-comments.service';
 import type {
   ProjectOrganizationSlot, RfiDiscipline, RfiExternalAccessAction, RfiWorkflowStatus, RfiExternalDetail,
 } from '@engineeringos/types';
@@ -21,6 +22,7 @@ export class RfiExternalAccessService {
     private readonly config: ConfigService,
     private readonly storage: StorageService,
     private readonly rfis: RfisService,
+    private readonly comments: RfiCommentsService,
   ) {}
 
   // ── Internal, authenticated side (generate/list/revoke) ───────────────────
@@ -173,7 +175,7 @@ export class RfiExternalAccessService {
   async commentExternal(token: string, dto: ExternalCommentDto) {
     const access = await this.validateToken(token);
     const systemUserId = await this.getOrCreateSystemUser(access.companyId as string);
-    return this.rfis.addComment(
+    return this.comments.addComment(
       access.companyId as string, access.projectId as string, access.rfiId as string, systemUserId,
       { body: dto.body, organizationSlot: access.organizationSlot as ProjectOrganizationSlot },
       this.attribution(access),

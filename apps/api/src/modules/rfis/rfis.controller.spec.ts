@@ -4,6 +4,9 @@ import type { AuthenticatedUser } from '@engineeringos/types';
 import { RfisController } from './rfis.controller';
 import type { RfisService } from './rfis.service';
 import type { RfiExportService } from './rfi-export.service';
+import type { RfiAttachmentsService } from './rfi-attachments.service';
+import type { RfiCommentsService } from './rfi-comments.service';
+import type { RfiNoticeLettersService } from './rfi-notice-letters.service';
 
 // Every service method resolves to a tagged value so the test can see which
 // method produced the controller's payload.
@@ -19,7 +22,12 @@ describe('RfisController', () => {
   beforeEach(() => {
     svc = stub();
     exp = stub();
-    ctrl = new RfisController(svc as unknown as RfisService, exp as unknown as RfiExportService);
+    // One stub stands in for RfisService and the attachment, comment and
+    // notice-letter services, so the case table below names methods only.
+    ctrl = new RfisController(
+      svc as unknown as RfisService, exp as unknown as RfiExportService,
+      svc as unknown as RfiAttachmentsService, svc as unknown as RfiCommentsService, svc as unknown as RfiNoticeLettersService,
+    );
   });
 
   const dto = { any: 'body' } as never;

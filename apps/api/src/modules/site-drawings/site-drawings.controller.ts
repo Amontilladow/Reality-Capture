@@ -13,6 +13,9 @@ import { SiteDrawingImportService } from './import/site-drawing-import.service';
 import { SiteDrawingsService, type SiteDrawingFilters } from './site-drawings.service';
 import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { SiteDrawingOfflinePackagesService } from './site-drawing-offline-packages.service';
+import { SiteDrawingOrgMappingsService } from './site-drawing-org-mappings.service';
+import { SiteDrawingDashboardService } from './site-drawing-dashboard.service';
+import { SiteDrawingWatchersService } from './site-drawing-watchers.service';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { GetSiteDrawingUploadUrlDto } from './dto/get-upload-url.dto';
 import { ExtractSiteDrawingFieldsDto } from './dto/extract-fields.dto';
@@ -50,6 +53,9 @@ export class SiteDrawingsController {
     private readonly imports: SiteDrawingImportService,
     private readonly downloads: SiteDrawingDownloadsService,
     private readonly offline: SiteDrawingOfflinePackagesService,
+    private readonly orgMappings: SiteDrawingOrgMappingsService,
+    private readonly dashboard: SiteDrawingDashboardService,
+    private readonly watchers: SiteDrawingWatchersService,
   ) {}
 
   // Deleting a drawing: the Technical Coordinator (by company role), OR anyone the existing project rule allows
@@ -163,27 +169,27 @@ export class SiteDrawingsController {
   @Get('dashboard-stats')
   @ApiOperation({ summary: 'Register summary counts for the Hub landing dashboard' })
   async getDashboardStats(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Query('documentCategory') documentCategory?: string) {
-    return ok(await this.svc.getDashboardStats(u.companyId, pid, documentCategory));
+    return ok(await this.dashboard.getDashboardStats(u.companyId, pid, documentCategory));
   }
 
   @Get('org-mappings')
   @ApiOperation({ summary: 'Project-specific drawing-number-prefix -> organization mappings' })
   async listOrgMappings(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string) {
-    return ok(await this.svc.listOrgMappings(u.companyId, pid));
+    return ok(await this.orgMappings.listOrgMappings(u.companyId, pid));
   }
 
   @Post('org-mappings')
   @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
   @ApiOperation({ summary: 'Create or update an organization mapping (same pattern + role replaces the existing one)' })
   async createOrgMapping(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: CreateSiteDrawingOrgMappingDto) {
-    return ok(await this.svc.createOrgMapping(u.companyId, pid, u.id, dto.pattern, dto.organizationName, dto.role));
+    return ok(await this.orgMappings.createOrgMapping(u.companyId, pid, u.id, dto.pattern, dto.organizationName, dto.role));
   }
 
   @Delete('org-mappings/:mappingId')
   @RequireCategoryAction('drawings', 'edit', 'manage_project_records')
   @ApiOperation({ summary: 'Remove an organization mapping' })
   async deleteOrgMapping(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('mappingId') mappingId: string) {
-    await this.svc.deleteOrgMapping(u.companyId, pid, mappingId);
+    await this.orgMappings.deleteOrgMapping(u.companyId, pid, mappingId);
     return ok({ removed: true });
   }
 
@@ -347,7 +353,7 @@ export class SiteDrawingsController {
   @Get(':id/notify-me')
   @ApiOperation({ summary: 'Whether the current user is watching this drawing (gets notified of its revisions/status changes)' })
   async getNotifyMe(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
-    return ok({ notifying: await this.svc.isWatchingDrawing(u.companyId, pid, id, u.id) });
+    return ok({ notifying: await this.watchers.isWatchingDrawing(u.companyId, pid, id, u.id) });
   }
 
   @Patch(':id/notify-me')
@@ -355,7 +361,7 @@ export class SiteDrawingsController {
   async setNotifyMe(
     @CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: SetSiteDrawingNotifyMeDto,
   ) {
-    return ok(await this.svc.setWatchingDrawing(u.companyId, pid, id, u.id, dto.notify));
+    return ok(await this.watchers.setWatchingDrawing(u.companyId, pid, id, u.id, dto.notify));
   }
 
   @Post('bulk-workflow-status')
