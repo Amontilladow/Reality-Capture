@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../storage/storage.service';
 import { RfisService } from './rfis.service';
+import { RfiNoticeLettersService } from './rfi-notice-letters.service';
 import { renderRfiPdf } from './rfi-pdf.template';
 import { renderNoticeLetterPdf } from './rfi-notice-letter-pdf.template';
 import { downloadOptionalAsset } from '../storage/download-optional-asset';
@@ -39,6 +40,7 @@ export class RfiExportService {
     private readonly db: DatabaseService,
     private readonly storage: StorageService,
     private readonly rfis: RfisService,
+    private readonly letters: RfiNoticeLettersService,
   ) {}
 
   // Everything the PDF template needs, joined in one place; the RFI (with
@@ -353,7 +355,7 @@ export class RfiExportService {
   // attachments of its own, so this is a single branded-letterhead render
   // with no attachment-merging step.
   async generateNoticeLetterPdf(companyId: string, projectId: string, rfiId: string): Promise<{ buffer: Buffer; filename: string }> {
-    const letter = await this.rfis.getNoticeLetter(companyId, projectId, rfiId);
+    const letter = await this.letters.getNoticeLetter(companyId, projectId, rfiId);
     if (!letter) throw new NotFoundException(`No notice letter exists yet for RFI ${rfiId}.`);
 
     const rfi = await this.rfis.findOne(companyId, projectId, rfiId);

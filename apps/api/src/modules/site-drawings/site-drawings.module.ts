@@ -3,6 +3,9 @@ import { BullModule } from '@nestjs/bull';
 import { SiteDrawingsService } from './site-drawings.service';
 import { SiteDrawingDownloadsService } from './site-drawing-downloads.service';
 import { SiteDrawingOfflinePackagesService } from './site-drawing-offline-packages.service';
+import { SiteDrawingOrgMappingsService } from './site-drawing-org-mappings.service';
+import { SiteDrawingDashboardService } from './site-drawing-dashboard.service';
+import { SiteDrawingWatchersService } from './site-drawing-watchers.service';
 import { SiteDrawingsController } from './site-drawings.controller';
 import { SiteDrawingSyncService } from './sharepoint/site-drawing-sync.service';
 import { SiteDrawingImportService } from './import/site-drawing-import.service';
@@ -64,7 +67,8 @@ import { EdarSlaService } from './edar/edar-sla.service';
   // non-UUID "id".
   controllers: [SiteDrawingPackagesController, SafeBulkStatusController, SiteDrawingImportController, RevisionConflictsController, SharePointIntegrationController, SiteDrawingsController, DrawingEventsAdminController, EdarController],
   providers: [
-    SiteDrawingsService, SiteDrawingDownloadsService, SiteDrawingOfflinePackagesService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
+    SiteDrawingsService, SiteDrawingDownloadsService, SiteDrawingOfflinePackagesService,
+    SiteDrawingOrgMappingsService, SiteDrawingDashboardService, SiteDrawingWatchersService, SiteDrawingSyncService, SiteDrawingImportService, SiteDrawingImportProcessor,
     SharePointIntegrationService, SiteDrawingLocalAdapter, SiteDrawingSharePointAdapter,
     SharePointGraphClient, SiteDrawingAdapterRegistry, RevisionConflictsService, SiteDrawingPackagesService, SafeBulkStatusService,
     DrawingChangeNotificationService, DrawingChangeEventsProcessor, DrawingEventDispatchTrigger,

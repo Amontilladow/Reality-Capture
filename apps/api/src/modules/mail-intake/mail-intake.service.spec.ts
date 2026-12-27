@@ -55,7 +55,7 @@ function setup() {
   };
   const snags = { create: jest.fn(async () => ({ id: 'snag-1', snagNumber: 'YBV-SNAG-0001' })), addAttachment: jest.fn(async () => ({})), addActivity: jest.fn(async () => ({})) };
   const drawings = { registerDrawing: jest.fn(async () => ({ id: 'drawing-1' })) };
-  const svc = new MailIntakeService(repo as any, storage as any, notifications as any, rfis as any, snags as any, drawings as any);
+  const svc = new MailIntakeService(repo as any, storage as any, notifications as any, rfis as any, rfis as any, rfis as any, snags as any, drawings as any);
   svc.transport = oi.transport;
   repo.connection = { id: 'c1', companyId: COMPANY, baseUrl: 'https://mail.m4os.com', apiKey: oi.key, webhookTokenHash: sha256(TOKEN), syncCursor: '0', lastSyncAt: null, lastErrorCode: null };
   repo.addresses = [

@@ -18,7 +18,7 @@ d('discipline from the drawing number, originator = uploader, edit (real databas
     upload: async (k: string, b: Buffer) => { objects.set(k, b); }, getReadUrl: async (k: string) => `https://signed.test/${k}`,
     deleteIfExists: async () => undefined, generateKey: () => `k/${randomUUID()}.pdf`,
   } as never;
-  const svc = new SiteDrawingsService(db, storage, {} as never, { create: async () => undefined } as never, {} as never);
+  const svc = new SiteDrawingsService(db, storage, {} as never, {} as never);
 
   beforeAll(async () => {
     sql = postgres(URL!, { transform: postgres.camel, max: 5, onnotice: () => undefined });

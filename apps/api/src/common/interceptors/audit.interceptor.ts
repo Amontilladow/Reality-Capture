@@ -5,8 +5,7 @@ import { Observable, tap } from 'rxjs';
 import type { Request } from 'express';
 import type { AuthenticatedUser } from '@engineeringos/types';
 import { DatabaseService } from '../../database/database.service';
-
-const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+import { WRITE_METHODS } from '../http/write-methods';
 
 // Map URL patterns to (action, resourceType) tuples
 const ROUTE_MAP: [RegExp, string, string][] = [
@@ -170,7 +169,7 @@ export class AuditInterceptor implements NestInterceptor {
     const req = context.switchToHttp().getRequest<Request & { user?: AuthenticatedUser }>();
     const { method, url, ip } = req;
 
-    if (!MUTATING_METHODS.has(method)) return next.handle();
+    if (!WRITE_METHODS.has(method)) return next.handle();
 
     const user = req.user;
     const startedAt = Date.now();

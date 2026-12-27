@@ -1,7 +1,7 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { TenantNotFoundException } from '../exceptions/tenant-not-found.exception';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { isPublicRoute } from '../decorators/public.decorator';
 import { Reflector } from '@nestjs/core';
 
 @Injectable()
@@ -12,11 +12,7 @@ export class TenancyGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    if (isPublicRoute(this.reflector, context)) return true;
 
     const request = context.switchToHttp().getRequest();
     const companyId: string | undefined = request.user?.companyId;
