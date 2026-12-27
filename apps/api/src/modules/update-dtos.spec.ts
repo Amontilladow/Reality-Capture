@@ -58,7 +58,21 @@ describe('update DTOs derived from their create DTOs', () => {
 
   it('still refuse create-only fields', async () => {
     expect(await errorsFor(UpdateRfiDto, { origin: 'email' })).toEqual(['origin']);
+    expect(await errorsFor(UpdateRfiDto, { initialStatus: 'closed' })).toEqual(['initialStatus']);
     expect(await errorsFor(UpdateIssueDto, { issueType: 'defect' })).toEqual(['issueType']);
     expect(await errorsFor(UpdateApplicationDto, { matchPattern: 'revit.exe' })).toEqual(['matchPattern']);
+  });
+
+  // The owner's rule: "RFI must be closed, can never be reopened." An RFI edit
+  // can't carry a status at all, whatever the value, with a message that says
+  // why (not the whitelist's generic "should not exist").
+  it('refuse any status but void in an RFI edit, with a clear message', async () => {
+    for (const status of ['open', 'answered', 'closed', 'submitted', 'responded']) {
+      expect(await errorsFor(UpdateRfiDto, { status })).toEqual(['status']);
+    }
+    expect(await errorsFor(UpdateRfiDto, { status: 'void' })).toEqual([]);
+    const [error] = await validate(plainToInstance(UpdateRfiDto, { status: 'open' }), { whitelist: true, forbidNonWhitelisted: true });
+    expect(Object.values(error.constraints ?? {})).toEqual([expect.stringMatching(/status can't be changed by editing/)]);
+    expect(await errorsFor(UpdateRfiDto, { subject: 'a', priority: 'high' })).toEqual([]);
   });
 });

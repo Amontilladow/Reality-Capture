@@ -45,8 +45,14 @@ describe('rfiPermissions', () => {
     const lead = { members: [{ userId: 'u1', role: 'project_lead' }] };
     expect(perms({ ...lead, rfi: { status: 'responded' } })).toMatchObject({ canSubmitForReview: true, canRespond: false, canClose: true });
     expect(perms({ ...lead, rfi: { status: 'under_review' } })).toMatchObject({ canDecideReview: true, canRespond: true });
-    expect(perms({ ...lead, rfi: { status: 'closed' } })).toMatchObject({ canReopen: true, canClose: false, canRespond: false });
-    expect(perms({ ...lead, rfi: { status: 'void' } })).toMatchObject({ canClose: false, canReopen: false });
+    expect(perms({ ...lead, rfi: { status: 'closed' } })).toMatchObject({ canClose: false, canRespond: false, canSubmitForReview: false, canDecideReview: false, canRequestClarification: false });
+    expect(perms({ ...lead, rfi: { status: 'void' } })).toMatchObject({ canClose: false });
+  });
+
+  it('offers no way to reopen a closed RFI, even to a super admin', () => {
+    const p = perms({ user: { id: 'u1', companyRole: 'super_admin' }, rfi: { status: 'closed' } });
+    expect(p).not.toHaveProperty('canReopen');
+    expect(p.canClose).toBe(false);
   });
 
   it('flags a subcontractor member so email controls stay hidden', () => {

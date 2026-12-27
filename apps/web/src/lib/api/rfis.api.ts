@@ -1,5 +1,5 @@
 import type {
-  Rfi, RfiStatus, RfiPriority, RfiDiscipline, RfiImpactLevel,
+  Rfi, RfiPriority, RfiDiscipline, RfiImpactLevel,
   RfiAttachmentKind, RfiDocumentType, ProjectOrganizationSlot, RfiOrigin, RfiSummary, RfiListQuery,
 } from '@engineeringos/types';
 import { apiGet, apiGetWithMeta, apiPost, apiPatch, apiDelete } from './client';
@@ -73,11 +73,9 @@ export interface UpdateRfiPayload {
   subject?: string;
   question?: string;
   answer?: string;
-  // PATCH only ever accepts the legacy status vocabulary; the widened
-  // workflow statuses are only reachable through the dedicated
-  // submit/requestClarification/respond/close/reopen endpoints below (see
-  // UpdateRfiDto in apps/api, unchanged in this ticket).
-  status?: RfiStatus;
+  // No status here: PATCH takes only 'void' (one way, never for a closed RFI),
+  // which this app does not offer. Other changes go through the workflow
+  // endpoints below; closing is final and a closed RFI can never be reopened.
   priority?: RfiPriority;
   discipline?: RfiDiscipline;
   disciplineOther?: string;
@@ -155,10 +153,6 @@ export function remindRfiDrawingUpdate(projectId: string, rfiId: string) {
 
 export function closeRfi(projectId: string, rfiId: string, payload?: { organizationSlot?: ProjectOrganizationSlot }) {
   return apiPost<RfiListItem>(`/projects/${projectId}/rfis/${rfiId}/close`, payload);
-}
-
-export function reopenRfi(projectId: string, rfiId: string) {
-  return apiPost<RfiListItem>(`/projects/${projectId}/rfis/${rfiId}/reopen`);
 }
 
 // ── Comments ──────────────────────────────────────────────────────────────

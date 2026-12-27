@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { CompanyRole } from '@engineeringos/types';
 import { insertedColumns, updatedColumns } from '../../test-utils/sql-columns';
 import { RfisService } from './rfis.service';
@@ -11,6 +11,7 @@ import type { StorageService } from '../storage/storage.service';
 import type { RiskService } from '../risk/risk.service';
 import { RiskEntitySync } from '../risk/risk-side-effects';
 import type { CreateRfiDto } from './dto/create-rfi.dto';
+import type { UpdateRfiDto } from './dto/update-rfi.dto';
 
 // Generic tagged-template mock for this.db.withTenant's `sql` callback;
 // records every call (reconstructed text + interpolated values) and lets
@@ -547,37 +548,121 @@ describe('RfisService', () => {
   });
 
   // ══════════════════════════════════════════════════════════════════════
-  // reopen()
+  // reopen(): the owner's rule, "RFI must be closed, can never be reopened".
+  // The method stays only to answer an old client with a clear 409; it never
+  // writes, audits or notifies.
   // ══════════════════════════════════════════════════════════════════════
   describe('reopen', () => {
-    it("reopens a 'closed' RFI back to 'responded' and writes the 'rfi.reopened' audit row", async () => {
+    it("refuses a 'closed' RFI with 409 Conflict and changes nothing", async () => {
       const { svc, calls, notifications } = makeService((text) => {
         if (text.includes('FROM rfis r')) {
           return [{ id: rfiId, createdBy: 'user-owner', status: 'closed', rfiNumber: 'P1-ORG-RFI-CIV-0001', subject: 'Subj', assignedTo: null }];
         }
-        if (text.includes("UPDATE rfis SET status = 'responded'")) {
-          return [{ id: rfiId, status: 'responded' }];
-        }
         return undefined;
       });
 
-      const result = await svc.reopen(companyId, projectId, rfiId, 'user-reviewer');
-
-      expect(result.status).toBe('responded');
-      const auditCall = calls.find((c) => c.text.includes('INSERT INTO audit_log'));
-      expect(insertedColumns(auditCall!).action).toBe('rfi.reopened');
-      expect(notifications.create).toHaveBeenCalledWith(companyId, expect.objectContaining({ type: 'rfi_reopened' }));
+      await expect(svc.reopen(companyId, projectId, rfiId, 'user-reviewer')).rejects.toThrow(ConflictException);
+      await expect(svc.reopen(companyId, projectId, rfiId, 'user-reviewer')).rejects.toThrow(/can never be reopened/);
+      expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
+      expect(calls.some((c) => c.text.includes('INSERT INTO audit_log'))).toBe(false);
+      expect(notifications.create).not.toHaveBeenCalled();
     });
 
-    it("throws BadRequestException when called on anything other than a 'closed' RFI", async () => {
-      const { svc } = makeService((text) => {
+    it('refuses every other status the same way, so no status is a back door', async () => {
+      for (const status of ['responded', 'void', 'open', 'under_review']) {
+        const { svc, calls } = makeService((text) => {
+          if (text.includes('FROM rfis r')) {
+            return [{ id: rfiId, createdBy: 'user-owner', status, rfiNumber: 'P1-ORG-RFI-CIV-0001', subject: 'Subj' }];
+          }
+          return undefined;
+        });
+        await expect(svc.reopen(companyId, projectId, rfiId, 'user-reviewer')).rejects.toThrow(ConflictException);
+        expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
+      }
+    });
+
+    it('still answers 404 for an RFI that is not in this project', async () => {
+      const { svc } = makeService(() => undefined);
+      await expect(svc.reopen(companyId, projectId, rfiId, 'user-reviewer')).rejects.toThrow(NotFoundException);
+    });
+
+    // Every other door that writes rfis.status refuses a closed RFI, so none of
+    // them can stand in for reopen. (close() itself is covered in its own
+    // describe above; external respond/review call these same methods.)
+    it('no workflow transition moves a closed RFI to any other status', async () => {
+      const { svc, calls } = makeService((text) => {
         if (text.includes('FROM rfis r')) {
-          return [{ id: rfiId, createdBy: 'user-owner', status: 'responded', rfiNumber: 'P1-ORG-RFI-CIV-0001', subject: 'Subj' }];
+          return [{ id: rfiId, createdBy: 'user-1', status: 'closed', rfiNumber: 'P1-ORG-RFI-CIV-0001', subject: 'Subj' }];
         }
         return undefined;
       });
+      await expect(svc.submit(companyId, projectId, rfiId, 'user-1', 'member' as CompanyRole)).rejects.toThrow(BadRequestException);
+      await expect(svc.requestClarification(companyId, projectId, rfiId, 'user-1', { reason: 'r' })).rejects.toThrow(BadRequestException);
+      await expect(svc.respond(companyId, projectId, rfiId, 'user-1', { answer: 'a' })).rejects.toThrow(BadRequestException);
+      await expect(svc.submitForReview(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
+      await expect(svc.decideReview(companyId, projectId, rfiId, 'user-1', { decision: 'rejected', comment: 'c' })).rejects.toThrow(BadRequestException);
+      await expect(svc.close(companyId, projectId, rfiId, 'user-1')).rejects.toThrow(BadRequestException);
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'open' } as UpdateRfiDto)).rejects.toThrow(BadRequestException);
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'void' } as UpdateRfiDto)).rejects.toThrow(ConflictException);
+      expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
+    });
+  });
 
-      await expect(svc.reopen(companyId, projectId, rfiId, 'user-reviewer')).rejects.toThrow(BadRequestException);
+  // ══════════════════════════════════════════════════════════════════════
+  // update(): the general field edit never changes the status, so it can't
+  // close an RFI around close() or move a closed RFI back to open.
+  // ══════════════════════════════════════════════════════════════════════
+  describe('update', () => {
+    const closedRow = { id: rfiId, createdBy: 'user-owner', status: 'closed', rfiNumber: 'P1-ORG-RFI-CIV-0001', subject: 'Subj' };
+
+    it.each(['open', 'answered', 'closed', 'responded', ''])("refuses a body that sets status '%s' with 400 and writes nothing", async (status: string) => {
+      const { svc, calls } = makeService((text) => (text.includes('FROM rfis r') ? [closedRow] : undefined));
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status } as UpdateRfiDto)).rejects.toThrow(BadRequestException);
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status } as UpdateRfiDto)).rejects.toThrow(/status can't be changed by editing/);
+      expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
+    });
+
+    it('refuses a status even when it equals the current one (clients never send it)', async () => {
+      const { svc, calls } = makeService((text) => (text.includes('FROM rfis r') ? [closedRow] : undefined));
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'closed', subject: 'New' } as UpdateRfiDto)).rejects.toThrow(BadRequestException);
+      expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
+    });
+
+    it('still edits the other fields of a closed RFI, and the UPDATE has no status column at all', async () => {
+      const { svc, calls } = makeService((text) => {
+        if (text.includes('FROM rfis r')) return [closedRow];
+        if (text.includes('UPDATE rfis SET')) return [{ ...closedRow, subject: 'New subject' }];
+        return undefined;
+      });
+
+      const result = await svc.update(companyId, projectId, rfiId, 'user-1', { subject: 'New subject' } as UpdateRfiDto);
+
+      expect(result.status).toBe('closed');
+      const updateCall = calls.find((c) => c.text.includes('UPDATE rfis SET'));
+      expect(updateCall!.text).toMatch(/status\s*=\s*CASE WHEN \$\d+ THEN 'void' ELSE status END/);
+      expect(updateCall!.text).not.toMatch(/status\s*=\s*COALESCE/);
+      expect(updateCall!.values).not.toContain(true);
+      expect(updateCall!.text).not.toMatch(/answered_(at|by)\s*=/);
+      expect(updateCall!.values).toContain('New subject');
+    });
+
+    it('voids an RFI that is not closed, one way', async () => {
+      const openRow = { ...closedRow, status: 'submitted' };
+      const { svc, calls } = makeService((text) => {
+        if (text.includes('FROM rfis r')) return [openRow];
+        if (text.includes('UPDATE rfis SET')) return [{ ...openRow, status: 'void' }];
+        return undefined;
+      });
+      const result = await svc.update(companyId, projectId, rfiId, 'user-1', { status: 'void' } as UpdateRfiDto);
+      expect(result.status).toBe('void');
+      const updateCall = calls.find((c) => c.text.includes('UPDATE rfis SET'));
+      expect(updateCall!.values).toContain(true);
+    });
+
+    it('refuses to void a closed RFI with 409 and writes nothing', async () => {
+      const { svc, calls } = makeService((text) => (text.includes('FROM rfis r') ? [closedRow] : undefined));
+      await expect(svc.update(companyId, projectId, rfiId, 'user-1', { status: 'void' } as UpdateRfiDto)).rejects.toThrow(ConflictException);
+      expect(calls.some((c) => c.text.includes('UPDATE rfis'))).toBe(false);
     });
   });
 

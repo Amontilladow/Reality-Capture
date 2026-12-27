@@ -25,7 +25,6 @@ export interface RfiPermissions {
   canRequestClarification: boolean;
   canRespond: boolean;
   canClose: boolean;
-  canReopen: boolean;
   canSubmitForReview: boolean;
   canDecideReview: boolean;
   canManageExternalAccess: boolean;
@@ -58,7 +57,8 @@ export function rfiPermissions({ rfi, user, members, grants }: RfiPermissionInpu
     canRequestClarification: canManageRfis && RFI_CLARIFICATION_SOURCE_STATUSES.has(rfi.status),
     canRespond: canManageRfis && RFI_RESPOND_SOURCE_STATUSES.has(rfi.status),
     canClose: canManageRfis && !RFI_TERMINAL_STATUSES.has(rfi.status),
-    canReopen: canManageRfis && rfi.status === 'closed',
+    // No canReopen: a closed RFI is final and can never be reopened (the
+    // owner's rule); the API refuses it with 409.
     canSubmitForReview: canManageRfis && RFI_REVIEW_SOURCE_STATUSES.has(rfi.status),
     canDecideReview: canManageRfis && rfi.status === 'under_review',
     // Generating a link that can answer or close this RFI is as sensitive as doing so.

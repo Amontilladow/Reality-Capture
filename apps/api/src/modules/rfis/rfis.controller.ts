@@ -115,8 +115,12 @@ export class RfisController {
     return new StreamableFile(buffer);
   }
 
+  // Field edits only: a body with a status is refused with 400 (UpdateRfiDto,
+  // RfisService.update()). Status changes go through the workflow routes
+  // below; closing only through :id/close (or an approved review).
   @Patch(':id')
   @RequireCategoryAction('rfis', 'edit', 'manage_project_records')
+  @ApiOperation({ summary: "Edit an RFI's fields (not its status: close it with POST :id/close)" })
   async update(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string, @Body() dto: UpdateRfiDto) {
     return ok(await this.svc.update(u.companyId, pid, id, u.id, dto));
   }
@@ -257,7 +261,7 @@ export class RfisController {
   @Post(':id/close')
   @RequireCategoryAction('rfis', 'close', 'manage_rfis')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Close an RFI' })
+  @ApiOperation({ summary: 'Close an RFI (the only way to close one besides an approved review; closing is final)' })
   async close(
     @CurrentUser() u: AuthenticatedUser,
     @Param('projectId') pid: string,
@@ -313,10 +317,13 @@ export class RfisController {
     return ok(await this.svc.remindDrawingUpdate(u.companyId, pid, id, u.id));
   }
 
+  // The owner's rule: "RFI must be closed, can never be reopened." Kept only
+  // so an old client gets a clear 409 Conflict instead of a 404; it never
+  // changes anything (see RfisService.reopen()).
   @Post(':id/reopen')
   @RequireCategoryAction('rfis', 'close', 'manage_rfis')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reopen a closed RFI' })
+  @ApiOperation({ summary: 'Not allowed: a closed RFI is final and can never be reopened (always 409)' })
   async reopen(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
     return ok(await this.svc.reopen(u.companyId, pid, id, u.id));
   }
