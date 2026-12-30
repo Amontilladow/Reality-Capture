@@ -1,6 +1,7 @@
 // Must stay the first import; see tracing.ts.
 import './tracing';
 import { API_PREFIX } from './config/api-prefix';
+import { corsDecision } from './config/allowed-origins';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, ClassSerializerInterceptor, Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -73,11 +74,16 @@ async function bootstrap() {
   );
 
   // ── CORS ─────────────────────────────────────────────────────────────────
-  app.enableCors({
-    origin: configService.getOrThrow<string[]>('app.allowedOrigins'),
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Source'],
+  // ALLOWED_ORIGINS keep full access; moe.m4os.com may only read the public owner profile, without credentials.
+  const allowedOrigins = configService.getOrThrow<string[]>('app.allowedOrigins');
+  app.enableCors((req: { headers: { origin?: string }; url?: string; originalUrl?: string }, cb) => {
+    const decision = corsDecision(req.headers.origin, req.originalUrl ?? req.url ?? '', allowedOrigins);
+    cb(null, {
+      origin: decision.origin,
+      credentials: decision.credentials,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Source'],
+    });
   });
 
   // ── Global validation pipe ───────────────────────────────────────────────
