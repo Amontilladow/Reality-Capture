@@ -5,13 +5,13 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Tabs } from '../components/ui/Tabs';
 import { StatusBadge } from '../components/ui/Badge';
 import { useAuthStore } from '../store/auth.store';
-import { getRequestInbox, getRequestMeta, listMyRequests, requestRef, STATUS_LABEL, STATUS_TONE, type RequestSummary, type RequestType } from '../lib/api/requests.api';
+import { getRequestInbox, getRequestMeta, listAllRequests, listMyRequests, requestRef, STATUS_LABEL, STATUS_TONE, type RequestSummary, type RequestType } from '../lib/api/requests.api';
 import { RequestForm } from '../components/requests/RequestForm';
 import { RequestDetailModal } from '../components/requests/RequestDetailModal';
 import { RequestsSettings } from '../components/requests/RequestsSettings';
 import { requestKeys } from '../lib/query-keys';
 
-type Tab = 'new' | 'mine' | 'inbox' | 'settings';
+type Tab = 'new' | 'mine' | 'inbox' | 'all' | 'settings';
 const fmt = (s: string) => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 const TEAM_LABEL: Record<string, string> = { civil: 'Civil Team', mep: 'MEP Team' };
@@ -33,14 +33,18 @@ export default function RequestsPage() {
   const mine = useQuery({ queryKey: requestKeys.mine(team), queryFn: () => listMyRequests(team || undefined) });
   const inbox = useQuery({ queryKey: requestKeys.inbox(team), queryFn: () => getRequestInbox(team || undefined), refetchInterval: 60_000 });
 
+  const isAdmin = user?.companyRole === 'company_admin' || user?.companyRole === 'super_admin';
+  const all = useQuery({ queryKey: requestKeys.everything(team), queryFn: () => listAllRequests(team || undefined), enabled: isAdmin && tab === 'all' });
+
   useEffect(() => { if (openId) setTab((t) => (t === 'new' ? 'mine' : t)); }, [openId]);
 
   const tabs = useMemo(() => [
     { key: 'new', label: 'New request' },
     { key: 'mine', label: 'My requests' },
     { key: 'inbox', label: 'Approvals', badge: inbox.data?.length || undefined },
+    ...(isAdmin ? [{ key: 'all', label: 'All requests' }] : []),
     { key: 'settings', label: 'Settings' },
-  ], [inbox.data]);
+  ], [inbox.data, isAdmin]);
 
   const list = (rows: RequestSummary[] | undefined, showRequester: boolean) => (
     <ul className="divide-y divide-base-600 border border-base-600 rounded-lg">
@@ -78,7 +82,7 @@ export default function RequestsPage() {
             {meta.isLoading && <p className="text-sm text-ink-500">Loading…</p>}
           </div>
         )}
-        {(tab === 'mine' || tab === 'inbox') && (
+        {(tab === 'mine' || tab === 'inbox' || tab === 'all') && (
           <div className="chip-row items-center" role="group" aria-label="Filter by team">
             <span className="text-sm text-ink-500">Team:</span>
             {[['', 'All'], ['civil', 'Civil'], ['mep', 'MEP']].map(([k, l]) => (
@@ -88,7 +92,8 @@ export default function RequestsPage() {
         )}
         {tab === 'mine' && list(mine.data, false)}
         {tab === 'inbox' && list(inbox.data, true)}
-        {tab === 'settings' && <RequestsSettings isAdmin={user?.companyRole === 'company_admin' || user?.companyRole === 'super_admin'} />}
+        {tab === 'all' && list(all.data, false)}
+        {tab === 'settings' && <RequestsSettings isAdmin={isAdmin} />}
       </div>
       {formType && meta.data && (
         <RequestForm type={formType} meta={meta.data} onClose={() => setFormType(null)} onCreated={(id) => { setFormType(null); setTab('mine'); setParams({ id }); }} />

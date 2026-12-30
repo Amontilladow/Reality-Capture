@@ -31,6 +31,15 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
   const signature = useQuery({ queryKey: requestKeys.signature(), queryFn: getSignature });
   useEffect(() => setError(''), [data, projectId]);
   const set = (k: string, v: unknown) => setData((d) => ({ ...d, [k]: v }));
+  // The IT form starts from what is already on file; the requester can correct it.
+  useEffect(() => {
+    if (type.kind !== 'it' || existing || !profile.isSuccess) return;
+    setData((d) => ({
+      ...d,
+      employeeNo: d.employeeNo || profile.data?.employeeNo || '', email: d.email || user?.email || '',
+      designation: d.designation || profile.data?.designation || '', mobile: d.mobile || profile.data?.mobile || '',
+    }));
+  }, [type.kind, existing, profile.isSuccess, profile.data, user?.email]);
 
   const save = useMutation({
     mutationFn: () => (existing ? editRequest(existing.id, data) : createRequest({ typeSlug: type.slug, projectId: projectId || null, data })),
@@ -40,7 +49,7 @@ export function RequestForm({ type, meta, onClose, onCreated, existing }: {
 
   const requesterName = existing ? undefined : `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim();
   const days = type.kind === 'leave' ? inclusiveDays(data.from ?? '', data.to ?? '') : null;
-  const missingProfile = profile.isSuccess && !profile.data?.employeeNo;
+  const missingProfile = type.kind !== 'it' && profile.isSuccess && !profile.data?.employeeNo;
   const noSignature = signature.isSuccess && !signature.data;
 
   return (
@@ -123,6 +132,12 @@ function ItFields({ data, set, meta }: { data: RequestData; set: (k: string, v: 
         ))}
         <span className="text-xs text-ink-500">You can still tick or untick anything below.</span>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block"><span className="field-label">Employee number</span><input className="field-input" required maxLength={40} value={data.employeeNo ?? ''} onChange={(e) => set('employeeNo', e.target.value)} /></label>
+        <label className="block"><span className="field-label">Email</span><input type="email" className="field-input" required maxLength={255} value={data.email ?? ''} onChange={(e) => set('email', e.target.value)} /></label>
+        <label className="block"><span className="field-label">Designation</span><input className="field-input" maxLength={120} value={data.designation ?? ''} onChange={(e) => set('designation', e.target.value)} /></label>
+        <label className="block"><span className="field-label">Mobile number</span><input className="field-input" maxLength={50} value={data.mobile ?? ''} onChange={(e) => set('mobile', e.target.value)} /></label>
+      </div>
       <label className="block"><span className="field-label">Reason for the request</span><input className="field-input" maxLength={200} value={data.reason ?? ''} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. New joiner" /></label>
       <fieldset>
         <legend className="field-label">Responsible team <span className="text-ink-500 font-normal">(the discipline, not the site)</span></legend>
@@ -156,7 +171,7 @@ function ItFields({ data, set, meta }: { data: RequestData; set: (k: string, v: 
 
 function initial(type: RequestType): RequestData {
   if (type.kind === 'leave') return { leaveType: 'annual', from: '', to: '', replacementRequired: false };
-  if (type.kind === 'it') return { items: [], reason: '', team: '' };
+  if (type.kind === 'it') return { items: [], reason: '', team: '', employeeNo: '', email: '', designation: '', mobile: '' };
   return {};
 }
 

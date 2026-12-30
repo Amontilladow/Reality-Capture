@@ -6,7 +6,7 @@ import { asJson, DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { StorageService } from '../storage/storage.service';
 import {
-  ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, FIELD_TYPES, isIsoDate, RequestValidationError, TEAMS,
+  ALL_ROLE_KEYS, buildSteps, canActOnStep, COMPANY_ROLES, DEFAULT_TYPES, ROLES_BY_COMPANY_ROLE, FIELD_TYPES, isIsoDate, RequestValidationError, TEAMS,
   validateGenericData, validateItData, validateLeaveData, type ChainEntry, type FieldDef,
 } from './request-rules';
 import { errorMessage } from '../../common/exceptions/error-message';
@@ -36,6 +36,15 @@ type StepNotice = { userIds: string[]; kind: 'action' | 'finished' };
 const MAX_SIGNATURE_BYTES = 70 * 1024; // keeps the JSON body under the server's default 100 KB request limit
 // Company administrators and above, by the same COMPANY_ROLE_WEIGHT rule RolesGuard uses (super_admin, company_admin).
 const isAdmin = (u: RequestActor) => isAtLeast(u.companyRole, 'company_admin');
+
+/** The roles named under Requests > Settings plus those that come with the person's company role. */
+const withImplied = (named: string[], companyRole: string): Set<string> =>
+  new Set([...named, ...Object.keys(ROLES_BY_COMPANY_ROLE).filter((k) => ROLES_BY_COMPANY_ROLE[k].includes(companyRole))]);
+
+/** The IT form is filled in by the requester, so what they typed is what prints. */
+const typedDetails = (data: RequestData) => (data.employeeNo
+  ? { employeeNo: data.employeeNo, email: data.email, designation: data.designation ?? data.employee?.designation ?? null, mobile: data.mobile ?? data.employee?.mobile ?? null }
+  : {});
 
 // Company requests: leave, IT service and any future type. Every query runs under the caller's company
 // (withTenant + RLS). Who may act is decided here from the request's own steps, never from the client.
@@ -186,7 +195,7 @@ export class RequestsService {
 
   private async heldRoles(sql: TransactionSql, u: RequestActor): Promise<Set<string>> {
     const rows = await sql<{ roleKey: string }[]>`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${u.email})`;
-    return new Set(rows.map((r) => r.roleKey));
+    return withImplied(rows.map((r) => r.roleKey), u.companyRole);
   }
 
   private async assertHr(sql: TransactionSql, u: RequestActor) {
@@ -282,6 +291,7 @@ export class RequestsService {
         trade: profile?.trade ?? null, joinDate: profile?.joinDate ?? null, project: project?.name ?? null,
         signatureKey: mySig?.storageKey ?? null,
       };
+      data.employee = { ...data.employee, ...typedDetails(data) };
 
       const [line] = await sql<{ managerId: string }[]>`SELECT wrl.manager_id FROM workforce_reporting_lines wrl JOIN users m ON m.id = wrl.manager_id AND m.is_active
                                WHERE wrl.user_id = ${u.id}`;
@@ -328,9 +338,9 @@ export class RequestsService {
    */
   private async activateNext(sql: TransactionSql, u: RequestActor, requestId: string, fromSeq: number, projectId: string | null): Promise<StepNotice> {
     const [req] = await sql<{ requesterId: string }[]>`SELECT requester_id FROM requests WHERE id = ${requestId}`;
-    const [requester] = await sql<{ email: string }[]>`SELECT email FROM users WHERE id = ${req.requesterId}`;
+    const [requester] = await sql<{ email: string; companyRole: string }[]>`SELECT email, company_role FROM users WHERE id = ${req.requesterId}`;
     const requesterRoles = await sql<{ roleKey: string }[]>`SELECT role_key FROM request_role_holders WHERE company_id = ${u.companyId} AND lower(email) = lower(${requester.email})`;
-    const roles = new Set(requesterRoles.map((r) => r.roleKey));
+    const roles = withImplied(requesterRoles.map((r) => r.roleKey), requester.companyRole);
     const steps = await sql<StepRow[]>`SELECT id, seq, role_key, action, user_id FROM request_steps WHERE request_id = ${requestId} AND seq > ${fromSeq} AND status = 'waiting' ORDER BY seq`;
     for (const s of steps) {
       const own = s.action === 'approve' && (s.userId === req.requesterId || (!s.userId && roles.has(s.roleKey)));
@@ -356,7 +366,8 @@ export class RequestsService {
       return rows.map((r) => r.userId);
     }
     const rows = await sql<{ id: string }[]>`SELECT usr.id FROM request_role_holders h JOIN users usr ON usr.company_id = h.company_id AND lower(usr.email) = lower(h.email) AND usr.is_active
-                           WHERE h.company_id = ${companyId} AND h.role_key = ${step.roleKey}`;
+                           WHERE h.company_id = ${companyId} AND h.role_key = ${step.roleKey}
+                           UNION SELECT id FROM users WHERE company_id = ${companyId} AND is_active AND company_role::text = ANY(${[...(ROLES_BY_COMPANY_ROLE[step.roleKey] ?? [])]}::text[])`;
     return rows.map((r) => r.id);
   }
 
@@ -408,6 +419,19 @@ export class RequestsService {
                    SELECT 1 FROM request_project_roles p WHERE p.project_id = r.project_id AND p.user_id = ${u.id} AND p.role_key = 'projects_director')) )
         ORDER BY r.submitted_at`;
     });
+  }
+
+  /** Every request in the company, for administrators, so none can sit unseen. */
+  async listAll(u: RequestActor, team?: string): Promise<MyRequestListItem<Date>[]> {
+    this.assertAdmin(u);
+    const t = team && TEAMS[team] ? team : null;
+    return this.db.withTenant(u.companyId, (sql) => sql<MyRequestListItem<Date>[]>`
+      SELECT r.id, r.number, r.status, r.project_id, r.submitted_at, r.closed_at, r.data, t.slug AS type_slug, t.name AS type_name, t.kind AS type_kind,
+             usr.first_name AS requester_first_name, usr.last_name AS requester_last_name,
+             (SELECT s.label FROM request_steps s WHERE s.request_id = r.id AND s.status = 'active') AS waiting_for
+      FROM requests r JOIN request_types t ON t.id = r.type_id JOIN users usr ON usr.id = r.requester_id
+      WHERE r.company_id = ${u.companyId} AND (${t}::text IS NULL OR r.data->>'team' = ${t})
+      ORDER BY r.submitted_at DESC LIMIT 500`);
   }
 
   /** Everything the paper form and the screen need. Visible to the requester, the people in the chain, and administrators. */
@@ -489,6 +513,7 @@ export class RequestsService {
       if (r.status !== 'pending' || done > 0) throw new BadRequestException('A request can only be edited before anyone has approved it.');
       const next = this.validateData(r, data ?? {});
       next.employee = r.data.employee;
+      next.employee = { ...next.employee, ...typedDetails(next) };
       await sql`UPDATE requests SET data = ${sql.json(asJson(next))}, updated_at = now() WHERE id = ${id}`;
       await this.event(sql, u, id, 'edited');
     });

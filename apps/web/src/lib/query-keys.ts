@@ -164,6 +164,7 @@ export const requestKeys = {
   pdf: (requestId: string, version: string) => ['requests', 'pdf', requestId, version] as const,
   mine: (team: string) => ['requests', 'mine', team] as const,
   inbox: (team: string) => ['requests', 'inbox', team] as const,
+  everything: (team: string) => ['requests', 'everything', team] as const,
 };
 
 // Site drawings: the register, the hub, packages, imports and one drawing.

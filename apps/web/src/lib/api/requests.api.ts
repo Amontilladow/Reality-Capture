@@ -30,6 +30,7 @@ export type RequestSummary = RequestListItem
 export const getRequestMeta = () => apiGet<RequestMeta>('/requests/meta');
 export const listMyRequests = (team?: string) => apiGet<MyRequestListItem[]>(`/requests/mine${team ? `?team=${team}` : ''}`);
 export const getRequestInbox = (team?: string) => apiGet<InboxRequestListItem[]>(`/requests/inbox${team ? `?team=${team}` : ''}`);
+export const listAllRequests = (team?: string) => apiGet<MyRequestListItem[]>(`/requests/all${team ? `?team=${team}` : ''}`);
 export const getRequest = (id: string) => apiGet<RequestDetail>(`/requests/${id}`);
 export const createRequest = (body: { typeSlug: string; projectId?: string | null; data: Record<string, unknown> }) => apiPost<RequestDetail>('/requests', body);
 export const editRequest = (id: string, data: Record<string, unknown>) => apiPatch<RequestDetail>(`/requests/${id}`, { data });

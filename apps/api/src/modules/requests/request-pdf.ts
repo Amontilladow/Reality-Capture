@@ -140,7 +140,7 @@ async function leave(sh: Sheet, req: PdfRequest) {
   sh.rect(L, 475, R - L, 62);
   const slots: [string, string, number][] = [['Dept. /Project Manager', 'department_head', L + 2], ['Projects Director', 'projects_director', 224], ['Operations Director', 'operations_manager', 392]];
   for (const [label, role, x] of slots) {
-    await signSlot(sh, step(req, role), x, 480, 140);
+    await signSlot(sh, step(req, role) ?? (role === 'department_head' ? step(req, 'direct_manager') ?? step(req, 'engineering_manager') : undefined), x, 480, 140);
     sh.text(label, x, 524, { font: sh.bold, size: 8.5 });
   }
 
@@ -219,7 +219,7 @@ async function it(sh: Sheet, req: PdfRequest) {
   sh.text('Approved by:', L, y, { font: sh.bold, size: 8.5 }); y += 12;
   sh.rect(L, y, R - L, 22, GREY); sh.center('Dept. / Project', (L + 230) / 2 + 20, y + 7, { font: sh.bold, size: 8.5, color: rgb(0.2, 0.25, 0.5) }); sh.center('Name', 380, y + 7, { font: sh.bold, size: 8.5, color: rgb(0.2, 0.25, 0.5) });
   y += 22;
-  const rows: [string, string][] = [['Direct Manager', 'direct_manager'], ['HR Manager', 'hr_manager'], ['Approved By General Manager', 'general_manager']];
+  const rows: [string, string][] = req.steps.filter((x) => x.roleKey !== 'it_manager').map((x) => [x.label, x.roleKey]);
   for (const [label, role] of rows) {
     sh.rect(L, y, R - L, 32); sh.page.drawLine({ start: { x: 232, y: H - y }, end: { x: 232, y: H - y - 32 }, thickness: 0.7, color: LINE });
     sh.text(label, L + 6, y + 11, { size: 8.5 });
