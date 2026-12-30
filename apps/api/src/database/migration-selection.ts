@@ -10,9 +10,9 @@
 export const APPROVED_MIGRATION_CEILING = 142;
 
 /** Below the ceiling but not released: 127 (mobile push devices) and 128 (site drawing packages) wait for their own
- * reviewed release; 139 (OpenInbox mail intake) and 141 (owner profile) are held by number so moving their files out of
- * pending-migrations/ alone can never release them. A release removes its number from this list. */
-export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([127, 128, 139, 141]);
+ * reviewed release; 139 (OpenInbox mail intake) is held by number so moving its file out of pending-migrations/ alone can
+ * never release it. A release removes its number from this list. */
+export const HELD_MIGRATION_NUMBERS: ReadonlySet<number> = new Set<number>([127, 128, 139]);
 
 export function migrationNumber(filename: string): number {
   const m = /^(\d{3})_/.exec(filename);
