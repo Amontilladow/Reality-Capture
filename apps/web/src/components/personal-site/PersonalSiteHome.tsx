@@ -128,7 +128,7 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl, imageUrl
                         {p.title}{has(p.url) && <span aria-hidden="true" className="ps-arrow pl-2 text-[color:var(--accent)]">↗</span>}
                       </h3>
                       {(has(p.role) || has(p.organisation)) && <p className="text-sm text-[color:var(--body)]">{[p.role, p.organisation].filter(has).join(' · ')}</p>}
-                      {(has(p.location) || has(p.period)) && <p className="text-sm text-[color:var(--muted)] tabular-nums">{[p.location, p.period].filter(has).join(' · ')}</p>}
+                      {has(p.location) && <p className="text-sm text-[color:var(--muted)]">{p.location}</p>}
                       {preview && p.authorised === false && <p className="text-xs text-warn">Hidden on the public site</p>}
                     </div>
                   </article>
