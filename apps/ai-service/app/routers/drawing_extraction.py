@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.config import settings
@@ -146,3 +146,34 @@ async def extract_structured(req: DrawingExtractionRequest) -> DrawingExtraction
         raise HTTPException(status_code=422, detail=TOO_SLOW)
     logger.warning("drawing-extraction: reader failed for project %s: %s", req.project_id, run.message)
     raise HTTPException(status_code=500, detail=f"the drawing reader failed: {run.message}")
+
+
+DOCUMENT_MAX_BYTES = 25 * 1024 * 1024
+
+
+@router.post("/document-text")
+async def document_text(file: UploadFile = File(...), deep_ocr: bool = Form(False)) -> dict:
+    """The text of a letter-style document (an RFI or its reply): PDF, Word or picture."""
+    workdir = Path(tempfile.mkdtemp(prefix="document-text-"))
+    try:
+        path = workdir / "document"
+        size = 0
+        with open(path, "wb") as out:
+            while chunk := await file.read(CHUNK):
+                size += len(chunk)
+                if size > DOCUMENT_MAX_BYTES:
+                    raise HTTPException(status_code=413, detail="the file is larger than 25 MB")
+                out.write(chunk)
+        timeout_s = settings.drawing_extraction_deep_timeout_s if deep_ocr else 60
+        async with _EXTRACTION_SLOT:
+            run = await run_worker(path, 1, deep_ocr, workdir, timeout_s,
+                                   module="app.services.document_text_worker", args=["1" if deep_ocr else "0"])
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    if run.outcome == "ok" and run.result is not None:
+        return run.result
+    logger.warning("document-text: %s %s", run.outcome, run.message)
+    if run.outcome == "busy":
+        raise HTTPException(status_code=503, detail=BUSY)
+    raise HTTPException(status_code=422, detail=run.message if run.outcome == "rejected" else "the file could not be read")

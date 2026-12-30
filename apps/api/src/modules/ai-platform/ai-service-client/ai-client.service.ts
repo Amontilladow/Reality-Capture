@@ -268,6 +268,18 @@ export class AiClientService {
     };
   }
 
+  /** The text of an RFI or reply file (PDF, Word or picture), OCR where a page has no text. */
+  async readDocumentText(filename: string, bytes: Uint8Array): Promise<{ text: string; ocrUsed: boolean }> {
+    const form = new FormData();
+    form.append('file', new Blob([bytes]), filename);
+    const res = await fetch(`${this.baseUrl}/drawings/document-text`, {
+      method: 'POST', body: form, headers: this.authHeaders, signal: AbortSignal.timeout(120_000),
+    });
+    if (!res.ok) throw new Error(`document-text answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    const data = await res.json() as { text: string; ocr_used: boolean };
+    return { text: data.text, ocrUsed: data.ocr_used };
+  }
+
   deleteResource(collection: string, resourceId: string, companyId: string, projectId?: string): void {
     requestNoContent(`${this.baseUrl}/ingest/resource`, {
       method: 'DELETE',

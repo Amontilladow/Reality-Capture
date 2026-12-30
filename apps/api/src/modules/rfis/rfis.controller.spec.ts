@@ -27,6 +27,7 @@ describe('RfisController', () => {
     ctrl = new RfisController(
       svc as unknown as RfisService, exp as unknown as RfiExportService,
       svc as unknown as RfiAttachmentsService, svc as unknown as RfiCommentsService, svc as unknown as RfiNoticeLettersService,
+      {} as never,
     );
   });
 

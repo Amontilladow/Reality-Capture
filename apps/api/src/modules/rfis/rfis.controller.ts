@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Res, HttpCode, HttpStatus, StreamableFile } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -15,6 +16,8 @@ import { RespondToRfiDto } from './dto/respond-to-rfi.dto';
 import { AddRfiCommentDto } from './dto/add-rfi-comment.dto';
 import { DecideReviewDto } from './dto/decide-review.dto';
 import { CloseRfiDto } from './dto/close-rfi.dto';
+import { RfiPrefillService } from './rfi-prefill.service';
+import { ReadRfiFileDto } from './dto/read-rfi-file.dto';
 import { UpsertRfiNoticeLetterDto } from './dto/upsert-rfi-notice-letter.dto';
 import { BulkDeleteDto } from '../../common/dto/bulk-delete.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -35,6 +38,7 @@ export class RfisController {
     private readonly attachments: RfiAttachmentsService,
     private readonly comments: RfiCommentsService,
     private readonly letters: RfiNoticeLettersService,
+    private readonly prefill: RfiPrefillService,
   ) {}
 
   // Previously ungated (any authenticated project member could create an
@@ -344,6 +348,23 @@ export class RfisController {
   @ApiOperation({ summary: "List this RFI's clarification comments" })
   async getComments(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Param('id') id: string) {
     return ok(await this.comments.getComments(u.companyId, pid, id));
+  }
+
+  // ── Upload RFI: read the file so the form fills itself ───────────────────
+  @Post('read-file/upload-url')
+  @RequireCategoryAction('rfis', 'create')
+  @ApiOperation({ summary: 'Get a presigned URL to upload an RFI or reply file for reading' })
+  async getReadUploadUrl(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: RfiAttachmentUploadUrlDto) {
+    return ok(await this.attachments.getAttachmentUploadUrl(u.companyId, pid, dto));
+  }
+
+  @Post('read-file')
+  @RequireCategoryAction('rfis', 'create')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Read an uploaded RFI or reply file into the Upload RFI fields' })
+  async readFile(@CurrentUser() u: AuthenticatedUser, @Param('projectId') pid: string, @Body() dto: ReadRfiFileDto) {
+    return ok(await this.prefill.readFile(u.companyId, pid, dto));
   }
 
   // ── Notice Letters ───────────────────────────────────────────────────────
