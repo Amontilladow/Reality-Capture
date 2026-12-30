@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { API_BASE, fetchPublishedProfile } from './published-profile';
+import { API_BASE, fetchPublishedProfile, sendOwnerMessage } from './published-profile';
 import { PersonalSiteView } from '../components/personal-site/PersonalSiteView';
 import { pageForPath, pageTitle, PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } from '../components/personal-site/personal-site-data';
 
@@ -130,6 +130,7 @@ export function PersonalSiteApp({ load = fetchPublishedProfile }: { load?: () =>
       renderLink={renderLink}
       photoUrl={state.data.hasPhoto ? `${files}/photo` : null}
       imageUrl={(id) => `${files}/image/${encodeURIComponent(id)}`}
+      sendMessage={sendOwnerMessage}
     />
   );
 }

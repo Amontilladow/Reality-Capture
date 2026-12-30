@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
 import { emptyOwnerProfile, toPublicOwnerProfile } from '@engineeringos/types';
 import { PersonalSiteView, type RenderLink } from './PersonalSiteView';
 import { PERSONAL_SITE_PAGES, isEmptyDraft, pageForPath, previewDataFromDraft } from './personal-site-data';
@@ -56,6 +57,31 @@ describe('Personal website view', () => {
     expect(screen.queryByRole('img', { name: 'Without picture' })).toBeNull();
     expect(container.querySelectorAll('.ps-draw').length).toBe(1);
     expect(screen.getByRole('img', { name: 'Photograph of Test Person' })).toHaveAttribute('src', `https://pics.test/${C}`);
+  });
+
+  it('the Contact page form sends the message, shows no email address, and offers LinkedIn', async () => {
+    const data = toPublicOwnerProfile({ ...content, linkedinUrl: 'https://www.linkedin.com/in/test' }, { hasPhoto: false, hasCv: false, publishedAt: null });
+    const send = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(<PersonalSiteView data={data} mode="public" page="contact" renderLink={link} sendMessage={send} />);
+    expect(container.textContent).not.toMatch(/@/);
+    expect(screen.getByRole('link', { name: 'Message me on LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/test');
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Visitor' } });
+    fireEvent.change(screen.getByLabelText('Your email'), { target: { value: 'v@example.com' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hello there' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ name: 'Visitor', email: 'v@example.com', message: 'Hello there', website: '' })));
+    expect(await screen.findByText('Thank you, your message is on its way.')).toBeInTheDocument();
+  });
+
+  it('shows the server reason when a message cannot be sent', async () => {
+    const data = toPublicOwnerProfile(content, { hasPhoto: false, hasCv: false, publishedAt: null });
+    const send = vi.fn().mockRejectedValue(new Error('Please try again later.'));
+    render(<PersonalSiteView data={data} mode="public" page="contact" renderLink={link} sendMessage={send} />);
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Visitor' } });
+    fireEvent.change(screen.getByLabelText('Your email'), { target: { value: 'v@example.com' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hello there' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again later.');
   });
 
   it('keeps delivered and planned M4OS capabilities apart', () => {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Placeholder } from '../owner-profile/AboutDeveloperView';
 import { PERSONAL_SITE_PAGES, type PersonalSiteData, type PersonalSitePage } from './personal-site-data';
 import { PersonalSiteHome } from './PersonalSiteHome';
+import { PersonalContactForm, type SendPersonalMessage } from './PersonalContactForm';
 
 // The personal website at moe.m4os.com (owner's spec, 27 Dec 2026), shared by the public site and the owner's
 // preview in Future updates.
@@ -49,7 +50,7 @@ function Chips({ items }: { items: string[] }) {
 }
 
 export function PersonalSiteView({
-  data, mode, page, renderLink, photoUrl, imageUrl,
+  data, mode, page, renderLink, photoUrl, imageUrl, sendMessage,
 }: {
   data: PersonalSiteData;
   mode: PersonalSiteMode;
@@ -58,6 +59,8 @@ export function PersonalSiteView({
   photoUrl?: string | null;
   /** Link to a site picture (project image or second portrait) by its id; null when it cannot be shown. */
   imageUrl?: (id: string) => string | null;
+  /** Sends a Contact page message to the owner; left out in the owner's preview, where the form cannot send. */
+  sendMessage?: SendPersonalMessage;
 }) {
   const preview = mode === 'preview';
   const s = data.personalSite;
@@ -70,7 +73,7 @@ export function PersonalSiteView({
     preview || p.key === 'home' || p.key === 'experience' || p.key === 'm4os'
     || (p.key === 'expertise' && (s.expertiseGroups.length > 0 || data.expertise.length > 0))
     || (p.key === 'portfolio' && portfolio.length > 0)
-    || (p.key === 'contact' && hasContact));
+    || (p.key === 'contact' && (hasContact || !!sendMessage)));
 
   // No CV download on the personal site: the owner's call (30 Dec 2026), "I don't need downloadable cv here".
 
@@ -191,15 +194,16 @@ export function PersonalSiteView({
       case 'contact':
         return (
           <div className="space-y-8">
-            <PageHeading title="Contact" />
-            <Card>
-              <ul className="space-y-4 text-sm text-ink-300">
-                {(preview || has(data.contactEmail)) && <li><span className="font-semibold text-ink-100">Email: </span>{has(data.contactEmail) ? <a className="text-blueprint hover:underline" href={`mailto:${data.contactEmail}`}>{data.contactEmail}</a> : <Placeholder>professional email you approve for publishing</Placeholder>}</li>}
-                {(preview || has(data.linkedinUrl)) && <li><span className="font-semibold text-ink-100">LinkedIn: </span>{has(data.linkedinUrl) ? <a className="text-blueprint hover:underline" href={data.linkedinUrl} target="_blank" rel="noopener noreferrer">Profile</a> : <Placeholder>LinkedIn profile link</Placeholder>}</li>}
-                {(preview || has(data.contactLinkUrl)) && <li>{has(data.contactLinkUrl) ? <a className="text-blueprint hover:underline" href={data.contactLinkUrl} target="_blank" rel="noopener noreferrer">{data.contactLinkLabel || 'Contact'}</a> : <Placeholder>optional contact link</Placeholder>}</li>}
-                {has(data.productUrl) && <li><span className="font-semibold text-ink-100">M4OS: </span><a className="text-blueprint hover:underline" href={data.productUrl} rel="noopener">{data.productUrl.replace(/^https:\/\//, '')}</a></li>}
-              </ul>
-            </Card>
+            <PageHeading title="Contact" intro="Send me a message and I will reply by email." />
+            <PersonalContactForm send={sendMessage} linkedinUrl={has(data.linkedinUrl) ? data.linkedinUrl : undefined} />
+            {(has(data.contactEmail) || has(data.contactLinkUrl)) && (
+              <Card>
+                <ul className="space-y-4 text-sm text-ink-300">
+                  {has(data.contactEmail) && <li><span className="font-semibold text-ink-100">Email: </span><a className="text-blueprint hover:underline" href={`mailto:${data.contactEmail}`}>{data.contactEmail}</a></li>}
+                  {has(data.contactLinkUrl) && <li><a className="text-blueprint hover:underline" href={data.contactLinkUrl} target="_blank" rel="noopener noreferrer">{data.contactLinkLabel || 'Contact'}</a></li>}
+                </ul>
+              </Card>
+            )}
           </div>
         );
       default:
