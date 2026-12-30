@@ -14,7 +14,8 @@ describe('Personal website app (moe.m4os.com)', () => {
   it('shows a neutral page, marked noindex, while nothing is published', async () => {
     render(<MemoryRouter><PersonalSiteApp load={async () => null} /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'This profile is not available yet' })).toBeInTheDocument();
-    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    // The robots tag is set in an effect, which can land just after the heading on a busy machine.
+    await waitFor(() => expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'));
   });
 
   it('renders the published profile and sets the page title, description, canonical and Person data', async () => {
