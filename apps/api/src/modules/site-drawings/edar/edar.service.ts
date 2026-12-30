@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { REVIEWER_SQL } from './edar-queries';
 import type { TransactionSql } from 'postgres';
 import {
+  EDAR_ASSIGN_REVIEWER_ROLES,
   EDAR_CODE_TO_STATUS, EDAR_DEFAULT_SLA, EDAR_ESCALATION_COMPANY_ROLES, EDAR_REVIEWER_COMPANY_ROLES, M4_RELEASE_STATUS_LABELS,
   addSlaHours, canBeAssignedEdarByRole, canViewUnreleasedOriginalByRole, canReviewEdarByRole, isConsultantApproved, isEdarActionClosed,
   type Actor, type CompanyRole, type EdarAction, type EdarActionStatus, type EdarComment, type EdarConsultantCode, type EdarCycle,
@@ -392,6 +393,26 @@ export class EdarService {
     return this.getDrawingReview(u, projectId, drawingId);
   }
 
+  // Cover for an unavailable reviewer (Technical Manager / super admin only). Whoever then acts becomes the reviewer.
+  async assignReviewer(u: User, projectId: string, drawingId: string, reviewerId: string): Promise<EdarDrawingReview> {
+    if (!(EDAR_ASSIGN_REVIEWER_ROLES as readonly string[]).includes(u.companyRole)) {
+      throw new ForbiddenException('Only the Technical Manager or a super admin can assign a reviewer.');
+    }
+    await this.assertAccess(u, projectId);
+    const number = await this.db.withTenant(u.companyId, async (sql) => {
+      const d = await this.loadDrawing(sql, projectId, drawingId);
+      if (d.m4ReleaseStatus === 'RELEASED') throw new ConflictException('This revision is already released: its reviewer is the person who released it.');
+      await this.assertReviewerUser(sql, u.companyId, projectId, reviewerId);
+      const c = await this.ensureCycle(sql, d);
+      await sql`UPDATE drawing_review_cycles SET responsible_reviewer_id = ${reviewerId}, updated_at = now() WHERE id = ${c.id}`;
+      await this.event(sql, u.companyId, projectId, { drawingId, revisionId: d.revisionId, cycleId: c.id, actorId: u.id, action: 'reviewer.assigned', detail: { reviewerId } });
+      await this.audit(sql, u, projectId, 'edar.reviewer_assigned', 'site_drawing', drawingId, { reviewerId });
+      return d.drawingNumber;
+    });
+    void this.notifyUsers(u.companyId, projectId, [reviewerId], drawingId, 'edar_action_assigned', `You are assigned to review ${number}`, null, u.id).catch(() => undefined);
+    return this.getDrawingReview(u, projectId, drawingId);
+  }
+
   async hold(u: User, projectId: string, drawingId: string, reason: string, clarification?: string): Promise<EdarDrawingReview> {
     await this.assertReviewer(u, projectId);
     if (!reason?.trim()) throw new BadRequestException('Record why the drawing is on hold.');
@@ -739,7 +760,8 @@ export class EdarService {
         drawingId, documentCategory: dr.documentCategory as EdarDrawingReview['documentCategory'], currentRevisionId: dr.currentRevisionId,
         m4ReleaseStatus: dr.m4ReleaseStatus, cycle, comments, releases, events,
         activeRelease: releases.find((r) => r.revisionId === dr.currentRevisionId && !r.invalidatedAt) ?? null,
-        canReview: canReviewEdarByRole(u.companyRole), canSubmit: true, settings,
+        canReview: canReviewEdarByRole(u.companyRole), canSubmit: true,
+        canAssignReviewer: (EDAR_ASSIGN_REVIEWER_ROLES as readonly string[]).includes(u.companyRole), settings,
       };
     });
   }

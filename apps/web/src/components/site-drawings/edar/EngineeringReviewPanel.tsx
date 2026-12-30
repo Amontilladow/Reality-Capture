@@ -5,7 +5,7 @@ import {
 } from '@engineeringos/types';
 import { apiErrorMessage } from '../../../lib/api/client';
 import {
-  assignEdarActions, closeEdarActionNoChange, getDrawingReview, getEdarEvidenceUrl, getEdarPeople, holdDrawing, registerEdarComments,
+  assignEdarActions, assignEdarReviewer, closeEdarActionNoChange, getDrawingReview, getEdarEvidenceUrl, getEdarPeople, holdDrawing, registerEdarComments,
   releaseDrawing, reopenDrawing, respondToEdarAction, resumeDrawing, setEdarExternalApproval, startEngineeringReview,
   uploadEdarEvidence, verifyEdarAction,
 } from '../../../lib/api/edar.api';
@@ -75,6 +75,15 @@ export function EngineeringReviewPanel({ projectId, drawingId, drawingNumber, re
           <div><dt className="text-ink-500">24-hour SLA</dt><dd><SlaCell slaDueAt={c?.slaDueAt} disposed={Boolean(c?.firstDispositionAt)} released={released} /></dd></div>
           <div><dt className="text-ink-500">Open actions</dt><dd className="text-ink-100 tabular-nums">{openActions.length}</dd></div>
         </dl>
+        {r.canAssignReviewer && !released && (
+          <label className="flex flex-wrap items-center gap-2 text-xs text-ink-500">Reviewer unavailable? Assign
+            <Listbox aria-label="Assign reviewer" className="field-input w-auto text-xs !py-2" value="" disabled={act.isPending}
+              onChange={(e) => { const id = e.target.value; if (id) act.mutate(() => assignEdarReviewer(projectId, drawingId, id)); }}>
+              <option value="">Choose reviewer…</option>
+              {(peopleQuery.data?.reviewers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Listbox>
+          </label>
+        )}
         {r.activeRelease && (
           <p className="text-xs text-ok">Released for construction by {r.activeRelease.reviewerName} on {formatDateTime(r.activeRelease.releasedAt)} · {r.activeRelease.releaseRef} · Rev {r.activeRelease.revisionNumber}</p>
         )}

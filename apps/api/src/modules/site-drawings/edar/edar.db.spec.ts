@@ -228,6 +228,20 @@ d('EDAR: engineering review and release of Site Drawings (real database)', () =>
     });
   });
 
+  describe('Assigning a cover reviewer', () => {
+    it('only the Technical Manager or super admin can; whoever then releases is the reviewer', async () => {
+      const id = await register('YBV-SD-AR-0977');
+      await edar.submit(DC, projectId, { drawingIds: [id], consultantCode: 'A' });
+      await expect(edar.assignReviewer(ARCH, projectId, id, ids.arch)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(edar.assignReviewer(TM, projectId, id, ids.site)).rejects.toBeInstanceOf(BadRequestException);
+      const named = await edar.assignReviewer(TM, projectId, id, ids.arch);
+      expect(named.cycle).toMatchObject({ responsibleReviewerName: 'Aya Architect' });
+      const out = await edar.release(TM, projectId, id);
+      expect(out.cycle!.responsibleReviewerId).not.toBe(ids.arch);
+      await expect(edar.assignReviewer(TM, projectId, id, ids.arch)).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
   describe('Bulk engineering decisions from the register', () => {
     it('releases many drawings at once, each checked on its own; one that cannot move never blocks the rest', async () => {
       const a = await register('YBV-SD-ST-0951');

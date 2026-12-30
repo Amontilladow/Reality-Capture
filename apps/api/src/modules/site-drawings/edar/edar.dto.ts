@@ -120,6 +120,11 @@ export class EdarJustificationDto {
   justification!: string;
 }
 
+export class EdarAssignReviewerDto {
+  @IsUUID()
+  reviewerId!: string;
+}
+
 export class EdarExternalApprovalDto {
   @IsIn(['PENDING', 'OBTAINED', 'NOT_REQUIRED'])
   status!: 'PENDING' | 'OBTAINED' | 'NOT_REQUIRED';

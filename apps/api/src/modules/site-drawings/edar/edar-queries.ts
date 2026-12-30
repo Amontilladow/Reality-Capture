@@ -5,11 +5,13 @@ import { EDAR_REGISTER_FILTER_STATUSES } from '@engineeringos/types';
 // Read helpers shared by SiteDrawingsService (register, download gate) and EdarService. Plain functions over a tenant
 // transaction, so neither service depends on the other.
 
-// The reviewer is never chosen: it is whoever released the drawing, otherwise whoever last acted on it. Derived on
+// The reviewer is never chosen: it is whoever released the drawing, otherwise whoever last acted on it (or was named as cover by the
+// Technical Manager or super admin). Derived on
 // read, so releases made before the name was recorded automatically still show the person who made them.
 export const REVIEWER_SQL = `coalesce(
   (SELECT rr.reviewer_id FROM drawing_release_records rr WHERE rr.cycle_id = c.id AND rr.invalidated_at IS NULL ORDER BY rr.released_at DESC LIMIT 1),
-  CASE WHEN c.first_disposition_at IS NULL AND c.status IN ('PENDING_REVIEW', 'REVIEW_REQUIRED') THEN NULL ELSE c.responsible_reviewer_id END,
+  CASE WHEN c.first_disposition_at IS NULL AND c.status IN ('PENDING_REVIEW', 'REVIEW_REQUIRED')
+       AND NOT EXISTS (SELECT 1 FROM drawing_review_events ev WHERE ev.cycle_id = c.id AND ev.action = 'reviewer.assigned') THEN NULL ELSE c.responsible_reviewer_id END,
   c.first_disposition_by)`;
 
 // The active M4 Engineering release of one revision (what the GREEN stamp prints), or null.

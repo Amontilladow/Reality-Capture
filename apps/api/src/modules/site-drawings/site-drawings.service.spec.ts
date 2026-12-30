@@ -43,7 +43,7 @@ function single(result: unknown) {
 function multi(results: unknown[]) {
   return (callback: WithTenantCallback) => {
     let i = 0;
-    const sql = () => Promise.resolve(results[i++] ?? []);
+    const sql = Object.assign(() => Promise.resolve(results[i++] ?? []), { unsafe: (s: string) => s });
     return callback(sql);
   };
 }
