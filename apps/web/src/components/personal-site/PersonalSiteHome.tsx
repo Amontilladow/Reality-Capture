@@ -4,6 +4,7 @@ import type { RenderLink } from './PersonalSiteView';
 import { Placeholder } from '../owner-profile/AboutDeveloperView';
 import { leadingNumber, usePersonalSiteMotion } from './personal-site-motion';
 import { M4OS_SIGN_IN_URL } from './personal-site-links';
+import { ProjectSketch } from './ProjectSketch';
 import './personal-site.css';
 
 // The personal website's home page, built to the owner's two references (30 Dec 2026): his own site, not a CV. A light
@@ -22,7 +23,8 @@ function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; 
 function Figure({ value, label }: { value: string; label: string }) {
   const n = leadingNumber(value);
   return (
-    <div className="min-w-0">
+    <div className="flex items-baseline gap-4">
+      <span aria-hidden="true" className="h-px w-8 self-center bg-[#111]" />
       <p className="ps-figure whitespace-nowrap tabular-nums">
         {n ? (
           <>
@@ -32,26 +34,8 @@ function Figure({ value, label }: { value: string; label: string }) {
           </>
         ) : value}
       </p>
-      <span aria-hidden="true" className="ps-figure-bar" />
-      <p className="pt-2 text-xs uppercase leading-tight tracking-wide text-[#333]">{label}</p>
+      <p className="max-w-[10rem] text-xs font-semibold uppercase leading-tight text-[#333]">{label}</p>
     </div>
-  );
-}
-
-function Shot({ src, crop, caption, className = '', delay = 0 }: {
-  src: string; crop: { z: string; o: string; t: string; h: string; s: string }; caption: string; className?: string; delay?: number;
-}) {
-  return (
-    <Reveal delay={delay} className={className}>
-      <figure>
-        <div className="ps-shot aspect-[4/5]" style={v({ '--z': crop.z, '--o': crop.o })}>
-          <img src={src} alt="" loading="lazy" />
-          <div className="ps-ghost-strip" aria-hidden="true"><img src={src} alt="" style={v({ '--z': crop.z, '--o': crop.o })} /></div>
-          <span aria-hidden="true" className="ps-streak" style={v({ '--t': crop.t, '--h': crop.h, '--s': crop.s, '--d': `${delay}ms` })} />
-        </div>
-        <figcaption className="ps-cond flex items-center justify-between pt-2 text-xs text-white/80">{caption}<span aria-hidden="true">•</span></figcaption>
-      </figure>
-    </Reveal>
   );
 }
 
@@ -68,74 +52,58 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl }: {
   const lastLine = words.length > 1 ? words.pop()! : '';
   const firstLine = words.join(' ');
   const projects = (preview ? s.portfolio : s.portfolio.filter((p) => p.authorised !== false))
-    .filter((p) => preview || has(p.url)).slice(0, 8);
+    .slice(0, 12);
   const figures = [...s.keyFacts.filter((k) => leadingNumber(k.value)), ...s.keyFacts.filter((k) => !leadingNumber(k.value))].slice(0, 3);
   const photo = data.hasPhoto && photoUrl ? photoUrl : null;
   const topics = data.profile.filter((p) => has(p.text));
+  const employers = [...new Set(data.experience.map((e) => e.employer.replace(/\s*\(.*\)\s*$/, '').trim()).filter(has))];
   const year = new Date().getFullYear();
 
   return (
     <div ref={root} className="ps-root overflow-x-clip">
-      {/* ── First screen ───────────────────────────────────────────────────────────── */}
-      <section className="ps-hero relative overflow-hidden lg:h-[calc(100svh-3.5rem)] lg:min-h-[46rem]">
-        <div aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-16 flex-col items-center justify-between border-r border-[#CFCBC4] py-8 lg:flex">
-          <span className="ps-vert text-xs uppercase text-[#333]">{has(s.location) ? s.location : 'Engineering and construction'}</span>
-          <span className="ps-vert text-xs text-[#333]">© {year}</span>
-        </div>
-
+      {/* ── First screen: the first reference's layout. Portrait centred, the name split across both sides of it. ── */}
+      <section className="ps-hero relative overflow-hidden lg:h-[calc(100svh-3.5rem)] lg:min-h-[44rem]">
         {photo && (
-          <div className="pointer-events-none absolute inset-0 hidden lg:block">
-            <div aria-hidden="true" className="ps-glow absolute bottom-[8%] right-[8%] h-[70%] w-[38%]" />
-            <div aria-hidden="true" className="ps-par-2 absolute bottom-0 right-[22%] h-[94%] w-[44%] opacity-20 blur-[2px]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden lg:block">
+            <div className="ps-glow absolute bottom-[6%] left-1/2 h-[70%] w-[36%] -translate-x-1/2" />
+            <div className="ps-par-2 absolute bottom-0 left-[34%] h-[96%] w-[40%] -translate-x-1/2 opacity-20 blur-[2px]">
               <img src={photo} alt="" className="ps-in-up h-full w-full object-contain object-bottom" style={v({ '--d': '120ms' })} />
-            </div>
-            <svg aria-hidden="true" className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-              <path d="M8 64 H34 L44 52 H62" fill="none" stroke="#9A968F" strokeWidth=".08" vectorEffect="non-scaling-stroke" />
-              <path d="M20 86 H40 L48 74 H64" fill="none" stroke="#9A968F" strokeWidth=".08" vectorEffect="non-scaling-stroke" />
-              <path d="M66 22 V80 H96" fill="none" stroke="#9A968F" strokeWidth=".08" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <div className="absolute bottom-0 right-[6%] z-20 h-[97%] w-[48%]">
-              <img src={photo} alt="" className="ps-in-up ps-par-1 h-full w-full object-contain object-bottom" style={v({ '--d': '250ms' })} />
             </div>
           </div>
         )}
+        {photo && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 hidden h-[94%] lg:block">
+            <img src={photo} alt={`Photograph of ${data.displayName}`} className="ps-in-up ps-par-1 mx-auto h-full w-[46%] object-contain object-bottom" style={v({ '--d': '250ms' })} />
+          </div>
+        )}
 
-        <div className="mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 lg:pl-24 lg:pr-8">
-          <p className="ps-hello ps-in-left" aria-hidden="true">Hello,</p>
-          <h1 className="ps-cond ps-name relative mt-6">
-            <span className="ps-in-left relative z-0 block" style={v({ '--d': '150ms' })}>{firstLine}</span>{' '}
-            <span className="ps-in-left ps-par-3 relative z-30 block text-white mix-blend-difference" style={v({ '--d': '300ms' })}>{lastLine}</span>
-          </h1>
+        <h1 className="px-4 pt-8 sm:px-6 lg:absolute lg:inset-x-0 lg:top-[30%] lg:grid lg:grid-cols-2 lg:items-baseline lg:px-0 lg:pt-0">
+          <span className="ps-cond ps-name ps-in-left relative z-10 block whitespace-nowrap lg:pr-[15%] lg:text-right" style={v({ '--d': '150ms' })}>{firstLine}</span>{' '}
+          <span className="ps-name-light ps-in-right ps-par-3 relative z-30 hidden whitespace-nowrap text-white mix-blend-difference lg:block lg:pl-[15%]" style={v({ '--d': '300ms' })}>{lastLine}</span>
+        </h1>
 
+        {/* Phone: the photo in the middle, the surname over its lower edge. */}
+        <div className="relative px-4 sm:px-6 lg:hidden">
           {photo ? (
-            <div className="relative z-20 -mt-4 h-96 lg:hidden">
-              <img src={photo} alt={`Photograph of ${data.displayName}`} className="ps-in-up h-full w-full object-contain object-bottom" style={v({ '--d': '250ms' })} />
+            <div className="relative h-96">
+              <div aria-hidden="true" className="absolute bottom-0 left-[38%] h-full w-full -translate-x-1/2 opacity-20 blur-[2px]"><img src={photo} alt="" className="h-full w-full object-contain object-bottom" /></div>
+              <img src={photo} alt={`Photograph of ${data.displayName}`} className="ps-in-up relative h-full w-full object-contain object-bottom" style={v({ '--d': '250ms' })} />
             </div>
-          ) : preview ? (
-            <div className="mt-8 lg:w-96"><Placeholder>professional photograph</Placeholder></div>
-          ) : null}
+          ) : preview ? <div className="mt-8"><Placeholder>professional photograph</Placeholder></div> : null}
+          <p aria-hidden="true" className="ps-name-light relative z-30 -mt-16 text-right text-white mix-blend-difference">{lastLine}</p>
+        </div>
+        {!photo && preview && <div className="mx-auto mt-8 hidden w-96 lg:block"><Placeholder>professional photograph</Placeholder></div>}
 
-          <div className="relative z-30 mt-8 max-w-md space-y-6 lg:mt-8">
-            <p className="ps-in-left text-lg text-[#222]" style={v({ '--d': '450ms' })}>
-              {has(data.headline) ? data.headline : preview ? <Placeholder>professional headline</Placeholder> : null}
-            </p>
-            {figures.length === 0 && preview && <Placeholder>key facts</Placeholder>}
-            {figures.length > 0 && (
-              <div className="ps-in-left grid grid-cols-3 gap-6" style={v({ '--d': '550ms' })}>
-                {figures.map((k) => <Figure key={k.label} value={k.value} label={k.label} />)}
-              </div>
-            )}
-            <div className="ps-in-left flex flex-wrap gap-4" style={v({ '--d': '650ms' })}>
-              {renderLink('experience', <span data-magnet className="ps-btn ps-btn-light ps-magnet">[ My experience <span className="ps-arrow">↗</span> ]</span>, '', false)}
+        <div className="relative z-30 grid gap-8 px-4 pb-10 pt-8 sm:px-6 lg:absolute lg:inset-x-0 lg:bottom-0 lg:grid-cols-2 lg:px-10 lg:pb-10">
+          <div className="ps-in-left max-w-xs space-y-4" style={v({ '--d': '500ms' })}>
+            <p className="text-sm font-semibold leading-snug text-[#111]">{has(data.headline) ? data.headline : preview ? <Placeholder>professional headline</Placeholder> : null}</p>
+            {renderLink('experience', <span data-magnet className="ps-btn ps-btn-slate ps-magnet">[ My experience <span className="ps-arrow">↗</span> ]</span>, '', false)}
+          </div>
+          {figures.length > 0 ? (
+            <div className="ps-in-right space-y-4 lg:justify-self-end" style={v({ '--d': '600ms' })}>
+              {figures.map((k) => <Figure key={k.label} value={k.value} label={k.label} />)}
             </div>
-          </div>
-
-          <div aria-hidden="true" className="absolute bottom-6 left-24 z-30 hidden items-center gap-24 text-xs text-[#333] lg:flex">
-            <span>Scroll down</span>
-            <span className="flex items-center gap-2">Discover more <span className="ps-bob">↓</span>
-              <span className="ps-spin ml-2 inline-block h-4 w-4 rounded-full border border-dotted border-[#333]" />
-            </span>
-          </div>
+          ) : preview ? <Placeholder>key facts</Placeholder> : null}
         </div>
       </section>
 
@@ -155,46 +123,39 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl }: {
             </Reveal>
           </div>
 
-          {photo && topics.length > 0 && (
-            <div className="grid grid-cols-2 gap-6 lg:grid-cols-4 lg:items-start">
-              <Shot src={photo} caption={topics[0]?.topic ?? ''} crop={{ z: '2.1', o: '50% 18%', t: '34%', h: '9%', s: '4.8s' }} />
-              <Shot src={photo} caption={topics[1]?.topic ?? ''} crop={{ z: '2.6', o: '30% 88%', t: '58%', h: '7%', s: '5.6s' }} className="lg:mt-24" delay={150} />
-              <Shot src={photo} caption={topics[2]?.topic ?? ''} crop={{ z: '1.7', o: '62% 40%', t: '26%', h: '12%', s: '4.2s' }} className="lg:mt-48" delay={300} />
-              <Shot src={photo} caption={topics[5]?.topic ?? topics[3]?.topic ?? ''} crop={{ z: '2.3', o: '56% 22%', t: '44%', h: '8%', s: '5.1s' }} className="lg:-mt-8" delay={450} />
-            </div>
-          )}
-
           {(projects.length > 0 || preview) && (
-            <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
+            <div className="space-y-10">
               <Reveal>
                 <p className="ps-label pb-4">[ projects ]</p>
                 <h2 className="ps-cond ps-headline">Major projects</h2>
               </Reveal>
-              <div>
-                {projects.length === 0 && <Placeholder>major projects, each with a link to its official page</Placeholder>}
-                <ul className="border-t border-white/15">
-                  {projects.map((p, i) => {
-                    const inner = (
-                      <>
+              {projects.length === 0 && <Placeholder>major projects, each with a link to its official page</Placeholder>}
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {projects.map((p, i) => {
+                  const card = (
+                    <div className="ps-pcard flex h-full flex-col border border-white/15 bg-[#1F2022]">
+                      <div className="ps-blueprint relative aspect-[10/7] overflow-hidden p-6 text-[var(--mint)]">
+                        <ProjectSketch title={p.title} />
+                        <span aria-hidden="true" className="ps-scanline" style={v({ '--d': `${(i % 3) * 700}ms` })} />
+                        <span className="ps-label absolute left-4 top-4">[ {p.location || 'project'} ]</span>
+                        {has(p.period) && <span className="ps-label absolute right-4 top-4 tabular-nums">{p.period}</span>}
+                      </div>
+                      <div className="flex flex-1 items-start justify-between gap-4 p-6">
                         <div className="min-w-0">
-                          <p className="ps-cond text-2xl leading-tight">{p.title}</p>
-                          <p className="pt-2 text-xs text-white/55">{[p.location, p.period, p.role].filter(has).join(' · ')}</p>
+                          <p className="ps-cond text-xl leading-tight">{p.title}</p>
+                          <p className="pt-2 text-xs text-white/55">{[p.role, p.organisation].filter(has).join(' · ')}</p>
                           {preview && p.authorised === false && <p className="pt-2 text-xs text-warn">Hidden on the public site</p>}
                         </div>
-                        {has(p.url) ? <span className="ps-arrow shrink-0 text-xl text-[var(--mint)]">↗</span> : preview ? <span className="text-xs text-warn">No official link yet</span> : null}
-                      </>
-                    );
-                    return (
-                      <Reveal key={p.title} delay={(i % 4) * 80}>
-                        <li className="border-b border-white/15">
-                          {has(p.url)
-                            ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="ps-row flex items-center justify-between gap-6 py-6">{inner}</a>
-                            : <div className="ps-row flex items-center justify-between gap-6 py-6">{inner}</div>}
-                        </li>
-                      </Reveal>
-                    );
-                  })}
-                </ul>
+                        {has(p.url) && <span className="ps-arrow shrink-0 text-xl text-[var(--mint)]" aria-label="Official page">↗</span>}
+                      </div>
+                    </div>
+                  );
+                  return (
+                    <Reveal key={p.title} delay={(i % 3) * 120} className={i % 3 === 1 ? 'lg:translate-y-12' : ''}>
+                      {has(p.url) ? <a href={p.url} target="_blank" rel="noopener noreferrer" className="block h-full">{card}</a> : card}
+                    </Reveal>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -214,6 +175,16 @@ export function PersonalSiteHome({ data, preview, renderLink, photoUrl }: {
           )}
         </div>
       </section>
+
+      {employers.length > 0 && (
+        <section aria-label="Employers" className="overflow-hidden border-t border-white/10 bg-[var(--mint)] py-6 text-[#0E0F11]">
+          <div className="ps-marquee select-none">
+            {[...employers, ...employers, ...employers, ...employers].map((e, i) => (
+              <span key={i} className="ps-cond flex items-center whitespace-nowrap px-8 text-2xl">{e}<span aria-hidden="true" className="pl-16">✦</span></span>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ── M4OS ──────────────────────────────────────────────────────────────────── */}
       <section className="overflow-hidden border-t border-white/10 bg-[#0E0F11] py-16 text-white">

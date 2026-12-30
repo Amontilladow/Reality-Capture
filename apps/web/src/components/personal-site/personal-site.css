@@ -68,3 +68,30 @@
   .ps-reveal { opacity: 1; transform: none; transition: none; }
   .ps-shot:hover { transform: none; }
 }
+
+/* Project line drawings */
+.ps-blueprint { background-color: #15201C; background-image: linear-gradient(rgba(191,240,212,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(191,240,212,.08) 1px, transparent 1px); background-size: 16px 16px; }
+.ps-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1800ms cubic-bezier(.4,0,.2,1); }
+.is-in .ps-draw path { stroke-dashoffset: 0; }
+.is-in .ps-draw path:nth-child(2) { transition-delay: 150ms; } .is-in .ps-draw path:nth-child(3) { transition-delay: 300ms; }
+.is-in .ps-draw path:nth-child(4) { transition-delay: 450ms; } .is-in .ps-draw path:nth-child(5) { transition-delay: 600ms; }
+.is-in .ps-draw path:nth-child(n+6) { transition-delay: 750ms; }
+.ps-pcard { transition: transform 350ms cubic-bezier(.2,.7,.2,1), border-color 300ms ease; }
+.ps-pcard:hover { transform: translateY(-8px); border-color: rgba(191,240,212,.6); }
+.ps-pcard .ps-scanline { position: absolute; inset: -50% 0; background: linear-gradient(180deg, transparent 49%, rgba(191,240,212,.55) 50%, transparent 51%); animation: ps-scanline 4.5s linear infinite; animation-delay: var(--d, 0ms); pointer-events: none; }
+@keyframes ps-scanline { from { transform: translateY(-50%); } to { transform: translateY(50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ps-draw path { stroke-dashoffset: 0; transition: none; }
+  .ps-pcard:hover { transform: none; }
+  .ps-pcard .ps-scanline { animation: none; display: none; }
+}
+
+/* Hero, first reference: portrait centred, name split across it */
+.ps-hero .ps-name { font-size: clamp(3rem, 7vw, 8rem); line-height: .9; }
+.ps-name-light { font-family: "Inter", system-ui, sans-serif; font-weight: 300; text-transform: uppercase; letter-spacing: -0.04em; font-size: clamp(3rem, 6.2vw, 7rem); line-height: .9; }
+.ps-in-right { animation: ps-in-right 900ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+@keyframes ps-in-right { from { opacity: 0; transform: translateX(64px); } to { opacity: 1; transform: none; } }
+.ps-btn-slate { background: #3E6370; color: #fff; }
+.ps-btn-slate:hover { background: #0E0F11; }
+.ps-hero .ps-figure { font-size: clamp(1.75rem, 2.6vw, 2.5rem); }
+@media (prefers-reduced-motion: reduce) { .ps-in-right { animation: none; } }
