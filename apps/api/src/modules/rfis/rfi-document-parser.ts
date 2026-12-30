@@ -79,6 +79,8 @@ function replySheet(lines: string[]): string | undefined {
   const out: string[] = [];
   for (let i = start + 1; i < lines.length; i++) {
     if (/^\s*page \d+ of \d+/i.test(lines[i]) || /^\s*quality request for informat/i.test(lines[i])) break;
+    // The form's own box, typed after the reply sheet: "Refer to the response provided below", name and date.
+    if (/^\s*refer to the (?:\w+ )?(?:response|reply)\b/i.test(lines[i])) break;
     out.push(lines[i].trim());
   }
   // Signatures under the reply come through as a stray word or two without punctuation.
@@ -88,7 +90,7 @@ function replySheet(lines: string[]): string | undefined {
 
 // The discipline code inside the RFI number ("…-RFI-EL-000001"). Tick boxes don't survive text extraction.
 const CODES: Record<string, RfiDiscipline> = {
-  AR: 'architectural', ST: 'structural', CV: 'civil', CI: 'civil', EL: 'electrical', ME: 'mechanical', HV: 'hvac',
+  AR: 'architectural', ST: 'structural', CV: 'civil', CI: 'civil', CW: 'civil', EL: 'electrical', ME: 'mechanical', HV: 'hvac',
   PL: 'plumbing', ELV: 'elv', MEP: 'mep_general', ID: 'interior_design', IN: 'infra',
 };
 
@@ -115,6 +117,25 @@ function isoDate(value: string | undefined): string | undefined {
   return date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? date.toISOString().slice(0, 10) : undefined;
 }
 
+// Some client forms give the question no heading: it is simply the text under the "Specification / drawing
+// reference" row, down to the attachments column or the next box.
+function underReferenceRow(lines: string[]): string | undefined {
+  const start = lines.findIndex((l) => /^\s*specifications?\s*\/\s*drawings? reference\b/i.test(l));
+  if (start < 0) return undefined;
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^\s*(?:attachments\s*:|contractor(?:'s)? proposal|raised by|received by|response by)/i.test(lines[i])) break;
+    out.push(lines[i].replace(SIDE_COLUMN, '').trim());
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() || undefined;
+}
+
+/** PDF text breaks at the page's line width. Rejoins a sentence cut that way; a new line stays after a full
+ * stop or colon, and before a numbered or bulleted item. */
+function unwrap(text: string | undefined): string | undefined {
+  return text?.replace(/([^\n.:;,?!])[ \t]*\n(?!\s*(?:\d+\s*[-.)]|[-•*]|\n))/g, '$1 ');
+}
+
 export function parseRfiDocument(text: string): RfiDocumentFields {
   const lines = text.replace(/\r/g, '').split('\n');
   // A document number carrying "RFI" is the surest reference: form tables often put its label mid-row.
@@ -122,9 +143,9 @@ export function parseRfiDocument(text: string): RfiDocumentFields {
   return {
     reference: reference?.slice(0, 255),
     subject: single(lines, 'subject')?.slice(0, 500),
-    question: block(lines, 'question'),
+    question: unwrap(block(lines, 'question') ?? underReferenceRow(lines)),
     discipline: disciplineOf(single(lines, 'discipline'), reference),
-    answer: replySheet(lines) ?? block(lines, 'answer'),
+    answer: unwrap(replySheet(lines) ?? block(lines, 'answer')),
     dueDate: isoDate(single(lines, 'dueDate')),
   };
 }
@@ -132,5 +153,5 @@ export function parseRfiDocument(text: string): RfiDocumentFields {
 /** A reply file: its "Response" section, or the whole text when it is a plain letter. */
 export function parseRfiReply(text: string): string | undefined {
   const lines = text.replace(/\r/g, '').split('\n');
-  return replySheet(lines) ?? block(lines, 'answer') ?? (text.replace(/\n{3,}/g, '\n\n').trim() || undefined);
+  return unwrap(replySheet(lines) ?? block(lines, 'answer') ?? (text.replace(/\n{3,}/g, '\n\n').trim() || undefined));
 }

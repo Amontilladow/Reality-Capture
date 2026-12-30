@@ -53,11 +53,17 @@ def read_text(path: str, deep: bool) -> dict:
         return {"text": _ocr(gray, deep), "ocr_used": True}
 
     import pypdfium2 as pdfium
+    import pypdfium2.raw as pdfium_c
     pdf = pdfium.PdfDocument(path)
     pages, ocr_used = [], False
     try:
         for index in range(min(len(pdf), MAX_PAGES)):
             page = pdf[index]
+            # A reply is often typed on top of the form as PDF comment boxes (FreeText), which are not part of
+            # the page's text until they are flattened into it. Only this in-memory copy changes.
+            if pdfium_c.FPDFPage_Flatten(page, pdfium_c.FLAT_NORMALDISPLAY) == pdfium_c.FLATTEN_SUCCESS:
+                page.close()
+                page = pdf[index]
             textpage = page.get_textpage()
             text = textpage.get_text_bounded()
             textpage.close()
